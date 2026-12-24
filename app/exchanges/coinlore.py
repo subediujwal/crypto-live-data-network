@@ -108,6 +108,21 @@ class CoinLoreAdapter:
                 "partial_snapshot": self._partial_snapshot_unlocked(),
             }
 
+    def get_cached_top_market_cap(self) -> dict | None:
+        """Return a fresh cached snapshot without waiting for the full-refresh lock."""
+        cached = self._cache
+        if cached is None:
+            return None
+        now = time.monotonic()
+        age = now - cached[0]
+        if age >= self.cache_ttl_seconds:
+            return None
+        return {
+            **cached[1],
+            "cache_status": "cached",
+            "cache_age_seconds": round(age, 2),
+        }
+
     def start_background_refresh(self, *, force: bool = False) -> dict:
         """Start one daemon refresh without holding the HTTP request open for ~100 seconds."""
         current = self.refresh_status()
