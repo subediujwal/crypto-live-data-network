@@ -522,3 +522,10 @@ Next agent:
 PR #37 head `fb5dbf97a061f91f83139902dd1d4268adae84d9` passed GitHub Actions run `51665690484`: JavaScript syntax check, full backend pytest suite, and frontend market-data regression tests all succeeded. The prior failing test was corrected to reflect the new null-safe market-cap behavior. This is automated test evidence only; no live provider payload was captured and production has not been deployed.
 
 PR #37 is ready for review. Keep production deployment gated: Render auto-deploy is disabled, and the production service is still on its previously observed commit. Do not trigger a deploy unless the user explicitly approves it.
+
+
+### Final status after PR #37 merge — 2026-12-25
+
+- PR #37 merged to `main` as `105b206e1cc8d5f0e07c4ceec154707a63a46010` after CI passed at code commit `fb5dbf97a061f91f83139902dd1d4268adae84d9`.
+- Render production is unchanged at `b59541ace443f72e92504773c18f96427c7bc421`; service auto-deploy remains disabled. GitHub `main` is now 39 commits ahead of production.
+- The fix is merged and test-verified, but not live. Do not trigger a deploy as a shortcut: it would deploy all 39 commits. Review the full release delta or prepare a separately reviewed production-based hotfix, then ask the user for explicit production deployment approval.
