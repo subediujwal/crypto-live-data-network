@@ -83,3 +83,11 @@ Render currently has a public IP allowlist (`0.0.0.0/0`) and no verified private
 ## Safety and cost
 
 No money was spent. No paid resource, database, subscription, API credential, exchange secret, automated trading/order capability, Render environment variable, service configuration, schedule, or production deployment was created or changed.
+
+
+
+## Follow-up — forced hourly refresh access guard
+
+- Based on the F-03 finding, branch `feat/hourly-force-private-guard` now denies `force=true` in public mode and relies on existing Basic auth in private mode. The five-minute cooldown remains.
+- Verified the dashboard refresh button does not send `force=true`, so normal public latest/history refresh remains unchanged.
+- Added public-denial and authenticated private-mode force regression tests. Exact-head CI is pending; merge only after it passes.
