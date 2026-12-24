@@ -221,3 +221,11 @@ test("coin profile selections from directory and global search open a separate t
   assert.match(source, /openAssetResearchInNewTab\(coin\.id,target\)/);
   assert.match(source, /openAssetResearchInNewTab\(coin\.dataset\.searchCoinId/);
 });
+
+
+test("coin research flattens nested project metadata and links provider website fields safely", () => {
+  assert.match(source, /function researchFlattenFields/);
+  assert.match(source, /function researchFieldMarkup/);
+  assert.match(source, /target="_blank" rel="noopener noreferrer"/);
+  assert.match(source, /researchFlattenFields\(object\)/);
+});
