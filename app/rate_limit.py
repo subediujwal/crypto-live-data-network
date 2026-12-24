@@ -38,6 +38,7 @@ DEFAULT_RATE_LIMIT_RULES = (
     RateLimitRule("assistant-market", "/assistant/market/", 6, 60),
     RateLimitRule("hourly-research-generation", "/api/v1/research/hourly/latest", 1, 60, exact=True),
     RateLimitRule("top-10000-snapshot", "/api/v1/coins/top-market-cap-10000", 2, 60, exact=True),
+    RateLimitRule("top-10000-legacy-alias", "/api/v1/coins/top-market-cap-1000", 2, 60, exact=True),
     RateLimitRule("top-10000-refresh-status", "/api/v1/coins/top-market-cap-10000/status", 30, 60, exact=True),
     RateLimitRule("top-10000-refresh-trigger", "/api/v1/coins/top-market-cap-10000/refresh", 1, 300, methods=("POST",), exact=True),
 )
