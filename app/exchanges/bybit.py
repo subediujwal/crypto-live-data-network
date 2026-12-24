@@ -130,7 +130,7 @@ class BybitAdapter:
             "price": str(price),
             "size": str(size),
             "trade_id": trade_id,
-            "side": side if side in {"Buy", "Sell"} else None,
+            "side": side if isinstance(side, str) and side in {"Buy", "Sell"} else None,
             "source": self.source,
             "source_url": url,
             "source_timestamp": event_time.isoformat(),
