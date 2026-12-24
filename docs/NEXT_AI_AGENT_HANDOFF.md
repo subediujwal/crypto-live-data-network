@@ -440,3 +440,11 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 - CoinLore directory quote normalization accepts both USD field names and price / market_cap / volume_24h variants; numeric IDs are normalized to strings.
 - Tests were updated for the idle landing page and provider field variants. Exact-head CI, review, merge and production deployment are still pending. Do not deploy before those gates pass; Render auto-deploy is disabled.
 - Preserve the no-cost rule. Do not add a database, paid plan, subscriptions or API secrets.
+
+
+## Binance Futures hybrid research framework — 2026-12-24
+- Added `docs/QUANTUM_INSPIRED_STRATEGY.md` as a research-only specification covering classical risk, funding/OI/taker/order-book/liquidation features, execution-cost models, alpha hypotheses, QUBO/QAOA, QMC and quantum-walk experiments.
+- Important corrections are explicit: the supplied edge/odds Kelly shorthand is not the general Kelly formula; QAOA is not quantum annealing/tunnelling; amplitude-estimation query complexity does not imply an automatic fourfold sample reduction on commodity hardware; Almgren–Chriss linear-impact schedules and square-root impact are separate assumptions.
+- All supplied numeric performance thresholds and the 5x leverage example are unverified hypotheses, not accepted deployment standards or defaults.
+- This work does not enable orders, exchange trading permissions, secrets, paid services or hardware. No live trading; no real-account sizing. Research only.
+- Next work: verify current official Binance USD-M Futures public endpoints and data semantics; implement only data adapters that can be tested with provenance/freshness/closed-candle guards. Then build classical risk and execution-cost baselines before any quantum-inspired solver experiment.
