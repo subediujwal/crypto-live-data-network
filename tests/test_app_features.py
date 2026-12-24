@@ -50,6 +50,8 @@ def test_data_quality_reports_two_exchange_sources_and_global_catalogue():
     assert {item["exchange"] for item in body["sources"] if "exchange" in item} == {"binance", "coinbase", "bybit", "kraken"}
     assert {item.get("provider") for item in body["sources"] if "provider" in item} == {"coinpaprika", "coinlore"}
     assert body["live_verified"] is False
+    unsupported = client.get("/api/v1/candles/bybit/BTCUSDT?category=linear")
+    assert unsupported.status_code == 422
 
 
 def test_global_coin_directory_route_uses_keyless_coinlore_search(monkeypatch):
