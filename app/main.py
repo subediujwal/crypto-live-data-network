@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.analysis.indicators import analyze_candles
+from app.cache import TTLCache
 from app.security import AccessControlMiddleware
 from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
 from app.exchanges.binance_futures_research import BinanceFuturesResearchAdapter, BinanceFuturesResearchError
@@ -34,6 +35,10 @@ bybit_adapter = BybitAdapter()
 kraken_adapter = KrakenAdapter()
 coinpaprika_adapter = CoinPaprikaAdapter()
 coinlore_adapter = CoinLoreAdapter()
+ANALYSIS_CANDLE_CACHE_TTL_SECONDS = 15
+_BINANCE_ANALYSIS_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=256)
+_MULTI_TIMEFRAME_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=128)
+_RESEARCH_SUMMARY_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=256)
 WEB_DIR = Path(__file__).parent / "web"
 app.add_middleware(AccessControlMiddleware)
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
@@ -504,68 +509,81 @@ def get_multi_timeframe_analysis(
     symbol: str,
     limit: int = Query(default=100, ge=50, le=500),
 ) -> dict:
-    """Compare separate Binance timeframes, retrying unavailable intervals on Bybit Spot."""
-    results = []
-    for interval in ("1h", "4h", "1d"):
-        primary_error = None
-        try:
-            market = binance_adapter.get_klines(symbol, interval, limit)
-        except ValueError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
-        except ExchangeDataError as exc:
-            primary_error = exc
+    """Compare separate Binance timeframes, caching candles but refreshing the trade."""
+    def load_candle_bundle():
+        results = []
+        for interval in ("1h", "4h", "1d"):
+            primary_error = None
             try:
-                market = bybit_adapter.get_klines(symbol, interval, limit, category="spot")
-            except ValueError as fallback_value_error:
-                raise HTTPException(status_code=422, detail=str(fallback_value_error)) from fallback_value_error
-            except ExchangeDataError as fallback_error:
-                results.append({
-                    "timeframe": interval, "exchange": "bybit",
-                    "data_status": "unavailable", "live_verified": False,
-                    "error": str(fallback_error), "upstream_status": fallback_error.status_code,
-                    "retry_after": fallback_error.retry_after,
-                    "fallback": {
-                        "used": False, "from": "binance",
-                        "primary_error": str(primary_error),
-                        "primary_upstream_status": primary_error.status_code,
-                    },
-                })
-                continue
-        try:
-            analysis = analyze_candles(market["candles"])
-        except ValueError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
-        result = {
-            "timeframe": interval, "exchange": market["exchange"],
-            "source": market["source"], "source_url": market["source_url"],
-            "source_timestamp": market.get("source_timestamp"),
-            "source_age_ms": market.get("source_age_ms"),
-            "received_at": market["received_at"], "candle_count": len(market["candles"]),
-            "analysis_candle_count": analysis.get("candle_count"),
-            "completed_candles_only": analysis.get("completed_candles_only", False),
-            "timestamp_semantics": market.get("timestamp_semantics"),
-            "data_status": market["data_status"], "live_verified": False,
-            "analysis": analysis,
-            "fallback": {
-                "used": primary_error is not None,
-                "from": "binance" if primary_error is not None else None,
-                "primary_error": str(primary_error) if primary_error is not None else None,
-                "primary_upstream_status": primary_error.status_code if primary_error is not None else None,
-            },
-        }
-        results.append(result)
-    successful = [item for item in results if "analysis" in item]
-    if not successful:
-        raise HTTPException(status_code=503, detail={
-            "error": "No timeframe data could be retrieved from Binance or Bybit.",
+                market = binance_adapter.get_klines(symbol, interval, limit)
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+            except ExchangeDataError as exc:
+                primary_error = exc
+                try:
+                    market = bybit_adapter.get_klines(symbol, interval, limit, category="spot")
+                except ValueError as fallback_value_error:
+                    raise HTTPException(status_code=422, detail=str(fallback_value_error)) from fallback_value_error
+                except ExchangeDataError as fallback_error:
+                    results.append({
+                        "timeframe": interval, "exchange": "bybit",
+                        "data_status": "unavailable", "live_verified": False,
+                        "error": str(fallback_error), "upstream_status": fallback_error.status_code,
+                        "retry_after": fallback_error.retry_after,
+                        "fallback": {
+                            "used": False, "from": "binance",
+                            "primary_error": str(primary_error),
+                            "primary_upstream_status": primary_error.status_code,
+                        },
+                    })
+                    continue
+            try:
+                analysis = analyze_candles(market["candles"])
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+            results.append({
+                "timeframe": interval, "exchange": market["exchange"],
+                "source": market["source"], "source_url": market["source_url"],
+                "source_timestamp": market.get("source_timestamp"),
+                "source_age_ms": market.get("source_age_ms"),
+                "received_at": market["received_at"], "candle_count": len(market["candles"]),
+                "analysis_candle_count": analysis.get("candle_count"),
+                "completed_candles_only": analysis.get("completed_candles_only", False),
+                "timestamp_semantics": market.get("timestamp_semantics"),
+                "data_status": market["data_status"], "live_verified": False,
+                "analysis": analysis,
+                "fallback": {
+                    "used": primary_error is not None,
+                    "from": "binance" if primary_error is not None else None,
+                    "primary_error": str(primary_error) if primary_error is not None else None,
+                    "primary_upstream_status": primary_error.status_code if primary_error is not None else None,
+                },
+            })
+        successful = [item for item in results if "analysis" in item]
+        if not successful:
+            raise HTTPException(status_code=503, detail={
+                "error": "No timeframe data could be retrieved from Binance or Bybit.",
+                "results": results,
+            })
+        exchanges = sorted({item["exchange"] for item in successful})
+        return {
             "results": results,
-        })
-    exchanges = sorted({item["exchange"] for item in successful})
-    fallback_used = any(item.get("fallback", {}).get("used") for item in successful)
+            "exchanges": exchanges,
+            "fallback_used": any(item.get("fallback", {}).get("used") for item in successful),
+        }
+
+    bundle, cache_status, cache_age = _MULTI_TIMEFRAME_CANDLE_CACHE.get_or_create(
+        (symbol.strip().upper(), limit), load_candle_bundle
+    )
+    results = bundle["results"]
+    exchanges = bundle["exchanges"]
+    fallback_used = bundle["fallback_used"]
+    successful = [item for item in results if "analysis" in item]
     market_observation = None
     market_observation_error = None
     if len(successful) == 3 and exchanges == ["binance"]:
         try:
+            # The trade is intentionally fetched on every request; it is never cached with historical candles.
             market_observation = binance_adapter.get_recent_trade(symbol)
         except ExchangeDataError as exc:
             market_observation_error = {
@@ -585,20 +603,22 @@ def get_multi_timeframe_analysis(
         "fallback_used": fallback_used,
         "symbol": symbol.upper(),
         "generated_at": datetime.now(timezone.utc).isoformat(),
+        "candle_cache_status": cache_status,
+        "candle_cache_age_seconds": cache_age,
         "market_observation": market_observation,
         "market_observation_error": market_observation_error,
         "live_verified": trade_verified,
         "timeframes": results,
         "limitations": [
             "Each timeframe is fetched independently and can have a different receipt time.",
+            "Candle analysis may be served from a 15-second process-local cache; original source and receipt timestamps are preserved.",
+            "The latest-trade observation is fetched on every request and is never cached with historical candles.",
             "A failed Binance interval may be retried on Bybit Spot; the actual exchange and source are recorded separately for every timeframe.",
             "No candle series is blended across exchanges. Mixed-venue timeframes must not be treated as one synchronized signal.",
             "A directional homepage signal requires a fresh, event-time-verified trade observation from the same exchange as all three candle windows.",
             "Candle data is historical context and is never marked live-verified.",
         ],
     }
-
-
 
 
 @app.get("/api/v1/research/summary/{symbol}", tags=["AI research"])
@@ -608,9 +628,7 @@ def get_research_summary(
     limit: int = Query(default=100, ge=50, le=500),
 ) -> dict:
     """Return a reproducible, provenance-rich research snapshot for AI clients."""
-    try:
-        trade = None
-        trade_error = None
+    def load_candle_analysis():
         fallback_used = False
         try:
             market = binance_adapter.get_klines(symbol, interval, limit)
@@ -620,12 +638,6 @@ def get_research_summary(
             try:
                 market = bybit_adapter.get_klines(symbol, interval, limit, category="spot")
                 fallback_used = True
-                trade_error = {
-                    "source": "binance", "error": str(primary_error),
-                    "upstream_status": primary_error.status_code,
-                    "retry_after": primary_error.retry_after,
-                    "note": "Binance trade observations are not combined with Bybit candle data.",
-                }
             except ValueError:
                 raise
             except ExchangeDataError as fallback_error:
@@ -637,13 +649,31 @@ def get_research_summary(
                               "retry_after": fallback_error.retry_after},
                     "data_status": "unavailable",
                 }) from fallback_error
-        if not fallback_used:
+        analysis = analyze_candles(market["candles"])
+        return {"market": market, "analysis": analysis, "fallback_used": fallback_used}
+
+    try:
+        candle_payload, cache_status, cache_age = _RESEARCH_SUMMARY_CANDLE_CACHE.get_or_create(
+            (symbol.strip().upper(), interval, limit), load_candle_analysis
+        )
+        market = candle_payload["market"]
+        analysis = candle_payload["analysis"]
+        fallback_used = candle_payload["fallback_used"]
+        trade = None
+        trade_error = None
+        if fallback_used:
+            trade_error = {
+                "source": "binance",
+                "error": "Binance trade observations are not combined with Bybit candle data.",
+                "note": "Bybit candle data is preserved as a separately attributed fallback.",
+            }
+        else:
             try:
+                # Refresh the trade observation on every request; only historical candles are cached.
                 trade = binance_adapter.get_recent_trade(symbol)
             except ExchangeDataError as exc:
                 trade_error = {"source": "binance", "error": str(exc), "upstream_status": exc.status_code,
                                "retry_after": exc.retry_after}
-        analysis = analyze_candles(market["candles"])
         generated_at = datetime.now(timezone.utc).isoformat()
         return {
             "schema_version": "1.0",
@@ -683,6 +713,8 @@ def get_research_summary(
             },
             "limitations": [
                 "The candle window is historical OHLCV context; candle boundaries do not prove latest-trade freshness.",
+                "Candle analysis may be served from a 15-second process-local cache; original source and receipt timestamps are preserved.",
+                "The latest-trade observation is fetched on every request and is never cached with historical candles.",
                 "Technical indicators are descriptive and are not predictions or trading instructions.",
                 "When Binance candles are unavailable, Bybit Spot candles are used as a separately attributed fallback.",
                 "A Binance trade observation is never combined with Bybit candle data.",
@@ -745,17 +777,30 @@ def get_binance_analysis(
     interval: str = Query(default="1h"),
     limit: int = Query(default=100, ge=50, le=500),
 ) -> dict:
-    """Calculate deterministic indicators from a single Binance candle response."""
-    try:
+    """Calculate deterministic indicators from a short-lived candle snapshot."""
+    def load_candles():
         market = binance_adapter.get_klines(symbol, interval, limit)
         analysis = analyze_candles(market["candles"])
+        return {"market": market, "analysis": analysis}
+
+    try:
+        payload, cache_status, cache_age = _BINANCE_ANALYSIS_CACHE.get_or_create(
+            (symbol.strip().upper(), interval, limit), load_candles
+        )
+        market = payload["market"]
         return {
             "exchange": market["exchange"], "symbol": market["symbol"],
             "timeframe": market["timeframe"], "source": market["source"],
             "source_url": market["source_url"], "received_at": market["received_at"],
             "data_status": market["data_status"], "live_verified": False,
-            "input_candles": len(market["candles"]), "analysis": analysis,
-            "limitations": ["Indicators describe the returned historical candle window.", "No trading recommendation or price prediction is produced."],
+            "input_candles": len(market["candles"]), "analysis": payload["analysis"],
+            "candle_cache_status": cache_status,
+            "candle_cache_age_seconds": cache_age,
+            "limitations": [
+                "Indicators describe the returned historical candle window.",
+                "Candle analysis may be served from a 15-second process-local cache; original source and receipt timestamps are preserved.",
+                "No trading recommendation or price prediction is produced.",
+            ],
         }
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
