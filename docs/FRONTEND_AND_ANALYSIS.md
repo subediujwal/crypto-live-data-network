@@ -8,7 +8,7 @@ The analysis endpoint calculates RSI(14), MACD(12,26,9), EMA(20), Bollinger Band
 
 Coinbase candle integration uses venue-native product IDs and Coinbase granularity values. Coinbase candle `start` is a bucket-opening timestamp; the close boundary is calculated from the requested granularity. This is not a latest-trade timestamp, so `live_verified` remains false.
 
-The chart and analysis workspace accepts a venue-native Binance pair symbol (for example, BTCUSDT or ETHUSDT). The user-selected pair is validated by the API adapter before a public request is made. The overview cards show recent BTC and ETH trades from Binance and Coinbase separately; they are not combined into an artificial USD/USDT aggregate.
+The chart accepts a Binance Spot pair symbol (for example, BTCUSDT or ETHUSDT) and offers a venue selector for Binance Spot or Coinbase. Coinbase candles use the venue-native USD product (for example, a BTCUSDT chart selection is mapped to BTC-USD); the chart title and source note show the actual Coinbase product and explicitly warn that USD and USDT quote markets are not identical. The analysis workspace remains Binance Spot-based. Symbols and products are validated by the API adapter before public requests are made. The overview cards show recent BTC and ETH trades from Binance and Coinbase separately; they are not combined into an artificial USD/USDT aggregate.
 
 
 
@@ -17,7 +17,7 @@ Binance candle adapters expose `is_closed` based on the exchange candle close bo
 
 
 ## Candlestick chart interactions
-The dashboard draws exchange OHLC candles and volume bars from the same Binance Spot candle response. Hovering the chart shows the selected candle's timestamp, OHLC and volume with a crosshair overlay. Mouse-wheel zoom adjusts the requested candle window between 20 and 500 candles and debounces requests to avoid issuing a burst of provider calls. Chart data remains historical OHLCV and is not labelled as latest-trade verified. Drag-to-pan and explicit Older/Latest navigation are supported through Binance end-time queries. The chart can move backward through available history and return to the latest window. Chart requests carry a monotonically increasing request ID so slower responses from an earlier navigation action cannot overwrite the currently selected window. An explicit date/time picker and start-time selection are not implemented yet.
+The dashboard draws exchange OHLC candles and volume bars from either Binance Spot or Coinbase USD candles. Hovering the chart shows the selected candle's timestamp, OHLC and volume with a crosshair overlay. Mouse-wheel zoom adjusts the requested candle window between 20 and 500 candles for Binance and up to Coinbase's 349-bucket request window, and debounces requests to avoid bursts. Chart data remains historical OHLCV and is not labelled as latest-trade verified. Drag-to-pan and explicit Older/Latest navigation use venue-specific end-time queries. The chart can move backward through available history and return to the latest window. Chart requests carry a monotonically increasing request ID so slower responses from an earlier navigation action cannot overwrite the currently selected window. An explicit date/time picker and start-time selection are not implemented yet.
 
 
 ## Global coin directory
