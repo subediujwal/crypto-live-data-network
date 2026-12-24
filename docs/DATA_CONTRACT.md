@@ -36,3 +36,14 @@ The API returns venue-specific records. Planned sources or features are not repr
 
 ## Status and aggregates
 Receipt time is ingestion metadata. Missing event timestamps remain null. Current responses do not claim live verification. Cross-exchange aggregation is not implemented; future aggregates must disclose method, included/excluded venues, time alignment, sample size and calculation time.
+
+## AI research summary
+`GET /api/v1/research/summary/{symbol}?interval=1h&limit=100` returns a versioned (`schema_version=1.0`) on-demand JSON snapshot containing:
+- Request parameters and report generation time.
+- Latest public trade observation, source event time, receipt time, and freshness.
+- The exact candle window, source, timestamps, and candle count.
+- Deterministic technical analysis results and methodology.
+- Separate trade and candle verification statuses.
+- Explicit limitations and no trading recommendation.
+
+The summary is not persisted. A verified recent trade does not make the historical candle window `live_verified`.
