@@ -966,3 +966,15 @@ Important: this review note may predate the current README and implementation. D
 - During review, found PR #49 had been merged after the cache branch was created. Audited and preserved its Top 10,000 cooldown retry UI feedback by merging latest main into the cache branch before PR completion; no duplicate UI change was made.
 - No provider, Render setting, secret, paid resource, schedule, trading action or production deployment changed.
 - Remaining request-budget work: global app-level rate limits, forced hourly research cooldown, read-only Top 10,000 status, cold-cache direct GET behaviour, trusted client identity and metrics.
+
+
+## 2026-12-25 — Top 10,000 status endpoint made read-only (implementation pending CI)
+
+- Issue: `GET /api/v1/coins/top-market-cap-10000/status` called `start_background_refresh()`. A monitoring/status read therefore had the side effect of launching a sequential 100-page CoinLore collection (approximately 100 provider requests at the adapter's pacing), even when the caller only wanted to inspect state.
+- Root cause: the status route combined two separate responsibilities: reading refresh state and initiating provider work. Its ready path also called the synchronous `get_top_market_cap()` after checking status, creating a narrow cache-expiry race in which a status GET could unexpectedly perform the full blocking fetch.
+- Impact: repeated polling, automated health checks, browser visibility events or external status consumers could trigger expensive upstream work. The ready-path race could also hold a request open for the full collection if the cache expired between the two calls.
+- Foundation change: the status route now calls only `refresh_status()` and the new non-blocking `get_cached_top_market_cap()`. The cached accessor reads the last atomically published cache tuple without acquiring the lock held by a full fetch, returns only a fresh cache, and never performs network I/O. If the cache expires between status and snapshot reads, the route re-reads status rather than calling the synchronous getter.
+- Frontend change: opening the Top 10,000 workspace performs read-only status polling. An idle state displays an explicit **Start refresh** control. Only the button's POST action starts or retries collection. Background polling and visibility-change checks remain GET-only.
+- Regression coverage: API tests assert status inspection never calls `start_background_refresh`, the ready response never calls the synchronous full-fetch getter, and an expiry race is re-read as idle. Adapter test checks cache TTL and proves the cached accessor does not block behind the full-refresh lock. Frontend test asserts status polling has no POST and the explicit control owns the POST.
+- Audit boundary: the separate direct `GET /api/v1/coins/top-market-cap-10000` route still invokes the synchronous 100-page getter on a cold cache. This is a distinct remaining issue and is not claimed fixed by this change.
+- Verification: exact branch-head CI and final diff audit are pending. No production deployment, Render configuration, secret, paid resource, provider choice or trading capability changed.
