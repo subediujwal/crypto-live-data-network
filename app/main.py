@@ -5,8 +5,8 @@ import html
 import json
 import os
 import re
-import urllib.error
-import urllib.request
+import threading
+import time
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, HTMLResponse, Response
@@ -86,47 +86,117 @@ def health() -> dict:
     }
 
 
+HOURLY_RESEARCH_SYMBOLS = ("BTCUSDT", "ETHUSDT", "BNBUSDT", "XRPUSDT", "SOLUSDT")
+HOURLY_RESEARCH_CANDLES = 100
+_hourly_research_lock = threading.Lock()
+_hourly_research_cache: dict = {"cached_at": 0.0, "report": None}
+_hourly_research_history: list[dict] = []
+
+
+def _hourly_research_history_entry(report: dict) -> dict:
+    return {
+        "generated_at": report["generated_at"],
+        "status": report["status"],
+        "symbols_completed": len(report["reports"]),
+        "symbols_failed": len(report["errors"]),
+        "symbols": [
+            {
+                "symbol": item.get("request", {}).get("symbol"),
+                "exchange": item.get("request", {}).get("exchange"),
+                "latest_close": item.get("technical_analysis", {}).get("latest_close"),
+                "trend": item.get("technical_analysis", {}).get("trend"),
+                "rsi_14": item.get("technical_analysis", {}).get("rsi_14"),
+                "recent_trade_live_verified": item.get("data_quality", {}).get("recent_trade_live_verified", False),
+            }
+            for item in report["reports"]
+        ],
+    }
+
+
+def _generate_hourly_research_snapshot() -> dict:
+    started_at = datetime.now(timezone.utc).isoformat()
+    reports, errors = [], []
+    for symbol in HOURLY_RESEARCH_SYMBOLS:
+        try:
+            reports.append(get_research_summary(symbol, interval="1h", limit=HOURLY_RESEARCH_CANDLES))
+        except HTTPException as exc:
+            detail = exc.detail
+            message = detail.get("error", str(detail)) if isinstance(detail, dict) else str(detail)
+            errors.append({
+                "symbol": symbol, "error": message,
+                "details": detail if isinstance(detail, dict) else None,
+                "data_status": "unavailable",
+            })
+        except Exception as exc:
+            errors.append({"symbol": symbol, "error": str(exc), "data_status": "unavailable"})
+    generated_at = datetime.now(timezone.utc).isoformat()
+    status = "completed" if reports and not errors else "partial" if reports else "unavailable"
+    sources = sorted({
+        str(item.get("candle_window", {}).get("exchange", "unknown"))
+        for item in reports
+    })
+    fallback_used = any(item.get("request", {}).get("fallback_used") is True for item in reports)
+    cache_ttl = 3600 if status == "completed" else 300 if status == "partial" else 60
+    return {
+        "schema_version": "1.0",
+        "report_type": "hourly_market_research",
+        "generation_mode": "on_demand_hourly_cache",
+        "status": status,
+        "started_at": started_at,
+        "generated_at": generated_at,
+        "scheduled_interval_hours": 1,
+        "cache_ttl_seconds": cache_ttl,
+        "source": "Binance Spot primary with Bybit Spot fallback; each report preserves its actual venue.",
+        "sources": sources,
+        "fallback_used": fallback_used,
+        "coverage": list(HOURLY_RESEARCH_SYMBOLS),
+        "timeframe": "1h",
+        "requested_candles": HOURLY_RESEARCH_CANDLES,
+        "reports": reports,
+        "errors": errors,
+        "limitations": [
+            "The dashboard generates this snapshot on demand and caches it for up to one hour when all markets succeed; partial or unavailable snapshots retry sooner.",
+            "Render Free sleep/restart clears the process-local cache. A new snapshot is generated when the service is awake and the dashboard requests it.",
+            "Binance Spot is the primary candle source; failed intervals may use Bybit Spot as a separately attributed fallback. Venue identity is preserved per market.",
+            "Trade observations are included only when they belong to the same exchange as the candle window; a Binance trade is never combined with Bybit candles.",
+            "Indicators describe historical OHLCV candles and are not predictions or trading instructions. Candle data is never latest-trade verification.",
+        ],
+    }
+
+
 @app.get("/api/v1/research/hourly/{report_name}", tags=["AI research"])
-def get_hourly_research_report(report_name: str) -> Response:
-    """Proxy only the two published research JSON files from the private GitHub repository."""
+def get_hourly_research_report(report_name: str) -> dict:
+    """Return an on-demand, one-hour-cached report without requiring a private GitHub token."""
     if report_name not in {"latest", "history"}:
         raise HTTPException(status_code=404, detail="Unknown research report.")
-    token = os.getenv("GITHUB_RESEARCH_READ_TOKEN", "").strip()
-    if not token:
-        raise HTTPException(status_code=503, detail={
-            "error": "Hourly research publication is awaiting server configuration.",
-            "data_status": "unavailable",
-            "setup": "Set GITHUB_RESEARCH_READ_TOKEN in Render Environment using a fine-grained GitHub token with Contents: read access to this repository only.",
-        })
-    url = ("https://api.github.com/repos/subediujwal/crypto-live-data-network/"
-           f"contents/docs/research/{report_name}.json")
-    request = urllib.request.Request(url, headers={
-        "Accept": "application/vnd.github.raw+json",
-        "Authorization": f"Bearer {token}",
-        "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "CryptoLiveDataNetwork-ResearchDashboard/1.0",
-    })
-    try:
-        with urllib.request.urlopen(request, timeout=12) as upstream:
-            content = upstream.read()
-    except urllib.error.HTTPError as exc:
-        if exc.code == 404:
-            raise HTTPException(status_code=404, detail={
-                "error": "The first hourly research report has not been published yet.",
-                "data_status": "not_yet_published",
-            }) from exc
-        status = 503 if exc.code in (403, 429) else 502
-        raise HTTPException(status_code=status, detail={
-            "error": "The private research report could not be retrieved from GitHub.",
-            "upstream_status": exc.code, "data_status": "unavailable",
-        }) from exc
-    except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise HTTPException(status_code=503, detail={
-            "error": "The research report source is temporarily unreachable.",
-            "data_status": "unavailable",
-        }) from exc
-    return Response(content=content, media_type="application/json",
-                    headers={"Cache-Control": "public, max-age=60, stale-while-revalidate=120"})
+    if report_name == "history":
+        with _hourly_research_lock:
+            return {
+                "schema_version": "1.0", "retention_runs": 24,
+                "reports": list(_hourly_research_history[-24:]),
+                "storage": "process_local",
+                "limitations": ["History is process-local and is cleared when the free service restarts or sleeps."],
+            }
+
+    with _hourly_research_lock:
+        now = time.monotonic()
+        cached_report = _hourly_research_cache.get("report")
+        cached_at = _hourly_research_cache.get("cached_at", 0.0)
+        if cached_report is not None:
+            age = max(0.0, now - cached_at)
+            ttl = int(cached_report.get("cache_ttl_seconds", 3600))
+            if age < ttl:
+                return {
+                    **cached_report, "cache_status": "cached",
+                    "cache_age_seconds": round(age, 2),
+                }
+
+        report = _generate_hourly_research_snapshot()
+        _hourly_research_cache["report"] = report
+        _hourly_research_cache["cached_at"] = time.monotonic()
+        _hourly_research_history.append(_hourly_research_history_entry(report))
+        del _hourly_research_history[:-24]
+        return {**report, "cache_status": "fresh", "cache_age_seconds": 0}
 
 
 @app.get("/api/v1/data-quality", tags=["data"])
