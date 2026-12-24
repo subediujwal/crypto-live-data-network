@@ -106,8 +106,8 @@ test("top-100 section loads paginated aggregated market-cap rankings and labels 
 
 
 test("hourly research dashboard loads persisted hourly reports and labels freshness", () => {
-  assert.match(source, /HOURLY_RESEARCH_URL=.*docs\/research\/latest\.json/);
-  assert.match(source, /HOURLY_HISTORY_URL=.*docs\/research\/history\.json/);
+  assert.match(source, /HOURLY_RESEARCH_URL="\\/api\\/v1\\/research\\/hourly\\/latest"/);
+  assert.match(source, /HOURLY_HISTORY_URL="\\/api\\/v1\\/research\\/hourly\\/history"/);
   assert.match(source, /loadHourlyResearch\(\)/);
   assert.match(source, /setInterval\(\(\)=>\{if\(!document\.hidden\)loadHourlyResearch\(\);\},300000\)/);
   assert.match(source, /recent_trade_live_verified===true/);
