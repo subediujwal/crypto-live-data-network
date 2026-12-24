@@ -426,6 +426,7 @@ def test_coin_research_api_returns_source_sections(monkeypatch):
     assert response.status_code == 200
     assert response.json()["asset_id"] == "90"
     assert response.json()["sections"]["quote"]["status"] == "available"
+    assert response.json()["sections"]["mcp_research"]["data"]["summary"] == "Research report"
     assert response.json()["live_verified"] is False
 
 
