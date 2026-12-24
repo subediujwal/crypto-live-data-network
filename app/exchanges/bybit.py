@@ -51,18 +51,18 @@ class BybitAdapter:
         if not isinstance(rows, list) or not rows or rows[0].get("symbol") != normalized:
             raise ExchangeDataError("Bybit returned no ticker for the requested symbol.")
         row = rows[0]
-        def number(field):
+        def number(field, allow_negative=False):
             try:
                 value = Decimal(str(row[field]))
             except (KeyError, InvalidOperation, ValueError) as exc:
                 raise ExchangeDataError(f"Bybit returned invalid {field}.") from exc
-            if not value.is_finite() or value < 0:
+            if not value.is_finite() or (value < 0 and not allow_negative):
                 raise ExchangeDataError(f"Bybit returned invalid {field}.")
             return str(value)
         received = datetime.now(timezone.utc)
         return {
             "exchange": self.exchange, "category": category, "symbol": normalized,
-            "last_price": number("lastPrice"), "price_change_pct": str(Decimal(number("price24hPcnt")) * 100), "change_basis": "rolling_24h",
+            "last_price": number("lastPrice"), "price_change_pct": str(Decimal(number("price24hPcnt", allow_negative=True)) * 100), "change_basis": "rolling_24h",
             "base_volume_24h": number("volume24h"), "quote_volume_24h": number("turnover24h"),
             "source": self.source, "source_url": url,
             "source_timestamp": None, "received_at": received.isoformat(),
