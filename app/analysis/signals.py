@@ -108,9 +108,9 @@ def build_research_signal(report, *, generated_at=None, expiry_hours=4, min_conf
 def evaluate_research_signal(signal, candles, *, evaluated_at=None):
     """Evaluate completed 4h candles without assuming intrabar price ordering.
 
-    A record cannot be stopped out before its entry trigger has been reached.
-    If entry and invalidation are both touched in the same OHLC candle, their
-    ordering is unknowable and the result is explicitly ambiguous.
+    A record activates only after a completed 4h candle closes beyond its entry
+    trigger. Targets/stops are evaluated only on later candles; same-candle
+    stop/target collisions after activation are explicitly ambiguous.
     """
     result = dict(signal)
     outcome = dict(signal.get("outcome") or {})
@@ -159,30 +159,28 @@ def evaluate_research_signal(signal, candles, *, evaluated_at=None):
             continue
         bars_evaluated += 1
 
+        if not activated:
+            close = _number(candle.get("close"))
+            if close is None:
+                continue
+            # The analyst activation condition is a completed 4h close beyond
+            # the trigger. High/low wicks alone do not activate the reference.
+            entry_confirmed = close >= entry if direction == "bullish" else close <= entry
+            if not entry_confirmed:
+                continue
+            # Entry is considered only after this candle has closed. Its earlier
+            # high/low cannot be used to claim a post-entry target or stop.
+            activated = True
+            continue
+
         if direction == "bullish":
-            entry_touched = high >= entry
             stop_hit = low <= invalidation
             target_1_hit, target_2_hit = high >= target_1, high >= target_2
         else:
-            entry_touched = low <= entry
             stop_hit = high >= invalidation
             target_1_hit, target_2_hit = low <= target_1, low <= target_2
 
-        if not activated:
-            if not entry_touched:
-                continue
-            activated = True
-            if stop_hit:
-                result["outcome"] = {
-                    "status": "ambiguous_intrabar",
-                    "r_multiple": None,
-                    "evaluated_at": now.astimezone(timezone.utc).isoformat(),
-                    "outcome_candle_time": candle_time.astimezone(timezone.utc).isoformat(),
-                    "bars_evaluated": bars_evaluated,
-                    "note": "Entry trigger and invalidation were both touched in one candle; OHLC data cannot establish their order.",
-                }
-                return result
-        elif stop_hit and (target_1_hit or target_2_hit):
+        if stop_hit and (target_1_hit or target_2_hit):
             result["outcome"] = {
                 "status": "ambiguous_intrabar",
                 "r_multiple": None,
