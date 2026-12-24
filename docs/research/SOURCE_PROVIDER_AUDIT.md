@@ -108,3 +108,16 @@ Official terms reviewed 2026-12-25:
 - https://coinpaprika.com/terms-api (license, limits, redistribution restrictions, attribution)
 - https://coinpaprika.com/api/licensing (personal use vs customer-facing redistribution)
 - https://coinpaprika.com/api/pricing (Free tier limits and update interval)
+
+
+## Binance Spot market data — license and attribution review (2026-12-25)
+
+The conditional signal endpoint and the Market Research & Signals page use Binance Spot public OHLCV and public recent-trade data. The Binance API Market Data Terms, version 1.0 updated 4 December 2026, state that covered datasets are provided under CC BY-NC-SA 4.0 for non-commercial use and that redistributed derivative work must credit Binance and retain the same license. Commercial use requires a separate written enterprise data license.
+
+The signal workspace therefore now shows a visible attribution, links the official terms and CC BY-NC-SA 4.0, states that the project is not endorsed by Binance, and prohibits commercial/monetized use until written licensing permission is obtained. This attribution applies to the Binance market data and derived signal research, not automatically to website source code.
+
+Official references:
+- https://bin.bnbstatic.com/static/cms/cg08ou2ak0tn7mcplvfg/file/357e770240217327e18cb0709bffb5012253c00efaa7b52eb96add4d2fdb99c9.pdf
+- https://creativecommons.org/licenses/by-nc-sa/4.0/
+
+This summary is not legal advice. Recheck the provider terms before release or any change in usage. The website also uses CoinPaprika Free data for the Top 100 snapshot; its customer-facing redistribution scope remains a separate P0 release gate in the completion checklist.
