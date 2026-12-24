@@ -144,3 +144,12 @@ The hourly JSON files are currently written into a private GitHub repository. Pu
 - A twelfth section, `mcp_research`, uses CoinLore's read-only Streamable HTTP server at `https://mcp.coinlore.com/mcp` and the `research_coin` tool. It requests optional recent news and 90-day correlations against bitcoin, ethereum, solana and binance-coin.
 - The report may include nearest daily support/resistance, volatility, benchmark correlations, model forecast backtest accuracy and up to five recent headlines. Missing parts remain unavailable. External publisher headlines are not verified by CoinLore; forecasts and technical levels are not guarantees.
 - MCP responses are cached per coin for 900 seconds in process. The client supports JSON and SSE responses, uses approximately one request per second, and honors HTTP 429/503 Retry-After in seconds or HTTP-date form. The MCP server is documented as unauthenticated and read-only; REST sections remain available if MCP is unavailable.
+
+
+## 2026-12-24 — Research-first, lazy-loading dashboard policy
+- The landing page is a static research-first entry point and makes no API requests on load.
+- Hourly Research is fetched only when opened or manually refreshed; its page does not poll the private GitHub proxy on a timer.
+- Global catalogue, Top 10,000 directory, gainers/losers, Top 100, market overview, charts, exchange comparisons and technical-analysis workspaces are loaded only when opened.
+- All periodic browser timers for prices, hourly reports, Top 100, multi-timeframe signal and charts have been removed. Top 10,000 refresh progress is polled every 15 seconds only while the directory/mover workspace remains active.
+- Coin research remains on-demand per asset, with provider pacing, caching and explicit source/provenance states. No bulk 10,000-profile crawl is performed.
+- Goal: reduce idle requests and unnecessary wake-ups on Render Free while making coin research the primary workflow. This does not alter provider refresh cadence or make data live-verified.
