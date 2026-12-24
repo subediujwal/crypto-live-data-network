@@ -7,7 +7,14 @@ The API returns venue-specific records. Planned sources or features are not repr
 - Each row preserves provider `market_cap_rank`, current USD price, market capitalization, 24-hour volume/change, provider `last_updated` timestamp and service `received_at` timestamp.
 - The response is `aggregated_not_exchange_specific` and always `live_verified=false`. It is not a venue feed, proof of tradability, or executable liquidity.
 - Successful provider responses are cached in-process for 60 seconds. A provider failure is returned as unavailable; expired cache is not silently presented as fresh.
-- The endpoint requires the free CoinGecko Demo API key and remains subject to its rate limits and monthly quota.
+- The endpoint uses the keyless CoinPaprika Free API and remains subject to its free-tier request quota, refresh cadence, personal-use terms and attribution requirement.
+
+## Global asset directory and search
+- `GET /api/v1/coins?page=1&limit=50` uses CoinLore API v2 `/assets/` for the lightweight global asset list (ID, name, symbol, slug and provider rank). The list is cached in-process for 24 hours. It is provider metadata; a listing is not proof of an active market.
+- The selected page's USD quotes are fetched in one batched CoinLore `/ticker/` request for up to 100 IDs and cached per asset for 60 seconds. Quote fields retain CoinLore's `meta.synced_at` as `source_timestamp` and the local response time as `received_at`.
+- `GET /api/v1/coins?search={term}` uses CoinLore `/search/?q={term}&include=market`. The provider returns up to 20 matches; the API reports `search_limited=true` and one result page rather than implying that the count is exhaustive.
+- If the quote endpoint is unavailable or rate-limited, the directory metadata remains available with null price fields and an explicit `price_error`; missing prices are never changed to zero. Search/quote data is aggregated and always `live_verified=false`.
+- The directory and search are keyless. Requests share CoinLore's global serialized request gate, approximately one request per second, and honor the provider's Retry-After cooldown.
 
 ## Provenance
 | Field | Meaning |
@@ -72,7 +79,7 @@ The summary is not persisted. A verified recent trade does not make the historic
 ## Top-100 market-cap rankings
 `GET /api/v1/coins/top-market-cap` uses the keyless CoinPaprika Free API endpoint `GET https://api.coinpaprika.com/v1/tickers?quotes=USD`. The adapter filters invalid/missing USD market-cap rows, sorts by the provider's reported USD market capitalization descending, and returns exactly 100 rows. Each row includes the provider identity, normalized rank, USD price, market capitalization, 24h volume/change, provider `last_updated` converted to UTC, service `received_at`, `data_status=aggregated_market_data`, and `live_verified=false`. This is aggregated cross-market data, not a venue-native trade or executable liquidity.
 
-The free CoinPaprika tier requires no key or registration, covers up to 2,000 assets, allows 20,000 requests/month per IP and updates on average every five minutes. The adapter and dashboard use a five-minute cache/poll interval. Free API use is limited to personal use and requires visible “Powered by CoinPaprika” attribution. Check the provider's current terms and quotas before any commercial use. On provider failure or incomplete data, the API returns unavailable; it never substitutes expired rankings as current. The existing global coin search/catalogue remains separately backed by CoinGecko Demo API and still requires its own free Demo key.
+The free CoinPaprika tier requires no key or registration, covers up to 2,000 assets, allows 20,000 requests/month per IP and updates on average every five minutes. The adapter and dashboard use a five-minute cache/poll interval. Free API use is limited to personal use and requires visible “Powered by CoinPaprika” attribution. Check the provider's current terms and quotas before any commercial use. On provider failure or incomplete data, the API returns unavailable; it never substitutes expired rankings as current. The global coin search/catalogue is now backed by CoinLore's keyless `/assets/`, `/search/` and batched `/ticker/` endpoints; it does not require a CoinGecko Demo API key.
 
 
 ## Browser-readable AI snapshot bridge
