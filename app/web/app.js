@@ -1,5 +1,4 @@
 const API = "";
-const loadedViews = new Set();
 const $ = (id) => document.getElementById(id);
 const fmt = (value, quote="USD") => { if(value===null||value===undefined||value==="") return "—"; const n = Number(value); if(!Number.isFinite(n)) return "—"; const rendered=new Intl.NumberFormat("en-US",{maximumFractionDigits:n<1?8:2}).format(n); return quote==="USDT" ? rendered+" USDT" : new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:n<1?8:2}).format(n); };
 const numFmt = (value) => Number(value).toLocaleString("en-US",{maximumFractionDigits:4});
@@ -85,10 +84,10 @@ async function loadHourlyResearch(force=false){
    const runs=Array.isArray(history.reports)?history.reports.slice(-6).reverse():[];
    $("research-history").innerHTML=runs.length?runs.map(run=>'<div class="research-history-row"><span>'+safe(researchDate(run.generated_at))+'</span><b class="'+(run.status==="completed"?"positive":run.status==="partial"?"warn":"negative")+'">'+safe(String(run.status||"unknown").toUpperCase())+'</b><small>'+safe(run.symbols_completed)+' completed · '+safe(run.symbols_failed)+' unavailable</small></div>').join(""):'<span class="muted">No completed research runs recorded yet.</span>';
   }
+  hourlyResearchLoaded=true;
  }catch(error){
   $("research-status").textContent="REPORT UNAVAILABLE";
   $("research-message").textContent="Hourly research report unavailable: "+error.message+" The scheduled workflow may not have completed its first run.";
-  hourlyResearchLoaded=true;
  }finally{hourlyResearchLoading=false;}
 }
 
@@ -722,7 +721,6 @@ if(globalSearch){
 
 const assetMatch=window.location.pathname.match(/^\/asset\/(\d{1,20})$/);
 if(assetMatch){document.body.dataset.view="coin-research";const initialRank=Number(new URLSearchParams(window.location.search).get("rank")||0);loadCoinResearch(assetMatch[1],initialRank);}
-else if(document.body.dataset.view==="hourly-research")loadHourlyResearch();
 window.addEventListener("popstate",()=>{const match=window.location.pathname.match(/^\/asset\/(\d{1,20})$/);if(match){document.body.dataset.view="coin-research";loadCoinResearch(match[1],Number(new URLSearchParams(window.location.search).get("rank")||0));}else goHome();});
 if($("research-refresh"))$("research-refresh").addEventListener("click",()=>loadHourlyResearch(true));
 /* Market data is loaded only after the user opens its research workspace. */
