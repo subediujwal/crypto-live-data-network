@@ -226,3 +226,6 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 ### Latest exact-head runner check — 2026-12-25
 
 - Main HEAD `d4cc25e1c3c0db96c39b2ecacf4e3b7fdf1a0fae` produced workflow run `51686566903`, which again failed before a runner was assigned (`runner_id=0`, empty steps/logs). No tests ran; this is not a code-test failure. Keep Step 2 test verification open.
+
+
+Latest main verification attempt: HEAD `998b54d9e32b6d1c2e549ade6c8a1fccf21adabe`, workflow `51686727211`; job again failed before runner assignment (`runner_id=0`, no steps/logs). No test assertions executed.
