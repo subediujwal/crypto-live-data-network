@@ -979,3 +979,15 @@ For every task: inspect current code and existing tests first; do not duplicate 
 ## Coin Metrics Community alternative (research only)
 
 Coin Metrics Community API is a possible non-commercial source for selected asset/network/reference-rate metrics. Its API documentation describes Community data as free for non-commercial use under a Creative Commons licence, and its public data archive identifies CC BY-NC 4.0. Coverage is metric/asset-specific, rate-limited, and not a drop-in replacement for broad market-cap rankings or live exchange candles. Do not switch providers until the website's non-commercial status and the exact metrics' Community availability are confirmed. References: https://github.com/coinmetrics/product-docs/blob/master/docs/access-our-data/api/README.md ; https://github.com/coinmetrics/data/blob/master/LICENSE.
+
+
+## 2026-12-25 — Main-branch Futures and Spot signal audit updates
+
+- Re-read the latest main branch before continuing; it had advanced beyond the earlier feature branch. Main is now the source of truth; do not merge the stale `feat/signal-hardening-release` branch wholesale.
+- Updated frontend documentation to accurately describe the integrated Global Coin Search, retired Top 10,000 directory, Spot BUY/SELL scenario workspace and separate Futures research panel.
+- Added two durable audits: `docs/research/BINANCE_FUTURES_RESEARCH_PROVENANCE_AUDIT_2026-12-25.md` and `docs/research/MARKET_SIGNAL_ELIGIBILITY_AUDIT_2026-12-25.md`.
+- Improved Futures cache-hit freshness recalculation, exact error source URLs, fresh-only premiumIndex candle-finality fallback and visible finality/cache/upstream status.
+- Expanded Spot signal tests for malformed source timestamp, non-finite momentum values, malformed trade price, insufficient candle sample, stale trade and HOLD/no-opportunity behavior. Existing main logic already blocks fallback after Binance 403/418/429/451 and enforces an aggregate candle deadline.
+- Exact-head CI remains pending: GitHub Actions jobs are failing before runner assignment (`runner_id=0`, no steps/logs). No test failure details are available; do not claim a pass.
+- The live Render API remains on old commit `b59541ace443f72e92504773c18f96427c7bc421`, auto-deploy disabled. No deployment was triggered. Live endpoint inspection from this environment was unavailable.
+- Next: obtain successful exact-head CI, complete the permitted live endpoint check, then continue to Step 3 provider-ID/profile identity and licensing. Public deployment remains blocked until CoinPaprika/CoinLore and Binance data redistribution rights are cleared in writing.
