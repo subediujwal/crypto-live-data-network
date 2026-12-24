@@ -592,3 +592,16 @@ Important: this review note may predate the current README and implementation. D
 - CI evidence: GitHub Actions Tests run #292 passed **143 Python tests, 1 warning**. Frontend regression run #136 passed **2/2**. The Python workflow also ran `node --check app/web/app.js`.
 - Production: not deployed or verified.
 - Next action: inspect production baseline health without changing it; continue with remaining DEX/DeFi and chart/exchange-comparison gaps. Do not merge/deploy or enable the four-hour schedule until required owner configuration/review is complete.
+
+
+### 2026-12-24 — CLDN-027: completed-candle volatility and breakout scanners
+- Status: IMPLEMENTED; CI verification pending.
+- Problem: volatility and breakout workspaces were specified but not backed by reproducible calculations.
+- Chosen implementation: `app/analysis/scanners.py` reuses the tested indicator engine. Volatility rows include ATR(14)/close, realized log-return volatility per candle (not annualized), momentum, trend, volume ratio and cross-sectional quartile rank. Breakout rows compare the latest completed close against the previous 20 completed candles, excluding the current candle from the range; confirmation requires 1.5× the previous 20-candle average volume, RSI/MACD alignment and EMA20 trend alignment.
+- API: `GET /api/v1/scanners/volatility` and `GET /api/v1/scanners/breakouts`; bounded 5–20 symbol universe, 1h/4h/1d timeframes, 60-second cache, explicit per-symbol errors and partial result status. The dashboard includes on-demand volatility and breakout tables. All scanner responses set `is_trading_signal=false` and `execution_enabled=false`.
+- Provider/legal review: DEX Screener, GeckoTerminal, DexPaprika and DefiLlama free APIs were reviewed. Their current terms impose direct-competition, personal/non-commercial or third-party redistribution restrictions that are incompatible or ambiguous for this public-facing website. No DEX/DeFi API has been integrated. See `docs/PROVIDER_LICENSE_REVIEW.md`; integration remains blocked pending written redistribution permission or a clearly suitable open-data licence.
+- Files changed: new `app/analysis/scanners.py`, `tests/test_scanners.py`, `docs/SCANNERS.md`, `docs/PROVIDER_LICENSE_REVIEW.md`; `app/main.py`, `tests/test_app_features.py`, `app/web/index.html`, `app/web/app.js`, `app/web/styles.css`, README and architecture/data/frontend/roadmap docs.
+- Tests: scanner unit tests cover ATR normalization, relative ranks, bullish/bearish confirmation, incomplete-candle exclusion and insufficient history. API tests cover cache behavior, partial upstream failures, source identity and invalid timeframe. CI pending.
+- Cost: public Binance Spot endpoints only; no paid data provider, database or service added.
+- Production: not deployed or verified.
+- Next action: verify CI; then review remaining provider-health, global market/stablecoin data and operational monitoring requirements.
