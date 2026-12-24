@@ -32,6 +32,26 @@ Do not place credentials in Git, source code, project documentation, browser URL
 - Credentials must be used over HTTPS. Render's hosted URL uses HTTPS.
 - Basic authentication is a shared-password access gate, not individual user accounts. Browsers may cache credentials; there is no custom logout page.
 
+## Selected expensive-route limits
+
+A separate middleware in `app/rate_limit.py` applies bounded sliding-window limits to selected expensive routes:
+
+| Route | Limit |
+|---|---:|
+| Coin research profile | 6 requests / 60 seconds / client |
+| Research summary | 6 / 60 seconds / client |
+| Binance Futures research | 6 / 60 seconds / client |
+| Multi-timeframe analysis | 6 / 60 seconds / client |
+| Assistant market snapshot | 6 / 60 seconds / client |
+| Hourly research generation (`latest`) | 1 / 60 seconds / client |
+| Top 10,000 snapshot | 2 / 60 seconds / client |
+| Top 10,000 refresh status | 30 / 60 seconds / client |
+| Top 10,000 refresh trigger (POST) | 1 / 300 seconds / client |
+
+Rejected requests receive HTTP 429, `Retry-After`, `RateLimit-Limit`, `RateLimit-Remaining: 0`, and `Cache-Control: no-store`. Health checks and ordinary static pages are not included in these route-specific limits.
+
+These counters are in process memory, bounded to 4,096 client/route buckets, and reset on restart. They are not shared across workers or instances. The client key uses the ASGI connection client address; do not trust arbitrary `X-Forwarded-For` values in application code. Verify the deployed ASGI server's trusted-proxy configuration before relying on per-visitor identity. These limits are not a global upstream quota, concurrency cap, or Basic-auth brute-force lockout.
+
 ## Current production state
 
 The middleware is code only. No Render environment variable or IP allowlist has been changed.
@@ -48,5 +68,5 @@ Therefore the current hosted service remains publicly reachable. The GitHub repo
 - The owner must decide private versus public access before release.
 - For private mode, configure the environment variables in Render and verify the live health check plus authenticated dashboard/API access before deployment.
 - For public mode, retain the public setting only after provider licensing is resolved and add endpoint-level rate limiting/request budgets before exposing expensive research endpoints.
-- This middleware does not itself implement request rate limiting or brute-force protection. Do not treat it as a substitute for those controls.
+- Selected expensive routes now have separate in-process rate limits. General API-wide limiting, shared/global budgets and Basic-auth brute-force protection are still not implemented. Do not treat these route limits as a substitute for those controls.
 - Production deployment still requires explicit owner approval.
