@@ -122,7 +122,8 @@ def test_market_rankings_sort_volume_gainers_and_losers_with_limited_scope():
         {"id":"ethereum","name":"Ethereum","symbol":"eth","current_price":50,"price_change_percentage_24h":-4,
          "market_cap":500,"total_volume":900,"market_cap_rank":2},
         {"id":"solana","name":"Solana","symbol":"sol","current_price":20,"price_change_percentage_24h":7,
-         "market_cap":200,"total_volume":100,"market_cap_rank":3},
+         "market_cap":200,"total_volume":100,"market_cap_rank":3,
+         "image":"https://coin-images.coingecko.com/coins/images/4128/large/solana.png"},
         {"id":"xrp","name":"XRP","symbol":"xrp","current_price":1,"price_change_percentage_24h":-1,
          "market_cap":100,"total_volume":1200,"market_cap_rank":4},
     ]
