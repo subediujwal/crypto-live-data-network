@@ -132,3 +132,11 @@ The three-timeframe conditional BUY/SELL/HOLD engine and Market Research & Signa
 - Exact PR-head CI run `51685040168` passed: 261 backend tests / 1 existing warning, frontend syntax, and 22 frontend regressions.
 - PR #83 adds an API-level malformed Spot candle/mixed-venue HOLD test but remains open because its GitHub Actions job failed before allocating a runner (runner_id 0, no steps/logs). It has not been merged or counted as passing.
 - Remaining: complete/verify PR #83 test when CI runner availability returns, add any remaining malformed/restricted cases, and perform permitted read-only live endpoint verification without bypassing regional restrictions.
+
+
+## 2026-12-25 — Global Search provider-ID support under verification
+
+- Official CoinLore v2 documentation distinguishes `/search/` (name, symbol, slug and token contract address; up to 20 results) from `/price/?ids=...` (exact IDs, slugs or symbols). Numeric provider IDs should not rely on text search.
+- PR #86 adds exact numeric ID lookup via `/price/`, retains text search for names/symbols/slugs, and adds tests for name, ticker, slug, numeric ID, ambiguous ticker and zero-result queries. It is not merged pending exact-head CI.
+- GitHub Actions run `51685826741` failed before runner allocation (`runner_id=0`, no steps/logs); no tests executed. Do not count this task complete until a successful CI run.
+- The direct CoinLore API endpoint could not be reached from the web retrieval environment; implementation is based on the official provider schema and deterministic fixtures, not a live-response claim.
