@@ -80,3 +80,12 @@ The free CoinPaprika tier requires no key or registration, covers up to 2,000 as
 `GET /assistant/market/{symbol}?interval=15m&limit=100` renders the existing `/api/v1/research/summary/{symbol}` payload as uncached HTML. The complete JSON is visible in a `pre` block and also embedded as `application/json`. This is a transport/readability compatibility layer, not a second market-data source. It preserves Binance venue identity, event time, receipt time, freshness status, candle timestamp semantics, and the existing warning that candles are not latest-trade verified. Responses send `Cache-Control: no-store` and `X-Robots-Tag: noindex`.
 
 This bridge is intended to test whether browser-based AI clients can retrieve the same on-demand snapshot when their web reader cannot expose a raw JSON endpoint. It does not itself grant ChatGPT a persistent custom connector or guarantee that every browser reader can access the Render host. Verify the deployed URL with a real browser/web retrieval before claiming the bridge works.
+
+
+## Top 1,000 by market capitalization
+- `GET /api/v1/coins/top-market-cap-1000` returns exactly 1,000 CoinMarketCap listings sorted by `cmc_rank` (market-cap rank) with USD quotes.
+- Each row contains provider ID, name, symbol, rank, USD price, USD market cap, 24-hour volume/change, provider quote timestamp, and service receipt timestamp.
+- The response is aggregated and always `live_verified=false`; it is not a venue-native trade, executable liquidity, or a Binance/Coinbase/Bybit/Kraken listing assertion.
+- The adapter requires the server-side `CMC_PRO_API_KEY`. Missing credentials return 503 with setup instructions; the key is never exposed to the browser.
+- Successful results are cached for 1,200 seconds and the dashboard polls every 20 minutes. CMC documents 1 credit per 250 listings returned; 1,000 rows therefore cost 4 credits per upstream refresh. At 20-minute intervals, a 30-day month is approximately 8,640 credits if all polls reach upstream, within the currently listed 15,000-credit Basic allowance before other API usage.
+- CMC's published commercial terms limit the license to one registered product, with end users using the product for personal, non-commercial purposes; data may appear only as part of the product, not as a standalone data feed. Prominent attribution is required. The owner must register/accept the current terms for the website before enabling public data display.

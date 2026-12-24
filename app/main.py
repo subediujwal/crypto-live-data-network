@@ -17,6 +17,7 @@ from app.exchanges.bybit import BybitAdapter
 from app.exchanges.kraken import KrakenAdapter
 from app.exchanges.coingecko import CoinGeckoAdapter, CoinGeckoDataError
 from app.exchanges.coinpaprika import CoinPaprikaAdapter, CoinPaprikaDataError
+from app.exchanges.coinmarketcap import CoinMarketCapAdapter, CoinMarketCapDataError
 
 app = FastAPI(
     title="Crypto Live Data Network API",
@@ -29,6 +30,7 @@ bybit_adapter = BybitAdapter()
 kraken_adapter = KrakenAdapter()
 coingecko_adapter = CoinGeckoAdapter()
 coinpaprika_adapter = CoinPaprikaAdapter()
+coinmarketcap_adapter = CoinMarketCapAdapter()
 WEB_DIR = Path(__file__).parent / "web"
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
@@ -79,7 +81,7 @@ def health() -> dict:
 @app.get("/api/v1/data-quality", tags=["data"])
 def data_quality() -> dict:
     return {
-        "status": "configured_not_checked", "live_verified": False, "sources_configured": 6,
+        "status": "configured_not_checked", "live_verified": False, "sources_configured": 7,
         "sources": [
             {"exchange": "binance", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["ticker_price", "recent_trade", "rolling_24h_statistics", "ohlcv_klines"],
@@ -93,6 +95,9 @@ def data_quality() -> dict:
             {"provider": "coingecko", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["global_asset_catalogue", "aggregated_usd_prices"],
              "limitations": ["Requires a free CoinGecko Demo API key.", "Catalogue assets are not necessarily active tradable markets.", "Aggregated prices are not exchange-specific trades."]},
+            {"provider": "coinmarketcap", "status": "configured_not_checked", "live_verified": False,
+             "available_data": ["top_1000_market_cap_rankings", "aggregated_usd_prices"],
+             "limitations": ["Requires server-side CMC_PRO_API_KEY and acceptance of applicable API terms.", "Basic plan lists 15,000 monthly credits; a 1,000-row listings request costs 4 credits.", "Dashboard refreshes every 20 minutes to remain within free-tier quota.", "Aggregated prices are not exchange-specific trades."]},
             {"exchange": "bybit", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["spot_tickers", "linear_derivatives_tickers", "inverse_derivatives_tickers"],
              "limitations": ["Ticker snapshots do not include a latest-trade event timestamp; live_verified remains false.", "Only markets listed on Bybit are available."]},
@@ -119,6 +124,22 @@ def get_top_market_cap_coins() -> dict:
             "upstream_status": exc.status_code, "data_status": "unavailable",
             "message": "The keyless CoinPaprika free public endpoint is temporarily unavailable. No stale rankings are shown.",
         }) from exc
+
+
+@app.get("/api/v1/coins/top-market-cap-1000", tags=["global asset directory"], include_in_schema=False)
+def get_top_1000_market_cap_coins() -> dict:
+    """Return the top 1,000 CoinMarketCap-ranked USD assets with provenance."""
+    try:
+        return coinmarketcap_adapter.get_top_market_cap()
+    except CoinMarketCapDataError as exc:
+        status = 429 if exc.status_code == 429 else 503
+        detail = {
+            "source": "coinmarketcap", "error": str(exc),
+            "upstream_status": exc.status_code, "data_status": "unavailable",
+        }
+        if exc.setup:
+            detail["setup"] = exc.setup
+        raise HTTPException(status_code=status, detail=detail) from exc
 
 
 @app.get("/api/v1/coins", tags=["global asset directory"])

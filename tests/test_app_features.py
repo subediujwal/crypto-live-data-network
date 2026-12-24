@@ -26,9 +26,9 @@ def test_data_quality_reports_two_exchange_sources_and_global_catalogue():
     response = client.get("/api/v1/data-quality")
     assert response.status_code == 200
     body = response.json()
-    assert body["sources_configured"] == 6
+    assert body["sources_configured"] == 7
     assert {item["exchange"] for item in body["sources"] if "exchange" in item} == {"binance", "coinbase", "bybit", "kraken"}
-    assert {item.get("provider") for item in body["sources"] if "provider" in item} == {"coingecko", "coinpaprika"}
+    assert {item.get("provider") for item in body["sources"] if "provider" in item} == {"coingecko", "coinpaprika", "coinmarketcap"}
     assert body["live_verified"] is False
 
 
@@ -327,3 +327,39 @@ def test_bybit_and_kraken_ticker_routes_keep_exchange_identity(monkeypatch):
     assert bybit.json()["live_verified"] is False
     assert kraken.json()["live_verified"] is False
 
+
+
+
+def test_top_1000_market_cap_route_returns_1000_ranked_assets(monkeypatch):
+    from app import main
+    rows = [{
+        "id": i, "name": f"Asset {i}", "symbol": f"A{i}",
+        "market_cap_rank": i, "price_usd": 1000-i,
+        "market_cap_usd": 1000000-i, "change_24h_pct": 1.0,
+        "source_timestamp": "2026-12-24T00:00:00+00:00",
+        "received_at": "2026-12-24T00:00:01+00:00",
+        "data_status": "aggregated_market_data", "live_verified": False,
+    } for i in range(1, 1001)]
+    monkeypatch.setattr(main.coinmarketcap_adapter, "get_top_market_cap", lambda: {
+        "schema_version": "1.0", "source": "CoinMarketCap API",
+        "sort": "market_cap_desc", "limit": 1000,
+        "data_status": "aggregated_not_exchange_specific",
+        "live_verified": False, "coins": rows,
+    })
+    response = client.get("/api/v1/coins/top-market-cap-1000")
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body["coins"]) == 1000
+    assert [coin["market_cap_rank"] for coin in body["coins"]] == list(range(1, 1001))
+    assert body["live_verified"] is False
+
+
+def test_top_1000_route_exposes_missing_key_setup(monkeypatch):
+    from app import main
+    from app.exchanges.coinmarketcap import CoinMarketCapDataError
+    def unavailable():
+        raise CoinMarketCapDataError("API key required", setup="Set CMC_PRO_API_KEY.")
+    monkeypatch.setattr(main.coinmarketcap_adapter, "get_top_market_cap", unavailable)
+    response = client.get("/api/v1/coins/top-market-cap-1000")
+    assert response.status_code == 503
+    assert response.json()["detail"]["setup"] == "Set CMC_PRO_API_KEY."
