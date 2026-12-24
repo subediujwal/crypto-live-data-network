@@ -1079,3 +1079,14 @@ Important: this review note may predate the current README and implementation. D
 - Main CI run `51677612274` on `677b7be9cd8d0fc2e9e845dc7ad7ca098bea8653` passed: 212 backend tests / 1 warning, frontend syntax and 22 frontend regressions.
 - Decision: no additional limiter or auth gate needed for the public Top 10,000 POST; preserve the UI workflow. Detailed report: `docs/research/EXPENSIVE_OPERATION_ACCESS_AUDIT_2026-12-25.md`.
 - No Render settings, secrets, paid resources, or production deployment changed.
+
+
+
+## 2026-12-25 — Architecture documentation consistency audit
+
+- Found stale `docs/ARCHITECTURE.md` text claiming endpoint request budgets were still pending, despite merged PRs #61 and #64.
+- Updated the architecture record to describe the actual shared process-local sliding-window budgets, 429/Retry-After and RateLimit headers, private-only `/api/v1/ops/request-budgets` metrics, and the private-mode guard on forced hourly regeneration.
+- Preserved the distinction between process-local aggregate limits and still-deferred per-client limits; no unverified proxy identity is used.
+- Current architecture still records that `app/analysis/analyst.py` contains a pure five-timeframe contract that is not yet wired into an API route. This is the next implementation priority.
+- Main CI after PR #70: run `51677612274` passed 212 backend tests / 1 warning, frontend syntax and 22 frontend market-data tests.
+- Documentation-only change; no production or Render changes.
