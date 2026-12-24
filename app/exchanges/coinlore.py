@@ -336,10 +336,10 @@ class CoinLoreAdapter:
                         if not isinstance(quote, dict) or not isinstance(quote.get("id"), str):
                             continue
                         normalized = {
-                            "price_usd": quote.get("price_usd"),
-                            "market_cap_usd": quote.get("market_cap_usd"),
-                            "volume_24h_usd": quote.get("volume_24h_usd"),
-                            "change_24h_pct": quote.get("percent_change_24h"),
+                            "price_usd": quote.get("price_usd", quote.get("price")),
+                            "market_cap_usd": quote.get("market_cap_usd", quote.get("market_cap")),
+                            "volume_24h_usd": quote.get("volume_24h_usd", quote.get("volume_24h")),
+                            "change_24h_pct": quote.get("percent_change_24h", quote.get("change_24h_pct")),
                             "source_timestamp": source_timestamp,
                             "received_at": quote_received_at,
                         }
