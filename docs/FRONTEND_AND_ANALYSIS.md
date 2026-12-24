@@ -9,3 +9,8 @@ The analysis endpoint calculates RSI(14), MACD(12,26,9), EMA(20), Bollinger Band
 Coinbase candle integration uses venue-native product IDs and Coinbase granularity values. Coinbase candle `start` is a bucket-opening timestamp; the close boundary is calculated from the requested granularity. This is not a latest-trade timestamp, so `live_verified` remains false.
 
 The chart and analysis workspace accepts a venue-native Binance pair symbol (for example, BTCUSDT or ETHUSDT). The user-selected pair is validated by the API adapter before a public request is made. The overview cards show recent BTC and ETH trades from Binance and Coinbase separately; they are not combined into an artificial USD/USDT aggregate.
+
+
+## Top-ten market-cap table
+
+The dashboard calls `/api/v1/coins/top-market-cap` and displays the ten CoinGecko assets ordered by reported market capitalization, including rank, USD price, market cap and 24-hour change. The table refreshes every 60 seconds while the page is visible. The API applies a 60-second in-process cache to reduce calls against the free Demo API quota. Each row labels the data `AGGREGATED · NOT LIVE-VERIFIED` and shows provider update time separately from service receipt time. Provider failures clear the table and show an unavailable state; stale rankings are not silently retained as current.

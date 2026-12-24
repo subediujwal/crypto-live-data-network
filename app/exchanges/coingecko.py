@@ -32,6 +32,7 @@ class CoinGeckoAdapter:
         self._catalogue = None
         self._catalogue_cached_at = 0.0
         self._price_cache: dict[str, tuple[float, dict]] = {}
+        self._top_market_cache: tuple[float, dict] | None = None
 
     def _default_http_get(self, url: str, timeout: float) -> bytes:
         request = Request(url, headers={
@@ -88,6 +89,72 @@ class CoinGeckoAdapter:
             self._catalogue = catalogue
             self._catalogue_cached_at = time.monotonic()
             return catalogue
+
+    def get_top_market_cap(self, *, limit: int = 10) -> dict:
+        """Return the ten largest crypto assets by CoinGecko market-cap rank.
+
+        Values are aggregated provider observations, not exchange-specific trades.
+        Successful results are cached briefly to protect the free API quota.
+        """
+        if limit != 10:
+            raise ValueError("limit must be exactly 10")
+        now = time.monotonic()
+        with self._lock:
+            if self._top_market_cache is not None and now - self._top_market_cache[0] < 60:
+                cached = self._top_market_cache[1]
+                return {**cached, "cache_status": "cached",
+                        "cache_age_seconds": round(now - self._top_market_cache[0], 2)}
+            payload = self._json("/coins/markets", {
+                "vs_currency": "usd",
+                "order": "market_cap_desc",
+                "per_page": 10,
+                "page": 1,
+                "sparkline": "false",
+                "price_change_percentage": "24h",
+            })
+            if not isinstance(payload, list) or len(payload) != 10:
+                raise CoinGeckoDataError("CoinGecko returned an incomplete top-ten market-cap response.")
+            received_at = datetime.now(timezone.utc).isoformat()
+            rows = []
+            for item in payload:
+                if not isinstance(item, dict) or not isinstance(item.get("id"), str):
+                    raise CoinGeckoDataError("CoinGecko returned an invalid top-ten asset row.")
+                rows.append({
+                    "id": item.get("id"),
+                    "name": item.get("name"),
+                    "symbol": item.get("symbol", "").upper(),
+                    "market_cap_rank": item.get("market_cap_rank"),
+                    "price_usd": item.get("current_price"),
+                    "market_cap_usd": item.get("market_cap"),
+                    "volume_24h_usd": item.get("total_volume"),
+                    "change_24h_pct": item.get("price_change_percentage_24h"),
+                    "source_timestamp": item.get("last_updated"),
+                    "received_at": received_at,
+                    "data_status": "aggregated_market_data",
+                    "live_verified": False,
+                })
+            result = {
+                "schema_version": "1.0",
+                "source": self.source,
+                "source_url": f"{self.base_url}/coins/markets",
+                "sort": "market_cap_desc",
+                "quote_currency": "USD",
+                "limit": 10,
+                "received_at": received_at,
+                "cache_status": "fresh",
+                "cache_age_seconds": 0,
+                "data_status": "aggregated_not_exchange_specific",
+                "live_verified": False,
+                "coins": rows,
+                "limitations": [
+                    "Rank and market capitalization are CoinGecko aggregated market-data observations.",
+                    "Values are not exchange-specific prices or executable liquidity.",
+                    "Provider last_updated is distinct from service received_at.",
+                    "CoinGecko Demo API key, rate limits and monthly call quota apply.",
+                ],
+            }
+            self._top_market_cache = (time.monotonic(), result)
+            return result
 
     def get_directory(self, *, search: str = "", page: int = 1, limit: int = 50) -> dict:
         if not isinstance(page, int) or page < 1:

@@ -8,7 +8,7 @@ const webDir = path.join(__dirname, "..", "app", "web");
 const source = fs.readFileSync(path.join(webDir, "app.js"), "utf8");
 const html = fs.readFileSync(path.join(webDir, "index.html"), "utf8");
 const start = source.indexOf("async function loadPrices(){");
-const end = source.indexOf("\n}\n\nlet coinPage", start);
+const end = source.indexOf("\n}\n\nconst compactUsd", start);
 assert.notEqual(start, -1, "dashboard price loader must exist");
 assert.notEqual(end, -1, "dashboard price loader must be complete");
 const loaderSource = source.slice(start, end + 2);
@@ -88,9 +88,20 @@ test("price refresh lock prevents overlapping provider requests", async () => {
   assert.equal(h.context.pricesLoading, false);
 });
 
+test("top-ten section loads CoinGecko market-cap rankings and labels aggregated data", () => {
+  assert.match(source, /\/api\/v1\/coins\/top-market-cap/);
+  assert.match(source, /loadTopCoins\(\)/);
+  assert.match(source, /setInterval\(\(\)=>\{if\(!document\.hidden\)loadTopCoins\(\);\},60000\)/);
+  assert.match(source, /AGGREGATED · NOT LIVE-VERIFIED/);
+  assert.match(source, /No stale rankings are presented as current/);
+  assert.match(html, /id="top-coins"/);
+  assert.match(html, /id="top-coin-rows"/);
+  assert.match(html, /MARKET CAP · USD/);
+});
+
 test("production startup guards the optional refresh button and chart defaults to Coinbase", () => {
   assert.match(source, /const refreshButton=\$\("refresh"\);if\(refreshButton\)refreshButton\.addEventListener/);
-  assert.match(source, /loadHealth\(\);loadPrices\(\);loadGlobalCoins\(\);loadExchangeSnapshots\(\);/);
+  assert.match(source, /loadHealth\(\);loadPrices\(\);loadTopCoins\(\);loadGlobalCoins\(\);loadExchangeSnapshots\(\);/);
   assert.match(source, /setInterval\(\(\)=>\{if\(!document\.hidden&&!chartLoading\)loadChart\(\);\},30000\)/);
   assert.match(source, /chartReloadRequested/);
   assert.match(source, /chartRequestId/);

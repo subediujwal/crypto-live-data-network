@@ -35,3 +35,9 @@
 
 ## Operational constraints
 No database, persistent collector, WebSocket consumer, worker, private exchange credentials, or automated trading is configured. Render Free service may sleep and has resource quotas. Do not claim uninterrupted collection or durable historical storage.
+
+
+## Global asset market-cap view
+- The dashboard requests the ten highest reported market-cap assets from CoinGecko through `/api/v1/coins/top-market-cap`.
+- CoinGecko aggregate values remain separate from exchange adapters and are always marked `live_verified=false`.
+- The successful top-ten response is cached in process for 60 seconds; provider failures remain explicit unavailable responses.
