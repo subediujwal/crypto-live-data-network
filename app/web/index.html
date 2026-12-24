@@ -30,6 +30,12 @@
 <div id="analyst-scenarios" class="analyst-scenarios"></div>
 <div id="analyst-exchanges" class="analyst-exchanges"></div>
 </section>
+<section class="section" id="futures-analytics"><div class="section-head"><div><p class="eyebrow">06 / DERIVATIVES MARKET DATA</p><h2>Futures analytics</h2><span class="muted">Binance USDⓈ-M public market data · no API key</span></div><button id="load-futures" class="outline">Load futures metrics</button></div>
+<p id="futures-status" class="notice">Select a USDT-margined pair in the chart and load mark price, funding, open interest and basis.</p>
+<div id="futures-metrics" class="futures-metrics"><article class="metric"><span>MARK PRICE</span><strong>—</strong><small>Awaiting futures data</small></article><article class="metric"><span>INDEX PRICE</span><strong>—</strong><small>Spot index reference</small></article><article class="metric"><span>LAST FUNDING</span><strong>—</strong><small>Historical funding event</small></article><article class="metric"><span>OPEN INTEREST</span><strong>—</strong><small>Base-asset contract quantity</small></article></div>
+<div id="futures-history" class="futures-history"></div>
+<p class="muted">Coverage note: historical open interest is limited to the latest 30 days and may contain gaps. Top-trader long/short ratios are omitted because Binance requires an API key. Comprehensive liquidation REST history is not claimed; the legacy all-market endpoint is discontinued.</p>
+</section>
 <section class="section" id="signal-archive"><div class="section-head"><div><p class="eyebrow">05 / FOUR-HOUR RESEARCH</p><h2>Signal archive &amp; performance</h2><span class="muted">Bullish, bearish, neutral and no-opportunity research records · no trade execution</span></div><button id="refresh-signals" class="outline">Refresh archive</button></div>
 <p id="signal-archive-status" class="notice">Checking durable signal archive configuration…</p>
 <div class="signal-performance-grid">
