@@ -240,6 +240,7 @@ test("CoinLore MCP report adds support, resistance, benchmark correlation, forec
   assert.match(source, /technical_analysis/);
   assert.match(source, /forecast_detail/);
   assert.match(source, /news_detail/);
+  assert.match(source, /six MCP research tools/);
   assert.match(source, /CoinLore MCP source/);
   assert.match(source, /not verified by CoinLore/);
   assert.match(html, /read-only CoinLore MCP research/);
