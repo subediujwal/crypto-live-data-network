@@ -953,3 +953,16 @@ Important: this review note may predate the current README and implementation. D
 - Final diff audit: only Top 10,000 retry-button feedback, one frontend regression test, and project research/record/handoff documentation changed. The already-merged backend cooldown was not duplicated.
 - No Render settings, environment variables, secrets, paid resources, provider choices, schedules or production deployment changed.
 - Next: audit and separate the Top 10,000 status read from refresh initiation; preserve progressive loading and provide an explicit refresh action.
+
+
+## 2026-12-25 — Analysis candle response caches merged
+
+- PR #50 merged as `862d4430bbbb24066a143176bc405f8c39654ba1`.
+- Added `app/cache.py`: bounded process-local TTL cache, per-key single-flight loading, deep-copy isolation, LRU eviction and exception non-caching.
+- Single-timeframe Binance analysis, multi-timeframe candle bundles and research-summary candle analysis now use a 15-second cache keyed by normalized symbol and query parameters.
+- Cache status/age is exposed and original source/receipt timestamps are preserved. Multi-timeframe and research-summary routes fetch a fresh recent trade on every request; live trade observations are not cached with historical candles.
+- Added cache unit tests for fresh/cached values, copy isolation, expiry, single-flight, LRU eviction, exception handling and configuration validation. Added route tests for cache hits, fresh-trade refresh and key separation.
+- Exact final PR-head CI run `51674122472` passed 195 backend tests / 1 existing warning, frontend JavaScript syntax and frontend market-data regressions.
+- During review, found PR #49 had been merged after the cache branch was created. Audited and preserved its Top 10,000 cooldown retry UI feedback by merging latest main into the cache branch before PR completion; no duplicate UI change was made.
+- No provider, Render setting, secret, paid resource, schedule, trading action or production deployment changed.
+- Remaining request-budget work: global app-level rate limits, forced hourly research cooldown, read-only Top 10,000 status, cold-cache direct GET behaviour, trusted client identity and metrics.

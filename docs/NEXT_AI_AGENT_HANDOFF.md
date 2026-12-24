@@ -773,3 +773,13 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - The Top 10,000 retry button now reads API `detail.message`, `retry_after_seconds` and the `Retry-After` header; it displays the wait, disables premature retry attempts and re-enables itself afterward. Backend cooldown logic remains the existing merged implementation.
 - Next foundation task: make status inspection read-only and move refresh initiation to an explicit action without breaking progressive loading. Then address direct cold-cache Top 10,000 GET, per-symbol research caches and a shared/global request budget. Per-client limits remain deferred until trusted proxy identity is verified.
 - Production is not deployed; Render auto-deploy remains disabled and explicit deployment approval is still required.
+
+
+## 2026-12-25 handoff — analysis candle caches merged
+
+- PR #50 merged to current main as `862d4430bbbb24066a143176bc405f8c39654ba1`.
+- `app/cache.py` provides a bounded process-local per-key single-flight TTL cache. TTL is 15 seconds for single-timeframe analysis, multi-timeframe candle bundles and research-summary candle analysis.
+- Cache status and age are exposed; source/receipt timestamps remain original. Multi-timeframe and research-summary routes always fetch the latest trade separately, so live trade observations are not cached with historical candles.
+- PR-head CI `51674122472` passed: 195 backend tests / 1 existing warning, frontend syntax and frontend market-data regressions.
+- PR #49's Top 10,000 cooldown retry UI was audited and preserved. It displays server cooldown metadata and disables premature retries.
+- Next: implement the remaining request-budget controls in small steps: forced hourly research cooldown, read-only Top 10,000 status, safe cold-cache GET behaviour, then global request budgets/rate limits and lightweight metrics. Keep per-client limits blocked until trusted Render proxy identity is verified.

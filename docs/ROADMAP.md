@@ -33,6 +33,7 @@ This roadmap describes the current GitHub `main` implementation, not the older p
 - [x] SMA, EMA, RSI, MACD, Bollinger Bands, ATR, VWAP and deterministic analysis methodology.
 - [x] Support/resistance, momentum, realized volatility, breakout and market-structure fields in the Binance analysis response.
 - [x] Independent 1h, 4h and 1d multi-timeframe analysis with partial-failure reporting.
+- [x] 15-second process-local caches for single-timeframe, multi-timeframe and research-summary candle analysis; latest trade observations are fetched fresh on every multi-timeframe/research-summary request.
 - [x] On-demand AI-friendly research summary with candle-window and recent-trade provenance.
 - [x] Read-only Binance Futures research snapshot.
 - [x] Pure five-timeframe analyst report contract (15m, 1h, 4h, 6h, 1d) with quote-safe reference selection, event-time alignment, duplicate-timeframe rejection and bounded non-probabilistic evidence scoring.
