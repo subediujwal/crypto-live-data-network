@@ -9,6 +9,7 @@
 - [x] Coinbase public OHLCV adapter with venue-native product IDs.
 - [x] Preserve source, venue, timestamps, status and verification limitations.
 - [x] Add latest public trade endpoints for Binance and Coinbase with event-time freshness thresholds.
+- [x] Add Binance rolling 24-hour price movement and volume statistics with explicit unverified status.
 - [x] Validate numeric payloads, symbol/product IDs, intervals, limits and candle chronology.
 - [ ] Add trade-level or WebSocket event timestamps for stronger latest-market freshness verification.
 - [ ] Add validated order-book snapshots and a third exchange adapter.
