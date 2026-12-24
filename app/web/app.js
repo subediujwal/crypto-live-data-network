@@ -399,6 +399,12 @@ async function loadHomeSignal(){
    return;
   }
   const venueLabel=venues[0].toUpperCase()+" Spot";
+  const observation=report.market_observation;
+  if(!observation||observation.live_verified!==true||String(observation.exchange||"").toLowerCase()!==venues[0]){
+   const reason=report.market_observation_error?.error||"The latest same-venue trade event is not verified.";
+   homeSignalSet("NO QUALIFIED SIGNAL","Historical candles alone are not enough. A fresh, event-time-verified trade from the same exchange is required before issuing a directional signal.","3/3 timeframes","TRADE NOT VERIFIED",venueLabel+" · "+reason,"Generated "+String(report.generated_at||"time unavailable")+" · "+symbol+" · no directional signal.");
+   return;
+  }
   const checks=ordered.map(item=>{
    const a=item.analysis,hasValue=value=>value!==null&&value!==undefined&&value!==""&&Number.isFinite(Number(value));
    const rsi=hasValue(a.rsi_14)?Number(a.rsi_14):NaN,macd=hasValue(a.macd)?Number(a.macd):NaN,signal=hasValue(a.macd_signal)?Number(a.macd_signal):NaN;
@@ -413,7 +419,7 @@ async function loadHomeSignal(){
   const direction=bullish?"BUY RESEARCH":bearish?"SELL RESEARCH":"HOLD · NO QUALIFIED SIGNAL";
   const reason=bullish?"All three timeframes align bullish: trend, MACD and RSI confirmation.":bearish?"All three timeframes align bearish: trend, MACD and RSI confirmation.":"The strict three-timeframe confirmation is not met. No directional signal is issued.";
   const receipts=ordered.map(x=>x.timeframe+": "+String(x.received_at||"receipt time unavailable")).join(" · ");
-  homeSignalSet(direction,reason,"3/3 checked","COMPLETE · CANDLES ONLY",venueLabel+" · "+receipts,"Generated "+String(report.generated_at||"time unavailable")+" · "+symbol+" · not live-verified"+(report.fallback_used?" · Bybit fallback used":""));
+  homeSignalSet(direction,reason,"3/3 checked","TRADE VERIFIED · CANDLES ONLY",venueLabel+" · "+receipts,"Generated "+String(report.generated_at||"time unavailable")+" · "+symbol+" · trade event verified; candles remain historical"+(report.fallback_used?" · Bybit fallback used":""));
  }catch(e){
   if(requestId!==homeSignalRequestId)return;
   homeSignalSet("NO QUALIFIED SIGNAL","Research data unavailable: "+safe(e.message),"—","UNAVAILABLE","No stale or partial signal is displayed.","Could not verify "+symbol+".");
