@@ -133,7 +133,9 @@ function renderAnalystScenario(scenario,quote){
  const rr=scenario.risk_reward;
  return '<div class="scenario-card"><div class="scenario-head"><b>'+safe(scenario.direction.toUpperCase())+'</b><span class="tag">'+safe(scenario.status)+'</span></div><div class="scenario-grid"><div><small>ENTRY REFERENCE</small><strong>'+fmt(zone.low,quote)+' – '+fmt(zone.high,quote)+'</strong></div><div><small>INVALIDATION</small><strong>'+fmt(scenario.invalidation_level,quote)+'</strong></div><div><small>TARGET 1</small><strong>'+fmt(scenario.targets[0],quote)+'</strong></div><div><small>TARGET 2</small><strong>'+fmt(scenario.targets[1],quote)+'</strong></div><div><small>R:R · TARGET 1 / 2</small><strong>'+rr.target_1.toFixed(2)+' / '+rr.target_2.toFixed(2)+'</strong></div><div><small>CONFIDENCE SCORE</small><strong>'+scenario.confidence.score+'/100 · '+safe(scenario.confidence.label)+'</strong></div></div><p>'+safe(scenario.activation_condition)+'</p><small class="muted">Evidence score, not a probability. Conditional research only.</small></div>';
 }
+let analystRequestId=0;
 async function loadAnalyst(){
+ const requestId=++analystRequestId;
  const symbol=$("chart-symbol").value.trim().toUpperCase();
  const status=$("analyst-status");
  const button=$("run-analyst");
@@ -141,9 +143,11 @@ async function loadAnalyst(){
  button.disabled=true;button.textContent="Analyzing…";
  status.textContent="Fetching five completed-candle timeframes and independent exchange observations…";
  $("analyst-summary").innerHTML='<div class="empty">Building source-aware report…</div>';
+ $("quick-analysis-direction").textContent="ANALYSIS RUNNING";$("quick-analysis-confidence").textContent="—";$("quick-analysis-quality").textContent="CHECKING";$("quick-analysis-reason").textContent="Refreshing selected coin; previous result cleared."; $("quick-analysis-source").textContent="Verifying recent-trade sources";$("quick-analysis-meta").textContent="Fetching five-timeframe research…";
  $("analyst-timeframes").innerHTML="";$("analyst-scenarios").innerHTML="";$("analyst-exchanges").innerHTML="";
  try{
   const report=await get("/api/v1/analyst/"+encodeURIComponent(symbol));
+  if(requestId!==analystRequestId)return;
   const market=report.current_market;
   const quickBias=String(report.research_bias||"insufficient_data");
   const quickDirectional=report.research_status==="conditional_scenarios"&&(quickBias==="bullish_research_bias"||quickBias==="bearish_research_bias");
@@ -164,10 +168,11 @@ async function loadAnalyst(){
   const age=report.cache_age_seconds!==null&&report.cache_age_seconds!==undefined?" · cache "+Math.round(Number(report.cache_age_seconds))+"s":"";
   status.textContent="Source-aware report · "+safe(report.symbol)+" · "+safe(report.generated_at)+" · "+safe(report.data_quality.status)+age+(reasons.length?" · "+reasons.join(" "):"");
  }catch(e){
+  if(requestId!==analystRequestId)return;
   $("analyst-summary").innerHTML='<div class="empty">Analyst report unavailable: '+safe(e.message)+'</div>';
   $("quick-analysis-direction").textContent="ANALYSIS UNAVAILABLE";$("quick-analysis-confidence").textContent="—";$("quick-analysis-quality").textContent="DEGRADED";$("quick-analysis-reason").textContent=safe(e.message);$("quick-analysis-source").textContent="No current source verification";$("quick-analysis-meta").textContent="Could not retrieve the selected coin research snapshot.";
   status.textContent="Analyst request failed: "+safe(e.message);
- }finally{button.disabled=false;button.textContent="Analyze current pair";}
+ }finally{if(requestId===analystRequestId){button.disabled=false;button.textContent="Analyze current pair";}}
 }
 
 function renderMarketRanking(rows,kind){
