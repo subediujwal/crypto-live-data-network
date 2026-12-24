@@ -78,4 +78,4 @@ Coverage is intentionally limited to the five named Binance Spot USDT pairs. Tra
 
 ### Publication architecture note
 
-The source GitHub repository is private. Although the hourly publisher can write reports into `docs/research/`, those files are not publicly readable by the Render website while they remain in this private repository. PR #14 is draft-only pending an owner decision on a safe public report destination; do not treat hourly website publication as active yet.
+The source GitHub repository remains private. The dashboard obtains `docs/research/latest.json` and `history.json` through `/api/v1/research/hourly/{latest|history}`, a same-origin backend proxy. The proxy uses the server-only `GITHUB_RESEARCH_READ_TOKEN` environment variable and exposes only the two generated JSON reports; it never exposes the credential or source repository contents. Configure a fine-grained GitHub token with Contents: read access to this repository only in Render Environment. No token belongs in frontend code, source files, or chat.
