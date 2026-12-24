@@ -723,3 +723,9 @@ Important: this review note may predate the current README and implementation. D
 - Both PR #37 and PR #38 are now integrated into GitHub `main`. The directory recovery code is merged and CI-verified.
 - Rechecked Render: production remains on `b59541ace443f72e92504773c18f96427c7bc421`, service branch `main`, auto-deploy disabled. GitHub main is now 37 commits ahead of production. No deployment was triggered.
 - The public website therefore has not received these fixes yet. A deploy of current `main` would include all 37 commits, not only the coin-directory repairs. Obtain explicit user approval after explaining this release scope before triggering a production deploy.
+
+
+### Final release delta correction — 2026-12-25
+
+- After the PR #38 merge and two documentation commits, GitHub `main` is 39 commits ahead of the last observed Render production commit `b59541ace443f72e92504773c18f96427c7bc421` (compare result: ahead 39, behind 0). Production remains unchanged and auto-deploy is disabled.
+- Both directory repairs are merged and CI-verified, but remain unavailable on the public site until deployment. Deploying current `main` would release all 39 commits, not just these fixes. Obtain explicit user approval before triggering it.

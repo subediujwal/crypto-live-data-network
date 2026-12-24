@@ -558,3 +558,9 @@ Production: Render service `srv-dcme15bl550s738dak50` is configured on `main` wi
 - PR #37 and #38 fixes are integrated into `main`: quote-null-safe rows, progressive first-1,000 visibility during Top 10,000 refresh, partial-data retention after later-page failures, labelled Top-100 CoinLore fallback, and null percentage changes rendered as unavailable.
 - Production Render remains at `b59541ace443f72e92504773c18f96427c7bc421`; auto-deploy is off. GitHub `main` is 37 commits ahead of production. No deploy has occurred.
 - The website is not fixed live until these commits are deployed. Do not trigger production deploy without explicit user approval. Deploying current `main` releases 37 commits beyond the live build; explain this scope and ask approval. Post-deploy, verify health, Top 100 JSON, Top 10,000 status and progressive snapshot, then inspect the browser directory and retry behavior.
+
+
+### Final release delta correction — 2026-12-25
+
+- GitHub `main` is 39 commits ahead of production commit `b59541ace443f72e92504773c18f96427c7bc421` after merging PR #38 and recording the project handoff. Render remains on the older commit; auto-deploy is off.
+- PR #37 and PR #38 are merged and CI-verified, but the public site is not yet fixed. Deploying current `main` would release 39 commits beyond production. Ask for explicit user approval before any production deploy.
