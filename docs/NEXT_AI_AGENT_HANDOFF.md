@@ -803,3 +803,12 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - A non-blocking cache-only accessor avoids waiting on the adapter's full-fetch lock. Existing partial progress, retry cooldown and ready-cache semantics are preserved.
 - Next: add a conservative process-local global request budget for high-cost routes, test/document process-local reset behaviour, protect force operations with an approved private-mode/admin mechanism, and add lightweight metrics. Per-client rate limits remain deferred until trusted Render proxy identity is verified.
 - Production remains undeployed; Render auto-deploy is disabled and explicit deployment approval is required.
+
+## 2026-12-25 handoff — first-stage shared request budgets
+
+- Branch `feat/process-local-upstream-request-budget` adds `app/budget.py` and shared process-local token buckets.
+- `market_data`: capacity 120, refill 2 tokens/second. `research_candles`: capacity 30, refill 0.5 tokens/second.
+- Direct Binance/Coinbase/Bybit/Kraken market routes consume market-data tokens. Uncached analysis candle loads consume research tokens. Fresh recent-trade observations consume market-data tokens; candle-cache hits do not consume research tokens.
+- HTTP 429 includes `Retry-After` and `scope=shared_process_all_visitors`. No client IP/forwarded header is used. The buckets reset on process restart/sleep and are shared across visitors.
+- CI run `51675864872` passed 209 backend tests / 1 existing warning, frontend syntax and frontend market-data regressions.
+- Remaining: extend budgets to CoinLore research/Binance Futures cache misses if justified, add lightweight upstream metrics, test/document restart reset behaviour, and verify trusted proxy identity before per-client limits. Do not add paid storage or trust arbitrary `X-Forwarded-For`.
