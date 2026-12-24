@@ -33,7 +33,7 @@ Tests: `pytest -q`
 - `GET /api/v1/coins/top-market-cap-10000` — exactly 10,000 CoinLore-ranked assets, 50 per page in the dashboard, with USD price, market cap, 24h change and separate provider/receipt timestamps. Uses 100 sequential 100-row pages from the keyless CoinLore API; successful payload cached for five minutes.
 - `GET /api/v1/coins/top-market-cap-10000/status` — read-only refresh status/progress; returns the complete snapshot only when a fresh complete cache is already available. It never starts provider work.
 - `GET /api/v1/coins?search=bitcoin&page=1&limit=50` — keyless CoinLore global directory. With no search, it pages the lightweight `/assets/` catalogue and fetches selected-page USD quotes in one batch; with search, CoinLore returns up to 20 ranked matches with optional market fields. Catalogue metadata is cached in-process for 24 hours and quotes for 60 seconds. If quote data is unavailable, asset names remain visible with price marked unavailable.
-- `GET /api/v1/coin-research/{coin_id}` — eleven CoinLore research sections for a single numeric provider ID: quote, project profile, markets, liquidity, social statistics, daily OHLCV, 24-hour intraday history, multi-period sparklines, technicals, performance and model forecast. The shareable website profile is `/asset/{coin_id}?rank={rank}`; Top 10,000 rows link directly to profiles and include previous/next market-cap-rank navigation.
+- `GET /api/v1/coin-research/{coin_id}` — eleven CoinLore research sections for a single numeric provider ID: quote, project profile, markets, liquidity, social statistics, daily OHLCV, 24-hour intraday history, multi-period sparklines, technicals, performance and model forecast. The shareable website profile is `/asset/{coin_id}`. The current browser workflow opens profiles from Global Coin Search in a separate tab. The legacy Top 10,000 snapshot API remains backend-only and is not requested by the browser.
 - `POST /api/v1/coins/top-market-cap-10000/refresh` — explicitly retries a failed background refresh. The legacy `/api/v1/coins/top-market-cap-1000` path remains as a compatibility alias and now returns 10,000 assets.
 - `GET /api/v1/coins/top-market-cap` — top 100 assets ordered by CoinPaprika-reported USD market capitalization, including USD price, market cap, 24h change, provider timestamp and service receipt time. Aggregated and not exchange-specific/live-verified. Valid named assets remain listed when an individual quote field is missing; unavailable values are returned as null.
 - `GET /api/v1/prices/BTCUSDT` — Binance price ticker (unverified; source event timestamp absent).
@@ -48,6 +48,7 @@ Recent-trade endpoints mark an observation verified only when the exchange event
 - `GET /assistant/market/BTCUSDT?interval=15m&limit=100` — uncached, browser-readable HTML rendering of the same AI research snapshot, for clients that cannot expose JSON responses.
 - `GET /api/v1/research/summary/BTCUSDT?interval=1h&limit=100` — versioned AI-friendly snapshot with latest trade, candle window, analysis, provenance, and explicit quality status.
 - `GET /api/v1/analysis/multi-timeframe/BTCUSDT?limit=100` — separate 1h, 4h and 1d analysis windows with per-timeframe provenance and partial-failure states.
+- `GET /api/v1/analysis/signal/BTCUSDT` — on-demand conditional BUY/SELL/HOLD research. BUY/SELL requires three completed Binance Spot candle windows verified against Binance server time plus a fresh same-pair event-time trade; if server time, candles, or trade freshness is unavailable, the result is HOLD. Shared process-local budget: 6 requests per 60 seconds. Evidence scores are not probabilities; no order execution is available.
 - `GET /api/v1/analysis/analyst/BTCUSDT` — private-mode-only five-timeframe research (15m, 1h, 4h, 6h, 1d), with fresh Binance, Bybit Spot and Coinbase recent-trade observations, quote/event-time alignment, and explicit partial-data states. Requires `APP_ACCESS_MODE=private` plus HTTP Basic authentication; the shared process-local budget is 3 requests per 60 seconds. Research only; no order execution.
 - `GET /docs` and `GET /openapi.json` — interactive and machine-readable API contracts.
 
@@ -56,7 +57,7 @@ Recent-trade endpoints mark an observation verified only when the exchange event
 - Render dashboard: https://dashboard.render.com/web/srv-dcme15bl550s738dak50
 - GitHub: https://github.com/subediujwal/crypto-live-data-network
 
-The existing Render Web Service is on the Free plan. Free-tier sleep behavior, quotas, and availability limitations apply. No database, paid add-on, or paid plan is configured. The Top 10,000 directory, global asset catalogue, coin search and per-coin research use CoinLore's keyless API; no API credential is required.
+The existing Render Web Service is on the Free plan. Free-tier sleep behavior, quotas, and availability limitations apply. No database, paid add-on, or paid plan is configured. Global Coin Search and per-coin research use CoinLore's keyless API; the retained Top 10,000 snapshot API is not loaded by the browser. No API credential is required.
 
 ## Data limitations
 - Binance ticker response contains no source event timestamp.
@@ -73,7 +74,7 @@ The existing Render Web Service is on the Free plan. Free-tier sleep behavior, q
 See [Architecture](docs/ARCHITECTURE.md), [Data contract](docs/DATA_CONTRACT.md), [Frontend and analysis](docs/FRONTEND_AND_ANALYSIS.md), and [Roadmap](docs/ROADMAP.md).
 
 ## Cryptocurrency logos
-The dashboard displays coin marks beside assets in the Top 100, Top 10,000, and global catalogue, plus Bitcoin and Ethereum overview cards. Logo images are presentation-only and do not affect market-data provenance. The UI tries the CoinCap public icon CDN first, then the CC0 `cryptocurrency-icons` collection, and finally a ticker badge if no image exists. Image availability depends on third-party CDNs and browser connectivity.
+The dashboard displays coin marks beside assets in the Top 100 and global catalogue, plus Bitcoin and Ethereum overview cards. Logo images are presentation-only and do not affect market-data provenance. The UI tries the CoinCap public icon CDN first, then the CC0 `cryptocurrency-icons` collection, and finally a ticker badge if no image exists. Image availability depends on third-party CDNs and browser connectivity.
 
 ## Hourly background research
 
@@ -88,11 +89,11 @@ Coverage is intentionally limited to the five named Binance Spot USDT pairs. Tra
 The source GitHub repository remains private. The dashboard obtains `docs/research/latest.json` and `history.json` through `/api/v1/research/hourly/{latest|history}`, a same-origin backend proxy. The proxy uses the server-only `GITHUB_RESEARCH_READ_TOKEN` environment variable and exposes only the two generated JSON reports; it never exposes the credential or source repository contents. Configure a fine-grained GitHub token with Contents: read access to this repository only in Render Environment. No token belongs in frontend code, source files, or chat.
 
 
-Coin profiles open in a separate browser tab from both the Top 10,000 directory and global coin search, leaving the directory available. Each profile also displays a responsive 30/90/180/365-day daily candlestick chart from the same CoinLore OHLCV research response, with source and receipt provenance. The chart is aggregated USD daily data (up to 365 completed UTC days), not an exchange-specific live feed.
+Coin profiles open in a separate browser tab from Global Coin Search, leaving the search results available. Each profile also displays a responsive 30/90/180/365-day daily candlestick chart from the same CoinLore OHLCV research response, with source and receipt provenance. The chart is aggregated USD daily data (up to 365 completed UTC days), not an exchange-specific live feed.
 
 
 ## Production coin research profiles
-The Top 10,000 market-cap directory and ranked coin research profiles are deployed on Render. Selecting a coin opens its profile in a new browser tab. Profiles include eleven on-demand CoinLore research sections and a daily USD OHLCV candlestick chart (30/90/180/365-day views). Missing provider fields are explicitly unavailable rather than inferred. Data is aggregated and not exchange-live-verified; the first cold directory refresh requires about 100 paced provider requests.
+Global Coin Search opens individual coin research profiles in a new browser tab. The legacy Top 10,000 snapshot API is retained for optional backend research but is not part of the current browser interface. Profiles include eleven on-demand CoinLore research sections and a daily USD OHLCV candlestick chart (30/90/180/365-day views). Missing provider fields are explicitly unavailable rather than inferred. Data is aggregated and not exchange-live-verified; the first cold directory refresh requires about 100 paced provider requests.
 
 
 ## CoinLore MCP research enrichment
@@ -100,9 +101,9 @@ The on-demand coin profile now includes an additional read-only CoinLore MCP res
 
 
 ## Research-first loading and resource policy
-- The landing page performs no market-data requests. It presents deliberate entry points for scheduled hourly research and the Top 10,000 coin research directory.
+- The landing page performs no market-data requests. It presents deliberate entry points for Global Coin Search and Market Research & Signals.
 - Market overview, gainers/losers, Top 100, charts, exchange comparisons, global catalogue search and indicator workspaces are loaded only when the user opens the relevant section.
-- Removed automatic browser polling for prices, hourly reports, rankings, multi-timeframe signals and charts. The Top 10,000 cold refresh remains user-initiated; progress is checked every 15 seconds only while the directory/movers workspace remains open, and polling stops when the user leaves.
+- Removed automatic browser polling for prices, hourly reports, rankings, multi-timeframe signals and charts. The retired Top 10,000 browser directory is not requested; no directory refresh or progress polling runs in the browser.
 - Hourly research is fetched on demand and cached in the page for that visit; the user can request a fresh report manually. It does not continuously poll the private GitHub report proxy.
 - Per-coin research remains the primary workflow: the selected asset's REST/MCP sections load on demand, with provider pacing, per-coin caching, and explicit unavailable/partial states. There is no bulk profile crawl.
 - These changes reduce idle browser traffic and avoid repeatedly waking the Render Free service for hidden widgets. They do not change the underlying provider's own update schedule or guarantee Render availability.
