@@ -247,4 +247,9 @@ test("global asset directory uses keyless CoinLore search and honest search limi
   assert.match(source, /data\.search_limited/);
   assert.match(source, /provider search capped at 20/);
   assert.doesNotMatch(source, /CoinGecko global asset catalogue/);
+  assert.match(source, /class="global-coin-row" data-coin-id=/);
+  assert.match(source, /globalCoinRows\.addEventListener\("click"/);
+  assert.match(source, /globalCoinRows\.addEventListener\("keydown"/);
+  assert.match(source, /openAssetResearchInNewTab\(row\.dataset\.coinId/);
+  assert.ok(cssForTest.includes(".global-coin-row{cursor:pointer}"));
 });
