@@ -521,3 +521,12 @@ Important: this review note may predate the current README and implementation. D
 
 
 - Cache-expiry regression found during final review: adapter state could remain `ready` after its 300-second cache expired, preventing a new background refresh from starting. Expired cache plus prior `ready` state now resolves to `idle`, and a regression test verifies refresh restarts after expiry.
+
+
+## 2026-12-24 — Top 10,000 deployment and ranked coin research profiles
+- PR #21 was merged to main as squash commit b388ea9cfafe86b8f79762d4fe99e510f44b7fcc after exact-head GitHub Actions success.
+- Render service crypto-live-data-network-api deployed that commit. Deploy dep-dcmku061egvs73eq6c10 reached status live; Render logs confirmed successful build, service-live event, homepage HTTP 200 and health HTTP 200. The service remains on its existing Free plan with auto-deploy off.
+- A direct external HTTP probe from the current execution container was blocked by DNS/network restrictions, so the complete 10,000-row runtime response has not been independently read back from this session. The website starts the background refresh when loaded and reports progress until all 100 provider pages pass validation.
+- Started feature branch feat/top-10000-coin-research-profiles. Added CoinLore detail retrieval for nine sections per asset: ticker quote, project info, top markets, liquidity, social statistics, daily OHLCV, technical indicators, performance and forecast. Responses preserve raw provider data, per-section source timestamp if supplied, service receipt time, cache status and explicit availability.
+- All CoinLore adapter requests now share a serialized ~1 request/second request gate; research sections have per-field in-process TTLs and HTTP 429 stops subsequent calls while preserving Retry-After. Profile pages are on-demand rather than bulk-prefetched, to avoid a 90,000-call crawl and respect provider fair use.
+- Added /api/v1/coin-research/{coin_id}, shareable /asset/{coin_id}?rank={rank} pages, clickable Top 10,000 directory entries, previous/next rank navigation and full raw-response panels. Added adapter, API and frontend regression tests; exact-head CI still required before merge/deploy.
