@@ -11,14 +11,16 @@ from fastapi.staticfiles import StaticFiles
 from app.analysis.indicators import analyze_candles
 from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
 from app.exchanges.coinbase import CoinbaseAdapter
+from app.exchanges.coingecko import CoinGeckoAdapter, CoinGeckoDataError
 
 app = FastAPI(
     title="Crypto Live Data Network API",
     description="Source-aware cryptocurrency market data, technical analysis, and AI-friendly JSON APIs. Venue identity and timestamp semantics are preserved.",
-    version="0.4.0",
+    version="0.5.0",
 )
 binance_adapter = BinanceSpotAdapter()
 coinbase_adapter = CoinbaseAdapter()
+coingecko_adapter = CoinGeckoAdapter()
 WEB_DIR = Path(__file__).parent / "web"
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
@@ -69,7 +71,7 @@ def health() -> dict:
 @app.get("/api/v1/data-quality", tags=["data"])
 def data_quality() -> dict:
     return {
-        "status": "configured_not_checked", "live_verified": False, "sources_configured": 2,
+        "status": "configured_not_checked", "live_verified": False, "sources_configured": 3,
         "sources": [
             {"exchange": "binance", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["ticker_price", "recent_trade", "rolling_24h_statistics", "ohlcv_klines"],
@@ -77,10 +79,33 @@ def data_quality() -> dict:
             {"exchange": "coinbase", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["recent_trade", "ohlcv_candles"],
              "limitations": ["Recent trade is live_verified only when event age is within the requested threshold.", "Candle start is a bucket boundary, not a latest-trade timestamp.", "Public candle endpoint is window-limited to 350 records."]},
+            {"provider": "coingecko", "status": "configured_not_checked", "live_verified": False,
+             "available_data": ["global_asset_catalogue", "aggregated_usd_prices"],
+             "limitations": ["Requires a free CoinGecko Demo API key.", "Catalogue assets are not necessarily active tradable markets.", "Aggregated prices are not exchange-specific trades."]},
         ],
-        "message": "Two public exchange adapters are configured. This endpoint does not probe exchange connectivity; request each market-data endpoint to establish current availability and freshness.",
+        "message": "Two exchange adapters and one global asset-data provider are configured. This endpoint does not probe upstream connectivity.",
         "checked_at": datetime.now(timezone.utc).isoformat(),
     }
+
+
+@app.get("/api/v1/coins", tags=["global asset directory"])
+def get_global_coin_directory(
+    search: str = Query(default="", max_length=100),
+    page: int = Query(default=1, ge=1),
+    limit: int = Query(default=50, ge=1, le=100),
+) -> dict:
+    """Search and paginate the global asset catalogue with batched aggregated USD prices."""
+    try:
+        return coingecko_adapter.get_directory(search=search, page=page, limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except CoinGeckoDataError as exc:
+        status = 429 if exc.status_code == 429 else 503
+        raise HTTPException(status_code=status, detail={
+            "source": "coingecko", "error": str(exc),
+            "upstream_status": exc.status_code, "data_status": "unavailable",
+            "setup": "Create a free CoinGecko Demo API key and set COINGECKO_DEMO_API_KEY in Render Environment. Do not put the key in frontend code or GitHub.",
+        }) from exc
 
 
 @app.get("/api/v1/prices/{symbol}", tags=["market data"])
@@ -155,8 +180,6 @@ def get_coinbase_candles(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ExchangeDataError as exc:
         raise _upstream_http_error(exc, "coinbase") from exc
-
-
 
 
 @app.get("/api/v1/analysis/multi-timeframe/{symbol}", tags=["analysis"])
