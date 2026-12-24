@@ -10,6 +10,8 @@ def test_dashboard_and_static_assets_are_served():
     assert "Crypto Live Data Network" in page.text
     assert "Search all listed coins" in page.text
     assert 'id="global-coin-rows"' in page.text
+    assert 'href="https://coinlore.com/"' in page.text
+    assert "Global asset directory and search data provided by" in page.text
     css = client.get("/static/styles.css")
     assert css.status_code == 200
     assert ".directory-tools" in css.text
