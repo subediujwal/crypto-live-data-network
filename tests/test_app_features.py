@@ -567,7 +567,10 @@ def test_dashboard_uses_event_time_verified_coinbase_prices_and_periodic_refresh
     assert "nextPriceRefreshAt" in script
     assert "retryDelays" in script
     assert "LIVE-VERIFIED" in script and "STALE" in script and "UNAVAILABLE" in script
-    assert "source_timestamp" in script and "received_at" in script and "freshness?.age_ms" in script
+    assert "source_timestamp" in script and "received_at" in script and "freshness?.max_age_ms" in script and "Date.now()-eventMs" in script
+    assert "function updateTradeMeta(key)" in script
+    assert "Object.keys(displayedTrades).forEach(updateTradeMeta)" in script
+    assert 'document.addEventListener("visibilitychange"' in script
     assert '$(key+"-price").textContent="—";' in script
     assert "loadGlobalCoins" in script
     assert '$("chart-interval").addEventListener("change",()=>{chartEndTimeMs=null;loadChart();loadAnalysis();});' in script
