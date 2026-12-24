@@ -297,7 +297,8 @@ async function loadChart(){
  const empty=$("chart-empty");
  canvas.__chartState=null;
  const venueLabel=exchange==="coinbase"?"COINBASE":"BINANCE SPOT";
- $("chart-title").textContent=symbol+" · "+interval+" · "+venueLabel;
+ let venueSymbol=symbol;
+ $("chart-title").textContent=venueSymbol+" · "+interval+" · "+venueLabel;
  $("chart-meta").textContent="Requesting "+chartLimit+" historical candles…";
  empty.textContent="Loading "+venueLabel+" candlestick data…";
  empty.classList.remove("hidden");
@@ -313,6 +314,7 @@ async function loadChart(){
    let base=symbol.slice(0,-quote.length);
    if(base==="XBT")base="BTC";
    const product=base+"-USD";
+   venueSymbol=product;
    const count=Math.min(chartLimit,349);
    const endSec=requestedEndTimeMs===null?Math.floor(Date.now()/1000):Math.floor(requestedEndTimeMs/1000);
    const startSec=endSec-seconds*count;
@@ -323,6 +325,7 @@ async function loadChart(){
    if(requestedEndTimeMs!==null)params.set("end_time_ms",String(requestedEndTimeMs));
    endpoint="/api/v1/candles/"+encodeURIComponent(symbol)+"?"+params.toString();
   }
+  $("chart-title").textContent=venueSymbol+" · "+interval+" · "+venueLabel;
   const d=await get(endpoint);
   if(requestId!==chartRequestId)return;
   if(!Array.isArray(d.candles)||d.candles.length<2)throw new Error("The exchange returned fewer than two candles.");
@@ -369,7 +372,7 @@ async function loadChart(){
   ctx.fillStyle="#8bb6ff";ctx.fillText(last.c.toLocaleString("en-US",{maximumFractionDigits:2}),width-pad.right+7,lastY-7);
   const firstTime=new Date(candles[0].open_time);const lastTime=new Date(candles[candles.length-1].open_time);
   const meta=candles.length+" candles · "+firstTime.toLocaleString()+" — "+lastTime.toLocaleString()+" · "+d.exchange+" · historical, not live-verified";
-  $("chart-source-note").textContent=exchange==="coinbase"?"Coinbase USD candles · bucket timestamps, not latest trades · not live-verified.":"Binance Spot candles · bucket timestamps, not latest trades · not live-verified.";
+  $("chart-source-note").textContent=exchange==="coinbase"?"Coinbase "+venueSymbol+" candles (USD quote; not the selected USDT venue pair) · bucket timestamps, not latest trades · not live-verified.":"Binance Spot "+venueSymbol+" candles · bucket timestamps, not latest trades · not live-verified.";
   $("chart-meta").textContent=meta;
   canvas.__chartState={base:ctx.getImageData(0,0,canvas.width,canvas.height),ratio,width,height,pad,plotW,pricePlotH,max,min,range,candles,meta,endTimeMs:requestedEndTimeMs,interval};
   empty.classList.add("hidden");
