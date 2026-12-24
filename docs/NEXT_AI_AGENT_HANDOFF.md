@@ -114,3 +114,12 @@ Do not leave the next agent with only a chat message. The repository is the dura
 - Research is based on official OKX API v5 documentation. Public market-data endpoints need no authentication. Key implementation details: API-level `code == "0"` validation, native instrument IDs such as `BTC-USDT`, candle rows `[ts,o,h,l,c,vol,volCcy,volCcyQuote,confirm]`, milliseconds timestamps, and `confirm=1` for closed candles.
 - Use UTC-aligned candle bars (including `6Hutc` where needed) for cross-venue comparability; do not mix OKX UTC+8 bars with UTC bars without explicit labeling.
 - Integration is NOT implemented or live-verified. Next: inspect existing adapter abstractions/tests, implement isolated public OKX adapter, add mocked contract tests, then expose it in data-quality/API/UI without mixing venue data. Do not add secrets, paid services, or production changes.
+
+
+## 2026-12-24 — live website market-data display checkpoint
+- Owner priority is to restore reliable real-time/current market-data display before unrelated feature work.
+- Confirmed source-level production startup crash: `app/web/app.js` on `main` binds a click listener to missing `#refresh`; `app/web/index.html` on `main` has no such element. The exception prevents subsequent initial data loaders from running.
+- The feature branch already guards the optional button and starts the dashboard loaders. It refreshes BTC/ETH recent trades every 30 seconds, the latest chart every 30 seconds while visible and in latest mode, and global overview/rankings every 60 seconds. Do not treat this source inspection as proof that production endpoints or browser rendering work.
+- PR #2 remains open/mergeable (45 files; broad scope) and PR #4 remains open/mergeable, stacked on PR #2. The Actions runs checked on their then-current heads completed successfully. Latest docs commit after that check: `dde341a215903dd2e3906ee4efd955be6ba83d18`; re-check CI for this new head.
+- Project record: see the 2026-12-24 CLDN live website data display investigation entry in `docs/PROJECT_STEP_RECORD.md`.
+- Await independent DeepSeek and Gemini review requested by owner before making new data-flow changes. Then reconcile their feedback with the code and tests. Review PR #2's full 45-file scope before merge. No merge, production deployment, Render configuration change, paid resource, or secret change is authorized by this checkpoint; production deployment still requires explicit owner approval.
