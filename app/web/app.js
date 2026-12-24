@@ -214,7 +214,19 @@ async function loadTop1000(){
  top1000Loading=true;
  const body=$("top-1000-rows");
  try{
-  const state=await get("/api/v1/coins/top-market-cap-10000/status");
+  let state=await get("/api/v1/coins/top-market-cap-10000/status");
+  if(state.status==="idle"){
+   const response=await fetch("/api/v1/coins/top-market-cap-10000/refresh",{method:"POST",headers:{Accept:"application/json"}});
+   const started=await response.json();
+   if(!response.ok){
+    const retryAfter=Number(started.detail?.retry_after_seconds||response.headers.get("Retry-After")||0);
+    const message=started.detail?.message||started.detail?.error||"Unable to start CoinLore refresh.";
+    const error=new Error(retryAfter>0?message+" Try again in "+retryAfter+" seconds.":message);
+    error.retryAfterSeconds=retryAfter;
+    throw error;
+   }
+   state=started.status==="ready"?await get("/api/v1/coins/top-market-cap-10000/status"):started;
+  }
   if(state.status!=="ready"||!state.snapshot){
    const partial=state.partial_snapshot;
    if(partial&&Array.isArray(partial.coins)&&partial.coins.length){
