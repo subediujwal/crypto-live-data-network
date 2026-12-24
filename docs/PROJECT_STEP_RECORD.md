@@ -912,3 +912,40 @@ Status: RESEARCHED AGAINST OFFICIAL DOCS; NOT IMPLEMENTED; NOT CONNECTIVITY-TEST
 - Environment limitations: direct outbound DNS/HTTP from the assistant's container failed, and the web page opener could not retrieve the onrender.com page. Render access logs provide request statuses only, not JSON payloads. No actual browser console, browser network trace, chart screenshot, or two-cycle exchange-event timestamp verification was captured in this step.
 - Current verified conclusion: there are at least two independent blockers to address before production can display current data: (1) deployed frontend startup crash; (2) Binance upstream/cooldown failures returning 503. CoinGecko catalogue availability is an additional separate issue. The feature branch contains the startup guard, but it is not deployed.
 - Next action: wait for DeepSeek's review as previously requested, reconcile it with these source and Render facts, then implement the smallest safe fix/tests on the feature branch. Investigate Binance 503 upstream status/Retry-After and CoinGecko key configuration without exposing secrets. After code and CI verification, request explicit production-deploy approval; only then capture a genuine screenshot and verify at least two advancing exchange-event timestamps. Do not mark the website recovered yet.
+
+
+### 2026-12-24 — Recovery iteration 1: route primary chart and price panels through working Coinbase public endpoints
+- Owner's formal mission is the acceptance contract. Priority remains real market data visible and repeatedly updating; no unrelated feature work, paid services, trading, or production deployment.
+- Reconciled the Gemini and DeepSeek reviews with the connected private source:
+  - Both independently identify the production #refresh null dereference as the reason the deployed page never starts frontend loaders.
+  - DeepSeek additionally reports successful production responses for Coinbase candles and Coinbase recent trades, including live_verified=true and a low event age for BTC-USD; Bybit/Kraken snapshots are explicitly not event-time verified. These response details are external reviewer observations, not newly reproduced by this agent during this iteration.
+  - DeepSeek notes that production main does not consume the working Coinbase routes. The feature branch already contains a Coinbase chart adapter path, but its default venue was Binance and BTC/ETH overview cards still called Binance-only endpoints.
+- Source findings on feat/primary-analysis-signal-strip before this iteration:
+  - Optional #refresh listener is guarded; startup calls loadHealth, loadPrices, loadGlobalCoins, and loadExchangeSnapshots.
+  - Chart loader supports Coinbase product IDs and native granularity mapping, with stale-request ID protection; periodic latest-chart refresh is gated by tab visibility, latest-window mode, and an in-flight lock.
+  - Coinbase adapter returns latest trade source_timestamp, received_at, freshness.age_ms, data_status, and live_verified; candle response has OHLCV, bucket open/close times, receipt time, and explicitly live_verified=false.
+  - The overview price cards were still hardwired to Binance recent trades/stats; the chart dropdown default was Binance even though Coinbase route was known to work.
+- Changes made on feature branch:
+  1. app/web/app.js — changed BTC and ETH overview price cards to request Coinbase BTC-USD and ETH-USD recent trades with a 30-second event freshness threshold. Each card now shows provider-native product ID, LIVE-VERIFIED / STALE / NOT LIVE-VERIFIED / UNAVAILABLE state, exchange event timestamp, service receipt timestamp, and event age. Failed requests clear the prior displayed price instead of leaving an old value on screen. Existing in-flight guard prevents overlapping price refreshes.
+     - Commit: 911820986cda16937fa2f5a1c3ef9bd81fbe5014.
+  2. app/web/index.html — overview card labels explicitly state USD / Coinbase, and chart venue defaults to Coinbase while Binance remains selectable as a separate provider.
+     - Commit: 1a2cb9832a0b62e9b44e5c7da7e251c600f75009.
+  3. Added tests/frontend_market_data.test.cjs — checks Coinbase native endpoint routing, verified/stale/unavailable price rendering, in-flight overlap protection, optional refresh-button guard, startup loader wiring, and Coinbase chart default.
+     - Commit: 75f0dd0da2f6c4549c805b62cb3f9741efc204b5.
+  4. Updated .github/workflows/frontend-regression.yml to run the new market-data regression tests.
+     - Commit: 42446b1205ea040065df3db0c790d6b61717596a.
+  5. Updated .github/workflows/tests.yml to run frontend market-data regression tests alongside backend pytest suite.
+     - Commit: 8b5c9378ca6ff5c7e23aa84b45bcdfd07913c1cd.
+- Verification status:
+  - Source review confirms the app routes BTC/ETH cards through Coinbase event-time verified trade endpoints and the chart default is Coinbase BTC-USD (the UI explains the USD quote rather than implying BTC-USDT).
+  - The new GitHub Actions frontend regression run for commit 8b5c9378ca6ff5c7e23aa84b45bcdfd07913c1cd was observed queued (run ID 51597854069); its job was still queued at the time of the check. No pass/fail result is claimed yet.
+  - The assistant's direct web opener could not access the Render API endpoints in this session. No production browser screenshot, live payload, event-time pair of successive requests, or live deployment has been verified by this iteration.
+  - No production deployment, merge, Render configuration change, environment-variable change, secret change, or paid resource occurred.
+- Current conclusion: this iteration addresses the confirmed frontend provider-selection gap on the feature branch. It does not yet prove the branch builds, the two Coinbase product routes both return current data from Render, the chart renders in a browser, or the production site is repaired. CoinGecko/global catalogue and Binance-specific research remain separate degraded areas; they must not block BTC/ETH + Coinbase chart verification.
+- Next loop:
+  1. Wait for and inspect the Actions run on the exact current branch head; fix any failing tests and repeat.
+  2. Inspect CI workflow trigger behavior for the stacked PR; ensure backend tests run on this PR head (not only frontend workflow).
+  3. If needed, add a small backend API contract test asserting Coinbase product ID, event-time freshness fields, and explicit candle timestamp semantics.
+  4. Obtain live payloads for BTC-USD and ETH-USD recent trades and BTC-USD 1h candles from the Render service, record status/latency/source timestamps/received_at, and repeat the trade request after at least 30 seconds to verify event timestamp progression.
+  5. A production browser verification requires a deployment of this branch or a reviewed merge; Render auto-deploy is OFF. Stop and request the owner's separate explicit production-deploy approval before triggering any deploy. Only after approval, verify the live page, capture the unmodified screenshot, add it under docs/evidence/, and update this record and handoff.
+- Mission status: IN PROGRESS. Acceptance criteria not met; no final screenshot exists.
