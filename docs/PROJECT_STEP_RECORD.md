@@ -365,3 +365,22 @@ Important: this review note may predate the current README and implementation. D
 - Limitations: data depends on a configured free CoinGecko Demo key; snapshot is aggregated and process-local cache resets on restart. Trending, gainers/losers and ranked volume workspaces remain unfinished.
 - Production: not deployed or verified.
 - Next action: verify CI, then add free-provider trending and gainers/losers panels where API coverage and quotas permit.
+
+
+### 2026-12-24 — CLDN-015: add limited-universe gainers, losers and volume rankings
+- Status: IMPLEMENTED; CI verification pending.
+- Problem: global market overview existed, but the dashboard had no market-mover or volume-ranking panels.
+- Provider evaluation: CoinGecko Demo `/coins/markets` is already used and provides market cap, volume and 24h percentage fields. CoinGecko's dedicated `/coins/top_gainers_losers` endpoint is documented as paid-exclusive, so it was not integrated under the no-spend rule. The availability/entitlement of the dedicated trending endpoint on the free Demo plan was not sufficiently verified, so no unsupported trending integration was attempted.
+- Chosen fix: one cached `/coins/markets` request ordered by market cap returns the top 100 asset universe. The backend derives 24h gainers, losers and volume leaders from those rows, excludes null values, validates image hosts, and returns the scope, count, source/receipt timestamps, cache age and `live_verified=false`. The dashboard renders three panels and refreshes the cached snapshot periodically.
+- Files changed: `app/exchanges/coingecko.py`, `app/main.py`, `app/web/index.html`, `app/web/app.js`, `app/web/styles.css`, `tests/test_coingecko_adapter.py`, `tests/test_app_features.py`, `README.md`, `docs/DATA_CONTRACT.md`, `docs/FRONTEND_AND_ANALYSIS.md`, `docs/ROADMAP.md`.
+- Commits:
+  - `95d95bcceb606a8410b27ded248490aa272ba19b` — rankings adapter and cache.
+  - `e415da7e91d8d4dd18bf393258835aa7d88ea897` — API route.
+  - `7fd7ca302995caf5d5e9cd9eecdc34bc1bac7b59`, `a82812717573998a85f74e5f84a0747e11c2a0ea` — provider and API tests.
+  - `42d2c58cafca0240980430195139e6df7da90cdc`, `4a213f62af327c972fe435b7006270835cb6b7b3`, `575fed167945fe84d16d3c707ccaa014d2832c49`, `38a8615a47cc75c3462dcc7c5f1c69f37acb5709` — dashboard panels, rendering, responsive styles and tests.
+  - `e633256135954070fcb2faa34cfffbc181e7dd9b` — periodic refresh and clear-on-failure.
+  - `ae6548723c302a87426f1851e1545769f6ac8e86`, `cdeeeac96f250851a9dbe8eca4479db22a2bebdd`, `ce82197c8ccb3e32098ee81b8fcc00fed3d8d6fe`, `55a10a4a8327685c5e790099f49058b1b9837333` — API and project documentation.
+- Tests: adapter tests validate sorting order, cache reuse, scope and source identity; API and dashboard tests added. CI pending.
+- Limitations: ranking universe is limited to top 100 by market-cap order; this is not a global all-coin top movers feed. Dedicated trending remains unimplemented until a genuinely free supported endpoint is verified.
+- Production: not deployed or verified.
+- Next action: verify CI, then investigate free DeFi and DEX endpoints without integrating paid-only APIs.
