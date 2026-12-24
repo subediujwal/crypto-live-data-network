@@ -241,3 +241,13 @@ PR #12 was squash-merged to `main` as `7bd777d5ee11b1be4bb35969d806b09aeac97637`
 ## Production interface deployment — 2026-12-24
 
 The CoinMarketCap-inspired interface is deployed on Render. Deploy `dep-dcmjpgbrjlhs73c4muv0` for commit `2f2f5f8e3b78e006e44d1c0bae6c6f8842a1ae40` reached `live`; build and startup succeeded, health and homepage returned HTTP 200. Top 100 and Top 1,000 API endpoints returned HTTP 200. Auto-deploy remains off. One separate global catalogue endpoint `/api/v1/coins` returned 503 because its CoinGecko Demo adapter requires `COINGECKO_DEMO_API_KEY`; service-level env-var key listing was empty (no values accessed). Do not add a paid dependency or ask for a key by default; investigate replacing this catalogue with a keyless source or reusing CoinLore Top 1,000. Browser visual review is still pending; see `docs/PROJECT_STEP_RECORD.md` for details.
+
+
+## 2026-12-24 — Cryptocurrency logos across dashboard directories
+- User requested cryptocurrency logos for all coins listed on the website.
+- Feature branch: `feat/crypto-logos-all-directories` from `main`.
+- Added a shared frontend coin-logo renderer to Top 100, Top 1,000 and global catalogue rows, plus Bitcoin and Ethereum overview cards.
+- Logo lookup is presentation-only: try CoinCap public icon CDN by sanitized ticker; on failure try the CC0 `cryptocurrency-icons` collection on jsDelivr; if both fail, retain a visible ticker badge. Lazy image loading and accessible labels are used. No market-data source, values, API contracts, exchange routing, or freshness labels are changed.
+- Added visible disclosure that third-party artwork may be unavailable and the fallback is a ticker badge. Documented logo-source limitations in README.
+- Added frontend regression assertions for directory render paths and fallback chain. Exact-head CI and code review remain pending.
+- No paid resources, API keys, secrets, Render settings, or production deployment changes. Render auto-deploy remains disabled; do not deploy until the owner explicitly approves a manual production deploy.
