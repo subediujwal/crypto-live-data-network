@@ -134,6 +134,11 @@ def test_evaluator_requires_timezone_aware_candle_times():
 
 def test_bearish_signal_requires_downside_entry_activation():
     report = _report(direction="bearish")
+    report["scenarios"]["bearish"].update({
+        "entry_reference_range": {"low": 94, "high": 96, "trigger": 95},
+        "invalidation_level": 105,
+        "targets": [80, 65],
+    })
     signal = build_research_signal(report, generated_at="2026-12-24T00:00:00+00:00")
     evaluated = evaluate_research_signal(
         signal, [_candle(106, 94)], evaluated_at="2026-12-24T02:00:00+00:00"
