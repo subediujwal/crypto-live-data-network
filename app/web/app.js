@@ -496,7 +496,7 @@ function drawCoinResearchCandles(section){
  for(let i=0;i<=4;i++){
   const value=max-span*i/4,yy=pad.top+plotH*i/4;
   ctx.strokeStyle="rgba(128,145,170,.22)";ctx.beginPath();ctx.moveTo(pad.left,yy);ctx.lineTo(width-pad.right,yy);ctx.stroke();
-  ctx.fillStyle="var(--muted)";ctx.fillText(value.toLocaleString("en-US",{maximumFractionDigits:8}),width-pad.right+7,yy+4);
+  ctx.fillStyle="#64748b";ctx.fillText(value.toLocaleString("en-US",{maximumFractionDigits:8}),width-pad.right+7,yy+4);
  }
  const step=plotW/candles.length,body=Math.max(2,Math.min(13,step*.62));
  candles.forEach((candle,index)=>{
@@ -575,6 +575,8 @@ function moveCoinResearch(delta){
 $("coin-research-back").addEventListener("click",()=>{window.history.pushState({},"","/");openResource("top-1000");});
 $("coin-research-prev").addEventListener("click",()=>moveCoinResearch(-1));
 $("coin-research-next").addEventListener("click",()=>moveCoinResearch(1));
+$("coin-research-chart-range").addEventListener("change",()=>drawCoinResearchCandles({status:"available",data:coinResearchHistoryRows.map(c=>({time:new Date(c.time).toISOString(),open:c.o,high:c.h,low:c.l,close:c.c,volume:c.v})),source_timestamp:"cached profile response",received_at:null}));
+window.addEventListener("resize",()=>{if(document.body.dataset.view==="coin-research"&&coinResearchHistoryRows.length>1)drawCoinResearchCandles({status:"available",data:coinResearchHistoryRows.map(c=>({time:new Date(c.time).toISOString(),open:c.o,high:c.h,low:c.l,close:c.c,volume:c.v})),source_timestamp:"cached profile response",received_at:null});});
 
 const RESOURCE_ITEMS=[
  {id:"hourly-research",title:"Hourly Research",description:"Scheduled BTC, ETH, BNB, XRP and SOL reports",icon:"◷",keywords:"hourly background research report"},
