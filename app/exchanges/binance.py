@@ -329,3 +329,44 @@ class BinanceSpotAdapter:
             "candles": candles,
             "fallback": None,
         }
+
+
+    def get_top_usdt_symbols(self, limit: int = 10) -> dict:
+        """Return a bounded set of high-volume Binance USDT spot pairs for research scanning."""
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 50:
+            raise ValueError("limit must be an integer between 1 and 50")
+        payload = self._get_json(f"{self.base_url}/api/v3/ticker/24hr")
+        if not isinstance(payload, list):
+            raise ExchangeDataError("Binance returned invalid 24-hour ticker data.")
+        excluded_bases = {
+            "USDC", "FDUSD", "BUSD", "TUSD", "USDP", "DAI", "USDE", "USDD",
+            "UST", "USTC", "EUR", "TRY", "BRL", "BIDR", "AUD", "GBP",
+        }
+        leveraged_suffixes = ("UP", "DOWN", "BULL", "BEAR")
+        ranked = []
+        for row in payload:
+            if not isinstance(row, dict):
+                continue
+            symbol = row.get("symbol")
+            if not isinstance(symbol, str) or not symbol.endswith("USDT") or len(symbol) <= 4:
+                continue
+            base = symbol[:-4]
+            if base in excluded_bases or base.endswith(leveraged_suffixes):
+                continue
+            try:
+                quote_volume = float(row.get("quoteVolume"))
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if not math.isfinite(quote_volume) or quote_volume <= 0:
+                continue
+            ranked.append((quote_volume, symbol))
+        ranked.sort(reverse=True)
+        return {
+            "symbols": [symbol for _, symbol in ranked[:limit]],
+            "source": "Binance Spot 24h ticker",
+            "source_url": f"{self.base_url}/api/v3/ticker/24hr",
+            "received_at": datetime.now(timezone.utc).isoformat(),
+            "universe_scope": "Binance Spot USDT pairs ranked by 24h quote volume after stablecoin and leveraged-token exclusions.",
+            "universe_count": len(ranked),
+            "limit": limit,
+        }
