@@ -19,6 +19,8 @@ def test_dashboard_and_static_assets_are_served():
     assert "canvas.getBoundingClientRect()" in script.text
     assert 'href="#chart">Charts</a>' in page.text
     assert page.text.index('id="chart"') < page.text.index('id="overview"')
+    for timeframe in ("15m", "1h", "4h", "6h", "1d"):
+        assert f"<option>{timeframe}</option>" in page.text
     assert 'id="price-chart"' in page.text
 
 
@@ -168,7 +170,8 @@ def test_multi_timeframe_analysis_keeps_each_timeframe_separate(monkeypatch):
     response=client.get("/api/v1/analysis/multi-timeframe/BTCUSDT?limit=60")
     assert response.status_code == 200
     body=response.json()
-    assert [item["timeframe"] for item in body["timeframes"]] == ["1h","4h","1d"]
+    assert [item["timeframe"] for item in body["timeframes"]] == ["15m","1h","4h","6h","1d"]
+    assert all(item["analysis_candle_count"] == item["analysis"]["sample_size"] for item in body["timeframes"])
     assert all(item["live_verified"] is False for item in body["timeframes"])
     assert all("analysis" in item for item in body["timeframes"])
 
