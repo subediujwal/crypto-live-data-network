@@ -116,7 +116,10 @@ let chartLimit=80;
 let chartZoomTimer=null;
 let chartEndTimeMs=null;
 let chartDrag=null;
+let chartRequestId=0;
 async function loadChart(){
+ const requestId=++chartRequestId;
+ const requestedEndTimeMs=chartEndTimeMs;
  const interval=$("chart-interval").value;
  const symbol=$("chart-symbol").value.trim().toUpperCase();
  const canvas=$("price-chart");
@@ -129,8 +132,9 @@ async function loadChart(){
  try{
   if(!/^[A-Z0-9]{5,20}$/.test(symbol))throw new Error("Enter a valid Binance pair such as BTCUSDT.");
   const params=new URLSearchParams({interval,limit:String(chartLimit)});
-  if(chartEndTimeMs!==null)params.set("end_time_ms",String(chartEndTimeMs));
+  if(requestedEndTimeMs!==null)params.set("end_time_ms",String(requestedEndTimeMs));
   const d=await get("/api/v1/candles/"+encodeURIComponent(symbol)+"?"+params.toString());
+  if(requestId!==chartRequestId)return;
   if(!Array.isArray(d.candles)||d.candles.length<2)throw new Error("The exchange returned fewer than two candles.");
   const candles=d.candles;
   const values=candles.map(c=>({o:Number(c.open),h:Number(c.high),l:Number(c.low),c:Number(c.close)}));
@@ -176,9 +180,10 @@ async function loadChart(){
   const firstTime=new Date(candles[0].open_time);const lastTime=new Date(candles[candles.length-1].open_time);
   const meta=candles.length+" candles · "+firstTime.toLocaleString()+" — "+lastTime.toLocaleString()+" · "+d.exchange+" · historical, not live-verified";
   $("chart-meta").textContent=meta;
-  canvas.__chartState={base:ctx.getImageData(0,0,canvas.width,canvas.height),ratio,width,height,pad,plotW,pricePlotH,max,min,range,candles,meta,endTimeMs:chartEndTimeMs,interval};
+  canvas.__chartState={base:ctx.getImageData(0,0,canvas.width,canvas.height),ratio,width,height,pad,plotW,pricePlotH,max,min,range,candles,meta,endTimeMs:requestedEndTimeMs,interval};
   empty.classList.add("hidden");
  }catch(e){
+  if(requestId!==chartRequestId)return;
   $("chart-meta").textContent="Candle feed unavailable";
   empty.textContent="Chart unavailable: "+safe(e.message);
   empty.classList.remove("hidden");
