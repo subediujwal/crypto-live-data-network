@@ -379,3 +379,12 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 - CoinLore documents daily OHLCV as open/high/low/close/volume in USD, up to 365 days, newest first, with daily completed UTC days. Intraday series are separate data and must not be conflated with this daily candlestick chart.
 
 - Candle chart formatting uses significant digits for price-axis labels to avoid rounding very small token prices to zero; a frontend regression asserts this.
+
+
+## Deployment update — 2026-12-24
+- PR #22 is merged to main at 2c1e6e081a18ae898649549959c6e58fded29bca. Exact-head push CI run 51632196296 passed all backend and frontend checks.
+- Render deployment dep-dcml617lot8c73a635ug is live on crypto-live-data-network-api. Build success, app startup complete, GET / and GET /api/v1/health returned HTTP 200. Render Free plan, auto-deploy remains off; no paid resources or credentials were added.
+- The website now exposes the Top 10,000 directory from the homepage and provides new-tab profiles from directory, mover and search results. Each profile has eleven CoinLore REST sections and a daily candlestick chart; previous/next navigation follows validated directory rank #1–#10,000.
+- Profiles are on-demand, not a 110,000-call prefetch. Per-coin section caches are process-local; Render restarts/sleep clear them. All provider requests are paced, and 429/503 plus Retry-After are respected. Missing provider sections are shown as unavailable.
+- Do not claim the full 10,000-row runtime snapshot or real profile response has been independently read back in this environment: external HTTP probes to Render were blocked. Browser load starts the 100-page background refresh and reports progress. The deployment itself is confirmed live.
+- Research-source extension candidate: CoinLore's separate free, read-only MCP server documents a one-call research report with daily support/resistance, forecast backtest accuracy, optional news and correlation. These MCP-only fields are not yet integrated into the website REST profile and would be a follow-up phase after validating Streamable HTTP behavior.
