@@ -631,3 +631,16 @@ def test_top_10000_force_retry_does_not_bypass_a_valid_ready_cache():
     assert status["status"] == "ready"
     assert status["cache_status"] == "cached"
     assert adapter._refresh_thread is None
+
+
+def test_failed_refresh_retry_respects_longer_provider_retry_after():
+    adapter = CoinLoreAdapter(http_get=lambda _url, _timeout: b"{}")
+    now = time.monotonic()
+    adapter._refresh_status = "failed"
+    adapter._last_refresh_failure_monotonic = now
+    adapter._cooldown_until = now + 600
+
+    status = adapter.start_background_refresh(force=True)
+
+    assert status["status"] == "cooldown"
+    assert status["retry_after_seconds"] >= 600
