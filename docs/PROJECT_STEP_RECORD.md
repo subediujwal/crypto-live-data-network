@@ -534,3 +534,15 @@ Important: this review note may predate the current README and implementation. D
 - Branch check: no `signals/archive` branch exists yet. The four-hour workflow has not been run. Scheduled execution remains disabled by default and is guarded by `SIGNALS_SCHEDULE_ENABLED=true`; Render archive access still requires a read-only `GITHUB_ARCHIVE_TOKEN`.
 - Production: not deployed, not production-verified, and no Render changes made.
 - Next action: finish documentation consistency and prepare the PR for human review. Do not merge, deploy, enable the schedule, or create secrets without explicit user authorization.
+
+
+### 2026-12-24 — CLDN-025: require completed 4h close confirmation for signal activation
+- Status: IMPLEMENTED; regression CI pending.
+- Problem: the scenario activation condition promised a completed 4h candle close beyond the trigger, but the evaluator previously activated on a high/low wick touching the trigger. It could therefore activate a research record without the documented close confirmation.
+- Options considered: activate on any intrabar wick (rejected); infer an intrabar price path from OHLC (rejected); require a strict completed-candle close beyond the trigger and begin target/stop evaluation only on later candles (chosen).
+- Chosen fix: bullish records activate only when a completed 4h candle closes strictly above the entry trigger; bearish records require a close strictly below. The activation candle itself cannot count a target or invalidation because its high/low occurred before close confirmation. Subsequent completed candles are evaluated normally; same-candle stop/target collisions remain ambiguous.
+- Files changed: `app/analysis/signals.py`, `tests/test_signals.py`, `docs/DATA_CONTRACT.md`.
+- Commits: `c20b6ce278442844b25e10d5faea4f1229e3cf81`, `6efb2aa3e238594addb87fcea6d29a172cada0a0`, `4497903ffd0776ac20a812587734eac6860188dc`, `57e94aed828f368027216d13baf60459c50f44ec`.
+- Tests: added/updated regression cases for close-confirmed bullish/bearish activation, wick-only non-activation, activation-candle stop wick exclusion, later-candle ambiguity, and actual R-multiple calculation. GitHub Actions run #279 is queued at the time of this record; do not mark VERIFIED until it completes.
+- Production: not deployed or checked.
+- Next action: verify CI and review the final signal archive workflow limitations before preparing the PR handoff.
