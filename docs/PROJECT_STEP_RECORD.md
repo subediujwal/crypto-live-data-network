@@ -297,7 +297,7 @@ Important: this review note may predate the current README and implementation. D
 ### 2026-12-24 — CLDN-011: verify current chart and directory revision
 - Status: VERIFIED for commit `016d2aff8c673ec60fd4b9fcc17e27b3518c4d28`.
 - GitHub Actions Tests run #186: **82 passed, 1 warning**; includes `node --check app/web/app.js` and the full pytest suite.
-- GitHub Actions Frontend regression tests run #18: **2 passed, 0 failed**.
+- GitHub Actions Frontend regression tests run #30: **2 passed, 0 failed**.
 - This run includes the latest cache-age UI display and assertions, five required timeframes, volume/crosshair/zoom, and enriched global coin directory with CoinGecko market cap, volume and image metadata.
 - The single warning remains the non-failing Starlette/httpx TestClient deprecation notice.
 - Production: no deployment or production verification.
