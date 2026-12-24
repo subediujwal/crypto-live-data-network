@@ -258,7 +258,7 @@ def get_multi_timeframe_analysis(
     symbol: str,
     limit: int = Query(default=250, ge=50, le=500),
 ) -> dict:
-    """Compare independently calculated Binance analysis across 1h, 4h and 1d candles."""
+    """Compare independently calculated Binance analysis across 15m, 1h, 4h, 6h and 1d candles."""
     results = []
     for interval in ("15m", "1h", "4h", "6h", "1d"):
         try:
