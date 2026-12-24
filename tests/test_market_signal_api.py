@@ -17,7 +17,8 @@ def _market_report():
             "source": "Binance Spot OHLCV",
             "source_url": "https://data-api.binance.vision/api/v3/klines",
             "source_timestamp": (now - timedelta(minutes=1)).isoformat(),
-            "received_at": now.isoformat(), "completed_candles_only": True,
+            "received_at": now.isoformat(), "completion_time_reference": "exchange_server_time",
+            "completed_candles_only": True,
             "analysis": {
                 "sample_size": 100, "completed_candles_only": True,
                 "trend": "bullish", "rsi_14": 60, "macd_histogram": 1,
@@ -41,7 +42,10 @@ def _market_report():
 
 def test_public_signal_route_returns_conditional_research_without_execution(monkeypatch):
     monkeypatch.setenv("APP_ACCESS_MODE", "public")
-    monkeypatch.setattr(main, "get_multi_timeframe_analysis", lambda symbol, limit: _market_report())
+    def fake_multi_timeframe(symbol, limit, require_server_time=False):
+        assert require_server_time is True
+        return _market_report()
+    monkeypatch.setattr(main, "get_multi_timeframe_analysis", fake_multi_timeframe)
     response = client.get("/api/v1/analysis/signal/BTCUSDT")
     assert response.status_code == 200
     report = response.json()
