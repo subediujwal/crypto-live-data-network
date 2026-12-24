@@ -31,6 +31,8 @@ def test_dashboard_and_static_assets_are_served():
     assert 'id="chart-older"' in page.text
     assert 'id="chart-latest"' in page.text
     assert "end_time_ms" in script.text
+    assert "chartRequestId" in script.text
+    assert "if(requestId!==chartRequestId)return;" in script.text
     assert "setTimeout(loadChart,180)" in script.text
     assert 'href="#chart">Charts</a>' in page.text
     assert page.text.index('id="chart"') < page.text.index('id="overview"')
