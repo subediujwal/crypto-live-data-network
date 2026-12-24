@@ -239,3 +239,15 @@ def test_get_klines_uses_exchange_server_time_when_provided():
     assert result["completion_time_reference"] == "exchange_server_time"
     assert result["completion_time_timestamp"].startswith("1970-01-01T00:00:01")
     assert result["candles"][0]["is_closed"] is False
+
+
+def test_get_klines_honors_per_call_timeout_override():
+    observed = []
+
+    def http_get(url, timeout):
+        observed.append(timeout)
+        return json.dumps([sample_kline()]).encode("utf-8")
+
+    adapter = BinanceSpotAdapter(http_get=http_get, timeout_seconds=5.0)
+    adapter.get_klines("BTCUSDT", "1m", 10, timeout_seconds=0.25)
+    assert observed == [0.25]
