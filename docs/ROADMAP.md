@@ -23,12 +23,11 @@ This roadmap describes the current GitHub `main` implementation, not the older p
 - [x] Versioned price, candle, health, data-quality, analysis, coin-directory, coin-research and AI-research endpoints.
 - [x] Input validation, upstream error mapping, retry-after metadata and provider-aware caching/cooldowns.
 - [x] In-process background refresh for the large CoinLore directory, with single-flight behaviour and a 5-minute failed-retry cooldown that honours longer provider Retry-After values.
-- [ ] Make Top 10,000 status reads side-effect free and keep cold-cache snapshot GETs cache-only; initiate refresh through an explicit POST action.
+- [x] Top 10,000 status reads are side-effect free; the frontend starts refresh through POST, and direct cold-cache snapshot GETs return 202 without a synchronous 100-page fetch.
 - [ ] Durable application database and historical market-data retention. No database is currently configured.
-- [ ] Request-level metrics, structured operational logs and endpoint rate limiting.
 - [x] Configurable fail-closed HTTP Basic access middleware supports public/private modes; private mode protects the dashboard, static assets and API except process health.
 - [ ] Owner configures the Render access mode and private credentials, or explicitly confirms public access. Current Render environment remains unconfigured/public.
-- [ ] Endpoint-level rate limiting and upstream request budgets for expensive research routes.
+- [ ] Application-level request budgets/rate limits for expensive research routes, plus request-level metrics and structured operational logs.
 
 ## Phase 4 — Analysis and research
 - [x] SMA, EMA, RSI, MACD, Bollinger Bands, ATR, VWAP and deterministic analysis methodology.
