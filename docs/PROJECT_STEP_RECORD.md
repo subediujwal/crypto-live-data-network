@@ -675,3 +675,17 @@ Important: this review note may predate the current README and implementation. D
 - Cost: Binance public Spot endpoint only; no paid data source or secret.
 - Limitations: no global circulating supply, global market cap or USD oracle is claimed. A direct USD reference would require a separately licensed data source.
 - Next action: verify CI and continue provider-health/operational monitoring.
+
+
+### 2026-12-24 — CLDN-028: move coin search and primary analysis to the top; restore chart prominence
+- Status: IMPLEMENTED; CI verification pending.
+- User-reported issue: the candlestick chart was not visible/obvious on the screen, and the page placed the search and coin analysis too far down the overall workspace.
+- Inspection: the prior page began with a large marketing hero, then a chart with pair-only input; the searchable coin directory was much further down. The chart canvas had a relatively short responsive height and the default technical-indicator workspace was not loaded automatically.
+- Chosen layout: immediately below the header, show a prominent global coin search. Place the selected coin's named candlestick chart immediately after it, then the technical indicator workspace and AI analyst. Keep market overview, rankings, scanners, futures, signal archive, exchange comparison, coin directory and explanatory sections below the primary analysis.
+- Implementation: the new search calls the existing `/api/v1/coins` catalogue, provides selectable matches, maps a selected asset ticker to its Binance Spot USDT pair (with explicit warning that not every catalogue asset is listed on the venue), and refreshes chart, technical analysis and AI report for that selection. Manual pair entry is supported by the fallback path if the catalogue request fails. The selected asset name and pair are displayed above the chart and reflected in chart metadata. Default BTC chart and technical analysis are loaded on initial page load.
+- Chart visibility: strengthened chart panel and canvas height/min-height rules for desktop and mobile, ensured the canvas remains visible, and retained an explicit loading/error overlay when candle data cannot be obtained. This improves visibility but does not itself prove the upstream exchange feed is currently available.
+- Files changed: `app/web/index.html`, `app/web/app.js`, `app/web/styles.css`, `tests/test_app_features.py`.
+- Tests added/updated: assert the quick-search section appears before the chart, selected-coin name exists, and quick-search logic calls the coin catalogue and updates selected-asset state. Existing chart/timeframe tests remain in place.
+- Commits: `8e47873a046adec5e4702f4a02b391d5907b82f7` (layout), `ab136847336023a0462e2dcdd37bb1b6d200d7f7` (search and labels), `f3d6c3f0708cd07031a39efd3059638473e8ce55` (chart sizing), `76563a7dff3ba5d5a7334b2dce0d0bfb79c68265` (layout regression tests), `6d95e885ffaefd183db500815f81157013022ad3` (initial technical analysis load).
+- Production: not deployed. Production chart visibility/data feed not verified. The user will not see these changes on production until the authorized deployment path runs.
+- Next action: inspect GitHub Actions test and frontend regression results for head `6d95e885ffaefd183db500815f81157013022ad3`; fix any failures, then continue on highest-priority unfinished requirements.
