@@ -688,3 +688,11 @@ Important: this review note may predate the current README and implementation. D
 - Render request logs observed repeated HTTP 200 responses from `/api/v1/coins/top-market-cap-10000/status`; those access logs do not expose the response body or prove the refresh completed. No successful live provider payload was independently retrieved in this environment.
 - Validation status: source changes and regression tests are committed to the isolated branch; automated tests have not yet been run. The GitHub Actions push-run lookup returned no runs. Do not claim the fix is verified until the regression suite and API contract tests pass.
 - Next steps: open a draft PR from `fix/restore-blank-coin-directories`, inspect CI results, run adapter/API tests in a supported environment, and inspect live API JSON through a permitted HTTP diagnostic path. Only after tests pass should a reviewed PR be merged. Production deployment remains separately gated by explicit user approval; Render auto-deploy remains disabled.
+
+
+### Validation update — 2026-12-25
+
+- GitHub Actions workflow `Tests` completed successfully for PR #37 at commit `fb5dbf97a061f91f83139902dd1d4268adae84d9` (run `51665690484`). The workflow ran `node --check app/web/app.js`, the full backend `pytest -q` suite, and `node --test tests/frontend_market_data.test.cjs`; all steps passed.
+- An earlier run on a prior branch commit failed one pre-existing CoinPaprika test that expected a non-finite market cap to reject the full response. The regression expectation was updated to assert the new intended behaviour (retain the coin identity, null market cap, rank missing-cap row last); the subsequent full workflow passed.
+- The passing CI run used the exact PR head commit. A separate temporary `feat/*-ci` branch was created solely to ensure a push-triggered workflow was available; it contains the same tested logic plus a comment-only test-file change and is not part of PR #37.
+- Production remains unchanged and Render auto-deploy remains disabled. This validates code/tests, not live production API behaviour.
