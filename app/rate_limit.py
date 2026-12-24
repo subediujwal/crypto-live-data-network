@@ -13,6 +13,7 @@ import math
 import threading
 import time
 from typing import Callable
+from urllib.parse import parse_qs
 
 
 @dataclass(frozen=True)
@@ -23,11 +24,22 @@ class RateLimitRule:
     window_seconds: int
     methods: tuple[str, ...] = ("GET",)
     exact: bool = False
+    query_requires: tuple[str, str] | None = None
 
-    def matches(self, path: str, method: str) -> bool:
+    def matches(self, path: str, method: str, query_string: bytes = b"") -> bool:
         if method.upper() not in self.methods:
             return False
-        return path == self.path if self.exact else path.startswith(self.path)
+        if not (path == self.path if self.exact else path.startswith(self.path)):
+            return False
+        if self.query_requires is not None:
+            key, expected = self.query_requires
+            try:
+                values = parse_qs(query_string.decode("ascii", errors="ignore")).get(key, [])
+            except ValueError:
+                return False
+            if not any(value.lower() == expected.lower() for value in values):
+                return False
+        return True
 
 
 DEFAULT_RATE_LIMIT_RULES = (
@@ -36,7 +48,7 @@ DEFAULT_RATE_LIMIT_RULES = (
     RateLimitRule("futures-research", "/api/v1/research/binance-futures/", 6, 60),
     RateLimitRule("multi-timeframe-analysis", "/api/v1/analysis/multi-timeframe/", 6, 60),
     RateLimitRule("assistant-market", "/assistant/market/", 6, 60),
-    RateLimitRule("hourly-research-generation", "/api/v1/research/hourly/latest", 1, 60, exact=True),
+    RateLimitRule("hourly-research-force-refresh", "/api/v1/research/hourly/latest", 1, 60, exact=True, query_requires=("force", "true")),
     RateLimitRule("top-10000-snapshot", "/api/v1/coins/top-market-cap-10000", 2, 60, exact=True),
     RateLimitRule("top-10000-snapshot", "/api/v1/coins/top-market-cap-1000", 2, 60, exact=True),
     RateLimitRule("top-10000-refresh-status", "/api/v1/coins/top-market-cap-10000/status", 30, 60, exact=True),
@@ -71,8 +83,8 @@ class EndpointRateLimitMiddleware:
                 return host[:128]
         return "unknown-client"
 
-    def _rule_for(self, path: str, method: str) -> RateLimitRule | None:
-        return next((rule for rule in self.rules if rule.matches(path, method)), None)
+    def _rule_for(self, path: str, method: str, query_string: bytes = b"") -> RateLimitRule | None:
+        return next((rule for rule in self.rules if rule.matches(path, method, query_string)), None)
 
     def _consume(self, client: str, rule: RateLimitRule) -> tuple[bool, int]:
         now = self.clock()
@@ -124,7 +136,7 @@ class EndpointRateLimitMiddleware:
             await self.app(scope, receive, send)
             return
 
-        rule = self._rule_for(scope.get("path", ""), scope.get("method", "GET"))
+        rule = self._rule_for(scope.get("path", ""), scope.get("method", "GET"), scope.get("query_string", b""))
         if rule is None:
             await self.app(scope, receive, send)
             return
