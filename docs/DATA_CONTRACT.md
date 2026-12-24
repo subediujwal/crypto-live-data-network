@@ -73,6 +73,14 @@ The summary is not persisted. A verified recent trade does not make the historic
 ## Multi-timeframe analysis
 `GET /api/v1/analysis/multi-timeframe/{symbol}?limit=100` independently fetches and analyzes Binance 1h, 4h and 1d candles. Each timeframe has its own source, receipt timestamp, candle count and verification status. A failed timeframe is reported as unavailable while successful timeframes are retained; if all fail, the endpoint returns 503 with per-timeframe errors. This is not a synchronized cross-timeframe snapshot.
 
+## Conditional Binance Spot market signal
+
+`GET /api/v1/analysis/signal/{symbol}` returns an on-demand, conditional BUY/SELL/HOLD research report. It has a shared process-local budget of 6 requests per 60 seconds. Candle analysis is cached for 15 seconds; the recent Binance trade is fetched on every request.
+
+A directional scenario requires all 1h, 4h and 1d candle rows to match the requested Binance Spot symbol, contain sufficient completed candles, and preserve source/receipt timestamps. The signal route fetches Binance Spot server time from `/api/v3/time` (briefly cached for five seconds) and classifies candle completion against that reference. Each row exposes `completion_time_reference` and `completion_time_timestamp`. If server time is unavailable, the candle adapter labels the local-clock reference explicitly and the signal builder returns HOLD; local-clock completion is not eligible for BUY/SELL.
+
+A separate fresh Binance recent-trade event for the same pair is mandatory. Bybit fallback candles, mixed venues, stale candles/trades, timestamp inconsistencies, insufficient samples or conflicting evidence produce HOLD/no opportunity. Evidence scores are weights, not probabilities or win rates. Scenarios are conditional research only; there are no account endpoints, order placement or automated trading.
+
 ## Rolling 24-hour statistics
 `GET /api/v1/stats/24h/binance/{symbol}` returns the Binance rolling 24-hour price change, percentage change, weighted average, open/high/low/last prices, base volume, quote volume, trade count and rolling-window boundaries. The response is `rolling_24h_statistics_unverified`; the window boundaries and local receipt timestamp do not prove the latest trade event time. Do not conflate the 24-hour statistics response with the independently verified recent-trade endpoint.
 
