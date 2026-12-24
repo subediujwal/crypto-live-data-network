@@ -41,3 +41,28 @@ def test_analysis_includes_support_resistance_volatility_and_breakout():
     assert result["realized_volatility_pct_per_candle"] >= 0
     assert "5_candles" in result["momentum_pct"]
     assert result["breakout"] in {"bullish","bearish","none"}
+
+
+def test_analysis_excludes_still_forming_candle_when_finality_metadata_exists():
+    candles=[]
+    for i in range(35):
+        close=100+i
+        candles.append({
+            "open":str(close-0.5),"high":str(close+1),"low":str(close-1),
+            "close":str(close),"volume":"10","is_closed":i<34,
+        })
+    result=analyze_candles(candles)
+    assert result["candle_count"] == 34
+    assert result["completed_candles_only"] is True
+    assert result["latest_close"] == 133
+
+def test_analysis_rejects_fewer_than_thirty_four_completed_candles():
+    candles=[]
+    for i in range(34):
+        close=100+i
+        candles.append({
+            "open":str(close-0.5),"high":str(close+1),"low":str(close-1),
+            "close":str(close),"volume":"10","is_closed":i<33,
+        })
+    with pytest.raises(ValueError, match="34 completed candles"):
+        analyze_candles(candles)

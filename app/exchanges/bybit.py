@@ -70,3 +70,95 @@ class BybitAdapter:
             "timestamp_semantics": "Service receipt time only; ticker response does not provide a latest-trade event timestamp.",
             "fallback": None,
         }
+
+    def get_klines(self, symbol: str, interval: str, limit: int = 100, category: str = "spot") -> dict:
+        """Fetch Bybit V5 OHLCV candles without blending them with another venue."""
+        normalized = symbol.strip().upper()
+        if not normalized.isalnum() or not 5 <= len(normalized) <= 30:
+            raise ValueError("Use a venue-native Bybit symbol such as BTCUSDT.")
+        if category not in {"spot", "linear", "inverse"}:
+            raise ValueError("category must be spot, linear, or inverse.")
+        intervals = {
+            "1m": ("1", 60), "3m": ("3", 180), "5m": ("5", 300),
+            "15m": ("15", 900), "30m": ("30", 1800),
+            "1h": ("60", 3600), "2h": ("120", 7200), "4h": ("240", 14400),
+            "6h": ("360", 21600), "12h": ("720", 43200),
+            "1d": ("D", 86400), "1w": ("W", 604800),
+        }
+        if interval not in intervals:
+            raise ValueError("Unsupported Bybit candle interval.")
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 1000:
+            raise ValueError("limit must be an integer between 1 and 1000.")
+
+        provider_interval, interval_seconds = intervals[interval]
+        url = f"{self.base_url}/v5/market/kline?{urlencode({'category': category, 'symbol': normalized, 'interval': provider_interval, 'limit': limit})}"
+        try:
+            payload = json.loads(self._http_get(url, self.timeout_seconds).decode("utf-8"))
+        except ExchangeDataError:
+            raise
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ExchangeDataError("Bybit returned malformed kline JSON.") from exc
+        if not isinstance(payload, dict) or payload.get("retCode") != 0:
+            message = payload.get("retMsg") if isinstance(payload, dict) else None
+            raise ExchangeDataError(
+                f"Bybit returned an unsuccessful kline response{': ' + str(message) if message else ''}."
+            )
+        result = payload.get("result")
+        rows = result.get("list") if isinstance(result, dict) else None
+        if not isinstance(rows, list) or not rows:
+            raise ExchangeDataError("Bybit returned no kline records.")
+
+        received = datetime.now(timezone.utc)
+        try:
+            server_time_ms = int(payload["time"])
+            if server_time_ms <= 0:
+                raise ValueError("non-positive server time")
+            server_time = datetime.fromtimestamp(server_time_ms / 1000, timezone.utc)
+        except (KeyError, TypeError, ValueError, OverflowError, OSError) as exc:
+            raise ExchangeDataError("Bybit kline response is missing a valid server timestamp.") from exc
+        candles = []
+        seen_starts = set()
+        for row in rows:
+            if not isinstance(row, list) or len(row) < 7:
+                raise ExchangeDataError("Bybit returned a malformed kline record.")
+            try:
+                start_ms = int(row[0])
+                values = [Decimal(str(row[index])) for index in range(1, 6)]
+                turnover = Decimal(str(row[6]))
+            except (TypeError, ValueError, InvalidOperation) as exc:
+                raise ExchangeDataError("Bybit returned invalid kline values or timestamps.") from exc
+            opened, high, low, closed, volume = values
+            if (start_ms < 0 or start_ms in seen_starts
+                    or any(not value.is_finite() for value in values + [turnover])
+                    or min(opened, high, low, closed) <= 0 or volume < 0 or turnover < 0
+                    or high < max(opened, closed, low) or low > min(opened, closed, high)):
+                raise ExchangeDataError("Bybit kline values are invalid or inconsistent.")
+            seen_starts.add(start_ms)
+            try:
+                open_time = datetime.fromtimestamp(start_ms / 1000, timezone.utc)
+                close_time = open_time.timestamp() + interval_seconds
+            except (OverflowError, OSError, ValueError) as exc:
+                raise ExchangeDataError("Bybit returned an out-of-range kline timestamp.") from exc
+            close_time_ms = start_ms + interval_seconds * 1000
+            candles.append({
+                "open_time": open_time.isoformat(),
+                "close_time": datetime.fromtimestamp(close_time, timezone.utc).isoformat(),
+                "close_time_ms": close_time_ms,
+                "open": str(opened), "high": str(high), "low": str(low),
+                "close": str(closed), "volume": str(volume),
+                "quote_volume": str(turnover),
+                "is_closed": close_time_ms <= server_time_ms,
+            })
+        candles.sort(key=lambda candle: candle["open_time"])
+        return {
+            "exchange": self.exchange, "category": category, "symbol": normalized,
+            "timeframe": interval, "source": self.source, "source_url": url,
+            "source_timestamp": server_time.isoformat(),
+            "source_timestamp_ms": server_time_ms,
+            "received_at": received.isoformat(),
+            "source_age_ms": int((received - server_time).total_seconds() * 1000),
+            "timestamp_semantics": "Bybit response-level time is the exchange server timestamp; kline startTime is the candle bucket opening time, and close_time is the calculated bucket boundary, not a latest-trade event timestamp.",
+            "data_status": "timestamped_candles", "live_verified": False,
+            "candles": candles, "candle_count": len(candles), "fallback": None,
+        }
+

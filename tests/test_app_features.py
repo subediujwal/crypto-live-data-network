@@ -314,12 +314,18 @@ def test_multi_timeframe_analysis_keeps_each_timeframe_separate(monkeypatch):
         "source_url":"https://example.invalid","received_at":"2026-01-01T00:00:01+00:00",
         "data_status":"timestamped_candles","live_verified":False,"candles":candles[:limit]
     })
+    monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol: {
+        "exchange": "binance", "symbol": symbol, "price": "160", "live_verified": True,
+        "source_timestamp": "2026-01-01T00:00:02+00:00",
+    })
     response=client.get("/api/v1/analysis/multi-timeframe/BTCUSDT?limit=60")
     assert response.status_code == 200
     body=response.json()
     assert [item["timeframe"] for item in body["timeframes"]] == ["1h","4h","1d"]
     assert all(item["live_verified"] is False for item in body["timeframes"])
     assert all("analysis" in item for item in body["timeframes"])
+    assert body["market_observation"]["live_verified"] is True
+    assert body["live_verified"] is True
 
 def test_shareable_coin_page_accepts_valid_binance_pair():
     response=client.get("/coin/BTCUSDT")
@@ -479,3 +485,135 @@ def test_asset_research_page_is_shareable():
     assert "coin-research" in response.text
     invalid = client.get("/asset/not-an-id")
     assert invalid.status_code == 404
+
+
+def test_multi_timeframe_uses_bybit_only_for_failed_binance_interval(monkeypatch):
+    from app import main
+    from app.exchanges.binance import ExchangeDataError
+
+    candles = []
+    for i in range(60):
+        close = 100 + i
+        candles.append({
+            "open": str(close - 0.5), "high": str(close + 1), "low": str(close - 1),
+            "close": str(close), "volume": "10", "open_time": str(i), "close_time": str(i + 1),
+        })
+
+    def binance_klines(symbol, interval, limit):
+        if interval == "4h":
+            raise ExchangeDataError("Binance unavailable", status_code=503)
+        return {
+            "exchange": "binance", "symbol": symbol, "timeframe": interval,
+            "source": "Binance test", "source_url": "https://example.invalid/binance",
+            "received_at": "2026-01-01T00:00:01+00:00", "data_status": "timestamped_candles",
+            "live_verified": False, "candles": candles[:limit],
+        }
+
+    def bybit_klines(symbol, interval, limit, category="spot"):
+        return {
+            "exchange": "bybit", "symbol": symbol, "timeframe": interval,
+            "source": "Bybit test", "source_url": "https://example.invalid/bybit",
+            "received_at": "2026-01-01T00:00:02+00:00",
+            "source_timestamp": "2026-01-01T00:00:00+00:00", "source_age_ms": 2000,
+            "data_status": "timestamped_candles",
+            "live_verified": False, "candles": candles[:limit],
+        }
+
+    monkeypatch.setattr(main.binance_adapter, "get_klines", binance_klines)
+    monkeypatch.setattr(main.bybit_adapter, "get_klines", bybit_klines)
+    response = client.get("/api/v1/analysis/multi-timeframe/BTCUSDT?limit=60")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["exchange"] == "mixed"
+    assert body["fallback_used"] is True
+    assert [item["exchange"] for item in body["timeframes"]] == ["binance", "bybit", "binance"]
+    assert body["timeframes"][1]["fallback"]["used"] is True
+    assert body["timeframes"][1]["fallback"]["primary_upstream_status"] == 503
+    assert body["timeframes"][1]["source_timestamp"] == "2026-01-01T00:00:00+00:00"
+    assert all(item["live_verified"] is False for item in body["timeframes"])
+
+def test_research_summary_uses_bybit_candles_without_mixing_binance_trade(monkeypatch):
+    from app import main
+    from app.exchanges.binance import ExchangeDataError
+
+    candles = []
+    for i in range(60):
+        close = 100 + i
+        candles.append({
+            "open": str(close - 0.5), "high": str(close + 1), "low": str(close - 1),
+            "close": str(close), "volume": "10",
+            "open_time": f"2026-01-01T{i % 24:02d}:00:00+00:00",
+            "close_time": f"2026-01-01T{i % 24:02d}:59:59+00:00",
+        })
+
+    monkeypatch.setattr(main.binance_adapter, "get_recent_trade",
+                        lambda symbol: (_ for _ in ()).throw(ExchangeDataError("Binance trade unavailable", status_code=503)))
+    monkeypatch.setattr(main.binance_adapter, "get_klines",
+                        lambda symbol, interval, limit: (_ for _ in ()).throw(ExchangeDataError("Binance candles unavailable", status_code=503)))
+    monkeypatch.setattr(main.bybit_adapter, "get_klines", lambda symbol, interval, limit, category="spot": {
+        "exchange": "bybit", "symbol": symbol, "timeframe": interval,
+        "source": "Bybit test", "source_url": "https://example.invalid/bybit",
+        "received_at": "2026-01-01T01:00:00+00:00",
+        "source_timestamp": "2026-01-01T00:59:59+00:00", "source_age_ms": 1000,
+        "timestamp_semantics": "Bybit candle bucket time", "data_status": "timestamped_candles",
+        "live_verified": False, "candles": candles[:limit],
+    })
+    response = client.get("/api/v1/research/summary/BTCUSDT?interval=1h&limit=50")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["request"]["exchange"] == "bybit"
+    assert body["request"]["fallback_used"] is True
+    assert body["market_observation"] is None
+    assert body["candle_window"]["exchange"] == "bybit"
+    assert body["candle_window"]["fallback"]["used"] is True
+    assert body["candle_window"]["source_timestamp"] == "2026-01-01T00:59:59+00:00"
+    assert body["data_quality"]["recent_trade_live_verified"] is False
+    assert body["data_quality"]["status"] == "bybit_candles_unverified"
+
+def test_bybit_candle_api_route_keeps_venue_and_historical_status(monkeypatch):
+    from app import main
+
+    monkeypatch.setattr(main.bybit_adapter, "get_klines", lambda symbol, interval, limit, category="spot": {
+        "exchange": "bybit", "symbol": symbol, "category": category, "timeframe": interval,
+        "source": "Bybit test", "source_url": "https://example.invalid/bybit",
+        "received_at": "2026-01-01T00:00:00+00:00",
+        "source_timestamp": "2026-01-01T00:00:00+00:00", "source_age_ms": 0,
+        "timestamp_semantics": "Candle bucket opening time",
+        "data_status": "timestamped_candles", "live_verified": False,
+        "candles": [{"open": "100", "high": "101", "low": "99", "close": "100", "volume": "10"}],
+    })
+    response = client.get("/api/v1/candles/bybit/BTCUSDT?interval=1h&limit=50")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["exchange"] == "bybit"
+    assert body["category"] == "spot"
+    assert body["data_status"] == "timestamped_candles"
+    assert body["source_timestamp"] == "2026-01-01T00:00:00+00:00"
+    assert body["live_verified"] is False
+
+def test_multi_timeframe_candles_alone_never_claim_fresh_trade_verification(monkeypatch):
+    from app import main
+
+    candles = []
+    for i in range(60):
+        close = 100 + i
+        candles.append({
+            "open": str(close - 0.5), "high": str(close + 1), "low": str(close - 1),
+            "close": str(close), "volume": "10", "open_time": str(i), "close_time": str(i + 1),
+        })
+    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit: {
+        "exchange": "binance", "symbol": symbol, "timeframe": interval,
+        "source": "Binance test", "source_url": "https://example.invalid",
+        "received_at": "2026-01-01T00:00:01+00:00",
+        "data_status": "timestamped_candles", "live_verified": False,
+        "candles": candles[:limit],
+    })
+    monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol: {
+        "exchange": "binance", "symbol": symbol, "price": "160", "live_verified": False,
+        "data_status": "stale", "source_timestamp": "2025-12-31T23:00:00+00:00",
+    })
+    response = client.get("/api/v1/analysis/multi-timeframe/BTCUSDT?limit=60")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["live_verified"] is False
+    assert body["market_observation"]["live_verified"] is False
