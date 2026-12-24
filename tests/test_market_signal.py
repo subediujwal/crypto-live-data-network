@@ -186,3 +186,31 @@ def test_scenario_is_withheld_when_entry_range_would_cross_zero():
     report = build_market_signal_report("BTCUSDT", source)
     assert report["signal"] == "HOLD"
     assert report["scenarios"]["bullish"] is None
+
+
+def test_malformed_candle_source_timestamp_returns_hold():
+    source = _report("bullish")
+    source["timeframes"][1]["source_timestamp"] = "not-an-iso-timestamp"
+    report = build_market_signal_report("BTCUSDT", source)
+    assert report["signal"] == "HOLD"
+    assert report["timeframes"][1]["data_status"] == "unavailable"
+
+
+def test_non_finite_momentum_indicators_cannot_create_directional_scenario():
+    source = _report("bullish")
+    for row in source["timeframes"]:
+        row["analysis"]["rsi_14"] = float("nan")
+        row["analysis"]["macd_histogram"] = float("inf")
+    report = build_market_signal_report("BTCUSDT", source)
+    assert report["signal"] == "HOLD"
+    assert report["scenarios"]["bullish"] is None
+    assert report["scenarios"]["bearish"] is None
+
+
+def test_malformed_trade_price_returns_hold_without_reference_price():
+    source = _report("bullish")
+    source["market_observation"]["price"] = "NaN"
+    report = build_market_signal_report("BTCUSDT", source)
+    assert report["signal"] == "HOLD"
+    assert report["current_market"]["price"] is None
+    assert report["current_market"]["live_verified"] is False
