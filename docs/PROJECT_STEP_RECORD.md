@@ -455,3 +455,11 @@ Important: this review note may predate the current README and implementation. D
 - Implementation is on branch feat/mobile-app-home-navigation; tests, PR review, merge and production deployment remain pending. Production deployment has not been triggered.
 
 - First CI run on PR #15: JavaScript syntax passed; backend suite reported 1 failure / 93 passed because the existing test expected the previous `href="#chart">Charts</a>` desktop navigation link. The new design intentionally replaces it with a mobile bottom-nav button; updated the regression assertion to verify the new chart navigation and home/search elements. Re-running CI.
+
+
+## 2026-12-24 — Top Gainers and Top Losers dashboard
+- Added separate mobile-friendly Top Gainers and Top Losers resource cards and views.
+- Both lists derive from the existing CoinLore Top 1,000 snapshot, sort finite `change_24h_pct` values descending (gainers) or ascending (losers), and show the 20 largest movers in each direction.
+- Rows retain reported market-cap rank, asset logo/name/ticker, USD price, percentage change, provider timestamp and service receipt timestamp. They are explicitly labelled aggregated and not live-verified; no exchange-native trade data is implied.
+- No new endpoint, provider, credential, paid service, or trading function was added. The lists refresh whenever the existing Top 1,000 snapshot refreshes (five-minute dashboard cadence).
+- Feature branch: `feat/top-gainers-losers-dashboard`. CI, review, PR and merge remain pending. Production deployment remains separately approval-gated; Render auto-deploy is disabled.
