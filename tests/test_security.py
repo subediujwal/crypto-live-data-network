@@ -74,3 +74,16 @@ def test_malformed_authorization_header_is_rejected(monkeypatch):
     monkeypatch.setenv("APP_ACCESS_PASSWORD", PASSWORD)
     response = client.get("/", headers={"Authorization": "Basic not-base64"})
     assert response.status_code == 401
+
+
+def test_private_mode_does_not_exempt_non_get_health_methods(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setenv("APP_ACCESS_PASSWORD", PASSWORD)
+    assert client.post("/api/v1/health").status_code == 401
+
+
+def test_private_mode_fails_closed_for_basic_auth_username_with_colon(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setenv("APP_ACCESS_PASSWORD", PASSWORD)
+    monkeypatch.setenv("APP_ACCESS_USERNAME", "invalid:username")
+    assert client.get("/").status_code == 503
