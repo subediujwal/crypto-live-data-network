@@ -210,3 +210,12 @@ No spending, subscriptions, paid services, secret access, exchange keys, automat
 - Network limitation: the assistant runtime could not resolve external DNS to directly probe CoinLore's live endpoint; official API docs/OpenAPI were inspected, but a live response and production data are not yet independently confirmed. Do not claim 1,000 records until a successful API response is observed.
 - This is a source/provider switch, not exchange-native trade data. Aggregated market cap and quotes remain live_verified=false.
 - Feature branch: feat/top-1000-coinlore-no-key. Next: run exact-head CI, fix failures, review and merge, then deploy to Render (auto-deploy is disabled). Verify the endpoint returns exactly 1,000 ranked records and confirm the table renders. No key, payment, subscription, plan change or paid resource is needed.
+
+
+### Top 1,000 CoinLore migration — CI and merge checkpoint
+- PR #11: https://github.com/subediujwal/crypto-live-data-network/pull/11.
+- Final exact-head commit tested: 1fd7315206787d9f434c5067ea7d945aa68568f4.
+- GitHub Actions run 51614868984 completed successfully on that exact head: frontend JavaScript syntax, full backend pytest suite, and frontend market-data regression suite all passed.
+- PR #11 merged by squash to main as 0b40d14514c7ee2105211fe63dfbfa20e5ca4907.
+- The adapter observes CoinLore's fair-use pacing by waiting one second between page requests; successful results are cached five minutes.
+- Production deploy is now authorized by the owner but has not yet been triggered at this checkpoint. Render auto-deploy remains disabled. After deployment, verify the live Top-1,000 endpoint and rendered dashboard before claiming the data is available.
