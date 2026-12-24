@@ -19,7 +19,7 @@ def _market(candles):
 def _trend_candles(direction="bullish"):
     rows=[]
     for index in range(60):
-        close=100+index*0.1 if direction=="bullish" else 110-index*0.1
+        close=100+index*0.05+index*index*0.002 if direction=="bullish" else 110-index*0.05-index*index*0.002
         rows.append({
             "open":str(close-0.02),"high":str(close+0.05),"low":str(close-0.05),
             "close":str(close),"volume":"100","is_closed":True,
