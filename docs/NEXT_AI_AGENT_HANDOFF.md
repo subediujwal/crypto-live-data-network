@@ -812,4 +812,15 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Limits: coin research 6/min; Binance Futures research 12/min; analysis candle family (single/multi-timeframe, research summary, assistant market) 30/min shared; CoinLore directory search 60/min; CoinPaprika Top 100 12/min.
 - HTTP 429 includes Retry-After and RateLimit headers. Health, Top 10,000 status/cache-only GET and endpoints with their own cooldowns are excluded.
 - Limits are process-local and reset on restart/sleep; they are shared across all visitors and are not durable or per-user quotas. A single visitor can exhaust a budget for everyone.
-- Verify exact-head CI and review all default route mappings before merge. Do not introduce IP-based limits until Render trusted-proxy identity is verified. No paid resources or production deployment.
+- PR #61 merged as `a63da10131946aa80dc4ed5e12a7550db1df1429`; exact PR-head and merged-main CI runs `51676233055` / `51676188223` both passed 205 backend tests / 1 warning, frontend syntax and 22 frontend regressions. Dedicated audit: `docs/research/SHARED_GLOBAL_REQUEST_BUDGET_AUDIT_REPORT.md`.
+- Next: add private-only aggregate budget metrics and review/protect forced hourly regeneration. Durable quotas and per-client limits remain deferred until trusted proxy identity is verified. No paid resources or production deployment.
+
+
+## 2026-12-25 handoff — merged request-budget audit
+
+- Current main includes PR #61 at `a63da10131946aa80dc4ed5e12a7550db1df1429`.
+- Exact-head and merged-main CI both passed: 205 backend tests / 1 warning; frontend syntax; 22 frontend market-data regressions.
+- Audit report: `docs/research/SHARED_GLOBAL_REQUEST_BUDGET_AUDIT_REPORT.md`.
+- A duplicate PR #59 was closed without merging; do not reintroduce its second limiter implementation.
+- Next foundation work: add low-cardinality aggregate admitted/rejected metrics to the existing sliding-window budget state and expose them only through private-mode access; then review the forced hourly `force=true` route against the existing cooldown and frontend usage.
+- No Render settings, secrets, paid resources, or production deployment changed.
