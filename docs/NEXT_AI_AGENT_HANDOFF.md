@@ -104,3 +104,11 @@ No spending, subscriptions, paid services, secret access, exchange keys, automat
 - Actions run 51603196530 passed: JS syntax check, pytest 75 passed / 1 warning, Node frontend tests 6 passed / 0 failed.
 - An earlier run failed only because the Node test harness extraction boundary and startup-sequence expectation were stale; both were corrected before the passing run.
 - Production remains NOT DEPLOYED/NOT VERIFIED. CoinGecko API availability still depends on the free `COINGECKO_DEMO_API_KEY` being configured. Render auto-deploy is OFF; obtain explicit owner approval before manual deploy.
+
+
+### 2026-12-24 — Top-ten feature merged to main; deploy gate remains
+- PR #6 merged to main via squash; merge commit `8bd6d3d479c988c45f7e54319631b3d55fb9bc94`.
+- CI run 51603375527 passed on exact PR head `6ef591a2d46e979af9af4cdcbf66b81d3b9ed220`: JS syntax; pytest 75 passed / 1 warning; Node tests 6 passed / 0 failed.
+- Render service remains on Free plan, branch main, auto-deploy OFF. Latest live deploy is still pre-feature commit `dce34639e8ef829f705a458d555eb18e979b2112`; Top 10 feature is not yet visible in production.
+- Render direct environment-variable names list was empty; linked environment-group variables are excluded by that tool. Verify whether free `COINGECKO_DEMO_API_KEY` exists in service or linked group before deployment. Never expose or request the key in chat.
+- Do not trigger a Render deploy without separate explicit owner approval. After approval and key confirmation, verify API response and rendered table.
