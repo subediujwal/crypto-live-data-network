@@ -344,35 +344,74 @@ def get_multi_timeframe_analysis(
     symbol: str,
     limit: int = Query(default=100, ge=50, le=500),
 ) -> dict:
-    """Compare independently calculated Binance analysis across 1h, 4h and 1d candles."""
+    """Compare separate Binance timeframes, retrying unavailable intervals on Bybit Spot."""
     results = []
     for interval in ("1h", "4h", "1d"):
+        primary_error = None
         try:
             market = binance_adapter.get_klines(symbol, interval, limit)
-            results.append({
-                "timeframe": interval, "exchange": market["exchange"],
-                "source": market["source"], "source_url": market["source_url"],
-                "received_at": market["received_at"], "candle_count": len(market["candles"]),
-                "data_status": market["data_status"], "live_verified": False,
-                "analysis": analyze_candles(market["candles"]),
-            })
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         except ExchangeDataError as exc:
-            results.append({
-                "timeframe": interval, "exchange": "binance",
-                "data_status": "unavailable", "live_verified": False,
-                "error": str(exc), "upstream_status": exc.status_code,
-                "retry_after": exc.retry_after,
-            })
+            primary_error = exc
+            try:
+                market = bybit_adapter.get_klines(symbol, interval, limit, category="spot")
+            except ValueError as fallback_value_error:
+                raise HTTPException(status_code=422, detail=str(fallback_value_error)) from fallback_value_error
+            except ExchangeDataError as fallback_error:
+                results.append({
+                    "timeframe": interval, "exchange": "bybit",
+                    "data_status": "unavailable", "live_verified": False,
+                    "error": str(fallback_error), "upstream_status": fallback_error.status_code,
+                    "retry_after": fallback_error.retry_after,
+                    "fallback": {
+                        "used": False, "from": "binance",
+                        "primary_error": str(primary_error),
+                        "primary_upstream_status": primary_error.status_code,
+                    },
+                })
+                continue
+        try:
+            analysis = analyze_candles(market["candles"])
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        result = {
+            "timeframe": interval, "exchange": market["exchange"],
+            "source": market["source"], "source_url": market["source_url"],
+            "received_at": market["received_at"], "candle_count": len(market["candles"]),
+            "timestamp_semantics": market.get("timestamp_semantics"),
+            "data_status": market["data_status"], "live_verified": False,
+            "analysis": analysis,
+            "fallback": {
+                "used": primary_error is not None,
+                "from": "binance" if primary_error is not None else None,
+                "primary_error": str(primary_error) if primary_error is not None else None,
+                "primary_upstream_status": primary_error.status_code if primary_error is not None else None,
+            },
+        }
+        results.append(result)
     successful = [item for item in results if "analysis" in item]
     if not successful:
-        raise HTTPException(status_code=503, detail={"error": "No timeframe data could be retrieved.", "results": results})
+        raise HTTPException(status_code=503, detail={
+            "error": "No timeframe data could be retrieved from Binance or Bybit.",
+            "results": results,
+        })
+    exchanges = sorted({item["exchange"] for item in successful})
+    fallback_used = any(item.get("fallback", {}).get("used") for item in successful)
     return {
-        "schema_version": "1.0", "exchange": "binance", "symbol": symbol.upper(),
+        "schema_version": "1.0",
+        "exchange": exchanges[0] if len(exchanges) == 1 else "mixed",
+        "primary_exchange": "binance", "fallback_exchange": "bybit",
+        "fallback_used": fallback_used,
+        "symbol": symbol.upper(),
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "timeframes": results,
-        "limitations": ["Each timeframe is fetched independently and can have a different receipt time.", "Candle data is historical context and is not live-verified.", "No cross-exchange or cross-timeframe prediction is produced."],
+        "limitations": [
+            "Each timeframe is fetched independently and can have a different receipt time.",
+            "A failed Binance interval may be retried on Bybit Spot; the actual exchange and source are recorded separately for every timeframe.",
+            "No candle series is blended across exchanges. Mixed-venue timeframes must not be treated as one synchronized signal.",
+            "Candle data is historical context and is never marked live-verified.",
+        ],
     }
 
 
