@@ -43,6 +43,27 @@ let coinPage=1;
 let coinPages=1;
 let coinSearch="";
 let coinsLoading=false;
+async function loadVolatilityScanner(){
+ const status=$("scanner-status");
+ status.textContent="Scanning completed 1h Binance Spot candles for ATR and realized volatility…";
+ try{
+  const report=await get("/api/v1/scanners/volatility?timeframe=1h&limit=10");
+  const rows=report.results||[];
+  $("volatility-table").querySelector("tbody").innerHTML=rows.length?rows.map(item=>'<tr><td>'+safe(item.symbol)+'</td><td>'+Number(item.atr_pct).toFixed(2)+'%</td><td>'+Number(item.realized_volatility_pct_per_candle).toFixed(3)+'%</td><td>'+safe(item.volatility_regime)+'</td><td>'+safe(item.trend)+'</td><td>'+(item.volume_ratio_20===null?"—":Number(item.volume_ratio_20).toFixed(2)+"x")+'</td></tr>').join(""):'<tr><td colspan="6">No volatility results available.</td></tr>';
+  status.textContent="Volatility scan · "+report.data_quality.status+" · "+report.symbols_scanned+"/"+report.symbols_requested+" pairs · "+safe(report.generated_at)+" · cache "+safe(report.cache_status);
+ }catch(e){status.textContent="Volatility scan failed: "+safe(e.message);}
+}
+async function loadBreakoutScanner(){
+ const status=$("scanner-status");
+ status.textContent="Scanning completed 4h Binance Spot candles for 20-candle range breaks…";
+ try{
+  const report=await get("/api/v1/scanners/breakouts?timeframe=4h&limit=10");
+  const rows=report.results||[];
+  $("breakout-table").querySelector("tbody").innerHTML=rows.length?rows.map(item=>'<tr><td>'+safe(item.symbol)+'</td><td>'+safe(item.status)+'</td><td>'+fmt(item.breakout_level,item.symbol.endsWith("USDT")?"USDT":"USD")+'</td><td>'+(item.distance_from_level_pct===null?"—":Number(item.distance_from_level_pct).toFixed(3)+"%")+'</td><td>'+(item.breakout_volume_ratio_20===null?"—":Number(item.breakout_volume_ratio_20).toFixed(2)+"x")+'</td><td>'+Number(item.rsi_14).toFixed(1)+'</td></tr>').join(""):'<tr><td colspan="6">No breakout results available.</td></tr>';
+  status.textContent="Breakout scan · "+report.data_quality.status+" · "+report.symbols_scanned+"/"+report.symbols_requested+" pairs · "+safe(report.generated_at)+" · historical completed candles";
+ }catch(e){status.textContent="Breakout scan failed: "+safe(e.message);}
+}
+
 async function loadFutures(){
  const symbol=$("chart-symbol").value.trim().toUpperCase();
  const status=$("futures-status");
@@ -393,4 +414,4 @@ $("chart-older").addEventListener("click",()=>{
  chartEndTimeMs=Math.max(0,Date.parse(state.candles[0].open_time)-1);loadChart();
 });
 $("chart-latest").addEventListener("click",()=>{chartEndTimeMs=null;loadChart();});
-const coinMatch=window.location.pathname.match(/^\/coin\/([A-Z0-9]{5,20})$/i);if(coinMatch)$("chart-symbol").value=coinMatch[1].toUpperCase();function updateCoinPageLink(){const symbol=$("chart-symbol").value.trim().toUpperCase();$("coin-page-link").href="/coin/"+encodeURIComponent(symbol);}updateCoinPageLink();$("chart-symbol").addEventListener("input",updateCoinPageLink);$("chart-interval").addEventListener("change",()=>{chartEndTimeMs=null;loadChart();loadAnalysis();});$("symbol-apply").addEventListener("click",()=>{chartEndTimeMs=null;loadChart();loadAnalysis();});$("chart-symbol").addEventListener("keydown",event=>{if(event.key==="Enter"){chartEndTimeMs=null;loadChart();loadAnalysis();}});window.addEventListener("resize",()=>{if($("chart-interval"))loadChart();});$("run-analyst").addEventListener("click",loadAnalyst);$("refresh-signals").addEventListener("click",loadSignalArchive);$("load-futures").addEventListener("click",loadFutures);loadSignalArchive();loadChart();loadGlobalMarket();loadMarketRankings();setInterval(()=>{if(!document.hidden){loadGlobalMarket();loadMarketRankings();}},60000);if(coinMatch)loadAnalysis();
+const coinMatch=window.location.pathname.match(/^\/coin\/([A-Z0-9]{5,20})$/i);if(coinMatch)$("chart-symbol").value=coinMatch[1].toUpperCase();function updateCoinPageLink(){const symbol=$("chart-symbol").value.trim().toUpperCase();$("coin-page-link").href="/coin/"+encodeURIComponent(symbol);}updateCoinPageLink();$("chart-symbol").addEventListener("input",updateCoinPageLink);$("chart-interval").addEventListener("change",()=>{chartEndTimeMs=null;loadChart();loadAnalysis();});$("symbol-apply").addEventListener("click",()=>{chartEndTimeMs=null;loadChart();loadAnalysis();});$("chart-symbol").addEventListener("keydown",event=>{if(event.key==="Enter"){chartEndTimeMs=null;loadChart();loadAnalysis();}});window.addEventListener("resize",()=>{if($("chart-interval"))loadChart();});$("run-analyst").addEventListener("click",loadAnalyst);$("refresh-signals").addEventListener("click",loadSignalArchive);$("load-futures").addEventListener("click",loadFutures);$("load-volatility").addEventListener("click",loadVolatilityScanner);$("load-breakouts").addEventListener("click",loadBreakoutScanner);loadSignalArchive();loadChart();loadGlobalMarket();loadMarketRankings();setInterval(()=>{if(!document.hidden){loadGlobalMarket();loadMarketRankings();}},60000);if(coinMatch)loadAnalysis();
