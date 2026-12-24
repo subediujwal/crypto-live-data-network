@@ -1132,3 +1132,11 @@ Important: this review note may predate the current README and implementation. D
 ## 2026-12-25 — Master checklist and next sequence
 
 Created `docs/WEBSITE_COMPLETION_CHECKLIST.md` as the single durable source of truth for remaining website work. It records verified baseline features, the current CI failure and its correction, and ten sequential phases covering CI stabilization, route/data verification, global coin/profile coverage, source expansion, signal quality, historical validation, accessibility/mobile UX, scheduling/operations, security/licensing, and release verification. Future work must start at the first unchecked task, audit current source before edits, run tests after each task, and update both checklist and handoff.
+
+
+## 2026-12-25 — Conditional market signals, source attribution and CI
+
+- Added visible Binance Spot data attribution and official terms/license links to the signal workspace; explicitly limits the use to non-commercial research and requires a written license before commercial use.
+- Verified the public conditional signal API and UI: 1h/4h/1d completed Binance Spot candles plus fresh event-time trade, strict same-venue/quote/freshness gates, BUY/SELL/HOLD output, entry/trigger/invalidation/targets/risk-reward/evidence score, and no order execution.
+- CI run 51682404051 passed on commit 3e12cb93f3b007230d82cf46a8d9f91542781ff4: backend, frontend syntax and frontend regression suites.
+- Source PR #75 remains separate from production deployment; provider/access P0 gates remain before release.
