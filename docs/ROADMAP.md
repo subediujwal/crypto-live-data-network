@@ -1,52 +1,47 @@
 # Development Roadmap
 
 ## Phase 1 — Foundation
-- [x] Establish repository documentation and initial API package.
-- [x] Add health and data-readiness endpoints.
-- [x] Add automated tests and CI workflow.
-- [x] Deploy initial FastAPI service to Render Free and verify successful deployment event.
+- [x] Repository documentation, FastAPI package, health endpoints, CI and Render Free deployment.
+- [x] Responsive frontend package and documented local development workflow.
 
-## Phase 2 — Data infrastructure
-- [x] Implement Binance public Spot ticker adapter.
-- [x] Preserve exchange, symbol, source, receipt time, and verification limitations.
-- [x] Reject malformed symbols and invalid prices.
-- [x] Surface upstream rate-limit errors and Retry-After without retry storms.
-- [x] Add Binance OHLCV kline retrieval and normalized candle schema.
-- [x] Validate intervals, limits, numeric fields, and chronological candle boundaries.
-- [ ] Add an independent second exchange adapter.
-- [ ] Add trade-level or stream event timestamps for stronger current-market freshness verification.
-- [ ] Add order-book adapter methods and snapshot semantics.
+## Phase 2 — Market-data infrastructure
+- [x] Binance Spot public ticker and OHLCV adapter.
+- [x] Coinbase public OHLCV adapter with venue-native product IDs.
+- [x] Preserve source, venue, timestamps, status and verification limitations.
+- [x] Validate numeric payloads, symbol/product IDs, intervals, limits and candle chronology.
+- [ ] Add trade-level or WebSocket event timestamps for stronger latest-market freshness verification.
+- [ ] Add validated order-book snapshots and a third exchange adapter.
 
 ## Phase 3 — Backend
-- [x] Add source-aware price and candle endpoints.
-- [x] Add API-level validation and upstream error mapping.
-- [ ] Define full versioned market-data schemas.
-- [ ] Add validated order-book endpoints.
-- [ ] Evaluate persistence and retention needs.
-- [ ] Expand data-quality reporting and API tests.
+- [x] Versioned price, candle, analysis, health and data-quality endpoints.
+- [x] API validation and upstream error mapping with Retry-After metadata.
+- [x] OpenAPI and interactive documentation.
+- [ ] Add durable historical persistence after free-tier retention and quota review.
+- [ ] Add richer request-level observability and endpoint rate limiting.
 
 ## Phase 4 — Analysis
-- [ ] Implement deterministic indicator functions.
-- [ ] Validate formulas against known test vectors.
-- [ ] Add timeframe, input, and calculation metadata.
+- [x] Implement SMA, EMA, RSI, MACD, Bollinger Bands, ATR and window VWAP.
+- [x] Add tested deterministic analysis response with timeframe and methodology.
+- [ ] Add tested support/resistance, volatility regimes, breakout and market-structure analysis.
+- [ ] Add multi-timeframe and cross-venue comparison with explicit alignment rules.
 
 ## Phase 5 — Frontend
-- [ ] Build dashboard from verified API contracts.
-- [ ] Add charts, search, venue comparison, and responsive layouts.
-- [ ] Make freshness and degraded states prominent.
+- [x] Responsive dashboard with network status, price requests, data quality labels and indicator workspace.
+- [x] Mobile and desktop CSS layouts.
+- [ ] Add interactive candle charting and searchable asset catalogue after reliable symbol metadata integration.
+- [ ] Add accessible chart tables and deeper exchange comparison views.
 
 ## Phase 6 — AI integration
-- [ ] Publish machine-readable API documentation and examples.
-- [ ] Add structured summaries with provenance and limitations.
-- [ ] Test agent-friendly responses and error cases.
+- [x] Versioned JSON APIs and OpenAPI schema with source provenance and freshness limitations.
+- [ ] Add structured research summaries and reproducible analysis snapshots.
+- [ ] Add explicit API usage examples for ChatGPT and Claude integrations.
 
 ## Phase 7 — Deployment
-- [x] Create Render Web Service on the Free plan.
-- [x] Configure health check and verify successful deployment.
-- [ ] Verify external endpoint access and monitor free-tier constraints.
-- [ ] Configure environment variables only as needed.
+- [x] Existing Render Free web service and successful deployment of prior backend.
+- [ ] Deploy and externally verify this expanded frontend and API commit.
+- [ ] Verify public dashboard, API routes, static assets and OpenAPI schema after deploy.
 
 ## Phase 8 — Continuous improvement
-- [ ] Monitor data quality and service reliability.
-- [ ] Expand venue coverage based on verified adapter quality.
-- [ ] Review retention, quotas, and operating constraints regularly.
+- [ ] Monitor source quality, rate limits and service reliability.
+- [ ] Evaluate persistence and retention against genuinely free options.
+- [ ] Add coverage only after adapter tests and source semantics are verified.
