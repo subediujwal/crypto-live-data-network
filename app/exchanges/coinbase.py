@@ -67,6 +67,48 @@ class CoinbaseAdapter:
             raise ExchangeDataError(f"Coinbase response contains invalid {field}.")
         return str(number)
 
+    def get_recent_trade(self, product_id: str, max_age_seconds: int = 30) -> dict:
+        """Fetch recent public market trades and verify the newest exchange event."""
+        product = self._product_id(product_id)
+        if not isinstance(max_age_seconds, int) or not 1 <= max_age_seconds <= 300:
+            raise ValueError("max_age_seconds must be between 1 and 300")
+        params = urlencode({"limit": 10})
+        url = f"{self.base_url}/api/v3/brokerage/market/products/{product}/ticker?{params}"
+        payload = self._json(url)
+        trades = payload.get("trades") if isinstance(payload, dict) else None
+        if not isinstance(trades, list) or not trades:
+            raise ExchangeDataError("Coinbase returned no recent market trades.")
+        parsed = []
+        for trade in trades:
+            if not isinstance(trade, dict) or trade.get("product_id") != product:
+                raise ExchangeDataError("Coinbase trade response did not match the requested product.")
+            try:
+                event_time = datetime.fromisoformat(str(trade["time"]).replace("Z", "+00:00"))
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ExchangeDataError("Coinbase returned an invalid trade timestamp.") from exc
+            if event_time.tzinfo is None:
+                raise ExchangeDataError("Coinbase trade timestamp has no timezone.")
+            parsed.append((event_time.astimezone(timezone.utc), trade))
+        event_time, trade = max(parsed, key=lambda item: item[0])
+        received = datetime.now(timezone.utc)
+        age_ms = int((received - event_time).total_seconds() * 1000)
+        verified = -5000 <= age_ms <= max_age_seconds * 1000
+        return {
+            "exchange": self.exchange, "symbol": product,
+            "price": self._decimal(trade.get("price"), "trade price", positive=True),
+            "size": self._decimal(trade.get("size"), "trade size", positive=True),
+            "trade_id": str(trade.get("trade_id", "")),
+            "best_bid": self._decimal(payload.get("best_bid"), "best bid", positive=True) if payload.get("best_bid") is not None else None,
+            "best_ask": self._decimal(payload.get("best_ask"), "best ask", positive=True) if payload.get("best_ask") is not None else None,
+            "source": self.source, "source_url": url,
+            "source_timestamp": event_time.isoformat(), "received_at": received.isoformat(),
+            "data_status": "verified_recent_trade" if verified else "stale_trade",
+            "live_verified": verified,
+            "freshness": {"age_ms": age_ms, "max_age_ms": max_age_seconds * 1000,
+                          "reason": "Newest public trade event timestamp compared with service receipt time."},
+            "fallback": None,
+        }
+
     def get_candles(self, product_id: str, granularity: str, start: int, end: int) -> dict:
         product = self._product_id(product_id)
         if granularity not in self.granularities:
