@@ -154,3 +154,14 @@ def test_rules_sharing_a_budget_must_have_matching_limits():
     )
     with pytest.raises(ValueError):
         GlobalRequestBudgetMiddleware(_app(), rules=rules)
+
+
+def test_private_only_budget_rule_is_not_consumed_in_public_mode(monkeypatch):
+    rule = GlobalRequestBudgetRule("private-analyst", "/analyst/", 3, 60, private_only=True)
+    middleware = GlobalRequestBudgetMiddleware(_app(), rules=(rule,))
+
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    assert middleware._rule_for("/analyst/BTCUSDT", "GET") is None
+
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    assert middleware._rule_for("/analyst/BTCUSDT", "GET") == rule
