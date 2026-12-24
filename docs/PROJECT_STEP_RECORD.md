@@ -489,3 +489,36 @@ Important: this review note may predate the current README and implementation. D
 - Tests: signal lifecycle tests cover expiry, target/stop, ambiguous intrabar outcomes and win-rate exclusion; store tests cover deduplication and persistence warning; archive reader/API tests cover private branch access and local fallback; scanner tests cover writing and updating archive records. CI pending.
 - Limitations: the workflow is dormant until merged to the default branch and repository variable is enabled. The Render archive API is not durable until a read-only token is configured. Local SQLite is only a fallback and may be lost on Render restart. No workflow run or production deployment was performed.
 - Next action: verify CI; then prepare the deployment handoff and request only the two required configuration steps (Render read-only archive token and GitHub schedule variable) after user review.
+
+
+### 2026-12-24 — CLDN-021: expire cached AI analyst reports when source trade data goes stale
+- Status: TESTED; CI passed on commit `d5ba279658185ff9e67974260797707e4cbce4b2`.
+- Problem: the 30-second process cache could extend a recent-trade observation beyond its 30-second event-time freshness threshold while leaving `current_market.live_verified=true`.
+- Fix: cached verified analyst reports are reused only if the source event timestamp remains timezone-aware and between five seconds in the future and 30 seconds old. Stale, missing, invalid or naive timestamps force a fresh provider fetch. Unverified reports may be briefly cached because they do not assert live verification.
+- Files: `app/main.py`, `tests/test_app_features.py`, `docs/AI_API.md`.
+- Commits: `72c1a35a3befb6ca6b68197a36663b9279c452a9`, `39e8dd048b9416ecde30612bd8920a05fc449698`, `e4340e3282bb1d2130d4c8ac41815b463ddbeb8f`.
+- Tests: deterministic regression cases cover fresh, stale, future, missing and unverified cache entries.
+- Production: not deployed or checked.
+
+### 2026-12-24 — CLDN-022: keep awaiting-entry research records eligible for later evaluation
+- Status: TESTED; CI passed on commit `d5ba279658185ff9e67974260797707e4cbce4b2`.
+- Problem: a manually triggered early signal cycle could persist an `awaiting_entry` outcome, while the next cycle only selected records whose outcome was `pending`. Such a record could then stop being evaluated before expiry.
+- Fix: scanner and local active-signal query now include both `pending` and `awaiting_entry`; changed intermediate outcomes are persisted and reevaluated on later cycles until activation or expiry.
+- Files: `scripts/run_signal_cycle.py`, `app/storage/signals.py`, `tests/test_signal_cycle.py`.
+- Commits: `c4740537e667398c6e9e047158d63b217f92d797`, `d0f49c747a57c89710735593bbababd87707d0c5`, `a65212790228b0e1b5f50d5937338232a6e896e2`.
+- Tests: regression test runs an early cycle that leaves a signal awaiting entry, then a later cycle that correctly records a target hit.
+
+### 2026-12-24 — CLDN-023: distinguish no-opportunity records from unresolved active signals
+- Status: TESTED; CI passed on commit `d5ba279658185ff9e67974260797707e4cbce4b2`.
+- Fix: neutral and no-opportunity records now carry their own terminal outcome status rather than appearing as pending. Performance metadata separately counts awaiting-entry and expired-untriggered records among unresolved outcomes.
+- Files: `app/analysis/signals.py`, `tests/test_signals.py`.
+- Commits: `658cade6863c434f4afd9930d0b4d5fcd3a0e13f`, `d5ba279658185ff9e67974260797707e4cbce4b2`.
+
+### 2026-12-24 — CLDN-024: regression CI checkpoint for current feature branch
+- Status: VERIFIED for source code at commit `d5ba279658185ff9e67974260797707e4cbce4b2`.
+- GitHub Actions Tests run #267 completed successfully: `node --check app/web/app.js` and `pytest -q`; result **129 passed, 1 warning**.
+- GitHub Actions Frontend regression tests run #111 completed successfully: **2 passed, 0 failed**.
+- The run includes the signal evaluator, SQLite fallback, GitHub archive reader/API, scanner lifecycle, signal-history UI, entry-activation and OHLC ambiguity fixes, stale analyst-cache protection, and all earlier market-data regression tests.
+- The remaining warning is non-failing dependency/TestClient deprecation output.
+- Production: not deployed or verified. Scheduled workflow not run; no `signals/archive` branch was observed in the repository branch list, and Render token configuration cannot be verified from this GitHub connection.
+- Next action: complete documentation consistency, then prepare the PR for human review. Do not merge or deploy until the owner explicitly authorizes it; the schedule remains disabled pending review of GitHub Actions billing controls and Render read-only token setup.
