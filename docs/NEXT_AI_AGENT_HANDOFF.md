@@ -1,16 +1,17 @@
 # Next AI Agent Handoff — Crypto Live Data Network
 
-**Current status — 2026-12-25 (supersedes the older handoff sections below)**
+**Current status — 2026-12-25 (verified from GitHub main)**
 
-- Active task: strengthen source provenance and directory data contracts before touching the production website.
-- Active draft PR #39: https://github.com/subediujwal/crypto-live-data-network/pull/39
-- Active branch: `foundation/source-provenance-audit`. Review the current branch head and exact-head GitHub Actions result before merging.
-- User confirms the project is for personal research for now. Provisional provider roles: CoinPaprika Top 100 primary with clearly labelled CoinLore fallback; CoinLore Top 10,000 and global directory; venue-native exchange feeds remain separate.
-- PR #39 adds page-level CoinLore timestamp consistency, safer CoinPaprika and Binance timestamp/numeric parsing, persistent provider attribution, and CoinLore directory/search finite-number and timestamp normalization. Missing optional metrics remain null and are listed in `missing_fields`.
-- Latest exact-head CI passed on commit `0bc30df8c944181c062deaba330d639e896e2da5`: backend 157 passed / 1 warning, frontend JavaScript syntax passed, and Node frontend market-data regression tests passed. Earlier failed runs exposed and helped correct the all-null quote status contract.
-- No provider replacement, paid service, production merge, Render configuration change, or deployment has been made. Production deployment remains subject to explicit owner approval.
-- Read `docs/research/SOURCE_PROVIDER_AUDIT.md` for provider terms and source-role decisions. Historical sections below are retained as project chronology and may describe older branches/PRs.
+- Repository: `subediujwal/crypto-live-data-network`; active branch: `main`.
+- Latest completed website stabilization: PR #75 merged as `0e824bc1812378bb3fa7cc7d148483065f5a7151`. Exact-head CI run `51682692783` passed. Global Coin Search, separate-tab profiles, Top 100, and conditional BUY/SELL/HOLD workspace remain; Top 10,000 and Gainers/Losers frontend paths are retired.
+- Latest completed API correction: PR #77 merged as `a6ad9a0fa81254d55eb837ddc4e902c2ea29f8a8`. Exact PR-head CI run `51683051986` passed: 243 backend tests / 1 existing warning, frontend JavaScript syntax, and 22 frontend market-data regressions.
+- The Futures section receipt timestamp is now captured after the upstream response. A delayed-response regression test protects this provenance contract.
+- Step 2 audit: public signal route budget 6/60 seconds; Futures route budget 12/60 seconds. Signal candles are cached 15 seconds while the Binance recent trade is refreshed per request. Futures research caches per symbol/interval/limit for 60 seconds, uses bounded 8-second per-request timeouts and shared upstream cooldowns, and reports section-level source/freshness status.
+- Remaining work starts with Step 2 gaps in `docs/WEBSITE_COMPLETION_CHECKLIST.md`: Spot candle completion uses local receipt time rather than Binance server time; there is no aggregate deadline across the three timeframe requests; add/verify malformed and restricted-network rejection coverage; then perform permitted read-only live endpoint checks without bypassing regional restrictions.
+- Continue sequentially from the first unchecked checklist item. After each task, inspect source first, add focused tests, run exact-head CI, review the diff, and update the checklist, this handoff, project step record and continuation audit report.
+- No production deployment is authorized. Render auto-deploy remains disabled; do not deploy, change access settings, expose secrets, spend money, add paid resources, or introduce exchange account/order functionality.
 
+Historical project chronology follows. Older sections may refer to completed or superseded branches and must not override the current status above.
 
 Last updated: 2026-12-24
 
