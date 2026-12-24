@@ -26,6 +26,11 @@ def test_dashboard_and_static_assets_are_served():
     assert 'chartCanvas.addEventListener("pointermove"' in script.text
     assert 'chartCanvas.addEventListener("pointerleave"' in script.text
     assert 'chartCanvas.addEventListener("wheel"' in script.text
+    assert 'chartCanvas.addEventListener("pointerdown"' in script.text
+    assert 'chartCanvas.addEventListener("pointerup"' in script.text
+    assert 'id="chart-older"' in page.text
+    assert 'id="chart-latest"' in page.text
+    assert "end_time_ms" in script.text
     assert "setTimeout(loadChart,180)" in script.text
     assert 'href="#chart">Charts</a>' in page.text
     assert page.text.index('id="chart"') < page.text.index('id="overview"')
