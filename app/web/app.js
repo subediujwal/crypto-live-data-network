@@ -222,7 +222,7 @@ async function loadTop1000(){
    $("top-1000-page-label").textContent="Preparing market rankings…";
    $("top-1000-source").textContent="CoinLore aggregated market data is being collected in the background. The directory will appear only after all 10,000 ranked assets pass validation.";
    if(["top-1000","top-gainers","top-losers"].includes(document.body.dataset.view)){
-    setTimeout(()=>{if(["top-1000","top-gainers","top-losers"].includes(document.body.dataset.view))loadTop1000();},15000);
+    setTimeout(()=>{if(!document.hidden&&["top-1000","top-gainers","top-losers"].includes(document.body.dataset.view))loadTop1000();},15000);
    }
    return;
   }
@@ -250,6 +250,9 @@ async function loadTop1000(){
   $("top-1000-retry").hidden=false;
  }finally{top1000Loading=false;}
 }
+document.addEventListener("visibilitychange",()=>{
+ if(!document.hidden&&top1000Data.length!==10000&&["top-1000","top-gainers","top-losers"].includes(document.body.dataset.view))loadTop1000();
+});
 $("top-1000-retry").addEventListener("click",async()=>{
  const button=$("top-1000-retry");
  button.disabled=true;
