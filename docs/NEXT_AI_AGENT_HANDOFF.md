@@ -974,3 +974,8 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Do not assume current attribution is enough for public display. CoinPaprika Free is personal-use only; customer-facing redistribution requires Enterprise. CoinLore API docs advertise free with attribution, but Terms of Use prohibit redistribution without express written consent.
 - No paid plan is authorized. Obtain written permission for the actual website use case or replace the provider with a source whose licence clearly permits public display. Keep the licensing checklist open; do not claim legal clearance or make a paid-plan change.
 - References: https://coinpaprika.com/api/pricing ; https://coinpaprika.com/terms-api ; https://api.coinlore.net/api/v2/docs/ ; https://dev.coinlore.com/terms-of-use.
+
+
+## Coin Metrics Community alternative (research only)
+
+Coin Metrics Community API is a possible non-commercial source for selected asset/network/reference-rate metrics. Its API documentation describes Community data as free for non-commercial use under a Creative Commons licence, and its public data archive identifies CC BY-NC 4.0. Coverage is metric/asset-specific, rate-limited, and not a drop-in replacement for broad market-cap rankings or live exchange candles. Do not switch providers until the website's non-commercial status and the exact metrics' Community availability are confirmed. References: https://github.com/coinmetrics/product-docs/blob/master/docs/access-our-data/api/README.md ; https://github.com/coinmetrics/data/blob/master/LICENSE.
