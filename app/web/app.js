@@ -303,23 +303,23 @@ async function loadGlobalCoins(){
  coinsLoading=true;
  const body=$("global-coin-rows");
  body.innerHTML='<tr><td colspan="6" class="empty">Loading asset catalogue and USD prices…</td></tr>';
- $("coin-source-status").textContent="Connecting to CoinGecko global asset catalogue…";
+ $("coin-source-status").textContent="Connecting to CoinLore keyless global asset catalogue…";
  try{
   const params=new URLSearchParams({page:String(coinPage),limit:"50"});
   if(coinSearch)params.set("search",coinSearch);
   const data=await get("/api/v1/coins?"+params.toString());
   coinPages=Math.max(1,data.pages||1);
-  $("coin-count").textContent=Number(data.total).toLocaleString("en-US")+" matching assets · "+Number(data.catalogue_count).toLocaleString("en-US")+" in catalogue";
+  $("coin-count").textContent=data.search_limited?"Up to "+Number(data.total).toLocaleString("en-US")+" matching assets · provider search capped at 20":Number(data.total).toLocaleString("en-US")+" matching assets · "+Number(data.catalogue_count).toLocaleString("en-US")+" listed assets";
   $("coin-page-label").textContent="Page "+coinPage+" of "+coinPages;
   $("coin-prev").disabled=coinPage<=1;
   $("coin-next").disabled=coinPage>=coinPages;
-  $("coin-source-status").textContent=data.source+" · "+data.price_data_status+" · catalogue refreshed/cached by API";
+  $("coin-source-status").textContent=data.source+" · "+data.price_data_status+" · "+(data.catalogue_cache_status||data.cache_status||"provider response")+(data.price_error?" · prices unavailable: "+data.price_error.error:"");
   if(!data.coins.length){body.innerHTML='<tr><td colspan="6" class="empty">No assets match this search.</td></tr>';return;}
   body.innerHTML=data.coins.map(coin=>{
    const change=Number(coin.change_24h_pct);
    const changeText=Number.isFinite(change)?(change>0?"+":"")+change.toFixed(2)+"%":"—";
    const status=coin.price_usd!==null&&coin.price_usd!==undefined?"AGGREGATED · NOT LIVE-VERIFIED":"PRICE UNAVAILABLE";
-   const timestamp=coin.source_timestamp?" · "+new Date(coin.source_timestamp).toLocaleString():"";
+   const timestamp=(coin.source_timestamp?"Provider: "+new Date(coin.source_timestamp).toLocaleString():"Provider timestamp unavailable")+(coin.received_at?" · Received: "+new Date(coin.received_at).toLocaleString():"");
    return '<tr><td class="asset">'+coinLogo(coin)+'<span class="coin-name">'+safe(coin.name)+'</span></td><td class="pair">'+safe(coin.symbol)+'</td><td>'+fmt(coin.price_usd)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+changeText+'</td><td class="pair">'+safe(coin.id)+'</td><td><span class="tag">'+status+'</span><small class="coin-time">'+safe(timestamp)+'</small></td></tr>';
   }).join("");
  }catch(e){
