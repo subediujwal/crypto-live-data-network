@@ -72,7 +72,7 @@ async function loadHourlyResearch(force=false){
  try{
   const stamp=Date.now();
   const [latestResponse,historyResponse]=await Promise.all([
-   fetch(HOURLY_RESEARCH_URL+"?t="+stamp,{cache:"no-store",headers:{Accept:"application/json"}}),
+   fetch(HOURLY_RESEARCH_URL+"?t="+stamp+(force?"&force=true":""),{cache:"no-store",headers:{Accept:"application/json"}}),
    fetch(HOURLY_HISTORY_URL+"?t="+stamp,{cache:"no-store",headers:{Accept:"application/json"}})
   ]);
   if(!latestResponse.ok)throw new Error("Latest research report is not published yet (HTTP "+latestResponse.status+").");
