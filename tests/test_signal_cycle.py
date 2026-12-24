@@ -99,3 +99,11 @@ def test_signal_cycle_rechecks_awaiting_entry_until_trigger_or_expiry(tmp_path, 
     )
     second = json.loads(old_path.read_text())["runs"][0]["signals"][0]
     assert second["outcome"]["status"] == "target_1_hit"
+
+
+def test_four_hour_workflow_installs_dependencies_from_project_metadata():
+    from pathlib import Path
+
+    workflow = Path(".github/workflows/four-hour-signals.yml").read_text(encoding="utf-8")
+    assert "python -m pip install -e ." in workflow
+    assert "requirements.txt" not in workflow
