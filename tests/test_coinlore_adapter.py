@@ -242,3 +242,13 @@ def test_coinlore_retry_after_http_date_sets_shared_cooldown():
         adapter._request_json("https://api.coinlore.net/api/v2/ticker/?id=90")
     adapter._request_json("https://api.coinlore.net/api/v2/ticker/?id=91")
     assert delays and delays[0] >= 5
+
+
+def test_top_10000_rejects_non_numeric_profile_ids():
+    def http_get(url, timeout):
+        page = payload_for(0)
+        page["data"][0]["id"] = "bitcoin"
+        return json.dumps(page).encode()
+
+    with pytest.raises(CoinLoreDataError, match="incomplete asset identity"):
+        CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None).get_top_market_cap()
