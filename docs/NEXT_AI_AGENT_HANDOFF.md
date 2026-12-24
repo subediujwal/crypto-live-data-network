@@ -85,3 +85,14 @@ No spending, subscriptions, paid services, secret access, exchange keys, automat
 - Latest production deploy is still dep-dcmg71u1egvs73ecg5g0 at commit 6f2d2b91ae054a43128f37521ead7be8e4eb2aff. The merged fix is not yet deployed.
 - Do not trigger deployment without separate explicit owner approval. Once approved, deploy the merged main commit, verify actual browser-rendered Coinbase prices/candles, poll recent trades twice >=30 seconds apart and confirm source_timestamp advances, then save an unmodified screenshot under docs/evidence/ and update this record.
 - Mission remains IN PROGRESS; no production screenshot or end-to-end live verification exists yet.
+
+
+## 2026-12-24 — Top-ten market-cap dashboard feature (new work)
+- User request: add the top ten cryptocurrencies to the website. Defined ranking as CoinGecko market-cap descending.
+- Feature branch: `feat/top-ten-market-cap`, created from main commit dce34639e8ef829f705a458d555eb18e979b2112.
+- Implemented endpoint `GET /api/v1/coins/top-market-cap` using CoinGecko Demo API `/coins/markets` with USD, market_cap_desc, 10 rows and 24h change. Response preserves market-cap rank, market cap, price, volume, 24h change, provider last_updated and service received_at; status remains aggregated and `live_verified=false`.
+- Server caches successful top-ten payload for 60 seconds to reduce free Demo API quota usage. No expired cache is passed off as current on provider failure.
+- Dashboard adds Top 10 navigation and section with rank, asset, USD price, market cap, 24h change and explicit aggregated/unverified status; refreshes each 60 seconds while visible.
+- Tests added in `tests/test_app_features.py` and `tests/frontend_market_data.test.cjs`; docs updated in README, DATA_CONTRACT, FRONTEND_AND_ANALYSIS, ROADMAP and PROJECT_STEP_RECORD.
+- CI status: pending verification. Recheck current branch head and Actions runs before opening/merging a PR.
+- Production status: not deployed or verified. Render auto-deploy is disabled; do not deploy without separate explicit owner approval. No paid resource or new secret was created.
