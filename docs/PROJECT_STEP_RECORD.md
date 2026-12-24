@@ -988,3 +988,15 @@ Important: this review note may predate the current README and implementation. D
 - Added a cache accessor that does not wait for the adapter's long-held full-fetch lock, plus adapter, API and frontend regression tests.
 - Post-merge audit confirmed only the intended adapter/API/frontend/test/documentation files changed. No provider, Render setting, secret, paid resource, schedule or production deployment changed.
 - Next: continue the request-budget review for per-symbol caching, shared/global request budgets and lightweight metrics. Per-client rate limits remain deferred until trusted Render proxy identity is verified.
+
+## 2026-12-25 — First-stage shared upstream request budgets implemented
+
+- Added `app/budget.py` with a thread-safe process-local token bucket and deterministic reset support for tests.
+- Added two shared buckets in `app/main.py`: `market_data` capacity 120/refill 2 tokens per second; `research_candles` capacity 30/refill 0.5 tokens per second.
+- Applied `market_data` to direct Binance/Coinbase/Bybit/Kraken ticker, price, stats, recent-trade and candle routes, and to fresh trade observations in multi-timeframe/research-summary responses.
+- Applied `research_candles` to uncached single-timeframe analysis, multi-timeframe candle loads/fallbacks and research-summary candle loads/fallbacks. Cache hits do not consume candle budget.
+- Exhaustion returns HTTP 429, structured budget/scope metadata and `Retry-After`. Buckets are shared by all visitors in the process; no client IP or forwarded header is used. They reset on process restart/sleep.
+- Added token-bucket tests for capacity, refill, retry rounding, thread safety, reset and invalid inputs; added API tests proving 429 occurs before upstream calls and cache hits do not consume the research budget.
+- Exact branch-head CI run `51675864872` passed 209 backend tests / 1 existing warning, frontend syntax and frontend market-data regressions.
+- Not yet covered: CoinLore coin-research, Binance Futures cache misses and other adapter-level composite routes; these retain their existing pacing/cache/cooldown protections. Per-client rate limiting and operational metrics remain open.
+- No Render settings, secrets, paid resources, providers, schedules, trading actions or production deployment changed.
