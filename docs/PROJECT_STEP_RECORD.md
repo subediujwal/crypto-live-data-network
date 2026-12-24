@@ -767,3 +767,14 @@ Important: this review note may predate the current README and implementation. D
 - Updated both workflow branch filters on PR #2's base branch to also run for pull requests targeting fix/missing-market-values-display. This preserves the default-main checks and enables regression checks for stacked work.
 - PR #2 head advanced to 314df62a8b741d4290afb830c9b29d51ca161314. Its backend test job completed successfully; frontend JavaScript syntax and market-value formatting steps completed successfully, with the workflow job finalization still pending at last inspection.
 - PR #4 must synchronize against the updated base before its own checks can be observed. No local tests or browser visual checks have been performed.
+
+#### CLDN-032 / CLDN-033 verification update — 2026-12-24 18:10 NPT
+- PR #2 head `314df62a8b741d4290afb830c9b29d51ca161314` CI completed successfully after the stacked-PR workflow filters were added:
+  - Backend workflow: JavaScript syntax check passed; `pytest -q` reported **163 passed, 1 warning**.
+  - Frontend workflow: `node --check app/web/app.js` passed; Node formatting regression suite **2 passed, 0 failed**.
+- This validates the PR #2 base branch and its CI filter changes, not the incremental PR #4 code.
+- PR #4 latest head before this record update: `6714360118a691a9ec3b49f16c39138b04c1a948`; base is now `314df62a8b741d4290afb830c9b29d51ca161314`.
+- PR #4 still has no associated check runs at inspection time despite the updated base filter. Its new Python static workflow regression test, updated page-order assertions, and analyst stale-response guard remain **NOT VERIFIED** by CI. Do not treat PR #2's 163 passing tests as proof that PR #4 passes.
+- Production homepage and candle endpoint could not be retrieved through the available external page inspection; no production browser verification is claimed.
+- Background schedule remains disabled; workflow install bug is fixed in PR #4 but not yet executed in CI. Archive branch and Render read-only archive connectivity remain unverified.
+- Next: obtain PR #4 checks once GitHub schedules them or validate the branch in a CI-enabled environment; reproduce the chart issue on a real browser; review deployment branch and Render configuration only after the code PRs are integrated and explicit deployment authorization is provided.
