@@ -349,3 +349,6 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 
 
 - Final UI/cache refinements: API fetch helper uses `cache: no-store`; expired Top 10,000 rows are removed from both directory and movers while background refresh is running or unavailable; cache age is calculated after the snapshot lock is acquired. README and data contract now describe the 10,000-row feature and background status/retry routes. Latest CI must include these commits.
+
+
+- Cache-expiry edge case fixed: when the 300-second cache expires, the previous `ready` state is treated as `idle` so GET /status starts a new background refresh. Regression test covers the restart. Confirm this test on exact PR head.
