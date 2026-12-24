@@ -41,6 +41,10 @@ def test_dashboard_and_static_assets_are_served():
     assert "loadGlobalMarket" in script.text
     assert "loadMarketRankings" in script.text
     assert "loadAnalyst" in script.text
+    assert 'loadSignalArchive();loadChart();loadAnalysis();loadAnalyst();' in script.text
+    assert 'BUY RESEARCH' in script.text and 'SELL RESEARCH' in script.text
+    assert 'HOLD · NO QUALIFIED SIGNAL' in script.text
+    assert 'No verified recent-trade reference' in script.text
     assert "loadSignalArchive" in script.text
     assert "loadFutures" in script.text
     assert "loadStablecoinMonitor" in script.text
@@ -82,6 +86,10 @@ def test_dashboard_and_static_assets_are_served():
         assert f">{timeframe}</option>" in page.text
     assert 'id="quick-search"' in page.text
     assert page.text.index('id="quick-search"') < page.text.index('id="chart"')
+    assert page.text.index('id="quick-search"') < page.text.index('id="quick-analysis"') < page.text.index('id="chart"')
+    assert 'id="quick-analysis-direction"' in page.text
+    assert 'id="quick-analysis-confidence"' in page.text
+    assert 'id="quick-analysis-quality"' in page.text
     assert 'id="selected-coin-name"' in page.text
     assert 'id="price-chart"' in page.text
 
