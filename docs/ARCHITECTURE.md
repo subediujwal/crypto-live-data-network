@@ -1,42 +1,37 @@
 # Architecture
 
 ## Current implementation
+- FastAPI application exposes versioned JSON APIs and serves a packaged responsive HTML/CSS/JavaScript dashboard.
+- Binance Spot adapter provides ticker price and OHLCV klines from the public market-data host.
+- Coinbase adapter provides public Advanced Trade OHLCV candles using native product IDs and granularity values.
+- Dependency-free analysis functions calculate SMA, EMA, RSI, MACD, Bollinger Bands, ATR and window VWAP.
 
-The API foundation now includes a Binance Spot public REST adapter and a single-symbol price endpoint. The adapter uses Binance's market-data-only host and requires no API key. It does not access account data or trading endpoints.
+## Modules
+1. API and application layer — FastAPI routes, validation, OpenAPI.
+2. Exchange adapters — one adapter per exchange, retaining venue identity and native symbols.
+3. Analysis — deterministic functions with explicit input windows and methodology.
+4. Frontend — responsive dashboard consuming the same public API contracts.
+5. Quality and observability — source status, timestamp semantics, error mapping and freshness limitations.
+6. Persistence/collection — intentionally deferred until retention, free-tier constraints and lifecycle are assessed.
 
-## Target modules
+## Data separation
+- A market observation belongs to a specific venue and venue-native trading pair.
+- Never combine exchange prices or volumes into one unlabeled value.
+- Receipt time and source event time are distinct.
+- Candle bucket timestamps are not latest-trade event timestamps.
+- The Binance ticker has no source event timestamp; it is marked unverified.
+- Both candle feeds are marked `timestamped_candles` and `live_verified=false`.
+- Fallback data must carry its own source and status.
+- Unknown values remain unknown.
 
-1. **API and application layer** — versioned HTTP endpoints, validation, response schemas.
-2. **Exchange adapters** — one adapter per exchange/API, preserving venue identity.
-3. **Collection and scheduling** — polling or streaming lifecycle, bounded concurrency, retries and rate-limit handling.
-4. **Normalization** — canonical internal representation without erasing original venue, symbol, or source fields.
-5. **Quality controls** — timestamps, freshness, duplicates, gaps, outliers, source health and degraded states.
-6. **Persistence** — optional PostgreSQL repository with explicit retention and storage controls.
-7. **Analysis** — deterministic indicators over validated inputs, with timeframe and calculation metadata.
-8. **Frontend** — responsive research dashboard consuming documented API contracts.
-9. **Observability and security** — structured logs, health checks, configuration validation and secret isolation.
+## API
+- `GET /api/v1/health` reports application health, not exchange freshness.
+- `GET /api/v1/data-quality` reports configured adapters and limitations.
+- `GET /api/v1/prices/{symbol}` fetches a Binance Spot ticker.
+- `GET /api/v1/candles/{symbol}` fetches Binance Spot candles.
+- `GET /api/v1/candles/coinbase/{product_id}` fetches Coinbase candles.
+- `GET /api/v1/analysis/binance/{symbol}` calculates indicators from Binance candles.
+- `GET /docs` and `/openapi.json` expose the API contract.
 
-## Data separation rules
-
-- A market observation belongs to a specific exchange and trading pair.
-- Never merge exchange prices or volumes into one unlabeled value.
-- Any aggregate must identify its methodology, contributing venues, observation window, and exclusions.
-- Source event time and local receipt time are distinct fields.
-- The Binance ticker/price endpoint has no source event timestamp. Its response is therefore marked `unverified`, with `live_verified=false`.
-- A fallback source changes provenance and status; it must never silently masquerade as the primary source.
-- Unknown or missing values remain unknown; they are not filled with invented values.
-
-## Current API behavior
-
-- `GET /api/v1/health` reports process health separately from market-data verification.
-- `GET /api/v1/data-quality` reports the configured Binance adapter and its timestamp limitation.
-- `GET /api/v1/prices/{symbol}` fetches one Binance Spot ticker price, e.g. `BTCUSDT`.
-- Upstream rate-limit responses are surfaced as unavailable/degraded responses with retry metadata; the adapter does not retry aggressively.
-
-## Technology decisions
-
-- Backend: Python 3.11+ and FastAPI.
-- API contract: JSON with explicit source, status, and timestamp metadata.
-- Database: deferred until data volume, retention, and free-tier constraints are evaluated.
-- Frontend: deferred until backend contracts and verified market-data behavior are established.
-- Hosting: existing Render workspace only; deployment requires a free-tier suitability check.
+## Operational constraints
+No database, persistent collector, WebSocket consumer, worker, private exchange credentials, or automated trading is configured. Render Free service may sleep and has resource quotas. Do not claim uninterrupted collection or durable historical storage.
