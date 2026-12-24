@@ -1127,3 +1127,23 @@ Important: this review note may predate the current README and implementation. D
 - Crypto Live Data API analyst PR #73 and provenance follow-up PR #74 are merged; main commit 45004ccfdf736ef5076b2f6d09f07d57a0282e13.
 - Exact-head main CI 51680172675 passed 227 backend tests / 1 existing warning, frontend syntax and 22 frontend regressions.
 - Analyst endpoint remains private-only and is not deployed to Render. Public New Research frontend does not call it.
+
+
+## 2026-12-25 — Master checklist and next sequence
+
+Created `docs/WEBSITE_COMPLETION_CHECKLIST.md` as the single durable source of truth for remaining website work. It records verified baseline features, the current CI failure and its correction, and ten sequential phases covering CI stabilization, route/data verification, global coin/profile coverage, source expansion, signal quality, historical validation, accessibility/mobile UX, scheduling/operations, security/licensing, and release verification. Future work must start at the first unchecked task, audit current source before edits, run tests after each task, and update both checklist and handoff.
+
+
+## 2026-12-25 — Conditional market signals, source attribution and CI
+
+- Added visible Binance Spot data attribution and official terms/license links to the signal workspace; explicitly limits the use to non-commercial research and requires a written license before commercial use.
+- Verified the public conditional signal API and UI: 1h/4h/1d completed Binance Spot candles plus fresh event-time trade, strict same-venue/quote/freshness gates, BUY/SELL/HOLD output, entry/trigger/invalidation/targets/risk-reward/evidence score, and no order execution.
+- CI run 51682404051 passed on commit 3e12cb93f3b007230d82cf46a8d9f91542781ff4: backend, frontend syntax and frontend regression suites.
+- Source PR #75 remains separate from production deployment; provider/access P0 gates remain before release.
+
+
+## 2026-12-25 — Exact-head research-first dashboard verification
+
+- PR #75 head ab6cdd50b33f59cbdbc42180a67851bf98f4dfbe passed CI runs 51682557174 and 51682551765 (backend tests, frontend syntax, frontend market-data regressions).
+- Top 10,000 directory UI is removed; Global Coin Search and individual profiles remain. Conditional 1h/4h/1d BUY/SELL/HOLD research workspace is added with shared 6/60s request budget and Binance source attribution/license links.
+- Source PR is ready for merge after review. Production deployment remains separately gated by public/private access decision and CoinPaprika Free redistribution review.

@@ -937,3 +937,30 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - The analyst endpoint is private-mode-only, uses HTTP Basic and a shared 3/60s request budget, and is not connected to the public static website. Render API auto-deploy remains disabled.
 - Provider availability: GitHub Actions runner returned HTTP 451 for Binance Futures; a separate web fetch succeeded. User's Nepal network remains unverified. Do not bypass region restrictions.
 - Next tasks: research free durable history, add accessible OHLCV tables/keyboard chart navigation, design a safe authenticated selected-coin analyst UI, verify actual desktop/iPhone access, and decide whether free recurring report publication is reliable. Do not add paid services or expose credentials.
+
+
+## 2026-12-25 — Master website completion checklist added
+
+- Authoritative task tracker: `docs/WEBSITE_COMPLETION_CHECKLIST.md`. Read this file at the beginning of every future website session; start at the first unchecked task and do not skip a blocking P0 item.
+- Active branch at checklist creation: `feat/global-search-market-signals`. Baseline source audit found Global Coin Search, separate-tab coin profiles, a Binance USD-M Futures descriptive research panel and a public three-timeframe (1h/4h/1d) conditional BUY/SELL signal panel backed by `/api/v1/analysis/signal/{symbol}`.
+- The Top 10,000 ranked directory and Top Gainers/Top Losers UI are absent from the active frontend; the smaller Top 100 market snapshot remains. The backend Top 10,000 endpoint/cache remains available but is not a user-facing discovery directory.
+- CI run 51681965840 failed in backend test `test_dashboard_and_static_assets_are_served` because an old section-order assertion expected market-signals before Top 100/chart. The actual HTML order is overview, Top 100, chart, then market-signals. Updated the test in commit `6fb98d11210f7171ba46212b166c93a6db3db071`; exact-head rerun is pending.
+- Do not call the website ready for real signals until the signal contract, same-venue/fresh-trade gating, no-signal cases, source provenance, historical out-of-sample evaluation, mobile UX, access/licensing and deployed smoke tests are complete.
+- No deployment, paid resource, credentials, trading execution or access-control changes were made during checklist creation.
+
+
+## 2026-12-25 — PR #75 signal workspace CI and attribution checkpoint
+
+- The Top 10,000 browser directory and Top Gainers/Top Losers UI are removed; Global Coin Search and separate asset profiles remain.
+- The public three-timeframe conditional signal API and UI are integrated in PR #75. The API is on-demand and bounded at 6 requests per 60 seconds shared process-locally. BUY/SELL require completed Binance Spot 1h/4h/1d candles, fresh event-time-verified same-pair trade, 3/3 trend votes, at least 5/6 momentum votes, structural support and no opposing evidence. Otherwise HOLD/no opportunity.
+- Exact-head CI run 51682404051 passed on 3e12cb93f3b007230d82cf46a8d9f91542781ff4: backend tests, frontend syntax and frontend market-data regressions.
+- Added visible Binance Spot data attribution and links to the official Binance API Market Data Terms and CC BY-NC-SA 4.0. Commercial/monetized use requires separate written permission.
+- PR #75 remains open for final review/merge. No Render configuration or production deployment changed. Do not deploy until P0 access/licensing gates are resolved, including CoinPaprika Free public redistribution scope.
+\n
+
+## 2026-12-25 — Exact-head PR #75 verification
+
+- Latest PR branch head: ab6cdd50b33f59cbdbc42180a67851bf98f4dfbe.
+- Exact-head CI runs 51682557174 and 51682551765 both passed: backend tests, frontend JavaScript syntax, and frontend market-data regression tests.
+- Visible Binance Spot attribution and official API Market Data Terms / CC BY-NC-SA 4.0 links are included in the Market Research & Signals workspace.
+- Source PR #75 is ready for review/merge. No production deployment has been triggered. The public/private access model and CoinPaprika Free public redistribution scope remain P0 release gates.
