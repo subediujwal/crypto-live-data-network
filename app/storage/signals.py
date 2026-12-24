@@ -1,7 +1,7 @@
-"""SQLite persistence for four-hour research signals.
+"""SQLite local fallback for four-hour research signals.
 
-SQLite is local-file storage. The caller must explicitly mark the configured path
-persistent only when it is backed by durable storage.
+This implementation is always reported as ephemeral. Durable production history
+is provided by the private GitHub archive branch, not by the Render filesystem.
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from app.analysis.signals import summarize_signal_performance
 class SignalStore:
     def __init__(self, db_path: str | Path, *, storage_mode: str = "ephemeral"):
         self.db_path = Path(db_path)
-        self.storage_mode = storage_mode if storage_mode in ("persistent", "ephemeral") else "ephemeral"
+        self.storage_mode = "ephemeral"
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
 
@@ -151,8 +151,8 @@ class SignalStore:
         return {
             **summarize_signal_performance(signals),
             "storage_mode": self.storage_mode,
-            "durable": self.storage_mode == "persistent",
-            "warning": None if self.storage_mode == "persistent" else "Local SQLite storage may be lost on Render restart/redeploy unless SIGNAL_DB_PATH is on a persistent mounted volume.",
+            "durable": False,
+            "warning": "Local SQLite fallback may be lost on Render restart/redeploy; the private GitHub archive branch is the durable source of truth.",
         }
 
     def health(self):
@@ -166,5 +166,5 @@ class SignalStore:
             "durable": self.storage_mode == "persistent",
             "signal_count": signal_count,
             "scan_run_count": run_count,
-            "warning": None if self.storage_mode == "persistent" else "SQLite is local-file storage and may be lost on ephemeral service restart.",
+            "warning": "SQLite is local-file storage and may be lost on Render restart/redeploy; the private GitHub archive branch is the durable source of truth.",
         }
