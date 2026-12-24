@@ -11,7 +11,7 @@ A source-aware cryptocurrency market-data, analytics, research, and decision-sup
 - Features are complete only after tests and operational verification.
 
 ## Current implementation
-The FastAPI service provides a responsive dashboard, a CoinPaprika-ranked top-100 table, a CoinLore-ranked top-1,000 market-cap directory, searchable global asset catalogue, Binance Spot ticker and OHLCV candles, Coinbase public OHLCV candles, and deterministic technical analysis. Both venues remain independent. Ticker/candle timestamps are interpreted according to the source contract; the API deliberately keeps `live_verified=false` because the implemented endpoints do not establish latest-trade freshness.
+The FastAPI service provides a responsive dashboard, a CoinPaprika-ranked top-100 table, a CoinLore-ranked top-10,000 market-cap directory, searchable global asset catalogue, Binance Spot ticker and OHLCV candles, Coinbase public OHLCV candles, and deterministic technical analysis. Both venues remain independent. Ticker/candle timestamps are interpreted according to the source contract; the API deliberately keeps `live_verified=false` because the implemented endpoints do not establish latest-trade freshness.
 
 ## Run locally
 Requirements: Python 3.11+.
@@ -30,7 +30,9 @@ Tests: `pytest -q`
 - `GET /coin/BTCUSDT` — shareable Binance pair detail page with chart and analysis workspace.
 - `GET /api/v1/health` — process health, separate from feed verification.
 - `GET /api/v1/data-quality` — configured venues and limitations.
-- `GET /api/v1/coins/top-market-cap-1000` — exactly 1,000 CoinLore-ranked assets, 50 per page in the dashboard, with USD price, market cap, 24h change and separate provider/receipt timestamps. Uses the keyless CoinLore API; successful payload cached 5 minutes. CoinLore documents free commercial and personal use with attribution and no monthly quota.
+- `GET /api/v1/coins/top-market-cap-10000` — exactly 10,000 CoinLore-ranked assets, 50 per page in the dashboard, with USD price, market cap, 24h change and separate provider/receipt timestamps. Uses 100 sequential 100-row pages from the keyless CoinLore API; successful payload cached for five minutes.
+- `GET /api/v1/coins/top-market-cap-10000/status` — starts/checks a non-blocking background refresh and reports progress; returns the complete snapshot only after validation.
+- `POST /api/v1/coins/top-market-cap-10000/refresh` — explicitly retries a failed background refresh. The legacy `/api/v1/coins/top-market-cap-1000` path remains as a compatibility alias and now returns 10,000 assets.
 - `GET /api/v1/coins/top-market-cap` — top 100 assets ordered by CoinPaprika-reported USD market capitalization, including USD price, market cap, 24h change, provider timestamp and service receipt time. Aggregated and not exchange-specific/live-verified.
 - `GET /api/v1/prices/BTCUSDT` — Binance price ticker (unverified; source event timestamp absent).
 - `GET /api/v1/stats/24h/binance/BTCUSDT` — rolling 24-hour price movement, base/quote volume and trade count (not event-time verified).
@@ -51,13 +53,13 @@ Recent-trade endpoints mark an observation verified only when the exchange event
 - Render dashboard: https://dashboard.render.com/web/srv-dcme15bl550s738dak50
 - GitHub: https://github.com/subediujwal/crypto-live-data-network
 
-The existing Render Web Service is on the Free plan. Free-tier sleep behavior, quotas, and availability limitations apply. No database, paid add-on, or paid plan is configured. Top 1,000 uses CoinLore's keyless API; no API credential is required. CoinGecko market-data endpoints require the free Demo API key in `COINGECKO_DEMO_API_KEY`.
+The existing Render Web Service is on the Free plan. Free-tier sleep behavior, quotas, and availability limitations apply. No database, paid add-on, or paid plan is configured. Top 10,000 uses CoinLore's keyless API; no API credential is required. CoinGecko market-data endpoints require the free Demo API key in `COINGECKO_DEMO_API_KEY`.
 
 ## Data limitations
 - Binance ticker response contains no source event timestamp.
 - Binance and Coinbase candle timestamps identify candle buckets, not latest trades.
 - Top-100 market-cap rankings use CoinPaprika aggregated USD ticker observations, not exchange-specific prices or executable liquidity. The free public endpoint needs no key, returns up to 2,000 assets, allows 20,000 requests/month per IP, and updates on average about every five minutes. The adapter caches for five minutes and the dashboard polls at the same cadence. The dashboard paginates the 100 ranked assets in groups of 20. Free API terms are personal-use only and require visible CoinPaprika attribution.
-- Top-1,000 rankings use CoinLore's paginated `/api/v2/tickers/` endpoint (10 sequential pages of 100), sorted by reported market-cap rank. Successful payloads cache for five minutes. CoinLore documents free commercial and personal use with visible attribution, no API key or monthly quota, and recommends approximately one request per second plus caching. Market snapshots refresh every few minutes. Aggregated quotes are not exchange-specific live trades.
+- Top-10,000 rankings use CoinLore's paginated `/api/v2/tickers/` endpoint (100 sequential pages of 100), sorted by provider market-cap order. A cold refresh takes roughly 100 seconds at the provider's recommended one-request-per-second pacing, so the dashboard starts a process-local background refresh and polls progress rather than holding the initial page request open. Successful payloads cache for five minutes; Render restarts/sleep can clear the in-memory cache or interrupt a refresh. CoinLore documents free commercial and personal use with visible attribution, no API key or monthly quota, and recommends caching. Market snapshots refresh every few minutes. Aggregated quotes are not exchange-specific live trades.
 - The dashboard does not invent global market totals, gainers/losers, or unsupported statistics.
 - The Coinbase candle endpoint is limited to 350 buckets per request.
 - Historical persistence, continuous collection, WebSocket streaming, order books, and additional exchanges are not yet implemented.
@@ -66,7 +68,7 @@ The existing Render Web Service is on the Free plan. Free-tier sleep behavior, q
 See [Architecture](docs/ARCHITECTURE.md), [Data contract](docs/DATA_CONTRACT.md), [Frontend and analysis](docs/FRONTEND_AND_ANALYSIS.md), and [Roadmap](docs/ROADMAP.md).
 
 ## Cryptocurrency logos
-The dashboard displays coin marks beside assets in the Top 100, Top 1,000, and global catalogue, plus Bitcoin and Ethereum overview cards. Logo images are presentation-only and do not affect market-data provenance. The UI tries the CoinCap public icon CDN first, then the CC0 `cryptocurrency-icons` collection, and finally a ticker badge if no image exists. Image availability depends on third-party CDNs and browser connectivity.
+The dashboard displays coin marks beside assets in the Top 100, Top 10,000, and global catalogue, plus Bitcoin and Ethereum overview cards. Logo images are presentation-only and do not affect market-data provenance. The UI tries the CoinCap public icon CDN first, then the CC0 `cryptocurrency-icons` collection, and finally a ticker badge if no image exists. Image availability depends on third-party CDNs and browser connectivity.
 
 ## Hourly background research
 

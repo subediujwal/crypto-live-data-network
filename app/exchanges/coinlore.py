@@ -1,4 +1,4 @@
-"""Keyless CoinLore adapter for the Top-1,000 aggregated market directory.
+"""Keyless CoinLore adapter for the Top-10,000 aggregated market directory.
 
 CoinLore documents commercial and personal use with visible attribution, no
 API key, no monthly quota, 100 records per page, and market snapshots refreshed
@@ -26,7 +26,7 @@ class CoinLoreAdapter:
     base_url = "https://api.coinlore.net/api/v2"
     endpoint = "/tickers/"
     source = "CoinLore API (aggregated market data)"
-    limit = 1000
+    limit = 10000
     page_size = 100
     cache_ttl_seconds = 300
 
@@ -36,6 +36,89 @@ class CoinLoreAdapter:
         self.timeout_seconds = timeout_seconds
         self._lock = threading.Lock()
         self._cache: tuple[float, dict] | None = None
+        self._refresh_state_lock = threading.Lock()
+        self._refresh_thread: threading.Thread | None = None
+        self._refresh_status = "idle"
+        self._refresh_pages_completed = 0
+        self._refresh_error: str | None = None
+        self._refresh_started_at: str | None = None
+        self._refresh_finished_at: str | None = None
+
+    def refresh_status(self) -> dict:
+        """Return process-local refresh state without waiting for the 100-page fetch lock."""
+        now = time.monotonic()
+        cached = self._cache
+        if cached is not None and now - cached[0] < self.cache_ttl_seconds:
+            return {
+                "status": "ready", "pages_completed": 100, "pages_total": 100,
+                "progress_pct": 100, "cache_age_seconds": round(now - cached[0], 2),
+                "received_at": cached[1].get("received_at"), "error": None,
+            }
+        with self._refresh_state_lock:
+            status = "idle" if self._refresh_status == "ready" else self._refresh_status
+            return {
+                "status": status,
+                "pages_completed": self._refresh_pages_completed,
+                "pages_total": 100,
+                "progress_pct": self._refresh_pages_completed,
+                "started_at": self._refresh_started_at,
+                "finished_at": self._refresh_finished_at,
+                "error": self._refresh_error,
+            }
+
+    def start_background_refresh(self, *, force: bool = False) -> dict:
+        """Start one daemon refresh without holding the HTTP request open for ~100 seconds."""
+        current = self.refresh_status()
+        if current["status"] == "ready":
+            return current
+        with self._refresh_state_lock:
+            if self._refresh_thread is not None and self._refresh_thread.is_alive():
+                return {
+                    "status": self._refresh_status,
+                    "pages_completed": self._refresh_pages_completed,
+                    "pages_total": 100,
+                    "progress_pct": self._refresh_pages_completed,
+                    "started_at": self._refresh_started_at,
+                    "finished_at": self._refresh_finished_at,
+                    "error": self._refresh_error,
+                }
+            if self._refresh_status == "failed" and not force:
+                return {
+                    "status": self._refresh_status,
+                    "pages_completed": self._refresh_pages_completed,
+                    "pages_total": 100,
+                    "progress_pct": self._refresh_pages_completed,
+                    "started_at": self._refresh_started_at,
+                    "finished_at": self._refresh_finished_at,
+                    "error": self._refresh_error,
+                }
+            self._refresh_status = "refreshing"
+            self._refresh_pages_completed = 0
+            self._refresh_error = None
+            self._refresh_started_at = datetime.now(timezone.utc).isoformat()
+            self._refresh_finished_at = None
+            self._refresh_thread = threading.Thread(
+                target=self._run_background_refresh,
+                name="coinlore-top-10000-refresh",
+                daemon=True,
+            )
+            self._refresh_thread.start()
+        return self.refresh_status()
+
+    def _run_background_refresh(self) -> None:
+        try:
+            self.get_top_market_cap()
+        except Exception as exc:
+            with self._refresh_state_lock:
+                self._refresh_status = "failed"
+                self._refresh_error = str(exc)
+                self._refresh_finished_at = datetime.now(timezone.utc).isoformat()
+        else:
+            with self._refresh_state_lock:
+                self._refresh_status = "ready"
+                self._refresh_pages_completed = 100
+                self._refresh_error = None
+                self._refresh_finished_at = datetime.now(timezone.utc).isoformat()
 
     def _default_http_get(self, url: str, timeout: float) -> bytes:
         request = Request(url, headers={
@@ -66,8 +149,8 @@ class CoinLoreAdapter:
         return number
 
     def get_top_market_cap(self) -> dict:
-        now = time.monotonic()
         with self._lock:
+            now = time.monotonic()
             if self._cache is not None and now - self._cache[0] < self.cache_ttl_seconds:
                 cached = self._cache[1]
                 return {**cached, "cache_status": "cached",
@@ -80,6 +163,9 @@ class CoinLoreAdapter:
                     self._sleep(1.0)
                 query = urlencode({"start": start, "limit": self.page_size, "currency": "USD"})
                 url = f"{self.base_url}{self.endpoint}?{query}"
+                with self._refresh_state_lock:
+                    if self._refresh_status == "refreshing":
+                        self._refresh_pages_completed = start // self.page_size
                 try:
                     payload = json.loads(self._http_get(url, self.timeout_seconds).decode("utf-8"))
                 except CoinLoreDataError:
@@ -96,26 +182,36 @@ class CoinLoreAdapter:
                     provider_timestamps.append(meta["synced_at"])
                 if start < self.limit - self.page_size and meta.get("next_start") != start + self.page_size:
                     raise CoinLoreDataError("CoinLore pagination sequence was incomplete.")
-                if start == self.limit - self.page_size and meta.get("next_start") not in (None, 1000):
+                if start == self.limit - self.page_size and meta.get("next_start") not in (None, self.limit):
                     raise CoinLoreDataError("CoinLore final page returned an unexpected next offset.")
 
-                for item in rows:
+                for row_index, item in enumerate(rows):
                     if not isinstance(item, dict):
                         raise CoinLoreDataError("CoinLore returned an invalid asset row.")
-                    rank = item.get("rank")
-                    if not isinstance(rank, int) or isinstance(rank, bool):
-                        raise CoinLoreDataError("CoinLore returned a missing or invalid market-cap rank.")
+                    provider_rank = item.get("rank")
+                    if provider_rank is not None and (
+                            not isinstance(provider_rank, int) or isinstance(provider_rank, bool)
+                            or provider_rank < 1):
+                        raise CoinLoreDataError("CoinLore returned an invalid provider market-cap rank.")
+                    # CoinLore documents /tickers/ as market-cap ordered. Use the
+                    # verified page position as our directory rank when provider
+                    # rank is null; retain the provider value separately.
+                    directory_rank = start + row_index + 1
+                    asset_id = item.get("id")
                     name, symbol = item.get("name"), item.get("symbol")
-                    if not isinstance(name, str) or not name.strip() or not isinstance(symbol, str) or not symbol.strip():
+                    if (asset_id is None or not str(asset_id).strip()
+                            or not isinstance(name, str) or not name.strip()
+                            or not isinstance(symbol, str) or not symbol.strip()):
                         raise CoinLoreDataError("CoinLore returned incomplete asset identity.")
                     price = self._number(item.get("price_usd"), "USD price")
                     market_cap = self._number(item.get("market_cap_usd"), "USD market cap")
                     change = self._number(item.get("percent_change_24h"), "24-hour change", required=False)
                     normalized.append({
-                        "id": str(item.get("id", "")),
+                        "id": str(asset_id),
                         "name": name,
                         "symbol": symbol,
-                        "market_cap_rank": rank,
+                        "market_cap_rank": directory_rank,
+                        "provider_rank": provider_rank,
                         "price_usd": price,
                         "market_cap_usd": market_cap,
                         "volume_24h_usd": self._number(item.get("volume_24h_usd"), "24-hour volume", required=False),
@@ -127,11 +223,16 @@ class CoinLoreAdapter:
                     })
 
             normalized.sort(key=lambda row: row["market_cap_rank"])
+            if len({row["id"] for row in normalized}) != self.limit:
+                raise CoinLoreDataError("CoinLore returned duplicate asset IDs in the Top 10,000 snapshot.")
             if len(normalized) != self.limit or [row["market_cap_rank"] for row in normalized] != list(range(1, self.limit + 1)):
-                raise CoinLoreDataError("CoinLore rankings were incomplete, duplicated, or not ranked 1–1,000.")
+                raise CoinLoreDataError("CoinLore rankings were incomplete, duplicated, or not ranked 1–10,000.")
             if any(normalized[i]["market_cap_usd"] < normalized[i + 1]["market_cap_usd"] for i in range(len(normalized) - 1)):
                 raise CoinLoreDataError("CoinLore market-cap values did not descend with the reported ranks.")
 
+            with self._refresh_state_lock:
+                if self._refresh_status == "refreshing":
+                    self._refresh_pages_completed = self.limit // self.page_size
             received_at = datetime.now(timezone.utc).isoformat()
             for row in normalized:
                 row["received_at"] = received_at

@@ -486,3 +486,38 @@ Important: this review note may predate the current README and implementation. D
 - Render deployment `dep-dcmkiarrjlhs73c79oj0` is `live`; the service health endpoint returned HTTP 200 during rollout. Production URL: https://crypto-live-data-network-api.onrender.com
 - Render auto-deploy remains disabled. Future production deploys still require explicit approval.
 - The homepage signal defaults to BTCUSDT and evaluates Binance Spot 1h/4h/1d candles. BUY/SELL RESEARCH require full three-timeframe alignment; incomplete inputs produce NO QUALIFIED SIGNAL. Candle research is not live-trade verification and no orders are placed.
+
+
+## 2026-12-24 — Top 10,000 market-cap directory implementation (in progress)
+- Created feature branch `feat/top-10000-market-cap-directory` from `main`.
+- Updated the CoinLore adapter target from 1,000 to 10,000 assets: 100 sequential 100-row pages, continuous provider ranks 1–10,000, descending reported market-cap validation, per-page source timestamps, one service receipt timestamp, and five-minute in-process cache.
+- Added `/api/v1/coins/top-market-cap-10000`; retained the old `/api/v1/coins/top-market-cap-1000` path as a compatibility alias returning the same 10,000-row snapshot.
+- Updated the existing directory UI and frontend validation to display/search/page through 10,000 rows; Top Gainers/Losers now derive from the same Top 10,000 snapshot.
+- CoinLore data remains aggregated and `live_verified=false`; this is not evidence that each asset is listed on any particular exchange.
+- Cold refresh requires 100 sequential API requests and about 99 seconds of intentional pacing. The current cache is in-process memory only and can be lost when the free Render service restarts or sleeps. This latency/persistence limitation must be resolved or explicitly accepted before claiming production-ready reliability.
+- Changes are on the feature branch only. Tests, CI, PR review, merge and production deployment have not yet been completed. Render production deployment remains approval-gated.
+
+- Follow-up validation hardening: provider asset IDs must be present and unique across the full snapshot; added a regression test for duplicate IDs. Corrected the 100-page cache test expectation (100 upstream calls on cold fill, no additional calls on cache hit).
+- Updated API tests to expect 10,000 rows on the canonical endpoint and test the canonical provider-unavailable response. Updated the source inventory and Top Gainers/Losers labels to say Top 10,000.
+- An earlier CI run completed 93 tests successfully and failed only because the cache test still expected 10 requests; this mismatch is corrected in the current branch. New exact-head CI is pending. Do not merge or deploy until it passes.
+
+- CoinLore's current v2 reference explicitly allows `rank: null` and documents `/tickers/` as market-cap ordered. The adapter now derives the directory's one-based rank from the provider's ordered page position, preserves nullable source `rank` as `provider_rank`, and adds a regression test. It still validates descending market-cap values and full 1–10,000 coverage.
+
+
+- Final re-audit on 2026-12-24 caught a stale test fixture assertion that had drifted to 1,000 upstream calls and 10 calls after cache reuse, despite the adapter's actual 100-page design. Corrected both assertions to 100 and 100 respectively in commit `f258a9a14650d85b8378b7068d26618807fdfd25`. Require exact-head CI to confirm this correction; prior CI status is not transferable.
+
+
+## 2026-12-24 — Top 10,000 cold-start responsiveness
+- Identified that a cold Top 10,000 fetch needs 100 sequential CoinLore pages and roughly 99 seconds of pacing, too long for a dashboard request to wait synchronously.
+- Added process-local background refresh state and page progress to CoinLoreAdapter; the refresh runs in a daemon thread and exposes idle, refreshing, ready, or failed status.
+- Added GET /api/v1/coins/top-market-cap-10000/status to start/check refresh and return the full snapshot only when all 10,000 assets pass validation; added POST /api/v1/coins/top-market-cap-10000/refresh for explicit retry after failure.
+- Updated the dashboard to poll status every three seconds while refreshing, show page progress, display no partial/stale rankings, and offer retry after failure. The existing synchronous snapshot endpoint and legacy alias remain available for API compatibility.
+- Added adapter and API tests for background refresh progress/completion and explicit retry; updated frontend regression to require the asynchronous status flow.
+- Background state/cache remain process-local; Render restarts/sleep can interrupt a refresh and require a full rebuild. No persistent store, paid service, secret, or production deployment was introduced.
+- Exact-head CI is required before merge. Production deployment remains explicitly approval-gated.
+
+
+- Follow-up hardening: refresh-status polling uses `Cache-Control`-independent client `cache: no-store`; expired Top 10,000 data is cleared from the directory and movers while a new snapshot is being built, so old movers are not presented as current. Cache age is measured after acquiring the snapshot lock to avoid negative ages when a synchronous compatibility request waits behind the background refresh. README/API docs now describe the 10,000-row directory and async endpoints.
+
+
+- Cache-expiry regression found during final review: adapter state could remain `ready` after its 300-second cache expired, preventing a new background refresh from starting. Expired cache plus prior `ready` state now resolves to `idle`, and a regression test verifies refresh restarts after expiry.

@@ -141,7 +141,7 @@ def data_quality() -> dict:
              "available_data": ["global_asset_catalogue", "aggregated_usd_prices"],
              "limitations": ["Requires a free CoinGecko Demo API key.", "Catalogue assets are not necessarily active tradable markets.", "Aggregated prices are not exchange-specific trades."]},
             {"provider": "coinlore", "status": "configured_not_checked", "live_verified": False,
-             "available_data": ["top_1000_market_cap_rankings", "aggregated_usd_prices"],
+             "available_data": ["top_10000_market_cap_rankings", "aggregated_usd_prices"],
              "limitations": ["Keyless API; CoinLore documents free personal and commercial use with visible attribution.", "No monthly quota; fair-use guidance recommends about one request per second and caching.", "Market snapshots refresh every few minutes; dashboard refreshes every five minutes.", "Aggregated prices are not exchange-specific trades."]},
             {"exchange": "bybit", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["spot_tickers", "linear_derivatives_tickers", "inverse_derivatives_tickers"],
@@ -171,9 +171,10 @@ def get_top_market_cap_coins() -> dict:
         }) from exc
 
 
+@app.get("/api/v1/coins/top-market-cap-10000", tags=["global asset directory"])
 @app.get("/api/v1/coins/top-market-cap-1000", tags=["global asset directory"], include_in_schema=False)
-def get_top_1000_market_cap_coins() -> dict:
-    """Return the top 1,000 CoinLore-ranked USD assets with provenance."""
+def get_top_10000_market_cap_coins() -> dict:
+    """Return the top 10,000 CoinLore-ranked USD assets with provenance."""
     try:
         return coinlore_adapter.get_top_market_cap()
     except CoinLoreDataError as exc:
@@ -181,8 +182,26 @@ def get_top_1000_market_cap_coins() -> dict:
         raise HTTPException(status_code=status, detail={
             "source": "coinlore", "error": str(exc),
             "upstream_status": exc.status_code, "data_status": "unavailable",
-            "message": "CoinLore rankings are temporarily unavailable. No stale or incomplete rankings are shown.",
+            "message": "CoinLore Top 10,000 rankings are temporarily unavailable. No stale or incomplete rankings are shown.",
         }) from exc
+
+
+@app.get("/api/v1/coins/top-market-cap-10000/status", tags=["global asset directory"])
+def get_top_10000_market_cap_refresh_status() -> dict:
+    """Start or inspect the Top 10,000 refresh without holding the request open."""
+    status = coinlore_adapter.start_background_refresh()
+    if status.get("status") == "ready":
+        return {
+            **status,
+            "snapshot": coinlore_adapter.get_top_market_cap(),
+        }
+    return status
+
+
+@app.post("/api/v1/coins/top-market-cap-10000/refresh", tags=["global asset directory"])
+def restart_top_10000_market_cap_refresh() -> dict:
+    """Retry a failed Top 10,000 refresh on explicit request."""
+    return coinlore_adapter.start_background_refresh(force=True)
 
 
 @app.get("/api/v1/coins", tags=["global asset directory"])

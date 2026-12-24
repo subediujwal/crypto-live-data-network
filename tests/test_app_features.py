@@ -25,6 +25,8 @@ def test_dashboard_and_static_assets_are_served():
     assert 'id="home-signal-direction"' in page.text
     assert ' </section>\n </div>\n <div class="home-footnote">' not in page.text
     assert '/api/v1/analysis/multi-timeframe/' in script.text
+    assert '/api/v1/coins/top-market-cap-10000' in script.text
+    assert "exactly 10,000 ranked assets" in script.text
     assert "function loadHomeSignal()" in script.text
     assert 'value!==null&&value!==undefined&&value!==""' in script.text
     assert 'id="global-search"' in page.text
@@ -346,7 +348,7 @@ def test_bybit_and_kraken_ticker_routes_keep_exchange_identity(monkeypatch):
 
 
 
-def test_top_1000_market_cap_route_returns_1000_ranked_assets(monkeypatch):
+def test_top_10000_market_cap_route_returns_10000_ranked_assets(monkeypatch):
     from app import main
     rows = [{
         "id": i, "name": f"Asset {i}", "symbol": f"A{i}",
@@ -355,27 +357,52 @@ def test_top_1000_market_cap_route_returns_1000_ranked_assets(monkeypatch):
         "source_timestamp": "2026-12-24T00:00:00+00:00",
         "received_at": "2026-12-24T00:00:01+00:00",
         "data_status": "aggregated_market_data", "live_verified": False,
-    } for i in range(1, 1001)]
+    } for i in range(1, 10001)]
     monkeypatch.setattr(main.coinlore_adapter, "get_top_market_cap", lambda: {
         "schema_version": "1.0", "source": "CoinLore API",
-        "sort": "market_cap_desc", "limit": 1000,
+        "sort": "market_cap_desc", "limit": 10000,
         "data_status": "aggregated_not_exchange_specific",
         "live_verified": False, "coins": rows,
     })
-    response = client.get("/api/v1/coins/top-market-cap-1000")
+    response = client.get("/api/v1/coins/top-market-cap-10000")
     assert response.status_code == 200
     body = response.json()
-    assert len(body["coins"]) == 1000
-    assert [coin["market_cap_rank"] for coin in body["coins"]] == list(range(1, 1001))
+    assert len(body["coins"]) == 10000
+    assert [coin["market_cap_rank"] for coin in body["coins"]] == list(range(1, 10001))
     assert body["live_verified"] is False
 
 
-def test_top_1000_route_exposes_missing_key_setup(monkeypatch):
+def test_top_10000_route_exposes_provider_unavailable(monkeypatch):
     from app import main
     from app.exchanges.coinlore import CoinLoreDataError
     def unavailable():
         raise CoinLoreDataError("provider unavailable", status_code=503)
     monkeypatch.setattr(main.coinlore_adapter, "get_top_market_cap", unavailable)
-    response = client.get("/api/v1/coins/top-market-cap-1000")
+    response = client.get("/api/v1/coins/top-market-cap-10000")
     assert response.status_code == 503
     assert response.json()["detail"]["source"] == "coinlore"
+
+
+def test_top_10000_status_starts_non_blocking_refresh(monkeypatch):
+    from app import main
+    monkeypatch.setattr(main.coinlore_adapter, "start_background_refresh", lambda **kwargs: {
+        "status": "refreshing", "pages_completed": 12, "pages_total": 100,
+        "progress_pct": 12, "error": None,
+    })
+    response = client.get("/api/v1/coins/top-market-cap-10000/status")
+    assert response.status_code == 200
+    assert response.json()["status"] == "refreshing"
+    assert response.json()["pages_completed"] == 12
+
+
+def test_top_10000_refresh_endpoint_allows_explicit_retry(monkeypatch):
+    from app import main
+    received = {}
+    def restart(*, force=False):
+        received["force"] = force
+        return {"status": "refreshing", "pages_completed": 0, "pages_total": 100}
+    monkeypatch.setattr(main.coinlore_adapter, "start_background_refresh", restart)
+    response = client.post("/api/v1/coins/top-market-cap-10000/refresh")
+    assert response.status_code == 200
+    assert response.json()["status"] == "refreshing"
+    assert received["force"] is True
