@@ -252,6 +252,84 @@ def test_data_quality_does_not_claim_exchange_connectivity_without_probes():
     assert all(source["status"] == "configured_not_checked" for source in body["sources"])
 
 
+def _scanner_candles(direction="bullish"):
+    candles=[]
+    for index in range(60):
+        close=100+index*0.1 if direction=="bullish" else 110-index*0.1
+        candles.append({"open":str(close-0.02),"high":str(close+0.05),"low":str(close-0.05),
+                        "close":str(close),"volume":"100","is_closed":True})
+    candles[-1]["volume"]="300"
+    return candles
+
+
+def test_volatility_scanner_api_returns_ranked_completed_candle_metrics_and_caches(monkeypatch):
+    from app import main
+    symbols=["BTCUSDT","ETHUSDT"]
+    monkeypatch.setattr(main.binance_adapter,"get_top_usdt_symbols",
+                        lambda limit:{"symbols":symbols,"source":"test","universe_count":2})
+    calls=[]
+    monkeypatch.setattr(main.binance_adapter,"get_klines",lambda symbol,timeframe,limit:(
+        calls.append((symbol,timeframe,limit)) or {
+            "exchange":"binance","source":"Binance Spot","source_url":"test",
+            "received_at":"2026-12-24T12:00:00+00:00","data_status":"historical_ohlcv",
+            "candles":_scanner_candles("bullish"),
+        }
+    ))
+    first=client.get("/api/v1/scanners/volatility?timeframe=1h&limit=5")
+    second=client.get("/api/v1/scanners/volatility?timeframe=1h&limit=5")
+    assert first.status_code == 200
+    assert first.json()["data_quality"]["status"] == "complete"
+    assert first.json()["results"][0]["atr_pct"] > 0
+    assert second.json()["cache_status"] == "cached"
+    assert len(calls) == 2
+
+
+def test_breakout_scanner_api_orders_confirmed_setups_and_preserves_source(monkeypatch):
+    from app import main
+    monkeypatch.setattr(main.binance_adapter,"get_top_usdt_symbols",
+                        lambda limit:{"symbols":["BTCUSDT","ETHUSDT"],"source":"test"})
+    def fake_klines(symbol,timeframe,limit):
+        return {
+            "exchange":"binance","source":"Binance Spot","source_url":"test",
+            "received_at":"2026-12-24T12:00:00+00:00","data_status":"historical_ohlcv",
+            "candles":_scanner_candles("bullish" if symbol=="BTCUSDT" else "bearish"),
+        }
+    monkeypatch.setattr(main.binance_adapter,"get_klines",fake_klines)
+    response=client.get("/api/v1/scanners/breakouts?timeframe=4h&limit=7")
+    assert response.status_code == 200
+    results=response.json()["results"]
+    assert results[0]["status"] == "confirmed_bullish_breakout"
+    assert results[0]["exchange"] == "binance"
+    assert results[1]["status"] == "confirmed_bearish_breakout"
+    assert response.json()["is_trading_signal"] is False
+
+
+def test_market_scanner_api_returns_partial_results_on_symbol_failure(monkeypatch):
+    from app import main
+    from app.exchanges.binance import ExchangeDataError
+    monkeypatch.setattr(main.binance_adapter,"get_top_usdt_symbols",
+                        lambda limit:{"symbols":["BTCUSDT","ETHUSDT"],"source":"test"})
+    def fake_klines(symbol,timeframe,limit):
+        if symbol=="ETHUSDT":
+            raise ExchangeDataError("rate limited")
+        return {
+            "exchange":"binance","source":"Binance Spot","source_url":"test",
+            "received_at":"2026-12-24T12:00:00+00:00","data_status":"historical_ohlcv",
+            "candles":_scanner_candles(),
+        }
+    monkeypatch.setattr(main.binance_adapter,"get_klines",fake_klines)
+    response=client.get("/api/v1/scanners/volatility?timeframe=1d&limit=6")
+    assert response.status_code == 200
+    assert response.json()["data_quality"]["status"] == "partial"
+    assert response.json()["data_quality"]["failed_symbols"] == 1
+    assert response.json()["errors"][0]["symbol"] == "ETHUSDT"
+
+
+def test_market_scanner_rejects_unsupported_timeframe():
+    response=client.get("/api/v1/scanners/volatility?timeframe=5m&limit=10")
+    assert response.status_code == 422
+
+
 def test_futures_market_data_api_returns_source_aware_metrics(monkeypatch):
     from app import main
     adapter=main.binance_futures_adapter
