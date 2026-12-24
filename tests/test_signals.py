@@ -27,8 +27,8 @@ def _report(direction="bullish", confidence=80, status="conditional_scenarios"):
     }
 
 
-def _candle(high, low, time="2026-12-24T01:00:00+00:00"):
-    return {"high":str(high),"low":str(low),"close":"110","is_closed":True,"close_time":time}
+def _candle(high, low, time="2026-12-24T01:00:00+00:00", close=110):
+    return {"high":str(high),"low":str(low),"close":str(close),"is_closed":True,"close_time":time}
 
 
 def test_build_research_signal_creates_four_hour_bullish_record():
@@ -57,7 +57,12 @@ def test_build_research_signal_returns_neutral_or_no_opportunity_when_thresholds
 def test_evaluate_signal_records_target_hit_and_r_multiple():
     signal = build_research_signal(_report(), generated_at="2026-12-24T00:00:00+00:00")
     evaluated = evaluate_research_signal(
-        signal, [_candle(121, 104)], evaluated_at="2026-12-24T02:00:00+00:00"
+        signal,
+        [
+            _candle(110, 104, "2026-12-24T01:00:00+00:00", close=106),
+            _candle(121, 106, "2026-12-24T02:00:00+00:00", close=120),
+        ],
+        evaluated_at="2026-12-24T03:00:00+00:00",
     )
     assert evaluated["outcome"]["status"] == "target_1_hit"
     assert evaluated["outcome"]["r_multiple"] == 1.5
@@ -66,7 +71,12 @@ def test_evaluate_signal_records_target_hit_and_r_multiple():
 def test_evaluate_signal_marks_same_candle_stop_and_target_as_ambiguous():
     signal = build_research_signal(_report(), generated_at="2026-12-24T00:00:00+00:00")
     evaluated = evaluate_research_signal(
-        signal, [_candle(121, 94)], evaluated_at="2026-12-24T02:00:00+00:00"
+        signal,
+        [
+            _candle(110, 104, "2026-12-24T01:00:00+00:00", close=106),
+            _candle(121, 94, "2026-12-24T02:00:00+00:00", close=110),
+        ],
+        evaluated_at="2026-12-24T03:00:00+00:00",
     )
     assert evaluated["outcome"]["status"] == "ambiguous_intrabar"
     assert evaluated["outcome"]["r_multiple"] is None
@@ -100,7 +110,7 @@ def test_performance_summary_excludes_ambiguous_and_unresolved_records():
 def test_evaluator_does_not_stop_out_before_entry_trigger():
     signal = build_research_signal(_report(), generated_at="2026-12-24T00:00:00+00:00")
     evaluated = evaluate_research_signal(
-        signal, [_candle(104, 94)], evaluated_at="2026-12-24T05:00:00+00:00"
+        signal, [_candle(106, 94, close=100)], evaluated_at="2026-12-24T05:00:00+00:00"
     )
     assert evaluated["outcome"]["status"] == "expired_untriggered"
     assert evaluated["outcome"]["r_multiple"] is None
@@ -109,9 +119,9 @@ def test_evaluator_does_not_stop_out_before_entry_trigger():
 def test_evaluator_marks_entry_and_stop_in_same_candle_ambiguous():
     signal = build_research_signal(_report(), generated_at="2026-12-24T00:00:00+00:00")
     evaluated = evaluate_research_signal(
-        signal, [_candle(106, 94)], evaluated_at="2026-12-24T02:00:00+00:00"
+        signal, [_candle(106, 94, close=106)], evaluated_at="2026-12-24T02:00:00+00:00"
     )
-    assert evaluated["outcome"]["status"] == "ambiguous_intrabar"
+    assert evaluated["outcome"]["status"] == "pending"
     assert evaluated["outcome"]["r_multiple"] is None
 
 
@@ -144,7 +154,12 @@ def test_bearish_signal_requires_downside_entry_activation():
     })
     signal = build_research_signal(report, generated_at="2026-12-24T00:00:00+00:00")
     evaluated = evaluate_research_signal(
-        signal, [_candle(106, 94)], evaluated_at="2026-12-24T02:00:00+00:00"
+        signal,
+        [
+            _candle(96, 90, "2026-12-24T01:00:00+00:00", close=94),
+            _candle(106, 75, "2026-12-24T02:00:00+00:00", close=90),
+        ],
+        evaluated_at="2026-12-24T03:00:00+00:00",
     )
     assert evaluated["outcome"]["status"] == "ambiguous_intrabar"
 
@@ -158,3 +173,12 @@ def test_performance_summary_counts_untriggered_and_awaiting_entry_as_unresolved
     assert summary["decisive_outcomes"] == 0
     assert summary["unresolved_excluded_from_win_rate"] == 2
     assert summary["outcome_counts"]["no_opportunity"] == 1
+
+
+def test_evaluator_does_not_activate_on_a_wick_without_close_confirmation():
+    signal = build_research_signal(_report(), generated_at="2026-12-24T00:00:00+00:00")
+    evaluated = evaluate_research_signal(
+        signal, [_candle(110, 100, close=104)],
+        evaluated_at="2026-12-24T05:00:00+00:00",
+    )
+    assert evaluated["outcome"]["status"] == "expired_untriggered"
