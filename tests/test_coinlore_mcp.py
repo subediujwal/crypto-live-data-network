@@ -33,9 +33,12 @@ def test_coinlore_mcp_research_returns_structured_report_and_caches():
     assert section["data"]["facts"]["support"] == 64000
     assert section["data"]["news"][0]["title"] == "Bitcoin headline"
     assert section["source_timestamp"] == "2026-12-24T20:00:00Z"
-    assert len(calls) == 1
+    assert len(calls) == 6
     assert calls[0][0] == "https://mcp.coinlore.com/mcp"
-    assert calls[0][1]["params"]["name"] == "research_coin"
+    assert [call[1]["params"]["name"] for call in calls] == [
+        "research_coin", "get_support_resistance", "get_support_resistance",
+        "get_technical_analysis", "get_price_forecast", "get_coin_news",
+    ]
     assert calls[0][1]["params"]["arguments"]["include_news"] is True
     assert calls[0][1]["params"]["arguments"]["correlate_with"] == [
         "bitcoin", "ethereum", "solana", "binance-coin"
@@ -47,7 +50,7 @@ def test_coinlore_mcp_research_returns_structured_report_and_caches():
 
     cached = adapter.get_research("90")
     assert cached["cache_status"] == "cached"
-    assert len(calls) == 1
+    assert len(calls) == 6
 
 
 def test_coinlore_mcp_research_parses_streamable_http_sse_response():
@@ -79,7 +82,7 @@ def test_coinlore_mcp_research_honors_retry_after_and_stops_after_429():
     assert failed["upstream_status"] == 429
     recovered = adapter.get_research("80")
     assert recovered["status"] == "available"
-    assert calls == ["90", "80"]
+    assert calls == ["90"] + ["80"] * 6
     assert max(delays) >= 4.9
 
 
