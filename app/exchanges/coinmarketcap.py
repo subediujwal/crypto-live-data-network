@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import json
+import math
 import os
 import threading
 import time
@@ -92,8 +93,12 @@ class CoinMarketCapAdapter:
                 rank = item.get("cmc_rank")
                 market_cap = usd.get("market_cap")
                 price = usd.get("price")
-                if not isinstance(rank, int) or not isinstance(market_cap, (int, float)) or not isinstance(price, (int, float)):
-                    raise CoinMarketCapDataError("CoinMarketCap returned incomplete rank, price or market-cap data.")
+                if (not isinstance(rank, int)
+                        or not isinstance(item.get("name"), str) or not item["name"].strip()
+                        or not isinstance(item.get("symbol"), str) or not item["symbol"].strip()
+                        or not isinstance(market_cap, (int, float)) or not math.isfinite(market_cap)
+                        or not isinstance(price, (int, float)) or not math.isfinite(price)):
+                    raise CoinMarketCapDataError("CoinMarketCap returned incomplete or non-finite rank, identity, price or market-cap data.")
                 normalized.append({
                     "id": item["id"], "name": item.get("name"), "symbol": item.get("symbol"),
                     "market_cap_rank": rank, "price_usd": price, "market_cap_usd": market_cap,
