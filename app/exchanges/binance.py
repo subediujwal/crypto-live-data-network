@@ -1,8 +1,8 @@
 """Binance Spot public market-data adapter.
 
-This adapter uses Binance's unauthenticated market-data-only REST host.
-It intentionally does not claim timestamp-verified live data for ticker/price,
-because that response does not include an exchange event timestamp.
+Public ticker and kline endpoints require no credentials. Ticker prices have
+no exchange event timestamp; kline timestamps describe candle boundaries,
+not the time of the latest trade.
 """
 from __future__ import annotations
 
@@ -30,6 +30,10 @@ class BinanceSpotAdapter:
     exchange = "binance"
     source = "Binance Spot public REST API"
     base_url = "https://data-api.binance.vision"
+    intervals = {
+        "1s", "1m", "3m", "5m", "15m", "30m", "1h", "2h",
+        "4h", "6h", "8h", "12h", "1d", "3d", "1w", "1M",
+    }
 
     def __init__(self, http_get: Callable[[str, float], bytes] | None = None,
                  timeout_seconds: float = 5.0):
@@ -58,37 +62,45 @@ class BinanceSpotAdapter:
         except TimeoutError as exc:
             raise ExchangeDataError("Binance request timed out.") from exc
 
-    def get_price(self, symbol: str) -> dict:
-        normalized = symbol.strip().upper()
-        if not re.fullmatch(r"[A-Z0-9]{5,20}", normalized):
-            raise ValueError("Invalid symbol format. Use a venue-native pair such as BTCUSDT.")
-
-        url = f"{self.base_url}/api/v3/ticker/price?{urlencode({'symbol': normalized})}"
+    def _get_json(self, url: str):
         try:
             raw = self._http_get(url, self.timeout_seconds)
-            payload = json.loads(raw.decode("utf-8"))
+            return json.loads(raw.decode("utf-8"))
         except ExchangeDataError:
             raise
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ExchangeDataError("Binance returned malformed JSON.") from exc
 
+    @staticmethod
+    def _validate_symbol(symbol: str) -> str:
+        normalized = symbol.strip().upper()
+        if not re.fullmatch(r"[A-Z0-9]{5,20}", normalized):
+            raise ValueError("Invalid symbol format. Use a venue-native pair such as BTCUSDT.")
+        return normalized
+
+    @staticmethod
+    def _decimal(value, field: str, *, positive: bool = False) -> str:
+        try:
+            number = Decimal(str(value))
+        except (InvalidOperation, ValueError) as exc:
+            raise ExchangeDataError(f"Binance response contains an invalid {field}.") from exc
+        if not number.is_finite() or (positive and number <= 0) or (not positive and number < 0):
+            raise ExchangeDataError(f"Binance response contains an invalid {field}.")
+        return str(number)
+
+    def get_price(self, symbol: str) -> dict:
+        normalized = self._validate_symbol(symbol)
+        url = f"{self.base_url}/api/v3/ticker/price?{urlencode({'symbol': normalized})}"
+        payload = self._get_json(url)
+
         if not isinstance(payload, dict) or payload.get("symbol") != normalized:
             raise ExchangeDataError("Binance response did not match the requested symbol.")
 
-        try:
-            price = Decimal(str(payload["price"]))
-        except (KeyError, InvalidOperation, ValueError) as exc:
-            raise ExchangeDataError("Binance response contains an invalid price.") from exc
-
-        if not price.is_finite() or price <= 0:
-            raise ExchangeDataError("Binance response contains a non-positive or non-finite price.")
-
-        # ticker/price has no source event timestamp. received_at is our
-        # ingestion timestamp, not an exchange event time.
+        price = self._decimal(payload.get("price"), "price", positive=True)
         return {
             "exchange": self.exchange,
             "symbol": normalized,
-            "price": str(price),
+            "price": price,
             "quote_currency": None,
             "source": self.source,
             "source_url": url,
@@ -101,5 +113,60 @@ class BinanceSpotAdapter:
                 "age_ms": None,
                 "reason": "Ticker response has no source event timestamp; receipt time is not proof of exchange-event freshness.",
             },
+            "fallback": None,
+        }
+
+    def get_klines(self, symbol: str, interval: str, limit: int = 100) -> dict:
+        normalized = self._validate_symbol(symbol)
+        if interval not in self.intervals:
+            raise ValueError(f"Unsupported Binance kline interval: {interval}")
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 500:
+            raise ValueError("limit must be an integer between 1 and 500")
+
+        params = urlencode({"symbol": normalized, "interval": interval, "limit": limit})
+        url = f"{self.base_url}/api/v3/klines?{params}"
+        payload = self._get_json(url)
+        if not isinstance(payload, list) or not payload:
+            raise ExchangeDataError("Binance returned no kline records.")
+        
+        received_at = datetime.now(timezone.utc)
+        candles = []
+        previous_open = None
+        for row in payload:
+            if not isinstance(row, list) or len(row) < 11:
+                raise ExchangeDataError("Binance returned a malformed kline record.")
+            try:
+                open_ms, close_ms = int(row[0]), int(row[6])
+            except (TypeError, ValueError) as exc:
+                raise ExchangeDataError("Binance returned invalid kline timestamps.") from exc
+            if open_ms < 0 or close_ms < open_ms or (previous_open is not None and open_ms <= previous_open):
+                raise ExchangeDataError("Binance kline timestamps are invalid or not chronological.")
+            previous_open = open_ms
+            candles.append({
+                "open_time": datetime.fromtimestamp(open_ms / 1000, timezone.utc).isoformat(),
+                "close_time": datetime.fromtimestamp(close_ms / 1000, timezone.utc).isoformat(),
+                "open": self._decimal(row[1], "open", positive=True),
+                "high": self._decimal(row[2], "high", positive=True),
+                "low": self._decimal(row[3], "low", positive=True),
+                "close": self._decimal(row[4], "close", positive=True),
+                "volume": self._decimal(row[5], "base volume"),
+                "quote_volume": self._decimal(row[7], "quote volume"),
+                "trade_count": int(row[8]),
+                "taker_buy_base_volume": self._decimal(row[9], "taker buy base volume"),
+                "taker_buy_quote_volume": self._decimal(row[10], "taker buy quote volume"),
+                "is_closed": close_ms < int(received_at.timestamp() * 1000),
+            })
+
+        return {
+            "exchange": self.exchange,
+            "symbol": normalized,
+            "timeframe": interval,
+            "source": self.source,
+            "source_url": url,
+            "received_at": received_at.isoformat(),
+            "timestamp_semantics": "open_time and close_time are candle boundaries in Unix milliseconds converted to UTC; they are not latest-trade event timestamps",
+            "data_status": "timestamped_candles",
+            "live_verified": False,
+            "candles": candles,
             "fallback": None,
         }
