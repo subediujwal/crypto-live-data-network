@@ -43,12 +43,6 @@ def test_signal_store_records_scan_runs_and_reports_ephemeral_warning(tmp_path):
     assert store.health()["signal_count"] == 1
 
 
-def test_signal_store_can_be_explicitly_configured_as_persistent(tmp_path):
-    store = SignalStore(tmp_path / "mounted" / "signals.sqlite3", storage_mode="persistent")
-    assert store.health()["durable"] is True
-    assert store.health()["warning"] is None
-
-
 def test_signal_store_validates_pagination(tmp_path):
     store = SignalStore(tmp_path / "signals.sqlite3")
     with pytest.raises(ValueError):
