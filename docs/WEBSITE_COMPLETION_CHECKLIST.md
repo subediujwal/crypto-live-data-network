@@ -47,9 +47,9 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - [x] Verified the Futures panel explicitly labels the data as descriptive USD-M Futures research, not Spot, latest-trade verification or a BUY/SELL signal.
 - [x] Verified and tested same-symbol Binance Spot 1h/4h/1d candle requirements, fresh Binance trade and rejection of mixed-venue fallback.
 - [x] Added Binance server-time lookup with a short monotonic-clock cache; candle finality uses the exchange clock. Local-clock fallback is explicitly labelled and ineligible for BUY/SELL.
-- [ ] Verify HOLD/no-opportunity output for missing candles, stale trade, quote mismatch, insufficient sample, malformed source data and restricted upstream access.
+- [ ] Verify HOLD/no-opportunity output for missing candles, stale trade, quote mismatch, insufficient sample, malformed source data and restricted upstream access. Unit/API tests have been added for these cases, including no Bybit fallback after HTTP 451; exact-head CI is pending because GitHub Actions jobs are failing before runner assignment.
 - [x] Verified response and UI describe the evidence score as a deterministic weight, not a probability or win-rate estimate.
-- [ ] Add/retain deterministic unit and API tests for every eligibility and rejection condition.
+- [ ] Add/retain deterministic unit and API tests for every eligibility and rejection condition. Coverage has been added for malformed/non-finite inputs, insufficient samples, stale trades, invalid timestamps, process-level HTTP 451 blocking and HOLD/no-opportunity API output; mark complete only after a real runner executes the exact-head suite.
 - [ ] Exercise read-only live public endpoints from the permitted environment; document HTTP status, source, receipt time and any regional/provider restrictions. Never bypass 451/region blocks.
 
 ### Step 3 — Make research discovery and coin coverage dependable (P1)
@@ -186,3 +186,14 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - HTTP 451 now blocks further Binance Futures requests for the process lifetime; no retries or region bypasses are attempted. The UI displays upstream HTTP status.
 - Added tests for receipt time, source URLs, cache freshness, finality fallback, stale fallback rejection and 451 no-retry behaviour.
 - Exact-head CI run 51684610716 passed on 9fc3793df13801c2148550616dbddeec7e35f439: 259 backend tests passed (1 existing warning), JavaScript syntax passed, and 22 frontend regressions passed.
+
+
+### 2026-12-25 — Spot signal restriction hardening and CI runner incident
+
+- Added process-lifetime HTTP 451 blocking to the Binance Spot adapter. No further Binance requests are sent after a regional/provider restriction.
+- Changed the multi-timeframe loader to avoid Bybit fallback after Binance HTTP 451 and to return explicit unavailable timeframe rows rather than raising a generic 503 when no source data is available. The signal API can therefore return HOLD/no-opportunity with upstream status and reasons.
+- Added upstream status/retry metadata to timeframe reports, HOLD reasons and UI rows.
+- Added unit/API tests for malformed candle timestamps, non-finite momentum inputs, malformed trade price, insufficient candle sample, stale trade, HTTP 451 no-fallback and no-opportunity response.
+- The last passing exact-head CI run for the Futures provenance audit is 51684610716 on 9fc3793df13801c2148550616dbddeec7e35f439 (259 backend, syntax and 22 frontend tests).
+- Newer GitHub Actions runs 51685424925 and 51685642247 failed before any step ran: GitHub reported runner_id=0, no runner_name and an empty steps list. This is a runner-allocation/infrastructure failure, not a test assertion result. Do not claim the new Spot signal tests passed until a runner executes them.
+- The Render API service remains on older live commit b59541ace443f72e92504773c18f96427c7bc421; auto-deploy is disabled. No production deploy was triggered. Direct endpoint access through the current web inspection environment was unavailable, so live provider checks remain open.
