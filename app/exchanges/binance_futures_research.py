@@ -7,6 +7,7 @@ availability/freshness metadata; the combined payload is never live-verified.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 import json
 import math
 import re
@@ -31,6 +32,7 @@ class BinanceFuturesResearchAdapter:
     source = "Binance USD-M Futures public REST API"
     base_url = "https://fapi.binance.com"
     cache_ttl_seconds = 60
+    max_cache_entries = 128
     intervals_ms = {
         "15m": 15 * 60 * 1000,
         "1h": 60 * 60 * 1000,
@@ -96,7 +98,13 @@ class BinanceFuturesResearchAdapter:
                     try:
                         delay = max(1.0, min(86_400.0, float(exc.retry_after or 60)))
                     except (TypeError, ValueError):
-                        delay = 60.0
+                        try:
+                            retry_at = parsedate_to_datetime(exc.retry_after)
+                            if retry_at.tzinfo is None:
+                                retry_at = retry_at.replace(tzinfo=timezone.utc)
+                            delay = max(1.0, min(86_400.0, (retry_at - datetime.now(timezone.utc)).total_seconds()))
+                        except (TypeError, ValueError, OverflowError):
+                            delay = 60.0
                     self._cooldown_until = time.monotonic() + delay
                     self._cooldown_status = exc.status_code
                     raise BinanceFuturesResearchError(
@@ -423,5 +431,8 @@ class BinanceFuturesResearchAdapter:
             "cache_status": "fresh", "cache_age_seconds": 0,
         }
         with self._cache_lock:
+            if cache_key not in self._cache and len(self._cache) >= self.max_cache_entries:
+                oldest_key = min(self._cache, key=lambda key: self._cache[key][0])
+                self._cache.pop(oldest_key, None)
             self._cache[cache_key] = (time.monotonic(), result)
         return result
