@@ -976,3 +976,22 @@ Important: this review note may predate the current README and implementation. D
 - Planned separation: status GET becomes read-only; frontend checks for idle then explicitly POSTs to start refresh; direct snapshot GET becomes cache-only and returns HTTP 202 with state/instructions when no complete fresh snapshot exists.
 - Add a lock-free cache read helper so status/snapshot reads do not wait on the adapter's long-held 100-page fetch lock.
 - Implementation and regression tests are in progress on fix/top-10000-readonly-status; do not merge until exact-head CI and final diff audit pass.
+
+
+## 2026-12-25 — Forced hourly research refresh cooldown merged
+
+- PR #52 merged as `a64516663fdb37aa090ce4da2cbf25a1aae6c2a5`.
+- Explicit `force=true` hourly report regeneration is limited to one request per five minutes per report name.
+- Repeated forced requests return HTTP 429 with `Retry-After` and structured cooldown metadata. Normal cached reads remain available.
+- Added tests for cooldown, Retry-After, normal cached reads during cooldown and retry after expiry.
+- PR CI run `51674625962` passed 197 backend tests / 1 existing warning, frontend syntax and frontend market-data regressions.
+- No Render configuration, secret, provider, paid resource, schedule, trading action or production deployment changed.
+
+## 2026-12-25 — Audit of concurrent Top 10,000 status/cold-cache implementation
+
+- Current main commit `7214a3b8794b4da4767aa32d3efd592faa8c01b2` was audited after it appeared while a duplicate branch was being prepared.
+- It already implements read-only Top 10,000 status, explicit POST refresh initiation, cache-only snapshot reads, and a non-blocking 202 response while the snapshot is unavailable.
+- The frontend starts refresh when status is idle and preserves the existing cooldown/retry UI. Tests cover the status, refresh, and cold-cache behaviour.
+- Duplicate PR #56 was closed without merging to avoid duplicating this already-merged work.
+- Main CI run `51675054999` passed 200 backend tests / 1 existing warning, frontend JavaScript syntax and frontend market-data regressions.
+- The current implementation was preserved; no duplicate code was added.
