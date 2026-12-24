@@ -119,4 +119,4 @@ The three-timeframe conditional BUY/SELL/HOLD engine and Market Research & Signa
 
 ## 2026-12-25 — Follow-up branch management
 
-PR #75 is merged. The next hardening work is isolated in `feat/signal-hardening-followup`, created from the latest main commit with a clean one-commit delta. Use `docs/WEBSITE_COMPLETION_CHECKLIST.md` as the authoritative task order and `docs/NEXT_AI_AGENT_HANDOFF.md` for current state. Do not continue on the historical feature branch.
+PR #75 is merged. The next hardening work is isolated in `feat/signal-hardening-release`, created from latest main commit `b107e885e0d8dd03b3b1b9c8b509116c67437745` with a clean one-commit delta. Use `docs/WEBSITE_COMPLETION_CHECKLIST.md` as the authoritative task order and `docs/NEXT_AI_AGENT_HANDOFF.md` for current state. Do not continue on the historical feature branch.
