@@ -396,7 +396,7 @@ class BinanceFuturesResearchAdapter:
 
         available = sum(section.get("status") == "available" for section in sections.values())
         stale = sum(section.get("status") == "stale" for section in sections.values())
-        unavailable = sum(section.get("status") == "unavailable" for section in sections.values())
+        unavailable = sum(section.get("status") not in {"available", "stale"} for section in sections.values())
         result = {
             "schema_version": "1.0",
             "research_type": "binance_usdm_futures_market_research",
