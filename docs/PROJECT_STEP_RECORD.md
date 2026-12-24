@@ -522,3 +522,15 @@ Important: this review note may predate the current README and implementation. D
 - The remaining warning is non-failing dependency/TestClient deprecation output.
 - Production: not deployed or verified. Scheduled workflow not run; no `signals/archive` branch was observed in the repository branch list, and Render token configuration cannot be verified from this GitHub connection.
 - Next action: complete documentation consistency, then prepare the PR for human review. Do not merge or deploy until the owner explicitly authorizes it; the schedule remains disabled pending review of GitHub Actions billing controls and Render read-only token setup.
+
+
+### 2026-12-24 — CLDN-025: daily signal archive bundle and final CI checkpoint
+- Status: VERIFIED for code at commit `4e622028a79957f0930cd475eec272619c75ecf0`.
+- Archive refinement: four-hour runs are grouped into one `data/signals/YYYY/MM/DD/runs.json` file per UTC date, reducing a 30-day archive read from up to 180 GitHub Contents requests to at most 30 daily-file requests. The API flattens daily bundles into runs and signals; the UI renders the latest 50 signal records.
+- GitHub Actions Tests run #275 completed successfully: `node --check app/web/app.js` and full `pytest -q`; result **129 passed, 1 warning**.
+- GitHub Actions Frontend regression tests run #119 completed successfully: **2 passed, 0 failed**.
+- The run includes daily archive bundles, private GitHub archive reader/API, four-hour scanner and outcome lifecycle, awaiting-entry re-evaluation, no-opportunity separation, same-candle ambiguity handling, stale analyst cache protection, analyst/indicator workspaces, and prior data-integrity/chart/directory/ranking changes.
+- The remaining warning is non-failing TestClient dependency deprecation output.
+- Branch check: no `signals/archive` branch exists yet. The four-hour workflow has not been run. Scheduled execution remains disabled by default and is guarded by `SIGNALS_SCHEDULE_ENABLED=true`; Render archive access still requires a read-only `GITHUB_ARCHIVE_TOKEN`.
+- Production: not deployed, not production-verified, and no Render changes made.
+- Next action: finish documentation consistency and prepare the PR for human review. Do not merge, deploy, enable the schedule, or create secrets without explicit user authorization.
