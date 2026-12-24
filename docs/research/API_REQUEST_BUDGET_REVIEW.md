@@ -1,7 +1,7 @@
 # API request-budget and rate-limit audit
 
 **Review date:** 2026-12-25  
-**Current-main baseline at latest verification:** `7214a3b8794b4da4767aa32d3efd592faa8c01b2`  
+**Current-main baseline at latest verification:** `f8eb4df8d6189d2d456661d7185115dd1f8ce839`  
 **Render service:** `srv-dcme15bl550s738dak50` — Free, one instance, public IP allowlist `0.0.0.0/0`, automatic deploy disabled.
 
 ## Summary
@@ -90,7 +90,7 @@ PR #50 merged as `862d4430bbbb24066a143176bc405f8c39654ba1`. A bounded per-key s
 
 PR #49's Top 10,000 retry UI follow-up was audited and preserved during the branch update: it reads the API's message and Retry-After metadata, disables premature retries and restores the button after the cooldown. It was already merged as `2af4cdafcf3b389d4f51734fa044ff45b69d4bf4` and has a frontend regression test.
 
-Still pending: global application request budgets/rate limits, forced hourly research cooldown, read-only Top 10,000 status, non-blocking cold-cache GET, trusted client identity and operational metrics.
+Still pending: global application request budgets/rate limits, private-mode protection for force operations, explicit process-local limitation tests, trusted client identity and operational metrics.
 
 
 ## Status-read and cold-cache GET separation — merged and verified
