@@ -286,3 +286,11 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 - Added a strict allowlist proxy in `app/main.py`; it uses server-only `GITHUB_RESEARCH_READ_TOKEN` and can read only `latest.json` or `history.json` from `docs/research/` in the private source repository. No arbitrary file path, write action, or credential exposure is available.
 - Required owner setup: create a fine-grained GitHub token scoped to this repository with Contents: read only, then add it as `GITHUB_RESEARCH_READ_TOKEN` in Render service Environment. Never paste the token into chat or commit it.
 - After secret configuration, manually dispatch the scheduled workflow once to create the first report, verify proxy JSON responses, run CI and review the feature branch. Production deployment remains separately approval-gated; Render auto-deploy is disabled.
+
+
+## Mobile-app-style resource home and universal search (2026-12-24)
+- Added a resource-launcher home screen as the first page view, with direct links into the existing full feature sections: hourly research, overview, Top 1,000, Top 100, global coin search, charts, exchange comparison, technical analysis, API docs, and data-quality principles.
+- Added a top-level universal search. It searches resource names/descriptions and the currently loaded Top 1,000 assets; Enter forwards the query to the global coin catalogue. The catalogue retains its existing provider requirements and error states.
+- Added mobile bottom navigation for Home, Markets, Research and Charts, plus responsive card layout and safe-area padding.
+- Existing API endpoints, market-data adapters, provider labels, source/receipt timestamps, and freshness semantics are unchanged. No new data source or credential is introduced.
+- Implementation is on branch feat/mobile-app-home-navigation; tests, PR review, merge and production deployment remain pending. Production deployment has not been triggered.

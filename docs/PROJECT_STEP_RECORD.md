@@ -445,3 +445,13 @@ Important: this review note may predate the current README and implementation. D
 - Added backend tests for missing token behavior, allowlist enforcement, successful proxy response, and credential non-disclosure. Updated frontend regression assertions and README/handoff documentation.
 - Owner setup still required before the proxy can serve reports: configure a fine-grained token restricted to this repository with Contents: read only as Render environment variable `GITHUB_RESEARCH_READ_TOKEN`. Never paste the token into chat or commit it.
 - CI for the newest branch head is queued. No merge, secret configuration, or production deployment has occurred. Render auto-deploy remains disabled. After token setup, manually dispatch the hourly workflow to seed the first report, verify API output and dashboard behavior, then seek explicit deployment approval.
+
+
+## Mobile-app-style resource home and universal search (2026-12-24)
+- Added a resource-launcher home screen as the first page view, with direct links into the existing full feature sections: hourly research, overview, Top 1,000, Top 100, global coin search, charts, exchange comparison, technical analysis, API docs, and data-quality principles.
+- Added a top-level universal search. It searches resource names/descriptions and the currently loaded Top 1,000 assets; Enter forwards the query to the global coin catalogue. The catalogue retains its existing provider requirements and error states.
+- Added mobile bottom navigation for Home, Markets, Research and Charts, plus responsive card layout and safe-area padding.
+- Existing API endpoints, market-data adapters, provider labels, source/receipt timestamps, and freshness semantics are unchanged. No new data source or credential is introduced.
+- Implementation is on branch feat/mobile-app-home-navigation; tests, PR review, merge and production deployment remain pending. Production deployment has not been triggered.
+
+- First CI run on PR #15: JavaScript syntax passed; backend suite reported 1 failure / 93 passed because the existing test expected the previous `href="#chart">Charts</a>` desktop navigation link. The new design intentionally replaces it with a mobile bottom-nav button; updated the regression assertion to verify the new chart navigation and home/search elements. Re-running CI.
