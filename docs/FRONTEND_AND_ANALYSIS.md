@@ -56,3 +56,7 @@ The dashboard provides on-demand cross-sectional volatility and breakout scans. 
 
 ## Stablecoin market monitor
 An on-demand table shows Binance Spot stablecoin/USDT pair price deviations, 24-hour change and volume, status thresholds and source freshness. It is explicitly described as relative-to-USDT exchange data, not global supply or a USD oracle.
+
+
+## Primary coin workflow and screen order
+The primary user flow begins with a coin-name/ticker search immediately below the header. Selecting a result updates the selected asset label, exchange pair, candlestick chart, technical-indicator workspace and AI analyst. The chart and analysis are the first major workspace; market overview, rankings, scanners, futures, signal history and the full directory follow below. The chart panel reserves a stable visible area on desktop and mobile and shows explicit loading or error status if candles are unavailable.
