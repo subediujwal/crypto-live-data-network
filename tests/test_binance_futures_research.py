@@ -251,6 +251,7 @@ def test_futures_research_marks_malformed_kline_json_unavailable():
 def test_futures_research_marks_wrong_server_time_shape_unavailable_without_guessing():
     now, payloads = fixture_payloads()
     payloads["/fapi/v1/time"] = []
+    payloads["/fapi/v1/klines"] = make_candles(now)
 
     def http_get(url, timeout):
         return json.dumps(payloads[urlparse(url).path]).encode()
