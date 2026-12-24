@@ -418,3 +418,13 @@ Important: this review note may predate the current README and implementation. D
 - Important pre-existing issue remains: `GET /api/v1/coins?page=1&limit=50` returned HTTP 503 during post-deploy traffic. This is the previously identified CoinGecko Demo-backed global catalogue dependency; do not report the global catalogue as fixed or its coin logos as verified until that endpoint is repaired. Top 1000 is separate and CoinLore-backed.
 - Render auto-deploy remains disabled; free plan retained; no paid resources, API keys, or secrets added.
 - External browser visual verification and individual third-party icon CDN availability have not been confirmed. Ask owner to hard-refresh the live website and visually review logo loading on iPhone.
+
+## 2026-12-24 — Hourly background research dashboard (implementation in progress)
+
+- User requested a research interface at the top of the website with background research and a research date shown every hour. User confirmed automatic scheduled research.
+- Feature branch: `feat/hourly-background-research-dashboard`.
+- Reused the existing provenance-rich `/api/v1/research/summary/{symbol}` endpoint; no second indicator engine or new exchange data adapter.
+- Added a dependency-free GitHub Actions publisher targeted at minute 17 of every UTC hour. It requests 100 Binance Spot 1-hour candles for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT sequentially, publishes `docs/research/latest.json` and a 24-run `docs/research/history.json`, and preserves partial/unavailable outcomes.
+- Added a dashboard section immediately after the hero with last report date/time, estimated next run, five market cards, source/freshness labels, partial failure status and recent run history. The browser refreshes the published static report every five minutes; it does not create new market-data requests.
+- No Render database, paid worker, subscription, API key, exchange credential, or trading/order functionality added. GitHub Actions scheduled runs are best-effort; Render Free may sleep. Exact hourly completion is not guaranteed and the UI communicates overdue/stale reports.
+- Automated tests and exact-head CI still pending. No PR merged and no production deployment performed. Render auto-deploy remains disabled; obtain explicit deployment approval after review and CI.
