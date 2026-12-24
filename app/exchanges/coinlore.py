@@ -62,6 +62,26 @@ class CoinLoreAdapter:
         self._refresh_started_at: str | None = None
         self._refresh_finished_at: str | None = None
 
+    def _partial_snapshot_unlocked(self) -> dict | None:
+        if not self._refresh_partial_coins:
+            return None
+        return {
+            "schema_version": "1.0",
+            "source": self.source,
+            "source_url": f"{self.base_url}{self.endpoint}",
+            "sort": "market_cap_desc",
+            "quote_currency": "USD",
+            "limit": self.limit,
+            "partial": True,
+            "pages_completed": self._refresh_pages_completed,
+            "pages_total": 100,
+            "partial_count": len(self._refresh_partial_coins),
+            "received_at": self._refresh_partial_received_at,
+            "data_status": "partial_rankings",
+            "live_verified": False,
+            "coins": [dict(row) for row in self._refresh_partial_coins[:1000]],
+        }
+
     def refresh_status(self) -> dict:
         """Return process-local refresh state without waiting for the 100-page fetch lock."""
         now = time.monotonic()
@@ -83,22 +103,7 @@ class CoinLoreAdapter:
                 "started_at": self._refresh_started_at,
                 "finished_at": self._refresh_finished_at,
                 "error": self._refresh_error,
-                "partial_snapshot": ({
-                    "schema_version": "1.0",
-                    "source": self.source,
-                    "source_url": f"{self.base_url}{self.endpoint}",
-                    "sort": "market_cap_desc",
-                    "quote_currency": "USD",
-                    "limit": self.limit,
-                    "partial": True,
-                    "pages_completed": self._refresh_pages_completed,
-                    "pages_total": 100,
-                    "partial_count": len(self._refresh_partial_coins),
-                    "received_at": self._refresh_partial_received_at,
-                    "data_status": "partial_rankings",
-                    "live_verified": False,
-                    "coins": [dict(row) for row in self._refresh_partial_coins[:1000]],
-                } if self._refresh_partial_coins else None),
+                "partial_snapshot": self._partial_snapshot_unlocked(),
             }
 
     def start_background_refresh(self, *, force: bool = False) -> dict:
@@ -116,6 +121,7 @@ class CoinLoreAdapter:
                     "started_at": self._refresh_started_at,
                     "finished_at": self._refresh_finished_at,
                     "error": self._refresh_error,
+                    "partial_snapshot": self._partial_snapshot_unlocked(),
                 }
             if self._refresh_status == "failed" and not force:
                 return {
@@ -126,6 +132,7 @@ class CoinLoreAdapter:
                     "started_at": self._refresh_started_at,
                     "finished_at": self._refresh_finished_at,
                     "error": self._refresh_error,
+                    "partial_snapshot": self._partial_snapshot_unlocked(),
                 }
             self._refresh_status = "refreshing"
             self._refresh_pages_completed = 0
