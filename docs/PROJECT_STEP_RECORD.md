@@ -987,7 +987,7 @@ Important: this review note may predate the current README and implementation. D
 - Direct Top 10,000 snapshot GET is now cache-only. With no fresh complete cache it returns HTTP 202, current refresh state and instructions; it does not synchronously fetch 100 pages.
 - Added a cache accessor that does not wait for the adapter's long-held full-fetch lock, plus adapter, API and frontend regression tests.
 - Post-merge audit confirmed only the intended adapter/API/frontend/test/documentation files changed. No provider, Render setting, secret, paid resource, schedule or production deployment changed.
-- Next: continue the request-budget review for per-symbol caching, shared/global request budgets and lightweight metrics. Per-client rate limits remain deferred until trusted Render proxy identity is verified.
+- Next: protect force operations behind private-mode/admin authentication, add explicit process-local reset tests and lightweight metrics, and assess durable provider quotas. Per-client rate limits remain deferred until trusted Render proxy identity is verified.
 
 
 ## 2026-12-25 — shared global request-budget foundation
@@ -999,3 +999,14 @@ Important: this review note may predate the current README and implementation. D
 - HTTP 429 responses include Retry-After, RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset. Health checks, Top 10,000 status polling/cache-only reads, and endpoints with their own cooldowns are excluded.
 - Limitations: one visitor can exhaust a route budget for all visitors; counters reset on process restart/sleep and are not shared across multiple workers/instances. This is a coarse cost guard, not a durable provider quota or Basic-auth brute-force control.
 - Exact-head CI and final diff audit required before merge. No paid infrastructure, provider credentials, Render settings or production deployment changed.
+
+
+## 2026-12-25 — shared global request budgets merged and audited
+
+- PR #61 merged to main as a63da10131946aa80dc4ed5e12a7550db1df1429.
+- Exact PR-head run 51676064927 and merged-main run 51676188223 both passed: 205 backend tests / 1 existing warning, JavaScript syntax passed, and 22 frontend market-data tests passed.
+- Added bounded process-local sliding-window budgets shared across all visitors for selected expensive route families: coin research 6/min; Binance Futures research 12/min; analysis candle family 30/min shared; CoinLore directory search 60/min; CoinPaprika Top 100 12/min.
+- 429 responses include Retry-After and RateLimit headers. The frontend now includes the wait in API error messages.
+- Access control is outermost so private-mode unauthenticated requests do not consume shared budgets. No client IP or forwarded header is used.
+- Final audit confirms limitations are documented: budgets reset on restart/sleep, are not shared across multiple workers/instances, and a single visitor can exhaust the route allowance for everyone. They are not durable provider quotas or Basic-auth brute-force protection.
+- No Render settings, secrets, paid services or production deployment changed.
