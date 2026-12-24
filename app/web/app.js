@@ -380,7 +380,7 @@ async function searchQuickCoins(){
    const id=safe(coin.id||"");
    const logo=coin.image_url?'<img src="'+safe(coin.image_url)+'" alt="" loading="lazy">':'';
    return '<button type="button" class="quick-search-result" data-quick-symbol="'+symbol+'" data-quick-name="'+name+'">'+logo+'<span><b>'+name+'</b><small>'+symbol+' · '+id+'</small></span><span class="quick-search-price">'+fmt(coin.price_usd)+'</span></button>';
-  }).join("")+((/^[A-Z0-9]{5,20}$/.test(direct)&&!rows.some(coin=>String(coin.symbol||"").toUpperCase()===direct))?directButton:""):directButton;
+  }).join("")+((/(USDT|USD)$/i.test(query.trim()))?directButton:""):directButton;
   status.textContent=rows.length?rows.length+" matching assets · CoinGecko catalogue. Selecting a coin requests its Binance Spot USDT pair; not every listed asset has that pair.":"No catalogue match; try the direct exchange pair.";
  }catch(e){
   if(requestId!==quickSearchRequest)return;
