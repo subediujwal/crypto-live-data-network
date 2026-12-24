@@ -505,3 +505,13 @@ Important: this review note may predate the current README and implementation. D
 
 
 - Final re-audit on 2026-12-24 caught a stale test fixture assertion that had drifted to 1,000 upstream calls and 10 calls after cache reuse, despite the adapter's actual 100-page design. Corrected both assertions to 100 and 100 respectively in commit `f258a9a14650d85b8378b7068d26618807fdfd25`. Require exact-head CI to confirm this correction; prior CI status is not transferable.
+
+
+## 2026-12-24 — Top 10,000 cold-start responsiveness
+- Identified that a cold Top 10,000 fetch needs 100 sequential CoinLore pages and roughly 99 seconds of pacing, too long for a dashboard request to wait synchronously.
+- Added process-local background refresh state and page progress to CoinLoreAdapter; the refresh runs in a daemon thread and exposes idle, refreshing, ready, or failed status.
+- Added GET /api/v1/coins/top-market-cap-10000/status to start/check refresh and return the full snapshot only when all 10,000 assets pass validation; added POST /api/v1/coins/top-market-cap-10000/refresh for explicit retry after failure.
+- Updated the dashboard to poll status every three seconds while refreshing, show page progress, display no partial/stale rankings, and offer retry after failure. The existing synchronous snapshot endpoint and legacy alias remain available for API compatibility.
+- Added adapter and API tests for background refresh progress/completion and explicit retry; updated frontend regression to require the asynchronous status flow.
+- Background state/cache remain process-local; Render restarts/sleep can interrupt a refresh and require a full rebuild. No persistent store, paid service, secret, or production deployment was introduced.
+- Exact-head CI is required before merge. Production deployment remains explicitly approval-gated.
