@@ -25,54 +25,53 @@ def _write_json(path: Path, value):
     path.write_text(json.dumps(value, indent=2, sort_keys=True, default=str) + "\n", encoding="utf-8")
 
 
-def _load_runs(archive_dir: Path):
-    runs = []
-    for path in sorted(archive_dir.glob("[0-9][0-9][0-9][0-9]/[0-9][0-9]/[0-9][0-9]/*.json")):
+def _load_days(archive_dir: Path):
+    days = []
+    for path in sorted(archive_dir.glob("[0-9][0-9][0-9][0-9]/[0-9][0-9]/[0-9][0-9]/runs.json")):
         try:
             value = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(value, dict) and isinstance(value.get("signals"), list):
-                runs.append((path, value))
+            if isinstance(value, dict) and isinstance(value.get("runs"), list):
+                days.append((path, value))
         except (OSError, json.JSONDecodeError):
             continue
-    return runs
-
+    return days
 
 def _evaluate_pending(archive_dir: Path, now: datetime):
     evaluated_count = 0
     errors = []
     now_ms = int(now.timestamp() * 1000)
-    for path, run in _load_runs(archive_dir):
+    for path, day_archive in _load_days(archive_dir):
         changed = False
-        for signal in run.get("signals", []):
-            outcome = signal.get("outcome") or {}
-            if signal.get("status") != "active" or outcome.get("status") not in ("pending", "awaiting_entry"):
-                continue
-            try:
-                start_ms = int(_parse_time(signal["generated_at"]).timestamp() * 1000)
-                candles = binance_adapter.get_klines(
-                    signal["symbol"], "4h", 4,
-                    start_time_ms=start_ms, end_time_ms=now_ms,
-                ).get("candles", [])
-                completed_after_start = [
-                    candle for candle in candles
-                    if candle.get("is_closed") is True
-                    and _parse_time(candle.get("close_time") or candle.get("open_time")) > _parse_time(signal["generated_at"])
-                ]
-                if not completed_after_start:
+        for run in day_archive.get("runs", []):
+            for signal in run.get("signals", []):
+                outcome = signal.get("outcome") or {}
+                if signal.get("status") != "active" or outcome.get("status") not in ("pending", "awaiting_entry"):
                     continue
-                updated = evaluate_research_signal(signal, completed_after_start, evaluated_at=now.isoformat())
-                new_outcome = updated.get("outcome", {})
-                if new_outcome != outcome:
-                    signal["outcome"] = new_outcome
-                    if new_outcome.get("status") not in ("pending", "awaiting_entry"):
-                        evaluated_count += 1
-                    changed = True
-            except Exception as exc:  # retain pending state when outcome data cannot be fetched
-                errors.append({"signal_id": signal.get("signal_id"), "error": str(exc)})
+                try:
+                    start_ms = int(_parse_time(signal["generated_at"]).timestamp() * 1000)
+                    candles = binance_adapter.get_klines(
+                        signal["symbol"], "4h", 4,
+                        start_time_ms=start_ms, end_time_ms=now_ms,
+                    ).get("candles", [])
+                    completed_after_start = [
+                        candle for candle in candles
+                        if candle.get("is_closed") is True
+                        and _parse_time(candle.get("close_time") or candle.get("open_time")) > _parse_time(signal["generated_at"])
+                    ]
+                    if not completed_after_start:
+                        continue
+                    updated = evaluate_research_signal(signal, completed_after_start, evaluated_at=now.isoformat())
+                    new_outcome = updated.get("outcome", {})
+                    if new_outcome != outcome:
+                        signal["outcome"] = new_outcome
+                        if new_outcome.get("status") not in ("pending", "awaiting_entry"):
+                            evaluated_count += 1
+                        changed = True
+                except Exception as exc:  # retain pending state when outcome data cannot be fetched
+                    errors.append({"signal_id": signal.get("signal_id"), "error": str(exc)})
         if changed:
-            _write_json(path, run)
+            _write_json(path, day_archive)
     return evaluated_count, errors
-
 
 def run_cycle(archive_dir: Path, *, scan_limit: int = 10, now: datetime | None = None):
     now = now or datetime.now(timezone.utc)
@@ -113,11 +112,21 @@ def run_cycle(archive_dir: Path, *, scan_limit: int = 10, now: datetime | None =
         "outcome_errors": evaluation_errors,
         "execution_enabled": False,
     }
-    run_path = archive_dir / now.strftime("%Y/%m/%d") / f"{run_id}.json"
-    _write_json(run_path, run)
+    day_path = archive_dir / now.strftime("%Y/%m/%d") / "runs.json"
+    day_archive = {"schema_version": "1.0", "date": now.strftime("%Y-%m-%d"), "runs": []}
+    if day_path.exists():
+        try:
+            existing_day = json.loads(day_path.read_text(encoding="utf-8"))
+            if isinstance(existing_day, dict) and isinstance(existing_day.get("runs"), list):
+                day_archive = existing_day
+        except (OSError, json.JSONDecodeError):
+            pass
+    day_archive["runs"].append(run)
+    _write_json(day_path, day_archive)
 
     all_signals = [
-        signal for _, existing_run in _load_runs(archive_dir)
+        signal for _, existing_day in _load_days(archive_dir)
+        for existing_run in existing_day.get("runs", [])
         for signal in existing_run.get("signals", [])
     ]
     performance = {
@@ -131,7 +140,7 @@ def run_cycle(archive_dir: Path, *, scan_limit: int = 10, now: datetime | None =
         "execution_enabled": False,
     }
     _write_json(archive_dir / "performance.json", performance)
-    return {"run": run, "performance": performance, "archive_file": str(run_path)}
+    return {"run": run, "performance": performance, "archive_file": str(day_path)}
 
 
 def main():
