@@ -1079,3 +1079,15 @@ Important: this review note may predate the current README and implementation. D
 - Main CI run `51677612274` on `677b7be9cd8d0fc2e9e845dc7ad7ca098bea8653` passed: 212 backend tests / 1 warning, frontend syntax and 22 frontend regressions.
 - Decision: no additional limiter or auth gate needed for the public Top 10,000 POST; preserve the UI workflow. Detailed report: `docs/research/EXPENSIVE_OPERATION_ACCESS_AUDIT_2026-12-25.md`.
 - No Render settings, secrets, paid resources, or production deployment changed.
+
+## 2026-12-25 — Five-timeframe analyst API foundation integrated
+
+- Added event-time-verified Bybit V5 Spot recent-trade adapter support with strict symbol, price, size, trade ID and timestamp validation.
+- Refactored Binance single-timeframe analysis into a shared cache helper and exposed private-only `GET /api/v1/analysis/analyst/{symbol}`.
+- The API composes five Binance Spot timeframes (15m, 1h, 4h, 6h, 1d), each with a bounded 250-candle window and the existing 15-second cache; only completed candles contribute to indicators.
+- Fetches Binance, Bybit and Coinbase recent-trade observations concurrently in a bounded 24-worker executor. Uses 30-second event freshness and 5-second cross-venue event-time skew; quote currencies are never mixed for reference levels.
+- Added a private-only shared request budget of 3 requests per 60 seconds. Public mode returns 403 before provider fetches; private mode requires existing Basic authentication before budget accounting.
+- Preserves partial timeframe coverage, stale/missing trade observations and no-opportunity states. The API is research-only; execution is disabled. Kraken is omitted until a verified event-time trade adapter exists.
+- Added API tests for public/private access, auth, five-timeframe output, partial coverage, quote-currency safety, unsupported quote suffixes and candle-cache reuse with fresh trade observations; added Bybit trade adapter tests and budget-rule tests.
+- Exact code-head CI run `51678511006` passed 223 backend tests / 1 existing warning, frontend JavaScript syntax and 22 frontend market-data regressions.
+- Frontend profile/chart integration remains pending. No Render settings, secrets, paid services, providers, schedules, trading actions or production deployment changed.
