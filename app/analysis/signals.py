@@ -12,9 +12,10 @@ def _parse_datetime(value):
     if not isinstance(value, str) or not value:
         return None
     try:
-        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except ValueError:
         return None
+    return parsed if parsed.tzinfo is not None and parsed.utcoffset() is not None else None
 
 
 def _number(value):
@@ -101,7 +102,12 @@ def build_research_signal(report, *, generated_at=None, expiry_hours=4, min_conf
 
 
 def evaluate_research_signal(signal, candles, *, evaluated_at=None):
-    """Evaluate a signal against completed 4h candles; ambiguous intrabar order is not guessed."""
+    """Evaluate completed 4h candles without assuming intrabar price ordering.
+
+    A record cannot be stopped out before its entry trigger has been reached.
+    If entry and invalidation are both touched in the same OHLC candle, their
+    ordering is unknowable and the result is explicitly ambiguous.
+    """
     result = dict(signal)
     outcome = dict(signal.get("outcome") or {})
     if signal.get("status") != "active" or signal.get("direction") not in ("bullish", "bearish"):
@@ -110,7 +116,7 @@ def evaluate_research_signal(signal, candles, *, evaluated_at=None):
     now = _parse_datetime(evaluated_at) if evaluated_at else datetime.now(timezone.utc)
     start = _parse_datetime(signal.get("generated_at"))
     expiry = _parse_datetime(signal.get("expires_at"))
-    if now is None or start is None or expiry is None:
+    if now is None or start is None or expiry is None or expiry <= start:
         result["outcome"] = {**outcome, "status": "evaluation_time_unavailable"}
         return result
     entry = _number((signal.get("entry_reference_range") or {}).get("trigger"))
@@ -118,56 +124,98 @@ def evaluate_research_signal(signal, candles, *, evaluated_at=None):
     targets = signal.get("targets") or []
     target_1 = _number(targets[0]) if len(targets) > 0 else None
     target_2 = _number(targets[1]) if len(targets) > 1 else None
-    if None in (entry, invalidation, target_1, target_2):
+    direction = signal["direction"]
+    levels_valid = all(value is not None for value in (entry, invalidation, target_1, target_2))
+    if levels_valid:
+        levels_valid = (
+            invalidation < entry < target_1 <= target_2
+            if direction == "bullish"
+            else invalidation > entry > target_1 >= target_2
+        )
+    if not levels_valid:
         result["outcome"] = {**outcome, "status": "invalid_signal_levels"}
         return result
+
     ordered = sorted(
-        (candle for candle in (candles or []) if isinstance(candle, dict) and candle.get("is_closed") is True),
-        key=lambda candle: _parse_datetime(candle.get("close_time") or candle.get("open_time")) or datetime.max.replace(tzinfo=timezone.utc),
+        (
+            candle for candle in (candles or [])
+            if isinstance(candle, dict) and candle.get("is_closed") is True
+        ),
+        key=lambda candle: _parse_datetime(candle.get("close_time") or candle.get("open_time"))
+        or datetime.max.replace(tzinfo=timezone.utc),
     )
+    activated = False
+    bars_evaluated = 0
     for candle in ordered:
         candle_time = _parse_datetime(candle.get("close_time") or candle.get("open_time"))
         if candle_time is None or candle_time <= start or candle_time > min(now, expiry):
             continue
         high, low = _number(candle.get("high")), _number(candle.get("low"))
-        if high is None or low is None:
+        if high is None or low is None or high < low:
             continue
-        if signal["direction"] == "bullish":
-            stop_hit, target_1_hit, target_2_hit = low <= invalidation, high >= target_1, high >= target_2
+        bars_evaluated += 1
+
+        if direction == "bullish":
+            entry_touched = high >= entry
+            stop_hit = low <= invalidation
+            target_1_hit, target_2_hit = high >= target_1, high >= target_2
         else:
-            stop_hit, target_1_hit, target_2_hit = high >= invalidation, low <= target_1, low <= target_2
-        if stop_hit and (target_1_hit or target_2_hit):
-            status, multiple = "ambiguous_intrabar", None
-        elif stop_hit:
+            entry_touched = low <= entry
+            stop_hit = high >= invalidation
+            target_1_hit, target_2_hit = low <= target_1, low <= target_2
+
+        if not activated:
+            if not entry_touched:
+                continue
+            activated = True
+            if stop_hit:
+                result["outcome"] = {
+                    "status": "ambiguous_intrabar",
+                    "r_multiple": None,
+                    "evaluated_at": now.astimezone(timezone.utc).isoformat(),
+                    "outcome_candle_time": candle_time.astimezone(timezone.utc).isoformat(),
+                    "bars_evaluated": bars_evaluated,
+                    "note": "Entry trigger and invalidation were both touched in one candle; OHLC data cannot establish their order.",
+                }
+                return result
+        elif stop_hit and (target_1_hit or target_2_hit):
+            result["outcome"] = {
+                "status": "ambiguous_intrabar",
+                "r_multiple": None,
+                "evaluated_at": now.astimezone(timezone.utc).isoformat(),
+                "outcome_candle_time": candle_time.astimezone(timezone.utc).isoformat(),
+                "bars_evaluated": bars_evaluated,
+            }
+            return result
+
+        if stop_hit:
             status, multiple = "invalidated", -1.0
         elif target_2_hit:
-            status, multiple = "target_2_hit", 3.0
+            status = "target_2_hit"
+            multiple = abs(target_2 - entry) / abs(entry - invalidation)
         elif target_1_hit:
-            status, multiple = "target_1_hit", 1.5
+            status = "target_1_hit"
+            multiple = abs(target_1 - entry) / abs(entry - invalidation)
         else:
             continue
         result["outcome"] = {
             "status": status,
-            "r_multiple": multiple,
+            "r_multiple": round(multiple, 6),
             "evaluated_at": now.astimezone(timezone.utc).isoformat(),
             "outcome_candle_time": candle_time.astimezone(timezone.utc).isoformat(),
-            "bars_evaluated": sum(
-                1 for item in ordered
-                if (t := _parse_datetime(item.get("close_time") or item.get("open_time"))) is not None
-                and start < t <= candle_time
-            ),
+            "bars_evaluated": bars_evaluated,
         }
         return result
-    status = "expired_unresolved" if now >= expiry else "pending"
+
+    if now >= expiry:
+        status = "expired_unresolved" if activated else "expired_untriggered"
+    else:
+        status = "pending" if activated else "awaiting_entry"
     result["outcome"] = {
         "status": status,
         "r_multiple": None,
         "evaluated_at": now.astimezone(timezone.utc).isoformat(),
-        "bars_evaluated": sum(
-            1 for item in ordered
-            if (t := _parse_datetime(item.get("close_time") or item.get("open_time"))) is not None
-            and start < t <= min(now, expiry)
-        ),
+        "bars_evaluated": bars_evaluated,
     }
     return result
 
