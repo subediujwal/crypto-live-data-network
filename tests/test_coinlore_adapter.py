@@ -195,6 +195,58 @@ def test_background_refresh_reports_progress_and_completes():
     assert len(adapter.get_top_market_cap()["coins"]) == 10000
 
 
+def test_background_refresh_exposes_first_validated_page_before_all_pages_finish():
+    second_page_started = threading.Event()
+    release_second_page = threading.Event()
+
+    def http_get(url, timeout):
+        start = int(url.split("start=")[1].split("&")[0])
+        if start == 100:
+            second_page_started.set()
+            assert release_second_page.wait(timeout=2)
+        return json.dumps(payload_for(start)).encode()
+
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None)
+    adapter.start_background_refresh()
+    assert second_page_started.wait(timeout=1)
+
+    status = adapter.refresh_status()
+    assert status["status"] == "refreshing"
+    assert status["pages_completed"] == 1
+    assert status["partial_snapshot"]["partial"] is True
+    assert status["partial_snapshot"]["partial_count"] == 100
+    assert len(status["partial_snapshot"]["coins"]) == 100
+    assert status["partial_snapshot"]["coins"][0]["name"] == "Asset 1"
+
+    release_second_page.set()
+    deadline = time.monotonic() + 3
+    while adapter.refresh_status()["status"] == "refreshing" and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert adapter.refresh_status()["status"] == "ready"
+
+
+def test_background_refresh_retains_validated_names_if_a_later_page_fails():
+    def http_get(url, timeout):
+        start = int(url.split("start=")[1].split("&")[0])
+        if start == 100:
+            raise CoinLoreDataError("simulated second-page provider failure")
+        return json.dumps(payload_for(start)).encode()
+
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None)
+    adapter.start_background_refresh()
+    deadline = time.monotonic() + 2
+    status = adapter.refresh_status()
+    while status["status"] == "refreshing" and time.monotonic() < deadline:
+        time.sleep(0.01)
+        status = adapter.refresh_status()
+
+    assert status["status"] == "failed"
+    assert status["pages_completed"] == 1
+    assert status["partial_snapshot"]["partial_count"] == 100
+    assert status["partial_snapshot"]["coins"][0]["name"] == "Asset 1"
+    assert status["partial_snapshot"]["coins"][-1]["name"] == "Asset 100"
+
+
 def test_expired_cache_restarts_background_refresh(monkeypatch):
     adapter = CoinLoreAdapter(http_get=lambda _url, _timeout: b"{}")
     adapter._cache = (time.monotonic() - adapter.cache_ttl_seconds - 1, {})

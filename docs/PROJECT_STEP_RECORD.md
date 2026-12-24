@@ -704,3 +704,14 @@ Important: this review note may predate the current README and implementation. D
 - GitHub `main` now contains the null-safe CoinPaprika Top 100 and CoinLore Top 10,000 changes, their regression tests, README clarification, and the investigation/handoff records.
 - Rechecked Render after merge: the live deployment is still `b59541ace443f72e92504773c18f96427c7bc421`; Render service auto-deploy is still off. Current `main` is 34 commits ahead of the live deployment. No production deployment was triggered.
 - Therefore the code fix is merged and CI-verified, but it is not yet active on the public website. Deploying current `main` would release 34 commits beyond production, not just this directory fix. A production release strategy needs review and explicit user approval.
+
+
+## 2026-12-25 — Progressive recovery for blank coin directories
+
+- Further source review found a second, independent blank-directory cause beyond missing quote fields: the Top 10,000 loader waited for all 100 CoinLore pages (about 100 seconds at provider pacing) and deliberately discarded the display state until all 10,000 rows validated. If any later page failed, the frontend showed no names despite earlier pages being valid.
+- PR #38 changes CoinLore background refresh to publish each fully validated page into a partial snapshot, with per-page receipt timestamps and completed-page progress. The status endpoint exposes up to the first 1,000 validated rows while refreshing and after a later-page failure. Partial data is explicitly labelled and is never reported as a complete 10,000-asset snapshot.
+- Frontend now renders those validated names while remaining pages load, polls the process-local status endpoint every five seconds only while the directory view is visible, and shows a retry action when refresh fails. The full 10,000-asset length is still required before status is marked ready.
+- Top 100 now has a labelled CoinLore catalogue fallback when CoinPaprika is unavailable. If both sources fail, the API returns a clear unavailable response. The frontend displays the actual source/fallback status and accepts a smaller valid fallback result rather than blanking it for not containing exactly 100 rows.
+- Directory renderers now treat missing 24-hour percentage change as unavailable rather than coercing null to 0.00%.
+- CI passed on PR #38 head `56ed8907cf6156d6dfe8ca84dd44134ba08e93d8`: JavaScript syntax, full backend pytest suite, and frontend market-data regression suite.
+- Production Render service was not changed. Public API responses could not be independently retrieved through the available diagnostic interface, so CI and source-level regression tests are verified; live behavior still requires a production release and post-deploy checks.
