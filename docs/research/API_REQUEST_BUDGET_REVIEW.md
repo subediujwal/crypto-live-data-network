@@ -14,22 +14,22 @@ Do not add the analyst/scanner API until request costs and access controls are b
 
 | Source/feature | Existing control | Remaining concern |
 |---|---|---|
-| CoinLore Top 10,000 | 100 pages; one-second request pacing; process-local cache for 300 seconds; single-flight background refresh; failed retries are cooled down for 300 seconds or longer provider Retry-After | Status GET can start refresh; direct cold-cache GET can fetch all pages synchronously |
+| CoinLore Top 10,000 | 100 pages; one-second request pacing; process-local cache for 300 seconds; single-flight background refresh; failed retries cooled down for 300 seconds or longer provider Retry-After | Refresh state and cooldown remain process-local; cold-cache GET no longer starts a synchronous collection |
 | CoinLore directory | Full catalogue cache 24 hours; search cache 60 seconds; quote cache 60 seconds; page limit up to 100 | Cache is process-local; no endpoint-level caller quota |
 | CoinLore coin research | Up to 11 provider sections plus MCP research; sequential request lock and one-second pacing; section TTLs from 60 seconds to 24 hours; MCP composite cache 15 minutes | A first uncached asset can take many upstream calls; the global lock serializes all asset research |
 | CoinPaprika Top 100 | Process-local cache 300 seconds; limit 10–100 | Cache miss can consume a provider request; provider free quota is per IP |
 | Binance Futures research | Process-local cache 60 seconds, up to 128 entries, request lock and upstream cooldown | Cache is process-local; repeated symbol variations can still create misses |
-| Hourly research snapshot | Process-local one-hour cache after full success; shorter retry cache on partial/unavailable data; generation lock | `?force=true` bypasses the cache and is currently callable without authentication in public mode |
+| Hourly research snapshot | Process-local one-hour cache after full success; shorter retry cache on partial/unavailable data; generation lock; explicit force regeneration limited to one per five minutes per report | Cooldown is process-local; no per-client/global request budget |
 | Binance/Coinbase/Bybit/Kraken market and candle routes | Query bounds and adapter-level error/cooldown handling where supported | Many direct price/candle/trade/analysis calls have no shared route cache or app-level request budget |
 | Multi-timeframe analysis | Three timeframe candle bundle cached for 15 seconds; cache age/source timestamps exposed; latest Binance trade fetched fresh on every request | Process-local cache only; no per-client request budget |
 | Research summary | Candle window and analysis cached for 15 seconds; latest Binance trade fetched fresh on every request | Process-local cache only; no per-client request budget |
-| Top 10,000 refresh endpoint | Background single-flight thread | Public `POST /refresh` calls force refresh; no explicit force-refresh cooldown |
+| Top 10,000 refresh endpoint | Background single-flight thread; failed retries limited to five minutes or longer provider Retry-After | POST starts/retries background work; ready cache is not force-refreshed |
 
 ## Expensive or state-changing GET/POST behaviour
 
-1. `GET /api/v1/coins/top-market-cap-10000/status` calls `start_background_refresh()` when the cache is not ready. A status read can therefore start a 100-page background collection.
+1. `GET /api/v1/coins/top-market-cap-10000/status` is now read-only. When idle, the frontend explicitly starts the background collection through POST.
 2. `POST /api/v1/coins/top-market-cap-10000/refresh` calls `start_background_refresh(force=True)`, but a valid ready cache is returned unchanged. It retries failed/idle refreshes; failed retries now return HTTP 429 with a five-minute cooldown or longer provider Retry-After.
-3. `GET /api/v1/research/hourly/{report_name}?force=true` bypasses the normal one-hour cache.
+3. `GET /api/v1/research/hourly/{report_name}?force=true` bypasses the normal one-hour cache but is limited to one forced regeneration per five minutes per report; repeated requests receive HTTP 429 and Retry-After.
 4. `GET /api/v1/coin-research/{coin_id}` can initiate up to 11 sequential CoinLore REST section calls plus a composite MCP research request on a cold asset cache.
 5. `GET /api/v1/analysis/multi-timeframe/{symbol}` and `GET /api/v1/research/summary/{symbol}` now reuse 15-second per-symbol candle analysis caches, but still fetch a fresh recent trade on every request.
 
@@ -45,7 +45,7 @@ Do not add the analyst/scanner API until request costs and access controls are b
 ## Recommended implementation sequence
 
 1. [x] Add a five-minute cooldown to repeated Top 10,000 refresh retries after failure; honour longer provider Retry-After values, preserve single-flight behaviour, and return HTTP 429 with a Retry-After header. The endpoint still returns a valid ready cache rather than forcing a new refresh.
-2. Separate status inspection from refresh initiation where the frontend can be safely updated. A read-only status endpoint should not unexpectedly start a 100-page job. Also make the direct Top 10,000 GET's cold-cache behaviour explicit because it can fetch all 100 pages synchronously.
+2. [x] Separate status inspection from refresh initiation. GET status is read-only; the frontend starts refresh with POST when idle. Direct cold-cache GET returns HTTP 202 with refresh state instead of fetching 100 pages synchronously.
 3. [x] Add 15-second per-symbol caches for single-timeframe analysis, multi-timeframe analysis and research summary, keyed by normalized symbol and query parameters; include source/cache-age metadata and refresh live trade observations on every request.
 4. Add an in-process endpoint request budget for high-cost routes, with HTTP 429 and `Retry-After`; keep the limits conservative and documented.
 5. Protect force-refresh and force-regeneration operations behind private-mode authentication or a separate server-side admin token. Never accept an admin token in query parameters.
@@ -89,15 +89,12 @@ PR #50 merged as `862d4430bbbb24066a143176bc405f8c39654ba1`. A bounded per-key s
 
 PR #49's Top 10,000 retry UI follow-up was audited and preserved during the branch update: it reads the API's message and Retry-After metadata, disables premature retries and restores the button after the cooldown. It was already merged as `2af4cdafcf3b389d4f51734fa044ff45b69d4bf4` and has a frontend regression test.
 
-Still pending: global application request budgets/rate limits, forced hourly research cooldown, read-only Top 10,000 status, non-blocking cold-cache GET, trusted client identity and operational metrics.
+Still pending: global application request budgets/rate limits, trusted client identity, operational metrics and explicit cross-restart behaviour for process-local cooldown/cache state.
 
 
-## Status-read and cold-cache GET separation — implementation in progress
+## Implementation status — read-only Top 10,000 status and cache-only snapshot GET
 
-- The status endpoint is being changed to call only refresh_status() and return a cached snapshot only when one is already ready. It must not start provider work.
-- The frontend explicitly calls POST /api/v1/coins/top-market-cap-10000/refresh after a read-only status response reports idle; the POST remains the only start/retry action.
-- The direct snapshot GET is being changed to return a fresh complete cached snapshot only. If none is available, it returns HTTP 202 with the refresh state and an explicit instruction to use the status/POST flow; it must not synchronously fetch 100 pages.
-- Adapter cache reads intentionally avoid the long-held fetch lock so status and cache-only reads remain responsive while the 100-page collection runs.
+The change is already merged in main commit `7214a3b8794b4da4767aa32d3efd592faa8c01b2`. GET status is read-only and returns a cached snapshot only when ready. The frontend explicitly POSTs to start the refresh when status is idle. Direct snapshot GET returns HTTP 202 with refresh state when no complete cached snapshot is available; it does not synchronously fetch 100 pages. Adapter cache reads avoid the long-held refresh lock. Main CI run `51675054999` passed 200 backend tests / 1 existing warning, frontend syntax and frontend market-data regressions.
 
 
 ## Implementation status — forced hourly refresh cooldown
