@@ -1165,3 +1165,12 @@ Created `docs/WEBSITE_COMPLETION_CHECKLIST.md` as the single durable source of t
 - Each timeframe records its completion-time reference/timestamp. The signal builder only accepts `exchange_server_time`; local-clock fallback or a failed time endpoint produces HOLD rather than a directional scenario.
 - Exact PR-head CI run `51683629862`: 249 backend tests passed / 1 existing warning, frontend JavaScript syntax passed, 22 frontend market-data regressions passed.
 - Remaining: aggregate request deadline, malformed/restricted-provider regression coverage and permitted live endpoint verification. No production deployment.
+
+
+## 2026-12-25 — Aggregate deadline for conditional signal candle collection
+
+- PR #80 merged as `2469cdf6fea76aef9162cbd0cc694ba5f359691c`.
+- The server-time plus 1h/4h/1d candle bundle now shares a 12-second aggregate deadline. Binance/Bybit requests receive only the remaining time; expired rows are explicitly unavailable and tagged `deadline_exceeded`.
+- If no timeframe completes, the route returns 503 with per-timeframe deadline states. The fresh latest-trade event is requested after the candle bundle and is not counted inside this 12-second deadline.
+- Exact PR-head CI run `51684280392`: 251 backend tests passed / 1 existing warning, frontend syntax passed, 22 frontend regressions passed.
+- Remaining: malformed/restricted-provider regression coverage and permitted live endpoint checks. No production deployment.
