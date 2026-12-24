@@ -363,3 +363,5 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 - Tests added in tests/test_coinlore_adapter.py, tests/test_app_features.py, tests/frontend_market_data.test.cjs. Run exact-head CI; fix failures, then merge only if green. Do not deploy profile branch until tests pass. Production deploy of the Top 10,000 directory already completed under the user's explicit instruction.
 
 - The profile API now has eleven sections (not nine): ticker, profile, markets, liquidity, social stats, 365-day daily OHLCV, 24-hour intraday history, 1-year sparklines, technicals, performance, and forecast. CoinLore history uses `/coin/history/?id=...&interval=1h&limit=24`; sparklines uses `/sparklines/?ids=...&period=1y`. Tests and coverage labels were updated.
+
+- Request-gate hardening: CoinLore HTTP 429/503 now stops the current profile fetch, and numeric Retry-After is enforced as a shared process-local cooldown before any later CoinLore call. The UI displays Retry-After on unavailable sections; a regression test verifies a 5-second cooldown.
