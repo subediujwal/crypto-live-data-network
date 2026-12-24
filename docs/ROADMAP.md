@@ -123,3 +123,12 @@ The three-timeframe conditional BUY/SELL/HOLD engine and Market Research & Signa
 - Remaining time is passed to each Binance/Bybit request. Expired timeframe rows are explicit unavailable/deadline-exceeded states; if no timeframe completes, the endpoint returns 503.
 - Exact PR-head CI run `51684280392` passed: 251 backend tests / 1 existing warning, frontend syntax and 22 frontend regressions.
 - Remaining Step 2 gaps: explicit malformed-source and regional HTTP 451/blocked-provider rejection tests, plus permitted live endpoint verification.
+
+
+## 2026-12-25 — Restricted-provider handling and malformed-source coverage
+
+- PR #81 merged as `65b5f401f37795a7fdc92dc5962993c528839b8c`. Binance Spot 403/418/429/451 stops further venue requests and never triggers Bybit fallback; signal route returns HOLD with explicit restriction diagnostics. Binance Spot 403/451 use a five-minute default shared cooldown. Futures research stops further section requests after 403/451 and retains unavailable section metadata.
+- Futures route preserves HTTP 451 when an adapter-level restriction exception reaches the route. Added malformed Futures JSON/response-shape tests and shared cooldown regression coverage.
+- Exact PR-head CI run `51685040168` passed: 261 backend tests / 1 existing warning, frontend syntax, and 22 frontend regressions.
+- PR #83 adds an API-level malformed Spot candle/mixed-venue HOLD test but remains open because its GitHub Actions job failed before allocating a runner (runner_id 0, no steps/logs). It has not been merged or counted as passing.
+- Remaining: complete/verify PR #83 test when CI runner availability returns, add any remaining malformed/restricted cases, and perform permitted read-only live endpoint verification without bypassing regional restrictions.
