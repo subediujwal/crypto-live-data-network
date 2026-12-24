@@ -111,7 +111,7 @@ This bridge is intended to test whether browser-based AI clients can retrieve th
 - The hourly GitHub Actions publisher continues to archive `docs/research/latest.json` and a rolling 24-run `history.json` in the private repository for durable audit history. The website does not fetch these private files.
 - The dashboard triggers the on-demand snapshot when loaded and refreshes its view every five minutes. This is not a guaranteed scheduler while Render is asleep. Candle indicators remain `live_verified=false`; Binance trade observations are never combined with Bybit candles.
 
-The hourly JSON files are currently written into a private GitHub repository. Public website visitors cannot read these files through the raw-content URL. The proposed frontend reader remains draft-only until a safe public report destination is configured with owner approval. This does not change the underlying research API's existing provenance contract.
+
 
 
 ## Top 10,000 coin research profiles
