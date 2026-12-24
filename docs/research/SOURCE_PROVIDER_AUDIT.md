@@ -121,3 +121,13 @@ Official references:
 - https://creativecommons.org/licenses/by-nc-sa/4.0/
 
 This summary is not legal advice. Recheck the provider terms before release or any change in usage. The website also uses CoinPaprika Free data for the Top 100 snapshot; its customer-facing redistribution scope remains a separate P0 release gate in the completion checklist.
+
+## Public Top 100 and browser/API access decision — 2026-12-25
+
+- The public Top 100 route uses CoinLore's first /tickers/ page only (100 market-cap-ranked assets). It has a separate five-minute cache and shares the same paced adapter lock as the optional backend Top 10,000 snapshot.
+- CoinPaprika Free has been removed from active FastAPI imports, adapter instance, fallback route and /api/v1/data-quality inventory. Its adapter/test module is retained only as dormant historical code.
+- Visible attribution is “Data provided by CoinLore”, linked to the provider. CoinLore documents free personal/commercial API use with attribution and fair-use pacing; verify its current terms before any change in use.
+- The browser's Top 10,000 directory and Gainers/Losers pages remain retired. Global Coin Search remains independent and is the primary way to discover individual coin profiles.
+- The FastAPI service now has a strict CORS allowlist for the production static-site origin and local Vite origin, GET/OPTIONS only, no credentials, and Retry-After exposure. This allows the browser to surface upstream throttling rather than hide it.
+- The market-signal UI surfaces upstream HTTP status and retry information. Restricted Binance 403/418/429/451 responses fail closed and do not trigger a Bybit or other venue fallback.
+- Binance-derived market data and research are attributed and treated as non-commercial under CC BY-NC-SA 4.0. No monetization or paid data source is authorized.
