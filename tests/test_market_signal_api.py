@@ -61,3 +61,79 @@ def test_public_signal_route_rejects_unsupported_quote_before_provider_fetch(mon
     response = client.get("/api/v1/analysis/signal/BTCEUR")
     assert response.status_code == 422
     assert calls == []
+
+
+def test_signal_multi_timeframe_fetch_uses_one_exchange_server_time(monkeypatch):
+    server_time_ms = 1_700_000_000_000
+    calls = []
+
+    def fake_klines(symbol, interval, limit, *, server_time_ms=None):
+        calls.append((interval, server_time_ms))
+        now = datetime.now(timezone.utc)
+        return {
+            "exchange": "binance", "symbol": symbol, "timeframe": interval,
+            "source": "Binance Spot OHLCV",
+            "source_url": "https://data-api.binance.vision/api/v3/klines",
+            "received_at": now.isoformat(),
+            "completion_time_reference": "exchange_server_time" if server_time_ms else "local_receipt_time",
+            "completion_time_timestamp": now.isoformat(),
+            "candles": [{"is_closed": True, "close_time": (now - timedelta(minutes=1)).isoformat()}],
+            "data_status": "timestamped_candles", "live_verified": False,
+        }
+
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
+    monkeypatch.setattr(main.binance_adapter, "get_klines", fake_klines)
+    monkeypatch.setattr(main, "analyze_candles", lambda candles: {
+        "candle_count": 1, "sample_size": 1, "completed_candles_only": True,
+    })
+    monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol: {
+        "exchange": "binance", "symbol": symbol, "live_verified": True,
+    })
+
+    report = main.get_multi_timeframe_analysis(
+        "SERVERCLKUSDT", limit=100, require_server_time=True
+    )
+
+    assert len(calls) == 3
+    assert {value for _, value in calls} == {server_time_ms}
+    assert {row["completion_time_reference"] for row in report["timeframes"]} == {
+        "exchange_server_time"
+    }
+    assert report["server_time_error"] is None
+
+
+def test_signal_multi_timeframe_records_server_time_failure_and_local_clock_reference(monkeypatch):
+    def fail_server_time():
+        raise main.ExchangeDataError("Binance server time unavailable", status_code=503)
+
+    def fake_klines(symbol, interval, limit, *, server_time_ms=None):
+        now = datetime.now(timezone.utc)
+        assert server_time_ms is None
+        return {
+            "exchange": "binance", "symbol": symbol, "timeframe": interval,
+            "source": "Binance Spot OHLCV",
+            "source_url": "https://data-api.binance.vision/api/v3/klines",
+            "received_at": now.isoformat(),
+            "completion_time_reference": "local_receipt_time",
+            "completion_time_timestamp": now.isoformat(),
+            "candles": [{"is_closed": True, "close_time": (now - timedelta(minutes=1)).isoformat()}],
+            "data_status": "timestamped_candles", "live_verified": False,
+        }
+
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", fail_server_time)
+    monkeypatch.setattr(main.binance_adapter, "get_klines", fake_klines)
+    monkeypatch.setattr(main, "analyze_candles", lambda candles: {
+        "candle_count": 1, "sample_size": 1, "completed_candles_only": True,
+    })
+    monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol: {
+        "exchange": "binance", "symbol": symbol, "live_verified": True,
+    })
+
+    report = main.get_multi_timeframe_analysis(
+        "SERVERDOWNUSDT", limit=100, require_server_time=True
+    )
+
+    assert report["server_time_error"]["upstream_status"] == 503
+    assert {row["completion_time_reference"] for row in report["timeframes"]} == {
+        "local_receipt_time"
+    }
