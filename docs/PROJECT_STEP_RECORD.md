@@ -657,3 +657,9 @@ Important: this review note may predate the current README and implementation. D
 - Direct web access to the public health/API URLs was unavailable through the browser inspection tool. Therefore no full endpoint, market freshness, chart or mobile verification is claimed.
 - No Render settings, environment variables, deployment, paid service or production data were changed during this inspection.
 - Next action: once a reviewed merge/deploy is explicitly authorized, repeat endpoint-by-endpoint production checks; meanwhile continue feature-branch work.
+
+
+#### CLDN-031 verification update — 2026-12-24 18:30 NPT
+- GitHub Actions Frontend regression run #155 completed successfully (job `159446448605`); its executed Node test file reported **2 passed, 0 failed**. This workflow only exercises the existing market-value formatting tests; it does not execute the new Python static regression assertions for chart polling.
+- No backend `Tests` workflow run was returned for the latest PR head `58e5ffc515fab2f7e6a92fc333e9b9b70c2f6daf` at the time of this check. Therefore the new chart-polling assertions and full pytest suite remain **not verified**.
+- Deployed-source cross-check: Render's active deployment commit `6f2d2b91ae054a43128f37521ead7be8e4eb2aff` contains a 30-second refresh for BTC/ETH price cards but no chart refresh timer. The feature branch adds the missing chart timer. This confirms the reported distinction in source; no external endpoint response was successfully retrieved.
