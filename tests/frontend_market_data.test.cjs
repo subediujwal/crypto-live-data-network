@@ -161,6 +161,18 @@ test("Binance Futures research is a user-triggered read-only workspace with no a
 });
 
 
+test("slow research requests use bounded per-request timeouts without adding polling", () => {
+  assert.match(source, /async function get\(path,\{timeoutMs=15000\}=\{\}\)/);
+  assert.match(source, /new AbortController\(\)/);
+  assert.match(source, /clearTimeout\(timer\)/);
+  assert.match(source, /timeoutMs:60000/);
+  assert.match(source, /timeoutMs:90000/);
+  assert.match(source, /timeoutMs:30000/);
+  assert.match(source, /Recent history is unavailable in this process/);
+  assert.doesNotMatch(source, /setInterval\(/);
+});
+
+
 test("Top 10,000 directory polls background refresh, filters locally, and paginates 50 rows", () => {
   assert.match(source, /\/api\/v1\/coins\/top-market-cap-10000\/status/);
   assert.match(source, /\/api\/v1\/coins\/top-market-cap-10000\/refresh/);
