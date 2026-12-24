@@ -64,3 +64,28 @@ def test_analysis_requires_30_completed_candles_after_filtering():
     candles.append({"open":"1","high":"100","low":"0.1","close":"99","volume":"1000","is_closed":False})
     with pytest.raises(ValueError, match="30 completed candles"):
         analyze_candles(candles)
+
+
+def test_analysis_returns_long_period_moving_averages_and_volume_metrics():
+    candles=[]
+    for i in range(250):
+        close=100+i
+        candles.append({"open":str(close-0.5),"high":str(close+1),"low":str(close-1),
+                        "close":str(close),"volume":str(10+i%5),"is_closed":True})
+    result=analyze_candles(candles)
+    assert result["ema_9"] is not None
+    assert result["ema_20"] is not None
+    assert result["ema_50"] is not None
+    assert result["ema_200"] is not None
+    assert result["sma_20"] == sum(range(330,350))/20
+    assert result["sma_50"] == sum(range(300,350))/50
+    assert result["sma_200"] == sum(range(150,350))/200
+    assert result["volume_20_avg"] > 0
+    assert result["volume_ratio_20"] > 0
+
+
+def test_long_period_moving_averages_remain_null_without_200_completed_candles():
+    candles=[{"open":"1","high":"2","low":"0.5","close":str(i+1),"volume":"10","is_closed":True} for i in range(100)]
+    result=analyze_candles(candles)
+    assert result["ema_200"] is None
+    assert result["sma_200"] is None
