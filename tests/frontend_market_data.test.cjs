@@ -88,13 +88,17 @@ test("price refresh lock prevents overlapping provider requests", async () => {
   assert.equal(h.context.pricesLoading, false);
 });
 
-test("top-ten section loads aggregated market-cap rankings and labels source status", () => {
+test("top-100 section loads paginated aggregated market-cap rankings and labels source status", () => {
   assert.match(source, /\/api\/v1\/coins\/top-market-cap/);
   assert.match(source, /loadTopCoins\(\)/);
   assert.match(source, /setInterval\(\(\)=>\{if\(!document\.hidden\)loadTopCoins\(\);\},300000\)/);
   assert.match(source, /AGGREGATED · NOT LIVE-VERIFIED/);
   assert.match(source, /No stale rankings are presented as current/);
   assert.match(html, /id="top-coins"/);
+  assert.match(html, /Top 100 cryptocurrencies/);
+  assert.match(source, /topCoinsPageSize=20/);
+  assert.match(source, /exactly 100 ranked assets/);
+  assert.match(html, /id="top-coins-next"/);
   assert.match(html, /id="top-coin-rows"/);
   assert.match(html, /MARKET CAP · USD/);
 });

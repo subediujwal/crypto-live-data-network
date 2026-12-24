@@ -3,7 +3,7 @@
 The API returns venue-specific records. Planned sources or features are not represented as active until integrated and tested.
 
 ## Top ten by market capitalization
-- `GET /api/v1/coins/top-market-cap` returns exactly ten CoinGecko `/coins/markets` rows ordered by `market_cap_desc` in USD.
+- `GET /api/v1/coins/top-market-cap` returns exactly 100 CoinPaprika USD ticker rows sorted by reported market capitalization descending. It requires no API key and returns aggregated, not exchange-specific, data.
 - Each row preserves provider `market_cap_rank`, current USD price, market capitalization, 24-hour volume/change, provider `last_updated` timestamp and service `received_at` timestamp.
 - The response is `aggregated_not_exchange_specific` and always `live_verified=false`. It is not a venue feed, proof of tradability, or executable liquidity.
 - Successful provider responses are cached in-process for 60 seconds. A provider failure is returned as unavailable; expired cache is not silently presented as fresh.
@@ -69,7 +69,7 @@ The summary is not persisted. A verified recent trade does not make the historic
 `GET /api/v1/stats/24h/binance/{symbol}` returns the Binance rolling 24-hour price change, percentage change, weighted average, open/high/low/last prices, base volume, quote volume, trade count and rolling-window boundaries. The response is `rolling_24h_statistics_unverified`; the window boundaries and local receipt timestamp do not prove the latest trade event time. Do not conflate the 24-hour statistics response with the independently verified recent-trade endpoint.
 
 
-## Top-ten market-cap rankings
-`GET /api/v1/coins/top-market-cap` uses the keyless CoinPaprika Free API endpoint `GET https://api.coinpaprika.com/v1/tickers?quotes=USD`. The adapter filters invalid/missing USD market-cap rows, sorts by the provider's reported USD market capitalization descending, and returns exactly ten rows. Each row includes the provider identity, normalized rank, USD price, market capitalization, 24h volume/change, provider `last_updated` converted to UTC, service `received_at`, `data_status=aggregated_market_data`, and `live_verified=false`. This is aggregated cross-market data, not a venue-native trade or executable liquidity.
+## Top-100 market-cap rankings
+`GET /api/v1/coins/top-market-cap` uses the keyless CoinPaprika Free API endpoint `GET https://api.coinpaprika.com/v1/tickers?quotes=USD`. The adapter filters invalid/missing USD market-cap rows, sorts by the provider's reported USD market capitalization descending, and returns exactly 100 rows. Each row includes the provider identity, normalized rank, USD price, market capitalization, 24h volume/change, provider `last_updated` converted to UTC, service `received_at`, `data_status=aggregated_market_data`, and `live_verified=false`. This is aggregated cross-market data, not a venue-native trade or executable liquidity.
 
 The free CoinPaprika tier requires no key or registration, covers up to 2,000 assets, allows 20,000 requests/month per IP and updates on average every five minutes. The adapter and dashboard use a five-minute cache/poll interval. Free API use is limited to personal use and requires visible “Powered by CoinPaprika” attribution. Check the provider's current terms and quotas before any commercial use. On provider failure or incomplete data, the API returns unavailable; it never substitutes expired rankings as current. The existing global coin search/catalogue remains separately backed by CoinGecko Demo API and still requires its own free Demo key.

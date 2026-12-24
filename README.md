@@ -11,7 +11,7 @@ A source-aware cryptocurrency market-data, analytics, research, and decision-sup
 - Features are complete only after tests and operational verification.
 
 ## Current implementation
-The FastAPI service provides a responsive dashboard, a CoinGecko-ranked top-ten cryptocurrency market-cap table, searchable global asset catalogue, Binance Spot ticker and OHLCV candles, Coinbase public OHLCV candles, and deterministic technical analysis. Both venues remain independent. Ticker/candle timestamps are interpreted according to the source contract; the API deliberately keeps `live_verified=false` because the implemented endpoints do not establish latest-trade freshness.
+The FastAPI service provides a responsive dashboard, a CoinPaprika-ranked top-100 cryptocurrency market-cap table, searchable global asset catalogue, Binance Spot ticker and OHLCV candles, Coinbase public OHLCV candles, and deterministic technical analysis. Both venues remain independent. Ticker/candle timestamps are interpreted according to the source contract; the API deliberately keeps `live_verified=false` because the implemented endpoints do not establish latest-trade freshness.
 
 ## Run locally
 Requirements: Python 3.11+.
@@ -30,7 +30,7 @@ Tests: `pytest -q`
 - `GET /coin/BTCUSDT` — shareable Binance pair detail page with chart and analysis workspace.
 - `GET /api/v1/health` — process health, separate from feed verification.
 - `GET /api/v1/data-quality` — configured venues and limitations.
-- `GET /api/v1/coins/top-market-cap` — top ten assets ordered by CoinGecko-reported market capitalization, including USD price, market cap, 24h change, provider timestamp and service receipt time. Aggregated and not exchange-specific/live-verified.
+- `GET /api/v1/coins/top-market-cap` — top 100 assets ordered by CoinPaprika-reported USD market capitalization, including USD price, market cap, 24h change, provider timestamp and service receipt time. Aggregated and not exchange-specific/live-verified.
 - `GET /api/v1/prices/BTCUSDT` — Binance price ticker (unverified; source event timestamp absent).
 - `GET /api/v1/stats/24h/binance/BTCUSDT` — rolling 24-hour price movement, base/quote volume and trade count (not event-time verified).
 - `GET /api/v1/last-trade/binance/BTCUSDT` — latest public Binance trade with event-time freshness check.
@@ -54,7 +54,7 @@ The existing Render Web Service is on the Free plan. Free-tier sleep behavior, q
 ## Data limitations
 - Binance ticker response contains no source event timestamp.
 - Binance and Coinbase candle timestamps identify candle buckets, not latest trades.
-- Top-ten market-cap rankings use CoinPaprika aggregated USD ticker observations, not exchange-specific prices or executable liquidity. The free public endpoint needs no key, returns up to 2,000 assets, allows 20,000 requests/month per IP, and updates on average about every five minutes. The adapter caches for five minutes and the dashboard polls at the same cadence. Free API terms are personal-use only and require visible CoinPaprika attribution.
+- Top-100 market-cap rankings use CoinPaprika aggregated USD ticker observations, not exchange-specific prices or executable liquidity. The free public endpoint needs no key, returns up to 2,000 assets, allows 20,000 requests/month per IP, and updates on average about every five minutes. The adapter caches for five minutes and the dashboard polls at the same cadence. The dashboard paginates the 100 ranked assets in groups of 20. Free API terms are personal-use only and require visible CoinPaprika attribution.
 - The dashboard does not invent global market totals, gainers/losers, or unsupported statistics.
 - The Coinbase candle endpoint is limited to 350 buckets per request.
 - Historical persistence, continuous collection, WebSocket streaming, order books, and additional exchanges are not yet implemented.

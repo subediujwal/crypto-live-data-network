@@ -62,3 +62,10 @@
 - [x] Add required CoinPaprika attribution and disclose free-tier usage/personal-use limits.
 - [x] Improve Top 10 table fit on mobile.
 - [ ] Verify the deployed endpoint returns ten rows and confirm the table visually on desktop and mobile.
+
+
+## Top 100 market-cap rankings
+- [x] Expand keyless CoinPaprika market-cap response from 10 to 100 assets.
+- [x] Add client-side pagination (20 assets per page) while retaining rank, USD price, market cap, 24h change and provider/receipt timestamps.
+- [x] Keep five-minute provider/cache cadence and aggregated/not-live-verified labelling.
+- [ ] Verify 100 valid records and five rendered pages in production; confirm mobile usability.

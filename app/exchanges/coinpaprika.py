@@ -49,9 +49,9 @@ class CoinPaprikaAdapter:
         except (URLError, TimeoutError) as exc:
             raise CoinPaprikaDataError("Unable to reach CoinPaprika public API.") from exc
 
-    def get_top_market_cap(self, *, limit: int = 10) -> dict:
-        if limit != 10:
-            raise ValueError("limit must be exactly 10")
+    def get_top_market_cap(self, *, limit: int = 100) -> dict:
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 10 <= limit <= 100:
+            raise ValueError("limit must be between 10 and 100")
         now = time.monotonic()
         with self._lock:
             if self._cache and now - self._cache[0] < self.cache_seconds:
@@ -89,10 +89,10 @@ class CoinPaprikaAdapter:
                 candidates.append((float(market_cap), item, quote))
 
             candidates.sort(key=lambda row: row[0], reverse=True)
-            selected = candidates[:10]
-            if len(selected) != 10:
+            selected = candidates[:limit]
+            if len(selected) != limit:
                 raise CoinPaprikaDataError(
-                    "CoinPaprika returned fewer than ten valid market-cap-ranked assets."
+                    f"CoinPaprika returned fewer than {limit} valid market-cap-ranked assets."
                 )
 
             received_at = datetime.now(timezone.utc).isoformat()
@@ -126,7 +126,7 @@ class CoinPaprikaAdapter:
                 "source_url": url,
                 "sort": "market_cap_desc",
                 "quote_currency": "USD",
-                "limit": 10,
+                "limit": limit,
                 "received_at": received_at,
                 "cache_status": "fresh",
                 "cache_age_seconds": 0,

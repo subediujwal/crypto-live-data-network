@@ -51,7 +51,7 @@ def test_global_coin_directory_route_returns_paginated_asset_catalogue(monkeypat
 
 
 
-def test_top_market_cap_route_returns_exactly_ten_aggregated_assets(monkeypatch):
+def test_top_market_cap_route_returns_exactly_100_aggregated_assets(monkeypatch):
     from app import main
     rows = [{
         "id": f"asset-{i}", "name": f"Asset {i}", "symbol": f"A{i}",
@@ -60,18 +60,18 @@ def test_top_market_cap_route_returns_exactly_ten_aggregated_assets(monkeypatch)
         "source_timestamp": "2026-12-24T00:00:00+00:00",
         "received_at": "2026-12-24T00:00:01+00:00",
         "data_status": "aggregated_market_data", "live_verified": False,
-    } for i in range(1, 11)]
+    } for i in range(1, 101)]
     monkeypatch.setattr(main.coinpaprika_adapter, "get_top_market_cap", lambda **kwargs: {
         "schema_version": "1.0", "source": "CoinPaprika Free API",
-        "sort": "market_cap_desc", "limit": 10,
+        "sort": "market_cap_desc", "limit": 100,
         "data_status": "aggregated_not_exchange_specific",
         "live_verified": False, "coins": rows,
     })
     response = client.get("/api/v1/coins/top-market-cap")
     assert response.status_code == 200
     body = response.json()
-    assert len(body["coins"]) == 10
-    assert [coin["market_cap_rank"] for coin in body["coins"]] == list(range(1, 11))
+    assert len(body["coins"]) == 100
+    assert [coin["market_cap_rank"] for coin in body["coins"]] == list(range(1, 101))
     assert body["live_verified"] is False
     assert all(coin["live_verified"] is False for coin in body["coins"])
 
