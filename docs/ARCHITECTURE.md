@@ -65,9 +65,10 @@
 - The Render service's currently inspected IP allowlist is `0.0.0.0/0`, so the hosted dashboard/API is publicly reachable. Repository privacy does not make the Render service private.
 - `app/security.py` provides configurable `APP_ACCESS_MODE=public|private` access control. Private mode requires a strong server-side `APP_ACCESS_PASSWORD` and protects all dashboard/static/API paths except `/api/v1/health`; invalid or incomplete private configuration fails closed. The default remains public to preserve current behaviour until the owner chooses and configures a mode.
 - The user's private-versus-public website preference remains unresolved. No Render environment variable or IP allowlist was changed; the hosted service remains publicly reachable. Do not change production access controls without explicit owner direction.
-- The middleware does not implement rate limiting or brute-force protection. Endpoint-level request budgets and rate limits remain pending.
+- The middleware itself does not implement per-client rate limiting or brute-force protection. `app/budget.py` provides process-local token buckets for direct exchange market-data routes and uncached analysis candle loads; remaining provider coverage, per-client fairness and operational metrics are still pending.
 - CoinPaprika Free is documented for personal use; whether the current unrestricted hosted site constitutes permitted use/redistribution is not resolved. Before public release, restrict access to the owner, obtain written provider clarification, or use a source with clear public-display rights.
 - Render automatic deployment is disabled. Production deployment requires explicit owner approval.
+- `app/budget.py` uses two shared process-local token buckets: `market_data` (capacity 120, refill 2 tokens/second) and `research_candles` (capacity 30, refill 0.5 tokens/second). All visitors share these limits; state resets on process restart/sleep. It does not use client IP or forwarded headers.
 - Render Free sleep, quota and instance limitations apply. Do not claim continuous background execution or durable collection.
 
 ## Engineering gates
