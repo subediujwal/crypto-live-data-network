@@ -1,0 +1,120 @@
+"""Coinbase public market-data adapter with explicit candle timestamp semantics."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
+import json
+import re
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+
+from app.exchanges.binance import ExchangeDataError
+
+
+class CoinbaseAdapter:
+    exchange = "coinbase"
+    source = "Coinbase Advanced Trade public market-data API"
+    base_url = "https://api.coinbase.com"
+
+    granularities = {
+        "ONE_MINUTE": 60, "FIVE_MINUTE": 300, "FIFTEEN_MINUTE": 900,
+        "THIRTY_MINUTE": 1800, "ONE_HOUR": 3600, "TWO_HOUR": 7200,
+        "FOUR_HOUR": 14400, "SIX_HOUR": 21600, "ONE_DAY": 86400,
+    }
+
+    def __init__(self, http_get=None, timeout_seconds: float = 6.0):
+        self._http_get = http_get or self._default_http_get
+        self.timeout_seconds = timeout_seconds
+
+    @staticmethod
+    def _default_http_get(url: str, timeout: float) -> bytes:
+        request = Request(url, headers={"User-Agent": "CryptoLiveDataNetwork/0.1"})
+        try:
+            with urlopen(request, timeout=timeout) as response:
+                return response.read()
+        except HTTPError as exc:
+            retry_after = exc.headers.get("Retry-After")
+            raise ExchangeDataError(
+                f"Coinbase returned HTTP {exc.code}.",
+                status_code=exc.code, retry_after=retry_after,
+            ) from exc
+        except (URLError, TimeoutError) as exc:
+            raise ExchangeDataError("Unable to reach Coinbase public market-data host.") from exc
+
+    def _json(self, url: str):
+        try:
+            return json.loads(self._http_get(url, self.timeout_seconds).decode("utf-8"))
+        except ExchangeDataError:
+            raise
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ExchangeDataError("Coinbase returned malformed JSON.") from exc
+
+    @staticmethod
+    def _product_id(product_id: str) -> str:
+        value = product_id.strip().upper()
+        if not re.fullmatch(r"[A-Z0-9]{2,15}-[A-Z0-9]{2,15}", value):
+            raise ValueError("Invalid Coinbase product ID. Use a venue-native pair such as BTC-USD.")
+        return value
+
+    @staticmethod
+    def _decimal(value, field: str, *, positive: bool = False) -> str:
+        try:
+            number = Decimal(str(value))
+        except (InvalidOperation, ValueError) as exc:
+            raise ExchangeDataError(f"Coinbase response contains invalid {field}.") from exc
+        if not number.is_finite() or (positive and number <= 0) or (not positive and number < 0):
+            raise ExchangeDataError(f"Coinbase response contains invalid {field}.")
+        return str(number)
+
+    def get_candles(self, product_id: str, granularity: str, start: int, end: int) -> dict:
+        product = self._product_id(product_id)
+        if granularity not in self.granularities:
+            raise ValueError("Unsupported Coinbase granularity.")
+        if any(not isinstance(v, int) or isinstance(v, bool) or v < 0 for v in (start, end)):
+            raise ValueError("start and end must be non-negative Unix timestamps in seconds.")
+        seconds = self.granularities[granularity]
+        if end <= start:
+            raise ValueError("end must be greater than start.")
+        if end - start > seconds * 350:
+            raise ValueError("Requested time window exceeds Coinbase's 350-candle limit.")
+
+        params = urlencode({"start": start, "end": end, "granularity": granularity})
+        url = f"{self.base_url}/api/v3/brokerage/market/products/{product}/candles?{params}"
+        payload = self._json(url)
+        rows = payload.get("candles") if isinstance(payload, dict) else None
+        if not isinstance(rows, list) or not rows:
+            raise ExchangeDataError("Coinbase returned no candle records.")
+
+        received = datetime.now(timezone.utc)
+        candles = []
+        previous = None
+        for row in rows:
+            if not isinstance(row, dict):
+                raise ExchangeDataError("Coinbase returned a malformed candle.")
+            try:
+                opened = int(row["start"])
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ExchangeDataError("Coinbase returned an invalid candle start timestamp.") from exc
+            if opened < 0 or (previous is not None and opened <= previous):
+                raise ExchangeDataError("Coinbase candle timestamps are invalid or not chronological.")
+            previous = opened
+            candles.append({
+                "open_time": datetime.fromtimestamp(opened, timezone.utc).isoformat(),
+                "close_time": datetime.fromtimestamp(opened + seconds, timezone.utc).isoformat(),
+                "open": self._decimal(row.get("open"), "open", positive=True),
+                "high": self._decimal(row.get("high"), "high", positive=True),
+                "low": self._decimal(row.get("low"), "low", positive=True),
+                "close": self._decimal(row.get("close"), "close", positive=True),
+                "volume": self._decimal(row.get("volume"), "volume"),
+                "is_closed": opened + seconds <= int(received.timestamp()),
+            })
+
+        return {
+            "exchange": self.exchange, "symbol": product, "timeframe": granularity,
+            "source": self.source, "source_url": url,
+            "received_at": received.isoformat(),
+            "timestamp_semantics": "start is the candle bucket opening time in Unix seconds; close_time is the calculated bucket boundary, not a latest-trade timestamp",
+            "data_status": "timestamped_candles", "live_verified": False,
+            "candles": candles, "fallback": None,
+        }
