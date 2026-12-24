@@ -843,3 +843,15 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - The `new-research-market-dashboard` static site is an intentional, separate React + TypeScript Binance USDⓈ-M Futures dashboard. It calls Binance public Futures REST endpoints directly; it does not currently call `crypto-live-data-network-api`.
 - Latest static site deploy is live at `6c5b9a6ea078222364de2eab1d83816f6f79ce21`. The previous suggestion that the separate repository was a source mismatch is withdrawn.
 - The `crypto-live-data-network-api` service is behind its own GitHub `main` branch, but its integration role with the static dashboard is unconfirmed. Do not repoint services or deploy until the intended integration is established.
+
+
+
+## 2026-12-25 handoff — metrics and forced-refresh access verified
+
+- Branch `feat/request-budget-metrics-force-guard`, based on main `b75d9d4c8d36321d011273c531512c91ac20f62e`.
+- Exact code head `de6f266b01ac4cfc69980b06fd5166c089a26c81` passed CI run `51676890800`: 208 backend tests / 1 existing warning, frontend syntax and 22 frontend regressions.
+- Aggregate counters are part of the existing sliding-window state; no duplicate limiter. Private-only metrics endpoint: `GET /api/v1/operations/request-budget`.
+- Forced hourly refresh requires private mode and existing Basic auth; the five-minute cooldown is preserved. Frontend ordinary refresh does not use `force=true`.
+- Initial test-only false positive and correction are documented in `docs/PROJECT_STEP_RECORD.md` and `docs/research/REQUEST_BUDGET_METRICS_FORCE_GUARD_AUDIT.md`.
+- Next: inspect exact PR diff, create PR, wait for PR-head CI and merge only if green. After merge, verify main CI and update the roadmap/project record with the merge SHA.
+- No Render changes or production deployment.
