@@ -15,7 +15,7 @@ def test_dashboard_and_static_assets_are_served():
     assert ".directory-tools" in css.text
     script = client.get("/static/app.js")
     assert script.status_code == 200
-    assert "Loading Binance candlestick data" in script.text
+    assert "Loading Coinbase candlestick data" in script.text
     assert "canvas.getBoundingClientRect()" in script.text
     assert 'href="#chart">Charts</a>' in page.text
     assert page.text.index('id="chart"') < page.text.index('id="overview"')
