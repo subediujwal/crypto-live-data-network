@@ -54,6 +54,7 @@ The application applies bounded sliding-window budgets to selected expensive GET
 | Single-timeframe, multi-timeframe, research summary and assistant market analysis combined | 30 / 60 seconds |
 | Coin directory search | 60 / 60 seconds |
 | CoinPaprika Top 100 | 12 / 60 seconds |
+| Five-timeframe analyst report (private mode only) | 3 / 60 seconds |
 
 When exhausted, the API returns HTTP 429 with `Retry-After` and rate-limit headers. In private mode, access control runs before budget accounting, so rejected unauthenticated requests do not consume the shared allowance.
 
@@ -75,3 +76,8 @@ When `APP_ACCESS_MODE=private`, the authenticated `GET /api/v1/ops/request-budge
 ## Forced hourly research access
 
 The `force=true` query on `GET /api/v1/research/hourly/latest` requires `APP_ACCESS_MODE=private` and is authenticated by the existing HTTP Basic middleware. Public mode returns HTTP 403 before provider regeneration. The existing five-minute process-local cooldown remains as a second safeguard. Normal latest/history reads and the dashboard refresh action are unchanged; the frontend does not use `force=true`.
+
+
+## Five-timeframe analyst API
+
+`GET /api/v1/analysis/analyst/{symbol}` is private-mode-only. In public mode it returns HTTP 403 before any candle or trade fetch. In private mode the existing AccessControlMiddleware requires valid Basic authentication before the route budget is consumed. The route is limited to 3 requests per 60 seconds across all visitors on the process. It reuses cached 15-second candle analysis and fetches fresh recent-trade observations; no order or account endpoints are used. The report contract explicitly disables execution and retains no-opportunity/partial-data states.
