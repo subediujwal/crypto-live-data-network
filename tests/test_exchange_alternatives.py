@@ -3,13 +3,14 @@ from app.exchanges.kraken import KrakenAdapter
 
 
 def test_bybit_public_ticker_normalizes_source_and_fields():
-    payload = b'{"retCode":0,"result":{"list":[{"symbol":"BTCUSDT","lastPrice":"65000","price24hPcnt":"0.02","volume24h":"100","turnover24h":"6500000"}]}}'
+    payload = b'{"retCode":0,"result":{"list":[{"symbol":"BTCUSDT","lastPrice":"65000","price24hPcnt":"-0.02","volume24h":"100","turnover24h":"6500000"}]}}'
     adapter = BybitAdapter(http_get=lambda url, timeout: payload)
     result = adapter.get_ticker("btcusdt")
     assert result["exchange"] == "bybit"
     assert result["last_price"] == "65000"
     assert result["live_verified"] is False
     assert result["category"] == "spot"
+    assert float(result["price_change_pct"]) == -2.0
 
 
 def test_kraken_public_ticker_normalizes_exchange_native_pair():
