@@ -8,9 +8,9 @@ function coinLogo(coin){
  const symbol=logoKey(coin.symbol);
  const label=safe(String(coin.symbol||coin.name||"?").slice(0,3).toUpperCase());
  if(!symbol)return '<span class="coin-logo" aria-label="'+safe(coin.name||"Cryptocurrency")+' logo"><span class="coin-logo-fallback">'+label+'</span></span>';
- const fallback="https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/128/color/"+symbol+".png";
+ const fallback="https://assets.coincap.io/assets/icons/"+symbol+"@2x.png";
  const generic="https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/128/color/generic.png";
- return '<span class="coin-logo" role="img" aria-label="'+safe(coin.name||coin.symbol||"Cryptocurrency")+' logo"><span class="coin-logo-fallback">'+label+'</span><img class="coin-logo-image" src="https://assets.coincap.io/assets/icons/'+symbol+'@2x.png" data-fallback="'+fallback+'" data-generic="'+generic+'" alt="" loading="lazy" decoding="async"></span>';
+ return '<span class="coin-logo" role="img" aria-label="'+safe(coin.name||coin.symbol||"Cryptocurrency")+' logo"><span class="coin-logo-fallback">'+label+'</span><img class="coin-logo-image" src="https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/128/color/'+symbol+'.png" data-fallback="'+fallback+'" data-generic="'+generic+'" alt="" loading="lazy" decoding="async"></span>';
 }
 document.addEventListener("error",event=>{
  const img=event.target;
