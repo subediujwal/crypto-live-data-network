@@ -334,7 +334,7 @@ def test_dashboard_uses_coinbase_event_time_prices_without_background_polling():
     assert 'if(id==="chart"&&!chartLoading)loadChart();' in script
     assert "LIVE-VERIFIED" in script and "STALE" in script and "UNAVAILABLE" in script
     assert "source_timestamp" in script and "received_at" in script and "freshness?.age_ms" in script
-    assert 'const refreshButton=$("refresh");if(refreshButton)' in script
+    assert 'if($("research-refresh"))$("research-refresh").addEventListener("click",()=>loadHourlyResearch(true));' in script
     assert "loadGlobalCoins" in script
 
 
