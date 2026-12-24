@@ -144,6 +144,7 @@ def test_main_request_budget_metrics_endpoint_is_private_and_authenticated(monke
         headers={"Authorization": f"Basic {token}"},
     )
     assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
     body = response.json()
     assert body["scope"] == "all_visitors_on_one_application_process"
     assert "coin-research" in body["groups"]
