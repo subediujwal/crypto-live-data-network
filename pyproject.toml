@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "crypto-live-data-network"
-version = "0.1.0"
+version = "0.2.0"
 description = "Reliable, source-aware cryptocurrency market data and research API"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -18,6 +18,9 @@ dev = [
   "pytest>=8.0,<9.0",
   "httpx>=0.27,<1.0",
 ]
+
+[tool.setuptools.package-data]
+"app.web" = ["*.html", "*.css", "*.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
