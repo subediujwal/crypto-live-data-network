@@ -48,6 +48,8 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - [x] Verify signal eligibility requires 1h/4h/1d completed candles and a fresh event-time trade from the same venue; no mixed-venue directional signal.
 - [x] Verify candle windows exclude still-forming candles and use exchange/server time where available.
 - [x] Bound the conditional signal's server-time plus three-timeframe candle bundle with one aggregate deadline and pass only remaining time to each provider request.
+- [x] Treat Binance HTTP 403/418/429/451 as access/rate restrictions: stop further requests, never use Bybit fallback to bypass them, and return explicit HOLD diagnostics.
+- [x] Add malformed Futures JSON/response-shape tests, Futures HTTP 451 coverage, and shared access-restriction cooldown tests.
 - [ ] Verify HOLD/no-opportunity output for missing candles, stale trade, quote mismatch, insufficient sample, malformed source data and restricted upstream access.
 - [x] Verify confidence/evidence score is not represented as probability or win rate.
 - [ ] Add/retain deterministic unit and API tests for every eligibility and rejection condition.
@@ -182,3 +184,13 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - Partial timeframe results are retained with explicit `deadline_exceeded`/unavailable status. If no timeframe completes, the endpoint returns 503. The fresh latest-trade observation occurs after the candle bundle and is outside this 12-second collection deadline.
 - Exact PR-head CI run `51684280392` passed: 251 backend tests / 1 existing warning, frontend syntax, 22 frontend regressions.
 - Remaining Step 2 gaps: malformed-source and regional HTTP 451/blocked-provider rejection coverage; permitted read-only live endpoint verification.
+
+
+### 2026-12-25 — Restricted-provider handling completed
+
+- PR #81 merged to main as `65b5f401f37795a7fdc92dc5962993c528839b8c`.
+- Binance Spot HTTP 403/418/429/451 now stops further venue requests and suppresses Bybit fallback. The conditional signal returns HOLD with `restricted_provider`, upstream status, retry-after and timeframe error diagnostics. Spot 403/451 use a five-minute default shared cooldown.
+- Futures research stops further section requests after HTTP 403/451 using the shared adapter cooldown. Malformed JSON and invalid response-shape sections remain explicitly unavailable. The Futures route preserves HTTP 451 if raised at route level.
+- Exact PR-head CI run `51685040168` passed: 261 backend tests / 1 existing warning, frontend syntax, 22 frontend regressions.
+- PR #83 adds a focused malformed Spot/mixed-venue HOLD regression. It is still open because GitHub Actions failed before runner allocation (runner_id 0, no steps or logs); it is not counted as verified. Retry after runner availability returns.
+- Remaining Step 2: finish PR #83 verification, add any remaining malformed/restricted tests, and perform permitted read-only live endpoint checks without bypassing regional restrictions.
