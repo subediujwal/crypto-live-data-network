@@ -689,3 +689,13 @@ Important: this review note may predate the current README and implementation. D
 - Commits: `8e47873a046adec5e4702f4a02b391d5907b82f7` (layout), `ab136847336023a0462e2dcdd37bb1b6d200d7f7` (search and labels), `f3d6c3f0708cd07031a39efd3059638473e8ce55` (chart sizing), `76563a7dff3ba5d5a7334b2dce0d0bfb79c68265` (layout regression tests), `6d95e885ffaefd183db500815f81157013022ad3` (initial technical analysis load).
 - Production: not deployed. Production chart visibility/data feed not verified. The user will not see these changes on production until the authorized deployment path runs.
 - Next action: inspect GitHub Actions test and frontend regression results for head `6d95e885ffaefd183db500815f81157013022ad3`; fix any failures, then continue on highest-priority unfinished requirements.
+
+
+#### CLDN-028 verification addendum — CI failure investigation
+- The first GitHub Actions run for the UI change completed with frontend regression tests passing and backend tests at 160 passed / 3 failed.
+- Failures were inspected rather than ignored:
+  1. The shareable coin-page test still asserted the old literal heading “Market candles”; updated it to assert the selected coin title and new top search heading.
+  2. The stablecoin monitor test expected HTTP 429, but the established upstream-error contract intentionally normalizes upstream 429/418 responses to HTTP 503 and preserves the original value in `detail.upstream_status`; updated the test to assert that contract.
+  3. The coin directory validated incompatible `ids` plus `search` only inside the adapter after loading the external CoinGecko catalogue; moved this deterministic validation into the API route before any upstream request, preventing rate limits from masking a client input error.
+- Latest fix commits: `5ff1620359720c893244f5158b2ea97794c36ec8` and `29bfefc3c19d1d267ed1b75def8fb6ff5563db30`.
+- Latest GitHub Actions run for head `29bfefc3c19d1d267ed1b75def8fb6ff5563db30`: queued at last check; final result pending.
