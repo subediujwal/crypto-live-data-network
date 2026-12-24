@@ -880,3 +880,13 @@ Important: this review note may predate the current README and implementation. D
 - This is a pure module only. It is not wired to the public API, frontend, scanner, signal lifecycle, archive or schedule. No API request volume or public attack surface has been added.
 - No production deployment, Render setting, secret, provider, paid resource or trading action was changed.
 - Next: review the final diff, open/merge a focused PR after CI verification, then design API request bounds and access control before integration.
+
+
+## 2026-12-25 — Pure analyst foundation merged and audited
+
+- PR #42, `Build quote-safe analyst report foundation`, was merged to `main` as `3438b0282223c2a5f1571db6b6cabbfe731a11dc`.
+- Final PR head `26ba2e4c3d0b7018970c02c821ecf3df60f015a2` passed GitHub Actions run `51671816234`; the merged-main push run `51671918147` also passed.
+- Final CI evidence: 171 backend tests passed with one existing warning; frontend JavaScript syntax check and frontend market-data regression tests passed.
+- Final contract has 14 focused analyst tests. The pure module is now part of current main but is not wired to a FastAPI route, UI, scanner, signal lifecycle or archive.
+- Diff audit: only `app/analysis/analyst.py`, `tests/test_analyst.py`, roadmap/architecture, research review, project record and handoff changed. No exchange adapter, provider, Render config, secret, workflow schedule or production code path was changed.
+- Next: design access control, upstream request budgets, cache policy and rate limiting before exposing the analyst module through an API. The private/public website decision remains unresolved; do not assume or silently choose either model.

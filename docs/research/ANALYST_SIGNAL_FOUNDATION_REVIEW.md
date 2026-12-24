@@ -107,3 +107,8 @@ A first current-main-compatible implementation now exists in `app/analysis/analy
 - requires positive finite scenario levels and documents completed-4h-close activation.
 
 The branch's GitHub Actions run `51671619703` passed: 170 backend tests, frontend syntax and frontend market-data regressions. API integration, request-cost limits, authentication/rate limiting, scanner, signal lifecycle, archive and UI remain pending.
+
+
+## Final merge verification
+
+The pure contract is merged into current `main` at `3438b0282223c2a5f1571db6b6cabbfe731a11dc`. PR #42 head CI run `51671816234` and post-merge main CI run `51671918147` both succeeded. Final test count: 171 backend tests passed (one existing warning), frontend JavaScript syntax passed, frontend market-data regression tests passed. The pure module remains unconnected to API/UI until access control and request-cost controls are resolved.

@@ -710,3 +710,12 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - The contract prevents USD-vs-USDT and wrong-base comparisons, validates event age through report generation, selects the freshest eligible same-quote trade, withholds spread when event timestamps exceed configured skew, rejects duplicate timeframes, separates candle coverage from recent-trade freshness, treats missing indicators as unknown, and bounds scores.
 - It is deliberately not connected to FastAPI or UI yet. Next task: inspect access-control and rate-limit options compatible with Render Free and the unresolved private/public choice; then integrate a bounded analyst endpoint with explicit freshness fields.
 - Do not port old scanner/signal UI yet. The old signal/archive proposal still needs request-cost, token, durable-storage and workflow review.
+
+
+## 2026-12-25 handoff — analyst contract merged
+
+- Current main now includes pure analyst contract in `app/analysis/analyst.py`; merge commit `3438b0282223c2a5f1571db6b6cabbfe731a11dc`.
+- PR #42 final-head CI run `51671816234` and merged-main push CI run `51671918147` both passed: 171 backend tests, frontend syntax and frontend market-data regressions.
+- The module has 14 focused tests and is deliberately not connected to FastAPI or UI.
+- Next task is an access-control/request-budget foundation audit: review current public Render reachability, expensive endpoints, existing caches/cooldowns, client identity/proxy semantics and free-tier limits. Do not add the analyst API route until the private/public choice and safe request-cost controls are resolved.
+- Existing user decision still needed before release: private owner-only site or public site. Do not change Render IP allowlist or secrets.
