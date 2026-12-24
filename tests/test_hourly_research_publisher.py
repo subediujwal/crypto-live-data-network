@@ -12,10 +12,10 @@ from scripts.publish_hourly_research import (
 def _report(symbol):
     return {
         "report_type": "market_research_summary",
-        "request": {"symbol": symbol, "timeframe": "1h"},
+        "request": {"symbol": symbol, "timeframe": "1h", "exchange": "bybit", "fallback_used": True},
         "technical_analysis": {"latest_close": 100.0, "trend": "bullish", "rsi_14": 55.0},
         "data_quality": {"recent_trade_live_verified": True},
-        "candle_window": {"live_verified": False},
+        "candle_window": {"exchange": "bybit", "live_verified": False},
     }
 
 
@@ -25,7 +25,9 @@ def test_hourly_snapshot_labels_complete_and_preserves_candle_quality():
     assert snapshot["scheduled_interval_hours"] == 1
     assert snapshot["coverage"] == list(SYMBOLS)
     assert snapshot["reports"][0]["candle_window"]["live_verified"] is False
-    assert any("not latest-trade verification" in item for item in snapshot["limitations"])
+    assert snapshot["sources"] == ["bybit"]
+    assert snapshot["fallback_used"] is True
+    assert any("never latest-trade verification" in item for item in snapshot["limitations"])
 
 
 def test_hourly_snapshot_marks_partial_and_unavailable_runs():
