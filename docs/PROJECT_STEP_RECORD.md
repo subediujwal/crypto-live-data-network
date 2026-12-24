@@ -839,3 +839,17 @@ Important: this review note may predate the current README and implementation. D
 - Frontend regression test checks the credit markup and CSS rule. Exact main-head CI passed on `7ef90fc93259f69e1e7b772b437c6fb2db32c5a0`, run 51669581250: backend 157 passed / 1 warning, frontend syntax passed, and all 19 frontend market-data tests passed.
 - A first attempt failed because the new test referenced `styles` rather than the existing `cssForTest` variable; fixed and re-ran. The exact current head is green.
 - Public reachability/licensing remains a separate release gate: Render is still open to all IPs, and personal intent alone does not settle whether public display of CoinPaprika data is licensed. No access control or provider changes made.
+
+
+## 2026-12-25 — Repository baseline and stale-branch audit
+
+- Audited current GitHub `main` at `87e8c35132da475934b3989cccf1c2925c48929e`; exact-head GitHub Actions run `51669694145` completed successfully.
+- Confirmed the GitHub repository is private. Separately inspected Render service `srv-dcme15bl550s738dak50`: Free web service, branch `main`, automatic deployment disabled, IP allowlist `0.0.0.0/0`. The hosted dashboard/API is therefore publicly reachable; repository privacy does not restrict the service.
+- Audited open PRs #2, #3 and #4. They are not safe to merge wholesale:
+  - PR #2 (`fix/missing-market-values-display`) is 322 commits ahead and 148 behind current `main`; its 45-file change set includes major older architecture, not just the title's missing-value fix.
+  - PR #3 (`docs/continuous-ai-engineering-mandate`) is 4 commits ahead and 148 behind; its documentation mandate overlaps the existing `CLAUDE.md` workflow and should be reviewed selectively, not merged as a stale branch.
+  - PR #4 (`feat/primary-analysis-signal-strip`) is stacked on PR #2 and is 394 commits ahead and 148 behind current `main`; its signal UI depends on analyst/scanner/storage modules not present in current `main`.
+- Existing current-main capabilities verified by source inspection: `/asset/{coin_id}` profile route, separate-tab coin profile navigation, CoinLore daily OHLCV candlestick chart, Top 10,000 directory, Top 100 rankings, CoinLore catalogue/search, Binance/Coinbase recent-trade routes, multi-timeframe analysis and read-only Binance Futures research.
+- Found documentation drift: `docs/ROADMAP.md` still described CoinGecko as the Top 10 source and marked existing coin research pages as pending; `docs/ARCHITECTURE.md` described an hourly scheduled workflow although `.github/workflows/hourly-research.yml` is manual `workflow_dispatch` only; `docs/FRONTEND_AND_ANALYSIS.md` did not describe the current coin research profile accurately.
+- No application code, Render configuration, repository visibility, secrets, provider, or production deployment was changed during this audit.
+- Next: align the roadmap/architecture/frontend docs and add the owner's foundation-first engineering requirement to shared project instructions; then re-audit the old signal/scanner proposal as a separate foundation task before porting anything.
