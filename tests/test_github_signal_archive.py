@@ -13,14 +13,15 @@ def _encoded(value):
 
 def test_github_archive_lists_recent_runs_and_flattens_signals(monkeypatch):
     today=datetime.now(timezone.utc).date()
-    path=f"data/signals/{today:%Y/%m/%d}/run.json"
+    path=f"data/signals/{today:%Y/%m/%d}/runs.json"
     run={"run_id":"run-1","signals":[{"signal_id":"signal-1","symbol":"BTCUSDT"}]}
+    day_archive={"date":today.isoformat(),"runs":[run]}
     archive=GitHubSignalArchive("read-only-token","owner/repo","signals/archive")
     def fake_request(url):
         if "/git/trees/" in url:
             return {"tree":[{"path":path},{"path":"data/signals/performance.json"}],"truncated":False}
         if path in url:
-            return _encoded(run)
+            return _encoded(day_archive)
         raise AssertionError(url)
     monkeypatch.setattr(archive,"_json_request",fake_request)
     result=archive.list_runs(days=30,limit=10)
