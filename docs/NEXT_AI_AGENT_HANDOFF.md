@@ -632,3 +632,9 @@ Production: Render service `srv-dcme15bl550s738dak50` is configured on `main` wi
 ### Additional licensing gate — public reachability
 
 Personal research intent is confirmed, but Render's current service is publicly reachable (`0.0.0.0/0`). Do not assume that personal-use intent automatically authorizes showing CoinPaprika data to arbitrary visitors. Current provider terms/licensing pages restrict redistribution and reserve customer-facing redistribution for Enterprise. Before exposing CoinPaprika-powered data publicly, either restrict access to the owner, obtain written provider clarification, or use a source whose licence clearly allows the intended display. Also verify CoinPaprika's prominent “Powered by CoinPaprika” attribution meets its stated size/visibility rules. No access-control change or provider switch has been made.
+
+
+### Attribution styling hardening — 2026-12-25
+
+- CoinPaprika's current API terms specify a prominent, legible “Powered by CoinPaprika” credit no smaller than font size 10 and in a distinct color. The general notice was 10px; a dedicated 13.333px (10pt equivalent), bold, blue provider-attribution class is now used for initial and dynamic source credits.
+- CoinLore fallback credit uses the same visible style. Frontend regression coverage added. Verify exact current main-head CI before release.

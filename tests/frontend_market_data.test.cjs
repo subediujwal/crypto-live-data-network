@@ -299,3 +299,11 @@ test("global asset directory uses keyless CoinLore search and honest search limi
   assert.match(source, /openAssetResearchInNewTab\(row\.dataset\.coinId/);
   assert.ok(cssForTest.includes(".global-coin-row{cursor:pointer}"));
 });
+
+
+test("Top 100 provider credits use the distinct compliant attribution style", () => {
+  assert.match(source, /class="provider-attribution"/);
+  assert.match(source, /Powered by CoinPaprika/);
+  assert.match(source, /Data provided by CoinLore/);
+  assert.match(styles, /\.provider-attribution\{font-size:13\.333px!important/);
+});

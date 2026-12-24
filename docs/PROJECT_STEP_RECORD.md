@@ -823,3 +823,10 @@ Important: this review note may predate the current README and implementation. D
 - Render service configuration currently allows all IPs (`0.0.0.0/0`). CoinPaprika terms license website/app development and require prominent attribution, but restrict further distribution; its current licensing page reserves customer-facing redistribution for Enterprise. The boundary for a personal but publicly accessible research site is not sufficiently clear from the terms reviewed.
 - Recorded the caveat in `docs/research/SOURCE_PROVIDER_AUDIT.md`. Before public production release of CoinPaprika-powered content, either restrict access to the owner, obtain written provider clarification, or choose a provider licence that clearly allows the intended public display. No service access rules or provider configuration were changed.
 - Official references: https://coinpaprika.com/terms-api ; https://coinpaprika.com/api/licensing ; https://coinpaprika.com/api/pricing
+
+
+## 2026-12-25 — Provider attribution display compliance
+
+- Reviewed the current CoinPaprika API terms, which require a prominent, legible “Powered by CoinPaprika” credit no smaller than font size 10, in a distinct color and fully visible. The dashboard's general `.notice` text was 10px, so the credit inherited a smaller style than a conservative 10pt interpretation.
+- Updated the initial Top 100 credit and dynamic CoinPaprika/CoinLore source credits to use a dedicated `.provider-attribution` style at 13.333px (10pt equivalent), bold and distinct blue. This style remains applied after data loads and when CoinLore fallback is active.
+- Added a frontend regression assertion for both source credits and the minimum attribution style. Exact-head CI must pass before considering this last compliance improvement complete.
