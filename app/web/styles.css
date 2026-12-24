@@ -164,3 +164,5 @@ body[data-view="coin-research"] #coin-research{display:block}
 .coin-mcp-news-list a{color:var(--blue);font-weight:700;text-decoration:none}
 .coin-mcp-news-list a:hover{text-decoration:underline;text-underline-offset:3px}
 .coin-mcp-news-list small{display:block;color:var(--muted);font-size:9px;margin-top:2px}
+.coin-mcp-tool-status{display:grid;gap:6px;margin:8px 0;padding-left:18px;color:var(--muted);font-size:10px;line-height:1.5}
+.coin-mcp-tool-status strong{color:var(--text);font-weight:700}
