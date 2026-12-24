@@ -179,6 +179,8 @@ test("Top 10,000 assets link to ranked research profiles with source-aware detai
   assert.match(html, /id="coin-research"/);
   assert.match(html, /id="coin-research-prev"/);
   assert.match(html, /id="coin-research-next"/);
+  assert.match(html, /Browse Top 10,000 Coins/);
+  assert.match(html, /data-open-view="top-1000"/);
   assert.match(html, /View complete provider response/);
   assert.ok(cssForTest.includes('body[data-view="coin-research"] #coin-research'));
 });
