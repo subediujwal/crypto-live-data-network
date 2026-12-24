@@ -165,7 +165,7 @@ def test_expired_cache_restarts_background_refresh(monkeypatch):
     assert adapter.refresh_status()["status"] == "ready"
 
 
-def test_coin_research_returns_nine_sections_and_caches_each_endpoint():
+def test_coin_research_returns_eleven_sections_and_caches_each_endpoint():
     calls = []
     def http_get(url, timeout):
         calls.append(url)
