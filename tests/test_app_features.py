@@ -348,7 +348,7 @@ def test_bybit_and_kraken_ticker_routes_keep_exchange_identity(monkeypatch):
 
 
 
-def test_top_1000_market_cap_route_returns_1000_ranked_assets(monkeypatch):
+def test_top_10000_market_cap_route_returns_10000_ranked_assets(monkeypatch):
     from app import main
     rows = [{
         "id": i, "name": f"Asset {i}", "symbol": f"A{i}",
@@ -357,22 +357,22 @@ def test_top_1000_market_cap_route_returns_1000_ranked_assets(monkeypatch):
         "source_timestamp": "2026-12-24T00:00:00+00:00",
         "received_at": "2026-12-24T00:00:01+00:00",
         "data_status": "aggregated_market_data", "live_verified": False,
-    } for i in range(1, 1001)]
+    } for i in range(1, 10001)]
     monkeypatch.setattr(main.coinlore_adapter, "get_top_market_cap", lambda: {
         "schema_version": "1.0", "source": "CoinLore API",
-        "sort": "market_cap_desc", "limit": 1000,
+        "sort": "market_cap_desc", "limit": 10000,
         "data_status": "aggregated_not_exchange_specific",
         "live_verified": False, "coins": rows,
     })
-    response = client.get("/api/v1/coins/top-market-cap-1000")
+    response = client.get("/api/v1/coins/top-market-cap-10000")
     assert response.status_code == 200
     body = response.json()
-    assert len(body["coins"]) == 1000
-    assert [coin["market_cap_rank"] for coin in body["coins"]] == list(range(1, 1001))
+    assert len(body["coins"]) == 10000
+    assert [coin["market_cap_rank"] for coin in body["coins"]] == list(range(1, 10001))
     assert body["live_verified"] is False
 
 
-def test_top_1000_route_exposes_missing_key_setup(monkeypatch):
+def test_top_10000_route_exposes_provider_unavailable(monkeypatch):
     from app import main
     from app.exchanges.coinlore import CoinLoreDataError
     def unavailable():
