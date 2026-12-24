@@ -855,3 +855,11 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Initial test-only false positive and correction are documented in `docs/PROJECT_STEP_RECORD.md` and `docs/research/REQUEST_BUDGET_METRICS_FORCE_GUARD_AUDIT.md`.
 - Next: inspect exact PR diff, create PR, wait for PR-head CI and merge only if green. After merge, verify main CI and update the roadmap/project record with the merge SHA.
 - No Render changes or production deployment.
+
+
+
+### Final diff-audit refinements — pending exact-head CI
+
+- Corrected the README's stale Top 10,000 status description so it matches the read-only status endpoint.
+- Added `Cache-Control: no-store` to private request-budget metrics and a regression test.
+- Re-run exact-head CI after these refinements before merge.
