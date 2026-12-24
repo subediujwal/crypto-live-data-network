@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.analysis.indicators import analyze_candles
 from app.analysis.analyst import build_analyst_report
+from app.analysis.scanners import SUPPORTED_SCAN_TIMEFRAMES, build_breakout_item, build_volatility_item, rank_volatility_items
 from app.storage.signals import SignalStore
 from app.storage.github_archive import GitHubSignalArchive, SignalArchiveError, SignalArchiveNotConfigured
 from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
@@ -37,6 +38,7 @@ app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
 _ANALYST_CACHE: dict[str, tuple[float, dict]] = {}
 _ANALYST_CACHE_LOCK = threading.Lock()
+_SCANNER_CACHE: dict[str, tuple[float, dict]] = {}
 
 def _cached_analyst_report_is_fresh(report: dict, *, now: datetime | None = None) -> bool:
     """Do not reuse a cached verified trade after its source-event freshness expires."""
@@ -295,6 +297,86 @@ def get_coinbase_candles(
 
 
 
+
+
+def _run_market_scanner(scanner: str, timeframe: str, limit: int) -> dict:
+    if timeframe not in SUPPORTED_SCAN_TIMEFRAMES:
+        raise HTTPException(status_code=422, detail="timeframe must be one of 1h, 4h or 1d")
+    cache_key = f"{scanner}:{timeframe}:{limit}"
+    with _ANALYST_CACHE_LOCK:
+        cached = _SCANNER_CACHE.get(cache_key)
+        if cached and time.monotonic() - cached[0] < 60:
+            return {**cached[1], "cache_status": "cached", "cache_age_seconds": round(time.monotonic() - cached[0], 3)}
+    try:
+        universe = binance_adapter.get_top_usdt_symbols(limit=limit)
+    except (ExchangeDataError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail={"data_status": "universe_unavailable", "error": str(exc)}) from exc
+    results, errors = [], []
+    for symbol in universe["symbols"]:
+        try:
+            market = binance_adapter.get_klines(symbol, timeframe, 250)
+            item = (
+                build_volatility_item(symbol, market, timeframe)
+                if scanner == "volatility"
+                else build_breakout_item(symbol, market, timeframe)
+            )
+            results.append(item)
+        except (ExchangeDataError, ValueError) as exc:
+            errors.append({"symbol": symbol, "data_status": "unavailable", "error": str(exc)})
+    if scanner == "volatility":
+        results = rank_volatility_items(results)
+    else:
+        priority = {
+            "confirmed_bullish_breakout": 0, "confirmed_bearish_breakout": 0,
+            "unconfirmed_bullish_breakout": 1, "unconfirmed_bearish_breakout": 1,
+            "no_breakout": 2,
+        }
+        results.sort(key=lambda item: (
+            priority.get(item["status"], 3),
+            -(item.get("breakout_volume_ratio_20") or 0),
+        ))
+    report = {
+        "schema_version": "1.0",
+        "scanner": scanner,
+        "exchange": "binance",
+        "timeframe": timeframe,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "universe": universe,
+        "symbols_requested": len(universe["symbols"]),
+        "symbols_scanned": len(results),
+        "results": results,
+        "errors": errors,
+        "data_quality": {
+            "status": "complete" if not errors and results else "partial" if results else "unavailable",
+            "successful_symbols": len(results),
+            "failed_symbols": len(errors),
+            "historical_candles_only": True,
+            "incomplete_candles_excluded": True,
+        },
+        "is_trading_signal": False,
+        "execution_enabled": False,
+        "cache_status": "fresh",
+        "cache_age_seconds": 0.0,
+    }
+    with _ANALYST_CACHE_LOCK:
+        _SCANNER_CACHE[cache_key] = (time.monotonic(), report)
+    return report
+
+
+@app.get("/api/v1/scanners/volatility", tags=["market scanners"])
+def get_volatility_scanner(
+    timeframe: str = Query(default="1h"),
+    limit: int = Query(default=10, ge=5, le=20),
+) -> dict:
+    return _run_market_scanner("volatility", timeframe, limit)
+
+
+@app.get("/api/v1/scanners/breakouts", tags=["market scanners"])
+def get_breakout_scanner(
+    timeframe: str = Query(default="4h"),
+    limit: int = Query(default=10, ge=5, le=20),
+) -> dict:
+    return _run_market_scanner("breakouts", timeframe, limit)
 
 @app.get("/api/v1/futures/{symbol}", tags=["futures market data"])
 def get_futures_market_data(symbol: str) -> dict:
