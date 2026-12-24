@@ -10,6 +10,9 @@ def test_dashboard_and_static_assets_are_served():
     assert "Crypto Live Data Network" in page.text
     assert "Search all listed coins" in page.text
     assert 'id="global-coin-rows"' in page.text
+    assert "<th>MARKET CAP</th>" in page.text
+    assert "<th>24H VOLUME</th>" in page.text
+    assert "coin-logo-fallback" in (await client.get("/static/app.js")).text
     css = client.get("/static/styles.css")
     assert css.status_code == 200
     assert ".directory-tools" in css.text
