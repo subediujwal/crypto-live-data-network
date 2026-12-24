@@ -507,6 +507,7 @@ async function loadChart(){
   if(d.timeframe!==expectedTimeframe)throw new Error("The exchange response timeframe did not match the selected timeframe.");
   if(!Array.isArray(d.candles)||d.candles.length<2)throw new Error("The exchange returned fewer than two candles.");
   const candles=d.candles;
+  if(candles.some(c=>typeof c.is_closed!=="boolean"))throw new Error("The exchange response omitted candle finality metadata.");
   const values=candles.map(c=>({o:Number(c.open),h:Number(c.high),l:Number(c.low),c:Number(c.close),v:Number(c.volume),t:Date.parse(c.open_time)}));
   if(values.some(v=>![v.o,v.h,v.l,v.c,v.v,v.t].every(Number.isFinite)||v.v<0||v.h<v.l||v.h<Math.max(v.o,v.c)||v.l>Math.min(v.o,v.c)))throw new Error("The exchange returned invalid candle values or timestamps.");
   if(values.some((v,i)=>i>0&&v.t<=values[i-1].t))throw new Error("The exchange returned duplicate or non-chronological candles.");
