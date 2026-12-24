@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from app.analysis.indicators import analyze_candles
 from app.cache import TTLCache
 from app.security import AccessControlMiddleware
+from app.request_budget import GlobalRequestBudgetMiddleware
 from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
 from app.exchanges.binance_futures_research import BinanceFuturesResearchAdapter, BinanceFuturesResearchError
 from app.exchanges.coinbase import CoinbaseAdapter
@@ -40,6 +41,7 @@ _BINANCE_ANALYSIS_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS
 _MULTI_TIMEFRAME_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=128)
 _RESEARCH_SUMMARY_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=256)
 WEB_DIR = Path(__file__).parent / "web"
+app.add_middleware(GlobalRequestBudgetMiddleware)
 app.add_middleware(AccessControlMiddleware)
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
