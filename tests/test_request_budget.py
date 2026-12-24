@@ -80,9 +80,9 @@ def test_request_budget_metrics_are_private_and_report_process_scope(monkeypatch
     assert client.get("/api/v1/operations/request-budget").status_code == 404
 
     monkeypatch.setenv("APP_ACCESS_MODE", "private")
-    assert client.get("/api/v1/operations/request-budget").status_code == 401
     monkeypatch.setenv("APP_ACCESS_USERNAME", "owner")
     monkeypatch.setenv("APP_ACCESS_PASSWORD", "correct-horse-battery-staple-2026")
+    assert client.get("/api/v1/operations/request-budget").status_code == 401
     token = base64.b64encode(b"owner:correct-horse-battery-staple-2026").decode("ascii")
     response = client.get(
         "/api/v1/operations/request-budget",
@@ -102,3 +102,29 @@ def test_hourly_force_refresh_requires_private_mode(monkeypatch):
     response = client.get("/api/v1/research/hourly/latest?force=true")
     assert response.status_code == 403
     assert called == []
+
+
+
+def test_hourly_latest_budget_applies_only_to_cold_generation(monkeypatch):
+    budget = RequestBudget({"hourly_latest": (1, 60)})
+    monkeypatch.setattr(budget_module, "REQUEST_BUDGET", budget)
+    monkeypatch.setattr(main_module, "REQUEST_BUDGET", budget)
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setattr(main_module, "_hourly_research_cache", {"cached_at": 0.0, "report": None})
+    monkeypatch.setattr(main_module, "_hourly_research_history", [])
+    monkeypatch.setattr(main_module, "_hourly_research_history_entry", lambda _report: {})
+    monkeypatch.setattr(main_module, "_generate_hourly_research_snapshot", lambda: {
+        "generated_at": "2026-12-25T00:00:00+00:00",
+        "status": "completed", "reports": [], "errors": [], "cache_ttl_seconds": 1,
+    })
+
+    first = client.get("/api/v1/research/hourly/latest")
+    cached = client.get("/api/v1/research/hourly/latest")
+    main_module._hourly_research_cache["cached_at"] = main_module.time.monotonic() - 2
+    cold_retry = client.get("/api/v1/research/hourly/latest")
+
+    assert first.status_code == 200
+    assert cached.status_code == 200
+    assert cached.json()["cache_status"] == "cached"
+    assert cold_retry.status_code == 429
+    assert cold_retry.headers["retry-after"] == "60"
