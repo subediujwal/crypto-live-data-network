@@ -264,7 +264,7 @@ def get_binance_futures_research(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except BinanceFuturesResearchError as exc:
-        status = 503 if exc.status_code in (418, 429) else 502
+        status = 451 if exc.status_code == 451 else 403 if exc.status_code == 403 else 503 if exc.status_code in (418, 429) else 502
         headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
         raise HTTPException(status_code=status, detail={
             "source": "binance_futures", "error": str(exc),
@@ -571,6 +571,7 @@ def get_multi_timeframe_analysis(
         )
         server_time_ms = None
         server_time_error = None
+        restricted_error = None
         if require_server_time:
             remaining = deadline - time.monotonic()
             if remaining <= 0:
@@ -588,6 +589,8 @@ def get_multi_timeframe_analysis(
                         "source": "binance", "error": str(exc),
                         "upstream_status": exc.status_code, "retry_after": exc.retry_after,
                     }
+                    if exc.status_code in (403, 418, 429, 451):
+                        restricted_error = exc
 
         def append_deadline_row(interval: str, message: str | None = None):
             results.append({
@@ -604,8 +607,23 @@ def get_multi_timeframe_analysis(
                 },
             })
 
+        def append_restricted_row(interval: str, error: ExchangeDataError):
+            results.append({
+                "timeframe": interval, "exchange": "binance",
+                "data_status": "unavailable", "live_verified": False,
+                "error": str(error), "upstream_status": error.status_code,
+                "retry_after": error.retry_after, "restricted_provider": True,
+                "fallback": {
+                    "used": False, "from": None, "primary_error": str(error),
+                    "primary_upstream_status": error.status_code,
+                },
+            })
+
         for interval in ("1h", "4h", "1d"):
             primary_error = None
+            if restricted_error is not None:
+                append_restricted_row(interval, restricted_error)
+                continue
             if deadline is not None and deadline - time.monotonic() <= 0:
                 append_deadline_row(interval)
                 continue
@@ -628,6 +646,10 @@ def get_multi_timeframe_analysis(
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
             except ExchangeDataError as exc:
                 primary_error = exc
+                if exc.status_code in (403, 418, 429, 451):
+                    restricted_error = exc
+                    append_restricted_row(interval, exc)
+                    continue
                 remaining = deadline - time.monotonic() if deadline is not None else None
                 if deadline is not None and remaining <= 0:
                     append_deadline_row(interval, str(exc))
@@ -688,6 +710,12 @@ def get_multi_timeframe_analysis(
                 },
             })
         successful = [item for item in results if "analysis" in item]
+        if not successful and require_server_time and restricted_error is not None:
+            return {
+                "results": results, "exchanges": [], "fallback_used": False,
+                "server_time_error": server_time_error, "restricted_provider": True,
+                "deadline_exceeded": any(item.get("deadline_exceeded") is True for item in results),
+            }
         if not successful:
             raise HTTPException(status_code=503, detail={
                 "error": "No timeframe data could be retrieved from Binance or Bybit before the bundle deadline.",
@@ -700,6 +728,7 @@ def get_multi_timeframe_analysis(
             "exchanges": exchanges,
             "fallback_used": any(item.get("fallback", {}).get("used") for item in successful),
             "server_time_error": server_time_error,
+            "restricted_provider": restricted_error is not None,
             "deadline_exceeded": any(item.get("deadline_exceeded") is True for item in results),
         }
 
@@ -729,7 +758,7 @@ def get_multi_timeframe_analysis(
     trade_verified = bool(market_observation and market_observation.get("live_verified") is True)
     return {
         "schema_version": "1.0",
-        "exchange": exchanges[0] if len(exchanges) == 1 else "mixed",
+        "exchange": exchanges[0] if len(exchanges) == 1 else "mixed" if exchanges else "unavailable",
         "primary_exchange": "binance", "fallback_exchange": "bybit",
         "fallback_used": fallback_used,
         "symbol": symbol.upper(),
@@ -739,6 +768,7 @@ def get_multi_timeframe_analysis(
         "market_observation": market_observation,
         "market_observation_error": market_observation_error,
         "server_time_error": bundle.get("server_time_error"),
+        "restricted_provider": bundle.get("restricted_provider", False),
         "candle_completion_time_reference": (
             "exchange_server_time" if require_server_time and bundle.get("server_time_error") is None
             else "local_receipt_time" if require_server_time else "not_required"
@@ -753,11 +783,12 @@ def get_multi_timeframe_analysis(
             "Each timeframe is fetched independently and can have a different receipt time.",
             "Candle analysis may be served from a 15-second process-local cache; original source and receipt timestamps are preserved.",
             "The latest-trade observation is fetched on every request and is never cached with historical candles.",
-            "A failed Binance interval may be retried on Bybit Spot; the actual exchange and source are recorded separately for every timeframe.",
+            "Eligible transient Binance interval failures may be retried on Bybit Spot; HTTP 403/418/429/451 access or rate restrictions are never bypassed through fallback.",
             "No candle series is blended across exchanges. Mixed-venue timeframes must not be treated as one synchronized signal.",
             "A directional homepage signal requires a fresh, event-time-verified trade observation from the same exchange as all three candle windows.",
             "The conditional signal route requires Binance server time to verify Spot candle completion; local-clock fallback is not signal-eligible.",
             "Signal candle collection is bounded by one 12-second aggregate deadline; per-provider calls receive only the remaining time.",
+            "Binance HTTP 403/418/429/451 responses stop further venue requests and are not bypassed through Bybit fallback.",
             "Candle data is historical context and is never marked live-verified.",
         ],
     }

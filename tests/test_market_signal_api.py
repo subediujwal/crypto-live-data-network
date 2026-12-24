@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app import main
@@ -175,3 +176,50 @@ def test_signal_candle_bundle_stops_at_aggregate_deadline(monkeypatch):
     assert all(row["deadline_exceeded"] is True for row in rows)
     assert len(calls) == 1
     assert 0 < calls[0][1] <= 0.02
+
+
+def test_signal_route_fails_closed_without_bypassing_binance_http_451(monkeypatch):
+    def restricted_server_time(timeout_seconds=None):
+        raise main.ExchangeDataError("Binance access restricted by HTTP 451", status_code=451)
+
+    def should_not_fetch(*args, **kwargs):
+        raise AssertionError("No candle or alternate-provider request is allowed after HTTP 451.")
+
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", restricted_server_time)
+    monkeypatch.setattr(main.binance_adapter, "get_klines", should_not_fetch)
+    monkeypatch.setattr(main.bybit_adapter, "get_klines", should_not_fetch)
+    monkeypatch.setattr(main.binance_adapter, "get_recent_trade", should_not_fetch)
+
+    report = main.get_public_market_signal("RESTRICT451USDT")
+    assert report["signal"] == "HOLD"
+    assert report["data_quality"]["restricted_provider"] is True
+    assert report["data_quality"]["server_time_error"]["upstream_status"] == 451
+    assert all(row["restricted_provider"] is True for row in report["timeframes"])
+    assert all(row["upstream_status"] == 451 for row in report["timeframes"])
+    assert any("HTTP 451" in reason for reason in report["data_quality"]["reasons"])
+
+
+@pytest.mark.parametrize("status_code", [403, 418, 429, 451])
+def test_signal_route_does_not_fallback_after_binance_access_or_rate_restriction(monkeypatch, status_code):
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda timeout_seconds=None: 1_700_000_000_000)
+    calls = []
+
+    def restricted_klines(symbol, interval, limit, *, server_time_ms=None, timeout_seconds=None):
+        calls.append(interval)
+        raise main.ExchangeDataError(
+            f"Binance upstream restricted with HTTP {status_code}",
+            status_code=status_code,
+        )
+
+    def should_not_fallback(*args, **kwargs):
+        raise AssertionError("Bybit fallback must not be used to bypass a Binance restriction.")
+
+    monkeypatch.setattr(main.binance_adapter, "get_klines", restricted_klines)
+    monkeypatch.setattr(main.bybit_adapter, "get_klines", should_not_fallback)
+    monkeypatch.setattr(main.binance_adapter, "get_recent_trade", should_not_fallback)
+
+    report = main.get_public_market_signal(f"RESTRICTKLINE{status_code}USDT")
+    assert report["signal"] == "HOLD"
+    assert report["data_quality"]["restricted_provider"] is True
+    assert calls == ["1h"]
+    assert all(row["upstream_status"] == status_code for row in report["timeframes"])

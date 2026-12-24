@@ -251,3 +251,22 @@ def test_get_klines_honors_per_call_timeout_override():
     adapter = BinanceSpotAdapter(http_get=http_get, timeout_seconds=5.0)
     adapter.get_klines("BTCUSDT", "1m", 10, timeout_seconds=0.25)
     assert observed == [0.25]
+
+
+def test_http451_access_restriction_pauses_all_binance_endpoints():
+    calls = []
+
+    def restricted(url, timeout):
+        calls.append(url)
+        raise ExchangeDataError("region restricted", status_code=451)
+
+    adapter = BinanceSpotAdapter(http_get=restricted)
+    with pytest.raises(ExchangeDataError) as first:
+        adapter.get_server_time_ms()
+    assert first.value.status_code == 451
+    assert first.value.retry_after == "300"
+
+    with pytest.raises(ExchangeDataError) as second:
+        adapter.get_klines("BTCUSDT", "1h", 100)
+    assert second.value.status_code == 451
+    assert len(calls) == 1

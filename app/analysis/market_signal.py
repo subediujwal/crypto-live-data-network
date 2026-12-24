@@ -122,6 +122,11 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
             reasons.append(f"{interval} requires at least {_REQUIRED_CANDLES} recent completed Binance Spot candles with matching symbol and source timestamps.")
             if isinstance(row, dict) and row.get("completion_time_reference") != "exchange_server_time":
                 reasons.append(f"{interval} candle completion was not verified against Binance server time.")
+            if isinstance(row, dict) and row.get("restricted_provider") is True:
+                reasons.append(
+                    f"{interval} was unavailable after Binance HTTP {row.get('upstream_status')}; "
+                    "alternate-provider fallback was suppressed."
+                )
         normalized_rows.append({
             "timeframe": interval,
             "exchange": row.get("exchange") if isinstance(row, dict) else None,
@@ -132,6 +137,11 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
             "received_at": row.get("received_at") if isinstance(row, dict) else None,
             "completion_time_reference": row.get("completion_time_reference") if isinstance(row, dict) else None,
             "completion_time_timestamp": row.get("completion_time_timestamp") if isinstance(row, dict) else None,
+            "error": row.get("error") if isinstance(row, dict) else None,
+            "upstream_status": row.get("upstream_status") if isinstance(row, dict) else None,
+            "retry_after": row.get("retry_after") if isinstance(row, dict) else None,
+            "restricted_provider": row.get("restricted_provider") is True if isinstance(row, dict) else False,
+            "deadline_exceeded": row.get("deadline_exceeded") is True if isinstance(row, dict) else False,
             "completed_candles_only": row.get("completed_candles_only") is True if isinstance(row, dict) else False,
             "sample_size": int(sample) if sample is not None else 0,
             "analysis": analysis if valid else None,
@@ -228,6 +238,8 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
             "trade_reference": "fresh_verified" if trade_valid else "unavailable_or_stale",
             "reasons": reasons,
             "fallback_used": market_report.get("fallback_used") is True if isinstance(market_report, dict) else False,
+            "restricted_provider": market_report.get("restricted_provider") is True if isinstance(market_report, dict) else False,
+            "server_time_error": market_report.get("server_time_error") if isinstance(market_report, dict) else None,
             "source": "Binance Spot OHLCV plus a separate fresh Binance public trade event.",
         },
         "is_trading_signal": False, "execution_enabled": False,

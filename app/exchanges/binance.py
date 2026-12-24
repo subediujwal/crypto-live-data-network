@@ -66,7 +66,7 @@ class BinanceSpotAdapter:
                 except (TypeError, ValueError, OverflowError):
                     pass
         # Do not hammer an IP restriction when Binance omits Retry-After.
-        return 120.0 if status_code == 418 else 60.0
+        return 300.0 if status_code in (403, 451) else 120.0 if status_code == 418 else 60.0
 
     @staticmethod
     def _default_http_get(url: str, timeout: float) -> bytes:
@@ -106,7 +106,7 @@ class BinanceSpotAdapter:
             try:
                 raw = self._http_get(url, self.timeout_seconds if timeout_seconds is None else timeout_seconds)
             except ExchangeDataError as exc:
-                if exc.status_code in (418, 429):
+                if exc.status_code in (403, 418, 429, 451):
                     delay = self._retry_delay(exc.retry_after, exc.status_code)
                     self._cooldown_until = time.monotonic() + delay
                     self._cooldown_status = exc.status_code
