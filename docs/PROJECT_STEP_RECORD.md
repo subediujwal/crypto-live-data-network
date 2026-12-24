@@ -428,3 +428,10 @@ Important: this review note may predate the current README and implementation. D
 - Added a dashboard section immediately after the hero with last report date/time, estimated next run, five market cards, source/freshness labels, partial failure status and recent run history. The browser refreshes the published static report every five minutes; it does not create new market-data requests.
 - No Render database, paid worker, subscription, API key, exchange credential, or trading/order functionality added. GitHub Actions scheduled runs are best-effort; Render Free may sleep. Exact hourly completion is not guaranteed and the UI communicates overdue/stale reports.
 - Automated tests and exact-head CI still pending. No PR merged and no production deployment performed. Render auto-deploy remains disabled; obtain explicit deployment approval after review and CI.
+
+### Publication architecture blocker discovered — 2026-12-24
+
+- Repository metadata confirms `subediujwal/crypto-live-data-network` is PRIVATE. The proposed frontend fetches `docs/research/latest.json` and `history.json` from raw.githubusercontent.com, which anonymous public website visitors cannot read from a private repository.
+- Therefore PR #14 is draft-only and must NOT be merged or deployed as currently implemented. The hourly collector/publisher code can generate reports, but its private-repository output is not a usable public website data source.
+- Safe paths to evaluate with the owner: (1) separate public data-only report repository plus a narrowly scoped GitHub Actions write credential supplied/configured by the owner; or (2) browser-side hourly refresh while the dashboard is open, which is not server-side background scheduling and has no shared durable history.
+- Do not change repository visibility, create credentials, expose a token in frontend code, add unauthenticated public write endpoints, or change Render deployment settings without explicit owner decision. No secret or visibility setting has been changed.
