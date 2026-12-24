@@ -27,23 +27,25 @@ These are repository capabilities, not proof that all are present in the current
 
 ## Findings requiring action
 
-### F-01 — Render API is behind GitHub main
+### F-01 — Separate Crypto Live Data API service is behind its source branch; integration role unconfirmed
 
-The Render API service `crypto-live-data-network-api` is configured for `main`, with automatic deploy disabled. Its latest live deploy is commit `b59541ace443f72e92504773c18f96427c7bc421` (research-first dashboard release), while GitHub main has advanced substantially. The service is configured on the free plan. Current production code therefore does not include the latest merged work. No deployment was triggered.
+The Render API service `crypto-live-data-network-api` is configured for `subediujwal/crypto-live-data-network` branch `main`, with automatic deploy disabled. Its latest live deploy is commit `b59541ace443f72e92504773c18f96427c7bc421`; GitHub main has advanced substantially. The service is on the free plan. This establishes that the API service is behind its own repository, but does **not** establish that the currently deployed static dashboard depends on this API. The static dashboard's source and data flow are separately described in F-02. Treat this as an unverified/possibly legacy integration until an explicit frontend-to-API dependency is established. Do not deploy it merely to synchronize commits.
 
-Render logs contain repeated successful `GET /api/v1/health` responses (HTTP 200) at 2026-12-24 22:08 UTC. This proves only that the process health route responded at that time, not that market-data providers, all API routes, or frontend workflows were healthy.
+Render logs contain repeated successful `GET /api/v1/health` responses (HTTP 200) at 2026-12-24 22:08 UTC. This proves only that the API process health route responded at that time, not that its market-data providers or all routes were healthy.
 
-### F-02 — Render static-site source mismatch
+### F-02 — Separate website repository and Render static site are intentional
 
-The Render static site `new-research-market-dashboard` is connected to `https://github.com/subediujwal/New-research`, branch `website`, while the API service is connected to `subediujwal/crypto-live-data-network`, branch `main`. The project repository itself packages its frontend in `app/web` and serves it from the FastAPI service. The separate static-site connection may be intentional, but it is not currently a verified deployment of this repository's frontend. Investigate before changing service configuration.
+The Render static site `new-research-market-dashboard` is connected to `https://github.com/subediujwal/New-research`, branch `website`. Inspection of that repository's README, `src/App.tsx`, `render.yaml`, and Render deploy history confirms this is a separate React + TypeScript Binance USDⓈ-M Futures market-intelligence dashboard, not an accidental source mismatch. Its frontend calls Binance's public Futures REST API directly at `https://fapi.binance.com/fapi/v1` for exchange metadata, 24-hour tickers, premium index/funding context, and 1h/4h candles; it does not currently call the Crypto Live Data API service. Render's latest static deploy is live at commit `6c5b9a6ea078222364de2eab1d83816f6f79ce21`.
 
-### F-03 — Forced hourly research regeneration is not protected in public mode
+**Correction:** The earlier wording that treated this separate static-site repository as a likely mismatch is withdrawn. Do not repoint or merge the two repositories without a concrete integration requirement and explicit review. Next verification should focus on the deployed dashboard's real Binance responses, source freshness, rate-limit/error states, and signal methodology.
 
-The current `GET /api/v1/research/hourly/{report_name}?force=true` route in `app/main.py` performs a forced provider refresh subject to a five-minute process-local cooldown. `APP_ACCESS_MODE` defaults to `public`, and the route itself does not require private-mode access. The global request-budget middleware does not include this force operation. This leaves an expensive refresh trigger available to unauthenticated public visitors. Protect the force operation behind the existing private-mode authentication gate (or an explicitly designed secure admin mechanism), while preserving ordinary cached reads and documented public-mode behaviour. Add regression tests before merging.
+### F-03 — Forced hourly research regeneration lacked a public-mode guard at audit time
 
-### F-04 — Operational metrics remain incomplete
+At the inspected main commit, `GET /api/v1/research/hourly/{report_name}?force=true` could trigger a provider refresh in public mode, with only a five-minute process-local cooldown. The follow-up branch `feat/request-budget-metrics-force-guard` now contains a private-mode-only guard and regression tests for public denial, authenticated private access, and cooldown behaviour. This fix remains pending exact-head CI and merge; do not mark it complete until verified on the final branch head and merged to main.
 
-The roadmap still lists request-level metrics and structured operational logs as unfinished. The current `app/request_budget.py` implements shared process-local sliding-window budgets and 429 headers, but the inspected `app/main.py` does not expose the private-only `/api/v1/operations/request-budget` metrics route described in an unmerged proposal. Do not mark metrics complete until implemented, access-controlled, tested and documented.
+### F-04 — Operational metrics implementation is in progress
+
+At the inspected main commit, the request-budget middleware had no aggregate counters or metrics route. The follow-up branch `feat/request-budget-metrics-force-guard` adds shared aggregate counters, a private-only `GET /api/v1/operations/request-budget` endpoint, process-local reset semantics and tests. This is pending exact-head CI and merge. General structured request logs and durable/distributed metrics remain outstanding.
 
 ### F-05 — Deployment access and provider licensing are release gates
 
@@ -83,3 +85,11 @@ Render currently has a public IP allowlist (`0.0.0.0/0`) and no verified private
 ## Safety and cost
 
 No money was spent. No paid resource, database, subscription, API credential, exchange secret, automated trading/order capability, Render environment variable, service configuration, schedule, or production deployment was created or changed.
+
+
+## 2026-12-25 — Render website architecture correction
+
+- Corrected F-01/F-02 after inspecting `subediujwal/New-research` branch `website`, its README, `src/App.tsx`, `render.yaml`, and Render static deploy history.
+- The `new-research-market-dashboard` static site is an intentional, separate React + TypeScript Binance USDⓈ-M Futures dashboard. It calls Binance public Futures REST endpoints directly; it does not currently call `crypto-live-data-network-api`.
+- Latest static site deploy is live at `6c5b9a6ea078222364de2eab1d83816f6f79ce21`. The previous suggestion that the separate repository was a source mismatch is withdrawn.
+- The `crypto-live-data-network-api` service is behind its own GitHub `main` branch, but its integration role with the static dashboard is unconfirmed. Do not repoint services or deploy until the intended integration is established.
