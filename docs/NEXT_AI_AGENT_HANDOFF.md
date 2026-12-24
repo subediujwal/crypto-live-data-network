@@ -491,3 +491,27 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 - Bybit V5 candles are timestamped using Bybit response server time; missing server time is rejected. Incomplete candles are excluded. MACD(12,26,9) requires 34 completed observations.
 - The hourly GitHub Actions workflow is manual-only; the hourly cron schedule is disabled to avoid redundant background requests. Manual archival remains optional.
 - PR #34 Futures workspace, PR #35 timeout hardening and PR #36 hourly/Bybit fallback are all merged to `main`. Production is still on `b59541ace443f72e92504773c18f96427c7bc421`; none of these later features is deployed. Render auto-deploy remains disabled. Do not deploy without explicit authorization.
+
+
+## 2026-12-25 handoff — blank coin directory
+
+Current task branch: `fix/restore-blank-coin-directories`.
+
+Changes made:
+- `app/exchanges/coinlore.py`: Top 10,000 no longer rejects a valid named asset solely because one or more market quote fields are missing. Missing values remain null; row-level `data_status` and `missing_fields` identify partial data. Market-cap monotonicity is checked across available observations only.
+- `app/exchanges/coinpaprika.py`: Top 100 retains valid named assets with missing price or market cap; known market caps sort first, provider rank is a fallback for rows whose market cap is absent. Missing values remain null.
+- Added regression tests in `tests/test_coinlore_adapter.py` and `tests/test_coinpaprika.py`.
+- README and project step record updated.
+
+Evidence and limits:
+- The failure mode was verified by source inspection, not by a captured live API response: both adapters previously dropped/rejected rows with missing quote fields and then required exactly 100 or 10,000 rows.
+- Render service `srv-dcme15bl550s738dak50` is free tier, branch `main`, auto-deploy off. Last observed production commit: `b59541ace443f72e92504773c18f96427c7bc421`. The isolated branch is based on the newer repository `main`; it is not deployed.
+- Render logs showed status endpoint requests returning HTTP 200 but did not include the response body or confirm the background 100-page refresh completed.
+- Tests have not yet been executed. A workflow-run lookup for the latest branch commit returned no runs.
+
+Next agent:
+1. Open/review the draft PR and check CI. Run `pytest -q tests/test_coinpaprika.py tests/test_coinlore_adapter.py tests/test_api_contract.py` and the full suite if practical.
+2. Add/adjust API/frontend tests to confirm names render with null prices and null market caps.
+3. Use a permitted HTTP diagnostic path to inspect live responses for `/api/v1/coins/top-market-cap`, `/api/v1/coins/top-market-cap-10000/status`, and `/api/v1/coins?page=1&limit=10`.
+4. If the directory remains blank, investigate the provider request, background refresh state, and frontend navigation/render path separately. Do not assume this adapter fix is the only cause.
+5. Do not merge to `main` or trigger a Render deployment without explicit user approval. Do not enable auto-deploy or incur any cost.
