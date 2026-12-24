@@ -181,7 +181,7 @@ test("Top 10,000 directory displays validated partial pages while remaining page
   assert.match(source, /partial_snapshot/);
   assert.match(source, /partial_count/);
   assert.match(source, /Partial ranked directory/);
-  assert.match(source, /data\.coins\.length<1\|\|data\.coins\.length>10000/);
+  assert.match(source, /data\.coins\.length!==10000/);
   assert.match(source, /Preparing the Top 10,000 snapshot/);
   assert.match(source, /setTimeout\(\(\)=>\{if\(!document\.hidden&&\["top-1000","top-gainers","top-losers"\]\.includes\(document\.body\.dataset\.view\)\)loadTop1000\(\);\},5000\)/);
   assert.match(source, /loadTop1000\(\)/);
