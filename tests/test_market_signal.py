@@ -110,7 +110,10 @@ def test_invalid_quote_pair_is_rejected():
 def test_incomplete_momentum_or_structure_returns_hold():
     source = _report("bullish")
     source["timeframes"][0]["analysis"]["macd_histogram"] = -1
+    source["timeframes"][1]["analysis"]["macd_histogram"] = -1
     source["timeframes"][1]["analysis"]["market_structure"] = "mixed"
     source["timeframes"][1]["analysis"]["breakout"] = "none"
+    source["timeframes"][2]["analysis"]["market_structure"] = "mixed"
+    source["timeframes"][2]["analysis"]["breakout"] = "none"
     report = build_market_signal_report("BTCUSDT", source)
     assert report["signal"] == "HOLD"
