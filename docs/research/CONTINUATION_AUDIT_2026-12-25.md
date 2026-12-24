@@ -203,3 +203,17 @@ No money was spent. No paid resource, database, subscription, API credential, ex
 
 - Add explicit malformed upstream payload and HTTP 451/restricted-provider regression cases for signal/Futures routes.
 - Perform permitted read-only live endpoint checks and record HTTP status, source/receipt times and regional/provider limitations. Do not bypass regional restrictions; do not deploy without explicit authorization.
+
+
+## 2026-12-25 follow-up — restricted-provider no-bypass policy
+
+- PR #81 merged as `65b5f401f37795a7fdc92dc5962993c528839b8c`.
+- Binance Spot HTTP 403/418/429/451 responses stop further Binance requests and never trigger Bybit fallback. For the conditional signal route, these conditions produce HOLD/no opportunity with `restricted_provider`, upstream status, retry-after and timeframe-level error details. A five-minute default shared cooldown is applied for Spot 403/451.
+- Binance Futures adapter applies a shared cooldown for 403/451 and prevents the remaining research sections from issuing more requests after the first restriction. Malformed JSON and invalid response shapes are represented as unavailable sections. The Futures route preserves HTTP 451 when surfaced as an adapter exception.
+- Tests cover signal server-time and kline restrictions, no fallback on 403/418/429/451, Futures route 451, malformed Futures JSON/shape, and shared Spot/Futures cooldown behavior. Exact-head CI run `51685040168`: 261 backend tests / 1 existing warning, frontend syntax, 22 frontend regressions.
+- PR #83 adds an end-to-end malformed Spot/mixed-venue HOLD regression. Actions attempts `51685195539` and `51685386492` both failed before runner allocation (`runner_id=0`, no steps/logs); this is an infrastructure failure, not a test result. PR #83 remains open and unmerged until exact-head CI can execute successfully.
+
+### Remaining Step 2 items
+
+- Complete PR #83 exact-head CI and merge only after it executes successfully.
+- Perform permitted read-only live endpoint checks and record HTTP status, source/receipt times and regional/provider limitations. Never bypass a 403/451 or other regional restriction.
