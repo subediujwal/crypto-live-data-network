@@ -31,6 +31,7 @@ Tests: `pytest -q`
 - `GET /api/v1/health` — process health, separate from feed verification.
 - `GET /api/v1/coins?search=btc&page=1&limit=50` — searchable and paginated global asset catalogue with aggregated price, 24h change, market cap, volume and logo metadata.
 - `GET /api/v1/market/global` — cached CoinGecko global market capitalization, 24h volume, BTC/ETH dominance and sentiment snapshot.
+- `GET /api/v1/market/rankings` — top-100-by-market-cap volume leaders and 24h gainers/losers derived from CoinGecko market rows.
 - `GET /api/v1/data-quality` — configured venues and limitations.
 - `GET /api/v1/prices/BTCUSDT` — Binance price ticker (unverified; source event timestamp absent).
 - `GET /api/v1/stats/24h/binance/BTCUSDT` — rolling 24-hour price movement, base/quote volume and trade count (not event-time verified).
