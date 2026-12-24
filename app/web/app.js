@@ -133,7 +133,7 @@ function renderTopCoins(){
  const start=(topCoinsPage-1)*topCoinsPageSize;
  const visible=topCoinsData.slice(start,start+topCoinsPageSize);
  body.innerHTML=visible.map(coin=>{
-  const change=Number(coin.change_24h_pct);
+  const change=coin.change_24h_pct===null||coin.change_24h_pct===undefined||coin.change_24h_pct===""?NaN:Number(coin.change_24h_pct);
   const changeText=Number.isFinite(change)?(change>0?"+":"")+change.toFixed(2)+"%":"—";
   const updated=coin.source_timestamp?new Date(coin.source_timestamp).toLocaleString():"provider timestamp unavailable";
   const received=coin.received_at?new Date(coin.received_at).toLocaleString():"receipt time unavailable";
@@ -189,7 +189,7 @@ function renderTop1000(){
  const visible=top1000Filtered.slice(start,start+top1000PageSize);
  if(!visible.length){body.innerHTML='<tr><td colspan="6" class="empty">No assets match this search.</td></tr>';}
  else body.innerHTML=visible.map(coin=>{
-  const change=Number(coin.change_24h_pct);
+  const change=coin.change_24h_pct===null||coin.change_24h_pct===undefined||coin.change_24h_pct===""?NaN:Number(coin.change_24h_pct);
   const changeText=Number.isFinite(change)?(change>0?"+":"")+change.toFixed(2)+"%":"—";
   const updated=coin.source_timestamp?new Date(coin.source_timestamp).toLocaleString():"provider timestamp unavailable";
   const received=coin.received_at?new Date(coin.received_at).toLocaleString():"receipt time unavailable";
@@ -295,7 +295,7 @@ function renderTopMovers(){
  ];
  specs.forEach(spec=>{
   const rows=$(spec.id+"-rows");
-  const movers=top1000Data.map(coin=>({...coin,change_24h_pct:Number(coin.change_24h_pct)})).filter(coin=>Number.isFinite(coin.change_24h_pct)&&spec.filter(coin)).sort(spec.sort).slice(0,20);
+  const movers=top1000Data.map(coin=>({...coin,change_24h_pct:coin.change_24h_pct===null||coin.change_24h_pct===undefined||coin.change_24h_pct===""?NaN:Number(coin.change_24h_pct)})).filter(coin=>Number.isFinite(coin.change_24h_pct)&&spec.filter(coin)).sort(spec.sort).slice(0,20);
   rows.innerHTML=movers.length?movers.map((coin,index)=>{
    const change=(coin.change_24h_pct>0?"+":"")+coin.change_24h_pct.toFixed(2)+"%";
    const updated=coin.source_timestamp?new Date(coin.source_timestamp).toLocaleString():"provider timestamp unavailable";
@@ -340,7 +340,7 @@ async function loadGlobalCoins(){
   $("coin-source-status").textContent=data.source+" · "+data.price_data_status+" · "+(data.catalogue_cache_status||data.cache_status||"provider response")+(data.price_error?" · prices unavailable: "+data.price_error.error:"");
   if(!data.coins.length){body.innerHTML='<tr><td colspan="6" class="empty">No assets match this search.</td></tr>';return;}
   body.innerHTML=data.coins.map(coin=>{
-   const change=Number(coin.change_24h_pct);
+   const change=coin.change_24h_pct===null||coin.change_24h_pct===undefined||coin.change_24h_pct===""?NaN:Number(coin.change_24h_pct);
    const changeText=Number.isFinite(change)?(change>0?"+":"")+change.toFixed(2)+"%":"—";
    const status=coin.price_usd!==null&&coin.price_usd!==undefined?"AGGREGATED · NOT LIVE-VERIFIED":"PRICE UNAVAILABLE";
    const timestamp=(coin.source_timestamp?"Provider: "+new Date(coin.source_timestamp).toLocaleString():"Provider timestamp unavailable")+(coin.received_at?" · Received: "+new Date(coin.received_at).toLocaleString():"");
