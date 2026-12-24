@@ -186,6 +186,24 @@ def get_top_10000_market_cap_coins() -> dict:
         }) from exc
 
 
+@app.get("/api/v1/coins/top-market-cap-10000/status", tags=["global asset directory"])
+def get_top_10000_market_cap_refresh_status() -> dict:
+    """Start or inspect the Top 10,000 refresh without holding the request open."""
+    status = coinlore_adapter.start_background_refresh()
+    if status.get("status") == "ready":
+        return {
+            **status,
+            "snapshot": coinlore_adapter.get_top_market_cap(),
+        }
+    return status
+
+
+@app.post("/api/v1/coins/top-market-cap-10000/refresh", tags=["global asset directory"])
+def restart_top_10000_market_cap_refresh() -> dict:
+    """Retry a failed Top 10,000 refresh on explicit request."""
+    return coinlore_adapter.start_background_refresh(force=True)
+
+
 @app.get("/api/v1/coins", tags=["global asset directory"])
 def get_global_coin_directory(
     search: str = Query(default="", max_length=100),
