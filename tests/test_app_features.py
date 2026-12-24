@@ -261,7 +261,7 @@ def test_data_quality_does_not_claim_exchange_connectivity_without_probes():
 def _scanner_candles(direction="bullish"):
     candles=[]
     for index in range(60):
-        close=100+index*0.1 if direction=="bullish" else 110-index*0.1
+        close=100+index*0.05+index*index*0.002 if direction=="bullish" else 110-index*0.05-index*index*0.002
         candles.append({"open":str(close-0.02),"high":str(close+0.05),"low":str(close-0.05),
                         "close":str(close),"volume":"100","is_closed":True})
     candles[-1]["volume"]="300"
