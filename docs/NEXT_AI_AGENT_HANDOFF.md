@@ -474,16 +474,12 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 - README, data contract, styles, adapter and frontend/backend tests are updated. Exact-head CI and PR creation remain pending. No production deployment; no secret or paid resource involved.
 
 
-## Binance USD-M Futures research adapter — 2026-12-24
-- Feature branch: `feat/binance-futures-readonly-research-rebased` (not merged or deployed).
-- Added `app/exchanges/binance_futures_research.py` and `GET /api/v1/research/binance-futures/{symbol}?interval=1h&limit=100`.
-- Public endpoints only: server time, premium index, funding history, current/historical open interest, taker buy/sell ratio, global long/short account ratio, order-book depth and klines. No API key, account endpoints or order functions.
-- Snapshot requests are sequential and cached 60 seconds per symbol/interval/limit. Sections carry source URL, timestamps, freshness, availability and error state. Klines are filtered against Binance server time so only completed candles are used. Combined result is never marked live-verified.
-- Derived features are descriptive only: mark/index basis, funding z-score, OI value change, taker imbalance, global long/short ratio, spread/depth imbalance and realized volatility from closed candles.
-- Top-trader ratio endpoints are omitted because current Binance docs require an API key. Liquidation event streams are not implemented. No liquidation score, alpha, Kelly sizing, CVaR engine, execution optimizer, QUBO/QAOA or trade function is claimed implemented.
-- Deterministic adapter, route/source-inventory and frontend tests pass on exact head `954a1b04f787363b84e3919fc43752bf37c3eef` before rebasing; the rebased branch is rerunning CI after porting changes onto current main.
-- Do not deploy this adapter until exact-head CI passes and the change is reviewed/merged. Render auto-deploy is disabled; no paid resource, subscription or secret is allowed.
-
-- The Futures workspace is user-triggered: no data request occurs on opening the view; the Load button calls the API. Browser polling is not added.
-
-- The Futures workspace is user-triggered: no data request occurs on opening the view; the Load button calls the API. Browser polling is not added.
+## Binance USD-M Futures research adapter — merged 2026-12-24
+- PR #34, `Add read-only Binance USD-M Futures research workspace`, merged to `main` at `4e7c9cb5dd4631429df5b60c22bb3a4261becd74`.
+- Exact-head GitHub Actions run `51638946589` passed for commit `3003c08be17f1436385bff4a66dae7175ef42f0f`, including backend tests, frontend regressions and JavaScript syntax checks. Post-merge main CI run `51639077049` also passed.
+- API: `GET /api/v1/research/binance-futures/{symbol}?interval=1h&limit=100`. It fetches public server time, mark/index and funding, funding history, current/historical OI, taker flow, global long/short account ratio, order-book depth and OHLCV.
+- Each section preserves source URL, source timestamp where available, receipt time, freshness, availability and error state. Completed candles are filtered using Binance server time. Descriptive features only; no alpha or trade signal.
+- Browser workspace requires an explicit Load button; opening it performs no fetch and no polling timer is added. Per-symbol/interval/limit cache is 60 seconds; concurrent same-key refreshes are deduplicated; 418/429 and 5xx cooldowns prevent request bursts.
+- No API key, account endpoint, order endpoint, trading permission, paid service or quantum hardware is used. Top-trader API-key endpoints and liquidation streams are omitted.
+- Risk sizing, Kelly/CVaR, execution-cost optimizer, alpha signals, QUBO/QAOA, QMC and quantum-walk logic remain research plans, not implemented trading logic.
+- Production remains on deploy `dep-dcmlj7flot8c73a79us0`, commit `b59541ace443f72e92504773c18f96427c7bc421`. Render auto-deploy is disabled. PR #34 is merged but this Futures feature has not been deployed; do not deploy without separate authorization.
