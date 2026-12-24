@@ -221,13 +221,14 @@ def get_multi_timeframe_analysis(
 ) -> dict:
     """Compare independently calculated Binance analysis across 1h, 4h and 1d candles."""
     results = []
-    for interval in ("1h", "4h", "1d"):
+    for interval in ("15m", "1h", "4h", "6h", "1d"):
         try:
             market = binance_adapter.get_klines(symbol, interval, limit)
             results.append({
                 "timeframe": interval, "exchange": market["exchange"],
                 "source": market["source"], "source_url": market["source_url"],
                 "received_at": market["received_at"], "candle_count": len(market["candles"]),
+                "analysis_candle_count": analyze_candles(market["candles"])["sample_size"],
                 "data_status": market["data_status"], "live_verified": False,
                 "analysis": analyze_candles(market["candles"]),
             })
@@ -280,6 +281,7 @@ def get_research_summary(
                 "timeframe": market["timeframe"], "source": market["source"],
                 "source_url": market["source_url"], "received_at": market["received_at"],
                 "candle_count": len(market["candles"]),
+                "analysis_candle_count": analysis["sample_size"],
                 "first_candle_open": market["candles"][0]["open_time"],
                 "last_candle_open": market["candles"][-1]["open_time"],
                 "timestamp_semantics": market["timestamp_semantics"],
@@ -319,7 +321,7 @@ def get_binance_analysis(
             "timeframe": market["timeframe"], "source": market["source"],
             "source_url": market["source_url"], "received_at": market["received_at"],
             "data_status": market["data_status"], "live_verified": False,
-            "input_candles": len(market["candles"]), "analysis": analysis,
+            "input_candles": len(market["candles"]), "analysis_candles": analysis["sample_size"], "analysis": analysis,
             "limitations": ["Indicators describe the returned historical candle window.", "No trading recommendation or price prediction is produced."],
         }
     except ValueError as exc:
