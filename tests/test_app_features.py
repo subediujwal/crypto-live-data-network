@@ -810,3 +810,19 @@ def test_top_10000_direct_get_returns_retry_after_while_background_refresh_runs(
     assert response.status_code == 503
     assert response.headers["retry-after"] == "5"
     assert response.json()["detail"]["refresh_status"]["pages_completed"] == 4
+
+
+def test_top_10000_ready_status_includes_cached_snapshot(monkeypatch):
+    from app import main
+
+    snapshot = {"schema_version": "1.0", "coins": [{"id": 1}]}
+    monkeypatch.setattr(main.coinlore_adapter, "refresh_status", lambda: {"status": "ready"})
+    monkeypatch.setattr(
+        main.coinlore_adapter, "get_top_market_cap",
+        lambda **kwargs: {**snapshot, "cache_status": "cached"},
+    )
+    response = client.get("/api/v1/coins/top-market-cap-10000/status")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "ready"
+    assert response.json()["snapshot"]["coins"] == [{"id": 1}]
