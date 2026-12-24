@@ -14,7 +14,7 @@ Example:
 curl https://crypto-live-data-network-api.onrender.com/api/v1/analyst/BTCUSDT
 ```
 
-The endpoint is cached in process memory for 30 seconds. It independently requests Binance Spot candles for 15m, 1h, 4h, 6h and 1d, then collects available recent-trade observations from Binance and Coinbase plus ticker snapshots from Bybit and Kraken. Provider failures are retained as per-timeframe or per-exchange unavailable states rather than silently replaced with data from another venue.
+The endpoint is cached in process memory for up to 30 seconds. A cached report with a verified current-market reference is reused only while its source event timestamp remains within the 30-second freshness window and no more than five seconds in the future. Stale, missing, invalid or timezone-naive verified timestamps force a fresh provider fetch. Reports already marked unverified may be briefly cached because they do not claim event-time verification. It independently requests Binance Spot candles for 15m, 1h, 4h, 6h and 1d, then collects available recent-trade observations from Binance and Coinbase plus ticker snapshots from Bybit and Kraken. Provider failures are retained as per-timeframe or per-exchange unavailable states rather than silently replaced with data from another venue.
 
 ## Response contract
 
