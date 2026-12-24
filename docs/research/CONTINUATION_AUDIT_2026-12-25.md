@@ -172,3 +172,19 @@ No money was spent. No paid resource, database, subscription, API credential, ex
 - Explicit malformed-source and regional HTTP 451/blocked-provider regression coverage and permitted live endpoint verification remain open.
 - The deployed API and browser have not been redeployed or verified end-to-end. Production deployment is not authorized; Render auto-deploy remains disabled.
 - No money, paid service, secret, exchange credential, account endpoint, order capability, Render configuration or production deployment was changed.
+
+
+## 2026-12-25 follow-up — Spot candle completion now server-time verified
+
+- PR #78 merged to main as `114cd6e41735571da47e3386f5bf551af798af03`.
+- Added `BinanceSpotAdapter.get_server_time_ms()`, which calls `/api/v3/time` and caches the server timestamp for five seconds per process. `get_klines` can classify candle completion against that server-time reference and returns `completion_time_reference` plus `completion_time_timestamp`.
+- The conditional signal route obtains one server-time reference for all three Spot timeframes. The report builder requires `exchange_server_time` on every timeframe; if the time endpoint fails, the local-clock reference is preserved for diagnostics but the signal remains HOLD/no opportunity.
+- Ordinary chart and multi-timeframe research behavior remains backward-compatible with local receipt-time classification unless the server-time option is requested.
+- PR #78 exact-head CI run `51683629862` passed: 249 backend tests / 1 existing warning, frontend JavaScript syntax, 22 frontend regressions. Tests cover server-time caching, malformed server-time response, candle classification, one-reference reuse across timeframes, fail-closed server-time errors and HOLD when a local-clock reference is supplied.
+- No production deployment, Render setting, provider access bypass, paid resource, secret, exchange credential or trading capability was changed.
+
+### Remaining Step 2 work
+
+- Add an aggregate deadline for the three timeframe fetches; current Binance and Bybit adapters bound each individual HTTP request, but there is no total request deadline.
+- Add explicit malformed upstream payload and HTTP 451/restricted-provider regression cases for the signal/Futures routes.
+- Perform permitted read-only live endpoint checks and record source/receipt times and regional/provider limitations. Do not bypass regional restrictions; do not deploy without explicit authorization.
