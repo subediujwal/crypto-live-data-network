@@ -33,7 +33,9 @@ def test_signal_cycle_writes_daily_archive_and_performance_summary(tmp_path, mon
     assert result["run"]["summary"]["bullish"] == 2
     assert result["performance"]["total_records"] == 2
     assert result["performance"]["durable"] is True
-    assert result["archive_file"].endswith(".json")
+    assert result["archive_file"].endswith("runs.json")
+    day=json.loads((tmp_path/"2026"/"12"/"24"/"runs.json").read_text())
+    assert len(day["runs"]) == 1
     saved=json.loads((tmp_path/"performance.json").read_text())
     assert saved["total_records"] == 2
 
@@ -41,9 +43,9 @@ def test_signal_cycle_writes_daily_archive_and_performance_summary(tmp_path, mon
 def test_signal_cycle_updates_prior_pending_outcome_before_new_scan(tmp_path, monkeypatch):
     old_signal=build_research_signal(_analyst_report(),generated_at="2026-12-23T20:00:00+00:00")
     run={"run_id":"old","generated_at":"2026-12-23T20:00:00+00:00","signals":[old_signal]}
-    old_path=tmp_path/"2026"/"12"/"23"/"old.json"
+    old_path=tmp_path/"2026"/"12"/"23"/"runs.json"
     old_path.parent.mkdir(parents=True)
-    old_path.write_text(json.dumps(run))
+    old_path.write_text(json.dumps({"date":"2026-12-23","runs":[run]}))
     monkeypatch.setattr(run_signal_cycle.binance_adapter,"get_klines",lambda *args,**kwargs:{
         "candles":[{"high":"121","low":"104","close":"115","is_closed":True,
                     "close_time":"2026-12-24T00:00:00+00:00"}]
@@ -53,7 +55,7 @@ def test_signal_cycle_updates_prior_pending_outcome_before_new_scan(tmp_path, mo
     result=run_signal_cycle.run_cycle(
         tmp_path,scan_limit=2,now=datetime(2026,12,24,1,0,tzinfo=timezone.utc)
     )
-    updated=json.loads(old_path.read_text())["signals"][0]
+    updated=json.loads(old_path.read_text())["runs"][0]["signals"][0]
     assert updated["outcome"]["status"] == "target_1_hit"
     assert result["run"]["summary"]["outcomes_evaluated"] == 1
     assert result["performance"]["wins"] == 1
@@ -65,9 +67,9 @@ def test_signal_cycle_rechecks_awaiting_entry_until_trigger_or_expiry(tmp_path, 
     )
     run = {"run_id": "old-awaiting", "generated_at": "2026-12-24T00:00:00+00:00",
            "signals": [old_signal]}
-    old_path = tmp_path / "2026" / "12" / "24" / "old-awaiting.json"
+    old_path = tmp_path / "2026" / "12" / "24" / "runs.json"
     old_path.parent.mkdir(parents=True)
-    old_path.write_text(json.dumps(run))
+    old_path.write_text(json.dumps({"date":"2026-12-24","runs":[run]}))
     candles = [
         {"high": "104", "low": "96", "close": "101", "is_closed": True,
          "close_time": "2026-12-24T01:00:00+00:00"},
@@ -83,11 +85,11 @@ def test_signal_cycle_rechecks_awaiting_entry_until_trigger_or_expiry(tmp_path, 
     run_signal_cycle.run_cycle(
         tmp_path, scan_limit=1, now=datetime(2026, 12, 24, 1, 0, tzinfo=timezone.utc)
     )
-    first = json.loads(old_path.read_text())["signals"][0]
+    first = json.loads(old_path.read_text())["runs"][0]["signals"][0]
     assert first["outcome"]["status"] == "awaiting_entry"
 
     run_signal_cycle.run_cycle(
         tmp_path, scan_limit=1, now=datetime(2026, 12, 24, 2, 0, tzinfo=timezone.utc)
     )
-    second = json.loads(old_path.read_text())["signals"][0]
+    second = json.loads(old_path.read_text())["runs"][0]["signals"][0]
     assert second["outcome"]["status"] == "target_1_hit"
