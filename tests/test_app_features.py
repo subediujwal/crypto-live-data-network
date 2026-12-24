@@ -580,3 +580,15 @@ def test_chart_has_binance_and_coinbase_venue_selector_with_source_labels():
     assert 'venueSymbol=product' in script
     assert 'USD quote; not the selected USDT venue pair' in script
     assert '$("chart-exchange").addEventListener("change"' in script
+
+
+def test_chart_latest_window_auto_refreshes_but_historical_view_pauses():
+    from pathlib import Path
+    script = (Path(__file__).parents[1] / "app" / "web" / "app.js").read_text()
+    assert 'setInterval(refreshLatestChart,30000)' in script
+    assert 'chartEndTimeMs!==null' in script
+    assert 'chartRefreshInProgress' in script
+    assert 'last candle forming' in script
+    assert 'REST snapshot' in script
+    assert 'not latest-trade verification' in script
+    assert 'historical window · auto-refresh paused' in script
