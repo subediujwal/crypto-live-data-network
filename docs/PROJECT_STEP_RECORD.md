@@ -269,3 +269,10 @@ Important: this review note may predate the current README and implementation. D
 - Limitations: the directory still depends on a configured CoinGecko Demo API key. Aggregated values remain distinct from venue-specific exchange prices. Sorting/filter controls and dedicated asset detail pages remain unfinished.
 - Production: not deployed or verified.
 - Next action: verify CI, then improve historical chart navigation and continue the AI research workspace.
+
+
+### 2026-12-24 — CLDN-008 frontend test correction
+- Status: IN PROGRESS; corrected test awaits fresh CI.
+- Failed attempt: CI run `51581360923` for commit `0a7b633d4ef81eeae30f797823b7f568528e3cad` reported 81 passed and 1 failed. The failure was a test assertion checking a FastAPI TestClient `Response` object as if it were a string, rather than checking `response.text`. The JavaScript syntax check and frontend-only workflow passed.
+- Correction: updated all chart-source assertions to inspect `script.text`. Commit: `a0a4211afea1b1aeeac4e370e517044efe567a37`. Added CSS to ensure hidden logo fallbacks remain hidden until an image fails.
+- Next action: confirm the current full Python and frontend CI runs; do not mark chart or directory work verified before the fresh results.
