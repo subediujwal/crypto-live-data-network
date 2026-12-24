@@ -57,7 +57,7 @@ Recent-trade endpoints mark an observation verified only when the exchange event
 - Render dashboard: https://dashboard.render.com/web/srv-dcme15bl550s738dak50
 - GitHub: https://github.com/subediujwal/crypto-live-data-network
 
-The existing Render Web Service is on the Free plan. Free-tier sleep behavior, quotas, and availability limitations apply. No database, paid add-on, or paid plan is configured. Global Coin Search and per-coin research use CoinLore's keyless API; the retained Top 10,000 snapshot API is not loaded by the browser. No API credential is required.
+The existing Render Web Service is on the Free plan. Free-tier sleep behavior, quotas, and availability limitations apply. No database, paid add-on, or paid plan is configured. Global Coin Search and per-coin research use CoinLore's keyless API; text search covers names, symbols, slugs and token contract addresses, while numeric CoinLore IDs resolve through the exact-ID price lookup. The retained Top 10,000 snapshot API is not loaded by the browser. No API credential is required.
 
 ## Data limitations
 - Binance ticker response contains no source event timestamp.
