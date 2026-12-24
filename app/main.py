@@ -69,6 +69,23 @@ def coin_page(symbol: str):
     return FileResponse(WEB_DIR / "index.html")
 
 
+def _consume_request_budget(group: str) -> None:
+    """Raise a structured 429 when a cold/expensive route exhausts its budget."""
+    admitted, retry_after = REQUEST_BUDGET.consume(group)
+    if not admitted:
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "error": "The shared request budget for this endpoint group is temporarily exhausted.",
+                "budget_group": group,
+                "budget_scope": "all visitors on this application process",
+                "retry_after_seconds": retry_after,
+                "retry_policy": "Wait for Retry-After before retrying; do not poll in a tight loop.",
+            },
+            headers={"Retry-After": str(retry_after)},
+        )
+
+
 def _upstream_http_error(exc: ExchangeDataError, source: str) -> HTTPException:
     headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
     status_code = 503 if exc.status_code in (418, 429) else 502
@@ -224,6 +241,10 @@ def get_hourly_research_report(report_name: str, force: bool = Query(default=Fal
                         headers={"Retry-After": str(retry_after)},
                     )
             _hourly_force_refresh_last_started_at[report_name] = now
+        else:
+            # Cached responses above do not consume budget. Only a cold/expired
+            # report generation spends a shared process-local token.
+            _consume_request_budget("hourly_latest")
 
         report = _generate_hourly_research_snapshot()
         _hourly_research_cache["report"] = report
