@@ -21,6 +21,11 @@ def test_dashboard_and_static_assets_are_served():
     assert 'id="app-home"' in page.text
     assert 'id="global-search"' in page.text
     assert 'data-open-view="hourly-research"' in page.text
+    assert 'data-open-view="top-gainers"' in page.text
+    assert 'data-open-view="top-losers"' in page.text
+    assert 'id="top-gainers-rows"' in page.text
+    assert 'id="top-losers-rows"' in page.text
+    assert "function renderTopMovers()" in script.text
     assert page.text.index('id="overview"') < page.text.index('id="top-1000"') < page.text.index('id="top-coins"') < page.text.index('id="chart"')
     assert 'id="price-chart"' in page.text
 
