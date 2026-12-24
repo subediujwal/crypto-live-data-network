@@ -706,3 +706,11 @@ Important: this review note may predate the current README and implementation. D
 - Added a separate `node --check app/web/app.js` step to the frontend CI workflow so future changes also receive a whole-file JavaScript syntax check, not only formatting unit tests. Workflow change commit: `5a87493ba350e4a4347682fd96f89c4f693db309`; its new run was queued at the time of this record.
 - The search supports name/ticker selection and direct exchange-pair fallback; selected coins load the chart, technical indicators and AI analyst. Catalogue coins are not guaranteed to have a Binance/Coinbase pair, and this is communicated in the search status.
 - The chart layout is now tested at source/CI level, but real browser rendering on the production deployment remains UNVERIFIED because no production deployment was performed.
+
+
+#### CLDN-028 final CI evidence
+- GitHub Actions for commit `5a87493ba350e4a4347682fd96f89c4f693db309` completed successfully:
+  - Backend: **163 passed, 1 warning**.
+  - Frontend: **passed**, including the new whole-file `node --check app/web/app.js` syntax step and existing frontend regression tests.
+- Final UI copy was clarified in commit `e4a19fc606c8fd6c3218a122c4e9ddccb99e74b0`: the technical-analysis action now refers to the selected coin rather than hard-coded BTC. CI for this final copy-only commit was queued at the time of this note.
+- Latest code changes are on `fix/missing-market-values-display` and remain part of open PR #2. No merge to `main`, production deployment or production browser verification has been performed.
