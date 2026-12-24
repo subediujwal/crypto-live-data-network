@@ -30,6 +30,16 @@
 <div id="analyst-scenarios" class="analyst-scenarios"></div>
 <div id="analyst-exchanges" class="analyst-exchanges"></div>
 </section>
+<section class="section" id="signal-archive"><div class="section-head"><div><p class="eyebrow">05 / FOUR-HOUR RESEARCH</p><h2>Signal archive &amp; performance</h2><span class="muted">Bullish, bearish, neutral and no-opportunity research records · no trade execution</span></div><button id="refresh-signals" class="outline">Refresh archive</button></div>
+<p id="signal-archive-status" class="notice">Checking durable signal archive configuration…</p>
+<div class="signal-performance-grid">
+<article class="metric"><span>RESEARCH RECORDS</span><strong id="signal-total">—</strong><small>All archived outcomes</small></article>
+<article class="metric"><span>WIN RATE</span><strong id="signal-win-rate">—</strong><small>Decisive outcomes only</small></article>
+<article class="metric"><span>AVERAGE R</span><strong id="signal-average-r">—</strong><small>Resolved target/stop records</small></article>
+<article class="metric"><span>DECISIVE OUTCOMES</span><strong id="signal-decisions">—</strong><small>Targets and invalidations</small></article>
+</div>
+<div class="table-wrap"><table id="signal-archive-table"><thead><tr><th>PAIR</th><th>DIRECTION</th><th>STATUS</th><th>CONFIDENCE</th><th>GENERATED</th><th>EXPIRES</th><th>OUTCOME</th><th>R</th></tr></thead><tbody><tr><td colspan="8">No signal archive records loaded.</td></tr></tbody></table></div>
+</section>
 <section class="section" id="exchange-comparison"><div class="section-head"><div><p class="eyebrow">03 / EXCHANGE CROSS-CHECK</p><h2>Independent exchange snapshots</h2></div><span class="muted">Separate venue feeds · BTC markets</span></div>
 <div class="table-wrap"><table><thead><tr><th>EXCHANGE</th><th>PAIR</th><th>LAST PRICE</th><th>PRICE CHANGE BASIS</th><th>24H VOLUME</th><th>STATUS</th></tr></thead><tbody id="exchange-snapshot-rows"><tr><td colspan="6" class="empty">Loading Bybit and Kraken public market data…</td></tr></tbody></table></div>
 <p class="notice">Bybit BTCUSDT and Kraken XBTUSD are separate venue markets with different quote currencies and liquidity. These ticker snapshots have no latest-trade event timestamp, so they are not marked live-verified. Do not treat cross-venue price differences as executable arbitrage.</p>
