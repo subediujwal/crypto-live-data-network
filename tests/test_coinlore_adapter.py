@@ -774,3 +774,21 @@ def test_global_coin_search_returns_empty_for_unknown_numeric_provider_id():
     assert result["total"] == 0
     assert result["coins"] == []
     assert result["search"] == "99999999"
+
+
+def test_global_coin_search_rejects_numeric_id_payload_with_mismatched_id():
+    def http_get(url, timeout):
+        return json.dumps({
+            "data": {
+                "90": {
+                    "id": "91", "name": "Not Bitcoin", "symbol": "NO",
+                    "prices": {"USD": "1"},
+                }
+            },
+            "meta": {"synced_at": "2026-12-25T00:00:00Z"},
+        }).encode()
+
+    result = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None).get_directory(search="90")
+
+    assert result["total"] == 0
+    assert result["coins"] == []

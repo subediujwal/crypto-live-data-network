@@ -276,7 +276,7 @@ class CoinLoreAdapter:
                     if not isinstance(data, dict):
                         raise CoinLoreDataError("CoinLore ID lookup returned an invalid result object.")
                     matched = data.get(term)
-                    rows = [matched] if isinstance(matched, dict) else []
+                    rows = [matched] if isinstance(matched, dict) and str(matched.get("id", "")) == term else []
                 else:
                     query = urlencode({"q": term, "include": "market"})
                     url = f"{self.base_url}/search/?{query}"
