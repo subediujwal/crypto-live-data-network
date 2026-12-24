@@ -381,3 +381,28 @@ def test_top_10000_route_exposes_provider_unavailable(monkeypatch):
     response = client.get("/api/v1/coins/top-market-cap-10000")
     assert response.status_code == 503
     assert response.json()["detail"]["source"] == "coinlore"
+
+
+def test_top_10000_status_starts_non_blocking_refresh(monkeypatch):
+    from app import main
+    monkeypatch.setattr(main.coinlore_adapter, "start_background_refresh", lambda **kwargs: {
+        "status": "refreshing", "pages_completed": 12, "pages_total": 100,
+        "progress_pct": 12, "error": None,
+    })
+    response = client.get("/api/v1/coins/top-market-cap-10000/status")
+    assert response.status_code == 200
+    assert response.json()["status"] == "refreshing"
+    assert response.json()["pages_completed"] == 12
+
+
+def test_top_10000_refresh_endpoint_allows_explicit_retry(monkeypatch):
+    from app import main
+    received = {}
+    def restart(*, force=False):
+        received["force"] = force
+        return {"status": "refreshing", "pages_completed": 0, "pages_total": 100}
+    monkeypatch.setattr(main.coinlore_adapter, "start_background_refresh", restart)
+    response = client.post("/api/v1/coins/top-market-cap-10000/refresh")
+    assert response.status_code == 200
+    assert response.json()["status"] == "refreshing"
+    assert received["force"] is True
