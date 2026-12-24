@@ -159,6 +159,28 @@ def test_top_10000_uses_ordered_position_when_provider_rank_is_null():
     assert result["coins"][1]["market_cap_rank"] == 2
 
 
+def test_cached_top_10000_snapshot_is_non_blocking_and_respects_ttl():
+    adapter = CoinLoreAdapter(http_get=lambda _url, _timeout: b"{}")
+    snapshot = {"received_at": "2026-12-25T00:00:00Z", "coins": [{"id": "90"}]}
+    adapter._cache = (time.monotonic(), snapshot)
+
+    # The status accessor must not wait behind the lock held by a synchronous
+    # full refresh; it reads only the last atomically published cache tuple.
+    adapter._lock.acquire()
+    try:
+        cached = adapter.get_cached_top_market_cap()
+    finally:
+        adapter._lock.release()
+
+    assert cached is not None
+    assert cached["coins"] == [{"id": "90"}]
+    assert cached["cache_status"] == "cached"
+    assert cached["cache_age_seconds"] >= 0
+
+    adapter._cache = (time.monotonic() - adapter.cache_ttl_seconds - 1, snapshot)
+    assert adapter.get_cached_top_market_cap() is None
+
+
 def test_background_refresh_reports_progress_and_completes():
     started = threading.Event()
     release = threading.Event()
