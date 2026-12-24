@@ -374,7 +374,7 @@ const RESOURCE_ITEMS=[
  {id:"top-gainers",title:"Top Gainers",description:"Strongest positive 24-hour price changes",icon:"↗",keywords:"gainers winners positive movers"},
  {id:"top-losers",title:"Top Losers",description:"Largest negative 24-hour price changes",icon:"↘",keywords:"losers decliners negative movers"},
  {id:"overview",title:"Market Overview",description:"Bitcoin, Ethereum and platform status",icon:"◫",keywords:"overview price snapshot status"},
- {id:"top-1000",title:"Top 1,000 Coins",description:"Rankings, USD prices and market caps",icon:"▤",keywords:"markets rankings coin directory"},
+ {id:"top-1000",title:"Top 10,000 Coins",description:"Rankings, USD prices and market caps",icon:"▤",keywords:"markets rankings coin directory"},
  {id:"top-coins",title:"Top 100 Coins",description:"Leading assets by market capitalization",icon:"★",keywords:"top assets market cap"},
  {id:"markets",title:"Global Coin Search",description:"Search the global asset catalogue",icon:"⌕",keywords:"search catalogue crypto tokens"},
  {id:"chart",title:"Price Charts",description:"Coinbase candles and timeframes",icon:"▥",keywords:"chart candles price graph"},
@@ -427,8 +427,8 @@ function searchResultsMarkup(term){
  const assets=Array.isArray(top1000Data)?top1000Data.filter(coin=>(String(coin.name)+" "+String(coin.symbol)+" "+String(coin.id)).toLowerCase().includes(q)).slice(0,6):[];
  const rows=[];
  resources.forEach(item=>rows.push('<button class="search-result" type="button" role="option" data-search-resource="'+item.id+'"><span class="search-result-icon">'+item.icon+'</span><span><b>'+safe(item.title)+'</b><small>'+safe(item.description)+'</small></span></button>'));
- assets.forEach(coin=>rows.push('<button class="search-result" type="button" role="option" data-search-coin="'+safe(coin.symbol)+'"><span class="search-result-icon">'+safe(String(coin.symbol||"?").slice(0,3).toUpperCase())+'</span><span><b>'+safe(coin.name)+' · '+safe(coin.symbol)+'</b><small>CoinLore Top 1,000 · rank #'+safe(coin.market_cap_rank)+'</small></span></button>'));
- if(!rows.length)rows.push('<div class="search-empty">No matching resources or loaded Top 1,000 assets. Try Global Coin Search for the full catalogue.</div>');
+ assets.forEach(coin=>rows.push('<button class="search-result" type="button" role="option" data-search-coin="'+safe(coin.symbol)+'"><span class="search-result-icon">'+safe(String(coin.symbol||"?").slice(0,3).toUpperCase())+'</span><span><b>'+safe(coin.name)+' · '+safe(coin.symbol)+'</b><small>CoinLore Top 10,000 · rank #'+safe(coin.market_cap_rank)+'</small></span></button>'));
+ if(!rows.length)rows.push('<div class="search-empty">No matching resources or loaded Top 10,000 assets. Try Global Coin Search for the full catalogue.</div>');
  return rows.join("");
 }
 if(globalSearch){
