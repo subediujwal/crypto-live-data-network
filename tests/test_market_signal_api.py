@@ -67,8 +67,8 @@ def test_signal_multi_timeframe_fetch_uses_one_exchange_server_time(monkeypatch)
     server_time_ms = 1_700_000_000_000
     calls = []
 
-    def fake_klines(symbol, interval, limit, *, server_time_ms=None):
-        calls.append((interval, server_time_ms))
+    def fake_klines(symbol, interval, limit, *, server_time_ms=None, timeout_seconds=None):
+        calls.append((interval, server_time_ms, timeout_seconds))
         now = datetime.now(timezone.utc)
         return {
             "exchange": "binance", "symbol": symbol, "timeframe": interval,
@@ -81,7 +81,7 @@ def test_signal_multi_timeframe_fetch_uses_one_exchange_server_time(monkeypatch)
             "data_status": "timestamped_candles", "live_verified": False,
         }
 
-    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda timeout_seconds=None: server_time_ms)
     monkeypatch.setattr(main.binance_adapter, "get_klines", fake_klines)
     monkeypatch.setattr(main, "analyze_candles", lambda candles: {
         "candle_count": 1, "sample_size": 1, "completed_candles_only": True,
@@ -95,7 +95,8 @@ def test_signal_multi_timeframe_fetch_uses_one_exchange_server_time(monkeypatch)
     )
 
     assert len(calls) == 3
-    assert {value for _, value in calls} == {server_time_ms}
+    assert {value for _, value, _ in calls} == {server_time_ms}
+    assert all(0 < timeout <= main.MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS for _, _, timeout in calls)
     assert {row["completion_time_reference"] for row in report["timeframes"]} == {
         "exchange_server_time"
     }
@@ -103,10 +104,10 @@ def test_signal_multi_timeframe_fetch_uses_one_exchange_server_time(monkeypatch)
 
 
 def test_signal_multi_timeframe_records_server_time_failure_and_local_clock_reference(monkeypatch):
-    def fail_server_time():
+    def fail_server_time(timeout_seconds=None):
         raise main.ExchangeDataError("Binance server time unavailable", status_code=503)
 
-    def fake_klines(symbol, interval, limit, *, server_time_ms=None):
+    def fake_klines(symbol, interval, limit, *, server_time_ms=None, timeout_seconds=None):
         now = datetime.now(timezone.utc)
         assert server_time_ms is None
         return {
@@ -137,3 +138,40 @@ def test_signal_multi_timeframe_records_server_time_failure_and_local_clock_refe
     assert {row["completion_time_reference"] for row in report["timeframes"]} == {
         "local_receipt_time"
     }
+
+
+def test_signal_candle_bundle_stops_at_aggregate_deadline(monkeypatch):
+    import time
+    import pytest
+
+    monkeypatch.setattr(main, "MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS", 0.02)
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda timeout_seconds=None: 1_700_000_000_000)
+    calls = []
+
+    def slow_klines(symbol, interval, limit, *, server_time_ms=None, timeout_seconds=None):
+        calls.append((interval, timeout_seconds))
+        time.sleep(0.05)
+        now = datetime.now(timezone.utc)
+        return {
+            "exchange": "binance", "symbol": symbol, "timeframe": interval,
+            "source": "Binance Spot OHLCV",
+            "source_url": "https://data-api.binance.vision/api/v3/klines",
+            "received_at": now.isoformat(),
+            "completion_time_reference": "exchange_server_time",
+            "completion_time_timestamp": now.isoformat(),
+            "candles": [{"is_closed": True, "close_time": (now - timedelta(minutes=1)).isoformat()}],
+            "data_status": "timestamped_candles", "live_verified": False,
+        }
+
+    monkeypatch.setattr(main.binance_adapter, "get_klines", slow_klines)
+    with pytest.raises(main.HTTPException) as error:
+        main.get_multi_timeframe_analysis(
+            "SLOWBUNDLEUSDT", limit=100, require_server_time=True
+        )
+
+    assert error.value.status_code == 503
+    rows = error.value.detail["results"]
+    assert len(rows) == 3
+    assert all(row["deadline_exceeded"] is True for row in rows)
+    assert len(calls) == 1
+    assert 0 < calls[0][1] <= 0.02
