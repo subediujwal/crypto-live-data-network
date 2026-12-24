@@ -14,7 +14,7 @@ Do not add the analyst/scanner API until request costs and access controls are b
 
 | Source/feature | Existing control | Remaining concern |
 |---|---|---|
-| CoinLore Top 10,000 | 100 pages; one-second request pacing; process-local 300-second cache; single-flight background refresh; 300-second failed-retry cooldown or longer provider Retry-After; read-only status GET; explicit POST start/retry; direct snapshot GET is cache-only | Process-local state; no shared/global route request budget; refresh still consumes 100 sequential provider requests |
+| CoinLore Top 10,000 | 100 pages; one-second request pacing; process-local 300-second cache; single-flight background refresh; 300-second failed-retry cooldown or longer provider Retry-After; read-only status GET; explicit POST start/retry; direct snapshot GET is cache-only | Process-local state; background collection is not charged to the exchange-route token buckets; refresh still consumes 100 sequential CoinLore requests |
 | CoinLore directory | Full catalogue cache 24 hours; search cache 60 seconds; quote cache 60 seconds; page limit up to 100 | Cache is process-local; no endpoint-level caller quota |
 | CoinLore coin research | Up to 11 provider sections plus MCP research; sequential request lock and one-second pacing; section TTLs from 60 seconds to 24 hours; MCP composite cache 15 minutes | A first uncached asset can take many upstream calls; the global lock serializes all asset research |
 | CoinPaprika Top 100 | Process-local cache 300 seconds; limit 10–100 | Cache miss can consume a provider request; provider free quota is per IP |
@@ -39,7 +39,7 @@ Do not add the analyst/scanner API until request costs and access controls are b
 - The current Render service is reachable from all IP addresses.
 - Render's current guidance says requests pass through Cloudflare and Render load balancers, so the application sees a proxy IP by default and can use forwarded client-IP metadata. However, the exact trusted proxy chain and header-sanitization behaviour for this service have not been verified.
 - Do not blindly trust the leftmost `X-Forwarded-For` value for security/rate-limit keys. MDN warns that forwarded values are unsafe unless the relevant proxy hops are trusted and correctly configured.
-- A first-stage in-process global request budget can protect upstream providers without trusting client IP headers. It will affect all visitors collectively, reset on process restart/sleep, and is only shared within the current single Render instance.
+- A first-stage in-process token-bucket budget is implemented for direct exchange market-data routes and uncached analysis candle work. It protects these upstream paths without trusting client IP headers, affects all visitors collectively, resets on process restart/sleep, and is shared only within the current single Render instance.
 - Per-client limits should be added only after the trusted Render proxy chain/client-IP extraction is verified. Do not add Redis/Key Value or other paid infrastructure.
 
 ## Recommended implementation sequence
@@ -103,7 +103,7 @@ PR #49's Top 10,000 retry UI follow-up was audited and preserved during the bran
 - 15-second per-symbol analysis candle caches: merged and tested (PR #50).
 - Top 10,000 status GET is read-only; the frontend explicitly POSTs refresh; direct snapshot GET is cache-only and returns HTTP 202 when not ready (PR #54).
 - PR #54 and merged-main CI both passed 200 backend tests / 1 existing warning, frontend syntax and 21 frontend market-data tests.
-- Next implementation: a process-local global request budget for high-cost routes. It must not depend on client IP or unverified forwarded headers. Document that it is shared by all visitors and resets on Render restart/sleep. Do not use paid infrastructure.
+- Next implementation: extend budget coverage to remaining high-cost provider routes (especially CoinLore research and Binance Futures cache misses), add lightweight upstream metrics, and verify trusted proxy identity before per-client limits. Keep process-local reset/shared-visitor limitations explicit; do not use paid infrastructure.
 
 ## Implementation status — first-stage shared request budgets
 
