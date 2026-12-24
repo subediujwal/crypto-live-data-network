@@ -529,3 +529,24 @@ PR #37 is ready for review. Keep production deployment gated: Render auto-deploy
 - PR #37 merged to `main` as `105b206e1cc8d5f0e07c4ceec154707a63a46010` after CI passed at code commit `fb5dbf97a061f91f83139902dd1d4268adae84d9`.
 - Render production is unchanged at `b59541ace443f72e92504773c18f96427c7bc421`; service auto-deploy remains disabled. GitHub `main` is now 34 commits ahead of production.
 - The fix is merged and test-verified, but not live. Do not trigger a deploy as a shortcut: it would deploy all 34 commits. Review the full release delta or prepare a separately reviewed production-based hotfix, then ask the user for explicit production deployment approval.
+
+
+## 2026-12-25 handoff — progressive coin directory recovery
+
+Current branch / PR: `fix/progressive-coin-directory`, PR #38.
+
+Root causes addressed:
+1. Both market-cap adapters previously dropped/rejected otherwise valid named assets when quote fields were missing (merged already in PR #37).
+2. The Top 10,000 refresh fetched 100 pages sequentially and only exposed a directory after all 10,000 rows validated. A late provider failure discarded all earlier successful names and left the UI blank.
+3. Top 100 had no alternate source when CoinPaprika failed, and the frontend required exactly 100 rows.
+4. Missing 24-hour change values were coerced through `Number(null)` to zero in directory renderers.
+
+PR #38 changes:
+- CoinLore stores each fully validated page in a process-local partial snapshot and exposes progress / up to 1,000 rows through the status endpoint. If a later page fails, the validated rows remain available and explicitly labelled partial.
+- Frontend displays progressive rows and polls every five seconds only while the relevant view is visible. Only a complete 10,000-row payload is marked ready.
+- Top 100 falls back to CoinLore's keyless directory if CoinPaprika is unavailable, labels the fallback source, and fails clearly only if both providers are unavailable.
+- Missing change values render as unavailable, not zero.
+
+Validation: GitHub Actions passed at PR #38 head `56ed8907cf6156d6dfe8ca84dd44134ba08e93d8`: backend pytest, frontend syntax check, and frontend regression tests. PR #38 can be merged after review.
+
+Production: Render service `srv-dcme15bl550s738dak50` is configured on `main` with auto-deploy off. Last observed production deploy is still `b59541ace443f72e92504773c18f96427c7bc421`. Do not trigger a deploy without explicit user approval. Current main contains many commits beyond production; review the exact release delta before deployment. Public API JSON was not retrievable through the current diagnostic tool, so perform real post-deploy endpoint and browser checks once a release is approved.
