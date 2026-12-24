@@ -41,6 +41,7 @@ Tests: `pytest -q`
 Recent-trade endpoints mark an observation verified only when the exchange event timestamp is no more than 30 seconds old (and no more than five seconds in the future). The threshold is configurable per request up to 300 seconds.
 - `GET /api/v1/candles/BTCUSDT?interval=1h&limit=100` — Binance Spot OHLCV.
 - `GET /api/v1/candles/coinbase/BTC-USD?granularity=ONE_HOUR` — Coinbase candles; optional Unix-second `start` and `end`.
+- The chart includes a Binance Spot/Coinbase venue selector. Coinbase chart selections map the base asset to the actual Coinbase USD product (for example BTCUSDT → BTC-USD); the UI discloses the quote difference.
 - `GET /api/v1/analysis/binance/BTCUSDT?interval=1h&limit=100` — RSI, MACD, EMA, Bollinger Bands, ATR, VWAP, momentum, realized volatility, pivot support/resistance, breakout and market-structure labels.
 - `GET /api/v1/research/summary/BTCUSDT?interval=1h&limit=100` — versioned AI-friendly snapshot with latest trade, candle window, analysis, provenance, and explicit quality status.
 - `GET /api/v1/analysis/multi-timeframe/BTCUSDT?limit=100` — separate 15m, 1h, 4h, 6h and 1d analysis windows with per-timeframe provenance and partial-failure states.
