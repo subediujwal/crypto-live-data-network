@@ -181,6 +181,7 @@ let coinResearchAssetId="";
 let coinResearchLoading=false;
 let coinResearchPending=null;
 let coinResearchHistoryRows=[];
+let coinResearchHistorySection=null;
 function renderTop1000(){
  const body=$("top-1000-rows");
  const pages=Math.max(1,Math.ceil(top1000Filtered.length/top1000PageSize));
@@ -465,6 +466,7 @@ function syncCoinResearchNavigation(){
  $("coin-research-next").disabled=!(top1000Data.length===10000&&coinResearchRank>0&&coinResearchRank<10000);
 }
 function drawCoinResearchCandles(section){
+ coinResearchHistorySection=section;
  const canvas=$("coin-research-candles"),empty=$("coin-research-chart-empty"),meta=$("coin-research-chart-meta");
  if(!canvas||!empty||!meta)return;
  const rows=Array.isArray(section?.data)?section.data:[];
@@ -575,8 +577,8 @@ function moveCoinResearch(delta){
 $("coin-research-back").addEventListener("click",()=>{window.history.pushState({},"","/");openResource("top-1000");});
 $("coin-research-prev").addEventListener("click",()=>moveCoinResearch(-1));
 $("coin-research-next").addEventListener("click",()=>moveCoinResearch(1));
-$("coin-research-chart-range").addEventListener("change",()=>drawCoinResearchCandles({status:"available",data:coinResearchHistoryRows.map(c=>({time:new Date(c.time).toISOString(),open:c.o,high:c.h,low:c.l,close:c.c,volume:c.v})),source_timestamp:"cached profile response",received_at:null}));
-window.addEventListener("resize",()=>{if(document.body.dataset.view==="coin-research"&&coinResearchHistoryRows.length>1)drawCoinResearchCandles({status:"available",data:coinResearchHistoryRows.map(c=>({time:new Date(c.time).toISOString(),open:c.o,high:c.h,low:c.l,close:c.c,volume:c.v})),source_timestamp:"cached profile response",received_at:null});});
+$("coin-research-chart-range").addEventListener("change",()=>drawCoinResearchCandles(coinResearchHistorySection||{status:"unavailable"}));
+window.addEventListener("resize",()=>{if(document.body.dataset.view==="coin-research"&&coinResearchHistoryRows.length>1)drawCoinResearchCandles(coinResearchHistorySection||{status:"unavailable"});});
 
 const RESOURCE_ITEMS=[
  {id:"hourly-research",title:"Hourly Research",description:"Scheduled BTC, ETH, BNB, XRP and SOL reports",icon:"◷",keywords:"hourly background research report"},
