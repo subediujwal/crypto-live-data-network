@@ -8,7 +8,7 @@ import re
 import threading
 import time
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -44,6 +44,16 @@ WEB_DIR = Path(__file__).parent / "web"
 app.add_middleware(GlobalRequestBudgetMiddleware)
 app.add_middleware(AccessControlMiddleware)
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+
+def _find_request_budget_middleware(app_instance):
+    current = app_instance.middleware_stack
+    visited = set()
+    while current is not None and id(current) not in visited:
+        if isinstance(current, GlobalRequestBudgetMiddleware):
+            return current
+        visited.add(id(current))
+        current = getattr(current, "app", None)
+    return None
 
 
 @app.get("/", include_in_schema=False)
@@ -839,3 +849,17 @@ def get_binance_analysis(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ExchangeDataError as exc:
         raise _upstream_http_error(exc, "binance") from exc
+
+
+@app.get("/api/v1/ops/request-budgets", tags=["operations"])
+def get_request_budget_metrics(request: Request):
+    """Expose process-local budget counters only when the service is in private mode."""
+    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
+        raise HTTPException(status_code=404, detail="Not found.")
+    middleware = _find_request_budget_middleware(request.app)
+    if middleware is None:
+        raise HTTPException(status_code=503, detail="Request budget metrics are unavailable.")
+    return JSONResponse(
+        content=middleware.snapshot(),
+        headers={"Cache-Control": "no-store"},
+    )
