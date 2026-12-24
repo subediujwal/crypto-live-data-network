@@ -248,3 +248,21 @@ def test_recent_trade_rejects_boolean_or_out_of_range_event_timestamps(event_tim
     ]))
     with pytest.raises(ExchangeDataError):
         adapter.get_recent_trade("BTCUSDT")
+
+
+def test_http_451_blocks_all_later_binance_spot_requests_for_process():
+    calls = []
+
+    def restricted(url, timeout):
+        calls.append(url)
+        raise ExchangeDataError("regional restriction", status_code=451)
+
+    adapter = BinanceSpotAdapter(http_get=restricted)
+    with pytest.raises(ExchangeDataError) as first:
+        adapter.get_klines("BTCUSDT", "1h", 100)
+    assert first.value.status_code == 451
+    with pytest.raises(ExchangeDataError) as second:
+        adapter.get_recent_trade("BTCUSDT")
+    assert second.value.status_code == 451
+    assert "Automatic retries are disabled" in str(second.value)
+    assert len(calls) == 1
