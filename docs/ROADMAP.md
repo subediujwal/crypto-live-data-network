@@ -50,12 +50,13 @@ This roadmap describes the current GitHub `main` implementation, not the older p
 - [x] Responsive market dashboard, global search, menu navigation and mobile/desktop layouts.
 - [x] Binance/Coinbase chart and timeframe controls with source-aware labels.
 - [x] Top 100 market-cap table with five-page client pagination.
-- [x] Top 10,000 directory with filtering, pagination, retry/progress states and missing-field labels.
+- [x] Retire the Top 10,000 browser directory and dependent Gainers/Losers UI; retain only the optional backend snapshot API.
+- [x] Global Coin Search with separate-tab individual asset profiles.
 - [x] Per-coin research profile at `/asset/{coin_id}`; selecting a directory asset opens its profile separately.
 - [x] Coin profile daily candlestick chart using CoinLore aggregated USD OHLCV, clearly not an exchange-native live feed.
 - [x] Research sections retain independent availability, source, timestamps and raw provider responses.
 - [ ] Accessible tabular OHLCV alternative for canvas charts and keyboard-operable chart exploration.
-- [ ] Selected-coin multi-timeframe analyst/signal summary in the primary search-to-chart hierarchy.
+- [ ] Selected-coin multi-timeframe analyst/signal summary embedded directly in the individual coin profile hierarchy.
 - [ ] Deeper, explicitly aligned exchange comparison views.
 
 ## Phase 6 — AI and scheduled research
@@ -100,9 +101,17 @@ This roadmap describes the current GitHub `main` implementation, not the older p
 
 ## 2026-12-25 — Website completion checklist
 
-The authoritative, step-by-step remaining-work tracker is [docs/WEBSITE_COMPLETION_CHECKLIST.md](WEBSITE_COMPLETION_CHECKLIST.md). Always read it before starting website work, verify each checkbox against current source and CI, then update it and the next-agent handoff after every completed task. The first active task is stabilizing exact-head CI and auditing the current global-search/research/signal feature branch. The Top 10,000 directory is retired from the frontend; global search and individual profiles remain. The checklist covers source verification, research coverage, conditional signal quality, historical validation, mobile usability, operations, access/licensing and release verification.
+The authoritative, step-by-step remaining-work tracker is [docs/WEBSITE_COMPLETION_CHECKLIST.md](WEBSITE_COMPLETION_CHECKLIST.md). Always read it before starting website work, verify each checkbox against current source and CI, then update it and the next-agent handoff after every completed task. Step 1 (global search and conditional signal workspace stabilization) is complete; Step 2 API contract verification is active. The Top 10,000 directory is retired from the frontend; global search and individual profiles remain. The checklist covers source verification, research coverage, conditional signal quality, historical validation, mobile usability, operations, access/licensing and release verification.
 
 
 ## 2026-12-25 — Signal workspace verification
 
 The three-timeframe conditional BUY/SELL/HOLD engine and Market Research & Signals UI are implemented in PR #75. Exact-head CI run 51682404051 passed on 3e12cb93f3b007230d82cf46a8d9f91542781ff4 (backend tests, frontend JavaScript syntax and frontend market-data regressions). Binance Spot attribution and official license links are visible in the signal workspace. The Top 10,000 browser directory is removed while Global Coin Search remains. Production deployment remains blocked by the P0 provider redistribution/access review.
+
+
+## 2026-12-25 — Server-time-gated Spot signal verification
+
+- PR #78 merged as `114cd6e41735571da47e3386f5bf551af798af03`. The conditional signal route now requires Binance Spot server-time verification before treating 1h/4h/1d candles as completed.
+- Binance `/api/v3/time` is cached for five seconds per adapter process; each candle row exposes its completion-time reference and timestamp. If server time is unavailable, local-clock candles remain explicitly labelled and cannot authorize BUY/SELL.
+- Exact PR-head CI run `51683629862` passed: 249 backend tests / 1 existing warning, frontend syntax, and 22 frontend regressions.
+- Remaining API work includes an aggregate multi-timeframe deadline, explicit malformed/restricted-network rejection tests, and permitted live endpoint verification.
