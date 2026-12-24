@@ -53,6 +53,7 @@
 ## Caching, persistence and collection
 - Provider caches, the 15-second analysis-candle response caches and the Top 10,000 in-progress refresh are process-local. Render restarts/sleep can clear them or interrupt refreshes.
 - `app/cache.py` provides a bounded, per-key single-flight TTL cache. Single-timeframe analysis, multi-timeframe candle bundles and research-summary candle analysis use a 15-second TTL. Source and receipt timestamps are preserved and cache status/age are exposed. The latest trade is fetched on every multi-timeframe/research-summary request and is never cached with historical candles.
+- Top 10,000 refresh status reads are side-effect free; the frontend starts background work through POST. Direct snapshot GET is cache-only and returns HTTP 202 with refresh state when the complete snapshot is unavailable. Failed refresh retries have a five-minute cooldown or the longer provider Retry-After. Hourly `force=true` regeneration has a five-minute process-local per-report cooldown.
 - No application database, durable market-data collector, persistent volume, or always-on worker is configured.
 - `scripts/publish_hourly_research.py` can call the research API and write a latest report plus a bounded 24-run history to `docs/research/`.
 - The current `.github/workflows/hourly-research.yml` has only `workflow_dispatch`; it is a manual workflow, not an active hourly schedule.
