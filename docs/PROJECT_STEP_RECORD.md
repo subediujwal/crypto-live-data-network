@@ -197,3 +197,19 @@ Important: this review note may predate the current README and implementation. D
 - No deployment was triggered. The deployed website therefore has NOT yet received the fix. No production browser screenshot, live price/candle response body, or two-cycle event timestamp progression has been verified.
 - Next action is a production deployment of the merged main commit. This is explicitly gated: stop and obtain the owner's separate approval before calling the Render deploy action. After approval, verify live page startup, Coinbase BTC/ETH recent trades and Coinbase BTC-USD 1h candles, then repeat the trade poll after at least 30 seconds and confirm source_timestamp advances. Capture an unmodified screenshot under docs/evidence/ only after all acceptance criteria pass.
 - Mission status: IN PROGRESS. Merged code and green CI do not equal production recovery.
+
+
+### 2026-12-24 — Top-ten cryptocurrency market-cap dashboard feature (branch only)
+- User requested a top-ten cryptocurrency section on the website. Interpreted “top ten” as the ten assets with the highest reported market capitalization, not a manually selected watchlist.
+- Baseline inspected on main commit dce34639e8ef829f705a458d555eb18e979b2112: FastAPI dashboard, CoinGecko Demo API adapter, global catalogue route, existing Node frontend regression tests, and project instructions.
+- Created feature branch `feat/top-ten-market-cap` from the inspected main commit. No production files or Render configuration were changed.
+- Added `GET /api/v1/coins/top-market-cap`, backed by CoinGecko `/coins/markets` with `vs_currency=usd`, `order=market_cap_desc`, `per_page=10`, and 24h percentage change.
+- Adapter normalizes rank, asset identity, USD price, market cap, 24h volume/change, provider update timestamp, service receipt timestamp, explicit aggregated status and `live_verified=false`. Successful responses are cached in-process for 60 seconds; provider errors remain unavailable rather than silently serving expired data.
+- Added dashboard Top 10 section and navigation link. Rows show rank, asset, USD price, market cap, 24h change, provider timestamp, receipt timestamp and “AGGREGATED · NOT LIVE-VERIFIED” status. The browser refreshes every 60 seconds while visible.
+- Added API-route, adapter sorting/cache/incomplete-payload, and frontend wiring regression tests.
+- Updated README, DATA_CONTRACT, FRONTEND_AND_ANALYSIS and ROADMAP.
+- Tests and CI: NOT YET VERIFIED at the time of this entry. Must run Python and Node suites and inspect the exact branch-head workflow result.
+- Production: NOT DEPLOYED. Render deployment was not triggered; no live CoinGecko API response or production browser view has been verified. Existing deployment requires separate explicit approval.
+- Dependency/operational note: endpoint uses the already configured free CoinGecko Demo API key. If `COINGECKO_DEMO_API_KEY` is not configured in Render, the table will show the free-key setup message. No new secret, paid service, subscription, or cost was created.
+- Next: run focused/full tests and exact-head GitHub Actions; review diff for regressions; open PR if green. Stop before merge/deploy unless separately authorized. After any authorized deployment, verify the endpoint and actual rendered table, confirm ten descending ranks and timestamps, and record the result.
+- Status: IMPLEMENTED ON FEATURE BRANCH; TEST/CI AND PRODUCTION VERIFICATION PENDING.
