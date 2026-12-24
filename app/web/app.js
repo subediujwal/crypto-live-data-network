@@ -473,7 +473,8 @@ function drawCoinResearchCandles(section){
  const normalized=rows.map(row=>{
   if(!row||typeof row!=="object")return null;
   const rawTime=row.time??row.timestamp??row.date??row.open_time;
-  const numericTime=typeof rawTime==="number"||(typeof rawTime==="string"&&/^\\d{9,13}$/.test(rawTime))?Number(rawTime):null;\n  let time=numericTime!==null?(numericTime<1e12?numericTime*1000:numericTime):Date.parse(rawTime);
+  const numericTime=typeof rawTime==="number"||(typeof rawTime==="string"&&/^\d{9,13}$/.test(rawTime))?Number(rawTime):null;
+  let time=numericTime!==null?(numericTime<1e12?numericTime*1000:numericTime):Date.parse(rawTime);
   const o=Number(row.open),h=Number(row.high),l=Number(row.low),c=Number(row.close),v=Number(row.volume??0);
   if(!Number.isFinite(time)||![o,h,l,c].every(Number.isFinite)||o<=0||h<=0||l<=0||c<=0||h<Math.max(o,c,l)||l>Math.min(o,c,h))return null;
   return {time,o,h,l,c,v:Number.isFinite(v)?v:0};
