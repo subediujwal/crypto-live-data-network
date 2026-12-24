@@ -133,6 +133,44 @@ def get_coinbase_candles(
 
 
 
+
+@app.get("/api/v1/analysis/multi-timeframe/{symbol}", tags=["analysis"])
+def get_multi_timeframe_analysis(
+    symbol: str,
+    limit: int = Query(default=100, ge=50, le=500),
+) -> dict:
+    """Compare independently calculated Binance analysis across 1h, 4h and 1d candles."""
+    results = []
+    for interval in ("1h", "4h", "1d"):
+        try:
+            market = binance_adapter.get_klines(symbol, interval, limit)
+            results.append({
+                "timeframe": interval, "exchange": market["exchange"],
+                "source": market["source"], "source_url": market["source_url"],
+                "received_at": market["received_at"], "candle_count": len(market["candles"]),
+                "data_status": market["data_status"], "live_verified": False,
+                "analysis": analyze_candles(market["candles"]),
+            })
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except ExchangeDataError as exc:
+            results.append({
+                "timeframe": interval, "exchange": "binance",
+                "data_status": "unavailable", "live_verified": False,
+                "error": str(exc), "upstream_status": exc.status_code,
+                "retry_after": exc.retry_after,
+            })
+    successful = [item for item in results if "analysis" in item]
+    if not successful:
+        raise HTTPException(status_code=503, detail={"error": "No timeframe data could be retrieved.", "results": results})
+    return {
+        "schema_version": "1.0", "exchange": "binance", "symbol": symbol.upper(),
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "timeframes": results,
+        "limitations": ["Each timeframe is fetched independently and can have a different receipt time.", "Candle data is historical context and is not live-verified.", "No cross-exchange or cross-timeframe prediction is produced."],
+    }
+
+
 @app.get("/api/v1/research/summary/{symbol}", tags=["AI research"])
 def get_research_summary(
     symbol: str,
