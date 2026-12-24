@@ -1217,3 +1217,6 @@ Coin Metrics Community API is a possible non-commercial source for selected asse
 ## 2026-12-25 — Latest exact-head CI runner check
 
 - Main HEAD `d4cc25e1c3c0db96c39b2ecacf4e3b7fdf1a0fae`, workflow run `51686566903`, failed before runner assignment (`runner_id=0`, empty steps/logs). No tests executed. Do not interpret as a code-test failure or a passing result.
+
+
+Latest main verification attempt: commit `998b54d9e32b6d1c2e549ade6c8a1fccf21adabe`, workflow `51686727211`; runner_id=0 and empty steps/logs. No tests executed.
