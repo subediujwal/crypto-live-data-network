@@ -112,3 +112,15 @@ No spending, subscriptions, paid services, secret access, exchange keys, automat
 - Render service remains on Free plan, branch main, auto-deploy OFF. Latest live deploy is still pre-feature commit `dce34639e8ef829f705a458d555eb18e979b2112`; Top 10 feature is not yet visible in production.
 - Render direct environment-variable names list was empty; linked environment-group variables are excluded by that tool. Verify whether free `COINGECKO_DEMO_API_KEY` exists in service or linked group before deployment. Never expose or request the key in chat.
 - Do not trigger a Render deploy without separate explicit owner approval. After approval and key confirmation, verify API response and rendered table.
+
+
+## 2026-12-24 — Top-ten feature deployed; production data check still open
+- Owner explicitly authorized manual production deployment.
+- Render deploy `dep-dcmin7942hec73eo12bg` for service `srv-dcme15bl550s738dak50` completed with status `live` at `2026-12-24T14:27:22.992284Z`.
+- Deployed main commit: `02b635edc927cb6e57777fd6b6dfd1ae121ea95d`.
+- Build/package installation succeeded; Render reported deploy live. Service remains Free plan, auto-deploy OFF. No paid resource or secret was added.
+- `app/web/index.html` on GitHub main contains the `Top 10` nav link to `#top-coins`; `app/web/app.js` contains the `/api/v1/coins/top-market-cap` client integration.
+- Direct Render env key-name listing returned no direct keys, but linked environment-group values are excluded. Presence of `COINGECKO_DEMO_API_KEY` is unknown, not confirmed absent.
+- Web inspection could open the production root page but could not retrieve JSON endpoints `/api/v1/coins/top-market-cap` or `/api/v1/health`. Its extracted root-page text did not show the Top 10 table. Do not claim ten names are visibly rendering yet.
+- Next: verify whether free `COINGECKO_DEMO_API_KEY` is set directly or via linked env group. If missing, guide owner to add it securely in Render Dashboard; never request the value in chat. Then test the top-market-cap endpoint and actual browser-rendered table for ten ranked rows, descending market cap, USD prices, 24h changes and timestamps. Record API/browser evidence and any failures.
+- Status: DEPLOYMENT LIVE; API AND UI DATA ACCEPTANCE PENDING.
