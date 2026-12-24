@@ -18,10 +18,16 @@ def test_directory_loads_catalogue_and_batched_prices_with_provenance():
                 {"id": "bitcoin", "symbol": "btc", "name": "Bitcoin"},
             ]
         else:
-            payload = {
-                "bitcoin": {"usd": 67000.0, "usd_24h_change": 1.5, "last_updated_at": now},
-                "ethereum": {"usd": 3500.0, "usd_24h_change": -0.5, "last_updated_at": now},
-            }
+            payload = [
+                {"id": "bitcoin", "current_price": 67000.0, "price_change_percentage_24h": 1.5,
+                 "market_cap": 1300000000000, "total_volume": 25000000000, "market_cap_rank": 1,
+                 "image": "https://coin-images.coingecko.com/coins/images/1/large/bitcoin.png",
+                 "last_updated": datetime.now(timezone.utc).isoformat()},
+                {"id": "ethereum", "current_price": 3500.0, "price_change_percentage_24h": -0.5,
+                 "market_cap": 420000000000, "total_volume": 12000000000, "market_cap_rank": 2,
+                 "image": "https://coin-images.coingecko.com/coins/images/279/large/ethereum.png",
+                 "last_updated": datetime.now(timezone.utc).isoformat()},
+            ]
         return json.dumps(payload).encode()
     adapter = CoinGeckoAdapter(http_get=http_get, api_key="test-key")
     result = adapter.get_directory(page=1, limit=2)
@@ -30,10 +36,13 @@ def test_directory_loads_catalogue_and_batched_prices_with_provenance():
     assert result["live_verified"] is False
     assert result["coins"][0]["id"] == "bitcoin"
     assert result["coins"][0]["price_usd"] == 67000
-    assert result["coins"][0]["data_status"] == "aggregated_price"
+    assert result["coins"][0]["data_status"] == "aggregated_market_data"
+    assert result["coins"][0]["market_cap_usd"] == 1300000000000
+    assert result["coins"][0]["volume_24h_usd"] == 25000000000
+    assert result["coins"][0]["image_url"].startswith("https://coin-images.coingecko.com/")
     assert result["coins"][0]["live_verified"] is False
     assert len(calls) == 2
-    assert "simple/price" in calls[1]
+    assert "/coins/markets" in calls[1]
 
 
 def test_directory_search_matches_symbol_name_and_id():
@@ -42,7 +51,7 @@ def test_directory_search_matches_symbol_name_and_id():
             {"id": "bitcoin", "symbol": "btc", "name": "Bitcoin"},
             {"id": "wrapped-bitcoin", "symbol": "wbtc", "name": "Wrapped Bitcoin"},
             {"id": "ethereum", "symbol": "eth", "name": "Ethereum"},
-        ] if "coins/list" in url else {}).encode(),
+        ] if "coins/list" in url else []).encode(),
         api_key="test-key",
     )
     result = adapter.get_directory(search="wbtc", limit=10)
