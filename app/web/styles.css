@@ -7,3 +7,5 @@
 .chart-select input{width:112px;background:#0b1827;color:var(--text);border:1px solid #36506b;padding:9px 10px;border-radius:6px;font:11px 'DM Mono';text-transform:uppercase}.chart-select .outline{padding:9px 11px;font-size:11px}
 
 .chart-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+
+.positive{color:var(--cyan)}.negative{color:#ef8c91}
