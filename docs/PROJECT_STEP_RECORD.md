@@ -477,3 +477,12 @@ Important: this review note may predate the current README and implementation. D
 
 
 - Signal integrity follow-up: null, undefined and empty indicator values are now rejected before numeric conversion, preventing JavaScript's `Number(null) === 0` behavior from treating missing inputs as valid. The panel returns NO QUALIFIED SIGNAL for incomplete indicators.
+
+
+## Release status — 2026-12-24
+- PR #16 (Top Gainers/Top Losers, left three-dot resource menu, and homepage multi-timeframe research panel) was merged to `main`.
+- PR #18 corrected the homepage signal-panel wrapper markup; PR #19 hardened signal validation so null, undefined and empty RSI/MACD inputs cannot be coerced to zero.
+- GitHub Actions passed for the feature and both follow-up corrections. The latest deployed commit is `9c767b95d0b13403ff4dab423ff49f3589e96c2d`.
+- Render deployment `dep-dcmkiarrjlhs73c79oj0` is `live`; the service health endpoint returned HTTP 200 during rollout. Production URL: https://crypto-live-data-network-api.onrender.com
+- Render auto-deploy remains disabled. Future production deploys still require explicit approval.
+- The homepage signal defaults to BTCUSDT and evaluates Binance Spot 1h/4h/1d candles. BUY/SELL RESEARCH require full three-timeframe alignment; incomplete inputs produce NO QUALIFIED SIGNAL. Candle research is not live-trade verification and no orders are placed.
