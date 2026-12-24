@@ -683,6 +683,8 @@ def get_research_summary(
                 "exchange": market["exchange"], "symbol": market["symbol"],
                 "timeframe": interval, "requested_candles": limit,
                 "primary_exchange": "binance", "fallback_used": fallback_used,
+                "candle_cache_status": cache_status,
+                "candle_cache_age_seconds": cache_age,
             },
             "market_observation": trade if market["exchange"] == "binance" else None,
             "candle_window": {
