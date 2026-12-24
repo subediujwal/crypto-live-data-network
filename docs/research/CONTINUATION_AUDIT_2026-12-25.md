@@ -47,9 +47,9 @@ The initial audit found that `GET /api/v1/research/hourly/{report_name}?force=tr
 
 Main commit `2c6e327669f27d53cd5746bd91542058ae38e1d8` added aggregate process-local request-budget counters, reset semantics and the private-only `GET /api/v1/ops/request-budgets` endpoint. The route is hidden in public mode and protected by the existing HTTP Basic middleware in private mode. It exposes current-window counts and cumulative allowed/rejected totals without client-IP, forwarded-header or symbol-level visitor data. This is not distributed/per-user quota enforcement, durable metrics, or a replacement for structured logs.
 
-### F-05 — Deployment access and provider licensing are release gates
+### F-05 — Provider licensing/access gates apply to the separate Crypto Live Data API
 
-Render currently has a public IP allowlist (`0.0.0.0/0`) and no verified private-mode configuration. The app middleware defaults to public. The provider audit records CoinPaprika Free as personal-use only and unresolved for unrestricted public redistribution. The owner has said the project is for personal research; this does not itself make a publicly reachable service compliant. Before release, choose private access and verify it, obtain written provider clarification, or replace the provider with a source whose terms fit the intended distribution.
+Render currently has a public IP allowlist (`0.0.0.0/0`) and the API middleware defaults to public. The provider audit records CoinPaprika Free as personal-use only and unresolved for unrestricted public redistribution. This is a release gate for the Crypto Live Data API service; it is not evidence that the separate New Research static dashboard uses CoinPaprika. Before exposing the Crypto Live Data API publicly, select private access, obtain written provider clarification, or replace the provider with a source whose terms fit the intended distribution.
 
 ## Roadmap gaps still open
 
@@ -67,21 +67,22 @@ Render currently has a public IP allowlist (`0.0.0.0/0`) and no verified private
 
 ## Verification limits
 
-- External website fetches through the web inspection channel were inaccessible during this audit.
-- Render service metadata and deploy history were available; recent Render application logs show health HTTP 200, but no direct authenticated/unauthenticated end-to-end API route tests were run against production.
-- No claim is made that live market feeds, coin profile navigation, candlestick rendering, scheduled publishing, or the separate static site were verified live.
-- Exact-head CI for `be2d66a...` remained in progress when inspected.
+- The Render static website could not be opened through the web inspection channel. GitHub source, Render metadata/deploy history and CI were used instead.
+- The deployed New Research workflow run `51639194437` passed the homepage HTTP smoke check, but its Binance Futures probe returned HTTP 451 from the GitHub Actions runner. A separate read-only web fetch retrieved Binance BTCUSDT ticker data and server time. Provider access is therefore egress-dependent; neither result proves access from the user's Nepal device/network. Never bypass regional restrictions.
+- Render API logs show health HTTP 200, but no direct authenticated/unauthenticated end-to-end API route tests were run against production.
+- No claim is made that the live user's browser, deployed coin profiles, charts, or scheduled publishing have been verified end-to-end.
+- Latest main head at follow-up: `c9efbee7164a30816e4ef5ef78b4664c977ed5ed`; exact-head CI run `51678160592` passed. The backend suite reported 212 passed / 1 existing warning; frontend syntax passed and 22 frontend market-data regressions passed.
 
 ## Next execution order
 
-1. Audit remaining expensive/forced operations, especially the public Top 10,000 refresh POST, and verify its single-flight and failed-retry cooldown behaviour with tests.
-2. Continue bounded analyst API integration using the pure five-timeframe contract, preserving separate candle-coverage and latest-trade freshness fields.
-3. Implement durable historical storage only if a genuinely free, reliable option is available; document sleep/restart and retention limits before relying on it.
-4. Add the accessible tabular OHLCV alternative and keyboard-operable chart exploration.
-5. Implement a visible selected-coin analyst summary in the primary search-to-chart workflow.
-6. Design and verify recurring research publication and report delivery; the current workflow remains manual unless a free schedule is explicitly enabled and verified.
-7. Re-verify the deployed New-research dashboard's real Binance responses, completed-candle signals, stale/error states and detail navigation.
-8. Keep production deployment blocked until the owner selects the access model, provider licensing is resolved, and explicit deployment approval is obtained.
+1. Continue bounded analyst API integration using the pure five-timeframe contract, preserving separate candle-coverage and latest-trade freshness fields.
+2. Implement durable historical storage only if a genuinely free, reliable option is available; document sleep/restart and retention limits before relying on it.
+3. Add the accessible tabular OHLCV alternative and keyboard-operable chart exploration.
+4. Implement a visible selected-coin analyst summary in the primary search-to-chart workflow.
+5. Design and verify recurring research publication and report delivery; the Crypto Live Data API workflow remains manual unless a free schedule is explicitly enabled and verified.
+6. Verify the New Research website's completed-candle calculations, direct-symbol profiles, Audit reports catalogue, stale/error states and actual target-network Binance availability.
+7. Verify the deployed Crypto Live Data API routes and market sources after owner-approved deployment.
+8. Keep production deployment gated by access model, provider licensing and explicit owner approval.
 
 ## Safety and cost
 
@@ -124,3 +125,12 @@ No money was spent. No paid resource, database, subscription, API credential, ex
 - Existing tests cover the Top 10,000 single-flight, ready-cache, local/provider cooldown and API Retry-After behaviour. No additional code change was needed.
 - Detailed report: `docs/research/EXPENSIVE_OPERATION_ACCESS_AUDIT_2026-12-25.md`.
 - Main CI `51677612274` passed: 212 backend tests / 1 warning, frontend syntax and 22 frontend regressions.
+
+
+## 2026-12-25 follow-up — public Top 10,000 refresh audited
+
+- Audited every POST/PUT/PATCH/DELETE route and force parameter in main. The only public POST is the explicit Top 10,000 refresh action.
+- Its adapter returns an existing ready cache, coalesces concurrent calls into one background worker, and enforces the longer of its five-minute failed-retry cooldown and provider Retry-After. CoinLore requests are serialized and paced at approximately one request per second.
+- Status GET is read-only; snapshot GET is cache-only. Existing tests cover ready-cache short-circuit, in-progress single-flight, failed-retry cooldown, provider Retry-After and API 429 headers. No additional auth gate or duplicate request-budget rule was needed.
+- Detailed evidence: `docs/research/EXPENSIVE_OPERATION_ACCESS_AUDIT_2026-12-25.md`.
+- Main CI after the audit passed: 212 backend tests / 1 warning, frontend syntax and 22 frontend regressions.
