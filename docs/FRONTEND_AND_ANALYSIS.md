@@ -6,7 +6,7 @@
 - Selecting a search result opens the individual `/asset/{coin_id}` research profile in a separate browser tab so the search/dashboard remains available.
 - Individual profiles show provider sections independently, preserve missing/unavailable states, and include a daily aggregated OHLCV candlestick chart. The profile chart is not exchange-native trade data and is not live-verified.
 - The Top 10,000 ranked browser directory and its dependent Top Gainers/Top Losers views have been removed. The server-side snapshot endpoint/cache remains optional but the browser no longer requests the 100-page list.
-- The Top 100 market-cap table uses CoinLore aggregated rankings with visible source attribution and provider/service timestamps. Aggregated rankings are not executable liquidity or exchange-specific trades.
+- The Top 100 market-cap table uses CoinPaprika aggregated rankings with a labelled CoinLore fallback, and shows source attribution plus provider/service timestamps. Aggregated rankings are not executable liquidity or exchange-specific trades. CoinPaprika Free customer-facing redistribution permission remains unresolved; do not deploy this path publicly until written permission is obtained or the primary source is migrated to a provider whose terms clearly permit the intended display.
 
 ## Market Research & Signals — Binance Spot
 
@@ -30,7 +30,7 @@
 
 ## Data providers, attribution and licensing
 
-- CoinLore provides the global asset catalogue and Top 100 aggregated rankings, with visible attribution. CoinPaprika has been removed from public market-data paths.
+- CoinLore provides the global asset catalogue and a fallback for Top 100 aggregated rankings, with visible attribution. CoinPaprika remains the Top 100 primary source in this branch; its public redistribution scope is a P0 release gate.
 - Binance Spot and USD-M Futures public data are attributed in the UI and linked to Binance API Market Data Terms and CC BY-NC-SA 4.0. The current project use is non-commercial research. Commercial/monetized use or compensated third-party signal distribution requires written provider licensing clarification/permission.
 - The site is not affiliated with or endorsed by Binance. Attribution applies to the market data and derivative research, not automatically to website source code.
 - Do not proxy, rotate, or otherwise bypass HTTP 451 or geographic/provider restrictions.
