@@ -17,6 +17,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install backend test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Run backend regression suite
+        run: pytest -q
       - name: Check application JavaScript syntax
         run: node --check app/web/app.js
       - name: Test frontend market-value formatting and live-data routing
