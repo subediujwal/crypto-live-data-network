@@ -787,3 +787,11 @@ Important: this review note may predate the current README and implementation. D
 - Added regression tests for NaN, Infinity, malformed numeric strings, booleans, malformed timestamps and invalid rank values in CoinLore directory/search responses.
 - Code commits: 1b02aeea45e8ccf2b0f936ce748466f893961f33 and 560519cedfc31e283db1bad764f6935eb0a02ff9 on draft PR #39. The latest branch-head CI must pass before merge.
 - No production deployment, provider migration, paid service, or Render configuration change.
+
+
+## 2026-12-25 — CI feedback and directory status semantics
+
+- The new CoinLore directory normalization tests initially caught an expected-status mismatch and then an implementation-scope issue in the directory renderer. The desired distinction is explicit: when all four quote metrics are absent, report `price_unavailable`; when some metrics exist and others are missing or malformed, report `partial_market_data`; complete finite metrics report `aggregated_market_data`.
+- Corrected the directory status calculation to use the normalized metric map and updated the existing quote-endpoint-unavailable test to expect `price_unavailable`.
+- Updated the active data-contract documentation to distinguish the CoinPaprika provider's current within-10-minute update window from the local five-minute cache/poll interval.
+- Exact-head CI must be rerun and pass before PR #39 is merged. The prior failing CI runs are retained as evidence that the new tests are exercising the error paths; they are not final verification.

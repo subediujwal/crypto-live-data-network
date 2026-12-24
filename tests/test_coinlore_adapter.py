@@ -445,7 +445,7 @@ def test_keyless_coin_directory_keeps_assets_visible_when_quote_endpoint_is_unav
     assert len(result["coins"]) == 1
     assert result["coins"][0]["name"] == "Bitcoin"
     assert result["coins"][0]["price_usd"] is None
-    assert result["coins"][0]["data_status"] == "partial_market_data"
+    assert result["coins"][0]["data_status"] == "price_unavailable"
     assert result["price_data_status"] == "price_unavailable"
     assert result["price_error"]["upstream_status"] == 503
     assert result["live_verified"] is False

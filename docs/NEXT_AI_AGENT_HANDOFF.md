@@ -1,5 +1,17 @@
 # Next AI Agent Handoff — Crypto Live Data Network
 
+**Current status — 2026-12-25 (supersedes the older handoff sections below)**
+
+- Active task: strengthen source provenance and directory data contracts before touching the production website.
+- Active draft PR #39: https://github.com/subediujwal/crypto-live-data-network/pull/39
+- Active branch: `foundation/source-provenance-audit`. Review the current branch head and exact-head GitHub Actions result before merging.
+- User confirms the project is for personal research for now. Provisional provider roles: CoinPaprika Top 100 primary with clearly labelled CoinLore fallback; CoinLore Top 10,000 and global directory; venue-native exchange feeds remain separate.
+- PR #39 adds page-level CoinLore timestamp consistency, safer CoinPaprika and Binance timestamp/numeric parsing, persistent provider attribution, and CoinLore directory/search finite-number and timestamp normalization. Missing optional metrics remain null and are listed in `missing_fields`.
+- Latest CI attempts identified a status expectation mismatch for an all-null directory quote. The intended contract is `price_unavailable` when every quote metric is absent, and `partial_market_data` when at least one metric is available but others are missing. A test update is in progress; do not treat PR #39 as green until exact current head CI passes.
+- No provider replacement, paid service, production merge, Render configuration change, or deployment has been made. Production deployment remains subject to explicit owner approval.
+- Read `docs/research/SOURCE_PROVIDER_AUDIT.md` for provider terms and source-role decisions. Historical sections below are retained as project chronology and may describe older branches/PRs.
+
+
 Last updated: 2026-12-24
 
 ## Current mission
