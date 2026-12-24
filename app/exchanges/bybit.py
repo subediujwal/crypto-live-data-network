@@ -127,8 +127,11 @@ class BybitAdapter:
                     or high < max(opened, closed, low) or low > min(opened, closed, high)):
                 raise ExchangeDataError("Bybit kline values are invalid or inconsistent.")
             seen_starts.add(start_ms)
-            open_time = datetime.fromtimestamp(start_ms / 1000, timezone.utc)
-            close_time = open_time.timestamp() + interval_seconds
+            try:
+                open_time = datetime.fromtimestamp(start_ms / 1000, timezone.utc)
+                close_time = open_time.timestamp() + interval_seconds
+            except (OverflowError, OSError, ValueError) as exc:
+                raise ExchangeDataError("Bybit returned an out-of-range kline timestamp.") from exc
             candles.append({
                 "open_time": open_time.isoformat(),
                 "close_time": datetime.fromtimestamp(close_time, timezone.utc).isoformat(),
@@ -144,6 +147,6 @@ class BybitAdapter:
             "received_at": received.isoformat(),
             "timestamp_semantics": "Bybit kline startTime is the candle bucket opening time in Unix milliseconds; close_time is the calculated bucket boundary, not a latest-trade event timestamp.",
             "data_status": "timestamped_candles", "live_verified": False,
-            "candles": candles, "fallback": None,
+            "candles": candles, "candle_count": len(candles), "fallback": None,
         }
 
