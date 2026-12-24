@@ -39,7 +39,7 @@ jobs:
         shell: bash
         run: |
           if git ls-remote --exit-code --heads origin signals/archive >/dev/null 2>&1; then
-            git fetch origin signals/archive
+            git fetch origin +refs/heads/signals/archive:refs/remotes/origin/signals/archive
             git worktree add -B signals/archive ../signals-archive origin/signals/archive
           else
             git worktree add --detach ../signals-archive
