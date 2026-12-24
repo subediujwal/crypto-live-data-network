@@ -62,3 +62,5 @@ The existing Render Web Service is on the Free plan. Free-tier sleep behavior, q
 - Technical analysis is descriptive and does not generate trading instructions.
 
 See [Architecture](docs/ARCHITECTURE.md), [Data contract](docs/DATA_CONTRACT.md), [Frontend and analysis](docs/FRONTEND_AND_ANALYSIS.md), and [Roadmap](docs/ROADMAP.md).
+
+Technical-analysis endpoints request 250 candles by default so 200-period moving averages can be calculated from completed observations. Results include EMA 9/20/50/200, SMA 20/50/200 (200-period fields remain null when history is insufficient), RSI, MACD, Bollinger Bands, ATR, VWAP, momentum, support/resistance, and a 20-candle volume ratio.
