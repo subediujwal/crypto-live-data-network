@@ -58,6 +58,7 @@ class BinanceFuturesResearchAdapter:
         self._request_lock = threading.Lock()
         self._cooldown_until = 0.0
         self._cooldown_status = 429
+        self._blocked_status: int | None = None
         self._cache_lock = threading.Lock()
         self._cache: dict[tuple[str, str, int], tuple[float, dict]] = {}
         self._key_locks_guard = threading.Lock()
@@ -87,6 +88,12 @@ class BinanceFuturesResearchAdapter:
         query = urlencode(params or {})
         url = f"{self.base_url}{path}" + (f"?{query}" if query else "")
         with self._request_lock:
+            if self._blocked_status == 451:
+                raise BinanceFuturesResearchError(
+                    "Binance returned HTTP 451; upstream access is restricted. "
+                    "Automatic retries are disabled for this process.",
+                    status_code=451,
+                )
             remaining = self._cooldown_until - time.monotonic()
             if remaining > 0:
                 raise BinanceFuturesResearchError(
@@ -97,6 +104,13 @@ class BinanceFuturesResearchAdapter:
             try:
                 raw = self._http_get(url, self.timeout_seconds)
             except BinanceFuturesResearchError as exc:
+                if exc.status_code == 451:
+                    self._blocked_status = 451
+                    raise BinanceFuturesResearchError(
+                        "Binance returned HTTP 451; upstream access is restricted. "
+                        "Automatic retries are disabled for this process.",
+                        status_code=451,
+                    ) from exc
                 if exc.status_code in (418, 429) or (exc.status_code is not None and 500 <= exc.status_code < 600):
                     default_delay = 5 if exc.status_code is not None and 500 <= exc.status_code < 600 else 60
                     try:
