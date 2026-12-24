@@ -46,6 +46,23 @@ def _quote_from_symbol(symbol):
     return None
 
 
+def _base_from_symbol(symbol, quote):
+    if not isinstance(symbol, str) or not isinstance(quote, str):
+        return None
+    normalized = symbol.strip().upper().replace("/", "-")
+    if "-" in normalized:
+        parts = normalized.split("-")
+        if len(parts) != 2 or parts[1] != quote:
+            return None
+        base = parts[0]
+    elif normalized.endswith(quote) and len(normalized) > len(quote):
+        base = normalized[:-len(quote)]
+    else:
+        return None
+    # Kraken uses XBT for Bitcoin while other venues use BTC.
+    return "BTC" if base == "XBT" else base
+
+
 def _validate_positive_setting(value, name):
     parsed = _number(value)
     if parsed is None or parsed <= 0:
@@ -113,7 +130,7 @@ def _normalize_timeframes(timeframe_rows):
     return normalized, successful, missing, sorted(duplicates), warnings
 
 
-def _normalize_observations(observations, *, generated, max_trade_age_seconds):
+def _normalize_observations(observations, *, generated, max_trade_age_seconds, expected_base):
     rows = observations if isinstance(observations, list) else []
     normalized = []
     eligible = []
@@ -126,7 +143,8 @@ def _normalize_observations(observations, *, generated, max_trade_age_seconds):
             "exchange": row.get("exchange"),
             "symbol": row.get("symbol"),
             "price": _number(row.get("price")),
-            "quote_currency": row.get("quote_currency").upper() if isinstance(row.get("quote_currency"), str) else None,
+            "quote_currency": row.get("quote_currency").upper().strip() if isinstance(row.get("quote_currency"), str) else None,
+            "base_asset": None,
             "data_status": row.get("data_status", "unavailable"),
             "live_verified": row.get("live_verified") is True,
             "source_timestamp": row.get("source_timestamp"),
@@ -139,18 +157,25 @@ def _normalize_observations(observations, *, generated, max_trade_age_seconds):
         }
         source_time = _parse_time(item["source_timestamp"])
         received_time = _parse_time(item["received_at"])
+        item["base_asset"] = _base_from_symbol(item["symbol"], item["quote_currency"])
         if (
             item["live_verified"]
             and item["data_status"] == "verified_recent_trade"
             and item["price"] is not None
             and item["price"] > 0
             and item["quote_currency"]
+            and item["base_asset"] == expected_base
             and source_time is not None
             and received_time is not None
         ):
-            age = (received_time - source_time).total_seconds()
+            age_at_receipt = (received_time - source_time).total_seconds()
+            age_at_report = (generated - source_time).total_seconds()
             receipt_lag = (generated - received_time).total_seconds()
-            if -5 <= age <= max_trade_age_seconds and -5 <= receipt_lag <= 60:
+            if (
+                -5 <= age_at_receipt <= max_trade_age_seconds
+                and -5 <= age_at_report <= max_trade_age_seconds
+                and -5 <= receipt_lag <= max_trade_age_seconds
+            ):
                 item["reference_eligible"] = True
                 item["freshness_status"] = "fresh"
                 item["_event_time"] = source_time
@@ -158,12 +183,12 @@ def _normalize_observations(observations, *, generated, max_trade_age_seconds):
             else:
                 item["freshness_status"] = "stale_or_clock_skewed"
         elif item["live_verified"]:
-            item["freshness_status"] = "missing_or_invalid_event_metadata"
+            item["freshness_status"] = "wrong_asset_or_quote_or_invalid_event_metadata"
         normalized.append(item)
     return normalized, eligible, warnings
 
 
-def _confidence(direction, timeframe_rows, exchange_agreement):
+def _confidence(direction, timeframe_rows, exchange_agreement, *, exchange_comparison_available=False):
     successful = [row for row in timeframe_rows if isinstance(row.get("analysis"), dict)]
     aligned = sum(row["analysis"].get("trend") == direction for row in successful)
     alignment = aligned / len(TIMEFRAMES)
@@ -211,7 +236,7 @@ def _confidence(direction, timeframe_rows, exchange_agreement):
             "successful_timeframes": len(successful),
             "momentum_observations": len(momentum_votes),
             "structure_observations": len(structure_votes),
-            "quote_aligned_event_time_comparison": exchange_agreement > 0,
+            "quote_aligned_event_time_comparison": exchange_comparison_available,
         },
     }
 
@@ -228,7 +253,7 @@ def _scenario(direction, current_price, atr_value, support, resistance, confiden
         target_1, target_2 = trigger - 1.5 * atr_value, trigger - 3.0 * atr_value
         activation = "A completed 4h candle closes below the reference trigger."
     risk = abs(trigger - invalidation)
-    if risk <= 0 or not all(math.isfinite(value) for value in (trigger, invalidation, target_1, target_2)):
+    if risk <= 0 or not all(math.isfinite(value) and value > 0 for value in (trigger, invalidation, target_1, target_2)):
         return None
     zone_half_width = 0.15 * atr_value
     return {
@@ -271,12 +296,18 @@ def build_analyst_report(
     max_skew = _validate_positive_setting(max_event_skew_seconds, "max_event_skew_seconds")
     max_age = _validate_positive_setting(max_trade_age_seconds, "max_trade_age_seconds")
     quote = candle_quote_currency.upper() if isinstance(candle_quote_currency, str) else _quote_from_symbol(normalized_symbol)
-    if quote is not None and not re.fullmatch(r"[A-Z0-9]{2,10}", quote):
-        raise ValueError("candle_quote_currency must be a valid quote-currency code.")
+    if quote is not None:
+        quote = quote.strip()
+        if not re.fullmatch(r"[A-Z0-9]{2,10}", quote):
+            raise ValueError("candle_quote_currency must be a valid quote-currency code.")
+    expected_base = _base_from_symbol(normalized_symbol, quote) if quote else None
+    if quote and expected_base is None:
+        raise ValueError("candle_quote_currency does not match the requested symbol.")
 
     timeframes, successful, missing, duplicates, timeframe_warnings = _normalize_timeframes(timeframe_rows)
     observations, eligible, observation_warnings = _normalize_observations(
-        exchange_observations, generated=generated, max_trade_age_seconds=max_age
+        exchange_observations, generated=generated, max_trade_age_seconds=max_age,
+        expected_base=expected_base,
     )
     quote_compatible = [row for row in eligible if quote and row["quote_currency"] == quote]
     preferred = sorted(quote_compatible, key=lambda row: _PREFERRED_VENUES.get(row.get("exchange"), 99))
@@ -330,8 +361,12 @@ def build_analyst_report(
 
     scenarios = {"bullish": None, "bearish": None}
     if not reasons:
-        bull_confidence = _confidence("bullish", successful, exchange_agreement)
-        bear_confidence = _confidence("bearish", successful, exchange_agreement)
+        bull_confidence = _confidence(
+            "bullish", successful, exchange_agreement, exchange_comparison_available=spread is not None
+        )
+        bear_confidence = _confidence(
+            "bearish", successful, exchange_agreement, exchange_comparison_available=spread is not None
+        )
         scenarios = {
             "bullish": _scenario("bullish", current_price, atr_value, support, resistance, bull_confidence),
             "bearish": _scenario("bearish", current_price, atr_value, support, resistance, bear_confidence),
