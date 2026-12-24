@@ -40,6 +40,7 @@ def test_global_budget_is_shared_across_different_client_addresses():
     assert response.headers["retry-after"] == "60"
     assert response.headers["ratelimit-limit"] == "2"
     assert response.headers["ratelimit-remaining"] == "0"
+    assert response.headers["ratelimit-reset"] == "60"
     assert response.headers["cache-control"] == "no-store"
     assert response.json()["scope"] == "all_visitors_on_this_instance"
 
@@ -90,7 +91,10 @@ def test_default_budgets_cover_expensive_routes_not_health_or_status():
     expected = {
         ("coin-research", "/api/v1/coin-research/"),
         ("futures-research", "/api/v1/research/binance-futures/"),
+        ("analysis-candles", "/api/v1/analysis/binance/"),
         ("analysis-candles", "/api/v1/analysis/multi-timeframe/"),
+        ("analysis-candles", "/api/v1/research/summary/"),
+        ("analysis-candles", "/assistant/market/"),
         ("coin-directory-search", "/api/v1/coins"),
         ("coinpaprika-top100", "/api/v1/coins/top-market-cap"),
     }
