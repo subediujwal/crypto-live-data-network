@@ -230,6 +230,15 @@ def test_data_quality_does_not_claim_exchange_connectivity_without_probes():
     assert all(source["status"] == "configured_not_checked" for source in body["sources"])
 
 
+def test_market_rankings_route_returns_aggregated_lists(monkeypatch):
+    from app import main
+    payload = {"top_gainers": [{"id":"btc"}], "top_losers": [], "top_volume": [], "live_verified": False}
+    monkeypatch.setattr(main.coingecko_adapter, "get_market_rankings", lambda: payload)
+    response = client.get("/api/v1/market/rankings")
+    assert response.status_code == 200
+    assert response.json()["top_gainers"][0]["id"] == "btc"
+
+
 def test_global_market_route_returns_provider_snapshot(monkeypatch):
     from app import main
     payload = {"market_cap_usd": 1000, "btc_dominance_pct": 50.0, "live_verified": False}
