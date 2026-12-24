@@ -503,7 +503,7 @@ function drawCoinResearchCandles(section){
  for(let i=0;i<=4;i++){
   const value=max-span*i/4,yy=pad.top+plotH*i/4;
   ctx.strokeStyle="rgba(128,145,170,.22)";ctx.beginPath();ctx.moveTo(pad.left,yy);ctx.lineTo(width-pad.right,yy);ctx.stroke();
-  ctx.fillStyle="#64748b";ctx.fillText(value.toLocaleString("en-US",{maximumFractionDigits:8}),width-pad.right+7,yy+4);
+  ctx.fillStyle="#64748b";ctx.fillText(value.toLocaleString("en-US",{maximumSignificantDigits:7}),width-pad.right+7,yy+4);
  }
  const step=plotW/candles.length,body=Math.max(2,Math.min(13,step*.62));
  candles.forEach((candle,index)=>{
@@ -515,7 +515,7 @@ function drawCoinResearchCandles(section){
  });
  const last=candles[candles.length-1],lastY=y(last.c);
  ctx.strokeStyle="#3861fb";ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(pad.left,lastY);ctx.lineTo(width-pad.right,lastY);ctx.stroke();ctx.setLineDash([]);
- ctx.fillStyle="#3861fb";ctx.fillText(last.c.toLocaleString("en-US",{maximumFractionDigits:8}),width-pad.right+7,lastY-7);
+ ctx.fillStyle="#3861fb";ctx.fillText(last.c.toLocaleString("en-US",{maximumSignificantDigits:7}),width-pad.right+7,lastY-7);
  empty.classList.add("hidden");
  const firstDate=new Date(candles[0].time),lastDate=new Date(last.time);
  const received=section.received_at?new Date(section.received_at):null;
