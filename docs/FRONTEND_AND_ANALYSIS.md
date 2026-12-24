@@ -32,3 +32,7 @@ The overview calls the versioned `/api/v1/market/global` endpoint and displays a
 The dashboard displays 24-hour gainers, losers and volume leaders derived from the top 100 assets by CoinGecko market-cap order. The coverage label is visible next to the panel, the endpoint cache age is shown, and rankings refresh periodically. This is a limited-universe market-mover view, not an all-market ranking or an exchange-specific signal.
 
 Analysis requests also carry a request ID. If users change symbol/timeframe or request a newer analysis before an earlier response returns, the earlier response is discarded and cannot overwrite the current indicator view. The panel labels the requested interval and completed-candle count.
+
+
+## Expanded technical indicators
+The indicator panel includes EMA 9/20/50/200, SMA 20/50/200, RSI 14, MACD and signal/histogram, Bollinger Bands, ATR 14, VWAP, 5/20-candle momentum, per-candle realized volatility, local-pivot support/resistance, breakout/market structure and a 20-candle average-volume ratio. The analysis UI requests 250 candles by default; 200-period averages remain unavailable (null) if the completed-candle sample is shorter than 200.
