@@ -86,6 +86,7 @@ test("stale Coinbase trade is displayed as stale, never live-verified", async ()
     ...freshTrade("66000", url.includes("BTC-USD") ? "BTC-USD" : "ETH-USD"),
     live_verified: false,
     data_status: "stale_trade",
+    source_timestamp: new Date(Date.now() - 90000).toISOString(),
     freshness: { age_ms: 90000, max_age_ms: 30000 },
   }));
   await h.loadPrices();
