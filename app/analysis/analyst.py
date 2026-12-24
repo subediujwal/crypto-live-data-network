@@ -361,7 +361,7 @@ def build_analyst_report(
     if quote is None:
         reasons.append("The candle quote currency is unknown; a compatible reference trade cannot be selected.")
     if current_price is None:
-        reasons.append("No fresh verified recent trade is available in the candle quote currency.")
+        reasons.append("No fresh verified recent trade is available in the same quote currency as the candle analysis.")
     if len(successful) < 3:
         reasons.append("Fewer than three distinct required timeframes have sufficient completed-candle analysis.")
     if atr_value is None or atr_value <= 0:
