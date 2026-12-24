@@ -43,6 +43,31 @@ let coinPage=1;
 let coinPages=1;
 let coinSearch="";
 let coinsLoading=false;
+async function loadFutures(){
+ const symbol=$("chart-symbol").value.trim().toUpperCase();
+ const status=$("futures-status");
+ const button=$("load-futures");
+ button.disabled=true;button.textContent="Loading…";
+ status.textContent="Fetching independent USDⓈ-M futures market-data endpoints…";
+ $("futures-history").innerHTML="";
+ try{
+  const report=await get("/api/v1/futures/"+encodeURIComponent(symbol));
+  const mark=report.mark_price||{},funding=report.funding_history||{},oi=report.open_interest||{},oiHistory=report.open_interest_history||{},basis=report.basis_history||{};
+  const quote=symbol.endsWith("USDT")?"USDT":"USD";
+  const rate=mark.last_funding_rate;
+  const latestOi=(oiHistory.records||[]).slice(-1)[0];
+  const latestBasis=(basis.records||[]).slice(-1)[0];
+  $("futures-metrics").innerHTML='<article class="metric"><span>MARK PRICE</span><strong>'+fmt(mark.mark_price,quote)+'</strong><small>'+safe(mark.data_status||"unavailable")+'</small></article><article class="metric"><span>INDEX PRICE</span><strong>'+fmt(mark.index_price,quote)+'</strong><small>Source: Binance futures index</small></article><article class="metric"><span>LAST FUNDING</span><strong>'+(rate===null||rate===undefined?"—":(Number(rate)*100).toFixed(4)+"%")+'</strong><small>Next: '+safe(mark.next_funding_time||"unavailable")+'</small></article><article class="metric"><span>OPEN INTEREST</span><strong>'+numFmt(oi.open_interest_contracts)+'</strong><small>'+safe(oi.data_status||"unavailable")+'</small></article>';
+  const fundingRows=(funding.records||[]).slice(-8).reverse().map(row=>'<tr><td>'+safe(row.funding_time)+'</td><td>'+((Number(row.funding_rate)*100).toFixed(4))+'%</td><td>'+fmt(row.mark_price,quote)+'</td><td>'+safe(row.rate_type||"—")+'</td></tr>').join("");
+  const oiRows=(oiHistory.records||[]).slice(-8).reverse().map(row=>'<tr><td>'+safe(row.timestamp)+'</td><td>'+numFmt(row.sum_open_interest)+'</td><td>'+fmt(row.sum_open_interest_value,quote)+'</td></tr>').join("");
+  $("futures-history").innerHTML='<div class="futures-history-grid"><div><h3>FUNDING HISTORY</h3><div class="table-wrap"><table><thead><tr><th>FUNDING TIME</th><th>RATE</th><th>MARK PRICE</th><th>TYPE</th></tr></thead><tbody>'+(fundingRows||'<tr><td colspan="4">No funding history available.</td></tr>')+'</tbody></table></div></div><div><h3>OPEN INTEREST · 1H</h3><div class="table-wrap"><table><thead><tr><th>PERIOD END</th><th>CONTRACTS</th><th>VALUE</th></tr></thead><tbody>'+(oiRows||'<tr><td colspan="3">No open-interest history available.</td></tr>')+'</tbody></table></div></div></div><div class="futures-basis"><b>BASIS · PERPETUAL</b><span>'+ (latestBasis?fmt(latestBasis.basis,quote):"—")+'</span><small>'+ (latestBasis?(Number(latestBasis.basis_rate)*100).toFixed(4)+"% basis rate":"No basis history")+'</small></div>';
+  status.textContent="Binance USDⓈ-M · "+safe(report.data_quality.status)+" · "+report.data_quality.successful_components+"/"+report.data_quality.required_components+" components · generated "+safe(report.generated_at);
+ }catch(e){
+  $("futures-metrics").innerHTML='<div class="empty">Futures data unavailable: '+safe(e.message)+'</div>';
+  status.textContent="Futures request failed: "+safe(e.message);
+ }finally{button.disabled=false;button.textContent="Load futures metrics";}
+}
+
 async function loadSignalArchive(){
  const status=$("signal-archive-status");
  status.textContent="Loading versioned signal archive and performance summary…";
@@ -368,4 +393,4 @@ $("chart-older").addEventListener("click",()=>{
  chartEndTimeMs=Math.max(0,Date.parse(state.candles[0].open_time)-1);loadChart();
 });
 $("chart-latest").addEventListener("click",()=>{chartEndTimeMs=null;loadChart();});
-const coinMatch=window.location.pathname.match(/^\/coin\/([A-Z0-9]{5,20})$/i);if(coinMatch)$("chart-symbol").value=coinMatch[1].toUpperCase();function updateCoinPageLink(){const symbol=$("chart-symbol").value.trim().toUpperCase();$("coin-page-link").href="/coin/"+encodeURIComponent(symbol);}updateCoinPageLink();$("chart-symbol").addEventListener("input",updateCoinPageLink);$("chart-interval").addEventListener("change",()=>{chartEndTimeMs=null;loadChart();loadAnalysis();});$("symbol-apply").addEventListener("click",()=>{chartEndTimeMs=null;loadChart();loadAnalysis();});$("chart-symbol").addEventListener("keydown",event=>{if(event.key==="Enter"){chartEndTimeMs=null;loadChart();loadAnalysis();}});window.addEventListener("resize",()=>{if($("chart-interval"))loadChart();});$("run-analyst").addEventListener("click",loadAnalyst);$("refresh-signals").addEventListener("click",loadSignalArchive);loadSignalArchive();loadChart();loadGlobalMarket();loadMarketRankings();setInterval(()=>{if(!document.hidden){loadGlobalMarket();loadMarketRankings();}},60000);if(coinMatch)loadAnalysis();
+const coinMatch=window.location.pathname.match(/^\/coin\/([A-Z0-9]{5,20})$/i);if(coinMatch)$("chart-symbol").value=coinMatch[1].toUpperCase();function updateCoinPageLink(){const symbol=$("chart-symbol").value.trim().toUpperCase();$("coin-page-link").href="/coin/"+encodeURIComponent(symbol);}updateCoinPageLink();$("chart-symbol").addEventListener("input",updateCoinPageLink);$("chart-interval").addEventListener("change",()=>{chartEndTimeMs=null;loadChart();loadAnalysis();});$("symbol-apply").addEventListener("click",()=>{chartEndTimeMs=null;loadChart();loadAnalysis();});$("chart-symbol").addEventListener("keydown",event=>{if(event.key==="Enter"){chartEndTimeMs=null;loadChart();loadAnalysis();}});window.addEventListener("resize",()=>{if($("chart-interval"))loadChart();});$("run-analyst").addEventListener("click",loadAnalyst);$("refresh-signals").addEventListener("click",loadSignalArchive);$("load-futures").addEventListener("click",loadFutures);loadSignalArchive();loadChart();loadGlobalMarket();loadMarketRankings();setInterval(()=>{if(!document.hidden){loadGlobalMarket();loadMarketRankings();}},60000);if(coinMatch)loadAnalysis();
