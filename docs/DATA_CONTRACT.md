@@ -156,7 +156,7 @@ The hourly JSON files are currently written into a private GitHub repository. Pu
 
 
 ## Binance USD-M Futures research API
-- `GET /api/v1/research/binance-futures/{symbol}?interval=1h&limit=100` is implemented on the feature branch as an on-demand, read-only research snapshot. It is not yet merged/deployed.
+- `GET /api/v1/research/binance-futures/{symbol}?interval=1h&limit=100` is merged to `main` in PR #34 (`4e7c9cb5dd4631429df5b60c22bb3a4261becd74`) as an on-demand, read-only research snapshot. It is not yet deployed to production.
 - The adapter calls Binance public `/fapi/v1/time`, `premiumIndex`, `fundingRate`, `openInterest`, `/futures/data/openInterestHist`, `takerlongshortRatio`, `globalLongShortAccountRatio`, `/fapi/v1/depth`, and `/fapi/v1/klines` endpoints sequentially. It uses no API key or account endpoints and caches each symbol/interval/limit snapshot for 60 seconds.
 - Each section preserves source URL, source timestamp where supplied, service receipt time, freshness age/threshold, status, raw data and any error. The combined snapshot always has `live_verified=false`; mark/index observations are not latest-trade verification.
 - Klines are filtered against Binance server time and only completed candles are returned. If server time is unavailable, candle completion is not inferred.
