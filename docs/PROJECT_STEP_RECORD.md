@@ -435,3 +435,13 @@ Important: this review note may predate the current README and implementation. D
 - Therefore PR #14 is draft-only and must NOT be merged or deployed as currently implemented. The hourly collector/publisher code can generate reports, but its private-repository output is not a usable public website data source.
 - Safe paths to evaluate with the owner: (1) separate public data-only report repository plus a narrowly scoped GitHub Actions write credential supplied/configured by the owner; or (2) browser-side hourly refresh while the dashboard is open, which is not server-side background scheduling and has no shared durable history.
 - Do not change repository visibility, create credentials, expose a token in frontend code, add unauthenticated public write endpoints, or change Render deployment settings without explicit owner decision. No secret or visibility setting has been changed.
+
+
+## 2026-12-24 — Hourly research dashboard publication hardening
+
+- Confirmed the source repository is private; direct public raw GitHub URLs in the initial dashboard implementation could not be read by website visitors.
+- Replaced those frontend URLs with same-origin backend routes `/api/v1/research/hourly/latest` and `/api/v1/research/hourly/history`.
+- Added a strict allowlist proxy in `app/main.py` that retrieves only the two report JSON files using `GITHUB_RESEARCH_READ_TOKEN`, a server-side fine-grained GitHub credential. It has no arbitrary path access or write capability; the token is never sent to the browser.
+- Added backend tests for missing token behavior, allowlist enforcement, successful proxy response, and credential non-disclosure. Updated frontend regression assertions and README/handoff documentation.
+- Owner setup still required before the proxy can serve reports: configure a fine-grained token restricted to this repository with Contents: read only as Render environment variable `GITHUB_RESEARCH_READ_TOKEN`. Never paste the token into chat or commit it.
+- CI for the newest branch head is queued. No merge, secret configuration, or production deployment has occurred. Render auto-deploy remains disabled. After token setup, manually dispatch the hourly workflow to seed the first report, verify API output and dashboard behavior, then seek explicit deployment approval.
