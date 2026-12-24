@@ -262,3 +262,15 @@ test("global asset directory uses keyless CoinLore search and honest search limi
   assert.match(source, /openAssetResearchInNewTab\(row\.dataset\.coinId/);
   assert.ok(cssForTest.includes(".global-coin-row{cursor:pointer}"));
 });
+
+
+test("Binance USD-M Futures research workspace is read-only and manually loaded", () => {
+  assert.match(html, /id="futures-research"/);
+  assert.match(html, /id="futures-run"/);
+  assert.match(source, /function loadFuturesResearch/);
+  assert.match(source, /futures-run.*addEventListener\("click",loadFuturesResearch\)/);
+  assert.match(source, /no data is fetched automatically/);
+  assert.match(source, /NOT LIVE-VERIFIED/);
+  assert.ok(cssForTest.includes(".futures-research-controls"));
+  assert.doesNotMatch(source, /loadFuturesResearch\(\);\s*loadFuturesResearch\(\)/);
+});
