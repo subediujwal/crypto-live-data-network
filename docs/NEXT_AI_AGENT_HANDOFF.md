@@ -135,3 +135,19 @@ Do not leave the next agent with only a chat message. The repository is the dura
 - GitHub Actions for head `3f5be6164221d75bde357c14cc0305411ff9078c`: Tests and Frontend regression tests both completed successfully.
 - PR #2: open, 45 files, head `314df62a8b741d4290afb830c9b29d51ca161314`, mergeable state clean but `rebaseable=false`. PR #4: open, 10 files, head `3f5be6164221d75bde357c14cc0305411ff9078c`, stacked on PR #2. Do not merge blindly.
 - DeepSeek review remains outstanding. Next: reconcile both external reviews, then implement focused startup/provider fixes and tests. No deployment or Render configuration change has been authorized.
+
+
+## 2026-12-24 — market-data recovery iteration 1
+- Mission priority: restore and prove genuine current data on the website. Do not work on unrelated redesign/features, do not spend money, do not use secrets/trading, and do not deploy without separate explicit owner approval.
+- Reviews from Gemini and DeepSeek agree the production startup crash is caused by unguarded #refresh binding. Feature branch already guards it.
+- Independent review identifies Coinbase public recent-trade and candle routes as working from production while Binance-dependent routes fail. The feature branch already supports Coinbase candles, but defaulted the chart to Binance and overview BTC/ETH price cards still depended on Binance.
+- Implemented on feat/primary-analysis-signal-strip:
+  - app/web/app.js: BTC/ETH overview cards now use Coinbase BTC-USD / ETH-USD recent trades, 30s event freshness, display event timestamp + receipt timestamp + event age + verified/stale/unavailable status, clear old price on request failure, retain in-flight overlap guard. Commit 911820986cda16937fa2f5a1c3ef9bd81fbe5014.
+  - app/web/index.html: label cards as USD / Coinbase and default chart provider to Coinbase. Commit 1a2cb9832a0b62e9b44e5c7da7e251c600f75009.
+  - tests/frontend_market_data.test.cjs: test Coinbase route mapping, freshness labels, failure clearing, overlap guard, startup guard, and Coinbase chart default. Commit 75f0dd0da2f6c4549c805b62cb3f9741efc204b5.
+  - Frontend workflow updated to run the regression file: 42446b1205ea040065df3db0c790d6b61717596a.
+  - Combined tests workflow updated to run frontend regressions alongside pytest: 8b5c9378ca6ff5c7e23aa84b45bcdfd07913c1cd.
+- CI for exact head 8b5c9378ca6ff5c7e23aa84b45bcdfd07913c1cd produced frontend workflow run 51597854069; last checked status queued, not yet a passing result. Recheck.
+- Production live endpoints could not be fetched by the assistant web opener in this iteration. No browser rendering, two-cycle timestamp advancement, production deployment, or screenshot is verified.
+- Next: check exact-head CI, fix failures, confirm backend test workflow ran, retrieve actual Coinbase BTC/ETH recent-trade and BTC 1h candle payloads from Render, repeat trade poll after >=30s to prove advancing event timestamps, and only after explicit owner deployment approval run the production browser check and capture screenshot. Render auto-deploy is OFF.
+- Mission status: IN PROGRESS; do not call website recovered.
