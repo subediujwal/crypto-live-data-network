@@ -83,3 +83,9 @@ To display the durable private archive in the Render API, create a fine-grained 
 
 ### GitHub Actions usage guard
 The four-hour workflow is disabled by default and only runs on schedule after the repository variable `SIGNALS_SCHEDULE_ENABLED=true` is explicitly set. With six runs per day and a five-minute job timeout, its theoretical upper bound is 900 Linux runner-minutes per 30-day month. GitHub Free includes $12 of monthly compute usage; standard Linux runners are metered at $0.006/minute, and additional usage may be billed if a payment method is present. Other workflows share the same allowance. Do not enable the schedule until the account's remaining included usage and billing controls have been checked. See [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
+
+
+## Futures market data
+- `GET /api/v1/futures/{symbol}` — Binance USDⓈ-M mark/index price, funding history, current/historical open interest and perpetual basis. See [Futures API documentation](docs/FUTURES_API.md).
+- Public market-data endpoints only; no exchange key is required.
+- Long/short account ratios and comprehensive liquidation history are deliberately excluded because of API-key requirements and unavailable/discontinued public REST coverage.
