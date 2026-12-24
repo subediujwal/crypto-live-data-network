@@ -1212,3 +1212,8 @@ Coin Metrics Community API is a possible non-commercial source for selected asse
 - Existing main code already blocks Binance 403/418/429/451 fallback and bounds aggregate signal candle fetches.
 - GitHub Actions runner allocation failed before steps (`runner_id=0`, no logs); newest tests remain unverified.
 - Render API service remains on older live commit `b59541ace443f72e92504773c18f96427c7bc421`; auto-deploy disabled; no production deployment. Provider licensing for CoinPaprika/CoinLore and Binance-derived public research remains unresolved.
+
+
+## 2026-12-25 — Latest exact-head CI runner check
+
+- Main HEAD `d4cc25e1c3c0db96c39b2ecacf4e3b7fdf1a0fae`, workflow run `51686566903`, failed before runner assignment (`runner_id=0`, empty steps/logs). No tests executed. Do not interpret as a code-test failure or a passing result.
