@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import http.client
+import math
 import os
 import threading
 import time
@@ -34,6 +35,8 @@ class CoinGeckoAdapter:
         self._catalogue_cached_at = 0.0
         self._catalogue_received_at: str | None = None
         self._price_cache: dict[str, tuple[float, dict]] = {}
+        self._global_lock = threading.Lock()
+        self._global_cache: tuple[float, dict] | None = None
 
     def _default_http_get(self, url: str, timeout: float) -> bytes:
         request = Request(url, headers={
@@ -217,3 +220,59 @@ class CoinGeckoAdapter:
                 "CoinGecko Demo API key, rate limits and monthly call quota apply.",
             ],
         }
+
+
+    def get_global_market(self) -> dict:
+        with self._global_lock:
+            now = time.monotonic()
+            if self._global_cache and now - self._global_cache[0] < 60:
+                cached = self._global_cache[1]
+                return {**cached, "cache_age_seconds": round(now - self._global_cache[0], 3)}
+            payload = self._json("/global")
+            data = payload.get("data") if isinstance(payload, dict) else None
+            if not isinstance(data, dict):
+                raise CoinGeckoDataError("CoinGecko returned an invalid global market snapshot.")
+
+            def optional_number(value, *, allow_negative: bool = False):
+                if value is None or isinstance(value, bool):
+                    return None
+                try:
+                    number = float(value)
+                except (TypeError, ValueError, OverflowError):
+                    return None
+                if not math.isfinite(number) or (not allow_negative and number < 0):
+                    return None
+                return number
+
+            updated_at = data.get("updated_at")
+            source_timestamp = None
+            if isinstance(updated_at, int) and not isinstance(updated_at, bool) and updated_at > 0:
+                try:
+                    source_timestamp = datetime.fromtimestamp(updated_at, timezone.utc).isoformat()
+                except (OverflowError, OSError, ValueError):
+                    source_timestamp = None
+            fear_greed = data.get("fear_and_greed_index")
+            fear_greed = fear_greed if isinstance(fear_greed, dict) else {}
+            received_at = datetime.now(timezone.utc).isoformat()
+            result = {
+                "schema_version": "1.0",
+                "source": self.source,
+                "source_url": f"{self.base_url}/global",
+                "market_cap_usd": optional_number((data.get("total_market_cap") or {}).get("usd") if isinstance(data.get("total_market_cap"), dict) else None),
+                "volume_24h_usd": optional_number((data.get("total_volume") or {}).get("usd") if isinstance(data.get("total_volume"), dict) else None),
+                "btc_dominance_pct": optional_number((data.get("market_cap_percentage") or {}).get("btc") if isinstance(data.get("market_cap_percentage"), dict) else None),
+                "eth_dominance_pct": optional_number((data.get("market_cap_percentage") or {}).get("eth") if isinstance(data.get("market_cap_percentage"), dict) else None),
+                "market_cap_change_24h_pct": optional_number(data.get("market_cap_change_percentage_24h_usd"), allow_negative=True),
+                "active_cryptocurrencies": data.get("active_cryptocurrencies") if isinstance(data.get("active_cryptocurrencies"), int) else None,
+                "markets": data.get("markets") if isinstance(data.get("markets"), int) else None,
+                "fear_greed_value": fear_greed.get("value") if isinstance(fear_greed.get("value"), int) else None,
+                "fear_greed_sentiment": fear_greed.get("sentiment") if isinstance(fear_greed.get("sentiment"), str) else None,
+                "source_timestamp": source_timestamp,
+                "received_at": received_at,
+                "cache_age_seconds": 0.0,
+                "data_status": "aggregated_global_snapshot",
+                "live_verified": False,
+                "limitations": ["CoinGecko global statistics are aggregated provider snapshots, not exchange-specific trade data."],
+            }
+            self._global_cache = (time.monotonic(), result)
+            return result
