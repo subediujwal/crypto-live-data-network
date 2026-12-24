@@ -38,3 +38,7 @@
 
 ## Operational constraints
 No managed market-data database, persistent market-data collector, WebSocket consumer, private exchange credentials, or automated trading is configured. Signal history is durable only when the private GitHub archive workflow has run and the Render read-only token is configured; local SQLite is ephemeral. The workflow is disabled by default and requires merge to the default branch plus explicit repository configuration. Render Free service may sleep and has resource quotas. Do not claim uninterrupted market-data collection or a live four-hour schedule before verifying it.
+
+
+## Derivatives market-data adapter
+`app/exchanges/binance_futures.py` extends the existing Binance HTTP/error-handling adapter for public USDⓈ-M futures market data. It provides mark/index price, funding history, current and 30-day open-interest history, and perpetual basis. It is separate from the Spot adapter and preserves futures venue identity, quote/units, source timestamps and freshness. No signed/private endpoint is used.
