@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass
+from datetime import datetime, timezone
 import json
 import math
 import threading
@@ -44,6 +45,94 @@ DEFAULT_GLOBAL_REQUEST_BUDGETS = (
 )
 
 
+class GlobalRequestBudgetState:
+    """Bounded sliding-window state with aggregate counters and no visitor identity."""
+
+    def __init__(
+        self,
+        rules: tuple[GlobalRequestBudgetRule, ...] = DEFAULT_GLOBAL_REQUEST_BUDGETS,
+        clock: Callable[[], float] = time.monotonic,
+    ):
+        self.rules = tuple(rules)
+        self.clock = clock
+        self._rules_by_name = {}
+        self._events = {}
+        self._counts = {}
+        for rule in self.rules:
+            previous = self._rules_by_name.get(rule.name)
+            if previous and (previous.limit, previous.window_seconds) != (rule.limit, rule.window_seconds):
+                raise ValueError(f"Rules sharing budget {rule.name!r} must use identical limits.")
+            self._rules_by_name.setdefault(rule.name, rule)
+            self._events.setdefault(rule.name, deque())
+            self._counts.setdefault(rule.name, {"admitted": 0, "rejected": 0})
+        self._lock = threading.Lock()
+        self.started_at = datetime.now(timezone.utc).isoformat()
+
+    def consume(self, rule: GlobalRequestBudgetRule) -> tuple[bool, int, int]:
+        now = self.clock()
+        with self._lock:
+            events = self._events[rule.name]
+            cutoff = now - rule.window_seconds
+            while events and events[0] <= cutoff:
+                events.popleft()
+
+            if len(events) >= rule.limit:
+                self._counts[rule.name]["rejected"] += 1
+                retry_after = max(1, math.ceil(events[0] + rule.window_seconds - now))
+                return False, retry_after, 0
+
+            events.append(now)
+            self._counts[rule.name]["admitted"] += 1
+            return True, 0, max(0, rule.limit - len(events))
+
+    def snapshot(self) -> dict:
+        now = self.clock()
+        with self._lock:
+            groups = {}
+            for name, rule in self._rules_by_name.items():
+                events = self._events[name]
+                cutoff = now - rule.window_seconds
+                while events and events[0] <= cutoff:
+                    events.popleft()
+                remaining = max(0, rule.limit - len(events))
+                retry_after = (
+                    max(1, math.ceil(events[0] + rule.window_seconds - now))
+                    if remaining == 0 and events else 0
+                )
+                groups[name] = {
+                    "limit": rule.limit,
+                    "window_seconds": rule.window_seconds,
+                    "requests_in_window": len(events),
+                    "remaining_requests": remaining,
+                    "admitted_requests_since_start": self._counts[name]["admitted"],
+                    "rejected_requests_since_start": self._counts[name]["rejected"],
+                    "retry_after_seconds_if_exhausted": retry_after,
+                }
+        return {
+            "scope": "all_visitors_on_one_application_process",
+            "started_at": self.started_at,
+            "groups": groups,
+            "limitations": [
+                "Counters and windows reset when the application process restarts or sleeps.",
+                "State is not shared across multiple workers or application instances.",
+                "Visitors share each route-group budget; one visitor can temporarily exhaust it for everyone.",
+                "No client IP, forwarded header, symbol, query string, or credential is retained.",
+                "These are admission limits, not durable provider quotas or per-user fairness controls.",
+            ],
+        }
+
+    def reset(self) -> None:
+        """Reset state for deterministic tests and controlled process lifecycle use."""
+        with self._lock:
+            for name, events in self._events.items():
+                events.clear()
+                self._counts[name] = {"admitted": 0, "rejected": 0}
+            self.started_at = datetime.now(timezone.utc).isoformat()
+
+
+GLOBAL_REQUEST_BUDGET_STATE = GlobalRequestBudgetState()
+
+
 class GlobalRequestBudgetMiddleware:
     """Enforce bounded sliding-window budgets shared by all visitors."""
 
@@ -53,31 +142,17 @@ class GlobalRequestBudgetMiddleware:
         *,
         rules: tuple[GlobalRequestBudgetRule, ...] = DEFAULT_GLOBAL_REQUEST_BUDGETS,
         clock: Callable[[], float] = time.monotonic,
+        state: GlobalRequestBudgetState | None = None,
     ):
         self.app = app
-        self.rules = tuple(rules)
-        self.clock = clock
-        # Fixed route-name keys keep state bounded. Duplicate names share a bucket.
-        self._events = {rule.name: deque() for rule in self.rules}
-        self._lock = threading.Lock()
+        self.state = state or GlobalRequestBudgetState(rules=rules, clock=clock)
+        self.rules = self.state.rules
 
     def _rule_for(self, path: str, method: str) -> GlobalRequestBudgetRule | None:
         return next((rule for rule in self.rules if rule.matches(path, method)), None)
 
     def _consume(self, rule: GlobalRequestBudgetRule) -> tuple[bool, int, int]:
-        now = self.clock()
-        with self._lock:
-            events = self._events[rule.name]
-            cutoff = now - rule.window_seconds
-            while events and events[0] <= cutoff:
-                events.popleft()
-
-            if len(events) >= rule.limit:
-                retry_after = max(1, math.ceil(events[0] + rule.window_seconds - now))
-                return False, retry_after, 0
-
-            events.append(now)
-            return True, 0, max(0, rule.limit - len(events))
+        return self.state.consume(rule)
 
     async def _reject(self, send, rule: GlobalRequestBudgetRule, retry_after: int) -> None:
         body = json.dumps({
