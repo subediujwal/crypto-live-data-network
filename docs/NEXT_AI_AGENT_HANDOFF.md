@@ -756,3 +756,11 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Ready-cache behaviour remains unchanged; the endpoint does not force refresh when a valid cache exists.
 - CI runs `51673240040` and `51673327505` passed: 185 backend tests, frontend syntax and frontend market-data regression tests.
 - Still pending: separate status inspection from refresh initiation; avoid synchronous 100-page cold-cache GET; cache multi-timeframe/research summary per symbol; add application-level request budgets/rate limits and lightweight metrics. Do not trust arbitrary X-Forwarded-For values.
+
+
+## 2026-12-25 handoff — Top 10,000 cooldown frontend follow-up
+
+- Backend cooldown is already merged and CI-verified in main commit `46e4b155fe50fccbae0d824cb782392e007ff123`: 300 seconds after failure, extended for longer provider Retry-After, with HTTP 429 metadata.
+- Frontend previously ignored the API's `detail.message` and `retry_after_seconds`. A follow-up now displays the reason/wait, disables the retry button for the cooldown, and restores the button after the timer or an accepted retry. Regression test added.
+- Follow-up branch: `fix/top-10000-refresh-retry-cooldown`. Verify exact-head CI and audit the diff before merging.
+- Next after this UI follow-up: make status inspection read-only and move refresh initiation to an explicit action, preserving progressive loading. Then address direct cold-cache GET and per-symbol caches/global request budgets. Per-client limits remain deferred until trusted proxy identity is verified.

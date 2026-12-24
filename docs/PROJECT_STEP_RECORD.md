@@ -934,3 +934,12 @@ Important: this review note may predate the current README and implementation. D
 - PR CI run `51673240040` and merged-main CI run `51673327505` passed: 185 backend tests / 1 existing warning; frontend syntax and frontend market-data regressions passed.
 - Remaining request-budget tasks: status GET still starts refresh when idle; direct Top 10,000 GET can fetch 100 pages synchronously on a cold cache; hourly force bypass, route caches, global budgets, rate limits and metrics remain open.
 - No Render configuration, secret, paid resource, provider, recurring schedule, trading action or production deployment changed.
+
+
+## 2026-12-25 — Top 10,000 retry cooldown frontend audit
+
+- Backend cooldown is already present in current main commit `46e4b155fe50fccbae0d824cb782392e007ff123` and recorded in the preceding project entry. No backend cooldown code was duplicated.
+- Audited the UI/API response contract: the API returns `detail.message`, `detail.retry_after_seconds`, and the standard `Retry-After` header, but the frontend previously read only `detail.error`.
+- Updated the retry handler to display the actual cooldown reason and wait, disable premature retry clicks for the returned duration, and restore the button after the wait or after an accepted retry.
+- Added a frontend regression test for the message, retry metadata, disable timer and successful-button reset.
+- Exact PR-head CI is required before merge. No Render configuration, secret, paid resource, provider, schedule or production deployment changed.
