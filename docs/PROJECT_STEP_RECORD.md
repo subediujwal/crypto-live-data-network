@@ -901,3 +901,16 @@ Important: this review note may predate the current README and implementation. D
 - Exact latest branch-head CI run `51672240780` passed: 179 backend tests / 1 existing warning; frontend JavaScript syntax and frontend market-data regressions passed.
 - Added `docs/ACCESS_CONTROL.md`. The middleware is code only: no Render environment variable, secret or IP allowlist was changed. The hosted service remains public because the owner has not selected a mode.
 - Rate limiting/brute-force protection and upstream request budgets are not included in this change; they remain required before exposing additional expensive research endpoints.
+
+
+## 2026-12-25 — API request-budget and rate-limit foundation audit
+
+- Audited all current FastAPI routes, CoinLore/CoinLore MCP/CoinPaprika caches and locks, Binance Futures cache/cooldown, and Render service configuration.
+- Found useful existing controls: CoinLore 1-second pacing, 300-second Top 10,000 cache, 24-hour catalogue cache, 60-second search/quote caches, per-section research TTLs and 15-minute MCP cache; CoinPaprika 300-second cache; Binance Futures 60-second cache and shared cooldown; hourly research one-hour cache and generation lock.
+- Found no application-level endpoint rate limiter or shared upstream request budget. Binance/Coinbase/Bybit/Kraken price/candle/trade routes and multi-timeframe/research summary routes can repeat upstream calls; multi-timeframe and research summary have no shared per-symbol route cache.
+- Identified public force paths: hourly research `?force=true`; Top 10,000 `POST /refresh` uses `force=True`; Top 10,000 status GET can start background refresh when no usable cache. Forced Top 10,000 refresh has no explicit post-completion cooldown.
+- A cold CoinLore coin research request can initiate up to 11 sequential REST section requests plus a composite MCP research call. The provider lock and pacing protect the upstream but can serialize requests for all visitors.
+- Render service is one Free instance with public IP allowlist. Render guidance says app sees a proxy IP by default; MDN warns forwarded client IP headers are unsafe for security use unless the proxy chain is trusted. We will not blindly use `X-Forwarded-For` for per-client limits.
+- Full review and implementation sequence recorded in `docs/research/API_REQUEST_BUDGET_REVIEW.md`.
+- No rate limiter, adapter, secret, environment variable, Render setting, paid resource, schedule or production deployment was changed.
+- Next: implement forced-refresh cooldown and cache/budget controls in small steps; use an in-process global budget first if necessary. Add per-client limits only after trusted proxy identity is verified. Keep analyst/scanner API integration blocked until request costs and access controls are ready.
