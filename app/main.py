@@ -295,10 +295,21 @@ def get_coinbase_candles(
 
 @app.get("/api/v1/signals/health", tags=["four-hour research signals"])
 def get_signal_archive_health() -> dict:
-    archive = _signal_archive().health()
+    client = _signal_archive()
+    archive = client.health()
+    if archive["archive_configured"]:
+        try:
+            recent = client.list_runs(days=1, limit=1)
+            archive["reachable"] = True
+            archive["recent_run_count"] = recent["run_count"]
+        except SignalArchiveError as exc:
+            archive["reachable"] = False
+            archive["error"] = str(exc)
+    else:
+        archive["reachable"] = False
     return {
         "schema_version": "1.0",
-        "status": "available" if archive["archive_configured"] else "degraded",
+        "status": "available" if archive.get("reachable") else "degraded",
         "archive": archive,
         "local_fallback": signal_store.health(),
         "generation_schedule": "GitHub Actions schedule is guarded by the SIGNALS_SCHEDULE_ENABLED repository variable.",
