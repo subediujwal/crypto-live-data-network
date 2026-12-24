@@ -1,35 +1,32 @@
 # Market Data Contract
 
-This contract describes the normalized source data currently exposed by the API. It does not imply that all planned feeds are connected.
+The API returns venue-specific records. Planned sources or features are not represented as active until integrated and tested.
 
-## Required provenance
-
+## Provenance
 | Field | Meaning |
 |---|---|
-| `exchange` | Venue identifier, e.g. binance or coinbase |
-| `symbol` | Venue-native trading pair |
-| `source` / `source_url` | API/feed endpoint |
-| `source_timestamp` | Source event timestamp, when actually supplied |
-| `received_at` | Time received by this service |
-| `data_status` | Explicit source/data state |
-| `live_verified` | True only when source event freshness and validation pass |
+| `exchange` | Venue identifier |
+| `symbol` | Venue-native pair/product identifier |
+| `source` / `source_url` | API/feed source |
+| `source_timestamp` | Source event time, only when actually supplied |
+| `received_at` | Local service receipt time |
+| `timeframe` | Candle interval or granularity |
+| `data_status` | Explicit state such as unverified or timestamped_candles |
+| `live_verified` | True only after event freshness and validation rules pass |
 
-## OHLCV candles
+## Binance
+- Price: `GET /api/v1/prices/{symbol}`. The ticker response has no source event timestamp, so the response remains `unverified`.
+- Candles: `GET /api/v1/candles/{symbol}?interval=1m&limit=100`. UTC open/close times are candle boundaries in the exchange payload. They are not latest-trade timestamps.
+- Supported intervals follow Binance Spot klines; limit is 1–500.
 
-`GET /api/v1/candles/{symbol}?interval=1m&limit=100` returns venue-specific candles with:
-- UTC `open_time` and `close_time` candle boundaries
-- Open, high, low, close, base volume and quote volume
-- Trade count and taker-buy volumes
-- `is_closed` derived by comparing the candle close boundary with service receipt time
+## Coinbase
+- Candles: `GET /api/v1/candles/coinbase/{product_id}?granularity=ONE_MINUTE&start={unix_seconds}&end={unix_seconds}`.
+- Native product example: `BTC-USD`.
+- Supported granularities: ONE_MINUTE, FIVE_MINUTE, FIFTEEN_MINUTE, THIRTY_MINUTE, ONE_HOUR, TWO_HOUR, FOUR_HOUR, SIX_HOUR, ONE_DAY.
+- Maximum requested window is 350 buckets. `start` identifies each candle's bucket opening timestamp in Unix seconds; the close boundary is calculated from granularity. Neither represents latest-trade event time.
 
-Binance kline open/close timestamps identify candle boundaries; they are not timestamps of the latest trade or proof that the endpoint response is current. Therefore the API labels the result `timestamped_candles` and keeps `live_verified=false`. An in-progress candle can change until its close boundary.
+## Analysis
+`GET /api/v1/analysis/binance/{symbol}?interval=1h&limit=100` returns indicators and methodology for the exact candle window used. It is descriptive, not predictive or a trading recommendation.
 
-The endpoint accepts Binance Spot intervals and limits requests to 1–500 records. It does not silently substitute another venue.
-
-## Freshness and status
-
-Receipt time is ingestion metadata, not an exchange event timestamp. Freshness thresholds must be endpoint-specific and should not be inferred from candle boundaries alone. Missing source event times remain null.
-
-## Aggregates
-
-Cross-exchange comparisons must retain each venue's observation and timestamp. Any derived aggregate must state its method, sample size, venues included/excluded, and calculation time.
+## Status and aggregates
+Receipt time is ingestion metadata. Missing event timestamps remain null. Current responses do not claim live verification. Cross-exchange aggregation is not implemented; future aggregates must disclose method, included/excluded venues, time alignment, sample size and calculation time.
