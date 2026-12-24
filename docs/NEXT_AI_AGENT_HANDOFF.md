@@ -65,3 +65,12 @@ No spending, subscriptions, paid services, secret access, exchange keys, automat
 - Production still tracks main and Render auto-deploy is OFF. No deploy has occurred. No live browser, live payload, two consecutive event timestamp advancement or screenshot is verified.
 - Next: merge PR #5 if final review is satisfactory. Then stop and ask owner for explicit approval to manually deploy the merged main commit to Render. Only after approval, verify live page and repeat Coinbase recent-trade polls at least 30 seconds apart to confirm source_timestamp advances. Capture original screenshot under docs/evidence/ only after the acceptance gates pass. If any fail, continue fixing and retesting.
 - Mission status remains IN PROGRESS.
+
+
+## 2026-12-24 — final exact-head CI checkpoint for PR #5
+- Latest verified source/test head before this handoff update: 7fae29bd3b31e37318f626317cd201bfd7b8b2e6.
+- GitHub Actions run 51599336706 passed on that exact head: JavaScript syntax check passed; pytest 72 passed / 1 warning; Node market-data regression tests 5 passed / 0 failed.
+- Node tests cover Coinbase native trade endpoints, fresh/stale/unavailable UI states, clearing old prices, overlap guard, optional refresh startup guard, DOM ID audit, Coinbase chart source, 30-second refresh lock and volume bars.
+- PR #5 is isolated, base main, ready for review, mergeable. Do not merge PR #2/#4 for this hotfix.
+- Render auto-deploy is OFF; no production deploy or screenshot yet. After merging PR #5, request separate explicit owner authorization before manually deploying. Then verify production browser, live prices/candles, two advancing source_timestamp observations at least 30 seconds apart, and only then save an original screenshot under docs/evidence/.
+- Mission remains IN PROGRESS.
