@@ -8,7 +8,7 @@ const webDir = path.join(__dirname, "..", "app", "web");
 const source = fs.readFileSync(path.join(webDir, "app.js"), "utf8");
 const html = fs.readFileSync(path.join(webDir, "index.html"), "utf8");
 const start = source.indexOf("async function loadPrices(){");
-const end = source.indexOf("\n}\n\nlet coinPage", start);
+const end = source.indexOf("\n}\n\nconst compactUsd", start);
 assert.notEqual(start, -1, "dashboard price loader must exist");
 assert.notEqual(end, -1, "dashboard price loader must be complete");
 const loaderSource = source.slice(start, end + 2);
