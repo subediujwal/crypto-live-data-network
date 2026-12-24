@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.analysis.indicators import analyze_candles
+from app.budget import TokenBucket
 from app.cache import TTLCache
 from app.security import AccessControlMiddleware
 from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
@@ -39,6 +40,11 @@ ANALYSIS_CANDLE_CACHE_TTL_SECONDS = 15
 _BINANCE_ANALYSIS_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=256)
 _MULTI_TIMEFRAME_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=128)
 _RESEARCH_SUMMARY_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=256)
+# Shared by all visitors in this process; these are application guardrails, not provider quotas.
+_REQUEST_BUDGETS = {
+    "market_data": TokenBucket(capacity=120, refill_per_second=2.0),
+    "research_candles": TokenBucket(capacity=30, refill_per_second=0.5),
+}
 WEB_DIR = Path(__file__).parent / "web"
 app.add_middleware(AccessControlMiddleware)
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
@@ -63,6 +69,24 @@ def coin_page(symbol: str):
     if not re.fullmatch(r"[A-Z0-9]{5,20}", symbol.upper()):
         raise HTTPException(status_code=404, detail="Unknown or invalid market pair.")
     return FileResponse(WEB_DIR / "index.html")
+
+
+def _enforce_request_budget(budget_name: str, cost: int = 1) -> None:
+    """Enforce a shared process-local upstream-work budget without trusting client IP headers."""
+    bucket = _REQUEST_BUDGETS[budget_name]
+    retry_after = bucket.consume(cost)
+    if retry_after:
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "error": "application_request_budget_exhausted",
+                "budget": budget_name,
+                "scope": "shared_process_all_visitors",
+                "retry_after_seconds": retry_after,
+                "message": "The shared application request budget is temporarily exhausted. Retry after the indicated delay.",
+            },
+            headers={"Retry-After": str(retry_after)},
+        )
 
 
 def _upstream_http_error(exc: ExchangeDataError, source: str) -> HTTPException:
@@ -420,6 +444,7 @@ def get_global_coin_directory(
 @app.get("/api/v1/market/bybit/{symbol}", tags=["market data"])
 def get_bybit_ticker(symbol: str, category: str = Query(default="spot")) -> dict:
     """Return a Bybit V5 ticker snapshot for a venue-native symbol."""
+    _enforce_request_budget("market_data")
     try:
         return bybit_adapter.get_ticker(symbol, category)
     except ValueError as exc:
@@ -431,6 +456,7 @@ def get_bybit_ticker(symbol: str, category: str = Query(default="spot")) -> dict
 @app.get("/api/v1/market/kraken/{pair}", tags=["market data"])
 def get_kraken_ticker(pair: str) -> dict:
     """Return a Kraken public Spot ticker snapshot using Kraken's pair identifier."""
+    _enforce_request_budget("market_data")
     try:
         return kraken_adapter.get_ticker(pair)
     except ValueError as exc:
@@ -441,6 +467,7 @@ def get_kraken_ticker(pair: str) -> dict:
 
 @app.get("/api/v1/prices/{symbol}", tags=["market data"])
 def get_price(symbol: str) -> dict:
+    _enforce_request_budget("market_data")
     try:
         return binance_adapter.get_price(symbol)
     except ValueError as exc:
@@ -452,6 +479,7 @@ def get_price(symbol: str) -> dict:
 @app.get("/api/v1/stats/24h/binance/{symbol}", tags=["market data"])
 def get_binance_24h_stats(symbol: str) -> dict:
     """Return Binance rolling 24-hour price movement and volume, not live-verified."""
+    _enforce_request_budget("market_data")
     try:
         return binance_adapter.get_24h_stats(symbol)
     except ValueError as exc:
@@ -463,6 +491,7 @@ def get_binance_24h_stats(symbol: str) -> dict:
 @app.get("/api/v1/last-trade/binance/{symbol}", tags=["market data"])
 def get_binance_last_trade(symbol: str, max_age_seconds: int = Query(default=30, ge=1, le=300)) -> dict:
     """Return the latest public Binance trade with event-time freshness verification."""
+    _enforce_request_budget("market_data")
     try:
         return binance_adapter.get_recent_trade(symbol, max_age_seconds)
     except ValueError as exc:
@@ -474,6 +503,7 @@ def get_binance_last_trade(symbol: str, max_age_seconds: int = Query(default=30,
 @app.get("/api/v1/last-trade/coinbase/{product_id}", tags=["market data"])
 def get_coinbase_last_trade(product_id: str, max_age_seconds: int = Query(default=30, ge=1, le=300)) -> dict:
     """Return the newest public Coinbase trade with event-time freshness verification."""
+    _enforce_request_budget("market_data")
     try:
         return coinbase_adapter.get_recent_trade(product_id, max_age_seconds)
     except ValueError as exc:
@@ -484,6 +514,7 @@ def get_coinbase_last_trade(product_id: str, max_age_seconds: int = Query(defaul
 
 @app.get("/api/v1/candles/{symbol}", tags=["market data"])
 def get_candles(symbol: str, interval: str = Query(default="1m"), limit: int = Query(default=100, ge=1, le=500)) -> dict:
+    _enforce_request_budget("market_data")
     try:
         return binance_adapter.get_klines(symbol, interval, limit)
     except ValueError as exc:
@@ -505,6 +536,7 @@ def get_coinbase_candles(
         raise HTTPException(status_code=422, detail="Unsupported Coinbase granularity.")
     end_value = end if end is not None else int(datetime.now(timezone.utc).timestamp())
     start_value = start if start is not None else end_value - seconds * 349
+    _enforce_request_budget("market_data")
     try:
         return coinbase_adapter.get_candles(product_id, granularity, start_value, end_value)
     except ValueError as exc:
@@ -523,6 +555,7 @@ def get_bybit_candles(
     """Return Bybit Spot venue-native OHLCV candles with explicit source timestamps."""
     if category != "spot":
         raise HTTPException(status_code=422, detail="Only Bybit Spot candles are exposed by this endpoint.")
+    _enforce_request_budget("market_data")
     try:
         return bybit_adapter.get_klines(symbol, interval, limit, category=category)
     except ValueError as exc:
@@ -544,12 +577,14 @@ def get_multi_timeframe_analysis(
         for interval in ("1h", "4h", "1d"):
             primary_error = None
             try:
+                _enforce_request_budget("research_candles")
                 market = binance_adapter.get_klines(symbol, interval, limit)
             except ValueError as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
             except ExchangeDataError as exc:
                 primary_error = exc
                 try:
+                    _enforce_request_budget("research_candles")
                     market = bybit_adapter.get_klines(symbol, interval, limit, category="spot")
                 except ValueError as fallback_value_error:
                     raise HTTPException(status_code=422, detail=str(fallback_value_error)) from fallback_value_error
@@ -613,6 +648,7 @@ def get_multi_timeframe_analysis(
     if len(successful) == 3 and exchanges == ["binance"]:
         try:
             # The trade is intentionally fetched on every request; it is never cached with historical candles.
+            _enforce_request_budget("market_data")
             market_observation = binance_adapter.get_recent_trade(symbol)
         except ExchangeDataError as exc:
             market_observation_error = {
@@ -660,11 +696,13 @@ def get_research_summary(
     def load_candle_analysis():
         fallback_used = False
         try:
+            _enforce_request_budget("research_candles")
             market = binance_adapter.get_klines(symbol, interval, limit)
         except ValueError:
             raise
         except ExchangeDataError as primary_error:
             try:
+                _enforce_request_budget("research_candles")
                 market = bybit_adapter.get_klines(symbol, interval, limit, category="spot")
                 fallback_used = True
             except ValueError:
@@ -699,6 +737,7 @@ def get_research_summary(
         else:
             try:
                 # Refresh the trade observation on every request; only historical candles are cached.
+                _enforce_request_budget("market_data")
                 trade = binance_adapter.get_recent_trade(symbol)
             except ExchangeDataError as exc:
                 trade_error = {"source": "binance", "error": str(exc), "upstream_status": exc.status_code,
@@ -810,6 +849,7 @@ def get_binance_analysis(
 ) -> dict:
     """Calculate deterministic indicators from a short-lived candle snapshot."""
     def load_candles():
+        _enforce_request_budget("research_candles")
         market = binance_adapter.get_klines(symbol, interval, limit)
         analysis = analyze_candles(market["candles"])
         return {"market": market, "analysis": analysis}
