@@ -585,7 +585,7 @@ async function loadCoinResearch(assetId,rank=0){
  coinResearchRank=Number(rank)||coinResearchRank||0;
  $("coin-research-title").textContent="Coin provider ID "+coinResearchAssetId;
  $("coin-research-status").textContent="Loading available CoinLore research sections…";
- $("coin-research-overview").innerHTML='<div class="empty">Loading quote, project profile, markets, liquidity, social data, history and analytics. This may take several seconds because provider requests are deliberately paced.</div>';
+ $("coin-research-overview").innerHTML='<div class="empty">Loading 11 REST sections plus six MCP research tools. A cold profile may take around 15–20 seconds because requests are deliberately paced; unavailable source sections will be labelled rather than guessed.</div>';
  $("coin-research-sections").innerHTML="";
  syncCoinResearchNavigation();
  try{
