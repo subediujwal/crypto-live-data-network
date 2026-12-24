@@ -210,3 +210,23 @@ def test_futures_research_never_treats_unclosed_or_timestamp_missing_candles_as_
     candles = result["sections"]["candles"]["data"]
     assert len(candles) == 3
     assert all(row["close_time_ms"] < now for row in candles)
+
+
+def test_section_receipt_timestamp_is_captured_after_upstream_response():
+    completed_at = []
+
+    def delayed_response(path, params=None):
+        time.sleep(0.02)
+        completed_at.append(datetime.now(timezone.utc))
+        return {"time": int(completed_at[0].timestamp() * 1000)}, "https://fapi.binance.com" + path
+
+    adapter = BinanceFuturesResearchAdapter(http_get=lambda *_: b"{}")
+    adapter._get_json = delayed_response
+    section = adapter._section(
+        "mark_funding", "/fapi/v1/premiumIndex",
+        expected_type=dict, max_age_ms=30_000,
+    )
+
+    received_at = datetime.fromisoformat(section["received_at"])
+    assert received_at >= completed_at[0]
+    assert section["freshness"]["status"] == "fresh"
