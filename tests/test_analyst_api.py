@@ -177,3 +177,61 @@ def test_analyst_api_rejects_unsupported_quote_suffix(monkeypatch):
     headers = _private_headers(monkeypatch)
     response = client.get("/api/v1/analysis/analyst/BTCEUR", headers=headers)
     assert response.status_code == 422
+
+
+def test_analyst_api_reuses_fifteen_second_candle_cache_but_fetches_trades_fresh(monkeypatch):
+    headers = _private_headers(monkeypatch)
+    main._BINANCE_ANALYSIS_CACHE.clear()
+    candle_calls = []
+    trade_calls = []
+    received_at = datetime.now(timezone.utc).isoformat()
+    event_time = datetime.now(timezone.utc).isoformat()
+    candles = []
+    for index in range(250):
+        close = 100.0 + index * 0.1
+        candles.append({
+            "open": close - 0.05,
+            "high": close + 0.1,
+            "low": close - 0.15,
+            "close": close,
+            "volume": 100.0 + index,
+            "is_closed": True,
+        })
+
+    def fake_klines(symbol, interval, limit):
+        candle_calls.append((symbol, interval, limit))
+        return {
+            "exchange": "binance",
+            "symbol": symbol,
+            "timeframe": interval,
+            "source": "Binance Spot OHLCV",
+            "source_url": "https://api.binance.com/api/v3/klines",
+            "received_at": received_at,
+            "data_status": "historical_ohlcv",
+            "candles": candles,
+        }
+
+    def fake_binance(symbol, max_age_seconds=30):
+        trade_calls.append("binance")
+        return _trade("binance", symbol, 100.0, event_time)
+
+    def fake_bybit(symbol, max_age_seconds=30):
+        trade_calls.append("bybit")
+        return _trade("bybit", symbol, 100.1, event_time)
+
+    def fake_coinbase(product_id, max_age_seconds=30):
+        trade_calls.append("coinbase")
+        return _trade("coinbase", product_id, 99.9, event_time)
+
+    monkeypatch.setattr(main.binance_adapter, "get_klines", fake_klines)
+    monkeypatch.setattr(main.binance_adapter, "get_recent_trade", fake_binance)
+    monkeypatch.setattr(main.bybit_adapter, "get_recent_trade", fake_bybit)
+    monkeypatch.setattr(main.coinbase_adapter, "get_recent_trade", fake_coinbase)
+
+    first = client.get("/api/v1/analysis/analyst/BTCUSDT", headers=headers)
+    second = client.get("/api/v1/analysis/analyst/BTCUSDT", headers=headers)
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert len(candle_calls) == 5
+    assert len(trade_calls) == 6
