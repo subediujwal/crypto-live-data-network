@@ -91,3 +91,12 @@ The separate public website `subediujwal/New-research` currently calls Binance F
 - Post-merge main workflow 51679469581 passed: 224 backend tests, frontend JavaScript syntax, 22 frontend market-data regression tests (one existing Starlette/httpx deprecation warning).
 - Render service configuration was rechecked: auto-deploy is disabled (autoDeploy=no, autoDeployTrigger=off). No deploy was triggered.
 - The analyst route is now in main but remains private-mode-only and is not integrated into the public static website.
+
+
+## Follow-up review — per-timeframe provenance and quote-aware provider budget
+
+- The report now preserves each candle window's exchange, source label, source URL, source timestamp semantics, latest completed candle close time, receipt time, completed-candle flag and 15-second cache status/age.
+- Provenance coverage is reported explicitly rather than hardcoded true.
+- Coinbase trade requests are made only for USD-quoted symbols. USDT/BUSD/FDUSD requests no longer spend a provider call on an incompatible USD product.
+- The API contract explicitly labels the candle product as spot, so consumers do not mistake this endpoint for the separate Futures dashboard.
+- Added pure-contract and API regression tests for source timestamp preservation, partial provenance and quote-aware provider selection.

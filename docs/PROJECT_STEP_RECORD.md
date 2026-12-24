@@ -1111,3 +1111,11 @@ Important: this review note may predate the current README and implementation. D
 - Rechecked Render service configuration: Free plan, autoDeploy=no, autoDeployTrigger=off, branch main. No deployment occurred.
 - The private-only endpoint is now in main; it is not yet connected to the separate public static website. Do not expose private Basic-auth credentials in browser code.
 - No paid resources, secrets, exchange credentials, account endpoints or trading actions were added.
+
+
+## 2026-12-25 — analyst provenance and quote-aware request follow-up
+
+- Preserved per-timeframe exchange/source URL, latest completed candle close time, timestamp semantics, receipt time, completed-candle status and candle cache age.
+- Added explicit source timestamp coverage and tests for complete/partial provenance.
+- Avoided Coinbase USD calls for non-USD pairs; added a regression test for USD-quoted Coinbase selection.
+- API remains private-only, request-budgeted, read-only and not deployed to Render.
