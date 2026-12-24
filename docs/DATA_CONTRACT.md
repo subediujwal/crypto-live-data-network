@@ -53,3 +53,9 @@ The summary is not persisted. A verified recent trade does not make the historic
 
 ## Rolling 24-hour statistics
 `GET /api/v1/stats/24h/binance/{symbol}` returns the Binance rolling 24-hour price change, percentage change, weighted average, open/high/low/last prices, base volume, quote volume, trade count and rolling-window boundaries. The response is `rolling_24h_statistics_unverified`; the window boundaries and local receipt timestamp do not prove the latest trade event time. Do not conflate the 24-hour statistics response with the independently verified recent-trade endpoint.
+
+
+## Global asset directory
+`GET /api/v1/coins?search={term}&page={n}&limit={n}` serves a searchable CoinGecko asset catalogue. The asset list comes from `/coins/list`; market metadata for the selected page is fetched from `/coins/markets` in batches of up to 50 IDs. The response includes `price_usd`, `change_24h_pct`, `market_cap_usd`, `volume_24h_usd`, `market_cap_rank`, `image_url`, `source_timestamp`, `received_at`, `cache_age_seconds`, `data_status` and `live_verified=false`.
+
+CoinGecko market values are aggregated provider observations, not exchange-specific trades. A missing market row or missing numeric field remains null; the API and UI do not replace it with zero. Image URLs are accepted only from the provider's HTTPS coin-image hosts; the UI uses a symbol/name fallback if the image is missing or fails to load. The asset catalogue is cached for up to 24 hours and page market observations for up to 60 seconds within the running process. Cache age is returned explicitly. The free Demo API key and its request limits/quota apply.
