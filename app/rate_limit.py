@@ -37,7 +37,11 @@ class RateLimitRule:
                 values = parse_qs(query_string.decode("ascii", errors="ignore")).get(key, [])
             except ValueError:
                 return False
-            if not any(value.lower() == expected.lower() for value in values):
+            if expected.lower() == "true":
+                matched = any(value.lower() in {"true", "1", "yes", "on"} for value in values)
+            else:
+                matched = any(value.lower() == expected.lower() for value in values)
+            if not matched:
                 return False
         return True
 
