@@ -720,3 +720,9 @@ Important: this review note may predate the current README and implementation. D
 - Commit `5a87493ba350e4a4347682fd96f89c4f693db309`: both workflows passed; backend **163 passed, 1 warning**; frontend passed with whole-file JavaScript syntax check and frontend regression tests.
 - The subsequent copy-only UI commit `e4a19fc606c8fd6c3218a122c4e9ddccb99e74b0` also passed both backend and frontend workflows.
 - A final search refinement in `e67c5ba46ef44b28cc89a7a3d6dd7d1c040b7b7a` limits the direct-pair suggestion to pair-shaped queries ending in USD/USDT, avoiding confusing pair suggestions for ordinary coin-name searches. CI for this final refinement is running.
+
+
+#### CLDN-028 final search refinement verification
+- Commit `e67c5ba46ef44b28cc89a7a3d6dd7d1c040b7b7a` passed both GitHub Actions workflows: backend **163 passed, 1 warning**; frontend **passed**, including JavaScript syntax validation and frontend regression tests.
+- The final refinement only shows a manual exchange-pair fallback for search strings ending in USD/USDT; ordinary coin-name searches no longer show irrelevant synthetic pairs.
+- Production deployment remains intentionally pending explicit deployment authorization. All changes are committed to the feature branch and PR #2, not yet on the production website.
