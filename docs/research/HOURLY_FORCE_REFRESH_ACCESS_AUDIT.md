@@ -4,7 +4,7 @@
 **Repository:** `subediujwal/crypto-live-data-network`  
 **Branch:** `feat/hourly-force-private-guard`  
 **Base:** `2c6e327669f27d53cd5746bd91542058ae38e1d8`  
-**Status:** Implementation and tests added; exact-head CI pending. Not merged or deployed.
+**Status:** PR #67 merged; exact-head CI passed. Not deployed.
 
 ## Finding
 
@@ -32,7 +32,7 @@ Inspected `app/web/app.js`. The dashboard's refresh action calls the normal late
 
 ## Verification
 
-The first exact-head CI run is pending. Record its run ID, backend result, frontend syntax result and frontend regression result here before merge. Do not treat the earlier main CI run as verification for this branch.
+Exact-head push CI run `51677397278` passed before merge. Backend: 212 passed / 1 existing warning; frontend JavaScript syntax passed; frontend market-data regressions: 22 passed, 0 failed. PR #67 merged to main as `4f680236b7ba7463177fd88c4384b9f923444158`.
 
 ## Remaining risks
 
@@ -42,4 +42,4 @@ The first exact-head CI run is pending. Record its run ID, backend result, front
 
 ## Audit conclusion
 
-**PENDING — do not merge until exact-head CI passes.**
+**PASS — merged and exact-head CI verified.** No production deployment was performed.

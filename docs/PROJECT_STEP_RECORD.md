@@ -1044,3 +1044,15 @@ Important: this review note may predate the current README and implementation. D
 - Updated force-refresh tests to authenticate in private mode and added a public-mode denial test that verifies provider generation is not called.
 - Corrected README's stale Top 10,000 status description: status GET is read-only and does not start provider work.
 - Exact-head CI pending. No Render settings, environment variables, secrets, paid resources or production deployment changed.
+
+
+
+## 2026-12-25 — Forced hourly refresh guard merged and audited
+
+- PR #67 merged to main as `4f680236b7ba7463177fd88c4384b9f923444158`.
+- Exact-head push CI run `51677397278` passed: 212 backend tests / 1 existing warning; frontend JavaScript syntax passed; 22 frontend market-data regressions passed.
+- `GET /api/v1/research/hourly/latest?force=true` now requires `APP_ACCESS_MODE=private`; existing HTTP Basic middleware authenticates the request. The five-minute process-local cooldown remains.
+- The history endpoint remains read-only; normal latest/history reads and the frontend refresh button are unchanged. The frontend does not send `force=true`.
+- Corrected README Top 10,000 status documentation to reflect read-only status and no provider work.
+- Dedicated audit: `docs/research/HOURLY_FORCE_REFRESH_ACCESS_AUDIT.md`.
+- No Render access settings, secrets, paid services, or production deployment changed.

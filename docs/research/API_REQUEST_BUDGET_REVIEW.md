@@ -128,4 +128,13 @@ The request-budget middleware now tracks cumulative allowed/rejected counts and 
 - The five-minute process-local cooldown remains unchanged.
 - The frontend refresh button was inspected and uses the ordinary latest endpoint with a timestamp parameter, not `force=true`; normal dashboard refresh is preserved.
 - Tests cover public denial/no generation and private authenticated force success/cooldown.
-- Exact-head CI pending.
+- PR #67 merged as `4f680236b7ba7463177fd88c4384b9f923444158`; exact-head CI run `51677397278` passed 212 backend tests / 1 warning, frontend syntax and 22 frontend regressions.
+
+
+
+## Forced hourly refresh guard — merged
+
+- PR #67 merged to main as `4f680236b7ba7463177fd88c4384b9f923444158`.
+- Exact-head CI `51677397278`: 212 backend tests passed / 1 warning; frontend syntax and 22 frontend regressions passed.
+- Forced latest-report regeneration now requires private-mode Basic authentication. The five-minute process-local cooldown remains; normal latest/history reads are unchanged.
+- Audit: `docs/research/HOURLY_FORCE_REFRESH_ACCESS_AUDIT.md`.
