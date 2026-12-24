@@ -646,17 +646,20 @@ def get_multi_timeframe_analysis(
                 except ValueError as fallback_value_error:
                     raise HTTPException(status_code=422, detail=str(fallback_value_error)) from fallback_value_error
                 except ExchangeDataError as fallback_error:
-                    results.append({
-                        "timeframe": interval, "exchange": "bybit",
-                        "data_status": "unavailable", "live_verified": False,
-                        "error": str(fallback_error), "upstream_status": fallback_error.status_code,
-                        "retry_after": fallback_error.retry_after,
-                        "fallback": {
-                            "used": False, "from": "binance",
-                            "primary_error": str(primary_error),
-                            "primary_upstream_status": primary_error.status_code,
-                        },
-                    })
+                    if deadline is not None and time.monotonic() >= deadline:
+                        append_deadline_row(interval, str(fallback_error))
+                    else:
+                        results.append({
+                            "timeframe": interval, "exchange": "bybit",
+                            "data_status": "unavailable", "live_verified": False,
+                            "error": str(fallback_error), "upstream_status": fallback_error.status_code,
+                            "retry_after": fallback_error.retry_after,
+                            "fallback": {
+                                "used": False, "from": "binance",
+                                "primary_error": str(primary_error),
+                                "primary_upstream_status": primary_error.status_code,
+                            },
+                        })
                     continue
             try:
                 analysis = analyze_candles(market["candles"])
