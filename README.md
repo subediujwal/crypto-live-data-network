@@ -66,3 +66,14 @@ See [Architecture](docs/ARCHITECTURE.md), [Data contract](docs/DATA_CONTRACT.md)
 Technical-analysis endpoints request 250 candles by default so 200-period moving averages can be calculated from completed observations. Results include EMA 9/20/50/200, SMA 20/50/200 (200-period fields remain null when history is insufficient), RSI, MACD, Bollinger Bands, ATR, VWAP, momentum, support/resistance, and a 20-candle volume ratio.
 
 - `GET /api/v1/analyst/{symbol}` — deterministic, source-aware five-timeframe research snapshot for ChatGPT/Claude consumers. See [AI API documentation](docs/AI_API.md).
+
+
+## Four-hour research signals
+- `GET /api/v1/signals/health` — archive configuration and persistence status.
+- `GET /api/v1/signals/history?days=30&limit=50` — recent versioned research records.
+- `GET /api/v1/signals/performance` — target/stop outcome counts, win rate and average R.
+- `GET /api/v1/signals/runs?days=30&limit=30` — scheduled scan runs.
+
+The scheduled workflow is `.github/workflows/four-hour-signals.yml`. It scans the five highest-volume eligible Binance Spot USDT pairs every four hours, creates bullish/bearish/neutral/no-opportunity research records, evaluates pending records using completed 4h candles, and commits durable JSON records to a private `signals/archive` branch. Scheduled execution is deliberately disabled by default; after review/merge, set the repository variable `SIGNALS_SCHEDULE_ENABLED=true` to enable it. A manual `workflow_dispatch` is available.
+
+To display the durable private archive in the Render API, create a fine-grained GitHub token with read-only Contents permission for this repository and add it to Render as `GITHUB_ARCHIVE_TOKEN`. Optional overrides: `GITHUB_ARCHIVE_REPOSITORY` and `GITHUB_ARCHIVE_BRANCH`. Without this token, the API reports an ephemeral local fallback and warns that it may be lost on restart. No paid database or persistent disk is required by the GitHub-branch archive design.
