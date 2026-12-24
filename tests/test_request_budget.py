@@ -1,5 +1,7 @@
 import base64
 
+import pytest
+
 from starlette.applications import Starlette
 from starlette.responses import JSONResponse
 from starlette.routing import Route
@@ -103,3 +105,52 @@ def test_default_budgets_cover_expensive_routes_not_health_or_status():
     assert all(not rule.matches("/api/v1/health", "GET") for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS)
     assert all(not rule.matches("/api/v1/coins/top-market-cap-10000/status", "GET") for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS)
     assert all(not rule.matches("/api/v1/coins/top-market-cap-10000/refresh", "POST") for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS)
+
+
+
+def test_snapshot_tracks_current_window_and_cumulative_counts():
+    rule = GlobalRequestBudgetRule("shared", "/expensive/", 1, 60)
+    middleware = GlobalRequestBudgetMiddleware(_app(), rules=(rule,))
+    assert middleware._consume(rule) == (True, 0, 0)
+    assert middleware._consume(rule)[0] is False
+
+    snapshot = middleware.snapshot()
+    budget = snapshot["budgets"]["shared"]
+    assert snapshot["scope"] == "all_visitors_on_this_instance"
+    assert snapshot["process_local"] is True
+    assert budget["requests_in_window"] == 1
+    assert budget["allowed_total"] == 1
+    assert budget["rejected_total"] == 1
+
+
+def test_new_middleware_instance_starts_with_empty_process_local_state():
+    rule = GlobalRequestBudgetRule("shared", "/expensive/", 1, 60)
+    first = GlobalRequestBudgetMiddleware(_app(), rules=(rule,))
+    assert first._consume(rule)[0] is True
+    assert first._consume(rule)[0] is False
+
+    restarted = GlobalRequestBudgetMiddleware(_app(), rules=(rule,))
+    assert restarted._consume(rule) == (True, 0, 0)
+    assert restarted.snapshot()["budgets"]["shared"]["allowed_total"] == 1
+
+
+def test_snapshot_prunes_expired_events():
+    now = [100.0]
+    rule = GlobalRequestBudgetRule("shared", "/expensive/", 1, 10)
+    middleware = GlobalRequestBudgetMiddleware(_app(), rules=(rule,), clock=lambda: now[0])
+    middleware._consume(rule)
+    now[0] = 110.1
+
+    snapshot = middleware.snapshot()
+
+    assert snapshot["budgets"]["shared"]["requests_in_window"] == 0
+    assert snapshot["budgets"]["shared"]["allowed_total"] == 1
+
+
+def test_rules_sharing_a_budget_must_have_matching_limits():
+    rules = (
+        GlobalRequestBudgetRule("shared", "/one/", 2, 60),
+        GlobalRequestBudgetRule("shared", "/two/", 3, 60),
+    )
+    with pytest.raises(ValueError):
+        GlobalRequestBudgetMiddleware(_app(), rules=rules)
