@@ -560,3 +560,19 @@ def test_analyst_cache_does_not_reuse_stale_verified_market_observation():
     assert _cached_analyst_report_is_fresh(future, now=now) is False
     assert _cached_analyst_report_is_fresh(missing, now=now) is False
     assert _cached_analyst_report_is_fresh(unverified, now=now) is True
+
+
+def test_chart_has_binance_and_coinbase_venue_selector_with_source_labels():
+    page = client.get("/")
+    assert page.status_code == 200
+    assert 'id="chart-exchange"' in page.text
+    assert 'value="binance" selected>Binance Spot' in page.text
+    assert 'value="coinbase">Coinbase' in page.text
+    assert 'id="chart-source-note"' in page.text
+    from pathlib import Path
+    script = (Path(__file__).parents[1] / "app" / "web" / "app.js").read_text()
+    assert '"/api/v1/candles/coinbase/"+encodeURIComponent(product)' in script
+    assert '"4h":"FOUR_HOUR"' in script
+    assert '"6h":"SIX_HOUR"' in script
+    assert 'Math.min(chartLimit,349)' in script
+    assert '$("chart-exchange").addEventListener("change"' in script
