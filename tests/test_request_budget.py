@@ -165,3 +165,12 @@ def test_private_only_budget_rule_is_not_consumed_in_public_mode(monkeypatch):
 
     monkeypatch.setenv("APP_ACCESS_MODE", "private")
     assert middleware._rule_for("/analyst/BTCUSDT", "GET") == rule
+
+
+
+def test_analyst_report_budget_is_private_only_and_bounded():
+    rule = next(rule for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS if rule.name == "analyst-report")
+    assert rule.path == "/api/v1/analysis/analyst/"
+    assert rule.limit == 3
+    assert rule.window_seconds == 60
+    assert rule.private_only is True
