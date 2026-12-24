@@ -144,6 +144,23 @@ test("production startup guards the optional refresh button and chart defaults t
 });
 
 
+test("Binance Futures research is a user-triggered read-only workspace with no automatic fetch", () => {
+  assert.match(source, /function loadFuturesResearch\(\)/);
+  assert.match(source, /\/api\/v1\/research\/binance-futures\//);
+  assert.match(source, /function renderFuturesResearch\(report\)/);
+  assert.match(source, /if\(\$\("futures-run"\)\)\$\("futures-run"\)\.addEventListener\("click",loadFuturesResearch\)/);
+  assert.match(html, /id="futures-research"/);
+  assert.match(html, /id="futures-symbol"/);
+  assert.match(html, /id="futures-interval"/);
+  assert.match(html, /id="futures-run"/);
+  assert.match(html, /data-open-view="futures-research"/);
+  assert.match(html, /Read-only Binance USD-M Futures public data/);
+  const openResource = source.match(/function openResource\(id\)\{([\s\S]*?)\n\}/)?.[1] || "";
+  assert.doesNotMatch(openResource, /loadFuturesResearch\(/);
+  assert.doesNotMatch(source, /setInterval\(/);
+});
+
+
 test("Top 10,000 directory polls background refresh, filters locally, and paginates 50 rows", () => {
   assert.match(source, /\/api\/v1\/coins\/top-market-cap-10000\/status/);
   assert.match(source, /\/api\/v1\/coins\/top-market-cap-10000\/refresh/);
