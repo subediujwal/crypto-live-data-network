@@ -283,14 +283,28 @@ $("top-1000-retry").addEventListener("click",async()=>{
  try{
   const response=await fetch("/api/v1/coins/top-market-cap-10000/refresh",{method:"POST",headers:{Accept:"application/json"}});
   const state=await response.json();
-  if(!response.ok)throw new Error(state.detail?.error||"Unable to restart CoinLore refresh.");
+  if(!response.ok){
+   const retryAfter=Number(state.detail?.retry_after_seconds||response.headers.get("Retry-After")||0);
+   const message=state.detail?.message||state.detail?.error||"Unable to restart CoinLore refresh.";
+   const error=new Error(retryAfter>0?message+" Try again in "+retryAfter+" seconds.":message);
+   error.retryAfterSeconds=retryAfter;
+   throw error;
+  }
   button.hidden=true;
+  button.disabled=false;
+  button.textContent="Retry refresh";
   loadTop1000();
  }catch(error){
   $("top-1000-source").textContent="Refresh retry failed: "+error.message;
- }finally{
-  button.disabled=false;
-  button.textContent="Retry refresh";
+  const retryAfter=Math.max(0,Number(error.retryAfterSeconds||0));
+  if(retryAfter>0){
+   button.disabled=true;
+   button.textContent="Retry available in "+retryAfter+"s";
+   setTimeout(()=>{button.disabled=false;button.textContent="Retry refresh";},retryAfter*1000);
+  }else{
+   button.disabled=false;
+   button.textContent="Retry refresh";
+  }
  }
 });
 
