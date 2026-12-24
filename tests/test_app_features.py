@@ -8,7 +8,8 @@ def test_dashboard_and_static_assets_are_served():
     page = client.get("/")
     assert page.status_code == 200
     assert "Crypto Live Data Network" in page.text
-    assert 'body data-view="hourly-research"' in page.text
+    assert "<body>" in page.text
+    assert 'data-view="hourly-research"' not in page.text
     assert "Search all listed coins" in page.text
     assert 'id="global-coin-rows"' in page.text
     assert 'id="research-refresh"' in page.text
