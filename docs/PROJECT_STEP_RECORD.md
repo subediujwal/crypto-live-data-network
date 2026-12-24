@@ -809,3 +809,15 @@ Important: this review note may predate the current README and implementation. D
 - No application code, production settings, secrets, scheduled jobs, or deployment were changed.
 - Verification: GitHub confirmed the new handoff file commit on the feature branch; documentation-only change, no tests run.
 - Next: every AI agent must read this handoff and append exact evidence to this project record after meaningful work.
+
+
+### 2026-12-24 — CLDN-036: dashboard JavaScript startup blocker found and fixed
+- Production/main source inspection found that `app/web/app.js` unconditionally attached a click listener to `$("refresh")`, but `app/web/index.html` does not define an element with `id="refresh"`. This throws a TypeError during script evaluation before the later `loadChart()` startup call and chart event handlers are reached.
+- The same defect was confirmed in the PR #4 feature branch.
+- Fixed the optional refresh control by guarding its event-listener registration; chart initialization and the rest of the script can now continue when the optional control is absent.
+- Added a regression test asserting the absent control is safely guarded and chart startup code remains present.
+- Branch: `feat/primary-analysis-signal-strip`; PR: https://github.com/subediujwal/crypto-live-data-network/pull/4.
+- Commits: app fix `029b576d4804ef272bca85702d42aea053c3f219`; regression test `d2a705327341ca51a4c8497af1db60a92d2c24d8`.
+- Verification: source-level defect confirmed and patch committed. CI for the new commits is pending; do not claim tests passed until GitHub Actions reports success. No browser/live API verification yet.
+- Production was not changed or deployed. The live service remains on its prior deployed commit until an explicitly authorized deployment.
+- Next: inspect CI results, fix any failures, then verify candle API response and chart rendering in a real browser after the reviewed PRs are integrated and deployment is authorized.
