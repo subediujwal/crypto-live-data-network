@@ -11,15 +11,12 @@ import json
 from math import ceil
 from threading import Lock
 import time
-from urllib.parse import parse_qs
 
 
 DEFAULT_RULES = {
     # group: (maximum burst, seconds to fully refill)
     "coin_research": (6, 60),
     "hourly_latest": (2, 60),
-    "hourly_force": (1, 300),
-    "top10000_refresh": (1, 300),
     "multi_timeframe": (20, 60),
     "research_summary": (30, 60),
     "futures_research": (20, 60),
@@ -32,11 +29,14 @@ DEFAULT_RULES = {
 
 def classify_request(path: str, query_string: bytes = b"") -> str | None:
     """Map a URL to a fixed, bounded label; never retain symbols or query data."""
-    if path == "/api/v1/coins/top-market-cap-10000/refresh":
-        return "top10000_refresh"
-    if path == "/api/v1/research/hourly/latest":
-        force = parse_qs(query_string.decode("latin-1")).get("force", ["false"])[0].lower()
-        return "hourly_force" if force in {"1", "true", "yes", "on"} else "hourly_latest"
+    # Top 10,000 refresh is already protected by adapter single-flight and
+    # provider-aware retry cooldowns. Hourly latest is budgeted in its handler
+    # only on a cache miss, so cached reads remain inexpensive and unrestricted.
+    if path in {
+        "/api/v1/coins/top-market-cap-10000/refresh",
+        "/api/v1/research/hourly/latest",
+    }:
+        return None
     if path.startswith("/api/v1/coin-research/"):
         return "coin_research"
     if path.startswith("/api/v1/analysis/multi-timeframe/"):
