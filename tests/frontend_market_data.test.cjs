@@ -274,6 +274,7 @@ test("Binance USD-M Futures research workspace is read-only and manually loaded"
   assert.match(source, /async function get\(path,\{timeoutMs=15000\}=\{\}\)/);
   assert.match(source, /timeoutMs:60000/);
   assert.match(source, /timeoutMs:90000/);
+  assert.match(source, /binance-futures\/.*timeoutMs:90000/);
   assert.match(source, /force\?"&force=true":""/);
   assert.ok(cssForTest.includes(".futures-research-controls"));
   assert.doesNotMatch(source, /loadFuturesResearch\(\);\s*loadFuturesResearch\(\)/);
