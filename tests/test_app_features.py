@@ -243,7 +243,7 @@ def test_dashboard_requests_stats_independently_and_has_periodic_refresh():
     assert 'if(delays.length)nextPriceRefreshAt=Date.now()+Math.max(...delays)*1000;' in script
     assert 'else{$(ticker.toLowerCase()+"-price").textContent="—";$(ticker.toLowerCase()+"-meta").textContent="Exchange feed unavailable";}' in script
     assert "loadGlobalCoins" in script
-    assert '$("chart-interval").addEventListener("change",()=>{loadChart();loadAnalysis();});' in script
+    assert '$("chart-interval").addEventListener("change",()=>{chartEndTimeMs=null;loadChart();loadAnalysis();});' in script
 
 def test_bybit_and_kraken_ticker_routes_keep_exchange_identity(monkeypatch):
     from app import main
