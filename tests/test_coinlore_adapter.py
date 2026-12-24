@@ -644,3 +644,24 @@ def test_failed_refresh_retry_respects_longer_provider_retry_after():
 
     assert status["status"] == "cooldown"
     assert status["retry_after_seconds"] >= 600
+
+
+def test_cache_only_top_10000_read_does_not_fetch_on_cold_cache():
+    calls = []
+    adapter = CoinLoreAdapter(http_get=lambda url, timeout: calls.append(url) or b"{}")
+
+    with pytest.raises(CoinLoreDataError):
+        adapter.get_top_market_cap(allow_refresh=False)
+
+    assert calls == []
+
+
+def test_cache_only_top_10000_read_returns_ready_snapshot():
+    adapter = CoinLoreAdapter(http_get=lambda _url, _timeout: b"{}")
+    snapshot = {"schema_version": "1.0", "coins": [{"id": 1}]}
+    adapter._cache = (time.monotonic(), snapshot)
+
+    result = adapter.get_top_market_cap(allow_refresh=False)
+
+    assert result["coins"] == [{"id": 1}]
+    assert result["cache_status"] == "cached"
