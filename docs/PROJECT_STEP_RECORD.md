@@ -869,3 +869,14 @@ Important: this review note may predate the current README and implementation. D
 - Full findings and required sequence are recorded in `docs/research/ANALYST_SIGNAL_FOUNDATION_REVIEW.md`.
 - No application code, Render settings, secrets, provider, paid resource, repository visibility or production deployment was changed during this audit.
 - Next: implement the pure analyst contract and regression tests on a fresh branch from current main. Do not port the old UI or expose expensive API routes until quote alignment, quality semantics, request bounds and access controls are addressed.
+
+
+## 2026-12-25 — Pure analyst contract foundation implemented
+
+- Created `app/analysis/analyst.py` on fresh branch `feat/analyst-contract-foundation`, without copying the old PR #2/#4 branch wholesale.
+- Contract version 2.0 enforces same-base/same-quote fresh reference trades; checks source-event age at receipt and report time; selects the newest compatible observation; computes cross-venue spread only within a configured event-time skew; rejects duplicate required timeframes; separates candle coverage from recent-trade freshness; treats missing indicators as unknown; bounds evidence scores; and requires positive finite scenario levels.
+- Added 13 regression tests in `tests/test_analyst.py` covering quote mismatch, venue selection, event skew, duplicate/unknown timeframes, missing indicators, stale/future/malformed values, wrong base assets and score bounds.
+- Exact branch-head CI run `51671619703` passed: 170 backend tests / 1 existing warning, frontend JavaScript syntax and frontend market-data regressions.
+- This is a pure module only. It is not wired to the public API, frontend, scanner, signal lifecycle, archive or schedule. No API request volume or public attack surface has been added.
+- No production deployment, Render setting, secret, provider, paid resource or trading action was changed.
+- Next: review the final diff, open/merge a focused PR after CI verification, then design API request bounds and access control before integration.
