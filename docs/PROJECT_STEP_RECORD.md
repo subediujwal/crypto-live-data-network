@@ -999,3 +999,17 @@ Important: this review note may predate the current README and implementation. D
 - HTTP 429 responses include Retry-After, RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset. Health checks, Top 10,000 status polling/cache-only reads, and endpoints with their own cooldowns are excluded.
 - Limitations: one visitor can exhaust a route budget for all visitors; counters reset on process restart/sleep and are not shared across multiple workers/instances. This is a coarse cost guard, not a durable provider quota or Basic-auth brute-force control.
 - Exact-head CI and final diff audit required before merge. No paid infrastructure, provider credentials, Render settings or production deployment changed.
+
+
+
+## 2026-12-25 — Shared global request budgets merged and audited
+
+- PR #61, `Add shared global request budgets for expensive API routes`, merged to `main` as `a63da10131946aa80dc4ed5e12a7550db1df1429`.
+- Exact PR-head CI run `51676233055` and merged-main CI run `51676188223` both passed: 205 backend tests / 1 existing warning; frontend JavaScript syntax passed; 22 frontend market-data tests passed.
+- Added process-local shared sliding-window budgets for coin research (6/min), Binance Futures research (12/min), combined analysis/research-summary/assistant-market routes (30/min), CoinLore directory search (60/min), and CoinPaprika Top 100 (12/min).
+- HTTP 429 includes Retry-After and RateLimit headers. Access control is outermost, so unauthenticated private-mode requests do not consume shared budget.
+- No client IP or unverified forwarded header is used. Top 10,000 status/cache-only reads and refresh endpoints with their own cooldowns remain excluded.
+- Dedicated audit: `docs/research/SHARED_GLOBAL_REQUEST_BUDGET_AUDIT_REPORT.md`.
+- Duplicate PR #59 was closed without merging after this existing main implementation was discovered; no duplicate limiter was added.
+- Remaining: private-only aggregate request-budget metrics, review/protect forced hourly regeneration, durable/shared-across-instance quotas, structured operational metrics, and per-client limits after trusted proxy verification.
+- No Render changes, production deployment, paid services, secrets, or trading functionality.
