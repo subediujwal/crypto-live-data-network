@@ -229,3 +229,21 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 
 
 Latest main verification attempt: HEAD `998b54d9e32b6d1c2e549ade6c8a1fccf21adabe`, workflow `51686727211`; job again failed before runner assignment (`runner_id=0`, no steps/logs). No test assertions executed.
+
+
+## 2026-12-25 — Website integration status
+
+- [x] Retire the redundant Top 10,000 browser directory and dependent Gainers/Losers pages from the API dashboard; retain the optional backend snapshot only.
+- [x] Keep the compact Top 10 Futures overview. The actual New Research static website does not contain a Top 10,000 directory; its Top 10 Futures list is a distinct signal/research surface.
+- [x] Merge API CORS PR #85 (strict production-site/local-development allowlist, GET/OPTIONS only, no credentials, Retry-After exposed).
+- [x] Merge API global CoinLore numeric provider-ID search PR #86, with exact returned-ID validation.
+- [x] Add Global Coin Search integration to New-research PR #4; exact-head CI passed npm test and npm run build.
+- [ ] Deploy API main to Render and verify CORS/API routes from the production website origin.
+- [ ] Merge/deploy New-research PR #4 after API deployment and browser-origin smoke test.
+- [ ] Verify global search by name, ticker, slug, numeric provider ID and empty result; verify profile opens in a new tab.
+- [ ] Verify the live Research Insights and conditional BUY/SELL/HOLD panels, including the 1d confirmation, fresh-trade requirement and no-signal states.
+- [ ] Complete live-site mobile/desktop smoke, data-source attribution, freshness and restricted-provider checks.
+- [ ] Resolve Binance public display/redistribution terms before any monetization or commercial use.
+
+**CI limitation:** API PR #85/#86 Actions jobs failed before runner assignment (runner_id=0, no steps); they did not execute tests. The website PR #4 exact-head CI did execute and pass both npm test and npm run build.
+**Deployment gate:** User authorized deployment, but Render workspace selection is still required. The API service auto-deploy is disabled; no Render deploy has occurred.

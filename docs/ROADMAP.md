@@ -158,3 +158,12 @@ Coin Metrics Community API is a possible non-commercial source for selected asse
 ## GitHub Actions runner allocation check — 2026-12-25
 
 The latest PR #83/#86 attempts were retried; both again completed with `runner_id=0`, empty steps and no logs, so no tests executed. GitHub's public status page currently reports All Systems Operational and Actions Operational, with no current public incident. This does not identify the account/repository-level cause; do not assume a billing or permission cause without evidence. Recheck runner allocation before merging either PR. Source: https://www.githubstatus.com/.
+
+
+## 2026-12-25 — Global asset discovery and production integration
+
+- API CORS PR #85 merged; strict allowlist supports the production New Research static site and local Vite only. No credentials or write methods.
+- API CoinLore numeric provider-ID search PR #86 merged; exact ID identity is validated.
+- New-research PR #4 adds Global Coin Search and separate-tab asset profiles; website exact-head CI passed.
+- Next critical path: confirm Render workspace, deploy API main manually, verify API/CORS from the static-site origin, then merge PR #4 to trigger static-site deploy.
+- No Top 10,000 directory exists on the actual React static website; retain the compact Top 10 Futures overview and keep Research Insights/conditional BUY/SELL/HOLD panels prominent.
