@@ -58,7 +58,7 @@ html{scroll-padding-top:92px}
 body:not([data-view]) main>.hero,body:not([data-view]) main>.section{display:none}
 body[data-view] #app-home{display:none}
 body[data-view] main>.hero,body[data-view] main>.section{display:none}
-body[data-view="hourly-research"] #hourly-research,body[data-view="overview"] #overview,body[data-view="top-gainers"] #top-gainers,body[data-view="top-losers"] #top-losers,body[data-view="top-1000"] #top-1000,body[data-view="top-coins"] #top-coins,body[data-view="markets"] #markets,body[data-view="chart"] #chart,body[data-view="exchange-comparison"] #exchange-comparison,body[data-view="analysis"] #analysis,body[data-view="data-contract"] #data-contract{display:block}
+body[data-view="hourly-research"] #hourly-research,body[data-view="overview"] #overview,body[data-view="top-gainers"] #top-gainers,body[data-view="top-losers"] #top-losers,body[data-view="top-1000"] #top-1000,body[data-view="coin-research"] #coin-research,body[data-view="top-coins"] #top-coins,body[data-view="markets"] #markets,body[data-view="chart"] #chart,body[data-view="exchange-comparison"] #exchange-comparison,body[data-view="analysis"] #analysis,body[data-view="data-contract"] #data-contract{display:block}
 .app-home{padding:38px 0 46px;min-height:calc(100vh - 150px)}
 .home-welcome{padding:10px 0 30px}
 .home-welcome h1{font:760 clamp(29px,5vw,43px)/1.12 system-ui;letter-spacing:-1.5px;margin:0;color:#111827}
