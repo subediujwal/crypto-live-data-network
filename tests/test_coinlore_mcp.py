@@ -113,12 +113,12 @@ def test_coinlore_mcp_partial_report_is_labelled_and_short_cached():
     adapter = CoinLoreMCPAdapter(http_post=http_post, sleeper=lambda _delay: None)
     section = adapter.get_research("90")
     assert section["status"] == "partial"
-    assert section["cache_ttl_seconds"] == 120
+    assert section["cache_ttl_seconds"] == 0
     assert section["data"]["unavailable_tools"][0] == "support_resistance_daily"
     assert section["data"]["tool_status"]["support_resistance_weekly"]["status"] == "not_requested"
-    cached = adapter.get_research("90")
-    assert cached["cache_status"] == "cached"
-    assert len(calls) == 2
+    recovered = adapter.get_research("90")
+    assert recovered["status"] == "available"
+    assert len(calls) == 8
 
 
 def test_coinlore_mcp_cache_evicts_old_profiles_at_capacity():
@@ -131,3 +131,24 @@ def test_coinlore_mcp_cache_evicts_old_profiles_at_capacity():
     for coin_id in ("90", "80", "48543"):
         assert adapter.get_research(coin_id)["status"] == "available"
     assert list(adapter._cache.keys()) == ["80", "48543"]
+
+
+def test_coinlore_mcp_non_rate_limited_partial_report_uses_short_cache():
+    calls = []
+    def http_post(url, payload, headers, timeout):
+        calls.append(payload["params"]["name"])
+        if len(calls) == 2:
+            return 404, {"Content-Type": "application/json"}, json.dumps({
+                "jsonrpc": "2.0", "id": 1,
+                "error": {"code": -32601, "message": "No weekly levels for this coin"},
+            }).encode()
+        data = {"summary": "Partial but useful", "facts": {}, "meta": {}}
+        return 200, {"Content-Type": "application/json"}, json.dumps(_mcp_response(data)).encode()
+
+    adapter = CoinLoreMCPAdapter(http_post=http_post, sleeper=lambda _delay: None)
+    section = adapter.get_research("90")
+    assert section["status"] == "partial"
+    assert section["cache_ttl_seconds"] == 120
+    cached = adapter.get_research("90")
+    assert cached["cache_status"] == "cached"
+    assert len(calls) == 6
