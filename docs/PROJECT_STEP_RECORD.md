@@ -943,3 +943,13 @@ Important: this review note may predate the current README and implementation. D
 - Updated the retry handler to display the actual cooldown reason and wait, disable premature retry clicks for the returned duration, and restore the button after the wait or after an accepted retry.
 - Added a frontend regression test for the message, retry metadata, disable timer and successful-button reset.
 - Exact PR-head CI is required before merge. No Render configuration, secret, paid resource, provider, schedule or production deployment changed.
+
+
+## 2026-12-25 — Top 10,000 retry cooldown UI follow-up merged and audited
+
+- PR #49 merged to main as `2af4cdafcf3b389d4f51734fa044ff45b69d4bf4`.
+- Exact PR-head CI run `51673708520` passed: 185 backend tests / 1 existing warning; JavaScript syntax passed; all 20 frontend market-data tests passed.
+- Exact merged-main push CI run `51673800794` also passed the same checks.
+- Final diff audit: only Top 10,000 retry-button feedback, one frontend regression test, and project research/record/handoff documentation changed. The already-merged backend cooldown was not duplicated.
+- No Render settings, environment variables, secrets, paid resources, provider choices, schedules or production deployment changed.
+- Next: audit and separate the Top 10,000 status read from refresh initiation; preserve progressive loading and provide an explicit refresh action.
