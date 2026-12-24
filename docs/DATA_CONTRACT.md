@@ -81,6 +81,8 @@ A directional scenario requires all 1h, 4h and 1d candle rows to match the reque
 
 The server-time plus three-candle bundle has a 12-second aggregate deadline. The remaining time is passed to each Binance/Bybit provider request; no new interval request is started after expiry. Completed rows are retained, expired rows are marked unavailable with `deadline_exceeded=true`, and a bundle with no completed timeframe returns 503. The latest-trade observation is refreshed after the candle bundle and is not included in this candle-collection deadline.
 
+HTTP 403, 418, 429 and 451 responses are treated as access/rate restrictions, not transient failures. The signal route stops further Binance requests, does not try Bybit as a substitute, and returns HOLD with the upstream status and retry information. Binance Spot uses a five-minute default shared cooldown for 403/451 when no longer Retry-After is supplied. The Futures adapter likewise stops subsequent section requests after 403/451 and preserves explicit unavailable section states.
+
 A separate fresh Binance recent-trade event for the same pair is mandatory. Bybit fallback candles, mixed venues, stale candles/trades, timestamp inconsistencies, insufficient samples or conflicting evidence produce HOLD/no opportunity. Evidence scores are weights, not probabilities or win rates. Scenarios are conditional research only; there are no account endpoints, order placement or automated trading.
 
 ## Rolling 24-hour statistics
