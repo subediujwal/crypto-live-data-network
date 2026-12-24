@@ -792,3 +792,14 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Preserve partial snapshot polling, existing failed-refresh cooldown/429 metadata, and ready-cache response semantics.
 - Main already includes bounded single-flight TTL caching for historical analysis candles; do not duplicate or replace that foundation.
 - Exact-head CI and diff audit are required before merge. No Render changes, paid resources or production deployment.
+
+
+## 2026-12-25 handoff — Top 10,000 status separation merged
+
+- PR #54 merged as 7214a3b8794b4da4767aa32d3efd592faa8c01b2.
+- PR-head run 51674948094 and merged-main run 51675054999 both passed: 200 backend tests / 1 existing warning, frontend JavaScript syntax, and 21 frontend market-data tests.
+- GET /api/v1/coins/top-market-cap-10000/status is read-only. The frontend explicitly POSTs /refresh after the status reports idle.
+- Direct Top 10,000 snapshot GET is cache-only and returns HTTP 202 with refresh state/instructions when no complete fresh snapshot is available. It no longer performs a synchronous 100-page provider fetch.
+- A non-blocking cache-only accessor avoids waiting on the adapter's full-fetch lock. Existing partial progress, retry cooldown and ready-cache semantics are preserved.
+- Next: audit remaining provider request costs, per-symbol research caches, shared/global request budgets and metrics. Do not implement per-client rate limits until trusted Render proxy identity is verified.
+- Production remains undeployed; Render auto-deploy is disabled and explicit deployment approval is required.
