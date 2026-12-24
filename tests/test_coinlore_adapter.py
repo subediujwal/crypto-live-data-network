@@ -79,3 +79,16 @@ def test_top_10000_rejects_pagination_gap():
 
     with pytest.raises(CoinLoreDataError, match="pagination sequence"):
         CoinLoreAdapter(http_get=http_get).get_top_market_cap()
+
+
+
+def test_top_10000_rejects_duplicate_provider_asset_ids():
+    def http_get(url, timeout):
+        start = int(url.split("start=")[1].split("&")[0])
+        page = payload_for(start)
+        if start == 100:
+            page["data"][0]["id"] = "1"
+        return json.dumps(page).encode()
+
+    with pytest.raises(CoinLoreDataError, match="duplicate asset IDs"):
+        CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None).get_top_market_cap()
