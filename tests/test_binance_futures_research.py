@@ -261,3 +261,21 @@ def test_futures_research_marks_wrong_server_time_shape_unavailable_without_gues
     assert "invalid server_time response shape" in result["sections"]["server_time"]["error"]["message"]
     # Mark-price time is an explicit exchange timestamp fallback for candle closure.
     assert result["sections"]["candles"]["status"] == "available"
+
+
+def test_futures_research_stops_all_sections_after_http_451_without_retrying():
+    calls = []
+
+    def restricted_http_get(url, timeout):
+        calls.append(url)
+        raise BinanceFuturesResearchError("region restricted", status_code=451)
+
+    result = BinanceFuturesResearchAdapter(http_get=restricted_http_get).get_research("BTCUSDT")
+
+    assert len(calls) == 1
+    assert result["research_status"] == "unavailable"
+    assert result["coverage"]["unavailable"] == result["coverage"]["total"]
+    assert all(
+        section["error"]["upstream_status"] == 451
+        for section in result["sections"].values()
+    )
