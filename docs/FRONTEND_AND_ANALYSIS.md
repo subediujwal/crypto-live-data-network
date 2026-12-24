@@ -63,3 +63,11 @@ The primary user flow begins with a coin-name/ticker search immediately below th
 
 ## Primary coin analysis layout
 The primary dashboard order is global coin search, compact selected-coin research snapshot, selected coin identity and OHLCV chart, then detailed technical analysis and AI analyst workspaces. The compact snapshot is populated from the same /api/v1/analyst/{symbol} contract used by the detailed analyst; it displays a BUY RESEARCH or SELL RESEARCH label only when the report has research_status=conditional_scenarios and a corresponding directional bias. Otherwise it displays HOLD / NO QUALIFIED SIGNAL. It exposes confidence as a rule-based evidence score (not a probability), data-quality status, timeframe coverage, generation time, and verified recent-trade venue availability. Failed requests render an explicit unavailable/degraded state. The summary does not create a separate scoring method or bypass analyst data-quality gates.
+
+## Browser request and freshness safeguards
+- The shared dashboard fetch helper aborts any request that exceeds 15 seconds and reports a timeout rather than leaving a panel indefinitely loading.
+- Selecting another chart symbol, venue or timeframe aborts the superseded chart request. A request-ID guard remains in place so an older response cannot overwrite the current selection.
+- Before drawing, the chart checks that the API response venue, native product/pair and timeframe match the selected controls; candle OHLCV values and timestamps must be valid and chronological, and a valid service receipt timestamp must be present.
+- Coinbase recent-trade event age is recalculated in the browser once per second from `source_timestamp` and `freshness.max_age_ms`. A card changes to STALE when the event-time limit is exceeded even if the next network poll has not completed. `received_at` remains a separate service-receipt timestamp.
+- Returning to a visible browser tab triggers an immediate price, latest-chart, global-market and rankings refresh. The normal price/latest-chart polling remains 30 seconds; global overview/rankings remain 60 seconds. Historical chart windows do not auto-refresh.
+- These client safeguards do not prove that a production deployment is serving the branch or that exchange event timestamps are advancing; verify live responses and the rendered production browser separately.
