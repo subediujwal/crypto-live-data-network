@@ -199,6 +199,14 @@ test("Top 10,000 directory displays validated partial pages while remaining page
   assert.match(html, /Data provided by/);
 });
 
+test("Top 10,000 retry displays server cooldown and disables premature retries", () => {
+  assert.match(source, /state\.detail\?\.retry_after_seconds\|\|response\.headers\.get\("Retry-After"\)/);
+  assert.match(source, /state\.detail\?\.message\|\|state\.detail\?\.error/);
+  assert.match(source, /Retry available in /);
+  assert.match(source, /button\.hidden=true;\s*button\.disabled=false;\s*button\.textContent="Retry refresh"/);
+  assert.match(source, /setTimeout\(\(\)=>\{button\.disabled=false;button\.textContent="Retry refresh";\},retryAfter\*1000\)/);
+});
+
 test("cryptocurrency logos appear in all directories with resilient fallbacks", () => {
   assert.ok(source.includes("function coinLogo(coin)"));
   assert.ok(source.includes("assets.coincap.io/assets/icons/"));
