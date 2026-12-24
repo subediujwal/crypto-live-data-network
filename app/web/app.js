@@ -209,12 +209,28 @@ function renderTop1000(){
  $("top-1000-prev-bottom").disabled=top1000Page<=1;$("top-1000-next-bottom").disabled=top1000Page>=pages;
  $("top-1000-page-label-bottom").textContent="Page "+top1000Page+" of "+pages+" · 50 rows/page";
 }
+async function startTop1000Refresh(){
+ const response=await fetch("/api/v1/coins/top-market-cap-10000/refresh",{method:"POST",headers:{Accept:"application/json"}});
+ const state=await response.json();
+ if(!response.ok){
+  const retryAfter=Number(state.detail?.retry_after_seconds||response.headers.get("Retry-After")||0);
+  const message=state.detail?.message||state.detail?.error||"Unable to start CoinLore refresh.";
+  const error=new Error(retryAfter>0?message+" Try again in "+retryAfter+" seconds.":message);
+  error.retryAfterSeconds=retryAfter;
+  throw error;
+ }
+ return state;
+}
 async function loadTop1000(){
  if(top1000Loading)return;
  top1000Loading=true;
  const body=$("top-1000-rows");
  try{
-  const state=await get("/api/v1/coins/top-market-cap-10000/status");
+  let state=await get("/api/v1/coins/top-market-cap-10000/status");
+  if(state.status==="idle"){
+   state=await startTop1000Refresh();
+   if(state.status==="ready")state=await get("/api/v1/coins/top-market-cap-10000/status");
+  }
   if(state.status!=="ready"||!state.snapshot){
    const partial=state.partial_snapshot;
    if(partial&&Array.isArray(partial.coins)&&partial.coins.length){
@@ -281,15 +297,7 @@ $("top-1000-retry").addEventListener("click",async()=>{
  button.disabled=true;
  button.textContent="Restarting…";
  try{
-  const response=await fetch("/api/v1/coins/top-market-cap-10000/refresh",{method:"POST",headers:{Accept:"application/json"}});
-  const state=await response.json();
-  if(!response.ok){
-   const retryAfter=Number(state.detail?.retry_after_seconds||response.headers.get("Retry-After")||0);
-   const message=state.detail?.message||state.detail?.error||"Unable to restart CoinLore refresh.";
-   const error=new Error(retryAfter>0?message+" Try again in "+retryAfter+" seconds.":message);
-   error.retryAfterSeconds=retryAfter;
-   throw error;
-  }
+  await startTop1000Refresh();
   button.hidden=true;
   button.disabled=false;
   button.textContent="Retry refresh";
