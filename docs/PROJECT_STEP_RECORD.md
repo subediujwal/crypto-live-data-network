@@ -663,3 +663,16 @@ Important: this review note may predate the current README and implementation. D
 - The API preserves source timestamps/freshness and only uses completed candles. Cache is 60 seconds, bounded to 128 entries, same-key concurrent requests are deduplicated, and 418/429/5xx cooldowns stop request bursts.
 - Descriptive features are not trading signals. Kelly/CVaR, alpha, execution-cost optimization and quantum-inspired optimizers are not implemented. No keys, paid resources, account endpoints or order execution added.
 - Production remains on deploy `dep-dcmlj7flot8c73a79us0` / commit `b59541ace443f72e92504773c18f96427c7bc421`. Render auto-deploy is disabled; PR #34 is merged but not deployed.
+
+
+## 2026-12-24 — Research request timeouts and tokenless hourly fallback merged
+- PR #35 merged bounded request timeouts: 15s default, 60s coin profiles, 90s Futures/hourly reports, 30s optional history. Timeout errors are explicit; optional history failure does not discard the latest report.
+- PR #36 merged the no-token on-demand hourly report route and Bybit Spot candle fallback. Binance Spot remains primary; Bybit Spot is a separate fallback with venue/source metadata. No mixed-venue trade/candle synthesis.
+- Bybit kline finality now uses Bybit's exchange response timestamp, not local wall clock. Missing server time is rejected. Indicator calculations exclude incomplete candles; MACD(12,26,9) requires 34 completed observations.
+- Disabled the hourly GitHub Actions cron schedule. Manual archival remains available via workflow_dispatch only.
+- No secrets, paid services, account endpoints or order execution were added.
+
+## Production boundary after PR #36
+- PR #34, #35 and #36 are merged to main and CI passed on their exact heads.
+- Render production remains on deploy `dep-dcmlj7flot8c73a79us0`, commit `b59541ace443f72e92504773c18f96427c7bc421`. Auto-deploy is disabled; PR #34–#36 are not deployed.
+- The live service may still have the old hourly token dependency and older multi-timeframe behavior until a separately authorized deployment. Verify health and real endpoints after deployment; do not claim these features are live before then.
