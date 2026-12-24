@@ -101,19 +101,14 @@ class CoinLoreMCPAdapter:
             raise CoinLoreMCPError("CoinLore MCP returned an unexpected response shape.")
         return envelope
 
-    def _call_research(self, coin_id: str) -> dict:
+    def _call_tool(self, tool_name: str, arguments: dict) -> dict:
         request_id = 1
-        arguments = {
-            "coin": coin_id,
-            "correlate_with": ["bitcoin", "ethereum", "solana", "binance-coin"],
-            "include_news": True,
-        }
         payload = {
             "jsonrpc": "2.0",
             "id": request_id,
             "method": "tools/call",
             "params": {
-                "name": "research_coin",
+                "name": tool_name,
                 "arguments": arguments,
                 "_meta": {
                     "io.modelcontextprotocol/clientInfo": {
@@ -128,7 +123,7 @@ class CoinLoreMCPAdapter:
             "Content-Type": "application/json",
             "MCP-Protocol-Version": self.protocol_version,
             "Mcp-Method": "tools/call",
-            "Mcp-Name": "research_coin",
+            "Mcp-Name": tool_name,
             "User-Agent": "CryptoLiveDataNetwork/1.0",
         }
         with self._request_lock:
@@ -168,14 +163,14 @@ class CoinLoreMCPAdapter:
             raise CoinLoreMCPError("CoinLore MCP returned no tool result.")
         if result.get("isError"):
             blocks = result.get("content") or []
-            message = next((item.get("text") for item in blocks if isinstance(item, dict) and item.get("text")), "CoinLore research tool reported an error.")
+            message = next((item.get("text") for item in blocks if isinstance(item, dict) and item.get("text")), f"CoinLore MCP tool {tool_name} reported an error.")
             raise CoinLoreMCPError(message)
 
         structured = result.get("structuredContent") or result.get("structured_content")
         content = result.get("content") or []
         if structured is None:
             text_blocks = [item.get("text", "") for item in content if isinstance(item, dict) and item.get("type") == "text"]
-            combined = "\n".join(part for part in text_blocks if part)
+            combined = "\\n".join(part for part in text_blocks if part)
             if combined:
                 try:
                     structured = json.loads(combined)
@@ -195,12 +190,8 @@ class CoinLoreMCPAdapter:
             "status": "available",
             "data": structured,
             "raw": envelope,
-            "source": self.source,
-            "source_url": self.url,
             "source_timestamp": source_timestamp,
             "received_at": datetime.now(timezone.utc).isoformat(),
-            "cache_status": "fresh",
-            "cache_age_seconds": 0,
             "warnings": meta.get("warnings", []) if isinstance(meta, dict) else [],
         }
 
@@ -216,23 +207,129 @@ class CoinLoreMCPAdapter:
         with self._cache_lock:
             cached = self._cache.get(coin_id)
             now = time.monotonic()
-            if cached and now - cached[0] < self.cache_ttl_seconds:
-                return {
-                    **cached[1],
-                    "cache_status": "cached",
-                    "cache_age_seconds": round(now - cached[0], 2),
-                }
-            try:
-                section = self._call_research(coin_id)
-            except CoinLoreMCPError as exc:
+            if cached:
+                cached_ttl = cached[1].get("cache_ttl_seconds", self.cache_ttl_seconds)
+                if now - cached[0] < cached_ttl:
+                    return {
+                        **cached[1],
+                        "cache_status": "cached",
+                        "cache_age_seconds": round(now - cached[0], 2),
+                    }
+
+            tool_specs = [
+                ("research_coin", "research_coin", {
+                    "coin": coin_id,
+                    "correlate_with": ["bitcoin", "ethereum", "solana", "binance-coin"],
+                    "include_news": True,
+                }),
+                ("support_resistance_daily", "get_support_resistance", {"coin": coin_id, "interval": "1d"}),
+                ("support_resistance_weekly", "get_support_resistance", {"coin": coin_id, "interval": "1w"}),
+                ("technical_analysis", "get_technical_analysis", {"coin": coin_id}),
+                ("forecast_detail", "get_price_forecast", {"coin": coin_id}),
+                ("news_detail", "get_coin_news", {"coin": coin_id, "limit": 25}),
+            ]
+            tool_results = {}
+            for key, tool_name, arguments in tool_specs:
+                try:
+                    tool_results[key] = self._call_tool(tool_name, arguments)
+                except CoinLoreMCPError as exc:
+                    tool_results[key] = {
+                        "status": "unavailable",
+                        "error": str(exc),
+                        "upstream_status": exc.status_code,
+                        "retry_after": exc.retry_after,
+                    }
+                    if exc.status_code in (429, 503):
+                        break
+
+            available_tools = {
+                key: value for key, value in tool_results.items()
+                if value.get("status") == "available"
+            }
+            if not available_tools:
+                first_error = next(
+                    (value for value in tool_results.values() if value.get("error")),
+                    {"error": "CoinLore MCP returned no research data."},
+                )
                 return {
                     "status": "unavailable",
-                    "error": str(exc),
-                    "upstream_status": exc.status_code,
-                    "retry_after": exc.retry_after,
+                    "error": first_error["error"],
+                    "upstream_status": first_error.get("upstream_status"),
+                    "retry_after": first_error.get("retry_after"),
                     "source": self.source,
                     "source_url": self.url,
                     "received_at": datetime.now(timezone.utc).isoformat(),
+                    "tool_status": tool_results,
                 }
+
+            research_result = tool_results.get("research_coin", {})
+            research_data = research_result.get("data")
+            data = dict(research_data) if isinstance(research_data, dict) else {}
+            for key in (
+                "support_resistance_daily",
+                "support_resistance_weekly",
+                "technical_analysis",
+                "forecast_detail",
+                "news_detail",
+            ):
+                value = tool_results.get(key, {})
+                data[key] = value.get("data") if value.get("status") == "available" else None
+
+            news_detail = data.get("news_detail")
+            if isinstance(news_detail, dict):
+                headlines = news_detail.get("headlines") or news_detail.get("news")
+                if isinstance(headlines, list):
+                    data["news"] = headlines
+
+            unavailable_tools = [
+                key for key, value in tool_results.items()
+                if value.get("status") != "available"
+            ]
+            data["unavailable_tools"] = unavailable_tools
+            data["tool_status"] = {
+                key: {
+                    "status": value.get("status"),
+                    "error": value.get("error"),
+                    "upstream_status": value.get("upstream_status"),
+                    "retry_after": value.get("retry_after"),
+                    "source_timestamp": value.get("source_timestamp"),
+                    "received_at": value.get("received_at"),
+                }
+                for key, value in tool_results.items()
+            }
+            if unavailable_tools:
+                existing_unavailable = data.get("unavailable")
+                existing_list = existing_unavailable if isinstance(existing_unavailable, list) else []
+                data["unavailable"] = existing_list + unavailable_tools
+
+            raw = {
+                key: value["raw"] for key, value in tool_results.items()
+                if value.get("status") == "available" and value.get("raw") is not None
+            }
+            warnings = []
+            for value in available_tools.values():
+                for warning in value.get("warnings", []) if isinstance(value.get("warnings"), list) else []:
+                    if warning not in warnings:
+                        warnings.append(warning)
+            source_timestamp = research_result.get("source_timestamp")
+            if not source_timestamp:
+                source_timestamp = next(
+                    (value.get("source_timestamp") for value in available_tools.values() if value.get("source_timestamp")),
+                    None,
+                )
+            section = {
+                "status": "available",
+                "data": data,
+                "raw": raw,
+                "source": self.source,
+                "source_url": self.url,
+                "source_timestamp": source_timestamp,
+                "received_at": datetime.now(timezone.utc).isoformat(),
+                "cache_status": "fresh",
+                "cache_age_seconds": 0,
+                "cache_ttl_seconds": self.cache_ttl_seconds if not unavailable_tools else 120,
+                "warnings": warnings,
+                "tool_status": data["tool_status"],
+            }
             self._cache[coin_id] = (time.monotonic(), section)
             return section
