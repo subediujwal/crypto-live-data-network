@@ -108,9 +108,11 @@ def analyze_candles(candles):
     completed_only = any(isinstance(candle, dict) and "is_closed" in candle for candle in candles)
     if completed_only:
         candles = [candle for candle in candles if isinstance(candle, dict) and candle.get("is_closed") is True]
-    if len(candles) < 30:
-        raise ValueError("At least 30 completed candles are required for the analysis summary.")
-    closes = _values([c["close"] for c in candles], 30)
+    # MACD(12, 26, 9) needs 34 closes after its signal line is seeded.
+    # Enforce that true minimum after incomplete candles have been removed.
+    if len(candles) < 34:
+        raise ValueError("At least 34 completed candles are required for the analysis summary.")
+    closes = _values([c["close"] for c in candles], 34)
     highs = [float(c["high"]) for c in candles]
     lows = [float(c["low"]) for c in candles]
     volumes = [float(c["volume"]) for c in candles]
