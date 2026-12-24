@@ -130,7 +130,8 @@ async function loadAnalysis(){const target=$("analysis-result");target.innerHTML
 const refreshButton=$("refresh");if(refreshButton)refreshButton.addEventListener("click",()=>{nextPriceRefreshAt=0;loadPrices();});
 $("analyze").addEventListener("click",()=>loadAnalysis());
 loadHealth();loadPrices();loadTopCoins();loadGlobalCoins();loadExchangeSnapshots();
-setInterval(()=>{if(!document.hidden)loadPrices();},30000);\nsetInterval(()=>{if(!document.hidden)loadTopCoins();},60000);
+setInterval(()=>{if(!document.hidden)loadPrices();},30000);
+setInterval(()=>{if(!document.hidden)loadTopCoins();},60000);
 setInterval(()=>{if(!document.hidden&&!chartLoading)loadChart();},30000);
 
 let chartLoading=false;
