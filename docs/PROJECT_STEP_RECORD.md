@@ -225,3 +225,20 @@ Important: this review note may predate the current README and implementation. D
 - Tests: updated API test expects all five intervals and verifies analysis candle counts. CI pending for this commit.
 - Production: not deployed or verified.
 - Next action: confirm five-timeframe CI, then continue on missing chart interaction/volume and asset catalogue metadata.
+
+
+### 2026-12-24 — CLDN-008: improve candlestick chart usability
+- Status: IMPLEMENTED; CI verification pending.
+- Problem: the existing chart drew OHLC candles only. It had no volume bars, crosshair/hover details, or zoom control despite these being required chart capabilities.
+- Evidence: inspected the current canvas renderer in `app/web/app.js`; it already fetched real Binance OHLCV but only rendered candle bodies/wicks and price grid labels.
+- Chosen fix: added volume bars from each candle's base volume, a pointer crosshair with timestamp/OHLC/volume readout, and wheel zoom that adjusts the requested candle count within 20–500. Wheel requests are debounced by 180 ms to avoid a burst of provider calls. The chart still identifies the data as historical and not latest-trade verified.
+- Files changed: `app/web/app.js`, `tests/test_app_features.py`, `docs/FRONTEND_AND_ANALYSIS.md`.
+- Commits:
+  - `ef2109a4886a37a58fc1a82d6397677a4de4645d` — volume, crosshair and wheel zoom.
+  - `bb72f815341bcbf24bafebc4df68de32087961da` — debounce zoom requests.
+  - `6bf8fbf9043033364a24ab10cf8e6a7ade480df8` — regression assertions.
+  - `ee0b0c40ae232000a121ffa2970548eb42089dad` — chart interaction documentation.
+- Tests: frontend static regression assertions added; CI pending. No real-browser automation or visual cross-device test is available in the current workflow.
+- Remaining limitations: drag-to-pan, explicit historical start/end navigation, live streaming updates, and automated responsive visual checks remain unimplemented.
+- Production: not deployed or verified.
+- Next action: confirm CI, then add chart historical navigation and improve the coin catalogue with provider-supplied logos and safe metadata.
