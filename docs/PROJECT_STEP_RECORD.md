@@ -364,3 +364,11 @@ Important: this review note may predate the current README and implementation. D
 - Preserved existing element IDs, endpoint calls, pagination, search, refresh cadence, provider attribution, source/receipt timestamps, and explicit aggregated/not-live-verified states. No backend or data-contract changes were made.
 - Validation status at record time: repository source changes committed to the feature branch; automated CI and rendered browser checks are pending. Production deployment not performed.
 - Next: run frontend regression and backend tests, review the complete diff, open a pull request, inspect CI, then request/perform production deployment only after approval.
+
+
+### Interface validation follow-up — 2026-12-24
+
+- First CI attempt correctly exposed two stale layout assertions: one expected charts before overview, and one expected the previous Top 1,000 heading. Updated the regression to assert the new market-first order and retained the established Top 1,000 heading.
+- Final GitHub Actions run `51616324748` on commit `a511e3ca2cdfc980bc3ff25a44c976d09928586e` completed successfully: frontend JavaScript syntax check passed; backend tests passed (88 passed); frontend market-data regression tests passed (7 passed).
+- HTML structural review confirmed all existing required dashboard element IDs remain present exactly once and the intended section order is overview → Top 1,000 → Top 100 → chart → exchange comparison → catalogue → analysis.
+- Production deployment remains NOT PERFORMED. Render auto-deploy is disabled; this branch is ready for merge, but the live dashboard will remain unchanged until a production deployment is explicitly authorized and completed.
