@@ -148,3 +148,16 @@ No spending, subscriptions, paid services, secret access, exchange keys, automat
 - Provider free tier limitations: 20,000 calls/month/IP, up to 2,000 assets, average five-minute updates, personal use only, attribution required. Do not incur paid costs; do not use free tier for commercial redistribution.
 - API endpoint couldn't be fetched with the available web inspection tool. Production root extraction returned old-looking content even though GitHub's deployed-commit HTML contains Top 10 and CoinPaprika attribution. Do not infer API success or visible ten rows from a live deploy alone.
 - Next: ask user to refresh/reopen production page and verify the Top 10 names. If absent, inspect Render logs for `GET /api/v1/coins/top-market-cap` and upstream response errors. Confirm ten rows and descending market cap, timestamps, then test phone layout and capture real evidence.
+
+
+
+## 2026-12-24 — PR #8 expands Top 10 to Top 100
+- User confirmed **100 coins total**.
+- PR #8: https://github.com/subediujwal/crypto-live-data-network/pull/8; branch `feat/top-100-market-cap`.
+- Adapter and endpoint now return exactly 100 valid CoinPaprika USD ticker rows ranked by reported market cap descending. Adapter accepts limit 10–100, default 100, and rejects incomplete/invalid data instead of inventing rows.
+- Dashboard title “Top 100 cryptocurrencies”; 20 rows/page with five-page Previous/Next pagination. Shows rank, name/symbol, USD price, market cap, 24h change, provider update and service receipt timestamps. Explicit aggregated / not-live-verified status remains.
+- CoinPaprika free API keyless; existing 5-minute cache/poll cadence retained. Corrected source label to CoinPaprika and stale README/API contract wording.
+- Tests cover 100 rows, sorting, incomplete and malformed payloads, cache, route and pagination. Earlier exact test run 51609531434 passed on head `8fc160474c8dcc6f898926acab658ea9ecfd0c03`: pytest 81 passed / 1 warning; JS syntax and frontend test step passed. Latest branch head after docs fixes: `421904530e63da7db4d90048ff877da65945416d`; run 51609604311 queued; verify latest exact-head result.
+- PR #8 not merged/deployed yet. No paid resource, secret, key, or Render setting changed.
+- Free provider restriction: 20,000 requests/month/IP, up to 2,000 assets, average five-minute updates, personal use only and attribution required. Public website use may need a terms review before deployment. Do not incur a paid plan.
+- After green exact-head CI, review and merge. Do not deploy without separate explicit approval. After authorized deployment, verify API has exactly 100 rows and dashboard shows five pages and mobile usability.
