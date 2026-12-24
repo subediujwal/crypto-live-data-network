@@ -230,3 +230,34 @@ def test_section_receipt_timestamp_is_captured_after_upstream_response():
     received_at = datetime.fromisoformat(section["received_at"])
     assert received_at >= completed_at[0]
     assert section["freshness"]["status"] == "fresh"
+
+
+def test_futures_research_marks_malformed_kline_json_unavailable():
+    now, payloads = fixture_payloads()
+
+    def http_get(url, timeout):
+        path = urlparse(url).path
+        if path == "/fapi/v1/klines":
+            return b"{malformed"
+        return json.dumps(payloads[path]).encode()
+
+    result = BinanceFuturesResearchAdapter(http_get=http_get).get_research("BTCUSDT")
+
+    assert result["sections"]["candles"]["status"] == "unavailable"
+    assert "malformed JSON" in result["sections"]["candles"]["error"]["message"]
+    assert result["research_status"] == "partial"
+
+
+def test_futures_research_marks_wrong_server_time_shape_unavailable_without_guessing():
+    now, payloads = fixture_payloads()
+    payloads["/fapi/v1/time"] = []
+
+    def http_get(url, timeout):
+        return json.dumps(payloads[urlparse(url).path]).encode()
+
+    result = BinanceFuturesResearchAdapter(http_get=http_get).get_research("BTCUSDT")
+
+    assert result["sections"]["server_time"]["status"] == "unavailable"
+    assert "invalid server_time response shape" in result["sections"]["server_time"]["error"]["message"]
+    # Mark-price time is an explicit exchange timestamp fallback for candle closure.
+    assert result["sections"]["candles"]["status"] == "available"
