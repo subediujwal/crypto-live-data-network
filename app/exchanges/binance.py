@@ -254,14 +254,27 @@ class BinanceSpotAdapter:
             "fallback": None,
         }
 
-    def get_klines(self, symbol: str, interval: str, limit: int = 100) -> dict:
+    def get_klines(
+        self, symbol: str, interval: str, limit: int = 100,
+        start_time_ms: int | None = None, end_time_ms: int | None = None,
+    ) -> dict:
         normalized = self._validate_symbol(symbol)
         if interval not in self.intervals:
             raise ValueError(f"Unsupported Binance kline interval: {interval}")
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 500:
             raise ValueError("limit must be an integer between 1 and 500")
+        for field, value in (("start_time_ms", start_time_ms), ("end_time_ms", end_time_ms)):
+            if value is not None and (not isinstance(value, int) or isinstance(value, bool) or value < 0):
+                raise ValueError(f"{field} must be a non-negative Unix timestamp in milliseconds.")
+        if start_time_ms is not None and end_time_ms is not None and end_time_ms <= start_time_ms:
+            raise ValueError("end_time_ms must be greater than start_time_ms.")
 
-        params = urlencode({"symbol": normalized, "interval": interval, "limit": limit})
+        params = {"symbol": normalized, "interval": interval, "limit": limit}
+        if start_time_ms is not None:
+            params["startTime"] = start_time_ms
+        if end_time_ms is not None:
+            params["endTime"] = end_time_ms
+        params = urlencode(params)
         url = f"{self.base_url}/api/v3/klines?{params}"
         payload = self._get_json(url)
         if not isinstance(payload, list) or not payload:
