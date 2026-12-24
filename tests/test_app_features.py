@@ -20,6 +20,9 @@ def test_dashboard_and_static_assets_are_served():
     assert 'id="top-gainers"' in page.text
     assert 'id="top-losers"' in page.text
     assert 'id="top-volume"' in page.text
+    assert 'id="ai-analyst"' in page.text
+    assert 'id="run-analyst"' in page.text
+    assert 'id="analyst-json-link"' in page.text
     css = client.get("/static/styles.css")
     assert css.status_code == 200
     assert ".directory-tools" in css.text
@@ -27,6 +30,8 @@ def test_dashboard_and_static_assets_are_served():
     assert script.status_code == 200
     assert "loadGlobalMarket" in script.text
     assert "loadMarketRankings" in script.text
+    assert "loadAnalyst" in script.text
+    assert "/api/v1/analyst/" in script.text
     assert "renderMarketRanking" in script.text
     assert "coin-logo-fallback" in script.text
     assert "API cache" in script.text
