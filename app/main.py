@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 from pathlib import Path
 import os
+import re
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
@@ -24,6 +25,14 @@ app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
 @app.get("/", include_in_schema=False)
 def dashboard():
+    return FileResponse(WEB_DIR / "index.html")
+
+
+@app.get("/coin/{symbol}", include_in_schema=False)
+def coin_page(symbol: str):
+    """Serve a shareable venue-pair research page for a validated Binance symbol."""
+    if not re.fullmatch(r"[A-Z0-9]{5,20}", symbol.upper()):
+        raise HTTPException(status_code=404, detail="Unknown or invalid market pair.")
     return FileResponse(WEB_DIR / "index.html")
 
 
