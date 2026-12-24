@@ -49,7 +49,7 @@ async function loadStablecoinMonitor(){
  try{
   const report=await get("/api/v1/stablecoins/monitor");
   const rows=report.records||[];
-  $("stablecoin-table").querySelector("tbody").innerHTML=rows.length?rows.map(item=>'<tr><td>'+safe(item.symbol)+'</td><td>'+fmt(item.last_price_usdt,"USDT")+'</td><td>'+Number(item.peg_deviation_bps_vs_usdt).toFixed(2)+' bps</td><td>'+Number(item.change_24h_pct||0).toFixed(2)+'%</td><td>'+numFmt(item.quote_volume_24h_usdt)+'</td><td>'+safe(item.status)+'</td><td>'+safe(item.data_status)+'</td></tr>').join(""):'<tr><td colspan="7">No eligible stablecoin/USDT pairs are available from this exchange.</td></tr>';
+  $("stablecoin-table").querySelector("tbody").innerHTML=rows.length?rows.map(item=>'<tr><td>'+safe(item.symbol)+'</td><td>'+fmt(item.last_price_usdt,"USDT")+'</td><td>'+Number(item.peg_deviation_bps_vs_usdt).toFixed(2)+' bps</td><td>'+(item.change_24h_pct===null||item.change_24h_pct===undefined?"—":Number(item.change_24h_pct).toFixed(2))+'%</td><td>'+numFmt(item.quote_volume_24h_usdt)+'</td><td>'+safe(item.status)+'</td><td>'+safe(item.data_status)+'</td></tr>').join(""):'<tr><td colspan="7">No eligible stablecoin/USDT pairs are available from this exchange.</td></tr>';
   status.textContent="Binance Spot · "+report.record_count+" pairs · "+safe(report.data_status)+" · "+safe(report.generated_at)+" · reference: 1 USDT";
  }catch(e){status.textContent="Stablecoin monitor unavailable: "+safe(e.message);$("stablecoin-table").querySelector("tbody").innerHTML='<tr><td colspan="7">Market data unavailable.</td></tr>';}
 }
