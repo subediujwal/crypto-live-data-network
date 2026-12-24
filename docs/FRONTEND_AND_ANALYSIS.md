@@ -17,7 +17,7 @@ Binance candle adapters expose `is_closed` based on the exchange candle close bo
 
 
 ## Candlestick chart interactions
-The dashboard draws exchange OHLC candles and volume bars from the same Binance Spot candle response. Hovering the chart shows the selected candle's timestamp, OHLC and volume with a crosshair overlay. Mouse-wheel zoom adjusts the requested candle window between 20 and 500 candles and debounces requests to avoid issuing a burst of provider calls. Chart data remains historical OHLCV and is not labelled as latest-trade verified. Drag-to-pan and explicit Older/Latest navigation are supported through Binance end-time queries. The chart can move backward through available history and return to the latest window. An explicit date/time picker and start-time selection are not implemented yet.
+The dashboard draws exchange OHLC candles and volume bars from the same Binance Spot candle response. Hovering the chart shows the selected candle's timestamp, OHLC and volume with a crosshair overlay. Mouse-wheel zoom adjusts the requested candle window between 20 and 500 candles and debounces requests to avoid issuing a burst of provider calls. Chart data remains historical OHLCV and is not labelled as latest-trade verified. Drag-to-pan and explicit Older/Latest navigation are supported through Binance end-time queries. The chart can move backward through available history and return to the latest window. Chart requests carry a monotonically increasing request ID so slower responses from an earlier navigation action cannot overwrite the currently selected window. An explicit date/time picker and start-time selection are not implemented yet.
 
 
 ## Global coin directory
