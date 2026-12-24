@@ -142,3 +142,40 @@ def test_market_rankings_sort_volume_gainers_and_losers_with_limited_scope():
     cached = adapter.get_market_rankings()
     assert len(calls) == 1
     assert cached["cache_age_seconds"] >= 0
+
+
+def test_directory_fetches_requested_ids_in_order_and_reports_missing_ids():
+    calls = []
+    def http_get(url, timeout):
+        calls.append(url)
+        if "/coins/list" in url:
+            payload = [
+                {"id":"bitcoin","symbol":"btc","name":"Bitcoin"},
+                {"id":"ethereum","symbol":"eth","name":"Ethereum"},
+            ]
+        else:
+            payload = [
+                {"id":"ethereum","current_price":3500,"price_change_percentage_24h":1,
+                 "market_cap":400,"total_volume":20,"last_updated":datetime.now(timezone.utc).isoformat()},
+                {"id":"bitcoin","current_price":67000,"price_change_percentage_24h":2,
+                 "market_cap":1000,"total_volume":50,"last_updated":datetime.now(timezone.utc).isoformat()},
+            ]
+        return json.dumps(payload).encode()
+    adapter = CoinGeckoAdapter(http_get=http_get, api_key="test-key")
+    result = adapter.get_directory(ids=["ethereum","bitcoin","not-in-catalogue"])
+    assert [coin["id"] for coin in result["coins"]] == ["ethereum","bitcoin"]
+    assert result["requested_ids"] == ["ethereum","bitcoin","not-in-catalogue"]
+    assert result["missing_ids"] == ["not-in-catalogue"]
+    assert "ids=ethereum%2Cbitcoin" in calls[1] or "ids=ethereum,bitcoin" in calls[1]
+
+
+def test_directory_rejects_duplicate_and_invalid_watchlist_ids():
+    adapter = CoinGeckoAdapter(http_get=lambda url, timeout: json.dumps([
+        {"id":"bitcoin","symbol":"btc","name":"Bitcoin"}
+    ] if "coins/list" in url else []).encode(), api_key="test-key")
+    with pytest.raises(ValueError, match="duplicates"):
+        adapter.get_directory(ids=["bitcoin","bitcoin"])
+    with pytest.raises(ValueError, match="invalid CoinGecko ID"):
+        adapter.get_directory(ids=["bitcoin/../secret"])
+    with pytest.raises(ValueError, match="between 1 and 50"):
+        adapter.get_directory(ids=[])
