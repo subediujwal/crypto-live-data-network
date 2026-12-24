@@ -987,7 +987,7 @@ Important: this review note may predate the current README and implementation. D
 - Direct Top 10,000 snapshot GET is now cache-only. With no fresh complete cache it returns HTTP 202, current refresh state and instructions; it does not synchronously fetch 100 pages.
 - Added a cache accessor that does not wait for the adapter's long-held full-fetch lock, plus adapter, API and frontend regression tests.
 - Post-merge audit confirmed only the intended adapter/API/frontend/test/documentation files changed. No provider, Render setting, secret, paid resource, schedule or production deployment changed.
-- Next: continue the request-budget review for per-symbol caching, shared/global request budgets and lightweight metrics. Per-client rate limits remain deferred until trusted Render proxy identity is verified.
+- Next: extend budgets to remaining provider-heavy routes if justified, add lightweight metrics, document process-local reset behaviour, and verify trusted proxy identity before any per-client limits. Per-client rate limits remain deferred.
 
 
 ## 2026-12-25 — shared global request-budget foundation
@@ -998,4 +998,4 @@ Important: this review note may predate the current README and implementation. D
 - Access control is intentionally outermost: in private mode, unauthenticated requests are rejected before they consume the shared request budget.
 - HTTP 429 responses include Retry-After, RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset. Health checks, Top 10,000 status polling/cache-only reads, and endpoints with their own cooldowns are excluded.
 - Limitations: one visitor can exhaust a route budget for all visitors; counters reset on process restart/sleep and are not shared across multiple workers/instances. This is a coarse cost guard, not a durable provider quota or Basic-auth brute-force control.
-- Exact-head CI and final diff audit required before merge. No paid infrastructure, provider credentials, Render settings or production deployment changed.
+- Merged to main as `a63da10131946aa80dc4ed5e12a7550db1df1429`. Main CI run `51676188223` passed 205 backend tests / 1 existing warning, frontend syntax and frontend market-data regressions; second run `51676233055` also passed. Final audit confirmed middleware ordering, route coverage, process-local scope, Retry-After handling and no client-IP trust. No paid infrastructure, provider credentials, Render settings or production deployment changed.
