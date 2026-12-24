@@ -352,3 +352,12 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 
 
 - Cache-expiry edge case fixed: when the 300-second cache expires, the previous `ready` state is treated as `idle` so GET /status starts a new background refresh. Regression test covers the restart. Confirm this test on exact PR head.
+
+
+## 2026-12-24 — Top 10,000 deployment and coin research profiles
+- PR #21 is merged; main commit b388ea9cfafe86b8f79762d4fe99e510f44b7fcc is deployed to Render service srv-dcme15bl550s738dak50 via deploy dep-dcmku061egvs73eq6c10 (status live). Render confirmed successful build and homepage/health HTTP 200. Auto-deploy remains off.
+- Do not claim the 10,000 live snapshot has been fully verified from this environment: container DNS/network and web-open access to the Render JSON API were unavailable. On first website visit the browser starts `/api/v1/coins/top-market-cap-10000/status`, polls every 3 seconds, and displays the full directory only after 10,000 assets pass validation.
+- Current follow-up branch: feat/top-10000-coin-research-profiles. Main code additions: CoinLoreAdapter.get_coin_research(coin_id), `/api/v1/coin-research/{coin_id}`, `/asset/{coin_id}` shareable page, links from every Top 10,000 table row, profile detail cards with raw provider JSON and previous/next rank navigation.
+- Nine provider endpoints are queried on demand: `/ticker/`, `/coin/info/`, `/coin/markets/`, `/coin/liquidity/`, `/coin/social_stats/`, `/coin/ohlcv/`, `/coin/technicals/`, `/performance/`, `/coin/forecast/`. CoinLore official API docs describe these fields and no-key API; source may omit data for an asset.
+- All CoinLore requests now share a serialized approximate 1 request/second gate. Per-section process-local caches use TTLs; HTTP 429 stops remaining requests and retains Retry-After. Render restarts/sleep clear caches. Do not bulk-prefetch 10,000 profiles (would mean up to 90,000 API calls); on-demand detail pages support every ranked asset and expose missing coverage honestly.
+- Tests added in tests/test_coinlore_adapter.py, tests/test_app_features.py, tests/frontend_market_data.test.cjs. Run exact-head CI; fix failures, then merge only if green. Do not deploy profile branch until tests pass. Production deploy of the Top 10,000 directory already completed under the user's explicit instruction.
