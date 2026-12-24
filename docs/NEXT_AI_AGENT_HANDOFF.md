@@ -294,3 +294,18 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 - Added mobile bottom navigation for Home, Markets, Research and Charts, plus responsive card layout and safe-area padding.
 - Existing API endpoints, market-data adapters, provider labels, source/receipt timestamps, and freshness semantics are unchanged. No new data source or credential is introduced.
 - Implementation is on branch feat/mobile-app-home-navigation; tests, PR review, merge and production deployment remain pending. Production deployment has not been triggered.
+
+
+## Next task — Top Gainers / Top Losers
+- Feature branch: `feat/top-gainers-losers-dashboard`.
+- New resource views use the existing CoinLore Top 1,000 payload; no extra provider request is introduced. `change_24h_pct` is converted to a finite number, positive movers sorted descending and negative movers ascending, top 20 displayed in each view.
+- Both views show USD price, percentage change, provider/source timestamp and receipt timestamp, with explicit aggregated / not live-verified status.
+- Verify `RESOURCE_ITEMS`, CSS view routing, empty/error states, and frontend regression tests. Run exact-head CI before review/merge.
+- Render production deployment has not been authorized for this feature. Do not deploy until explicit approval; auto-deploy remains disabled.
+
+
+## 2026-12-24 — Homepage navigation and market research signal refinement
+- Moved the homepage resource shortcuts into a left-side three-dot slide-out menu; menu contents are generated from the shared resource index so search/navigation remain consistent.
+- Added a homepage Binance Spot research panel for a user-selected pair (defaults to BTCUSDT). It uses the existing multi-timeframe analysis API (1h, 4h, 1d) and only emits BUY RESEARCH or SELL RESEARCH when all three timeframes agree on trend, MACD direction and a bounded RSI range. Otherwise it displays HOLD / NO QUALIFIED SIGNAL; partial data yields NO QUALIFIED SIGNAL.
+- The panel labels its inputs as historical candle research, includes generation/receipt context, and never claims candle data is live-verified or executes trades.
+- These are code changes on the existing Top Gainers/Losers PR branch; run frontend and backend CI against the exact head before merge. Production remains unchanged pending verified tests and deployment approval.
