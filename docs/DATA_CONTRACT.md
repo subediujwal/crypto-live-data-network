@@ -105,13 +105,11 @@ The hourly JSON files are currently written into a private GitHub repository. Pu
 
 ## Top 10,000 coin research profiles
 - GET /api/v1/coin-research/{coin_id} returns the available CoinLore profile for one numeric provider asset ID. The website links each ranked Top 10,000 row to a shareable /asset/{coin_id}?rank={rank} page and provides previous/next navigation by market-cap rank from 1 through 10,000.
-- Twelve research sections are returned: eleven CoinLore REST sections (ticker quote, project profile, trading markets, liquidity, social statistics, daily OHLCV history up to 365 days, 24-hour intraday history, multi-period sparklines, technical indicators, historical performance and model forecast) plus one CoinLore MCP research report.
+- Eleven independently reported sections are requested: ticker quote, project profile, trading markets, liquidity, social statistics, daily OHLCV history (up to the provider's 365-day endpoint limit), 24-hour intraday history, multi-period sparklines, technical indicators, historical performance, and model forecast.
 - Each section preserves the provider's raw response, service receipt timestamp, provider timestamp when supplied, cache state, and explicit available/unavailable/not-requested status. Missing fields are not inferred. HTTP 429 or 503 stops further calls in that profile request; Retry-After is preserved and honored for subsequent requests, including both seconds and HTTP-date forms.
 - All CoinLore calls share a serialized process-local request gate with approximately one request per second pacing. Per-asset sections are cached in process with field-specific TTLs (60 seconds to 24 hours). Render restarts/sleep clear this cache.
 - Profiles are loaded on demand when a user opens an asset, not bulk-prefetched for all 10,000 assets. This respects provider pacing and avoids an unbounded 90,000-request crawl. Every ranked asset has a profile route; source coverage varies by coin and must not be represented as complete when provider sections are absent.
 - Aggregated quote/market data is not exchange-specific latest-trade data and remains live_verified=false. Technical analysis is a provider daily snapshot; forecast values are model outputs, not guaranteed future prices.
-- The MCP report uses the unauthenticated, read-only CoinLore Streamable HTTP endpoint and requests the one-call research_coin tool with recent coin news and 90-day correlation against Bitcoin, Ethereum, Solana and Binance Coin. It can add daily support/resistance, volatility, benchmark correlations, forecast backtest accuracy and up to five headlines. Missing report parts remain null/unavailable. External headlines are not verified by CoinLore; support/resistance describes past price reactions and is not guaranteed.
-- MCP responses are cached per coin for 900 seconds in process. The MCP client supports JSON and SSE response bodies, enforces a separate approximate one-request-per-second pacing gate, and honors HTTP 429/503 Retry-After values. The MCP server documents no API key or monthly quota; its own per-second fair-use limits still apply.
 
 - The CoinLore request gate honors both numeric Retry-After seconds and HTTP-date Retry-After values; tests cover the HTTP-date cooldown. Research array sections render a readable first-page preview (24 rows, up to 10 columns) while preserving the complete raw provider response for inspection. Quote overview now includes circulating/total/max supply and 1h/24h/7d percentage changes when supplied.
 
@@ -122,3 +120,20 @@ The hourly JSON files are currently written into a private GitHub repository. Pu
 - CoinLore documents daily OHLCV as open/high/low/close/volume in USD, up to 365 days, newest first, with daily completed UTC days. Intraday series are separate data and must not be conflated with this daily candlestick chart.
 
 - Candlestick axis and latest-price labels use significant-digit formatting rather than a fixed decimal-place cap, so very low-priced assets do not misleadingly round to zero.
+
+- Follow-up PR #24 merged as `cb1cf9f0a20e2d4e43ea100b202f4e47a44bff4e`: coin profile cards now flatten nested project/contract metadata into readable fields and render valid provider HTTP(S) URLs as safe external links; full raw JSON remains available. The exact-head GitHub Actions push and pull-request checks passed before merge.
+
+
+## 2026-12-24 — Production deployment of Top 10,000 coin research profiles
+- PR #22 merged as `2c1e6e081a18ae898649549959c6e58fded29bca`; PR #24 merged as `cb1cf9f0a20e2d4e43ea100b202f4e47a44bff4e`. Both exact-head CI runs passed before merge.
+- Main deployed commit: `c7077052916257e73801b67a19df09965153322c`.
+- Render service `crypto-live-data-network-api` deployment `dep-dcml6utckfvc73fgio3g` reached `live`. Build logs show successful build, application startup completed, Render announced service live, and homepage `GET /` returned HTTP 200. The health-check endpoint continued returning HTTP 200 during rollout. Render service remains Free, Singapore, auto-deploy disabled; no paid resources were created.
+- Profiles for every ranked Top 10,000 directory asset are on-demand. Selecting a coin opens `/asset/{coin_id}` in a new tab from the directory and global search. The page displays eleven CoinLore research sections and a daily OHLCV candlestick chart with 30/90/180/365-day range controls; nested project/contract fields and safe provider links are readable, with complete raw JSON retained.
+- Important verification boundary: this execution session could not directly fetch the external Render JSON endpoints, so the complete live 10,000-row CoinLore refresh and per-coin profile payloads have not been independently read back here. The deployed code validates 100 pages of 100 assets before showing the directory; a cold refresh is approximately 99 seconds at the provider's recommended pacing. Profile sections load on demand and may be absent for some assets.
+- CoinLore values are aggregated, not exchange-specific live trades. Daily OHLCV is historical completed UTC-day data (up to 365 days), not a live candle feed. Render process-local caches clear after restarts/sleep; no persistent paid database was added.
+
+
+## CoinLore MCP research section
+- A twelfth section, `mcp_research`, uses CoinLore's read-only Streamable HTTP server at `https://mcp.coinlore.com/mcp` and the `research_coin` tool. It requests optional recent news and 90-day correlations against bitcoin, ethereum, solana and binance-coin.
+- The report may include nearest daily support/resistance, volatility, benchmark correlations, model forecast backtest accuracy and up to five recent headlines. Missing parts remain unavailable. External publisher headlines are not verified by CoinLore; forecasts and technical levels are not guarantees.
+- MCP responses are cached per coin for 900 seconds in process. The client supports JSON and SSE responses, uses approximately one request per second, and honors HTTP 429/503 Retry-After in seconds or HTTP-date form. The MCP server is documented as unauthenticated and read-only; REST sections remain available if MCP is unavailable.
