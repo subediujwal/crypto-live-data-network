@@ -182,6 +182,11 @@ def get_hourly_research_report(report_name: str, force: bool = Query(default=Fal
     """Return an on-demand cached report; forced regeneration is limited to one per five minutes."""
     if report_name not in {"latest", "history"}:
         raise HTTPException(status_code=404, detail="Unknown research report.")
+    if force and os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
+        raise HTTPException(
+            status_code=403,
+            detail="Forced hourly research refresh requires private app access.",
+        )
     if report_name == "history":
         with _hourly_research_lock:
             return {
