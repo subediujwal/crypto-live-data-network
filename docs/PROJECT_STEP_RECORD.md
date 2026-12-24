@@ -546,3 +546,10 @@ Important: this review note may predate the current README and implementation. D
 - Tests: added/updated regression cases for close-confirmed bullish/bearish activation, wick-only non-activation, activation-candle stop wick exclusion, later-candle ambiguity, and actual R-multiple calculation. GitHub Actions run #279 is queued at the time of this record; do not mark VERIFIED until it completes.
 - Production: not deployed or checked.
 - Next action: verify CI and review the final signal archive workflow limitations before preparing the PR handoff.
+
+
+### 2026-12-24 — CLDN-025 CI correction: separate entry-confirmation and outcome candles
+- Failed attempt: GitHub Actions Tests run #279 reported **128 passed, 2 failed, 1 warning**. The failing scanner tests expected an entry-confirming candle to also count its earlier high/low as a target hit. That expectation contradicted the new close-confirmation rule.
+- Correction: updated scanner fixtures so one completed 4h candle confirms entry and a later completed candle reaches the target. The awaiting-entry test now checks a wick-only candle, a separate close-confirmation candle, and a later target candle.
+- Commit: `9ede088a1f24b3900805e1e3cb26a3c90537df4a`.
+- Frontend workflow #123 passed **2/2**; backend regression suite requires a fresh run after this correction.
