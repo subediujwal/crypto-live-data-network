@@ -1127,3 +1127,8 @@ Important: this review note may predate the current README and implementation. D
 - Crypto Live Data API analyst PR #73 and provenance follow-up PR #74 are merged; main commit 45004ccfdf736ef5076b2f6d09f07d57a0282e13.
 - Exact-head main CI 51680172675 passed 227 backend tests / 1 existing warning, frontend syntax and 22 frontend regressions.
 - Analyst endpoint remains private-only and is not deployed to Render. Public New Research frontend does not call it.
+
+
+## 2026-12-25 — Master checklist and next sequence
+
+Created `docs/WEBSITE_COMPLETION_CHECKLIST.md` as the single durable source of truth for remaining website work. It records verified baseline features, the current CI failure and its correction, and ten sequential phases covering CI stabilization, route/data verification, global coin/profile coverage, source expansion, signal quality, historical validation, accessibility/mobile UX, scheduling/operations, security/licensing, and release verification. Future work must start at the first unchecked task, audit current source before edits, run tests after each task, and update both checklist and handoff.

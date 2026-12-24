@@ -96,3 +96,8 @@ This roadmap describes the current GitHub `main` implementation, not the older p
 - The separate New Research static site is live at https://new-research-market-dashboard.onrender.com, deployed from the New-research repository's `website` branch.
 - It is not wired to the private Crypto Live Data API analyst route. Do not expose the private API or embed HTTP Basic credentials in browser code.
 - The website's Binance Futures availability is egress-dependent; target-device/network verification remains open.
+
+
+## 2026-12-25 — Website completion checklist
+
+The authoritative, step-by-step remaining-work tracker is [docs/WEBSITE_COMPLETION_CHECKLIST.md](WEBSITE_COMPLETION_CHECKLIST.md). Always read it before starting website work, verify each checkbox against current source and CI, then update it and the next-agent handoff after every completed task. The first active task is stabilizing exact-head CI and auditing the current global-search/research/signal feature branch. The Top 10,000 directory is retired from the frontend; global search and individual profiles remain. The checklist covers source verification, research coverage, conditional signal quality, historical validation, mobile usability, operations, access/licensing and release verification.

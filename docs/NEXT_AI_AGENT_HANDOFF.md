@@ -937,3 +937,13 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - The analyst endpoint is private-mode-only, uses HTTP Basic and a shared 3/60s request budget, and is not connected to the public static website. Render API auto-deploy remains disabled.
 - Provider availability: GitHub Actions runner returned HTTP 451 for Binance Futures; a separate web fetch succeeded. User's Nepal network remains unverified. Do not bypass region restrictions.
 - Next tasks: research free durable history, add accessible OHLCV tables/keyboard chart navigation, design a safe authenticated selected-coin analyst UI, verify actual desktop/iPhone access, and decide whether free recurring report publication is reliable. Do not add paid services or expose credentials.
+
+
+## 2026-12-25 — Master website completion checklist added
+
+- Authoritative task tracker: `docs/WEBSITE_COMPLETION_CHECKLIST.md`. Read this file at the beginning of every future website session; start at the first unchecked task and do not skip a blocking P0 item.
+- Active branch at checklist creation: `feat/global-search-market-signals`. Baseline source audit found Global Coin Search, separate-tab coin profiles, a Binance USD-M Futures descriptive research panel and a public three-timeframe (1h/4h/1d) conditional BUY/SELL signal panel backed by `/api/v1/analysis/signal/{symbol}`.
+- The Top 10,000 ranked directory and Top Gainers/Top Losers UI are absent from the active frontend; the smaller Top 100 market snapshot remains. The backend Top 10,000 endpoint/cache remains available but is not a user-facing discovery directory.
+- CI run 51681965840 failed in backend test `test_dashboard_and_static_assets_are_served` because an old section-order assertion expected market-signals before Top 100/chart. The actual HTML order is overview, Top 100, chart, then market-signals. Updated the test in commit `6fb98d11210f7171ba46212b166c93a6db3db071`; exact-head rerun is pending.
+- Do not call the website ready for real signals until the signal contract, same-venue/fresh-trade gating, no-signal cases, source provenance, historical out-of-sample evaluation, mobile UX, access/licensing and deployed smoke tests are complete.
+- No deployment, paid resource, credentials, trading execution or access-control changes were made during checklist creation.

@@ -123,3 +123,8 @@ The five-timeframe analyst endpoint is merged to main (PR #73) but remains priva
 
 
 The private analyst API response preserves per-timeframe source URLs, latest completed candle close times, receipt times, completed-candle status and candle-cache age. Coinbase is queried only when the requested pair is USD-quoted; non-USD quote pairs do not spend a request on an incompatible USD product.
+
+
+## Website completion tracker
+
+See [Website Completion Master Checklist](docs/WEBSITE_COMPLETION_CHECKLIST.md) for the authoritative step-by-step implementation, verification, research-quality, historical-validation and release plan. This file is updated as work progresses and should be read before each future website task.
