@@ -31,7 +31,7 @@ def test_top_1000_fetches_ten_pages_normalizes_and_caches():
         start = int(url.split("start=")[1].split("&")[0])
         return json.dumps(payload_for(start)).encode()
 
-    adapter = CoinLoreAdapter(http_get=http_get)
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None)
     result = adapter.get_top_market_cap()
 
     assert len(calls) == 10
@@ -54,7 +54,7 @@ def test_top_1000_rejects_incomplete_page():
         return json.dumps(payload_for(start, count=99)).encode()
 
     with pytest.raises(CoinLoreDataError, match="exactly 100 assets"):
-        CoinLoreAdapter(http_get=http_get).get_top_market_cap()
+        CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None).get_top_market_cap()
 
 
 def test_top_1000_rejects_non_descending_market_cap():
