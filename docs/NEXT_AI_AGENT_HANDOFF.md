@@ -472,3 +472,10 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 - Composite MCP research uses six sequential read-only calls: `research_coin`; daily and weekly `get_support_resistance`; `get_technical_analysis`; `get_price_forecast`; `get_coin_news` (limit 25). The UI renders full details and per-tool status/timestamps/errors; partial MCP reports are rendered rather than hidden.
 - Complete MCP reports cache 900s, partial 120s, rate-limited results are not cached; max 200 coin IDs LRU. REST research cache is max 200 coin IDs LRU. REST transport/server errors stop remaining REST calls to avoid wasting requests, but the independent MCP report is still attempted.
 - README, data contract, styles, adapter and frontend/backend tests are updated. Exact-head CI and PR creation remain pending. No production deployment; no secret or paid resource involved.
+
+
+## Binance USD-M Futures research follow-up (2026-12-24)
+- Clean branch: `feat/binance-futures-readonly-research-clean`, based on current main after PR #32. It supersedes dirty PR #33; close the older PR after the clean PR is merged.
+- Read-only adapter and `GET /api/v1/research/binance-futures/{symbol}` use public endpoints for funding, mark/index, open interest, taker flow, global positioning ratio, order-book depth and completed OHLCV. Per-section source URLs/timestamps/freshness/errors are retained; snapshot cache is 60 seconds.
+- Workspace is manually loaded only; no request until Load. No API key, private account endpoint, order function, top-trader key-only endpoint, liquidation stream or live signal. Responses remain `live_verified=false`.
+- Exact-head CI and PR creation pending. No production deployment, paid resource or secret involved.
