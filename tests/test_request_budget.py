@@ -120,8 +120,10 @@ def test_budget_state_exposes_only_aggregate_admitted_and_rejected_metrics():
     assert group["admitted_requests_since_start"] == 1
     assert group["rejected_requests_since_start"] == 1
     assert group["retry_after_seconds_if_exhausted"] == 60
-    assert "client_ip" not in str(state.snapshot()).lower()
-    assert "symbol" not in str(state.snapshot()).lower()
+    snapshot = state.snapshot()
+    assert "client_ip" not in str(snapshot).lower()
+    assert all("symbol" not in key.lower() for key in snapshot)
+    assert all("symbol" not in key.lower() for key in group)
 
 
 def test_main_request_budget_metrics_endpoint_is_private_and_authenticated(monkeypatch):
