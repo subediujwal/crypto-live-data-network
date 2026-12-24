@@ -69,6 +69,7 @@ def test_status_and_cache_only_snapshot_reads_are_not_budgeted(monkeypatch):
     monkeypatch.setattr(main_module.coinlore_adapter, "refresh_status", lambda: {
         "status": "idle", "pages_completed": 0, "pages_total": 100,
     })
+    monkeypatch.setattr(main_module.coinlore_adapter, "get_cached_top_market_cap", lambda: None)
     assert client.get("/api/v1/coins/top-market-cap-10000/status").status_code == 200
     assert client.get("/api/v1/coins/top-market-cap-10000").status_code == 202
     assert budget.snapshot()["groups"]["coin_research"]["admitted_requests"] == 0
