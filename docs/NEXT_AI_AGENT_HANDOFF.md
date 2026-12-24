@@ -123,3 +123,15 @@ Do not leave the next agent with only a chat message. The repository is the dura
 - PR #2 remains open/mergeable (45 files; broad scope) and PR #4 remains open/mergeable, stacked on PR #2. The Actions runs checked on their then-current heads completed successfully. Latest docs commit after that check: `dde341a215903dd2e3906ee4efd955be6ba83d18`; re-check CI for this new head.
 - Project record: see the 2026-12-24 CLDN live website data display investigation entry in `docs/PROJECT_STEP_RECORD.md`.
 - Await independent DeepSeek and Gemini review requested by owner before making new data-flow changes. Then reconcile their feedback with the code and tests. Review PR #2's full 45-file scope before merge. No merge, production deployment, Render configuration change, paid resource, or secret change is authorized by this checkpoint; production deployment still requires explicit owner approval.
+
+
+## 2026-12-24 — Gemini review reconciled with private source and Render evidence
+- Gemini's report correctly identified the deployed `#refresh` startup defect and correctly warned that it is not sufficient proof of working market data.
+- Independent checks against the exact Render live commit `6f2d2b91ae054a43128f37521ead7be8e4eb2aff` confirm the missing `#refresh` element and unguarded listener. The feature branch already guards it; static DOM ID comparison found no other missing referenced IDs in either main or the feature branch.
+- Render service is Free, Singapore, linked to `main`, with auto-deploy OFF. Do not assume pushes/merges deploy. Production deploy requires separate explicit owner approval.
+- Binance host is `data-api.binance.vision`; the service is in Singapore, so the report's specific US-region geo-block hypothesis does not match observed configuration.
+- Render app access logs show Binance candles/recent-trade/stats/analysis and CoinGecko directory requests returning 503; Coinbase candles, Bybit snapshot and Kraken snapshot requests returned 200 in observed examples. Binance 503 is consistent with upstream 418/429 or the adapter-wide cooldown because of the route's status mapping; exact upstream status/Retry-After is not in access logs. CoinGecko 503 cause is unresolved; missing/invalid Demo key is one possible cause.
+- Health 200 is only process health, not provider verification. No live JSON response, current exchange-event timestamp, browser console/network trace, or screenshot has been verified yet.
+- GitHub Actions for head `3f5be6164221d75bde357c14cc0305411ff9078c`: Tests and Frontend regression tests both completed successfully.
+- PR #2: open, 45 files, head `314df62a8b741d4290afb830c9b29d51ca161314`, mergeable state clean but `rebaseable=false`. PR #4: open, 10 files, head `3f5be6164221d75bde357c14cc0305411ff9078c`, stacked on PR #2. Do not merge blindly.
+- DeepSeek review remains outstanding. Next: reconcile both external reviews, then implement focused startup/provider fixes and tests. No deployment or Render configuration change has been authorized.
