@@ -588,9 +588,18 @@ class CoinLoreAdapter:
                             or not isinstance(name, str) or not name.strip()
                             or not isinstance(symbol, str) or not symbol.strip()):
                         raise CoinLoreDataError("CoinLore returned incomplete asset identity.")
-                    price = self._number(item.get("price_usd"), "USD price")
-                    market_cap = self._number(item.get("market_cap_usd"), "USD market cap")
+                    # Identity and provider ordering are sufficient to keep an asset
+                    # visible. Missing quote fields must not blank the entire directory.
+                    price = self._number(item.get("price_usd"), "USD price", required=False)
+                    market_cap = self._number(item.get("market_cap_usd"), "USD market cap", required=False)
                     change = self._number(item.get("percent_change_24h"), "24-hour change", required=False)
+                    volume = self._number(item.get("volume_24h_usd"), "24-hour volume", required=False)
+                    missing_fields = [
+                        field for field, value in (
+                            ("price", price), ("market_cap", market_cap),
+                            ("volume_24h", volume), ("change_24h", change),
+                        ) if value is None
+                    ]
                     normalized.append({
                         "id": str(asset_id),
                         "name": name,
@@ -599,11 +608,12 @@ class CoinLoreAdapter:
                         "provider_rank": provider_rank,
                         "price_usd": price,
                         "market_cap_usd": market_cap,
-                        "volume_24h_usd": self._number(item.get("volume_24h_usd"), "24-hour volume", required=False),
+                        "volume_24h_usd": volume,
                         "change_24h_pct": change,
                         "source_timestamp": meta.get("synced_at"),
                         "received_at": None,
-                        "data_status": "aggregated_market_data",
+                        "data_status": "aggregated_market_data" if not missing_fields else "partial_market_data",
+                        "missing_fields": missing_fields,
                         "live_verified": False,
                     })
 
@@ -612,7 +622,12 @@ class CoinLoreAdapter:
                 raise CoinLoreDataError("CoinLore returned duplicate asset IDs in the Top 10,000 snapshot.")
             if len(normalized) != self.limit or [row["market_cap_rank"] for row in normalized] != list(range(1, self.limit + 1)):
                 raise CoinLoreDataError("CoinLore rankings were incomplete, duplicated, or not ranked 1–10,000.")
-            if any(normalized[i]["market_cap_usd"] < normalized[i + 1]["market_cap_usd"] for i in range(len(normalized) - 1)):
+            known_market_caps = [
+                row["market_cap_usd"] for row in normalized
+                if row["market_cap_usd"] is not None
+            ]
+            if any(known_market_caps[i] < known_market_caps[i + 1]
+                   for i in range(len(known_market_caps) - 1)):
                 raise CoinLoreDataError("CoinLore market-cap values did not descend with the reported ranks.")
 
             with self._refresh_state_lock:
@@ -637,6 +652,7 @@ class CoinLoreAdapter:
                 "coins": normalized,
                 "limitations": [
                     "CoinLore ranks and USD quotes are aggregated provider observations, not exchange-specific trades or executable liquidity.",
+                    "Missing individual price, market-cap, volume or change fields remain null and do not remove an otherwise valid named asset.",
                     "CoinLore states market prices, market caps and volumes are refreshed every few minutes; each page's synced_at timestamp is preserved on its rows.",
                     "CoinLore documents free personal and commercial API use with visible attribution, no API key and no monthly quota; fair use recommends about one request per second and caching.",
                     "All rows remain live_verified=false because aggregated quotes are not venue-native latest trades.",
