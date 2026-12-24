@@ -87,7 +87,7 @@ async function loadExchangeSnapshots(){
   if(item.error)return '<tr><td>'+item.name+'</td><td>'+item.pair+'</td><td colspan="3">—</td><td>UNAVAILABLE · '+safe(item.error.message)+'</td></tr>';
   const d=item.data;
   const change=Number(d.price_change_pct);
-  const changeText=Number.isFinite(change)?(change>0?"+":"")+change.toFixed(2)+"%":"—";
+  const changeText=Number.isFinite(change)?(change>0?"+":"")+change.toFixed(2)+"%"+(d.change_basis==="rolling_24h"?" · rolling 24h":" · since UTC daily open"):"—";
   const volume=d.quote_volume_24h!==undefined?numFmt(d.quote_volume_24h)+" "+item.quote:numFmt(d.base_volume_24h)+" base";
   return '<tr><td class="asset">'+item.name+'</td><td class="pair">'+item.pair+'</td><td>'+fmt(d.last_price,item.quote)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+changeText+'</td><td>'+volume+'</td><td><span class="tag">SNAPSHOT · NOT LIVE-VERIFIED</span><small class="coin-time">'+safe(new Date(d.received_at).toLocaleString())+'</small></td></tr>';
  }).join("");
