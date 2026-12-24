@@ -24,6 +24,7 @@ This roadmap describes the current GitHub `main` implementation, not the older p
 - [x] Input validation, upstream error mapping, retry-after metadata and provider-aware caching/cooldowns.
 - [x] In-process background refresh for the large CoinLore directory, with single-flight behaviour and a 5-minute failed-retry cooldown that honours longer provider Retry-After values.
 - [x] Make Top 10,000 status reads side-effect free and keep cold-cache snapshot GETs cache-only; initiate refresh through an explicit POST action.
+- [x] Forced hourly research regeneration is limited to once per report name every five minutes; normal cached reads remain available during cooldown.
 - [ ] Durable application database and historical market-data retention. No database is currently configured.
 - [ ] Request-level metrics, structured operational logs and endpoint rate limiting.
 - [x] Configurable fail-closed HTTP Basic access middleware supports public/private modes; private mode protects the dashboard, static assets and API except process health.
