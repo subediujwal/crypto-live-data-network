@@ -43,8 +43,8 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 
 ### Step 2 — Verify every research route and data contract (P0)
 - [x] Audited the public signal route, supported quote/symbol validation, shared 6/60s request budget, 15-second candle cache, fresh per-request trade, source/event/receipt timestamps, upstream error propagation and response contract.
-- [ ] Audit `/api/v1/research/binance-futures/{symbol}`: every section's source URL, source timestamp, receipt timestamp, cache age, stale/partial/unavailable status and rate-limit handling.
-- [ ] Verify the Futures panel distinguishes descriptive derivatives metrics from a directional trading signal.
+- [x] Audited `/api/v1/research/binance-futures/{symbol}`: all nine sections expose exact source URL, provider timestamp, response receipt time, freshness age/status and errors; cache-hit freshness is recalculated and route/adapter limits are documented. See `docs/research/BINANCE_FUTURES_RESEARCH_PROVENANCE_AUDIT_2026-12-25.md`.
+- [x] Verified the Futures panel explicitly labels the data as descriptive USD-M Futures research, not Spot, latest-trade verification or a BUY/SELL signal.
 - [x] Verified and tested same-symbol Binance Spot 1h/4h/1d candle requirements, fresh Binance trade and rejection of mixed-venue fallback.
 - [x] Added Binance server-time lookup with a short monotonic-clock cache; candle finality uses the exchange clock. Local-clock fallback is explicitly labelled and ineligible for BUY/SELL.
 - [ ] Verify HOLD/no-opportunity output for missing candles, stale trade, quote mismatch, insufficient sample, malformed source data and restricted upstream access.
@@ -175,3 +175,14 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - PR #75 is merged into `main` at `0e824bc1812378bb3fa7cc7d148483065f5a7151`. Its main-branch code includes Global Coin Search, separate coin profiles, Top 10,000 frontend retirement and conditional BUY/SELL/HOLD research UI/API.
 - Follow-up hardening is isolated on `feat/signal-hardening-release`, created directly from the latest main commit `b107e885e0d8dd03b3b1b9c8b509116c67437745` as a clean one-commit branch. It contains 20 reviewed file-level changes relative to the latest main tree; the current main README, data contract and continuation audit are preserved. The older `feat/global-search-market-signals` branch is historical; do not continue work there.
 - Next release workflow: exact-head CI on `feat/signal-hardening-release`, review the resulting PR #76 diff, then merge only after CI and licensing/access gates are clear. Production deployment remains a separate action.
+
+
+### 2026-12-25 — Futures provenance/freshness audit complete
+
+- Audited all nine Binance USD-M Futures sections and documented endpoint URLs, timestamp fields, receipt semantics, freshness thresholds, cache behavior, section states and request limits in `docs/research/BINANCE_FUTURES_RESEARCH_PROVENANCE_AUDIT_2026-12-25.md`.
+- Corrected section receipt timestamps to be captured after each response; error source links now retain the exact query parameters.
+- Cache hits now recompute section age/status/coverage without mutating the cached report, preventing stale data from remaining labelled fresh inside the 60-second cache.
+- Candle finality now prefers Binance server time, accepts only a fresh premiumIndex timestamp as an explicit fallback, and rejects stale fallback timestamps. The UI displays the finality reference.
+- HTTP 451 now blocks further Binance Futures requests for the process lifetime; no retries or region bypasses are attempted. The UI displays upstream HTTP status.
+- Added tests for receipt time, source URLs, cache freshness, finality fallback, stale fallback rejection and 451 no-retry behaviour.
+- Exact-head CI run 51684610716 passed on 9fc3793df13801c2148550616dbddeec7e35f439: 259 backend tests passed (1 existing warning), JavaScript syntax passed, and 22 frontend regressions passed.
