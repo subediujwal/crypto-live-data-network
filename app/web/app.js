@@ -497,7 +497,9 @@ function renderCoinLoreMcpSection(section){
  const unavailable=Array.isArray(data.unavailable)?'<p class="coin-research-meta">Unavailable report parts: '+safe(data.unavailable.join(", "))+'</p>':"";
  const warnings=Array.isArray(section.warnings)&&section.warnings.length?'<ul class="research-unavailable">'+section.warnings.map(item=>'<li>'+safe(item)+'</li>').join("")+'</ul>':"";
  const timestamp='Provider: '+(section.source_timestamp||"not supplied")+' · Received: '+(section.received_at||"not recorded")+' · '+(section.cache_status==="cached"?"cached "+Number(section.cache_age_seconds||0).toFixed(0)+"s":"fresh response");
- return '<article class="coin-research-card"><h3>CoinLore MCP research report</h3><p class="coin-research-meta">'+safe(timestamp)+'</p>'+(summary?'<p class="coin-mcp-summary">'+safe(summary)+'</p>':"")+'<h4>Research facts · key levels, volatility, correlations and model accuracy</h4>'+factHtml+unavailable+(news.length?'<h4>Latest coin headlines <span class="muted">· external publishers, not verified by CoinLore</span></h4>':"")+newsHtml+warnings+'<details><summary>View complete MCP provider response</summary><pre>'+safe(JSON.stringify(section.raw??data,null,2))+'</pre></details></article>';
+ const sourceUrl=String(section.source_url||"");
+ const sourceLink=sourceUrl.startsWith("https://")?'<a href="'+safe(sourceUrl)+'" target="_blank" rel="noopener noreferrer">CoinLore MCP source</a>':"";
+ return '<article class="coin-research-card"><h3>CoinLore MCP research report</h3><p class="coin-research-meta">'+safe(timestamp)+(sourceLink?" · "+sourceLink:"")+'</p>'+(summary?'<p class="coin-mcp-summary">'+safe(summary)+'</p>':"")+'<h4>Research facts · key levels, volatility, correlations and model accuracy</h4>'+factHtml+unavailable+(news.length?'<h4>Latest coin headlines <span class="muted">· external publishers, not verified by CoinLore</span></h4>':"")+newsHtml+warnings+'<details><summary>View complete MCP provider response</summary><pre>'+safe(JSON.stringify(section.raw??data,null,2))+'</pre></details></article>';
 }
 function syncCoinResearchNavigation(){
  if(document.body.dataset.view!=="coin-research")return;
