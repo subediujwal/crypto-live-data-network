@@ -669,4 +669,5 @@ def test_dashboard_script_guards_optional_refresh_control():
     assert page.status_code == 200
     assert 'id="refresh"' not in page.text
     assert 'const refreshButton=$("refresh");if(refreshButton)refreshButton.addEventListener' in script.text
-    assert 'loadChart();if(coinMatch)loadAnalysis();' in script.text
+    assert 'loadSignalArchive();loadChart();loadAnalysis();loadAnalyst();' in script.text
+    assert 'if(coinMatch)loadAnalysis();' in script.text
