@@ -10,6 +10,7 @@ from collections import deque
 from dataclasses import dataclass
 import json
 import math
+import os
 import threading
 import time
 from typing import Callable
@@ -23,6 +24,7 @@ class GlobalRequestBudgetRule:
     window_seconds: int
     methods: tuple[str, ...] = ("GET",)
     exact: bool = False
+    private_only: bool = False
 
     def matches(self, path: str, method: str) -> bool:
         if method.upper() not in self.methods:
@@ -39,6 +41,9 @@ DEFAULT_GLOBAL_REQUEST_BUDGETS = (
     GlobalRequestBudgetRule("analysis-candles", "/api/v1/analysis/multi-timeframe/", 30, 60),
     GlobalRequestBudgetRule("analysis-candles", "/api/v1/research/summary/", 30, 60),
     GlobalRequestBudgetRule("analysis-candles", "/assistant/market/", 30, 60),
+    GlobalRequestBudgetRule(
+        "analyst-report", "/api/v1/analysis/analyst/", 3, 60, private_only=True
+    ),
     GlobalRequestBudgetRule("coin-directory-search", "/api/v1/coins", 60, 60, exact=True),
     GlobalRequestBudgetRule("coinpaprika-top100", "/api/v1/coins/top-market-cap", 12, 60, exact=True),
 )
@@ -70,7 +75,11 @@ class GlobalRequestBudgetMiddleware:
         self._lock = threading.Lock()
 
     def _rule_for(self, path: str, method: str) -> GlobalRequestBudgetRule | None:
-        return next((rule for rule in self.rules if rule.matches(path, method)), None)
+        private_mode = os.getenv("APP_ACCESS_MODE", "public").strip().lower() == "private"
+        return next((
+            rule for rule in self.rules
+            if rule.matches(path, method) and (not rule.private_only or private_mode)
+        ), None)
 
     def _consume(self, rule: GlobalRequestBudgetRule) -> tuple[bool, int, int]:
         now = self.clock()
