@@ -2,7 +2,7 @@
 
 The API returns venue-specific records. Planned sources or features are not represented as active until integrated and tested.
 
-## Top ten by market capitalization
+## Top 100 by market capitalization
 - `GET /api/v1/coins/top-market-cap` uses CoinPaprika's keyless USD ticker endpoint as the primary source and normalizes 100 rows by reported USD market capitalization.
 - If CoinPaprika raises a provider/data error, the API attempts a first-page CoinLore global catalogue fallback. The fallback is explicitly labelled with `fallback_for=CoinPaprika Top 100`, `fallback_reason`, its own source, and `aggregated_fallback_not_exchange_specific`; it can contain fewer than 100 rows. If both providers fail, the endpoint returns an explicit unavailable response.
 - CoinPaprika rows preserve provider identity/rank, USD price, market cap, 24-hour volume/change, provider `last_updated` converted to UTC, and service `received_at`. Missing quote fields remain null and are recorded in `missing_fields`.

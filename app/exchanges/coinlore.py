@@ -594,6 +594,18 @@ class CoinLoreAdapter:
                     raise CoinLoreDataError("CoinLore response omitted pagination and timestamp metadata.")
                 page_source_timestamp = meta.get("synced_at")
                 if page_source_timestamp:
+                    if not isinstance(page_source_timestamp, str):
+                        raise CoinLoreDataError("CoinLore page returned an invalid synced_at timestamp.")
+                    try:
+                        parsed_timestamp = datetime.fromisoformat(
+                            page_source_timestamp.replace("Z", "+00:00")
+                        )
+                        if parsed_timestamp.tzinfo is None:
+                            raise ValueError("timestamp must include a timezone")
+                    except ValueError as exc:
+                        raise CoinLoreDataError(
+                            "CoinLore page returned an invalid synced_at timestamp."
+                        ) from exc
                     provider_timestamps.append(page_source_timestamp)
                 if start < self.limit - self.page_size and meta.get("next_start") != start + self.page_size:
                     raise CoinLoreDataError("CoinLore pagination sequence was incomplete.")

@@ -527,3 +527,34 @@ def test_top_10000_exposes_page_timestamp_consistency_and_collection_window():
     assert result["provider_page_timestamps"][1]["source_timestamp"] == "2026-12-24T20:05:00Z"
     assert result["collection_started_at"] <= result["collection_finished_at"]
     assert result["coins"][100]["source_timestamp"] == "2026-12-24T20:05:00Z"
+
+
+def test_top_10000_marks_missing_page_timestamps_as_incomplete():
+    def http_get(url, timeout):
+        start = int(url.split("start=")[1].split("&")[0])
+        page = payload_for(start)
+        if start == 0:
+            page["meta"]["synced_at"] = None
+        return json.dumps(page).encode()
+
+    result = CoinLoreAdapter(
+        http_get=http_get, sleeper=lambda _delay: None
+    ).get_top_market_cap()
+
+    assert result["provider_timestamp_consistency"] == "incomplete_provider_timestamps"
+    assert result["provider_page_timestamps"][0]["source_timestamp"] is None
+    assert len(result["provider_page_timestamps"]) == 100
+
+
+def test_top_10000_rejects_non_string_provider_timestamps():
+    def http_get(url, timeout):
+        start = int(url.split("start=")[1].split("&")[0])
+        page = payload_for(start)
+        if start == 0:
+            page["meta"]["synced_at"] = {"unexpected": "object"}
+        return json.dumps(page).encode()
+
+    with pytest.raises(CoinLoreDataError, match="invalid synced_at timestamp"):
+        CoinLoreAdapter(
+            http_get=http_get, sleeper=lambda _delay: None
+        ).get_top_market_cap()
