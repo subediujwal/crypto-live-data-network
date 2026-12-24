@@ -1022,3 +1022,13 @@ Important: this review note may predate the current README and implementation. D
 - Request-budget metrics remain unfinished; the inspected main source has no `/api/v1/operations/request-budget` route. Continue with a private-only metrics design only after reviewing cost/privacy and test coverage.
 - Remaining gates include analyst API integration, durable retention, accessible OHLCV table, selected-coin signal workflow, verified scheduled publishing, deployed route/feed/UI verification, access-model and provider-licensing resolution.
 - No source code, Render settings, environment variables, secrets, paid resources, schedule, trading capability or production deployment changed during this audit. No production deploy is authorized.
+
+## 2026-12-25 — Private request-budget metrics implementation
+
+- Added cumulative allowed/rejected counters and current-window usage snapshots to `GlobalRequestBudgetMiddleware`.
+- Added authenticated private-only `GET /api/v1/ops/request-budgets`; it returns 404 in public mode, is protected by the existing Basic-auth middleware in private mode, and sends `Cache-Control: no-store`.
+- Metrics expose budget names, limits, windows, current-window accepted requests and cumulative allowed/rejected counts. No client IP or forwarded-header values are exposed.
+- Added tests for counter values, sliding-window pruning, new middleware instance/reset behaviour, rule consistency, public-mode hiding and private-mode authentication.
+- Exact branch-head CI run `51676704202` passed 211 backend tests / 1 existing warning, frontend JavaScript syntax and frontend market-data regressions.
+- Next security task: protect hourly `force=true` behind private-mode authentication; current public mode still permits this expensive operation subject to its five-minute cooldown. The user has not changed Render access mode or chosen public/private release model.
+- No Render settings, secrets, paid services, schedules, trading actions or production deployment changed.
