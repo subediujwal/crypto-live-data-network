@@ -1010,3 +1010,12 @@ Important: this review note may predate the current README and implementation. D
 - Access control is outermost so private-mode unauthenticated requests do not consume shared budgets. No client IP or forwarded header is used.
 - Final audit confirms limitations are documented: budgets reset on restart/sleep, are not shared across multiple workers/instances, and a single visitor can exhaust the route allowance for everyone. They are not durable provider quotas or Basic-auth brute-force protection.
 - No Render settings, secrets, paid services or production deployment changed.
+
+## 2026-12-25 — Private request-budget metrics and reset tests
+
+- Added cumulative allowed/rejected counters and current-window usage snapshots to `GlobalRequestBudgetMiddleware`.
+- Added authenticated private-only `GET /api/v1/ops/request-budgets`; returns 404 in public mode, requires the existing Basic-auth middleware in private mode, and sends `Cache-Control: no-store`.
+- Metrics expose budget names, limits, windows, current-window accepted requests and cumulative allowed/rejected counts. No client IP or forwarded-header values are exposed.
+- Added tests for counter values, sliding-window pruning, new middleware instance/reset behaviour, rule consistency, public-mode hiding and private-mode authentication.
+- Exact branch-head CI run `51676704202` passed 211 backend tests / 1 existing warning, frontend JavaScript syntax and frontend market-data regressions.
+- Remaining: force-operation auth/admin gate (depends on private/public decision), structured operational logs, durable provider quotas and trusted-proxy verification before per-client limits. No Render settings, secrets, paid services or production deployment changed.
