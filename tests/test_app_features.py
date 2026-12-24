@@ -559,13 +559,16 @@ def test_candles_route_accepts_historical_end_time(monkeypatch):
     assert captured["end_time_ms"] == 1701000000000
 
 
-def test_dashboard_requests_stats_independently_and_has_periodic_refresh():
+def test_dashboard_uses_event_time_verified_coinbase_prices_and_periodic_refresh():
     script = client.get("/static/app.js").text
-    assert "Promise.allSettled" in script
+    assert '"/api/v1/last-trade/coinbase/"+asset.product+"?max_age_seconds=30"' in script
+    assert '"BTC-USD"' in script and '"ETH-USD"' in script
     assert 'setInterval(()=>{if(!document.hidden)loadPrices();},30000)' in script
     assert "nextPriceRefreshAt" in script
-    assert 'if(delays.length)nextPriceRefreshAt=Date.now()+Math.max(...delays)*1000;' in script
-    assert 'else{$(ticker.toLowerCase()+"-price").textContent="—";$(ticker.toLowerCase()+"-meta").textContent="Exchange feed unavailable";}' in script
+    assert "retryDelays" in script
+    assert "LIVE-VERIFIED" in script and "STALE" in script and "UNAVAILABLE" in script
+    assert "source_timestamp" in script and "received_at" in script and "freshness?.age_ms" in script
+    assert '$(key+"-price").textContent="—";' in script
     assert "loadGlobalCoins" in script
     assert '$("chart-interval").addEventListener("change",()=>{chartEndTimeMs=null;loadChart();loadAnalysis();});' in script
 
@@ -612,8 +615,8 @@ def test_chart_has_binance_and_coinbase_venue_selector_with_source_labels():
     page = client.get("/")
     assert page.status_code == 200
     assert 'id="chart-exchange"' in page.text
-    assert 'value="binance" selected>Binance Spot' in page.text
-    assert 'value="coinbase">Coinbase' in page.text
+    assert 'value="binance">Binance Spot' in page.text
+    assert 'value="coinbase" selected>Coinbase' in page.text
     assert 'id="chart-source-note"' in page.text
     from pathlib import Path
     script = (Path(__file__).parents[1] / "app" / "web" / "app.js").read_text()
