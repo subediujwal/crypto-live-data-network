@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.analysis.indicators import analyze_candles
 from app.security import AccessControlMiddleware
+from app.rate_limit import EndpointRateLimitMiddleware
 from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
 from app.exchanges.binance_futures_research import BinanceFuturesResearchAdapter, BinanceFuturesResearchError
 from app.exchanges.coinbase import CoinbaseAdapter
@@ -36,6 +37,7 @@ coinpaprika_adapter = CoinPaprikaAdapter()
 coinlore_adapter = CoinLoreAdapter()
 WEB_DIR = Path(__file__).parent / "web"
 app.add_middleware(AccessControlMiddleware)
+app.add_middleware(EndpointRateLimitMiddleware)
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
 
