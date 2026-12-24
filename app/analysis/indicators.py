@@ -100,8 +100,16 @@ def vwap(highs, lows, closes, volumes):
 
 
 def analyze_candles(candles):
-    if not isinstance(candles, list) or len(candles) < 30:
-        raise ValueError("At least 30 candles are required for the analysis summary.")
+    if not isinstance(candles, list):
+        raise ValueError("Candles must be supplied as a list.")
+    # When a source supplies candle-finality metadata, exclude the still-forming
+    # bucket from reproducible indicators. Sources without this field retain
+    # their existing contract and must disclose their own timestamp semantics.
+    completed_only = any(isinstance(candle, dict) and "is_closed" in candle for candle in candles)
+    if completed_only:
+        candles = [candle for candle in candles if isinstance(candle, dict) and candle.get("is_closed") is True]
+    if len(candles) < 30:
+        raise ValueError("At least 30 completed candles are required for the analysis summary.")
     closes = _values([c["close"] for c in candles], 30)
     highs = [float(c["high"]) for c in candles]
     lows = [float(c["low"]) for c in candles]
@@ -148,5 +156,7 @@ def analyze_candles(candles):
         "realized_volatility_pct_per_candle": realized_volatility_pct,
         "support_levels": supports, "resistance_levels": resistances,
         "breakout": breakout, "market_structure": structure,
-        "methodology": "RSI and ATR use Wilder smoothing; EMA is seeded with an initial SMA; Bollinger uses population standard deviation; VWAP is volume-weighted typical price over the supplied candle window. Realized volatility is the population standard deviation of log returns per candle (not annualized). Support/resistance use local pivot extrema; breakout compares the latest close with the prior 20-candle range.",
+        "candle_count": len(candles),
+        "completed_candles_only": completed_only,
+        "methodology": "RSI and ATR use Wilder smoothing; EMA is seeded with an initial SMA; Bollinger uses population standard deviation; VWAP is volume-weighted typical price over the supplied candle window. Realized volatility is the population standard deviation of log returns per candle (not annualized). Support/resistance use local pivot extrema; breakout compares the latest close with the prior 20-candle range. When candle finality metadata is supplied, incomplete candles are excluded.",
     }
