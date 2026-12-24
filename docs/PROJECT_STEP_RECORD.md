@@ -747,3 +747,17 @@ Important: this review note may predate the current README and implementation. D
 - Regression assertion: frontend source test checks the request token and stale-response guard.
 - Status: IMPLEMENTED; CI verification pending.
 - Tests run locally: none; GitHub Actions pending.
+
+### 2026-12-24 — CLDN-033: repair four-hour signal workflow dependency installation
+- Status: IMPLEMENTED; CI verification pending.
+- Task: CLDN-033.
+- Problem: the scheduled/manual four-hour signal workflow attempted to install dependencies from requirements.txt, but the repository's dependency manifest is pyproject.toml and the inspected repository tree contains no requirements.txt. Therefore the signal workflow would fail at dependency installation before scanning or archiving any market data.
+- Evidence: inspected .github/workflows/four-hour-signals.yml, pyproject.toml, and the complete recursive Git tree at PR #2 head. pyproject.toml declares the runtime dependencies and the project package metadata.
+- Decision: install the repository package directly from pyproject.toml with python -m pip install -e .; do not add a duplicate requirements file that could drift from project metadata.
+- Files changed: .github/workflows/four-hour-signals.yml, tests/test_signal_cycle.py, docs/PROJECT_STEP_RECORD.md.
+- Regression test: assert the workflow installs from project metadata and does not reference the absent requirements.txt.
+- Tests run: not run locally; PR #4 does not trigger the repository's current CI workflows because both are filtered to push/pull_request on main only. The stacked PR targets the feature branch fix/missing-market-values-display. This CI configuration limitation is documented; PR #2's baseline CI passed at commit a60cbf58372a993ca55b77c3022397ae4f2b2735.
+- Background schedule: .github/workflows/four-hour-signals.yml is guarded by the repository variable SIGNALS_SCHEDULE_ENABLED and also supports manual workflow_dispatch. The schedule is not enabled; no archive branch was present in the observed branch list. Do not enable a recurring workflow until the account's free Actions allowance and current usage are confirmed, to preserve the no-spend constraint.
+- Production: not deployed; no Render configuration changed.
+- Commit SHA: pending.
+- Next: inspect chart runtime evidence and ensure the UI never presents stale or old-coin signal data; validate the workflow on a branch/PR that actually triggers CI after the base PR is integrated.
