@@ -172,18 +172,41 @@ def test_hourly_force_refresh_is_allowed_after_cooldown(monkeypatch):
 def test_hourly_force_refresh_is_blocked_in_public_mode_but_cached_read_works(monkeypatch):
     _reset_cache(monkeypatch)
     monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    calls = []
+
+    def fake_summary(symbol, interval, limit):
+        calls.append(symbol)
+        return _summary(symbol)
+
+    monkeypatch.setattr(main, "get_research_summary", fake_summary)
+    initial = client.get("/api/v1/research/hourly/latest")
+    assert initial.status_code == 200
+    assert initial.json()["cache_status"] == "fresh"
+    assert len(calls) == 5
+
     response = client.get("/api/v1/research/hourly/latest?force=true")
     assert response.status_code == 403
     assert "private app access" in response.json()["detail"]
+    assert len(calls) == 5
+    assert "latest" not in main._hourly_force_refresh_last_started_at
 
     cached_read = client.get("/api/v1/research/hourly/latest")
     assert cached_read.status_code == 200
-    assert cached_read.json()["cache_status"] == "fresh"
+    assert cached_read.json()["cache_status"] == "cached"
+    assert len(calls) == 5
+
+
+def test_hourly_history_read_remains_public_when_force_flag_is_ignored(monkeypatch):
+    _reset_cache(monkeypatch)
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    response = client.get("/api/v1/research/hourly/history?force=true")
+    assert response.status_code == 200
+    assert response.json()["storage"] == "process_local"
 
 
 def test_hourly_force_refresh_requires_private_basic_auth(monkeypatch):
     _reset_cache(monkeypatch)
-    password = "x" * 24
+    password = "Test-Strong-Password-2026-12-25"
     monkeypatch.setenv("APP_ACCESS_MODE", "private")
     monkeypatch.setenv("APP_ACCESS_USERNAME", "owner")
     monkeypatch.setenv("APP_ACCESS_PASSWORD", password)
