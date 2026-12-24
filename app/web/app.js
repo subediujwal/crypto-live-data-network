@@ -43,6 +43,30 @@ let coinPage=1;
 let coinPages=1;
 let coinSearch="";
 let coinsLoading=false;
+async function loadSignalArchive(){
+ const status=$("signal-archive-status");
+ status.textContent="Loading versioned signal archive and performance summary…";
+ try{
+  const [health,history,performance]=await Promise.all([
+   get("/api/v1/signals/health"),get("/api/v1/signals/history?days=30&limit=50"),get("/api/v1/signals/performance")
+  ]);
+  $("signal-total").textContent=String(performance.total_records??history.signal_count??0);
+  $("signal-win-rate").textContent=performance.win_rate_pct===null||performance.win_rate_pct===undefined?"—":Number(performance.win_rate_pct).toFixed(2)+"%";
+  $("signal-average-r").textContent=performance.average_r_multiple===null||performance.average_r_multiple===undefined?"—":Number(performance.average_r_multiple).toFixed(3)+"R";
+  $("signal-decisions").textContent=String(performance.decisive_outcomes??0);
+  const archive=health.archive||{};
+  status.textContent=archive.archive_configured?"Private GitHub archive · "+(archive.durable?"durable":"not durable")+" · branch "+safe(archive.branch):"Archive not configured · local SQLite fallback is ephemeral and may be lost on Render restart. Add a read-only GITHUB_ARCHIVE_TOKEN in Render; scheduled scans remain disabled until SIGNALS_SCHEDULE_ENABLED is enabled.";
+  const signals=history.signals||[];
+  $("signal-archive-table").querySelector("tbody").innerHTML=signals.length?signals.map(signal=>{
+   const outcome=signal.outcome||{};
+   return '<tr><td>'+safe(signal.symbol)+'</td><td>'+safe(signal.direction)+'</td><td>'+safe(signal.status)+'</td><td>'+Number(signal.confidence_score||0)+'/100</td><td>'+safe(signal.generated_at||"—")+'</td><td>'+safe(signal.expires_at||"—")+'</td><td>'+safe(outcome.status||"pending")+'</td><td>'+(outcome.r_multiple===null||outcome.r_multiple===undefined?"—":Number(outcome.r_multiple).toFixed(2)+"R")+'</td></tr>';
+  }).join(""):'<tr><td colspan="8">No archived signals are available for the selected period.</td></tr>';
+ }catch(e){
+  status.textContent="Signal archive unavailable: "+safe(e.message);
+  $("signal-archive-table").querySelector("tbody").innerHTML='<tr><td colspan="8">Archive unavailable.</td></tr>';
+ }
+}
+
 function renderAnalystScenario(scenario,quote){
  if(!scenario)return '<div class="empty">No scenario: data quality or fresh price requirements were not met.</div>';
  const zone=scenario.entry_reference_range;
@@ -344,4 +368,4 @@ $("chart-older").addEventListener("click",()=>{
  chartEndTimeMs=Math.max(0,Date.parse(state.candles[0].open_time)-1);loadChart();
 });
 $("chart-latest").addEventListener("click",()=>{chartEndTimeMs=null;loadChart();});
-const coinMatch=window.location.pathname.match(/^\/coin\/([A-Z0-9]{5,20})$/i);if(coinMatch)$("chart-symbol").value=coinMatch[1].toUpperCase();function updateCoinPageLink(){const symbol=$("chart-symbol").value.trim().toUpperCase();$("coin-page-link").href="/coin/"+encodeURIComponent(symbol);}updateCoinPageLink();$("chart-symbol").addEventListener("input",updateCoinPageLink);$("chart-interval").addEventListener("change",()=>{chartEndTimeMs=null;loadChart();loadAnalysis();});$("symbol-apply").addEventListener("click",()=>{chartEndTimeMs=null;loadChart();loadAnalysis();});$("chart-symbol").addEventListener("keydown",event=>{if(event.key==="Enter"){chartEndTimeMs=null;loadChart();loadAnalysis();}});window.addEventListener("resize",()=>{if($("chart-interval"))loadChart();});$("run-analyst").addEventListener("click",loadAnalyst);loadChart();loadGlobalMarket();loadMarketRankings();setInterval(()=>{if(!document.hidden){loadGlobalMarket();loadMarketRankings();}},60000);if(coinMatch)loadAnalysis();
+const coinMatch=window.location.pathname.match(/^\/coin\/([A-Z0-9]{5,20})$/i);if(coinMatch)$("chart-symbol").value=coinMatch[1].toUpperCase();function updateCoinPageLink(){const symbol=$("chart-symbol").value.trim().toUpperCase();$("coin-page-link").href="/coin/"+encodeURIComponent(symbol);}updateCoinPageLink();$("chart-symbol").addEventListener("input",updateCoinPageLink);$("chart-interval").addEventListener("change",()=>{chartEndTimeMs=null;loadChart();loadAnalysis();});$("symbol-apply").addEventListener("click",()=>{chartEndTimeMs=null;loadChart();loadAnalysis();});$("chart-symbol").addEventListener("keydown",event=>{if(event.key==="Enter"){chartEndTimeMs=null;loadChart();loadAnalysis();}});window.addEventListener("resize",()=>{if($("chart-interval"))loadChart();});$("run-analyst").addEventListener("click",loadAnalyst);$("refresh-signals").addEventListener("click",loadSignalArchive);loadSignalArchive();loadChart();loadGlobalMarket();loadMarketRankings();setInterval(()=>{if(!document.hidden){loadGlobalMarket();loadMarketRankings();}},60000);if(coinMatch)loadAnalysis();
