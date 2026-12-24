@@ -1,6 +1,6 @@
 # Next AI Agent Handoff — Crypto Live Data Network
 
-Last updated: 2026-12-24 (NPT)
+Last updated: 2026-12-24 19:12 NPT
 
 This is the current task handoff for the next ChatGPT, Claude, or other AI coding agent. Read this before doing more work. The durable project rules remain in `CLAUDE.md` and `docs/PROJECT_STEP_RECORD.md`; this file adds the latest branch/PR state and the exact next actions.
 
@@ -93,3 +93,16 @@ At the end of each work session, update `docs/PROJECT_STEP_RECORD.md` and report
 - The next concrete task for the next AI agent.
 
 Do not leave the next agent with only a chat message. The repository is the durable shared memory.
+
+
+## 2026-12-24 19:12 NPT — second production data investigation
+
+- Owner supplied a second external technical investigation. Treat it as a diagnostic proposal, not a verified root-cause report.
+- Primary confirmed source-level blocker: production/main JavaScript registers a click listener on a missing `#refresh` element and throws before startup loaders. PR #4 guards the optional element. Verify exact current source and PR status before acting.
+- Existing backend already has Binance `/api/v1/candles/{symbol}`, Binance public-data host `data-api.binance.vision`, normalized candle objects, ascending timestamp validation, indicator analysis and global market endpoint. Do not duplicate routes or copy raw Binance positional arrays into frontend without checking the existing contract.
+- Current backend uses `urllib` with a 5-second default timeout; process health does not test upstream providers. Bybit/Kraken currently lack candle parity. Frontend chart is custom canvas.
+- First diagnostic milestone: prove existing Binance BTCUSDT 1h candle flow from provider to backend to browser. Inspect the actual OpenAPI schema/route parameters first. Candidate checks: `/api/v1/health`, `/api/v1/candles/BTCUSDT?interval=1h&limit=5`, `/api/v1/last-trade/binance/BTCUSDT`, and `/api/v1/analysis/binance/BTCUSDT?interval=1h&limit=100`; adjust only after checking current schemas.
+- Separate process health from cached/controlled provider diagnostics. Check Bybit `retCode` and Kraken `error` payload semantics in adapters/tests before changes. Keep provider hypotheses (egress, DNS, cold start, CORS, timeout, response mismatch, rate limits) unconfirmed until isolated by evidence.
+- PR #4 code/test head: `c40a0a769bb26f4b89e31d29250b3874393b08db`; backend and frontend Actions completed successfully for this SHA. PR #4 remains open/stacked on PR #2; inspect fresh state before merge.
+- Live provider connectivity, production candle response, browser Network/Console, CORS, cold-start timing and chart rendering remain NOT VERIFIED. No production deployment or Render configuration change.
+- Next: inspect PR #2 diff; integrate in dependency order; obtain explicit deployment authorization separately; then perform the end-to-end Binance 1h verification and append exact evidence to `docs/PROJECT_STEP_RECORD.md`.
