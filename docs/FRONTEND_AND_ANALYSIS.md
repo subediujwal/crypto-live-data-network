@@ -52,3 +52,7 @@ The dashboard exposes Binance USDⓈ-M mark/index price, last funding rate and n
 
 ## Volatility and breakout workspaces
 The dashboard provides on-demand cross-sectional volatility and breakout scans. It shows relative ATR regimes, per-candle realized volatility, breakout state, level, distance, volume ratio and RSI. Results are based on completed Binance Spot candles and show partial provider failures rather than hiding them.
+
+
+## Stablecoin market monitor
+An on-demand table shows Binance Spot stablecoin/USDT pair price deviations, 24-hour change and volume, status thresholds and source freshness. It is explicitly described as relative-to-USDT exchange data, not global supply or a USD oracle.
