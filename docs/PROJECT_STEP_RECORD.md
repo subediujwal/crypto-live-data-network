@@ -748,3 +748,12 @@ Important: this review note may predate the current README and implementation. D
 - Current CoinPaprika pricing says Free is 20,000 calls/month/IP, up to 2,000 assets, updates within 10 minutes and personal-use only; customer redistribution requires Enterprise. This is a licensing review item before customer-facing/commercial use. Older repository text saying average five-minute refresh is stale; use response `last_updated` instead.
 - CoinGecko Demo currently advertises 10,000 calls/month and 100 calls/minute. The existing adapter file is not proof of active integration; `app/main.py` does not register it.
 - Decision: no provider replacement yet. Keep exchange-native and aggregated sources separate, improve provenance/contract tests, and validate intended licence fit before public/commercial release. No paid plan is authorized.
+
+
+## 2026-12-25 — Provider attribution and freshness corrections
+
+- Reviewed the live Top 100 dashboard rendering after the source-terms audit. Found that `app/web/index.html` initially displayed CoinPaprika attribution, but `loadTopCoins()` replaced the notice with `textContent`, removing the attribution link after a successful API response. This was a source-compliance defect.
+- Updated Top 100 rendering to retain a provider credit after data load: “Powered by CoinPaprika” for primary responses and “Data provided by CoinLore” when the CoinLore fallback is active. Dynamic provider/error text is HTML-escaped before inserting the link markup.
+- Corrected stale CoinPaprika “average five minutes” wording in adapter documentation, HTML, README and data contract. Current official Free-tier pricing says updates are within 10 minutes; individual `last_updated`/source timestamps remain authoritative.
+- Added frontend regression assertions for source-specific attribution. Code commit: `26a06ab933025c3eb804a18e26e14f723e0656b4` on draft PR #39.
+- CI for the current branch head must be checked before merge. Production remains unchanged and no deployment has been requested or performed.

@@ -574,3 +574,10 @@ Production: Render service `srv-dcme15bl550s738dak50` is configured on `main` wi
 - Source terms review is documented in `docs/research/SOURCE_PROVIDER_AUDIT.md`: CoinPaprika Free is personal-use only under current published terms, while CoinLore describes free commercial use with attribution and about one request/second fair-use pacing. No paid option is proposed.
 - Code commit `00945fb51454ef932f969a773fb34af15b0d80b2` passed CI. Latest docs-only commit needs its own completed CI result.
 - Production remains untouched. Do not deploy or change Render service configuration without the user's explicit approval.
+
+
+### Additional source-compliance finding — 2026-12-25
+
+- Top 100 attribution was being removed by frontend `textContent` replacement after the API response. PR #39 now retains CoinPaprika attribution for primary results and CoinLore attribution for fallback results, with dynamic content escaped.
+- Removed outdated five-minute CoinPaprika freshness claims; current official Free-tier published update window is within 10 minutes. Use source timestamps, not the local cache interval, to assess actual data age.
+- Latest code commit: `26a06ab933025c3eb804a18e26e14f723e0656b4`. Check the latest Actions run against the branch head before merge.
