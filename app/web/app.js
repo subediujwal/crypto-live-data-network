@@ -320,7 +320,7 @@ async function loadGlobalCoins(){
    const changeText=Number.isFinite(change)?(change>0?"+":"")+change.toFixed(2)+"%":"—";
    const status=coin.price_usd!==null&&coin.price_usd!==undefined?"AGGREGATED · NOT LIVE-VERIFIED":"PRICE UNAVAILABLE";
    const timestamp=(coin.source_timestamp?"Provider: "+new Date(coin.source_timestamp).toLocaleString():"Provider timestamp unavailable")+(coin.received_at?" · Received: "+new Date(coin.received_at).toLocaleString():"");
-   return '<tr><td class="asset">'+coinLogo(coin)+'<span class="coin-name">'+safe(coin.name)+'</span></td><td class="pair">'+safe(coin.symbol)+'</td><td>'+fmt(coin.price_usd)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+changeText+'</td><td class="pair">'+safe(coin.id)+'</td><td><span class="tag">'+status+'</span><small class="coin-time">'+safe(timestamp)+'</small></td></tr>';
+   return '<tr class="global-coin-row" data-coin-id="'+safe(coin.id)+'" data-coin-rank="'+safe(coin.market_cap_rank??coin.provider_rank??"")+'" tabindex="0" aria-label="Open '+safe(coin.name)+' research profile in a new tab"><td class="asset">'+coinLogo(coin)+'<span class="coin-name">'+safe(coin.name)+'</span></td><td class="pair">'+safe(coin.symbol)+'</td><td>'+fmt(coin.price_usd)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+changeText+'</td><td class="pair">'+safe(coin.id)+'</td><td><span class="tag">'+status+'</span><small class="coin-time">'+safe(timestamp)+'</small></td></tr>';
   }).join("");
  }catch(e){
   $("coin-count").textContent="Catalogue unavailable";
@@ -666,6 +666,12 @@ function openAssetResearchInNewTab(assetId,rank=0){
  const numericRank=Number(rank)||0;
  const href="/asset/"+encodeURIComponent(id)+(numericRank>0?"?rank="+encodeURIComponent(numericRank):"");
  window.open(href,"_blank","noopener,noreferrer");
+}
+const globalCoinRows=$("global-coin-rows");
+if(globalCoinRows){
+ const openGlobalCoinRow=row=>openAssetResearchInNewTab(row.dataset.coinId,Number(row.dataset.coinRank)||0);
+ globalCoinRows.addEventListener("click",event=>{const row=event.target.closest("tr.global-coin-row");if(row)openGlobalCoinRow(row);});
+ globalCoinRows.addEventListener("keydown",event=>{if(event.key!=="Enter"&&event.key!==" ")return;const row=event.target.closest("tr.global-coin-row");if(row){event.preventDefault();openGlobalCoinRow(row);}});
 }
 function openAssetResearch(assetId,rank=0,push=true){
  const id=String(assetId||"");
