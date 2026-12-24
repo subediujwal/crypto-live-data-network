@@ -26,8 +26,8 @@ def test_data_quality_reports_two_exchange_sources_and_global_catalogue():
     response = client.get("/api/v1/data-quality")
     assert response.status_code == 200
     body = response.json()
-    assert body["sources_configured"] == 3
-    assert {item["exchange"] for item in body["sources"] if "exchange" in item} == {"binance", "coinbase"}
+    assert body["sources_configured"] == 5
+    assert {item["exchange"] for item in body["sources"] if "exchange" in item} == {"binance", "coinbase", "bybit", "kraken"}
     assert any(item.get("provider") == "coingecko" for item in body["sources"])
     assert body["live_verified"] is False
 
@@ -211,3 +211,20 @@ def test_dashboard_requests_stats_independently_and_has_periodic_refresh():
     assert 'setInterval(()=>{if(!document.hidden)loadPrices();},30000)' in script
     assert "nextPriceRefreshAt" in script
     assert "loadGlobalCoins" in script
+
+def test_bybit_and_kraken_ticker_routes_keep_exchange_identity(monkeypatch):
+    from app import main
+    monkeypatch.setattr(main.bybit_adapter, "get_ticker", lambda symbol, category: {
+        "exchange": "bybit", "symbol": symbol, "category": category,
+        "last_price": "65000", "live_verified": False
+    })
+    monkeypatch.setattr(main.kraken_adapter, "get_ticker", lambda pair: {
+        "exchange": "kraken", "symbol": pair, "last_price": "65001", "live_verified": False
+    })
+    bybit = client.get("/api/v1/market/bybit/BTCUSDT?category=spot")
+    kraken = client.get("/api/v1/market/kraken/XBTUSD")
+    assert bybit.status_code == 200 and bybit.json()["exchange"] == "bybit"
+    assert kraken.status_code == 200 and kraken.json()["exchange"] == "kraken"
+    assert bybit.json()["live_verified"] is False
+    assert kraken.json()["live_verified"] is False
+
