@@ -44,8 +44,8 @@ Do not add the analyst/scanner API until request costs and access controls are b
 
 ## Recommended implementation sequence
 
-1. Add explicit cooldown to forced Top 10,000 refresh; preserve single-flight behaviour and return a meaningful retry-after value.
-2. Separate status inspection from refresh initiation where the frontend can be safely updated. A read-only status endpoint should not unexpectedly start a 100-page job.
+1. Add explicit cooldown to repeated Top 10,000 refresh retries after failure; preserve single-flight behaviour and return a meaningful retry-after value. Keep the endpoint's current ready-cache behaviour explicit unless a true force-refresh feature is deliberately designed.
+2. Separate status inspection from refresh initiation where the frontend can be safely updated. A read-only status endpoint should not unexpectedly start a 100-page job. Also make the direct Top 10,000 GET's cold-cache behaviour explicit because it can fetch all 100 pages synchronously.
 3. Add short per-symbol caches for multi-timeframe analysis and research summary, keyed by normalized symbol and query parameters; include source and cache-age metadata.
 4. Add an in-process endpoint request budget for high-cost routes, with HTTP 429 and `Retry-After`; keep the limits conservative and documented.
 5. Protect force-refresh and force-regeneration operations behind private-mode authentication or a separate server-side admin token. Never accept an admin token in query parameters.
