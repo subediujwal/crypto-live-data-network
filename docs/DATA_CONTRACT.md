@@ -61,3 +61,7 @@ The summary is not persisted. A verified recent trade does not make the historic
 CoinGecko market values are aggregated provider observations, not exchange-specific trades. A missing market row or missing numeric field remains null; the API and UI do not replace it with zero. Image URLs are accepted only from the provider's HTTPS coin-image hosts; the UI uses a symbol/name fallback if the image is missing or fails to load. The asset catalogue is cached for up to 24 hours and page market observations for up to 60 seconds within the running process. Cache age is returned explicitly. The free Demo API key and its request limits/quota apply.
 
 The directory response also returns `catalogue_cache_age_seconds` and per-coin `cache_age_seconds`. These refer to this process's in-memory cache ages, not the provider event timestamp; consumers should retain both fields and must not interpret cache age as market-event age.
+
+
+## Historical Binance candle windows
+`GET /api/v1/candles/{symbol}` accepts optional `start_time_ms` and `end_time_ms` Unix millisecond boundaries. They are passed to Binance as `startTime` and `endTime`. Values must be non-negative integers; when both are supplied, end must be greater than start. `limit` remains bounded to 1–500. Historical candle responses remain OHLCV observations and are not latest-trade verification.
