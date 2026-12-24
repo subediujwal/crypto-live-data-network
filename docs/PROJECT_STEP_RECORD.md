@@ -1156,3 +1156,12 @@ Created `docs/WEBSITE_COMPLETION_CHECKLIST.md` as the single durable source of t
 - Audited Futures research: shared 12/60-second route budget; 60-second per-key cache and same-key single-flight; 8-second per-upstream-call timeout; upstream cooldown; section provenance/freshness and server-time-based completed candle filtering.
 - Corrected pre-request receipt timestamp in PR #77; merged as `a6ad9a0fa81254d55eb837ddc4e902c2ea29f8a8`. Exact PR-head CI `51683051986`: 243 backend tests passed / 1 existing warning; frontend syntax passed; 22 frontend market-data regressions passed.
 - Remaining: Spot candle closure uses local clock rather than fetched Binance server time; no aggregate multi-timeframe deadline; restricted/malformed failure tests and permitted live endpoint checks remain. No production deployment.
+
+
+## 2026-12-25 — Spot signal server-time integrity gate
+
+- PR #78 merged to main as `114cd6e41735571da47e3386f5bf551af798af03`.
+- Added a five-second process-local Binance Spot server-time cache and a server-time parameter for candle normalization. Multi-timeframe signal requests fetch one server-time reference and pass it to all three 1h/4h/1d candle calls.
+- Each timeframe records its completion-time reference/timestamp. The signal builder only accepts `exchange_server_time`; local-clock fallback or a failed time endpoint produces HOLD rather than a directional scenario.
+- Exact PR-head CI run `51683629862`: 249 backend tests passed / 1 existing warning, frontend JavaScript syntax passed, 22 frontend market-data regressions passed.
+- Remaining: aggregate request deadline, malformed/restricted-provider regression coverage and permitted live endpoint verification. No production deployment.
