@@ -106,3 +106,7 @@ The on-demand coin profile now includes an additional read-only CoinLore MCP res
 - Per-coin research remains the primary workflow: the selected asset's REST/MCP sections load on demand, with provider pacing, per-coin caching, and explicit unavailable/partial states. There is no bulk profile crawl.
 - These changes reduce idle browser traffic and avoid repeatedly waking the Render Free service for hidden widgets. They do not change the underlying provider's own update schedule or guarantee Render availability.
 - CoinLore global catalogue remains keyless and cached; no CoinGecko Demo API key or other secret is required for global coin search.
+
+
+## Binance Futures classical and quantum-inspired research
+A research-only framework for Binance USD-M Futures is documented in [docs/QUANTUM_INSPIRED_STRATEGY.md](docs/QUANTUM_INSPIRED_STRATEGY.md). It covers causal derivatives features, fractional-Kelly comparisons, VaR/CVaR, execution-cost modelling, alpha hypotheses, QUBO/QAOA and quantum-inspired scenario research. It is a specification, not an implemented or validated trading strategy. No order execution, trading credentials, paid quantum hardware or live account control is included.
