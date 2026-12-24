@@ -1,12 +1,25 @@
 import base64
 from datetime import datetime, timezone
 
+import pytest
+
 from fastapi.testclient import TestClient
 
 from app import main
 
 
 client = TestClient(main.app)
+
+
+@pytest.fixture(autouse=True)
+def reset_analyst_request_budget():
+    client.get("/health")
+    middleware = main._find_request_budget_middleware(main.app)
+    if middleware is not None and "analyst-report" in middleware._events:
+        with middleware._lock:
+            middleware._events["analyst-report"].clear()
+            middleware._allowed_total["analyst-report"] = 0
+            middleware._rejected_total["analyst-report"] = 0
 
 
 def _private_headers(monkeypatch):
