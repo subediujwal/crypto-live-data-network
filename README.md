@@ -11,7 +11,7 @@ A source-aware cryptocurrency market-data, analytics, research, and decision-sup
 - Features are complete only after tests and operational verification.
 
 ## Current implementation
-The FastAPI service provides a responsive dashboard, a CoinPaprika-ranked top-100 table, a CoinLore-ranked top-10,000 market-cap directory, a keyless CoinLore global asset catalogue and search, Binance Spot ticker and OHLCV candles, Coinbase public OHLCV candles, and deterministic technical analysis. Both venues remain independent. Ticker/candle timestamps are interpreted according to the source contract; the API deliberately keeps `live_verified=false` because the implemented endpoints do not establish latest-trade freshness.
+The FastAPI service provides a responsive dashboard, a CoinPaprika-ranked top-100 table, a CoinLore-ranked top-10,000 market-cap directory, a keyless CoinLore global asset catalogue and search, Binance Spot and Bybit Spot OHLCV candles, Coinbase public OHLCV candles, and deterministic technical analysis. Binance remains the primary candle source for multi-timeframe research; failed intervals may use Bybit as a separately labelled fallback. Both venues remain independent. Ticker/candle timestamps are interpreted according to the source contract; the API deliberately keeps `live_verified=false` because the implemented endpoints do not establish latest-trade freshness.
 
 ## Run locally
 Requirements: Python 3.11+.
@@ -44,10 +44,11 @@ Tests: `pytest -q`
 Recent-trade endpoints mark an observation verified only when the exchange event timestamp is no more than 30 seconds old (and no more than five seconds in the future). The threshold is configurable per request up to 300 seconds.
 - `GET /api/v1/candles/BTCUSDT?interval=1h&limit=100` — Binance Spot OHLCV.
 - `GET /api/v1/candles/coinbase/BTC-USD?granularity=ONE_HOUR` — Coinbase candles; optional Unix-second `start` and `end`.
+- `GET /api/v1/candles/bybit/BTCUSDT?interval=1h&limit=100` — Bybit Spot V5 OHLCV, with venue-native symbol, candle-bucket timestamps, and explicit non-live verification.
 - `GET /api/v1/analysis/binance/BTCUSDT?interval=1h&limit=100` — RSI, MACD, EMA, Bollinger Bands, ATR, VWAP, momentum, realized volatility, pivot support/resistance, breakout and market-structure labels.
 - `GET /assistant/market/BTCUSDT?interval=15m&limit=100` — uncached, browser-readable HTML rendering of the same AI research snapshot, for clients that cannot expose JSON responses.
-- `GET /api/v1/research/summary/BTCUSDT?interval=1h&limit=100` — versioned AI-friendly snapshot with latest trade, candle window, analysis, provenance, and explicit quality status.
-- `GET /api/v1/analysis/multi-timeframe/BTCUSDT?limit=100` — separate 1h, 4h and 1d analysis windows with per-timeframe provenance and partial-failure states.
+- `GET /api/v1/research/summary/BTCUSDT?interval=1h&limit=100` — versioned AI-friendly snapshot with latest trade only when it belongs to the candle venue; Binance candles are primary and Bybit Spot is a separately labelled fallback.
+- `GET /api/v1/analysis/multi-timeframe/BTCUSDT?limit=100` — Binance-primary 1h, 4h and 1d analysis with a Bybit Spot fallback for failed intervals. Each timeframe retains its actual venue, source URL and receipt time; mixed-venue frames are explicitly marked and the homepage refuses to issue a cross-venue directional signal.
 - `GET /docs` and `GET /openapi.json` — interactive and machine-readable API contracts.
 
 ## Deployment
@@ -76,15 +77,15 @@ The dashboard displays coin marks beside assets in the Top 100, Top 10,000, and 
 
 ## Hourly background research
 
-The dashboard's first section displays an automatically published research snapshot targeted for one update per hour. A GitHub Actions workflow runs at minute 17 of each UTC hour and calls the existing Render API research endpoint sequentially for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT, using 100 Binance Spot 1-hour candles per pair. It publishes `docs/research/latest.json` and a rolling 24-run `docs/research/history.json`; the dashboard reads these public static JSON files and refreshes its display every five minutes. No Render database, API key, paid service, or exchange credential is needed.
+The dashboard's first section generates an on-demand market research snapshot for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT using 100 1-hour candles per pair. Binance Spot is primary; if a Binance candle request fails, Bybit Spot is tried and its actual venue is retained in the report. Complete snapshots are cached in-process for up to one hour; partial reports retry after five minutes and unavailable reports after one minute. The dashboard refreshes its view every five minutes. A separate GitHub Actions workflow runs hourly and archives the same API summaries to the private repository's `docs/research/latest.json` and 24-run `history.json`; the website no longer needs a GitHub read token to display its on-demand report. No paid service, database, API key, or exchange credential is required.
 
 The schedule is best-effort: GitHub may delay or skip scheduled workflows, and the Render Free web service may be asleep during collection. The dashboard therefore displays the report's actual generated timestamp, an estimated next check, overdue/stale state, partial failures and source quality. Do not assume the update happened exactly on the hour. The initial report appears only after the first successful workflow run (or a manual `workflow_dispatch`). The scheduled workflow commits research JSON to `main`; source-code changes still follow the normal PR process.
 
-Coverage is intentionally limited to the five named Binance Spot USDT pairs. Trade event freshness is evaluated separately from historical candle analysis; candle indicators remain `live_verified=false`. Results are descriptive, not predictions or trading instructions. No trading or order placement is implemented.
+Coverage is intentionally limited to the five named USDT pairs. Each report records whether its candles came from Binance Spot or Bybit Spot. Trade event freshness is evaluated separately from historical candle analysis; candle indicators remain `live_verified=false`. Results are descriptive, not predictions or trading instructions. No trading or order placement is implemented.
 
 ### Publication architecture note
 
-The source GitHub repository remains private. The dashboard obtains `docs/research/latest.json` and `history.json` through `/api/v1/research/hourly/{latest|history}`, a same-origin backend proxy. The proxy uses the server-only `GITHUB_RESEARCH_READ_TOKEN` environment variable and exposes only the two generated JSON reports; it never exposes the credential or source repository contents. Configure a fine-grained GitHub token with Contents: read access to this repository only in Render Environment. No token belongs in frontend code, source files, or chat.
+The source GitHub repository remains private. The dashboard's hourly endpoints generate and cache current research on demand inside the Render service; they do not read the private repository or require `GITHUB_RESEARCH_READ_TOKEN`. The process-local history is cleared when the Free service sleeps or restarts. GitHub Actions continues to archive hourly reports in the private repository for durable audit history.
 
 
 Coin profiles open in a separate browser tab from both the Top 10,000 directory and global coin search, leaving the directory available. Each profile also displays a responsive 30/90/180/365-day daily candlestick chart from the same CoinLore OHLCV research response, with source and receipt provenance. The chart is aggregated USD daily data (up to 365 completed UTC days), not an exchange-specific live feed.
