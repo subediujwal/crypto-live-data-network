@@ -889,3 +889,19 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Next implementation priority: wire the existing pure five-timeframe `app/analysis/analyst.py` contract into a read-only API route, preserving candle source provenance, quote-currency compatibility, event-time freshness and explicit insufficient-data states. Do not mark a research scenario as a trading signal or enable execution.
 - Continue from current main; inspect the contract/tests and adapters before implementation. Add route budget coverage and tests, then audit the repository and write a dedicated report.
 - No production deployment or Render changes.
+
+
+## 2026-12-25 — five-timeframe analyst API integration checkpoint
+
+- Working branch: `feat/analyst-api-integration`; base: current `main` at `9bc77539f0c05333753db27801094d972303dfe5`.
+- Added `GET /api/v1/analysis/analyst/{symbol}` using the existing pure `app/analysis/analyst.py` contract.
+- The endpoint loads completed Binance Spot candles for 15m, 1h, 4h, 6h and 1d (250 requested per timeframe), reusing the existing 15-second `_BINANCE_ANALYSIS_CACHE`.
+- It fetches fresh public recent trades from Binance, Bybit Spot and Coinbase in parallel. The Bybit adapter now parses `/v5/market/recent-trade` execution timestamps and validates price, size, symbol, trade ID and freshness. Coinbase USD observations remain ineligible as reference prices for USDT candle levels; the analyst contract enforces base/quote matching and event-time skew.
+- The endpoint is private-mode-only. Public mode returns 403 before upstream fetches; in private mode the existing HTTP Basic middleware protects it. A private-only shared process-local request budget allows 3 analyst requests per 60 seconds across all visitors on this instance.
+- Candle data is cached for 15 seconds; recent trades are refreshed for every report. The route uses a bounded 24-worker executor and 8-second result timeouts. Missing/failed/time-out timeframe or trade observations remain explicitly unavailable; no values are imputed.
+- Report scores are bounded evidence weights, not probabilities. `is_trading_signal=false` and `execution_enabled=false`; no account, order or credential endpoints are used.
+- Exact-head CI run `51679083015` passed on `e8d77b0b6f5dd36d633c4f27c8b0c1f9a3e3c38e`: 224 backend tests passed (1 existing Starlette warning), frontend JavaScript syntax passed, and 22 frontend market-data regressions passed.
+- Earlier intermediate CI failures were investigated and corrected: missing `os` import for private-only budget evaluation, stale route assertions, and a mismatched expected budget path. The exact final-head run above is the passing verification.
+- Important integration boundary: the separate public New Research static website still calls Binance Futures directly and does not call this API. The analyst endpoint is private-only, so it is not yet a public website feature. Do not expose it publicly or repoint the static site until the user decides the website access model and the service's provider/licensing gates are resolved.
+- PR and final source review are still pending. Render auto-deploy remains disabled; no Render settings, secrets, paid resources, production deployments, exchange credentials or trading actions were changed.
+- Next: perform a complete branch diff/security review, open a PR against current main, verify PR-head CI, then merge only the source code if review passes. Production deployment and public website integration remain separate explicit gates.
