@@ -24,10 +24,12 @@ This roadmap describes the current GitHub `main` implementation, not the older p
 - [x] Input validation, upstream error mapping, retry-after metadata and provider-aware caching/cooldowns.
 - [x] In-process background refresh for the large CoinLore directory.
 - [ ] Durable application database and historical market-data retention. No database is currently configured.
-- [ ] Request-level metrics, structured operational logs and endpoint rate limiting.
+- [ ] Request-level metrics and structured operational logs.
+- [x] Bounded, process-local sliding-window limits for selected upstream-expensive API routes; this is a per-worker abuse guard, not a distributed quota service.
 - [x] Configurable fail-closed HTTP Basic access middleware supports public/private modes; private mode protects the dashboard, static assets and API except process health.
 - [ ] Owner configures the Render access mode and private credentials, or explicitly confirms public access. Current Render environment remains unconfigured/public.
-- [ ] Endpoint-level rate limiting and upstream request budgets for expensive research routes.
+- [x] Endpoint-specific per-client limits for coin research, research summaries, Futures research, multi-timeframe analysis, assistant snapshots, hourly generation and Top 10,000 refresh operations.
+- [ ] Shared/global upstream request budgets, multi-instance rate limiting and authentication brute-force protection.
 
 ## Phase 4 — Analysis and research
 - [x] SMA, EMA, RSI, MACD, Bollinger Bands, ATR, VWAP and deterministic analysis methodology.
@@ -84,3 +86,4 @@ This roadmap describes the current GitHub `main` implementation, not the older p
 - Render's current IP allowlist is `0.0.0.0/0`; the hosted site/API is reachable publicly even though the GitHub repository is private.
 - CoinPaprika Free is documented for personal use and public redistribution/licensing is not resolved for an unrestricted hosted site. Do not expose this source publicly as licensed until the access model or provider permission is resolved.
 - The old open PRs #2, #3 and #4 are based on stale/diverged branches. Review and port only still-needed changes; do not merge them wholesale.
+- Current in-process route limits reset on restart and are not shared across multiple workers or instances; do not treat them as a global provider quota.
