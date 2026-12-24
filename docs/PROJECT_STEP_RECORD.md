@@ -805,3 +805,13 @@ Important: this review note may predate the current README and implementation. D
 - The run verifies the exact current branch head including CoinLore catalogue/search numeric normalization, malformed timestamp handling, and the explicit `price_unavailable` vs `partial_market_data` state distinction.
 - Earlier CI failures were not ignored: logs were inspected, the unbound local metric bug was fixed, and the existing unavailable-quote assertion was corrected to match the intended contract. This successful exact-head run supersedes those failed attempts.
 - PR #39 remains a draft pending final review/ready-for-review step. Production is unchanged; Render deployment has not been triggered.
+
+
+## 2026-12-25 — Foundation PR #39 merged; production intentionally unchanged
+
+- Merged PR #39, **Strengthen market-data snapshot provenance and source contracts**, via squash into `main`.
+- Merge commit: `094f9d0e86480a971ec8eaff9d29d5fbb074fb64`.
+- Exact PR-head CI run 51669189683 passed on `beb2ea7401e6f46c631783fa7337f94df9e29a64`: backend pytest 157 passed / 1 warning; frontend JavaScript syntax check passed; frontend market-data regression suite passed.
+- User confirmed current intended use is personal research. Keep CoinPaprika as provisional Top 100 primary with labelled CoinLore fallback; CoinLore remains Top 10,000 and global catalogue/search source. No provider migration or paid service is needed for this scope.
+- Verified Render service `crypto-live-data-network-api` remains on branch `main`, Free plan, `autoDeploy=no`, `autoDeployTrigger=off`. Latest live production deploy remains commit `b59541ace443f72e92504773c18f96427c7bc421`; no deploy of PR #39 has occurred.
+- No production deployment was triggered. Next work should continue foundation/quality review and then explicitly ask before any production deployment.

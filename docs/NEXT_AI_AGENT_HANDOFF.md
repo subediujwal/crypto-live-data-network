@@ -617,3 +617,13 @@ Production: Render service `srv-dcme15bl550s738dak50` is configured on `main` wi
 - Added regression coverage for NaN, Infinity, malformed numeric text, booleans, invalid rank and malformed source timestamp.
 - Latest code commits: 1b02aeea45e8ccf2b0f936ce748466f893961f33 and 560519cedfc31e283db1bad764f6935eb0a02ff9. Confirm latest CI for the current branch head before merge.
 - Production remains untouched. Continue foundation review before merging or deployment.
+
+
+## Current state — 2026-12-25
+
+- PR #39 merged into `main`: https://github.com/subediujwal/crypto-live-data-network/pull/39
+- Merge commit: `094f9d0e86480a971ec8eaff9d29d5fbb074fb64`.
+- Exact PR-head CI run 51669189683 passed: 157 backend tests passed / 1 warning; frontend syntax and frontend market-data regressions passed.
+- User confirms personal research use for now. Current source roles: CoinPaprika Top 100 primary with labelled CoinLore fallback; CoinLore Top 10,000/global directory; venue-native exchange feeds remain separate.
+- Render service is still configured with auto-deploy OFF. Last live production commit is `b59541ace443f72e92504773c18f96427c7bc421`; PR #39 is merged to GitHub main but not deployed to Render.
+- Continue auditing and strengthening code/tests before any website release. Do not trigger a production deployment without explicit approval.
