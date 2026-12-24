@@ -150,3 +150,15 @@ def test_shareable_coin_page_accepts_valid_binance_pair():
 def test_shareable_coin_page_rejects_invalid_pair():
     response=client.get("/coin/BTC-USD")
     assert response.status_code == 404
+
+def test_24h_stats_route_preserves_unverified_rolling_window_status(monkeypatch):
+    from app import main
+    monkeypatch.setattr(main.binance_adapter, "get_24h_stats", lambda symbol: {
+        "exchange":"binance","symbol":symbol,"price_change_percent":"1.2",
+        "quote_volume":"1000000","data_status":"rolling_24h_statistics_unverified",
+        "live_verified":False
+    })
+    response=client.get("/api/v1/stats/24h/binance/BTCUSDT")
+    assert response.status_code == 200
+    assert response.json()["live_verified"] is False
+    assert response.json()["quote_volume"] == "1000000"
