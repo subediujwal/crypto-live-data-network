@@ -66,3 +66,7 @@ Important limitations: one visitor can exhaust a route's shared budget for every
 - For public mode, retain the public setting only after provider licensing is resolved. Selected expensive routes now have shared process-local request budgets; durable quotas and per-client limits remain future work.
 - The Basic-auth middleware does not implement login brute-force protection. Shared route budgets protect selected expensive APIs but are not a substitute for authentication throttling or distributed quotas.
 - Production deployment still requires explicit owner approval.
+
+## Private request-budget diagnostics
+
+When `APP_ACCESS_MODE=private`, the authenticated `GET /api/v1/ops/request-budgets` endpoint exposes process-local current-window request counts and cumulative allowed/rejected totals for each configured budget. In public mode the endpoint returns 404. Private-mode authentication runs before the endpoint; the response is `Cache-Control: no-store` and contains no client-IP or forwarded-header data. Counters reset on process restart/sleep and are not shared across multiple workers or instances.
