@@ -41,3 +41,26 @@ def test_analysis_includes_support_resistance_volatility_and_breakout():
     assert result["realized_volatility_pct_per_candle"] >= 0
     assert "5_candles" in result["momentum_pct"]
     assert result["breakout"] in {"bullish","bearish","none"}
+
+
+def test_analysis_excludes_unfinished_candles_from_every_indicator():
+    candles=[]
+    for i in range(60):
+        close=100+i
+        candles.append({"open":str(close-0.5),"high":str(close+1),"low":str(close-1),
+                        "close":str(close),"volume":"10","is_closed":True})
+    # A dramatic in-progress candle must not alter sample size, latest close,
+    # trend, RSI, or any other calculation.
+    candles.append({"open":"160","high":"1000","low":"1","close":"900","volume":"9999","is_closed":False})
+    result=analyze_candles(candles)
+    assert result["sample_size"] == 60
+    assert result["latest_close"] == 159.0
+    assert result["rsi_14"] == 100.0
+    assert result["trend"] == "bullish"
+
+
+def test_analysis_requires_30_completed_candles_after_filtering():
+    candles=[{"open":"1","high":"2","low":"1","close":"1.5","volume":"1","is_closed":True} for _ in range(29)]
+    candles.append({"open":"1","high":"100","low":"0.1","close":"99","volume":"1000","is_closed":False})
+    with pytest.raises(ValueError, match="30 completed candles"):
+        analyze_candles(candles)
