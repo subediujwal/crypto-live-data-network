@@ -212,6 +212,9 @@ test("Three-timeframe BUY/SELL scenarios are source-gated, conditional and read-
   assert.match(html, /id="market-signal-run"/);
   assert.match(html, /completed Binance Spot candles/);
   assert.match(html, /no orders or automated trading/);
+  assert.match(html, /Data attribution: Binance Spot public market data/);
+  assert.match(html, /Binance API Market Data Terms/);
+  assert.match(html, /CC BY-NC-SA 4\.0/);
   assert.doesNotMatch(source, /placeOrder|createOrder/);
 });
 
