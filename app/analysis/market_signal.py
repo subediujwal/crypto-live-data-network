@@ -109,6 +109,7 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
         event_to_receipt_ms = (received_time - source_time).total_seconds() * 1000 if received_time and source_time else None
         valid = bool(
             isinstance(row, dict) and row.get("exchange") == "binance" and row.get("symbol") == normalized
+            and row.get("completion_time_reference") == "exchange_server_time"
             and row.get("completed_candles_only") is True and isinstance(analysis, dict)
             and analysis.get("completed_candles_only") is True and sample is not None and sample >= _REQUIRED_CANDLES
             and source_time is not None and received_time is not None and age_ms is not None
@@ -119,6 +120,8 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
         if not valid:
             all_valid = False
             reasons.append(f"{interval} requires at least {_REQUIRED_CANDLES} recent completed Binance Spot candles with matching symbol and source timestamps.")
+            if isinstance(row, dict) and row.get("completion_time_reference") != "exchange_server_time":
+                reasons.append(f"{interval} candle completion was not verified against Binance server time.")
         normalized_rows.append({
             "timeframe": interval,
             "exchange": row.get("exchange") if isinstance(row, dict) else None,
@@ -127,6 +130,8 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
             "source_url": row.get("source_url") if isinstance(row, dict) else None,
             "source_timestamp": row.get("source_timestamp") if isinstance(row, dict) else None,
             "received_at": row.get("received_at") if isinstance(row, dict) else None,
+            "completion_time_reference": row.get("completion_time_reference") if isinstance(row, dict) else None,
+            "completion_time_timestamp": row.get("completion_time_timestamp") if isinstance(row, dict) else None,
             "completed_candles_only": row.get("completed_candles_only") is True if isinstance(row, dict) else False,
             "sample_size": int(sample) if sample is not None else 0,
             "analysis": analysis if valid else None,
