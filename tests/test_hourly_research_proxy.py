@@ -143,8 +143,6 @@ def test_hourly_force_refresh_has_five_minute_cooldown(monkeypatch):
 
 def test_hourly_force_refresh_is_allowed_after_cooldown(monkeypatch):
     _reset_cache(monkeypatch)
-    clock = [1000.0]
-    monkeypatch.setattr(main.time, "monotonic", lambda: clock[0])
     calls = []
 
     def fake_summary(symbol, interval, limit):
@@ -153,7 +151,9 @@ def test_hourly_force_refresh_is_allowed_after_cooldown(monkeypatch):
 
     monkeypatch.setattr(main, "get_research_summary", fake_summary)
     first = client.get("/api/v1/research/hourly/latest?force=true")
-    clock[0] += main._hourly_force_refresh_cooldown_seconds + 1
+    main._hourly_force_refresh_last_started_at["latest"] = (
+        main.time.monotonic() - main._hourly_force_refresh_cooldown_seconds - 1
+    )
     second = client.get("/api/v1/research/hourly/latest?force=true")
 
     assert first.status_code == second.status_code == 200
