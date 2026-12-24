@@ -506,3 +506,24 @@ def test_coin_research_cache_evicts_old_assets_at_capacity():
     for coin_id in ("90", "80", "48543"):
         adapter.get_coin_research(coin_id)
     assert list(adapter._research_cache.keys()) == ["80", "48543"]
+
+
+def test_top_10000_exposes_page_timestamp_consistency_and_collection_window():
+    def http_get(url, timeout):
+        start = int(url.split("start=")[1].split("&")[0])
+        page = payload_for(start)
+        if start == 100:
+            page["meta"]["synced_at"] = "2026-12-24T20:05:00Z"
+        return json.dumps(page).encode()
+
+    result = CoinLoreAdapter(
+        http_get=http_get, sleeper=lambda _delay: None
+    ).get_top_market_cap()
+
+    assert result["provider_timestamp_consistency"] == "mixed_provider_snapshots"
+    assert result["provider_timestamp"] == "2026-12-24T20:00:00Z"
+    assert len(result["provider_page_timestamps"]) == 100
+    assert result["provider_page_timestamps"][0]["source_timestamp"] == "2026-12-24T20:00:00Z"
+    assert result["provider_page_timestamps"][1]["source_timestamp"] == "2026-12-24T20:05:00Z"
+    assert result["collection_started_at"] <= result["collection_finished_at"]
+    assert result["coins"][100]["source_timestamp"] == "2026-12-24T20:05:00Z"

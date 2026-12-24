@@ -580,6 +580,8 @@ class CoinLoreAdapter:
 
             normalized = []
             provider_timestamps = []
+            provider_page_timestamps = []
+            collection_started_at = datetime.now(timezone.utc).isoformat()
             for start in range(0, self.limit, self.page_size):
                 query = urlencode({"start": start, "limit": self.page_size, "currency": "USD"})
                 url = f"{self.base_url}{self.endpoint}?{query}"
@@ -590,8 +592,9 @@ class CoinLoreAdapter:
                     raise CoinLoreDataError(f"CoinLore page at offset {start} did not return exactly 100 assets.")
                 if not isinstance(meta, dict):
                     raise CoinLoreDataError("CoinLore response omitted pagination and timestamp metadata.")
-                if meta.get("synced_at"):
-                    provider_timestamps.append(meta["synced_at"])
+                page_source_timestamp = meta.get("synced_at")
+                if page_source_timestamp:
+                    provider_timestamps.append(page_source_timestamp)
                 if start < self.limit - self.page_size and meta.get("next_start") != start + self.page_size:
                     raise CoinLoreDataError("CoinLore pagination sequence was incomplete.")
                 if start == self.limit - self.page_size and meta.get("next_start") not in (None, self.limit):
@@ -651,6 +654,12 @@ class CoinLoreAdapter:
                 # display the first 1,000 ranked identities while the remaining
                 # pages load, and retain them if a later page fails.
                 page_received_at = datetime.now(timezone.utc).isoformat()
+                provider_page_timestamps.append({
+                    "start": start,
+                    "end": start + self.page_size,
+                    "source_timestamp": page_source_timestamp,
+                    "received_at": page_received_at,
+                })
                 for row in page_coins:
                     row["received_at"] = page_received_at
                 with self._refresh_state_lock:
@@ -676,8 +685,16 @@ class CoinLoreAdapter:
                 if self._refresh_status == "refreshing":
                     self._refresh_pages_completed = self.limit // self.page_size
             received_at = datetime.now(timezone.utc).isoformat()
+            collection_finished_at = received_at
             for row in normalized:
                 row["received_at"] = received_at
+            distinct_provider_timestamps = set(provider_timestamps)
+            if len(distinct_provider_timestamps) > 1:
+                provider_timestamp_consistency = "mixed_provider_snapshots"
+            elif len(provider_timestamps) != self.limit // self.page_size:
+                provider_timestamp_consistency = "incomplete_provider_timestamps"
+            else:
+                provider_timestamp_consistency = "consistent_provider_snapshot"
             result = {
                 "schema_version": "1.0",
                 "source": self.source,
@@ -686,7 +703,11 @@ class CoinLoreAdapter:
                 "quote_currency": "USD",
                 "limit": self.limit,
                 "received_at": received_at,
+                "collection_started_at": collection_started_at,
+                "collection_finished_at": collection_finished_at,
                 "provider_timestamp": provider_timestamps[0] if provider_timestamps else None,
+                "provider_timestamp_consistency": provider_timestamp_consistency,
+                "provider_page_timestamps": provider_page_timestamps,
                 "cache_status": "fresh",
                 "cache_age_seconds": 0,
                 "data_status": "aggregated_not_exchange_specific",
