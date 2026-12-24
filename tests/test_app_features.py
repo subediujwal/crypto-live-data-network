@@ -19,11 +19,11 @@ def test_dashboard_and_static_assets_are_served():
     script = client.get("/static/app.js")
     assert script.status_code == 200
     assert "Loading Binance candlestick data" in script.text
-    assert "canvas.getBoundingClientRect()" in script
-    assert "maxVolume" in script
-    assert 'chartCanvas.addEventListener("pointermove"' in script
-    assert 'chartCanvas.addEventListener("pointerleave"' in script
-    assert 'chartCanvas.addEventListener("wheel"' in script
+    assert "canvas.getBoundingClientRect()" in script.text
+    assert "maxVolume" in script.text
+    assert 'chartCanvas.addEventListener("pointermove"' in script.text
+    assert 'chartCanvas.addEventListener("pointerleave"' in script.text
+    assert 'chartCanvas.addEventListener("wheel"' in script.text
     assert "setTimeout(loadChart,180)" in script.text
     assert 'href="#chart">Charts</a>' in page.text
     assert page.text.index('id="chart"') < page.text.index('id="overview"')
