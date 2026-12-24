@@ -1,55 +1,74 @@
 # Architecture
 
-## Current implementation
-- FastAPI application exposes versioned JSON APIs and serves a packaged responsive HTML/CSS/JavaScript dashboard.
-- Binance Spot adapter provides ticker price and OHLCV klines from the public market-data host.
-- Coinbase adapter provides public Advanced Trade OHLCV candles using native product IDs and granularity values.
-- Dependency-free analysis functions calculate SMA, EMA, RSI, MACD, Bollinger Bands, ATR and window VWAP.
+## Current application shape
+- FastAPI serves the packaged HTML/CSS/JavaScript dashboard and versioned JSON API.
+- The browser consumes the same documented API contracts; there is no frontend build toolchain.
+- Provider adapters isolate venue-specific request, parsing, validation, timestamp and error semantics.
+- Analysis functions are deterministic and operate on explicitly selected candle windows.
+- The application is read-only. No private exchange credentials, account endpoints, order placement or automated trading are configured.
 
-## Modules
-1. API and application layer — FastAPI routes, validation, OpenAPI.
-2. Exchange adapters — one adapter per exchange, retaining venue identity and native symbols.
-3. Analysis — deterministic functions with explicit input windows and methodology.
-4. Frontend — responsive dashboard consuming the same public API contracts.
-5. Quality and observability — source status, timestamp semantics, error mapping and freshness limitations.
-6. Persistence/collection — intentionally deferred until retention, free-tier constraints and lifecycle are assessed.
+## Main modules
+1. **API/application:** routes, request validation, OpenAPI and upstream error mapping in `app/main.py`.
+2. **Exchange adapters:** Binance Spot, Coinbase, Bybit and Kraken adapters under `app/exchanges/`; Binance Futures research is a separate read-only research adapter.
+3. **Aggregated asset data:** CoinPaprika Top 100 with labelled CoinLore fallback; CoinLore global directory, search and Top 10,000 catalogue.
+4. **Analysis:** deterministic indicators and market-structure fields in `app/analysis/indicators.py`.
+5. **Frontend:** responsive dashboard, pair chart, Top 100/Top 10,000 directories, and per-coin research profile in `app/web/`.
+6. **Research:** on-demand multi-timeframe and AI-friendly research endpoints; CoinLore coin research profile sections.
+7. **Quality/operations:** tests, provider status, timestamps, caching, rate-limit cooldowns and explicit degraded/unavailable states.
 
-## Data separation
+## Data separation and verification
 - A market observation belongs to a specific venue and venue-native trading pair.
-- Never combine exchange prices or volumes into one unlabeled value.
-- Receipt time and source event time are distinct.
+- Do not combine exchange prices or volumes into one unlabeled value.
+- Receipt time and provider event/update time are distinct.
 - Candle bucket timestamps are not latest-trade event timestamps.
-- The Binance ticker has no source event timestamp; it is marked unverified.
-- Both candle feeds are marked `timestamped_candles` and `live_verified=false`.
-- Fallback data must carry its own source and status.
-- Unknown values remain unknown.
+- Binance ticker snapshots without an event timestamp remain unverified.
+- Binance and Coinbase recent-trade endpoints compare provider event time with service receipt time before setting `live_verified`.
+- Candle analysis remains historical candle analysis; a fresh recent trade does not make the candle window live-verified.
+- Aggregator values are not exchange-native trades, executable liquidity or proof that a token is tradable.
+- Missing, malformed and non-finite values remain null/unavailable. Fallback rows carry their own source and status.
+- Cross-venue comparison must respect quote currency and timestamp alignment.
 
-## API
-- `GET /api/v1/health` reports application health, not exchange freshness.
-- `GET /api/v1/data-quality` reports configured adapters and limitations.
-- `GET /api/v1/prices/{symbol}` fetches a Binance Spot ticker.
-- `GET /api/v1/candles/{symbol}` fetches Binance Spot candles.
-- `GET /api/v1/candles/coinbase/{product_id}` fetches Coinbase candles.
-- `GET /api/v1/analysis/binance/{symbol}` calculates indicators from Binance candles.
-- `GET /docs` and `/openapi.json` expose the API contract.
+## Current API capability map
+- `GET /api/v1/health`: application process health only.
+- `GET /api/v1/data-quality`: configured source roles and known limitations; not an upstream connectivity probe.
+- `GET /api/v1/prices/{symbol}`, `/api/v1/candles/{symbol}`: Binance Spot ticker and candles.
+- `GET /api/v1/last-trade/binance/{symbol}`, `/api/v1/last-trade/coinbase/{product_id}`: event-timestamped recent trade checks.
+- `GET /api/v1/candles/coinbase/{product_id}`, `/api/v1/candles/bybit/{symbol}`: venue-specific candles.
+- `GET /api/v1/market/bybit/{symbol}`, `/api/v1/market/kraken/{pair}`: venue-specific market snapshots.
+- `GET /api/v1/coins/top-market-cap`: CoinPaprika Top 100, with labelled CoinLore fallback.
+- `GET /api/v1/coins/top-market-cap-10000` and `/status`: CoinLore Top 10,000 snapshot and progressive refresh state.
+- `GET /api/v1/coins`: CoinLore catalogue/search with batched quotes.
+- `GET /api/v1/coin-research/{coin_id}`: independently sourced coin research sections.
+- `GET /api/v1/analysis/binance/{symbol}`, `/api/v1/analysis/multi-timeframe/{symbol}`: deterministic single- and multi-timeframe analysis.
+- `GET /api/v1/research/summary/{symbol}`, `/assistant/market/{symbol}`: on-demand AI-friendly research representations.
+- `GET /api/v1/research/binance-futures/{symbol}`: read-only Binance Futures research snapshot.
+- `GET /docs` and `/openapi.json`: interactive and machine-readable API contract.
 
-## Operational constraints
-No database, persistent collector, WebSocket consumer, worker, private exchange credentials, or automated trading is configured. Render Free service may sleep and has resource quotas. Do not claim uninterrupted collection or durable historical storage.
+## Asset research navigation
+- `/asset/{coin_id}?rank={rank}` serves a shareable coin research profile.
+- Directory asset selection opens the corresponding profile in a separate browser tab so the directory remains available.
+- The profile requests its research sections on demand and shows partial/unavailable sections explicitly.
+- The profile candlestick chart uses CoinLore aggregated USD daily OHLCV. It is not an exchange-native execution chart and is not live-verified.
 
+## Caching, persistence and collection
+- Provider caches and the Top 10,000 in-progress refresh are process-local. Render restarts/sleep can clear them or interrupt refreshes.
+- No application database, durable market-data collector, persistent volume, or always-on worker is configured.
+- `scripts/publish_hourly_research.py` can call the research API and write a latest report plus a bounded 24-run history to `docs/research/`.
+- The current `.github/workflows/hourly-research.yml` has only `workflow_dispatch`; it is a manual workflow, not an active hourly schedule.
+- The GitHub repository is private. Anonymous clients cannot fetch its raw research JSON files. The dashboard's current static report URL is therefore not a verified public delivery path.
+- No recurring signal scanner is integrated into current `main`. Old PR branches contain a proposed scanner/archive design that requires a fresh architecture and security review before porting.
 
-## Global asset market-cap view
-- `/api/v1/coins/top-market-cap` uses CoinPaprika's aggregated USD ticker endpoint as primary and falls back to the CoinLore asset catalogue if CoinPaprika fails. Both paths are explicitly aggregated data and remain `live_verified=false`.
-- CoinPaprika normally returns 100 market-cap-ranked rows; the CoinLore catalogue fallback can return a smaller valid page and is labelled with `fallback_for` and `fallback_reason`.
-- The Top 100 CoinPaprika adapter caches successful responses for five minutes. CoinLore catalogue and quote caches have their own TTLs; neither provider's aggregated values are exchange-native trade observations.
-- `/api/v1/coins/top-market-cap-10000` uses CoinLore's 100 sequential pages. The complete result is validated before caching; the background status route can expose validated partial identity rows while refresh is in progress or after a later-page failure.
-- Top 10,000 responses now expose per-page provider timestamps, collection start/end times, and a consistency label so consumers can distinguish one coherent provider snapshot from pages updated at different times.
+## Security, licensing and deployment
+- The GitHub source repository is private.
+- The Render service's currently inspected IP allowlist is `0.0.0.0/0`, so the hosted dashboard/API is publicly reachable. Repository privacy does not make the Render service private.
+- The user's private-versus-public website preference remains unresolved. Do not change access controls without explicit owner direction.
+- CoinPaprika Free is documented for personal use; whether the current unrestricted hosted site constitutes permitted use/redistribution is not resolved. Before public release, restrict access to the owner, obtain written provider clarification, or use a source with clear public-display rights.
+- Render automatic deployment is disabled. Production deployment requires explicit owner approval.
+- Render Free sleep, quota and instance limitations apply. Do not claim continuous background execution or durable collection.
 
-## Hourly research collection and publication
-
-A scheduled GitHub Actions workflow (`.github/workflows/hourly-research.yml`) runs at minute 17 of each UTC hour and calls the existing `/api/v1/research/summary/{symbol}` API for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT. The dependency-free `scripts/publish_hourly_research.py` validates each report and writes a latest snapshot plus a bounded 24-run history under `docs/research/`. The dashboard reads these public JSON files from the repository's raw-content host; it does not poll the research API itself.
-
-This is scheduled batch collection, not a continuously running worker. GitHub scheduled workflows are best-effort and can be delayed or skipped. The Render Free service may sleep, adding cold-start delay. The UI shows actual report time and overdue/stale state rather than promising exact hourly delivery. Failed symbols remain explicit and successful symbols are retained. The candle analysis remains historical and `live_verified=false`; recent trade freshness is a separate field. No exchange credentials, database, paid resources, or order execution are used.
-
-## Publication limitation — private source repository
-
-The source repository is private. The scheduled collector can write JSON reports to the repository, but public visitors cannot fetch those files anonymously from raw.githubusercontent.com. The draft dashboard's static report URL is therefore not usable on the public website yet. Do not merge or deploy until an owner-approved public publication path is selected. No repository visibility or credential changes have been made.
+## Engineering gates
+- Inspect the current foundation and relevant data path before each change.
+- Strengthen missing architecture/contracts/security/storage/test foundations before adding dependent features.
+- Add regression tests for defects; run focused and full checks where practical.
+- Review diffs for duplicated work, data mixing, secrets, schema drift and unsupported freshness claims.
+- Update the project record and handoff only after verification.
