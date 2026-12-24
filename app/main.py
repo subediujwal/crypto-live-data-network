@@ -264,12 +264,39 @@ def get_top_market_cap_coins() -> dict:
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except CoinPaprikaDataError as exc:
-        status = 429 if exc.status_code == 429 else 503
-        raise HTTPException(status_code=status, detail={
-            "source": "coinpaprika", "error": str(exc),
-            "upstream_status": exc.status_code, "data_status": "unavailable",
-            "message": "The keyless CoinPaprika free public endpoint is temporarily unavailable. No stale rankings are shown.",
-        }) from exc
+        # Keep the Top 100 directory usable if CoinPaprika is unavailable.
+        # CoinLore's keyless asset catalogue is an explicitly labelled fallback;
+        # it is aggregated data, not exchange-specific or live-verified.
+        try:
+            fallback = coinlore_adapter.get_directory(page=1, limit=100)
+            coins = fallback.get("coins")
+            if not isinstance(coins, list) or not coins:
+                raise CoinLoreDataError("CoinLore fallback returned no valid ranked assets.")
+            return {
+                **fallback,
+                "source": fallback.get("source", "CoinLore API v2"),
+                "fallback_for": "CoinPaprika Top 100",
+                "fallback_reason": str(exc),
+                "sort": "provider_market_cap_rank_ascending",
+                "limit": 100,
+                "data_status": "aggregated_fallback_not_exchange_specific",
+                "live_verified": False,
+                "limitations": [
+                    *(fallback.get("limitations") or []),
+                    "Fallback is used only when CoinPaprika Top 100 is unavailable.",
+                    "CoinLore rank and quotes are aggregated provider observations, not exchange-specific trades or executable liquidity.",
+                ],
+            }
+        except CoinLoreDataError as fallback_exc:
+            status = 429 if fallback_exc.status_code == 429 else 503
+            raise HTTPException(status_code=status, detail={
+                "source": "coinpaprika_and_coinlore",
+                "error": str(fallback_exc),
+                "primary_upstream_error": str(exc),
+                "upstream_status": fallback_exc.status_code,
+                "data_status": "unavailable",
+                "message": "Both Top 100 market-data sources are temporarily unavailable.",
+            }) from fallback_exc
 
 
 @app.get("/api/v1/coin-research/{coin_id}", tags=["coin research"])
