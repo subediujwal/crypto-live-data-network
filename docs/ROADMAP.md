@@ -26,11 +26,11 @@ This roadmap describes the current GitHub `main` implementation, not the older p
 - [x] Make Top 10,000 status reads side-effect free and keep cold-cache snapshot GETs cache-only; initiate refresh through an explicit POST action.
 - [x] Forced hourly research regeneration is limited to once per report name every five minutes; normal cached reads remain available during cooldown.
 - [ ] Durable application database and historical market-data retention. No database is currently configured.
-- [x] Process-local shared token-bucket request budgets for expensive route groups, HTTP 429/Retry-After responses, and aggregate private-only operational metrics. These reset on restart/sleep and are shared by all visitors on one instance.
+- [ ] Process-local shared token-bucket request budgets for expensive route groups, HTTP 429/Retry-After responses, and aggregate private-only operational metrics. Implemented in PR #59; pending merge. These reset on restart/sleep and are shared by all visitors on one instance.
 - [ ] Durable request metrics, structured operational logs and endpoint-level per-client rate limiting.
 - [x] Configurable fail-closed HTTP Basic access middleware supports public/private modes; private mode protects the dashboard, static assets and API except process health.
 - [ ] Owner configures the Render access mode and private credentials, or explicitly confirms public access. Current Render environment remains unconfigured/public.
-- [x] Conservative shared process-local request budgets for expensive research, directory and market routes; forced hourly regeneration is private-mode-only.
+- [ ] Conservative shared process-local request budgets for expensive research, directory and market routes; forced hourly regeneration is private-mode-only. Implemented in PR #59; pending merge.
 - [ ] Durable/shared-across-instance upstream budgets and per-client limits after trusted proxy verification.
 
 ## Phase 4 — Analysis and research
