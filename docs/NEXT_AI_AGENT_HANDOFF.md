@@ -729,3 +729,21 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - No Render environment variable, password, secret, IP allowlist or deployment changed. The hosted site remains publicly reachable.
 - Access-control setup guide: `docs/ACCESS_CONTROL.md`.
 - Remaining before API integration/release: owner must choose private/public; implement endpoint-level rate limiting and bounded upstream request budgets; verify provider licensing for public use. Do not configure secrets or change Render without owner direction.
+
+
+## 2026-12-25 handoff — API request budget audit
+
+- Review: `docs/research/API_REQUEST_BUDGET_REVIEW.md`.
+- Current adapter caches/locks are useful but there is no app-level rate limiter or shared upstream request budget.
+- Expensive public paths include cold coin research (up to 11 sequential CoinLore section calls plus MCP), multi-timeframe analysis, research summary, forced hourly report generation, and forced Top 10,000 refresh.
+- Top 10,000 status GET can start a refresh; direct Top 10,000 GET can synchronously fetch 100 pages on a cold cache. POST refresh passes `force=True` but returns immediately if a valid cache is ready; it only retries failed/idle refresh. Add a cooldown for repeated failed retries and consider separating read-only status from refresh initiation.
+- Binance/Coinbase/Bybit/Kraken direct market routes and multi-timeframe/research summary routes lack a shared per-symbol cache.
+- Render sits behind Cloudflare/load balancers. Do not trust arbitrary `X-Forwarded-For` values for security rate limiting; verify trusted proxy chain first. An in-process global request budget is the safe first stage but resets on restart and is shared by all users.
+- Next code task: add Top 10,000 force-refresh cooldown with tests and retry metadata; then add route cache/request budgets. Do not add Redis/paid resources. Keep analyst/scanner routes unexposed until this work and the access-model decision are complete.
+
+ 
+## 2026-12-25 handoff — access-control merge status
+
+- PR #44 merged to current main as `814245b5832ec0ea6c8985df23a0a297808d548d`.
+- Final CI run `51672493822` and post-merge main run `51672590694` passed: 181 backend tests, frontend syntax and frontend market-data regression tests.
+- The middleware is available but defaults to public. Render environment settings and IP allowlist were not changed; hosted service is still public until the owner chooses and configures a mode.
