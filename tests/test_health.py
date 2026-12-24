@@ -54,6 +54,6 @@ def test_price_endpoint_returns_source_provenance(monkeypatch):
 
 
 def test_price_endpoint_rejects_invalid_symbol():
-    response = client.get("/api/v1/prices/BTC%2FUSDT")
+    response = client.get("/api/v1/prices/BTC!USDT")
 
     assert response.status_code == 422
