@@ -70,7 +70,7 @@ class CoinbaseAdapter:
     def get_recent_trade(self, product_id: str, max_age_seconds: int = 30) -> dict:
         """Fetch recent public market trades and verify the newest exchange event."""
         product = self._product_id(product_id)
-        if not isinstance(max_age_seconds, int) or not 1 <= max_age_seconds <= 300:
+        if not isinstance(max_age_seconds, int) or isinstance(max_age_seconds, bool) or not 1 <= max_age_seconds <= 300:
             raise ValueError("max_age_seconds must be between 1 and 300")
         params = urlencode({"limit": 10})
         url = f"{self.base_url}/api/v3/brokerage/market/products/{product}/ticker?{params}"
@@ -90,16 +90,22 @@ class CoinbaseAdapter:
                 raise ExchangeDataError("Coinbase trade timestamp has no timezone.")
             parsed.append((event_time.astimezone(timezone.utc), trade))
         event_time, trade = max(parsed, key=lambda item: item[0])
+        trade_id = str(trade.get("trade_id", ""))
+        if not trade_id:
+            raise ExchangeDataError("Coinbase trade response omitted its trade ID.")
         received = datetime.now(timezone.utc)
         age_ms = int((received - event_time).total_seconds() * 1000)
         verified = -5000 <= age_ms <= max_age_seconds * 1000
+        best_bid = self._decimal(payload.get("best_bid"), "best bid", positive=True) if payload.get("best_bid") is not None else None
+        best_ask = self._decimal(payload.get("best_ask"), "best ask", positive=True) if payload.get("best_ask") is not None else None
+        if best_bid is not None and best_ask is not None and Decimal(best_bid) > Decimal(best_ask):
+            raise ExchangeDataError("Coinbase best bid exceeds best ask.")
         return {
             "exchange": self.exchange, "symbol": product,
             "price": self._decimal(trade.get("price"), "trade price", positive=True),
             "size": self._decimal(trade.get("size"), "trade size", positive=True),
-            "trade_id": str(trade.get("trade_id", "")),
-            "best_bid": self._decimal(payload.get("best_bid"), "best bid", positive=True) if payload.get("best_bid") is not None else None,
-            "best_ask": self._decimal(payload.get("best_ask"), "best ask", positive=True) if payload.get("best_ask") is not None else None,
+            "trade_id": trade_id,
+            "best_bid": best_bid, "best_ask": best_ask,
             "source": self.source, "source_url": url,
             "source_timestamp": event_time.isoformat(), "received_at": received.isoformat(),
             "data_status": "verified_recent_trade" if verified else "stale_trade",
