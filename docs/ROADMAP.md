@@ -38,6 +38,7 @@ This roadmap describes the current GitHub `main` implementation, not the older p
 - [x] 15-second process-local caches for single-timeframe, multi-timeframe and research-summary candle analysis; latest trade observations are fetched fresh on every multi-timeframe/research-summary request.
 - [x] On-demand AI-friendly research summary with candle-window and recent-trade provenance.
 - [x] Read-only Binance Futures research snapshot.
+- [x] Free-only trading data-provider strategy documented: Binance USD-M Futures as the current derivatives source, venue-separated Spot data, aggregator-only asset discovery, and Bybit derivatives as a future evaluated fallback.
 - [x] Pure five-timeframe analyst report contract (15m, 1h, 4h, 6h, 1d) with quote-safe reference selection, event-time alignment, duplicate-timeframe rejection and bounded non-probabilistic evidence scoring.
 - [ ] Integrate the analyst contract into a bounded, access-controlled API with independently reported candle coverage and recent-trade freshness.
 - [ ] Evidence-gated BUY/SELL/HOLD research scenarios, with no-opportunity states and no execution capability.
