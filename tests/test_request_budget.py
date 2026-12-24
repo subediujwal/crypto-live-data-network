@@ -93,6 +93,7 @@ def test_default_budgets_cover_expensive_routes_not_health_or_status():
     expected = {
         ("coin-research", "/api/v1/coin-research/"),
         ("futures-research", "/api/v1/research/binance-futures/"),
+        ("market-signal", "/api/v1/analysis/signal/"),
         ("analysis-candles", "/api/v1/analysis/binance/"),
         ("analysis-candles", "/api/v1/analysis/multi-timeframe/"),
         ("analysis-candles", "/api/v1/research/summary/"),
@@ -166,6 +167,14 @@ def test_private_only_budget_rule_is_not_consumed_in_public_mode(monkeypatch):
     monkeypatch.setenv("APP_ACCESS_MODE", "private")
     assert middleware._rule_for("/analyst/BTCUSDT", "GET") == rule
 
+
+
+def test_public_market_signal_budget_is_six_requests_per_minute():
+    rule = next(rule for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS if rule.name == "market-signal")
+    assert rule.path == "/api/v1/analysis/signal/"
+    assert rule.limit == 6
+    assert rule.window_seconds == 60
+    assert rule.private_only is False
 
 
 def test_analyst_report_budget_is_private_only_and_bounded():
