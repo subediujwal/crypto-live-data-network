@@ -30,7 +30,8 @@
 - [x] Responsive dashboard with network status, price requests, data quality labels and indicator workspace.
 - [x] Mobile and desktop CSS layouts.
 - [x] Add interactive, timeframe-selectable Binance candlestick chart.
-- [ ] Add searchable asset catalogue after reliable symbol metadata integration.
+- [x] Add venue-pair search input for the chart and analysis workspace.
+- [ ] Add searchable asset catalogue with reliable product metadata and coin detail pages.
 - [ ] Add accessible chart tables and deeper exchange comparison views.
 
 ## Phase 6 — AI integration
