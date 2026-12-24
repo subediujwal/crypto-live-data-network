@@ -213,3 +213,14 @@ Important: this review note may predate the current README and implementation. D
 - Dependency/operational note: endpoint uses the already configured free CoinGecko Demo API key. If `COINGECKO_DEMO_API_KEY` is not configured in Render, the table will show the free-key setup message. No new secret, paid service, subscription, or cost was created.
 - Next: run focused/full tests and exact-head GitHub Actions; review diff for regressions; open PR if green. Stop before merge/deploy unless separately authorized. After any authorized deployment, verify the endpoint and actual rendered table, confirm ten descending ranks and timestamps, and record the result.
 - Status: IMPLEMENTED ON FEATURE BRANCH; TEST/CI AND PRODUCTION VERIFICATION PENDING.
+
+
+### 2026-12-24 — Top-ten feature CI verification and correction
+- Pull request: https://github.com/subediujwal/crypto-live-data-network/pull/6.
+- Initial Actions run 51602935561: frontend syntax passed; backend suite passed (75 passed, 1 warning); Node suite initially failed because its test harness still used the old loadPrices-to-loadGlobalCoins extraction boundary and its startup assertion expected the old loader sequence. The new top-ten wiring test itself passed in that run.
+- Corrected the frontend test harness boundary to stop after `loadPrices` and before `compactUsd`, and updated the expected startup sequence to include `loadTopCoins`.
+- Final exact branch-head Actions run 51603196530 on commit `9484b28165f7718e8adb59ff7e60d9b88944a4d9`: JavaScript syntax check passed; pytest 75 passed / 1 warning; Node frontend tests 6 passed / 0 failed. Workflow conclusion: success.
+- This verifies automated code tests only. CoinGecko live API credentials/connectivity, the rendered production Top 10 table, and production deployment remain NOT VERIFIED.
+- README clarifies that the free Demo API key must be set in `COINGECKO_DEMO_API_KEY`; no paid plan or exchange key is involved.
+- PR #6 remains open. Render auto-deploy is disabled; no production deployment was triggered. Request separate explicit approval before deploying after merge.
+- Status: CODE AND CI VERIFIED ON FEATURE BRANCH; PRODUCTION NOT DEPLOYED.
