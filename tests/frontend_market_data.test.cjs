@@ -193,4 +193,7 @@ test("coin research renders provider arrays and extended supply metrics", () => 
   assert.match(source, /Maximum supply/);
   assert.match(source, /1-hour change/);
   assert.match(source, /7-day change/);
+  assert.match(source, /Directory market-cap rank/);
+  assert.match(source, /Provider-reported rank/);
+  assert.match(source, /coin-research-directory-rank-value/);
 });
