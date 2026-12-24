@@ -631,3 +631,11 @@ Important: this review note may predate the current README and implementation. D
 - The new landing page performs no market-data fetch on initial load. Workspace-specific data requests are triggered only when opened; recurring browser polling has been removed.
 - The Top 10,000 cold snapshot still takes roughly 100 sequential provider requests, but is started only after the user opens the directory; its progress checks are limited to the active visible workspace.
 - Render remains on the Free plan with auto-deploy disabled. No paid resource, subscription, database, key or secret was added.
+
+
+## 2026-12-24 — Expanded CoinLore MCP research detail (clean v2 branch)
+- Rebased the expanded MCP work onto the latest main commit after PR #29's research-first deployment record. Clean branch: `feat/coinlore-mcp-expanded-details-clean-v2`. It supersedes stale/dirty PR #27, PR #30 and PR #31 branches; close those after the clean PR is merged.
+- Expanded the per-coin MCP section from one `research_coin` call to six sequential read-only tools: `research_coin`; `get_support_resistance` for daily and weekly; `get_technical_analysis`; `get_price_forecast`; and `get_coin_news` (up to 25 headlines).
+- The composite report retains daily/weekly pivot, Fibonacci and confluence levels; extended moving averages and oscillators; 13-day and long-term forecast scenarios; 90-day benchmark correlations; model backtest metrics; news links; per-tool status, source timestamp, receipt time, errors and Retry-After details. Partial results remain visible if any tool fails.
+- MCP complete reports cache for 900 seconds, partial reports for 120 seconds, and rate-limited reports are not cached. MCP cache is bounded to 200 assets with LRU eviction. REST per-asset research cache is also bounded to 200 assets; REST requests stop after transport/server errors while the MCP fallback is still attempted.
+- Updated profile renderer, styles, README, data contract and regression tests. Exact-head CI pending. This is not merged or deployed; no paid service, API key, secret or production action was used.
