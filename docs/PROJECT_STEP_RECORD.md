@@ -453,3 +453,5 @@ Important: this review note may predate the current README and implementation. D
 - Added mobile bottom navigation for Home, Markets, Research and Charts, plus responsive card layout and safe-area padding.
 - Existing API endpoints, market-data adapters, provider labels, source/receipt timestamps, and freshness semantics are unchanged. No new data source or credential is introduced.
 - Implementation is on branch feat/mobile-app-home-navigation; tests, PR review, merge and production deployment remain pending. Production deployment has not been triggered.
+
+- First CI run on PR #15: JavaScript syntax passed; backend suite reported 1 failure / 93 passed because the existing test expected the previous `href="#chart">Charts</a>` desktop navigation link. The new design intentionally replaces it with a mobile bottom-nav button; updated the regression assertion to verify the new chart navigation and home/search elements. Re-running CI.
