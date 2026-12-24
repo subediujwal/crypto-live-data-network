@@ -1,6 +1,12 @@
 const API = "";
 const $ = (id) => document.getElementById(id);
-const fmt = (value, quote="USD") => { const n = Number(value); if(!Number.isFinite(n)) return "—"; const rendered=new Intl.NumberFormat("en-US",{maximumFractionDigits:n<1?8:2}).format(n); return quote==="USDT" ? rendered+" USDT" : new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:n<1?8:2}).format(n); };
+function fmt(value, quote="USD") {
+ if(value===null||value===undefined||value==="") return "—";
+ const n=Number(value);
+ if(!Number.isFinite(n)) return "—";
+ const rendered=new Intl.NumberFormat("en-US",{maximumFractionDigits:n<1?8:2}).format(n);
+ return quote==="USDT" ? rendered+" USDT" : new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:n<1?8:2}).format(n);
+}
 const numFmt = (value) => Number(value).toLocaleString("en-US",{maximumFractionDigits:4});
 const safe = (value) => String(value ?? "").replace(/[<>&"]/g, c=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c]));
 async function get(path){const r=await fetch(API+path,{headers:{Accept:"application/json"}});let body={};try{body=await r.json();}catch{}if(!r.ok){const detail=body.detail;const error=new Error(detail?.error||detail?.message||detail||"Request failed (HTTP "+r.status+")");error.status=r.status;error.retryAfter=Number(r.headers.get("Retry-After")||detail?.retry_after||0);error.setup=detail?.setup;throw error;}return body;}
