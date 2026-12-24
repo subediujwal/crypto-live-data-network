@@ -700,3 +700,13 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Recommended next code task: create a pure, versioned analyst contract and unit tests on a new branch from current main. Keep the API/UI integration separate until quote-currency alignment, event-time alignment, confidence semantics, bounded request costs and access controls are solved.
 - The signal archive design depends on a private GitHub branch and a server-side read-only token; no token is configured. SQLite under `/tmp` is ephemeral. Recurring Actions schedule is gated and must remain disabled until quota and archive behaviour are verified.
 - No production deployment, secret configuration, Render setting change, paid resource or trading action is authorized.
+
+
+## 2026-12-25 handoff — pure analyst contract foundation
+
+- New current-main-based branch: `feat/analyst-contract-foundation`.
+- Pure versioned analyst module: `app/analysis/analyst.py` (schema v2.0), with 13 new regression tests in `tests/test_analyst.py`.
+- Exact branch-head CI run `51671619703`: success; 170 backend tests passed with one existing warning; frontend syntax and frontend market-data regressions passed.
+- The contract prevents USD-vs-USDT and wrong-base comparisons, validates event age through report generation, selects the freshest eligible same-quote trade, withholds spread when event timestamps exceed configured skew, rejects duplicate timeframes, separates candle coverage from recent-trade freshness, treats missing indicators as unknown, and bounds scores.
+- It is deliberately not connected to FastAPI or UI yet. Next task: inspect access-control and rate-limit options compatible with Render Free and the unresolved private/public choice; then integrate a bounded analyst endpoint with explicit freshness fields.
+- Do not port old scanner/signal UI yet. The old signal/archive proposal still needs request-cost, token, durable-storage and workflow review.

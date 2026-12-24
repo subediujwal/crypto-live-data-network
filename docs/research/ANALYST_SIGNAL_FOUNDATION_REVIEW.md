@@ -81,9 +81,9 @@ The proposed confidence calculation adds false votes when RSI or MACD values are
 
 ## Required implementation sequence
 
-1. Define a versioned pure analyst input/output contract with quote currency, source identity, event/receipt timestamps, completed-candle coverage and explicit availability states.
-2. Implement timeframe de-duplication, quote-compatible reference selection, event-time alignment, missing-aware bounded evidence scoring and non-misleading quality states.
-3. Add unit and property-style regression tests for duplicate/missing/unknown timeframes, USD-vs-USDT mismatch, stale/future/skewed trades, missing indicators, non-finite values and score bounds.
+1. [x] Define a versioned pure analyst input/output contract with quote currency, source identity, event/receipt timestamps, completed-candle coverage and explicit availability states.
+2. [x] Implement timeframe de-duplication, quote-compatible reference selection, event-time alignment, missing-aware bounded evidence scoring and non-misleading quality states.
+3. [x] Add unit regression tests for duplicate/missing/unknown timeframes, USD-vs-USDT mismatch, stale/skewed trades, wrong base assets, missing indicators, non-finite values and score bounds.
 4. Integrate the analyst API on a fresh branch from current `main`, with bounded upstream requests, cache behaviour and rate-limit/access-control design.
 5. Integrate scanners only after verifying completed-candle filtering, universe selection, request limits and partial-failure semantics.
 6. Integrate signal lifecycle and archive only after validating activation, expiry, ambiguous bars, durable storage, archive token permissions and workflow quota.
@@ -93,3 +93,17 @@ The proposed confidence calculation adds false votes when RSI or MACD values are
 ## Scope exclusions
 
 No order execution, exchange credentials, private account endpoints, paid data, paid infrastructure, recurring schedule enablement, Render secret changes or production deployment are part of this review.
+
+
+## Implementation status — pure analyst contract
+
+A first current-main-compatible implementation now exists in `app/analysis/analyst.py` on branch `feat/analyst-contract-foundation`. It is intentionally not wired to an API route yet. The module:
+- requires a same-base, same-quote, fresh recent-trade reference for scenarios;
+- rechecks event age at report time and selects the newest eligible reference;
+- computes cross-venue spread only within a configured event-time skew;
+- excludes duplicate/unknown timeframes and computes coverage from distinct required intervals;
+- separates candle coverage from reference-trade freshness;
+- treats missing momentum/structure indicators as unknown and bounds evidence scores to 0–100;
+- requires positive finite scenario levels and documents completed-4h-close activation.
+
+The branch's GitHub Actions run `51671619703` passed: 170 backend tests, frontend syntax and frontend market-data regressions. API integration, request-cost limits, authentication/rate limiting, scanner, signal lifecycle, archive and UI remain pending.
