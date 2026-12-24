@@ -78,3 +78,37 @@ def test_directory_requires_api_key_without_making_request():
     adapter = CoinGeckoAdapter(http_get=should_not_run, api_key="")
     with pytest.raises(CoinGeckoDataError, match="free CoinGecko Demo API key"):
         adapter.get_directory()
+
+
+def test_global_market_snapshot_normalizes_dominance_and_caches():
+    calls = []
+    payload = {"data": {
+        "total_market_cap": {"usd": 2500000000000},
+        "total_volume": {"usd": 90000000000},
+        "market_cap_percentage": {"btc": 55.5, "eth": 12.25},
+        "market_cap_change_percentage_24h_usd": -1.2,
+        "active_cryptocurrencies": 17000,
+        "markets": 1400,
+        "updated_at": int(datetime.now(timezone.utc).timestamp()),
+        "fear_and_greed_index": {"value": 42, "sentiment": "fear"},
+    }}
+    def http_get(url, timeout):
+        calls.append(url)
+        return json.dumps(payload).encode()
+    adapter = CoinGeckoAdapter(http_get=http_get, api_key="test-key")
+    result = adapter.get_global_market()
+    assert result["market_cap_usd"] == 2500000000000
+    assert result["volume_24h_usd"] == 90000000000
+    assert result["btc_dominance_pct"] == 55.5
+    assert result["eth_dominance_pct"] == 12.25
+    assert result["fear_greed_value"] == 42
+    assert result["live_verified"] is False
+    cached = adapter.get_global_market()
+    assert len(calls) == 1
+    assert cached["cache_age_seconds"] >= 0
+
+
+def test_global_market_rejects_invalid_payload_shape():
+    adapter = CoinGeckoAdapter(http_get=lambda url, timeout: b'{"unexpected":{}}', api_key="test-key")
+    with pytest.raises(CoinGeckoDataError, match="invalid global"):
+        adapter.get_global_market()
