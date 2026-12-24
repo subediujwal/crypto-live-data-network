@@ -949,3 +949,27 @@ Status: RESEARCHED AGAINST OFFICIAL DOCS; NOT IMPLEMENTED; NOT CONNECTIVITY-TEST
   4. Obtain live payloads for BTC-USD and ETH-USD recent trades and BTC-USD 1h candles from the Render service, record status/latency/source timestamps/received_at, and repeat the trade request after at least 30 seconds to verify event timestamp progression.
   5. A production browser verification requires a deployment of this branch or a reviewed merge; Render auto-deploy is OFF. Stop and request the owner's separate explicit production-deploy approval before triggering any deploy. Only after approval, verify the live page, capture the unmodified screenshot, add it under docs/evidence/, and update this record and handoff.
 - Mission status: IN PROGRESS. Acceptance criteria not met; no final screenshot exists.
+
+
+### 2026-12-24 — Recovery iteration 1, CI feedback and documentation correction
+- CI initially exposed two outdated assertions in tests/test_app_features.py after the intentional provider switch:
+  - The old dashboard test required Promise.allSettled and Binance stats fallback, which no longer describes the new Coinbase event-time verified recent-trade flow.
+  - The old chart selector test required Binance to be selected by default.
+- Corrected those tests to assert Coinbase BTC-USD / ETH-USD recent-trade routes, 30-second freshness metadata, explicit LIVE-VERIFIED / STALE / UNAVAILABLE states, clearing the prior price on failure, and Coinbase as the default chart venue.
+  - Test update commit: 96021740b7cb1e383ab9e638284d29423a78f299.
+- Added a static frontend DOM reference regression check: every literal ID used through the getElementById helper must exist in index.html except the intentionally optional refresh ID, which must remain null-guarded.
+  - Test file commit: eb67621972601549a4bd8f4646d0dbab52df3c98 (the final combined test changes are included in head 96021740b7cb1e383ab9e638284d29423a78f299).
+- Expanded the frontend regression workflow to install project test dependencies and run backend pytest plus Node frontend tests. The standard test workflow now also runs frontend regressions. Workflow branch filters were adjusted so the feature branch receives push CI.
+  - Workflow commits: 95889156ea0d1549bd3a03952f07920fa0cdc159 and 070022d22b6d433b2d9854e3112305339ce41c9b; combined backend workflow update: 831e5f6d5da6f96692b862cb9bb4cdaf70dce958.
+- Exact code/test head CI result:
+  - GitHub Actions backend job run 51598213114: pytest 165 passed, 1 warning; frontend market-data Node tests 7 passed, 0 failed; JavaScript syntax check passed.
+  - GitHub Actions frontend job run 51598213102: backend regression suite, JS syntax, and Node frontend regression tests all passed.
+  - A separate earlier run on the pre-correction commit failed 2 old backend assertions (165 tests otherwise not yet reached); those exact expectations were updated and the later exact-code-head runs passed. No application runtime failure was identified by those assertions; they were outdated test expectations for the new provider default/routing.
+- Documentation updated to reflect the actual dashboard data source split:
+  - docs/FRONTEND_AND_ANALYSIS.md now documents Coinbase as default chart provider and Coinbase BTC/ETH recent trades for overview prices, with event-time freshness states; analysis remains Binance Spot.
+  - docs/ARCHITECTURE.md and docs/DATA_CONTRACT.md now describe the dashboard's Coinbase data path and the distinction between event timestamps and candle bucket times.
+  - Commits: 5390f2d8af15d7a8917444abcb2a1a425e28c1eb, e9694b5201026bd375b610a758d666d037365f4d, e9746d47d890a02f938f8209b05ae73d1c7bffa1.
+- Current feature-branch source changes are committed; latest docs head at this point is e9746d47d890a02f938f8209b05ae73d1c7bffa1. CI for the final documentation head must still be rechecked.
+- Still unverified: no current Render response bodies captured in this session; no direct production browser console/network trace; no browser screenshot; no two successive production trade timestamps captured to prove progression; no production deploy. The assistant's web opener cannot access the private Render API host in this environment.
+- Render auto-deploy is OFF and production currently tracks main. Do not trigger a deploy or merge PRs without explicit owner approval.
+- Mission status remains IN PROGRESS. Code tests passing is not acceptance completion. Next: confirm CI on latest docs head; obtain live Coinbase BTC-USD and ETH-USD trade responses and BTC-USD 1h candles from Render; repeat trade request after at least 30 seconds and verify exchange event timestamp advancement; obtain explicit deployment authorization before any production deployment; then inspect the production browser, verify rendered values and automatic updates, and only then save an unmodified screenshot under docs/evidence/.
