@@ -81,10 +81,12 @@ class CoinPaprikaAdapter:
                 price = quote.get("price")
                 valid_market_cap = (
                     isinstance(market_cap, (int, float))
+                    and not isinstance(market_cap, bool)
                     and math.isfinite(market_cap) and market_cap > 0
                 )
                 valid_price = (
                     isinstance(price, (int, float))
+                    and not isinstance(price, bool)
                     and math.isfinite(price) and price > 0
                 )
                 if not all(isinstance(item.get(k), str) and item[k].strip()
