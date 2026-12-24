@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Collect hourly, provenance-preserving Binance research snapshots.
+"""Collect hourly, provenance-preserving exchange research snapshots.
 
 This script runs from GitHub Actions. It calls the existing public research API,
 then commits a compact latest report and a 24-run history to the repository.
@@ -80,7 +80,7 @@ def build_snapshot(results: list[dict], errors: list[dict], generated_at: str, s
         "reports": results,
         "errors": errors,
         "limitations": [
-            "Coverage is limited to the five named Binance Spot USDT pairs; it is not a scan of every listed cryptocurrency.",
+            "Coverage is limited to the five named USDT pairs; the actual Binance/Bybit venue is recorded per report. It is not a scan of every listed cryptocurrency.",
             "Indicators describe historical OHLCV candles and are not predictions or trading instructions.",
             "Candle data is not latest-trade verification. A recent trade is labelled verified only when its exchange event time passes the API freshness check.",
             "The hourly GitHub Actions schedule can be delayed or skipped; the displayed next time is an estimate, not a guarantee.",
