@@ -38,6 +38,7 @@ class CoinLoreAdapter:
         self._lock = threading.Lock()
         self._request_lock = threading.Lock()
         self._last_request_started = 0.0
+        self._cooldown_until = 0.0
         self._cache: tuple[float, dict] | None = None
         self._research_lock = threading.Lock()
         self._research_cache: dict[str, dict[str, tuple[float, dict]]] = {}
@@ -145,12 +146,24 @@ class CoinLoreAdapter:
     def _request_json(self, url: str):
         """Serialize all CoinLore calls and observe its approximately 1 req/sec fair-use guidance."""
         with self._request_lock:
-            elapsed = time.monotonic() - self._last_request_started
-            wait = max(0.0, 1.0 - elapsed) if self._last_request_started else 0.0
+            now = time.monotonic()
+            elapsed = now - self._last_request_started
+            pacing_wait = max(0.0, 1.0 - elapsed) if self._last_request_started else 0.0
+            cooldown_wait = max(0.0, self._cooldown_until - now)
+            wait = max(pacing_wait, cooldown_wait)
             if wait:
                 self._sleep(wait)
             self._last_request_started = time.monotonic()
-            raw = self._http_get(url, self.timeout_seconds)
+            try:
+                raw = self._http_get(url, self.timeout_seconds)
+            except CoinLoreDataError as exc:
+                if exc.status_code in (429, 503):
+                    try:
+                        cooldown = max(1.0, float(exc.retry_after or 1.0))
+                    except (TypeError, ValueError):
+                        cooldown = 1.0
+                    self._cooldown_until = max(self._cooldown_until, time.monotonic() + cooldown)
+                raise
         try:
             payload = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
