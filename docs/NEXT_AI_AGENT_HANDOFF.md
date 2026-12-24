@@ -161,3 +161,15 @@ No spending, subscriptions, paid services, secret access, exchange keys, automat
 - PR #8 not merged/deployed yet. No paid resource, secret, key, or Render setting changed.
 - Free provider restriction: 20,000 requests/month/IP, up to 2,000 assets, average five-minute updates, personal use only and attribution required. Public website use may need a terms review before deployment. Do not incur a paid plan.
 - After green exact-head CI, review and merge. Do not deploy without separate explicit approval. After authorized deployment, verify API has exactly 100 rows and dashboard shows five pages and mobile usability.
+
+
+
+## 2026-12-24 — Top 100 PR #8 merged; production deploy gate remains
+- PR #8 merged by squash: https://github.com/subediujwal/crypto-live-data-network/pull/8.
+- Main merge commit: `ae6e691cbdb6510162e42a3c659eb7d2d8a1ed43`.
+- CI run 51609614816 passed on code/test head `69d1a72e4f18b5b3113af3b19b5eda8a943ae9fc`: JS syntax passed, pytest 81 passed / 1 warning, frontend regression suite passed including Top 100 pagination. The final documentation-only commits were not separately re-run; merge expected latest PR head `a80a7885e9188eecb201db2688295ba3d6078c24`.
+- API returns 100 valid CoinPaprika market-cap-ranked USD assets; frontend paginates 20 per page across five pages. Five-minute cache/poll, provider/receipt timestamps, aggregated/not-live-verified labels and attribution retained.
+- Production deployment NOT triggered. Existing explicit deployment approval gate remains; obtain user's explicit approval before manual Render deployment.
+- No paid resources, secrets, API keys, Render setting changes or plan upgrades.
+- Review CoinPaprika free tier personal-use-only terms before public website deployment.
+- After authorized deploy, verify endpoint returns 100 rows, five pages of 20, descending market-cap order and responsive phone layout.
