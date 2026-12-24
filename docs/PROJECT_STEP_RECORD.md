@@ -224,3 +224,14 @@ Important: this review note may predate the current README and implementation. D
 - README clarifies that the free Demo API key must be set in `COINGECKO_DEMO_API_KEY`; no paid plan or exchange key is involved.
 - PR #6 remains open. Render auto-deploy is disabled; no production deployment was triggered. Request separate explicit approval before deploying after merge.
 - Status: CODE AND CI VERIFIED ON FEATURE BRANCH; PRODUCTION NOT DEPLOYED.
+
+
+### 2026-12-24 — Top-ten feature merged; production deployment pending
+- PR #6 merged to `main` via squash after passing CI: https://github.com/subediujwal/crypto-live-data-network/pull/6.
+- Merge commit: `8bd6d3d479c988c45f7e54319631b3d55fb9bc94`.
+- Exact PR-head CI run 51603375527 passed on `6ef591a2d46e979af9af4cdcbf66b81d3b9ed220`: JavaScript syntax check; pytest 75 passed / 1 warning; Node frontend tests 6 passed / 0 failed.
+- Render read-only check after merge: service still tracks `main`, Free plan, `autoDeploy=no`; latest live deploy remains `dep-dcmifrf40ujc73b2if90` at pre-feature commit `dce34639e8ef829f705a458d555eb18e979b2112`. The feature is merged but NOT deployed.
+- Render direct service environment-variable name listing returned an empty key list; that listing excludes variables inherited from linked environment groups, so presence of `COINGECKO_DEMO_API_KEY` through an environment group remains unverified. The Top 10 API requires the free CoinGecko Demo key; never ask the user to paste the key into chat or commit it.
+- No deployment, paid resource, paid plan, new secret, or Render configuration change was made.
+- Next: user should confirm the free CoinGecko key is already configured directly or through a linked environment group. Then request explicit approval before manually deploying the merged main commit. After approval, verify `/api/v1/coins/top-market-cap` and the rendered dashboard table; if the key is absent, stop and guide the user to add it securely in Render Dashboard first.
+- Status: MERGED; CI VERIFIED; PRODUCTION DEPLOYMENT AND LIVE API VERIFICATION PENDING.
