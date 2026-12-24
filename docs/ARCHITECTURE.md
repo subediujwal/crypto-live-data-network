@@ -79,3 +79,10 @@
 - Add regression tests for defects; run focused and full checks where practical.
 - Review diffs for duplicated work, data mixing, secrets, schema drift and unsupported freshness claims.
 - Update the project record and handoff only after verification.
+
+
+## Five-timeframe analyst API (feature branch)
+
+The research-only `GET /api/v1/analysis/analyst/{symbol}` endpoint is implemented on `feat/analyst-api-integration`, not yet merged into main. It composes five Binance Spot completed-candle analyses (15m, 1h, 4h, 6h, 1d) with fresh Binance, Bybit Spot and Coinbase recent-trade observations. The existing 15-second candle cache is reused; recent trades are not cached with historical candles.
+
+The route is private-mode-only, protected by HTTP Basic authentication, and has a separate 3-per-60-second process-local shared request budget. It preserves venue, quote currency, event timestamps and missing-data states. Evidence scores are not probabilities; the endpoint cannot place orders and does not use account credentials. The public New Research static site does not currently call this API. Public integration remains blocked pending access-model and provider/licensing review.
