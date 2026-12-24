@@ -201,3 +201,12 @@ def test_rate_limit_without_retry_after_uses_conservative_cooldown():
         adapter.get_klines("BTCUSDT", "1m", 10)
     assert second.value.status_code == 418
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize("event_time", [True, 10 ** 100])
+def test_recent_trade_rejects_boolean_or_out_of_range_event_timestamps(event_time):
+    adapter = BinanceSpotAdapter(http_get=fake_response([
+        {"id": 123, "price": "67000.25", "qty": "0.01", "time": event_time}
+    ]))
+    with pytest.raises(ExchangeDataError):
+        adapter.get_recent_trade("BTCUSDT")
