@@ -496,6 +496,8 @@ def get_multi_timeframe_analysis(
         result = {
             "timeframe": interval, "exchange": market["exchange"],
             "source": market["source"], "source_url": market["source_url"],
+            "source_timestamp": market.get("source_timestamp"),
+            "source_age_ms": market.get("source_age_ms"),
             "received_at": market["received_at"], "candle_count": len(market["candles"]),
             "analysis_candle_count": analysis.get("candle_count"),
             "completed_candles_only": analysis.get("completed_candles_only", False),
@@ -614,7 +616,10 @@ def get_research_summary(
             "candle_window": {
                 "exchange": market["exchange"], "symbol": market["symbol"],
                 "timeframe": market["timeframe"], "source": market["source"],
-                "source_url": market["source_url"], "received_at": market["received_at"],
+                "source_url": market["source_url"],
+                "source_timestamp": market.get("source_timestamp"),
+                "source_age_ms": market.get("source_age_ms"),
+                "received_at": market["received_at"],
                 "candle_count": len(market["candles"]),
                 "analysis_candle_count": analysis.get("candle_count"),
                 "completed_candles_only": analysis.get("completed_candles_only", False),
