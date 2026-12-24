@@ -182,3 +182,18 @@ Important: this review note may predate the current README and implementation. D
 - Production browser evidence, live response bodies, two-cycle exchange source timestamp advancement and screenshot remain NOT VERIFIED.
 - Next: merge only this focused PR #5 after final review; do not merge PR #2/#4. Then stop and obtain explicit owner approval before manually deploying to Render. After approval, run live browser/API verification and capture the screenshot only after all acceptance criteria pass.
 - Mission status: IN PROGRESS.
+
+
+### 2026-12-24 — PR #5 merged; production deployment explicitly pending
+- Isolated market-data hotfix PR #5 was reviewed and merged to main using squash merge.
+- PR: https://github.com/subediujwal/crypto-live-data-network/pull/5
+- Merge commit: 8932b84bdecae1b4fdaf5479202d2dd7f0d5e018.
+- CI on the final PR head 31e31a9e7cf4a8bc1330be12b60e0baf5fd1de47 passed: JavaScript syntax check; pytest 72 passed / 1 warning; Node frontend market-data regressions 5 passed / 0 failed (Actions run 51599454541).
+- Read-only Render verification after merge:
+  - Service ID srv-dcme15bl550s738dak50, service crypto-live-data-network-api.
+  - Connected branch main; plan Free; region Singapore.
+  - autoDeploy=no and autoDeployTrigger=off.
+  - Latest production deployment remains dep-dcmg71u1egvs73ecg5g0, live commit 6f2d2b91ae054a43128f37521ead7be8e4eb2aff. This predates the hotfix merge.
+- No deployment was triggered. The deployed website therefore has NOT yet received the fix. No production browser screenshot, live price/candle response body, or two-cycle event timestamp progression has been verified.
+- Next action is a production deployment of the merged main commit. This is explicitly gated: stop and obtain the owner's separate approval before calling the Render deploy action. After approval, verify live page startup, Coinbase BTC/ETH recent trades and Coinbase BTC-USD 1h candles, then repeat the trade poll after at least 30 seconds and confirm source_timestamp advances. Capture an unmodified screenshot under docs/evidence/ only after all acceptance criteria pass.
+- Mission status: IN PROGRESS. Merged code and green CI do not equal production recovery.
