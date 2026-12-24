@@ -357,13 +357,15 @@ def get_top_10000_market_cap_coins() -> dict:
 
 @app.get("/api/v1/coins/top-market-cap-10000/status", tags=["global asset directory"])
 def get_top_10000_market_cap_refresh_status() -> dict:
-    """Start or inspect the Top 10,000 refresh without holding the request open."""
-    status = coinlore_adapter.start_background_refresh()
+    """Inspect Top 10,000 refresh state without starting work or waiting for a fetch."""
+    status = coinlore_adapter.refresh_status()
     if status.get("status") == "ready":
-        return {
-            **status,
-            "snapshot": coinlore_adapter.get_top_market_cap(),
-        }
+        snapshot = coinlore_adapter.get_cached_top_market_cap()
+        if snapshot is not None:
+            return {**status, "snapshot": snapshot}
+        # The cache can expire between the status read and snapshot read.
+        # Re-read state; never fall back to the synchronous 100-page getter here.
+        return coinlore_adapter.refresh_status()
     return status
 
 
