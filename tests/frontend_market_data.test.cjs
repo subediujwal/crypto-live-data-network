@@ -134,7 +134,9 @@ test("production startup guards the optional refresh button and chart defaults t
   assert.match(html, /ETHEREUM \/ USD · COINBASE/);
   assert.match(html, /Loading Coinbase candlestick data/);
   const referencedIds = [...source.matchAll(/\$\("([^"]+)"\)/g)].map(match => match[1]);
-  const missingIds = [...new Set(referencedIds)].filter(id => !html.includes('id="' + id + '"'));
+  const dynamicIds = ["coin-research-directory-rank-value"];
+  const missingIds = [...new Set(referencedIds)].filter(id => !html.includes('id="' + id + '"') && !dynamicIds.includes(id));
+  assert.ok(source.includes(dynamicIds[0]), "rank metric ID must be rendered dynamically by the research view");
   assert.deepEqual(missingIds, ["refresh"]);
 });
 
