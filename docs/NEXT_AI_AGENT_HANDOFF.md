@@ -729,3 +729,16 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - No Render environment variable, password, secret, IP allowlist or deployment changed. The hosted site remains publicly reachable.
 - Access-control setup guide: `docs/ACCESS_CONTROL.md`.
 - Remaining before API integration/release: owner must choose private/public; implement endpoint-level rate limiting and bounded upstream request budgets; verify provider licensing for public use. Do not configure secrets or change Render without owner direction.
+
+
+## 2026-12-25 — selected expensive-route rate-limit foundation
+
+- Audited the current API before implementation. Expensive uncached or cache-bypassable paths included per-coin research, research summary, Binance Futures research, multi-timeframe analysis, assistant snapshots, forced hourly research generation, and Top 10,000 refresh operations.
+- Added `app/rate_limit.py` with bounded per-client sliding-window counters and HTTP 429 responses carrying `Retry-After` and rate-limit headers. Applied it after access control in `app/main.py` so expensive unauthenticated requests in private mode are also throttled before auth processing.
+- Limits: coin research, research summary, Futures research, multi-timeframe analysis and assistant snapshots 6/minute/client; hourly latest 1/minute/client; Top 10,000 snapshot 2/minute/client; refresh status 30/minute/client; explicit refresh POST 1/5 minutes/client.
+- Added focused tests for enforcement, independent client buckets, method/path matching, sliding-window expiry, bounded state and health-path exclusion.
+- Limitations: counters are process-local, reset on restart, and are not shared across workers/instances. They are not global provider quotas, concurrency limits, or Basic-auth brute-force protection. Client identity relies on the ASGI connection address; trusted-proxy configuration must be verified before assuming this represents each visitor.
+- No Render settings, secrets, paid resources, provider choices, scheduled workflows or production deployment changed.
+- Exact branch-head CI and final diff audit are required before merge.
+
+Next: after merging and verifying this limiter, design the analyst API endpoint with explicit per-request upstream call budgets and caching. Keep scanner/signal UI unported until backend API contracts, persistence and lifecycle semantics are verified. Resolve the owner-only/public access choice before any release or provider exposure.
