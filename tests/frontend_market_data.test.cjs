@@ -240,3 +240,11 @@ test("CoinLore MCP report adds support, resistance, benchmark correlation, forec
   assert.match(html, /read-only CoinLore MCP research/);
   assert.ok(cssForTest.includes(".coin-mcp-news-list"));
 });
+
+
+test("global asset directory uses keyless CoinLore search and honest search limits", () => {
+  assert.match(source, /CoinLore keyless global asset catalogue/);
+  assert.match(source, /data\.search_limited/);
+  assert.match(source, /provider search capped at 20/);
+  assert.doesNotMatch(source, /CoinGecko global asset catalogue/);
+});
