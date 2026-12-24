@@ -139,7 +139,7 @@ function renderTopCoins(){
   const updated=coin.source_timestamp?new Date(coin.source_timestamp).toLocaleString():"provider timestamp unavailable";
   const received=coin.received_at?new Date(coin.received_at).toLocaleString():"receipt time unavailable";
   const assetId=String(coin.id||"");
-  const assetName=/^\d{1,20}$/.test(assetId)?'<a class="coin-research-link" href="/asset/'+encodeURIComponent(assetId)+'?rank='+encodeURIComponent(coin.market_cap_rank)+'">'+safe(coin.name)+'</a>':safe(coin.name);
+  const assetName=/^\d{1,20}$/.test(assetId)?'<a class="coin-research-link" href="/asset/'+encodeURIComponent(assetId)+'?rank='+encodeURIComponent(coin.market_cap_rank)+'" target="_blank" rel="noopener noreferrer">'+safe(coin.name)+'</a>':safe(coin.name);
   return '<tr><td class="pair">#'+safe(coin.market_cap_rank)+'</td><td class="asset">'+coinLogo(coin)+'<span class="coin-name">'+assetName+'</span> <span class="pair">'+safe(coin.symbol)+'</span></td><td>'+fmt(coin.price_usd)+'</td><td>'+compactUsd(coin.market_cap_usd)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+changeText+'</td><td><span class="tag">AGGREGATED · NOT LIVE-VERIFIED</span><small class="coin-time">Provider: '+safe(updated)+'<br>Received: '+safe(received)+'</small></td></tr>';
  }).join("");
  $("top-coins-page-label").textContent="Page "+topCoinsPage+" of "+pages+" · showing "+(start+1)+"–"+(start+visible.length)+" of "+topCoinsData.length;
@@ -180,6 +180,7 @@ let coinResearchRank=0;
 let coinResearchAssetId="";
 let coinResearchLoading=false;
 let coinResearchPending=null;
+let coinResearchHistoryRows=[];
 function renderTop1000(){
  const body=$("top-1000-rows");
  const pages=Math.max(1,Math.ceil(top1000Filtered.length/top1000PageSize));
@@ -463,6 +464,57 @@ function syncCoinResearchNavigation(){
  $("coin-research-prev").disabled=!(top1000Data.length===10000&&coinResearchRank>1);
  $("coin-research-next").disabled=!(top1000Data.length===10000&&coinResearchRank>0&&coinResearchRank<10000);
 }
+function drawCoinResearchCandles(section){
+ const canvas=$("coin-research-candles"),empty=$("coin-research-chart-empty"),meta=$("coin-research-chart-meta");
+ if(!canvas||!empty||!meta)return;
+ const rows=Array.isArray(section?.data)?section.data:[];
+ const normalized=rows.map(row=>{
+  if(!row||typeof row!=="object")return null;
+  const rawTime=row.time??row.timestamp??row.date??row.open_time;
+  let time=typeof rawTime==="number"?(rawTime<1e12?rawTime*1000:rawTime):Date.parse(rawTime);
+  const o=Number(row.open),h=Number(row.high),l=Number(row.low),c=Number(row.close),v=Number(row.volume??0);
+  if(!Number.isFinite(time)||![o,h,l,c].every(Number.isFinite)||o<=0||h<=0||l<=0||c<=0||h<Math.max(o,c,l)||l>Math.min(o,c,h))return null;
+  return {time,o,h,l,c,v:Number.isFinite(v)?v:0};
+ }).filter(Boolean).sort((a,b)=>a.time-b.time);
+ coinResearchHistoryRows=normalized;
+ if(section?.status!=="available"||normalized.length<2){
+  empty.textContent=section?.status==="available"?"CoinLore returned fewer than two valid daily OHLCV candles.":"Daily OHLCV is unavailable for this asset.";
+  empty.classList.remove("hidden");meta.textContent="No chart plotted; unavailable source data is not substituted.";return;
+ }
+ const range=Number($("coin-research-chart-range")?.value||90);
+ const candles=normalized.slice(-range);
+ const rect=canvas.getBoundingClientRect(),width=Math.max(320,Math.floor(rect.width||canvas.parentElement.clientWidth||600)),height=320;
+ const ratio=Math.min(window.devicePixelRatio||1,2);
+ canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
+ const ctx=canvas.getContext("2d");
+ if(!ctx){empty.textContent="This browser cannot draw the candlestick chart.";empty.classList.remove("hidden");return;}
+ ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,width,height);
+ const max=Math.max(...candles.map(x=>x.h)),min=Math.min(...candles.map(x=>x.l)),span=max-min||Math.max(max*.001,1);
+ const pad={top:18,right:88,bottom:30,left:10},plotW=width-pad.left-pad.right,plotH=height-pad.top-pad.bottom;
+ const y=value=>pad.top+(max-value)/span*plotH;
+ ctx.font="11px monospace";ctx.lineWidth=1;
+ for(let i=0;i<=4;i++){
+  const value=max-span*i/4,yy=pad.top+plotH*i/4;
+  ctx.strokeStyle="rgba(128,145,170,.22)";ctx.beginPath();ctx.moveTo(pad.left,yy);ctx.lineTo(width-pad.right,yy);ctx.stroke();
+  ctx.fillStyle="var(--muted)";ctx.fillText(value.toLocaleString("en-US",{maximumFractionDigits:8}),width-pad.right+7,yy+4);
+ }
+ const step=plotW/candles.length,body=Math.max(2,Math.min(13,step*.62));
+ candles.forEach((candle,index)=>{
+  const x=pad.left+step*(index+.5),up=candle.c>=candle.o,color=up?"#16a34a":"#dc2626";
+  ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=1.25;
+  ctx.beginPath();ctx.moveTo(x,y(candle.h));ctx.lineTo(x,y(candle.l));ctx.stroke();
+  const top=Math.min(y(candle.o),y(candle.c)),bodyHeight=Math.max(1.5,Math.abs(y(candle.o)-y(candle.c)));
+  ctx.fillRect(x-body/2,top,body,bodyHeight);
+ });
+ const last=candles[candles.length-1],lastY=y(last.c);
+ ctx.strokeStyle="#3861fb";ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(pad.left,lastY);ctx.lineTo(width-pad.right,lastY);ctx.stroke();ctx.setLineDash([]);
+ ctx.fillStyle="#3861fb";ctx.fillText(last.c.toLocaleString("en-US",{maximumFractionDigits:8}),width-pad.right+7,lastY-7);
+ empty.classList.add("hidden");
+ const firstDate=new Date(candles[0].time),lastDate=new Date(last.time);
+ const received=section.received_at?new Date(section.received_at):null;
+ const source=section.source_timestamp||"not supplied by provider";
+ meta.textContent=candles.length+" daily candles · "+firstDate.toLocaleDateString()+" — "+lastDate.toLocaleDateString()+" · source timestamp "+source+" · service received "+(received&&!Number.isNaN(received.getTime())?received.toLocaleString():"not supplied")+" · CoinLore aggregated USD OHLCV; not live-verified.";
+}
 async function loadCoinResearch(assetId,rank=0){
  if(coinResearchLoading){coinResearchPending={assetId:String(assetId),rank:Number(rank)||0};return;}
  coinResearchLoading=true;
@@ -502,6 +554,7 @@ async function loadCoinResearch(assetId,rank=0){
    researchMetric("Provider-reported rank",researchValue(quote,["rank","market_cap_rank"])??"—","Raw CoinLore ticker field; may be null")+
    researchMetric("Research coverage",count+"/11","Sections with a provider response")+
    researchMetric("Verification","NOT LIVE-VERIFIED","Aggregated source; not an exchange trade");
+  drawCoinResearchCandles(sections.history||{status:"unavailable"});
   $("coin-research-sections").innerHTML=Object.entries(sections).map(([key,value])=>renderCoinResearchSection(key,value)).join("");
   if(data.limitations?.length)$("coin-research-sections").insertAdjacentHTML("beforeend",'<article class="coin-research-card"><h3>Source limitations</h3><ul>'+data.limitations.map(item=>'<li class="research-unavailable">'+safe(item)+'</li>').join("")+'</ul></article>');
   $("coin-research-status").textContent=count+" of 11 sections available · Source receipt "+(data.received_at||"not supplied");
