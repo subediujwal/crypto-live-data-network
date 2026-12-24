@@ -48,5 +48,5 @@ Therefore the current hosted service remains publicly reachable. The GitHub repo
 - The owner must decide private versus public access before release.
 - For private mode, configure the environment variables in Render and verify the live health check plus authenticated dashboard/API access before deployment.
 - For public mode, retain the public setting only after provider licensing is resolved and add endpoint-level rate limiting/request budgets before exposing expensive research endpoints.
-- This middleware does not itself implement request rate limiting or brute-force protection. Do not treat it as a substitute for those controls.
+- The separate `app/request_budget.py` middleware enforces process-local shared token buckets on expensive route groups and exposes aggregate metrics only at `/api/v1/operations/request-budget` in private mode. Forced hourly report regeneration is private-mode-only. These budgets are shared by all visitors and reset on process restart/sleep; they are not per-client limits or brute-force protection. Per-client limits remain deferred until the trusted proxy chain is verified.
 - Production deployment still requires explicit owner approval.
