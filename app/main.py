@@ -256,7 +256,7 @@ def get_coinbase_candles(
 @app.get("/api/v1/analysis/multi-timeframe/{symbol}", tags=["analysis"])
 def get_multi_timeframe_analysis(
     symbol: str,
-    limit: int = Query(default=100, ge=50, le=500),
+    limit: int = Query(default=250, ge=50, le=500),
 ) -> dict:
     """Compare independently calculated Binance analysis across 1h, 4h and 1d candles."""
     results = []
@@ -296,7 +296,7 @@ def get_multi_timeframe_analysis(
 def get_research_summary(
     symbol: str,
     interval: str = Query(default="1h"),
-    limit: int = Query(default=100, ge=50, le=500),
+    limit: int = Query(default=250, ge=50, le=500),
 ) -> dict:
     """Return a reproducible, provenance-rich research snapshot for AI clients."""
     try:
@@ -350,7 +350,7 @@ def get_research_summary(
 def get_binance_analysis(
     symbol: str,
     interval: str = Query(default="1h"),
-    limit: int = Query(default=100, ge=50, le=500),
+    limit: int = Query(default=250, ge=50, le=500),
 ) -> dict:
     """Calculate deterministic indicators from a single Binance candle response."""
     try:
