@@ -223,3 +223,49 @@ def test_signal_route_does_not_fallback_after_binance_access_or_rate_restriction
     assert report["data_quality"]["restricted_provider"] is True
     assert calls == ["1h"]
     assert all(row["upstream_status"] == status_code for row in report["timeframes"])
+
+
+def test_signal_returns_hold_when_malformed_binance_candles_require_mixed_venue_fallback(monkeypatch):
+    now = datetime.now(timezone.utc)
+    server_time_ms = int(now.timestamp() * 1000)
+
+    def market_row(exchange, interval):
+        received = datetime.now(timezone.utc)
+        return {
+            "exchange": exchange, "symbol": "MALFORMEDPAIRUSDT", "timeframe": interval,
+            "source": f"{exchange} Spot OHLCV",
+            "source_url": f"https://{exchange}.example/klines",
+            "source_timestamp": (received - timedelta(minutes=1)).isoformat(),
+            "received_at": received.isoformat(),
+            "completion_time_reference": "exchange_server_time" if exchange == "binance" else None,
+            "completion_time_timestamp": now.isoformat(),
+            "candles": [{"is_closed": True, "close_time": (received - timedelta(minutes=1)).isoformat()}],
+            "data_status": "timestamped_candles", "live_verified": False,
+        }
+
+    def binance_klines(symbol, interval, limit, *, server_time_ms=None, timeout_seconds=None):
+        if interval == "1h":
+            raise main.ExchangeDataError("Binance returned malformed kline JSON.")
+        return market_row("binance", interval)
+
+    def bybit_klines(symbol, interval, limit, category="spot", *, timeout_seconds=None):
+        return market_row("bybit", interval)
+
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda timeout_seconds=None: server_time_ms)
+    monkeypatch.setattr(main.binance_adapter, "get_klines", binance_klines)
+    monkeypatch.setattr(main.bybit_adapter, "get_klines", bybit_klines)
+    monkeypatch.setattr(main, "analyze_candles", lambda candles: {
+        "candle_count": 1, "sample_size": 100, "completed_candles_only": True,
+    })
+    monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol: (
+        (_ for _ in ()).throw(AssertionError("Mixed venues must not fetch a same-venue trade for a directional signal."))
+    ))
+
+    report = main.get_public_market_signal("MALFORMEDPAIRUSDT")
+
+    assert report["signal"] == "HOLD"
+    assert report["data_quality"]["fallback_used"] is True
+    assert report["data_quality"]["trade_reference"] == "unavailable_or_stale"
+    assert [row["exchange"] for row in report["timeframes"]] == ["bybit", "binance", "binance"]
+    assert report["timeframes"][0]["error"] is None
+    assert any("1h requires" in reason for reason in report["data_quality"]["reasons"])
