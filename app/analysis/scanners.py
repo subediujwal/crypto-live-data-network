@@ -80,7 +80,8 @@ def build_breakout_item(symbol, market, timeframe):
     prior_low = min(float(row["low"]) for row in prior)
     latest_close = analysis["latest_close"]
     breakout = analysis["breakout"]
-    volume_ratio = analysis["volume_ratio_20"]
+    prior_volume_average = sum(float(row["volume"]) for row in candles[-21:-1]) / 20
+    volume_ratio = float(candles[-1]["volume"]) / prior_volume_average if prior_volume_average > 0 else None
     rsi_value = analysis["rsi_14"]
     histogram = analysis["macd_histogram"]
     if breakout == "bullish":
@@ -112,6 +113,7 @@ def build_breakout_item(symbol, market, timeframe):
         "direction": direction,
         "breakout_level": prior_high if direction == "bullish" else prior_low if direction == "bearish" else None,
         "distance_from_level_pct": distance,
+        "breakout_volume_ratio_20": volume_ratio,
         "volume_confirmation": volume_ratio is not None and volume_ratio >= 1.5,
         "momentum_confirmation": (rsi_value >= 55 and histogram > 0) if direction == "bullish" else (rsi_value <= 45 and histogram < 0) if direction == "bearish" else False,
         "trend_confirmation": analysis["trend"] == direction if direction != "neutral" else False,
@@ -119,6 +121,6 @@ def build_breakout_item(symbol, market, timeframe):
         "macd_histogram": histogram,
         "prior_range_high": prior_high,
         "prior_range_low": prior_low,
-        "methodology": "Breakout compares the latest completed close against the prior 20 completed candles, excluding the latest candle. Confirmation requires at least 1.5x 20-candle average volume, RSI alignment, MACD histogram alignment and EMA20 trend alignment. This is a research scan, not an entry or trading signal.",
+        "methodology": "Breakout compares the latest completed close against the prior 20 completed candles, excluding the latest candle. Confirmation requires at least 1.5x the prior 20-candle average volume, RSI alignment, MACD histogram alignment and EMA20 trend alignment. This is a research scan, not an entry or trading signal.",
     })
     return item
