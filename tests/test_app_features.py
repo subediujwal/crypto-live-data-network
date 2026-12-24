@@ -8,8 +8,11 @@ def test_dashboard_and_static_assets_are_served():
     page = client.get("/")
     assert page.status_code == 200
     assert "Crypto Live Data Network" in page.text
+    assert 'body data-view="hourly-research"' in page.text
     assert "Search all listed coins" in page.text
     assert 'id="global-coin-rows"' in page.text
+    assert 'id="research-refresh"' in page.text
+    assert 'id="coin-research-candles"' in page.text
     css = client.get("/static/styles.css")
     assert css.status_code == 200
     assert ".directory-tools" in css.text
@@ -22,13 +25,6 @@ def test_dashboard_and_static_assets_are_served():
     assert 'id="resource-menu-toggle"' in page.text
     assert 'id="resource-menu-items"' in page.text
     assert 'class="resource-grid"' not in page.text
-    assert 'id="home-signal-direction"' in page.text
-    assert ' </section>\n </div>\n <div class="home-footnote">' not in page.text
-    assert '/api/v1/analysis/multi-timeframe/' in script.text
-    assert '/api/v1/coins/top-market-cap-10000' in script.text
-    assert "exactly 10,000 ranked assets" in script.text
-    assert "function loadHomeSignal()" in script.text
-    assert 'value!==null&&value!==undefined&&value!==""' in script.text
     assert 'id="global-search"' in page.text
     assert 'data-open-view="hourly-research"' in page.text
     assert 'id:"top-gainers"' in script.text
@@ -38,6 +34,14 @@ def test_dashboard_and_static_assets_are_served():
     assert "function renderTopMovers()" in script.text
     assert page.text.index('id="overview"') < page.text.index('id="top-1000"') < page.text.index('id="top-coins"') < page.text.index('id="chart"')
     assert 'id="price-chart"' in page.text
+    # The default page loads only the scheduled research report. Other market
+    # providers are fetched only after the corresponding workspace is opened.
+    assert 'else if(document.body.dataset.view==="hourly-research")loadHourlyResearch();' in script.text
+    assert 'if(id==="markets")loadGlobalCoins();' in script.text
+    assert 'if(id==="top-coins")loadTopCoins();' in script.text
+    assert 'if(id==="overview"){loadHealth();loadPrices();}' in script.text
+    assert "setInterval(" not in script.text
+    assert "loadHealth();loadHourlyResearch();loadPrices();loadTopCoins();loadTop1000();loadGlobalCoins();loadExchangeSnapshots();loadHomeSignal();" not in script.text
 
 
 def test_data_quality_reports_two_exchange_sources_and_global_catalogue():
