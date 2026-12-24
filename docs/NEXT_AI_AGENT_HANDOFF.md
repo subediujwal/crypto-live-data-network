@@ -783,3 +783,12 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - PR-head CI `51674122472` passed: 195 backend tests / 1 existing warning, frontend syntax and frontend market-data regressions.
 - PR #49's Top 10,000 cooldown retry UI was audited and preserved. It displays server cooldown metadata and disables premature retries.
 - Next: implement the remaining request-budget controls in small steps: forced hourly research cooldown, read-only Top 10,000 status, safe cold-cache GET behaviour, then global request budgets/rate limits and lightweight metrics. Keep per-client limits blocked until trusted Render proxy identity is verified.
+
+
+## 2026-12-25 handoff — read-only Top 10,000 status and cache-only snapshot GET
+
+- Current issue: GET /api/v1/coins/top-market-cap-10000/status starts a background refresh when idle; GET /api/v1/coins/top-market-cap-10000 can synchronously fetch 100 pages on a cold cache.
+- Planned design on fix/top-10000-readonly-status: status GET is read-only; frontend checks for idle and explicitly POSTs /refresh; direct snapshot GET returns only a complete fresh cache and otherwise responds HTTP 202 with state and instructions. Cache reads must not wait on the long-held full-fetch lock.
+- Preserve partial snapshot polling, existing failed-refresh cooldown/429 metadata, and ready-cache response semantics.
+- Main already includes bounded single-flight TTL caching for historical analysis candles; do not duplicate or replace that foundation.
+- Exact-head CI and diff audit are required before merge. No Render changes, paid resources or production deployment.
