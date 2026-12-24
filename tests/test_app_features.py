@@ -248,6 +248,65 @@ def test_data_quality_does_not_claim_exchange_connectivity_without_probes():
     assert all(source["status"] == "configured_not_checked" for source in body["sources"])
 
 
+def test_futures_market_data_api_returns_source_aware_metrics(monkeypatch):
+    from app import main
+    adapter=main.binance_futures_adapter
+    monkeypatch.setattr(adapter,"get_mark_price",lambda symbol:{
+        "symbol":symbol,"mark_price":100.5,"index_price":100.2,
+        "data_status":"verified_recent_futures_mark_price","live_verified":True,
+    })
+    monkeypatch.setattr(adapter,"get_funding_history",lambda symbol,limit:{
+        "records":[{"funding_rate":0.0001,"funding_time":"2026-12-24T00:00:00+00:00"}],
+        "data_status":"historical_funding_rates",
+    })
+    monkeypatch.setattr(adapter,"get_open_interest",lambda symbol:{
+        "open_interest_contracts":123.4,"data_status":"verified_recent_open_interest","live_verified":True,
+    })
+    monkeypatch.setattr(adapter,"get_open_interest_history",lambda symbol,period,limit:{
+        "records":[{"sum_open_interest":120,"sum_open_interest_value":12000}],
+        "data_status":"historical_open_interest",
+    })
+    monkeypatch.setattr(adapter,"get_basis_history",lambda symbol,period,limit:{
+        "records":[{"basis":0.1,"basis_rate":0.001}],"data_status":"historical_basis",
+    })
+    response=client.get("/api/v1/futures/BTCUSDT")
+    assert response.status_code == 200
+    body=response.json()
+    assert body["venue"] == "Binance USDⓈ-M Futures"
+    assert body["mark_price"]["mark_price"] == 100.5
+    assert body["funding_history"]["records"][0]["funding_rate"] == 0.0001
+    assert body["open_interest"]["open_interest_contracts"] == 123.4
+    assert body["data_quality"]["status"] == "verified"
+    assert body["is_trading_signal"] is False
+    assert body["execution_enabled"] is False
+
+
+def test_futures_market_data_api_returns_partial_data_when_one_endpoint_fails(monkeypatch):
+    from app import main
+    adapter=main.binance_futures_adapter
+    monkeypatch.setattr(adapter,"get_mark_price",lambda symbol:{
+        "data_status":"verified_recent_futures_mark_price","live_verified":True,
+    })
+    monkeypatch.setattr(adapter,"get_funding_history",lambda symbol,limit: (_ for _ in ()).throw(ExchangeDataError("rate limited")))
+    monkeypatch.setattr(adapter,"get_open_interest",lambda symbol:{
+        "data_status":"verified_recent_open_interest","live_verified":True,
+    })
+    monkeypatch.setattr(adapter,"get_open_interest_history",lambda symbol,period,limit:{"data_status":"historical_open_interest"})
+    monkeypatch.setattr(adapter,"get_basis_history",lambda symbol,period,limit:{"data_status":"historical_basis"})
+    response=client.get("/api/v1/futures/ETHUSDT")
+    assert response.status_code == 200
+    assert response.json()["funding_history"]["data_status"] == "unavailable"
+    assert response.json()["data_quality"]["status"] == "verified"
+
+
+def test_futures_market_data_api_rejects_invalid_symbol(monkeypatch):
+    from app import main
+    monkeypatch.setattr(main.binance_futures_adapter,"get_mark_price",
+                        lambda symbol: (_ for _ in ()).throw(ValueError("invalid futures symbol")))
+    response=client.get("/api/v1/futures/BTC-USDT")
+    assert response.status_code == 422
+
+
 def test_signal_archive_api_reports_ephemeral_fallback_without_github_token(monkeypatch):
     from app import main
     monkeypatch.delenv("GITHUB_ARCHIVE_TOKEN", raising=False)
