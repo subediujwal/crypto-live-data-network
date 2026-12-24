@@ -96,3 +96,11 @@ No spending, subscriptions, paid services, secret access, exchange keys, automat
 - Tests added in `tests/test_app_features.py` and `tests/frontend_market_data.test.cjs`; docs updated in README, DATA_CONTRACT, FRONTEND_AND_ANALYSIS, ROADMAP and PROJECT_STEP_RECORD.
 - CI status: pending verification. Recheck current branch head and Actions runs before opening/merging a PR.
 - Production status: not deployed or verified. Render auto-deploy is disabled; do not deploy without separate explicit owner approval. No paid resource or new secret was created.
+
+
+### 2026-12-24 — Top-ten feature CI result
+- PR #6: https://github.com/subediujwal/crypto-live-data-network/pull/6; feature branch `feat/top-ten-market-cap`.
+- Final verified head at this checkpoint: `9484b28165f7718e8adb59ff7e60d9b88944a4d9`.
+- Actions run 51603196530 passed: JS syntax check, pytest 75 passed / 1 warning, Node frontend tests 6 passed / 0 failed.
+- An earlier run failed only because the Node test harness extraction boundary and startup-sequence expectation were stale; both were corrected before the passing run.
+- Production remains NOT DEPLOYED/NOT VERIFIED. CoinGecko API availability still depends on the free `COINGECKO_DEMO_API_KEY` being configured. Render auto-deploy is OFF; obtain explicit owner approval before manual deploy.
