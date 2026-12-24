@@ -92,3 +92,50 @@ def test_performance_summary_excludes_ambiguous_and_unresolved_records():
     assert summary["ambiguous_excluded_from_win_rate"] == 1
     assert summary["unresolved_excluded_from_win_rate"] == 1
     assert summary["is_backtested_probability"] is False
+
+
+def test_evaluator_does_not_stop_out_before_entry_trigger():
+    signal = build_research_signal(_report(), generated_at="2026-12-24T00:00:00+00:00")
+    evaluated = evaluate_research_signal(
+        signal, [_candle(104, 94)], evaluated_at="2026-12-24T05:00:00+00:00"
+    )
+    assert evaluated["outcome"]["status"] == "expired_untriggered"
+    assert evaluated["outcome"]["r_multiple"] is None
+
+
+def test_evaluator_marks_entry_and_stop_in_same_candle_ambiguous():
+    signal = build_research_signal(_report(), generated_at="2026-12-24T00:00:00+00:00")
+    evaluated = evaluate_research_signal(
+        signal, [_candle(106, 94)], evaluated_at="2026-12-24T02:00:00+00:00"
+    )
+    assert evaluated["outcome"]["status"] == "ambiguous_intrabar"
+    assert evaluated["outcome"]["r_multiple"] is None
+
+
+def test_evaluator_calculates_r_multiple_from_actual_signal_levels():
+    report = _report()
+    report["scenarios"]["bullish"]["targets"] = [125, 135]
+    signal = build_research_signal(report, generated_at="2026-12-24T00:00:00+00:00")
+    evaluated = evaluate_research_signal(
+        signal, [_candle(126, 104)], evaluated_at="2026-12-24T02:00:00+00:00"
+    )
+    assert evaluated["outcome"]["status"] == "target_1_hit"
+    assert evaluated["outcome"]["r_multiple"] == 2.0
+
+
+def test_evaluator_requires_timezone_aware_candle_times():
+    signal = build_research_signal(_report(), generated_at="2026-12-24T00:00:00+00:00")
+    naive = {"high": "121", "low": "104", "is_closed": True, "close_time": "2026-12-24T02:00:00"}
+    evaluated = evaluate_research_signal(
+        signal, [naive], evaluated_at="2026-12-24T05:00:00+00:00"
+    )
+    assert evaluated["outcome"]["status"] == "expired_untriggered"
+
+
+def test_bearish_signal_requires_downside_entry_activation():
+    report = _report(direction="bearish")
+    signal = build_research_signal(report, generated_at="2026-12-24T00:00:00+00:00")
+    evaluated = evaluate_research_signal(
+        signal, [_candle(106, 94)], evaluated_at="2026-12-24T02:00:00+00:00"
+    )
+    assert evaluated["outcome"]["status"] == "ambiguous_intrabar"
