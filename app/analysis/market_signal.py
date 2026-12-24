@@ -109,7 +109,9 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
         event_to_receipt_ms = (received_time - source_time).total_seconds() * 1000 if received_time and source_time else None
         valid = bool(
             isinstance(row, dict) and row.get("exchange") == "binance" and row.get("symbol") == normalized
-            and row.get("completed_candles_only") is True and isinstance(analysis, dict)
+            and row.get("completed_candles_only") is True
+            and row.get("finality_reference") == "binance_server_time"
+            and isinstance(analysis, dict)
             and analysis.get("completed_candles_only") is True and sample is not None and sample >= _REQUIRED_CANDLES
             and source_time is not None and received_time is not None and age_ms is not None
             and -5_000 <= age_ms <= _INTERVAL_MS[interval] * 2
@@ -118,7 +120,7 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
         )
         if not valid:
             all_valid = False
-            reasons.append(f"{interval} requires at least {_REQUIRED_CANDLES} recent completed Binance Spot candles with matching symbol and source timestamps.")
+            reasons.append(f"{interval} requires at least {_REQUIRED_CANDLES} recent completed Binance Spot candles, verified against Binance server time, with matching symbol and source timestamps.")
         normalized_rows.append({
             "timeframe": interval,
             "exchange": row.get("exchange") if isinstance(row, dict) else None,
