@@ -224,7 +224,7 @@ test("Three-timeframe BUY/SELL scenarios are source-gated, conditional and read-
   assert.match(html, /Binance API Market Data Terms/);
   assert.match(html, /CC BY-NC-SA 4\.0/);
   assert.doesNotMatch(source, /placeOrder|createOrder/);
-  assert.match(source, /row\\.upstream_status/);
+  assert.match(source, /row\.upstream_status/);
 });
 
 test("Generic API errors surface Retry-After from shared request budgets", () => {
