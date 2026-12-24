@@ -337,3 +337,12 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 
 
 - Final re-audit on 2026-12-24 caught a stale test fixture assertion that had drifted to 1,000 upstream calls and 10 calls after cache reuse, despite the adapter's actual 100-page design. Corrected both assertions to 100 and 100 respectively in commit `f258a9a14650d85b8378b7068d26618807fdfd25`. Require exact-head CI to confirm this correction; prior CI status is not transferable.
+
+
+## Top 10,000 cold-start refresh flow (2026-12-24)
+- Dashboard now uses GET /api/v1/coins/top-market-cap-10000/status. The first request starts one daemon-thread refresh and returns immediately with status and completed-page count; the browser polls every three seconds. The `snapshot` field is present only after all 10,000 rows have passed validation.
+- POST /api/v1/coins/top-market-cap-10000/refresh is the explicit retry path after a failed refresh. Do not auto-retry a failed provider request in a tight loop.
+- CoinLoreAdapter refresh state, worker thread, and 300-second cache are process-local. A Render restart/sleep can interrupt the job; the next dashboard request starts a fresh 100-page collection. No partial snapshot or stale fallback is returned.
+- Original GET /api/v1/coins/top-market-cap-10000 remains synchronous for compatibility and API consumers; the dashboard no longer uses it for cold loads. Legacy /api/v1/coins/top-market-cap-1000 is still a compatibility alias.
+- Added adapter background-refresh test, API status/retry tests, and frontend regression assertions. Run CI against the exact latest PR head; do not rely on prior runs. The most recent known failing run was caused by the old request-count test expecting 1,000 requests instead of the actual 100 and is corrected in commit f258a9a14650d85b8378b7068d26618807fdfd25.
+- Before merge, inspect concurrency/error handling in the adapter and verify frontend polling/retry. Do not merge or deploy until exact-head CI is green and review is complete. Production deployment still requires explicit approval.
