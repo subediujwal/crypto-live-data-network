@@ -394,7 +394,7 @@ Important: this review note may predate the current README and implementation. D
 
 
 ### 2026-12-24 — CLDN-016: expand technical analysis to long-period moving averages and volume
-- Status: IMPLEMENTED; CI verification pending.
+- Status: TESTED (expanded moving averages and volume metrics passed GitHub Actions Tests run #224 on commit `0e346925cffb01a9133243d494527b6a816371d4`; 102 Python tests passed).
 - Problem: the existing analysis calculated EMA 20 and EMA 50 but omitted EMA 9/200, SMA 20/50/200 and explicit volume ratio metrics. The frontend requested only 100 candles, which cannot support a 200-period average.
 - Chosen fix: shared `analyze_candles()` now calculates EMA 9/20/50/200, SMA 20/50/200, 20-candle average volume and latest-volume/average-volume ratio. Long-period fields remain null unless at least 200 completed candles exist. Single-timeframe and five-timeframe API defaults were increased to 250 candles, and the frontend requests 250 for the indicator panel. All calculations still use completed candles only when finality metadata exists.
 - Files changed: `app/analysis/indicators.py`, `app/main.py`, `app/web/app.js`, `tests/test_indicators.py`, `README.md`, `docs/DATA_CONTRACT.md`, `docs/FRONTEND_AND_ANALYSIS.md`, `docs/ROADMAP.md`.
@@ -419,3 +419,33 @@ Important: this review note may predate the current README and implementation. D
 - Later technical-indicator expansion commits `276fd8c12a8ee4f95e15b90bcb8e2b5dc8f52523`, `26940f7b31681904febf68f8d150e2a0d59b0fbf`, `c7032561da4efdb3dec55136c55c4f3464bd855c`, `31999fe9af88874ede0e3f4e281dbfcacd66942b`, and `ea059979634919844548e1cbf884512ac73051e2` still need fresh CI.
 - Production: no deployment or production verification.
 - Next action: verify the expanded EMA/SMA/volume analysis, then build the structured AI analyst research snapshot.
+
+
+### 2026-12-24 — CLDN-018: implement deterministic AI-ready analyst workspace
+- Status: TESTED (all analyst API, service, UI and indicator changes passed GitHub Actions Tests run #224 on commit `0e346925cffb01a9133243d494527b6a816371d4`; 102 Python tests passed).
+- Problem: the site exposed individual indicators and multi-timeframe summaries but did not provide a single machine-readable research contract with exchange comparison, conditional scenarios, invalidation, targets, risk/reward, data-quality gates and transparent confidence methodology.
+- Chosen fix: added `app/analysis/analyst.py` deterministic report builder and `GET /api/v1/analyst/{symbol}`. The route fetches 15m/1h/4h/6h/1d Binance candles (250 requested each), gathers recent trades from Binance/Coinbase and ticker snapshots from Bybit/Kraken, retains source identity, and caches reports for 30 seconds. Scenarios are withheld if there is no fresh verified Binance/Coinbase trade, fewer than three timeframes succeed, ATR is missing, or overall quality is degraded. Bullish/bearish reference ranges, invalidation, ATR-based targets, risk/reward and evidence-score components are returned when sufficient data exists. Spread is calculated only within matching quote currencies; USD and USDT are not blended.
+- Confidence weights: timeframe alignment 30, RSI/MACD momentum 20, structure 15, verified exchange agreement 15, data completeness 20. Scores are explicitly not probabilities. `is_trading_signal` and `execution_enabled` are always false.
+- Frontend: dedicated AI Market Analyst workspace shows bias, current verified reference, five timeframe trends, exchange comparison, conditional scenarios, confidence and a direct JSON link for ChatGPT/Claude consumers.
+- Files changed: new `app/analysis/analyst.py`, new `tests/test_analyst.py`, `app/main.py`, `app/web/index.html`, `app/web/app.js`, `app/web/styles.css`, `tests/test_app_features.py`, new `docs/AI_API.md`, `README.md`, `docs/DATA_CONTRACT.md`, `docs/FRONTEND_AND_ANALYSIS.md`, `docs/ROADMAP.md`.
+- Commits:
+  - `32aaf1853fb8ad47c5f953206cd3706f6f7c3087` — deterministic analyst report builder.
+  - `991785b86366b0c030c618baa4e7f939e0658c2e` — analyst API with 30-second cache.
+  - `804ed73b6ee26226254cd896d57912f9811182b7` — analyst service tests.
+  - `c931f27f7b3927c95a4bf08102420d6051c0e379` — analyst API tests.
+  - `7b86b3d5228d7571f63c66137f02b328f536f7d3`, `897597e206c102afef420199dc1aa15ca853ae05` — same-quote exchange spread correctness and tests.
+  - `6733fbf7afd47e42a23c03c806dad39f1dca00e3`, `74e3b788e8c5bb5b0e49fe8af8beaf60486990e4`, `afaa948e4638925ab5f29d6bba5ec6ed58ecddd7`, `6c3a2a19b8587b05296857b213ce222eb7c3c207`, `0e346925cffb01a9133243d494527b6a816371d4` — analyst UI, rendering, styling, regression tests and quote-currency formatting.
+  - `aa432cc1ac9b6b03c52806f494e58585b2e170d2`, `46cf4730359e66531c0b22d7d5aa766080c23b08`, `b4e9a68c5cffa8d366fcee17c27d93204d445f03`, `9d6d530f141ff4680dc07fb398417dee3b8ca156`, `c846f8cdf11f08dd44b0cd8120351db33c1bbbcf` — AI API contract, README, roadmap, data contract and frontend documentation.
+- CI evidence: GitHub Actions Tests run #224 completed **102 passed, 1 warning** and included `node --check app/web/app.js`; Frontend regression tests run #67 completed **2 passed, 0 failed**.
+- Limitations: this is deterministic analysis, not a generated narrative from ChatGPT/Claude and not a paid LLM integration. ChatGPT/Claude can consume the JSON endpoint. No order placement or trading execution exists. No production deployment or production verification.
+- Next action: build a durable four-hour research signal archive/performance evaluator without forcing signals when data is inadequate.
+
+
+### 2026-12-24 — CLDN-019: expanded indicator and analyst CI checkpoint
+- Status: VERIFIED for code at commit `0e346925cffb01a9133243d494527b6a816371d4`.
+- GitHub Actions Tests run #224: **102 passed, 1 warning**; `node --check app/web/app.js` and full pytest suite succeeded.
+- GitHub Actions Frontend regression tests run #67: **2 passed, 0 failed**.
+- This run includes EMA 9/20/50/200, SMA 20/50/200, volume ratio, 250-candle defaults, AI analyst service/API/UI, same-quote spread handling, market rankings, global overview, five-timeframe charts and earlier provider reliability fixes.
+- The only warning remains the non-failing Starlette/httpx TestClient deprecation notice.
+- Production: no deployment or production verification.
+- Next action: implement four-hour signal generation/archive/performance tracking, then verify free persistence options and their limits.
