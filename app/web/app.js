@@ -498,7 +498,7 @@ async function loadCoinResearch(assetId,rank=0){
    researchMetric("Maximum supply",researchValue(quote,["max_supply","msupply"])===null?"—":numFmt(researchValue(quote,["max_supply","msupply"])),symbol||"provider-reported")+
    researchMetric("1-hour change",researchValue(quote,["percent_change_1h","change_1h"])===null?"—":String(researchValue(quote,["percent_change_1h","change_1h"]))+"%","provider-reported")+
    researchMetric("7-day change",researchValue(quote,["percent_change_7d","change_7d"])===null?"—":String(researchValue(quote,["percent_change_7d","change_7d"]))+"%","provider-reported")+
-   researchMetric("Directory market-cap rank",coinResearchRank||"—","Position in the validated Top 10,000 snapshot")+
+   researchMetric("Directory market-cap rank",coinResearchRank||"—","Position in the validated Top 10,000 snapshot","coin-research-directory-rank-value")+
    researchMetric("Provider-reported rank",researchValue(quote,["rank","market_cap_rank"])??"—","Raw CoinLore ticker field; may be null")+
    researchMetric("Research coverage",count+"/11","Sections with a provider response")+
    researchMetric("Verification","NOT LIVE-VERIFIED","Aggregated source; not an exchange trade");
