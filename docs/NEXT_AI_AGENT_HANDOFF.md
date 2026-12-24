@@ -792,3 +792,11 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Preserve partial snapshot polling, existing failed-refresh cooldown/429 metadata, and ready-cache response semantics.
 - Main already includes bounded single-flight TTL caching for historical analysis candles; do not duplicate or replace that foundation.
 - Exact-head CI and diff audit are required before merge. No Render changes, paid resources or production deployment.
+
+
+## 2026-12-25 handoff — hourly cooldown and Top 10,000 read-only status
+
+- PR #52 merged as `a64516663fdb37aa090ce4da2cbf25a1aae6c2a5`: explicit hourly `force=true` regeneration now has a five-minute per-report cooldown, HTTP 429 and Retry-After; normal cache reads are unaffected. CI `51674625962` passed 197 backend tests and frontend checks.
+- Top 10,000 status/cold-cache work was already merged on main as `7214a3b8794b4da4767aa32d3efd592faa8c01b2`: GET status is read-only, frontend POSTs to start from idle, and direct snapshot GET no longer starts a synchronous 100-page fetch. CI `51675054999` passed 200 backend tests and frontend checks.
+- Duplicate PR #56 was closed without merging after auditing the already-merged implementation.
+- Remaining request-budget work: global app-level request budgets/rate limits, trusted client identity, operational metrics and further upstream cost controls. Do not blindly trust forwarded client-IP headers.
