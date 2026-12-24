@@ -345,3 +345,23 @@ Important: this review note may predate the current README and implementation. D
 - Later chart request-ID race protection commits `3e626ed2cc02740490b7f9ce2e464a3f82179359`, `94a3c20f787f7545cfa60b186841ac6533f59bf9`, and `d137664ae32f2b706b834e2d44927520ae20558d` still require a fresh CI run.
 - Production: no deployment or production verification.
 - Next action: verify current head, then implement global market overview metrics.
+
+
+### 2026-12-24 — CLDN-014: add cached global market overview
+- Status: IMPLEMENTED; CI verification pending.
+- Problem: the dashboard showed BTC/ETH venue prices and venue comparisons but no global crypto market capitalization, total volume, BTC/ETH dominance or broad sentiment snapshot.
+- Evidence: reviewed the official CoinGecko Demo API `/global` reference, which documents total market cap, total volume, market-cap percentage by coin, market-cap change, active-crypto and market counts, update timestamp and optional fear-and-greed fields.
+- Chosen fix: added `CoinGeckoAdapter.get_global_market()` using `/global`, normalized numeric fields (invalid/missing values become null), preserved provider `updated_at` separately from service `received_at`, and cached the snapshot for 60 seconds. Added `GET /api/v1/market/global`. Dashboard now shows market cap, volume, BTC/ETH dominance and optional fear-and-greed with provider timestamp and cache age. The UI explicitly marks the data aggregated and not live-verified.
+- Official provider reference: `https://docs.coingecko.com/demo/reference/crypto-global`.
+- Files changed: `app/exchanges/coingecko.py`, `app/main.py`, `app/web/index.html`, `app/web/app.js`, `app/web/styles.css`, `tests/test_coingecko_adapter.py`, `tests/test_app_features.py`, `README.md`, `docs/DATA_CONTRACT.md`, `docs/FRONTEND_AND_ANALYSIS.md`, and `docs/ROADMAP.md`.
+- Commits:
+  - `452b5e54c8b2cbb17aad278433d6d3fbc3c18647` — global provider adapter and 60-second cache.
+  - `cd23225ae93c145024c518bfca99d5bbf667a9ac` — provider adapter tests.
+  - `75804d65c41f57ff8f19bbad75865655f06e3635` — global market API.
+  - `27efab1c1c1d956cfc10325a853bed7acfaff3f9`, `69ab44c44e05c3cc5d15d8ebfd9abb6f19de6f09`, `1e678b494497f2377f48a6eebbb1060c0c290dc5` — UI cards, data fetch and responsive layout.
+  - `117d0e757b1f27997d5ce445632bcf1d38fd92a0`, `9e45426754bf466842fb043e2279df18cc052ecf` — API/UI regression tests and test correction.
+  - `b59debdb87c83e9295b23cdfcda7d2dcebb142ae`, `873b90d50d1badaf17b2e6dab1a955b22b9135ca`, `d7f28eaac700564e3977cd9522035810a375f30d`, `65c5912429531fc0c43630eecfe2b578729a8935` — API and project documentation.
+- Tests: adapter tests cover numeric normalization, dominance, sentiment, timestamp and cache reuse; API route test verifies the endpoint; frontend tests verify metric cards. CI pending.
+- Limitations: data depends on a configured free CoinGecko Demo key; snapshot is aggregated and process-local cache resets on restart. Trending, gainers/losers and ranked volume workspaces remain unfinished.
+- Production: not deployed or verified.
+- Next action: verify CI, then add free-provider trending and gainers/losers panels where API coverage and quotas permit.
