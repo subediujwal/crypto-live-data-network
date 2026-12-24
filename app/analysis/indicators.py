@@ -1,7 +1,8 @@
 """Dependency-free indicators operating on chronological OHLCV candles."""
 from __future__ import annotations
 
-from math import isfinite
+from math import isfinite, log
+from statistics import pstdev
 
 
 def _values(values, minimum=1):
@@ -112,6 +113,27 @@ def analyze_candles(candles):
     ema50 = ema(closes, min(50, len(closes)))[-1] if len(closes) >= 50 else None
     band = bollinger(closes, 20)
     atr_values = atr(highs, lows, closes, 14)
+    returns = [log(closes[i] / closes[i-1]) for i in range(1, len(closes)) if closes[i] > 0 and closes[i-1] > 0]
+    realized_volatility_pct = pstdev(returns) * 100 if len(returns) > 1 else 0.0
+    momentum_5_pct = (closes[-1] / closes[-6] - 1) * 100
+    momentum_20_pct = (closes[-1] / closes[-21] - 1) * 100
+    pivot_highs = [highs[i] for i in range(1, len(highs)-1) if highs[i] > highs[i-1] and highs[i] >= highs[i+1]]
+    pivot_lows = [lows[i] for i in range(1, len(lows)-1) if lows[i] < lows[i-1] and lows[i] <= lows[i+1]]
+    supports = sorted({round(v, 8) for v in pivot_lows if v < latest}, reverse=True)[:3]
+    resistances = sorted({round(v, 8) for v in pivot_highs if v > latest})[:3]
+    if not supports:
+        supports = [min(lows)]
+    if not resistances:
+        resistances = [max(highs)]
+    prior_high = max(highs[-21:-1])
+    prior_low = min(lows[-21:-1])
+    breakout = "bullish" if latest > prior_high else "bearish" if latest < prior_low else "none"
+    if len(pivot_highs) >= 2 and len(pivot_lows) >= 2:
+        structure = ("higher_highs_higher_lows" if pivot_highs[-1] > pivot_highs[-2] and pivot_lows[-1] > pivot_lows[-2]
+                     else "lower_highs_lower_lows" if pivot_highs[-1] < pivot_highs[-2] and pivot_lows[-1] < pivot_lows[-2]
+                     else "mixed")
+    else:
+        structure = "insufficient_pivots"
     return {
         "sample_size": len(candles), "latest_close": latest,
         "rsi_14": rsi_values[-1], "macd": macd_values["macd"][-1],
@@ -122,5 +144,9 @@ def analyze_candles(candles):
         "atr_14": atr_values[-1],
         "vwap_window": vwap(highs, lows, closes, volumes),
         "trend": "bullish" if latest > ema20 else "bearish" if latest < ema20 else "neutral",
-        "methodology": "RSI and ATR use Wilder smoothing; EMA is seeded with an initial SMA; Bollinger uses population standard deviation; VWAP is volume-weighted typical price over the supplied candle window.",
+        "momentum_pct": {"5_candles": momentum_5_pct, "20_candles": momentum_20_pct},
+        "realized_volatility_pct_per_candle": realized_volatility_pct,
+        "support_levels": supports, "resistance_levels": resistances,
+        "breakout": breakout, "market_structure": structure,
+        "methodology": "RSI and ATR use Wilder smoothing; EMA is seeded with an initial SMA; Bollinger uses population standard deviation; VWAP is volume-weighted typical price over the supplied candle window. Realized volatility is the population standard deviation of log returns per candle (not annualized). Support/resistance use local pivot extrema; breakout compares the latest close with the prior 20-candle range.",
     }
