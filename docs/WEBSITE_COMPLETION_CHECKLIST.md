@@ -57,6 +57,7 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 
 ### Step 3 — Make research discovery and coin coverage dependable (P1)
 - [ ] Test global search across common names, tickers, provider IDs, ambiguous tickers, pagination and zero-result queries.
+  - In progress: PR #86 adds exact numeric provider-ID lookup via CoinLore `/price/?ids=...` and fixtures for name/ticker/slug/ID/ambiguous/zero results. Exact-head CI is pending because GitHub Actions failed before runner allocation; keep this checkbox open.
 - [ ] Verify search result identity and profile routing cannot silently map a ticker to the wrong asset.
 - [ ] Verify each profile labels provider, market venue, quote currency, timestamp, history interval and missing fields.
 - [ ] Test the profile's daily candlestick chart, empty state, range selector, resize behaviour and keyboard accessibility.
@@ -194,3 +195,9 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - Exact PR-head CI run `51685040168` passed: 261 backend tests / 1 existing warning, frontend syntax, 22 frontend regressions.
 - PR #83 adds a focused malformed Spot/mixed-venue HOLD regression. It is still open because GitHub Actions failed before runner allocation (runner_id 0, no steps or logs); it is not counted as verified. Retry after runner availability returns.
 - Remaining Step 2: finish PR #83 verification, add any remaining malformed/restricted tests, and perform permitted read-only live endpoint checks without bypassing regional restrictions.
+
+
+### 2026-12-25 — Global Search provider-ID audit
+
+- Official CoinLore v2 docs show `/search/` is for names, symbols, slugs and contract addresses (up to 20 matches); `/price/` accepts exact IDs, slugs and symbols and returns provider identity fields.
+- PR #86 implements numeric ID resolution via `/price/` and adds deterministic adapter/API tests. Exact-head workflow `51685826741` did not execute: GitHub Actions failed before runner allocation (`runner_id=0`, no steps/logs). The work remains unmerged and unverified.
