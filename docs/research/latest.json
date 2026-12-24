@@ -2,8 +2,8 @@
   "schema_version": "1.0",
   "report_type": "hourly_market_research",
   "status": "unavailable",
-  "started_at": "2026-12-24T16:58:23.714728+00:00",
-  "generated_at": "2026-12-24T16:59:07.880158+00:00",
+  "started_at": "2026-12-24T17:52:10.611990+00:00",
+  "generated_at": "2026-12-24T17:52:54.268605+00:00",
   "scheduled_interval_hours": 1,
   "source": "Binance Spot public REST API via the existing Crypto Live Data Network research API",
   "coverage": [

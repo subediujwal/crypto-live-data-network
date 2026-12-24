@@ -8,6 +8,13 @@
       "symbols_completed": 0,
       "symbols_failed": 5,
       "symbols": []
+    },
+    {
+      "generated_at": "2026-12-24T17:52:54.268605+00:00",
+      "status": "unavailable",
+      "symbols_completed": 0,
+      "symbols_failed": 5,
+      "symbols": []
     }
   ]
 }
