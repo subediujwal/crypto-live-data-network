@@ -106,6 +106,7 @@ def test_hourly_research_rejects_unknown_report_name():
 
 def test_hourly_research_force_refresh_bypasses_fresh_process_cache(monkeypatch):
     _reset_cache(monkeypatch)
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
     calls = []
 
     def fake_summary(symbol, interval, limit):
@@ -113,16 +114,16 @@ def test_hourly_research_force_refresh_bypasses_fresh_process_cache(monkeypatch)
         return _summary(symbol)
 
     monkeypatch.setattr(main, "get_research_summary", fake_summary)
-    first = client.get("/api/v1/research/hourly/latest")
-    forced = client.get("/api/v1/research/hourly/latest?force=true")
-    assert first.status_code == forced.status_code == 200
-    assert first.json()["cache_status"] == "fresh"
-    assert forced.json()["cache_status"] == "fresh"
+    first = main.get_hourly_research_report("latest")
+    forced = main.get_hourly_research_report("latest", force=True)
+    assert first["cache_status"] == "fresh"
+    assert forced["cache_status"] == "fresh"
     assert len(calls) == 10
 
 
 def test_hourly_force_refresh_has_five_minute_cooldown(monkeypatch):
     _reset_cache(monkeypatch)
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
     calls = []
 
     def fake_summary(symbol, interval, limit):
@@ -130,21 +131,25 @@ def test_hourly_force_refresh_has_five_minute_cooldown(monkeypatch):
         return _summary(symbol)
 
     monkeypatch.setattr(main, "get_research_summary", fake_summary)
-    initial = client.get("/api/v1/research/hourly/latest")
-    forced = client.get("/api/v1/research/hourly/latest?force=true")
-    cached = client.get("/api/v1/research/hourly/latest")
-    blocked = client.get("/api/v1/research/hourly/latest?force=true")
+    initial = main.get_hourly_research_report("latest")
+    forced = main.get_hourly_research_report("latest", force=True)
+    cached = main.get_hourly_research_report("latest")
+    try:
+        main.get_hourly_research_report("latest", force=True)
+        raise AssertionError("Expected force cooldown to reject the second forced refresh")
+    except HTTPException as exc:
+        assert exc.status_code == 429
+        assert exc.headers["Retry-After"] == "300"
+        assert exc.detail["retry_after_seconds"] == 300
 
-    assert initial.status_code == forced.status_code == cached.status_code == 200
-    assert cached.json()["cache_status"] == "cached"
-    assert blocked.status_code == 429
-    assert blocked.headers["retry-after"] == "300"
-    assert blocked.json()["detail"]["retry_after_seconds"] == 300
+    assert initial["cache_status"] == forced["cache_status"] == "fresh"
+    assert cached["cache_status"] == "cached"
     assert len(calls) == 10
 
 
 def test_hourly_force_refresh_is_allowed_after_cooldown(monkeypatch):
     _reset_cache(monkeypatch)
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
     calls = []
 
     def fake_summary(symbol, interval, limit):
@@ -152,11 +157,23 @@ def test_hourly_force_refresh_is_allowed_after_cooldown(monkeypatch):
         return _summary(symbol)
 
     monkeypatch.setattr(main, "get_research_summary", fake_summary)
-    first = client.get("/api/v1/research/hourly/latest?force=true")
+    first = main.get_hourly_research_report("latest", force=True)
     main._hourly_force_refresh_last_started_at["latest"] = (
         main.time.monotonic() - main._hourly_force_refresh_cooldown_seconds - 1
     )
-    second = client.get("/api/v1/research/hourly/latest?force=true")
+    second = main.get_hourly_research_report("latest", force=True)
 
-    assert first.status_code == second.status_code == 200
+    assert first["cache_status"] == second["cache_status"] == "fresh"
     assert len(calls) == 10
+
+
+def test_hourly_force_refresh_is_blocked_in_public_mode_but_cached_read_works(monkeypatch):
+    _reset_cache(monkeypatch)
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    response = client.get("/api/v1/research/hourly/latest?force=true")
+    assert response.status_code == 403
+    assert "private app access" in response.json()["detail"]
+
+    cached_read = client.get("/api/v1/research/hourly/latest")
+    assert cached_read.status_code == 200
+    assert cached_read.json()["cache_status"] == "fresh"
