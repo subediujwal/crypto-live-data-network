@@ -665,3 +665,16 @@ def test_cache_only_top_10000_read_returns_ready_snapshot():
 
     assert result["coins"] == [{"id": 1}]
     assert result["cache_status"] == "cached"
+
+
+def test_cache_only_top_10000_read_never_waits_for_long_refresh_lock():
+    adapter = CoinLoreAdapter(http_get=lambda _url, _timeout: b"{}")
+    adapter._lock.acquire()
+    started = time.monotonic()
+    try:
+        with pytest.raises(CoinLoreDataError):
+            adapter.get_top_market_cap(allow_refresh=False)
+    finally:
+        adapter._lock.release()
+
+    assert time.monotonic() - started < 0.1
