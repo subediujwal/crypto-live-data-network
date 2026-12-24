@@ -69,3 +69,7 @@ The directory response also returns `catalogue_cache_age_seconds` and per-coin `
 
 ## Global market snapshot
 `GET /api/v1/market/global` returns CoinGecko `/global` aggregated statistics: `market_cap_usd`, `volume_24h_usd`, `btc_dominance_pct`, `eth_dominance_pct`, `market_cap_change_24h_pct`, active cryptocurrency/market counts, optional fear-and-greed value/sentiment, provider `source_timestamp`, service `received_at`, and `cache_age_seconds`. The snapshot is cached for up to 60 seconds in process memory. `live_verified` is always false because these are aggregated global statistics, not venue-specific trades. Missing fields remain null.
+
+
+## Market rankings
+`GET /api/v1/market/rankings` returns `top_volume`, `top_gainers` and `top_losers` lists derived from one cached `/coins/markets` response ordered by market cap, first 100 assets only. Gain/loss lists require a non-null 24h percentage with the appropriate sign; volume leaders require non-null volume. The response includes `universe_scope`, `universe_count`, provider source timestamp, service receipt timestamp, cache age and `live_verified=false`. These lists are not the provider's global top-gainers endpoint and must not be described as covering every coin.
