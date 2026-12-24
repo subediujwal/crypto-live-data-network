@@ -638,3 +638,11 @@ Personal research intent is confirmed, but Render's current service is publicly 
 
 - CoinPaprika's current API terms specify a prominent, legible “Powered by CoinPaprika” credit no smaller than font size 10 and in a distinct color. The general notice was 10px; a dedicated 13.333px (10pt equivalent), bold, blue provider-attribution class is now used for initial and dynamic source credits.
 - CoinLore fallback credit uses the same visible style. Frontend regression coverage added. Verify exact current main-head CI before release.
+
+
+### Latest exact-head CI — 2026-12-25
+
+- Main head: `7ef90fc93259f69e1e7b772b437c6fb2db32c5a0`.
+- GitHub Actions run 51669581250 passed: 157 backend tests passed / 1 warning; frontend syntax check passed; all 19 frontend market-data tests passed, including the provider attribution style test.
+- CoinPaprika attribution is rendered in a distinct bold blue 13.333px (10pt equivalent) style on both initial and dynamic Top 100 source labels. CoinLore fallback attribution uses the same style.
+- Public data licensing gate remains unresolved pending private access or written provider clarification. Do not deploy publicly until that is addressed.

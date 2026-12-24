@@ -830,3 +830,12 @@ Important: this review note may predate the current README and implementation. D
 - Reviewed the current CoinPaprika API terms, which require a prominent, legible “Powered by CoinPaprika” credit no smaller than font size 10, in a distinct color and fully visible. The dashboard's general `.notice` text was 10px, so the credit inherited a smaller style than a conservative 10pt interpretation.
 - Updated the initial Top 100 credit and dynamic CoinPaprika/CoinLore source credits to use a dedicated `.provider-attribution` style at 13.333px (10pt equivalent), bold and distinct blue. This style remains applied after data loads and when CoinLore fallback is active.
 - Added a frontend regression assertion for both source credits and the minimum attribution style. Exact-head CI must pass before considering this last compliance improvement complete.
+
+
+## 2026-12-25 — Attribution compliance style verified
+
+- CoinPaprika's official API terms require a prominent, legible “Powered by CoinPaprika” credit at least font size 10, in a distinct color. The general dashboard notice was 10px, so the Top 100 source credits now use a dedicated bold blue 13.333px (10pt equivalent) style.
+- The initial static credit and the dynamic post-load credit both use the style. CoinLore fallback attribution receives the same visible style.
+- Frontend regression test checks the credit markup and CSS rule. Exact main-head CI passed on `7ef90fc93259f69e1e7b772b437c6fb2db32c5a0`, run 51669581250: backend 157 passed / 1 warning, frontend syntax passed, and all 19 frontend market-data tests passed.
+- A first attempt failed because the new test referenced `styles` rather than the existing `cssForTest` variable; fixed and re-ran. The exact current head is green.
+- Public reachability/licensing remains a separate release gate: Render is still open to all IPs, and personal intent alone does not settle whether public display of CoinPaprika data is licensed. No access control or provider changes made.
