@@ -171,6 +171,8 @@ class CoinLoreAdapter:
             "liquidity": ("/coin/liquidity/", "id", 300),
             "social": ("/coin/social_stats/", "id", 3600),
             "history": ("/coin/ohlcv/", "coin", 900),
+            "intraday": ("/coin/history/", "id", 300),
+            "sparklines": ("/sparklines/", "ids", 900),
             "technicals": ("/coin/technicals/", "id", 3600),
             "performance": ("/performance/", "id", 3600),
             "forecast": ("/coin/forecast/", "id", 3600),
@@ -196,7 +198,12 @@ class CoinLoreAdapter:
                         "source_timestamp": None, "received_at": None,
                     }
                     continue
-                query = urlencode({parameter: coin_id, **({"limit": 365} if name == "history" else {})})
+                extras = {"limit": 365} if name == "history" else (
+                    {"interval": "1h", "limit": 24} if name == "intraday" else (
+                        {"period": "1y"} if name == "sparklines" else {}
+                    )
+                )
+                query = urlencode({parameter: coin_id, **extras})
                 url = f"{self.base_url}{path}?{query}"
                 try:
                     payload = self._request_json(url)
