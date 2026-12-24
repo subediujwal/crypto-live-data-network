@@ -101,7 +101,7 @@ def get_coinbase_candles(
     if seconds is None:
         raise HTTPException(status_code=422, detail="Unsupported Coinbase granularity.")
     end_value = end if end is not None else int(datetime.now(timezone.utc).timestamp())
-    start_value = start if start is not None else end_value - seconds * 350
+    start_value = start if start is not None else end_value - seconds * 349
     try:
         return coinbase_adapter.get_candles(product_id, granularity, start_value, end_value)
     except ValueError as exc:
