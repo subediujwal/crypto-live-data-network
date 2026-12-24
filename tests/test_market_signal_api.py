@@ -199,6 +199,7 @@ def test_signal_route_fails_closed_without_bypassing_binance_http_451(monkeypatc
     assert report["data_quality"]["server_time_error"]["upstream_status"] == 451
     assert all(row["restricted_provider"] is True for row in report["timeframes"])
     assert all(row["upstream_status"] == 451 for row in report["timeframes"])
+    assert any("HTTP 451" in reason for reason in report["data_quality"]["reasons"])
 
 
 @pytest.mark.parametrize("status_code", [403, 418, 429, 451])
@@ -225,6 +226,6 @@ def test_signal_route_does_not_fallback_after_binance_access_or_rate_restriction
     assert response.status_code == 200
     report = response.json()
     assert report["signal"] == "HOLD"
-    assert report["restricted_provider"] is True
+    assert report["data_quality"]["restricted_provider"] is True
     assert calls == ["1h"]
     assert all(row["upstream_status"] == status_code for row in report["timeframes"])
