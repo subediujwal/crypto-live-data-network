@@ -21,11 +21,12 @@ def test_data_quality_does_not_claim_live_data():
     body = response.json()
     assert body["status"] == "configured_not_checked"
     assert body["live_verified"] is False
-    assert body["sources_configured"] == 6
+    assert body["sources_configured"] == 7
     assert body["sources"][0]["exchange"] == "binance"
     assert body["sources"][1]["exchange"] == "coinbase"
     assert body["sources"][2]["provider"] == "coinpaprika"
     assert body["sources"][3]["provider"] == "coingecko"
+    assert body["sources"][4]["provider"] == "coinmarketcap"
     assert "ohlcv_klines" in body["sources"][0]["available_data"]
 
 
