@@ -75,3 +75,7 @@ The dashboard's first section displays an automatically published research snaps
 The schedule is best-effort: GitHub may delay or skip scheduled workflows, and the Render Free web service may be asleep during collection. The dashboard therefore displays the report's actual generated timestamp, an estimated next check, overdue/stale state, partial failures and source quality. Do not assume the update happened exactly on the hour. The initial report appears only after the first successful workflow run (or a manual `workflow_dispatch`). The scheduled workflow commits research JSON to `main`; source-code changes still follow the normal PR process.
 
 Coverage is intentionally limited to the five named Binance Spot USDT pairs. Trade event freshness is evaluated separately from historical candle analysis; candle indicators remain `live_verified=false`. Results are descriptive, not predictions or trading instructions. No trading or order placement is implemented.
+
+### Publication architecture note
+
+The source GitHub repository is private. Although the hourly publisher can write reports into `docs/research/`, those files are not publicly readable by the Render website while they remain in this private repository. PR #14 is draft-only pending an owner decision on a safe public report destination; do not treat hourly website publication as active yet.
