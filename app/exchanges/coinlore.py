@@ -6,6 +6,7 @@ every few minutes. Requests are deliberately sequential and cached locally.
 """
 from __future__ import annotations
 
+from collections import OrderedDict
 from datetime import datetime, timezone
 import json
 import math
@@ -33,6 +34,7 @@ class CoinLoreAdapter:
     limit = 10000
     page_size = 100
     cache_ttl_seconds = 300
+    max_cached_research_assets = 200
 
     def __init__(self, http_get=None, timeout_seconds: float = 15.0, sleeper=None, mcp_adapter=None):
         self._http_get = http_get or self._default_http_get
@@ -49,7 +51,7 @@ class CoinLoreAdapter:
         self._directory_price_cache: dict[str, tuple[float, dict]] = {}
         self._directory_search_cache: dict[str, tuple[float, dict]] = {}
         self._research_lock = threading.Lock()
-        self._research_cache: dict[str, dict[str, tuple[float, dict]]] = {}
+        self._research_cache: OrderedDict[str, dict[str, tuple[float, dict]]] = OrderedDict()
         self._refresh_state_lock = threading.Lock()
         self._refresh_thread: threading.Thread | None = None
         self._refresh_status = "idle"
@@ -148,7 +150,7 @@ class CoinLoreAdapter:
                 status_code=exc.code,
                 retry_after=exc.headers.get("Retry-After"),
             ) from exc
-        except (URLError, TimeoutError) as exc:
+        except (URLError, OSError) as exc:
             raise CoinLoreDataError("Unable to reach the CoinLore API.") from exc
 
     def _request_json(self, url: str):
@@ -437,7 +439,14 @@ class CoinLoreAdapter:
         stop_remaining = False
         stop_reason = None
         with self._research_lock:
-            cache = self._research_cache.setdefault(coin_id, {})
+            cache = self._research_cache.get(coin_id)
+            if cache is None:
+                if len(self._research_cache) >= self.max_cached_research_assets:
+                    self._research_cache.popitem(last=False)
+                cache = {}
+                self._research_cache[coin_id] = cache
+            else:
+                self._research_cache.move_to_end(coin_id)
             for name, (path, parameter, ttl) in specs.items():
                 now = time.monotonic()
                 cached = cache.get(name)
