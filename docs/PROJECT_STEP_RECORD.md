@@ -302,3 +302,20 @@ Important: this review note may predate the current README and implementation. D
 - The single warning remains the non-failing Starlette/httpx TestClient deprecation notice.
 - Production: no deployment or production verification.
 - Next action: add chart drag-to-pan and explicit historical time navigation, then build the global market overview.
+
+
+### 2026-12-24 — CLDN-012: add historical candle navigation
+- Status: IMPLEMENTED; CI verification pending.
+- Problem: chart zoom could change the candle count but there was no way to browse earlier candles or return to the latest window. The candle API did not expose historical boundaries.
+- Chosen fix: added optional `start_time_ms` and `end_time_ms` to the Binance adapter and `GET /api/v1/candles/{symbol}`. The adapter validates non-negative integer millisecond timestamps and requires end greater than start when both are provided. The chart now sends `end_time_ms`, supports drag-to-pan, an Older button, and a Latest button; timeframe and symbol changes reset the window. Zoom is preserved while browsing history.
+- Files changed: `app/main.py`, `app/exchanges/binance.py`, `app/web/app.js`, `app/web/index.html`, `app/web/styles.css`, `tests/test_binance_adapter.py`, `tests/test_app_features.py`, `README.md`, `docs/DATA_CONTRACT.md`, `docs/FRONTEND_AND_ANALYSIS.md`, `docs/ROADMAP.md`.
+- Commits:
+  - `120368cabca10818f5d05cf20f2fcf6cd126068a` — expose historical window query parameters.
+  - `d88330396f165ac2b7942a5a97a0b5a8f620c69b` — Binance adapter start/end support.
+  - `75876a328c934eb88345e71b21dccae441167e50`, `a3656d1f4357837b514e65c4a1480e5a447286b9` — adapter and API route tests.
+  - `bed86f3921f4c980603244f0185933ab95a5589c`, `6c96b53807de432011ddb643ad8b0bddfbdd795f`, `36d3bb0f4763401828a3124fb23e2ba90c95a72e`, `fc47bab8afc4ad60b3a6fcc36ad6e3ee54a0d879` — chart UI, controls, styling and regression tests.
+  - `22b4e6ab175c97083182a46a4f1454c89b46724f`, `dbee8c3a6323e55b59338007bcacdcf381fac885`, `afb1000d4e5763caee63829a41a6ef8a52e8c690`, `1d6e104d52a2cccb77343cfea2f2421aad3ac021` — API, README, frontend and roadmap documentation.
+- Tests: added adapter query tests for valid/invalid windows and API route test for end-time navigation. Static frontend tests verify controls and query support. CI pending.
+- Limitations: no explicit date/time picker, no separate start-time UI, and no browser automation for drag gestures yet.
+- Production: not deployed or verified.
+- Next action: verify CI and then implement global market overview metrics using the free CoinGecko global endpoint.
