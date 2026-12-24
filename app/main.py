@@ -15,6 +15,7 @@ from app.analysis.analyst import build_analyst_report
 from app.storage.signals import SignalStore
 from app.storage.github_archive import GitHubSignalArchive, SignalArchiveError, SignalArchiveNotConfigured
 from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
+from app.exchanges.binance_futures import BinanceUsdMFuturesAdapter
 from app.exchanges.coinbase import CoinbaseAdapter
 from app.exchanges.bybit import BybitAdapter
 from app.exchanges.kraken import KrakenAdapter
@@ -26,6 +27,7 @@ app = FastAPI(
     version="0.5.0",
 )
 binance_adapter = BinanceSpotAdapter()
+binance_futures_adapter = BinanceUsdMFuturesAdapter()
 coinbase_adapter = CoinbaseAdapter()
 bybit_adapter = BybitAdapter()
 kraken_adapter = KrakenAdapter()
@@ -292,6 +294,65 @@ def get_coinbase_candles(
 
 
 
+
+
+@app.get("/api/v1/futures/{symbol}", tags=["futures market data"])
+def get_futures_market_data(symbol: str) -> dict:
+    """Return independently sourced Binance USD-M mark, funding, OI and basis data."""
+    normalized = symbol.strip().upper()
+    try:
+        mark_price = binance_futures_adapter.get_mark_price(normalized)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ExchangeDataError as exc:
+        mark_price = {"data_status": "unavailable", "live_verified": False, "error": str(exc)}
+
+    def fetch_metric(function):
+        try:
+            return function(normalized)
+        except (ExchangeDataError, ValueError) as exc:
+            return {"data_status": "unavailable", "error": str(exc), "live_verified": False}
+
+    funding = fetch_metric(lambda pair: binance_futures_adapter.get_funding_history(pair, limit=20))
+    open_interest = fetch_metric(binance_futures_adapter.get_open_interest)
+    open_interest_history = fetch_metric(
+        lambda pair: binance_futures_adapter.get_open_interest_history(pair, period="1h", limit=30)
+    )
+    basis = fetch_metric(
+        lambda pair: binance_futures_adapter.get_basis_history(pair, period="5m", limit=30)
+    )
+    current_verified = bool(mark_price.get("live_verified")) and bool(open_interest.get("live_verified"))
+    successful = sum(
+        item.get("data_status") not in ("unavailable", "empty_funding_history", "empty_open_interest_history", "empty_basis_history")
+        for item in (mark_price, funding, open_interest, open_interest_history, basis)
+    )
+    return {
+        "schema_version": "1.0",
+        "symbol": normalized,
+        "venue": "Binance USDⓈ-M Futures",
+        "contract_scope": "USDT-margined perpetual market-data endpoints",
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "mark_price": mark_price,
+        "funding_history": funding,
+        "open_interest": open_interest,
+        "open_interest_history": open_interest_history,
+        "basis_history": basis,
+        "data_quality": {
+            "status": "verified" if current_verified else "partial" if successful else "degraded",
+            "successful_components": successful,
+            "required_components": 5,
+            "current_mark_and_open_interest_verified": current_verified,
+            "source_identity_preserved": True,
+        },
+        "limitations": [
+            "Open-interest history is available only for the latest 30 days; periods with no trades may be omitted.",
+            "USDⓈ-M top-trader long/short ratio endpoints require an API key and are intentionally excluded.",
+            "The legacy all-market liquidation REST history endpoint is discontinued; account-specific force-order endpoints are not used. No complete liquidation history is claimed.",
+            "This endpoint is read-only market data and has no order or trading capability.",
+        ],
+        "is_trading_signal": False,
+        "execution_enabled": False,
+    }
 
 @app.get("/api/v1/signals/health", tags=["four-hour research signals"])
 def get_signal_archive_health() -> dict:
