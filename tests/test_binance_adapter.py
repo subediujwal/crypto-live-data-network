@@ -143,3 +143,28 @@ def test_recent_trade_marks_old_event_stale():
     result = adapter.get_recent_trade("BTCUSDT")
     assert result["live_verified"] is False
     assert result["data_status"] == "stale_trade"
+
+def test_24h_stats_preserve_window_volume_and_unverified_status():
+    payload={
+        "symbol":"BTCUSDT","priceChange":"250.00","priceChangePercent":"0.35",
+        "weightedAvgPrice":"67000","prevClosePrice":"67000","lastPrice":"67250",
+        "openPrice":"67000","highPrice":"68000","lowPrice":"66000",
+        "volume":"123.45","quoteVolume":"8270000","openTime":1700000000000,
+        "closeTime":1700086399999,"count":9876
+    }
+    result=BinanceSpotAdapter(http_get=fake_response(payload)).get_24h_stats("BTCUSDT")
+    assert result["price_change_percent"] == "0.35"
+    assert result["base_volume"] == "123.45"
+    assert result["quote_volume"] == "8270000"
+    assert result["trade_count"] == 9876
+    assert result["live_verified"] is False
+    assert result["source_timestamp"] is None
+
+
+def test_24h_stats_reject_invalid_window_metadata():
+    payload={"symbol":"BTCUSDT","priceChange":"1","priceChangePercent":"1",
+        "weightedAvgPrice":"1","openPrice":"1","highPrice":"2","lowPrice":"1",
+        "lastPrice":"1","volume":"1","quoteVolume":"1","openTime":2000,
+        "closeTime":1000,"count":1}
+    with pytest.raises(ExchangeDataError):
+        BinanceSpotAdapter(http_get=fake_response(payload)).get_24h_stats("BTCUSDT")
