@@ -6,6 +6,7 @@ CoinGecko observations and must not be represented as exchange-specific trades.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import http.client
 import os
 import threading
 import time
@@ -47,8 +48,8 @@ class CoinGeckoAdapter:
                 f"CoinGecko returned HTTP {exc.code}. Check the Demo API key and rate limits.",
                 status_code=exc.code,
             ) from exc
-        except (URLError, TimeoutError) as exc:
-            raise CoinGeckoDataError("Unable to reach CoinGecko public API.") from exc
+        except (http.client.HTTPException, OSError) as exc:
+            raise CoinGeckoDataError("CoinGecko response was interrupted or the network request failed.") from exc
 
     def _json(self, path: str, params: dict | None = None):
         if not self._api_key:
@@ -62,6 +63,8 @@ class CoinGeckoAdapter:
             return json.loads(self._http_get(url, self.timeout_seconds).decode("utf-8"))
         except CoinGeckoDataError:
             raise
+        except (http.client.HTTPException, OSError) as exc:
+            raise CoinGeckoDataError("CoinGecko response was interrupted before a complete payload was received.") from exc
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise CoinGeckoDataError("CoinGecko returned malformed JSON.") from exc
 
