@@ -201,6 +201,9 @@ class CoinLoreAdapter:
             cache_key = term.casefold()
             with self._directory_lock:
                 now = time.monotonic()
+                for expired_key, (cached_at, _value) in list(self._directory_search_cache.items()):
+                    if now - cached_at >= 60:
+                        self._directory_search_cache.pop(expired_key, None)
                 cached = self._directory_search_cache.get(cache_key)
                 if cached and now - cached[0] < 60:
                     return {**cached[1], "cache_status": "cached",
@@ -246,7 +249,7 @@ class CoinLoreAdapter:
                     "catalogue_count": None, "search": term, "page": 1,
                     "limit": min(limit, 20), "total": len(coins), "pages": 1,
                     "search_limited": True, "search_result_limit": 20,
-                    "price_data_status": "aggregated_not_exchange_specific",
+                    "price_data_status": "aggregated_not_exchange_specific" if any(item.get("price_usd") is not None for item in coins) else "price_unavailable",
                     "live_verified": False, "coins": coins,
                     "cache_status": "fresh", "cache_age_seconds": 0,
                     "limitations": [
@@ -383,7 +386,7 @@ class CoinLoreAdapter:
                 "page": page, "limit": limit, "total": total,
                 "pages": (total + limit - 1) // limit,
                 "search_limited": False,
-                "price_data_status": "aggregated_not_exchange_specific" if not price_error else "price_unavailable",
+                "price_data_status": "aggregated_not_exchange_specific" if not price_error and any(item.get("price_usd") is not None for item in coins) else "price_unavailable",
                 "price_error": price_error,
                 "live_verified": False, "coins": coins,
                 "cache_status": "fresh" if missing_ids else ("cached" if selected else "not_needed"),
