@@ -1042,3 +1042,17 @@ Important: this review note may predate the current README and implementation. D
 - The `new-research-market-dashboard` static site is an intentional, separate React + TypeScript Binance USDⓈ-M Futures dashboard. It calls Binance public Futures REST endpoints directly; it does not currently call `crypto-live-data-network-api`.
 - Latest static site deploy is live at `6c5b9a6ea078222364de2eab1d83816f6f79ce21`. The previous suggestion that the separate repository was a source mismatch is withdrawn.
 - The `crypto-live-data-network-api` service is behind its own GitHub `main` branch, but its integration role with the static dashboard is unconfirmed. Do not repoint services or deploy until the intended integration is established.
+
+
+
+## 2026-12-25 — Request-budget metrics and force-operation guard exact-head verification
+
+- Exact audited code head: `de6f266b01ac4cfc69980b06fd5166c089a26c81`.
+- Extended the existing `GlobalRequestBudgetState` and middleware; no second limiter was introduced.
+- Added aggregate admitted/rejected counts, current sliding-window usage, remaining capacity and retry-after metadata by fixed route group.
+- Added private-only `GET /api/v1/operations/request-budget`; public mode returns 404 and private mode is protected by existing Basic authentication.
+- Forced hourly regeneration (`force=true`) now requires private mode; the existing five-minute cooldown remains. Ordinary latest/history reads and the dashboard refresh button remain unchanged.
+- First CI run `51676799899` had 207 passed / 1 failed / 1 warning because a test searched the entire metrics response for the word `symbol`, including the explanatory limitations text. Corrected the test to inspect metric field names.
+- Corrected exact-head CI run `51676890800` passed: 208 backend tests / 1 existing warning; frontend syntax passed; 22 frontend market-data tests passed.
+- Dedicated report: `docs/research/REQUEST_BUDGET_METRICS_FORCE_GUARD_AUDIT.md`.
+- PR and merge pending; no Render settings, secrets, paid resources or production deployment changed.
