@@ -210,7 +210,7 @@ Important: this review note may predate the current README and implementation. D
 
 
 ### 2026-12-24 — CLDN-007: complete the required five chart and analysis timeframes
-- Status: TESTED (the corrected five-timeframe API and dashboard regression tests passed in GitHub Actions run #185 on commit `5590271dda08e487a3866979b53388aa99602b07`; 82 Python tests passed).
+- Status: TESTED (five-timeframe API and dashboard regression tests passed in GitHub Actions run #186 on commit `016d2aff8c673ec60fd4b9fcc17e27b3518c4d28`; 82 Python tests passed).
 - Problem: the chart offered 15m, 1h, 4h and 1d but omitted the required 6h option. The multi-timeframe analysis endpoint only scanned 1h, 4h and 1d.
 - Evidence: inspected `app/web/index.html`, `app/main.py`, existing multi-timeframe API tests, README and data-contract documentation. Binance adapter already supports 15m and 6h intervals.
 - Options considered: expose 6h only in the chart (rejected because the analysis API would remain inconsistent); add 6h and 15m to the multi-timeframe research scan and keep the UI selector aligned with all five required windows (chosen).
@@ -228,7 +228,7 @@ Important: this review note may predate the current README and implementation. D
 
 
 ### 2026-12-24 — CLDN-008: improve candlestick chart usability
-- Status: TESTED (chart volume/crosshair/zoom assertions passed in GitHub Actions run #185 on commit `5590271dda08e487a3866979b53388aa99602b07`; 82 Python tests passed).
+- Status: TESTED (chart volume/crosshair/zoom assertions passed in GitHub Actions run #186 on commit `016d2aff8c673ec60fd4b9fcc17e27b3518c4d28`; 82 Python tests passed).
 - Problem: the existing chart drew OHLC candles only. It had no volume bars, crosshair/hover details, or zoom control despite these being required chart capabilities.
 - Evidence: inspected the current canvas renderer in `app/web/app.js`; it already fetched real Binance OHLCV but only rendered candle bodies/wicks and price grid labels.
 - Chosen fix: added volume bars from each candle's base volume, a pointer crosshair with timestamp/OHLC/volume readout, and wheel zoom that adjusts the requested candle count within 20–500. Wheel requests are debounced by 180 ms to avoid a burst of provider calls. The chart still identifies the data as historical and not latest-trade verified.
@@ -252,7 +252,7 @@ Important: this review note may predate the current README and implementation. D
 
 
 ### 2026-12-24 — CLDN-009: enrich global coin directory with logos and market metrics
-- Status: TESTED for core directory implementation on commit `5590271dda08e487a3866979b53388aa99602b07` (82 Python tests passed); cache-age UI additions require the latest CI run.
+- Status: TESTED (provider market metadata, logo fallback, market-cap/volume columns and visible cache-age fields passed CI on commit `016d2aff8c673ec60fd4b9fcc17e27b3518c4d28`).
 - Problem: the global directory previously fetched only aggregated USD price/change through `/simple/price`; it had no coin logos, market-cap or volume columns, and could not support the intended richer catalogue view.
 - Evidence: inspected the CoinGecko Demo API's official `/coins/markets` reference. It returns an image URL, current price, market cap, market-cap rank, total volume, 24h change and last-updated timestamp; supports ID filtering and pagination. The Demo API requires the backend key header.
 - Options considered: fetch `/coins/{id}` separately for every asset (rejected due to excessive requests); fetch market data for the selected page in ID batches using `/coins/markets` (chosen).
@@ -292,3 +292,13 @@ Important: this review note may predate the current README and implementation. D
 - The subsequent cache-age display and test assertions were committed in `2f7af0961be4bc74910f0ed36051718297882ab6`, `7f653e923125ed6e668d7bc02b3bb0da87cc35f3`, and `016d2aff8c673ec60fd4b9fcc17e27b3518c4d28`; these later commits still need fresh CI.
 - Production: no deployment, production verification, or Render configuration changes.
 - Next action: confirm fresh CI for current PR head; then proceed to historical chart navigation and global market overview.
+
+
+### 2026-12-24 — CLDN-011: verify current chart and directory revision
+- Status: VERIFIED for commit `016d2aff8c673ec60fd4b9fcc17e27b3518c4d28`.
+- GitHub Actions Tests run #186: **82 passed, 1 warning**; includes `node --check app/web/app.js` and the full pytest suite.
+- GitHub Actions Frontend regression tests run #18: **2 passed, 0 failed**.
+- This run includes the latest cache-age UI display and assertions, five required timeframes, volume/crosshair/zoom, and enriched global coin directory with CoinGecko market cap, volume and image metadata.
+- The single warning remains the non-failing Starlette/httpx TestClient deprecation notice.
+- Production: no deployment or production verification.
+- Next action: add chart drag-to-pan and explicit historical time navigation, then build the global market overview.
