@@ -6,6 +6,23 @@ from email.utils import format_datetime
 
 import pytest
 
+
+class FakeMCPResearch:
+    def __init__(self):
+        self.calls = 0
+        self.cache = {}
+
+    def get_research(self, coin_id):
+        if coin_id not in self.cache:
+            self.calls += 1
+            self.cache[coin_id] = {
+                "status": "available",
+                "data": {"coin": {"id": coin_id}, "summary": "mock research"},
+                "source_timestamp": None,
+                "received_at": "2026-12-24T20:00:00Z",
+                "cache_status": "fresh",
+            }
+        return dict(self.cache[coin_id])
 from app.exchanges.coinlore import CoinLoreAdapter, CoinLoreDataError
 
 
@@ -35,7 +52,8 @@ def test_top_10000_fetches_one_hundred_pages_normalizes_and_caches():
         start = int(url.split("start=")[1].split("&")[0])
         return json.dumps(payload_for(start)).encode()
 
-    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None)
+    mcp = FakeMCPResearch()
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None, mcp_adapter=mcp)
     result = adapter.get_top_market_cap()
 
     assert len(calls) == 100
@@ -167,7 +185,7 @@ def test_expired_cache_restarts_background_refresh(monkeypatch):
     assert adapter.refresh_status()["status"] == "ready"
 
 
-def test_coin_research_returns_eleven_sections_and_caches_each_endpoint():
+def test_coin_research_returns_twelve_sections_and_caches_each_endpoint():
     calls = []
     def http_get(url, timeout):
         calls.append(url)
@@ -181,21 +199,24 @@ def test_coin_research_returns_eleven_sections_and_caches_each_endpoint():
             payload["updated_at"] = "2026-12-24T19:00:00Z"
         return json.dumps(payload).encode()
 
-    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None)
+    mcp = FakeMCPResearch()
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None, mcp_adapter=mcp)
     result = adapter.get_coin_research("90")
     assert result["asset_id"] == "90"
     assert result["data_status"] == "complete"
-    assert len(result["available_sections"]) == 11
+    assert len(result["available_sections"]) == 12
     assert set(result["sections"]) == {
         "quote", "profile", "markets", "liquidity", "social",
-        "history", "intraday", "sparklines", "technicals", "performance", "forecast",
+        "history", "intraday", "sparklines", "technicals", "performance", "forecast", "mcp_research",
     }
     assert len(calls) == 11
+    assert mcp.calls == 1
     assert result["sections"]["profile"]["source_timestamp"] == "2026-12-24T20:00:00Z"
     assert result["sections"]["technicals"]["source_timestamp"] == "2026-12-24T19:00:00Z"
 
     cached = adapter.get_coin_research("90")
     assert len(calls) == 11
+    assert mcp.calls == 1
     assert cached["sections"]["quote"]["cache_status"] == "cached"
 
 
@@ -208,7 +229,7 @@ def test_coin_research_stops_after_provider_rate_limit_and_honors_retry_after():
             raise CoinLoreDataError("CoinLore rate limited", status_code=429, retry_after="5")
         return json.dumps({"data": [{"id": "90"}], "meta": {}}).encode()
 
-    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda delay: delays.append(delay))
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda delay: delays.append(delay), mcp_adapter=FakeMCPResearch())
     result = adapter.get_coin_research("90")
     assert len(calls) == 2
     assert result["sections"]["quote"]["status"] == "available"

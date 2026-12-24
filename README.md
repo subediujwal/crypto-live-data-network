@@ -90,3 +90,7 @@ Coin profiles open in a separate browser tab from both the Top 10,000 directory 
 
 ## Production coin research profiles
 The Top 10,000 market-cap directory and ranked coin research profiles are deployed on Render. Selecting a coin opens its profile in a new browser tab. Profiles include eleven on-demand CoinLore research sections and a daily USD OHLCV candlestick chart (30/90/180/365-day views). Missing provider fields are explicitly unavailable rather than inferred. Data is aggregated and not exchange-live-verified; the first cold directory refresh requires about 100 paced provider requests.
+
+
+## CoinLore MCP research enrichment
+The on-demand coin profile now includes an additional read-only CoinLore MCP research report alongside eleven REST sections. It adds nearest daily support/resistance, volatility, 90-day correlations against BTC/ETH/SOL/BNB, model forecast backtest accuracy and up to five recent headlines when available. External publisher headlines are not verified by CoinLore; technical levels and forecasts are not guarantees. The MCP server uses Streamable HTTP and requires no API key.
