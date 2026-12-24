@@ -55,7 +55,7 @@ async function loadSignalArchive(){
   $("signal-average-r").textContent=performance.average_r_multiple===null||performance.average_r_multiple===undefined?"—":Number(performance.average_r_multiple).toFixed(3)+"R";
   $("signal-decisions").textContent=String(performance.decisive_outcomes??0);
   const archive=health.archive||{};
-  status.textContent=archive.archive_configured?"Private GitHub archive · "+(archive.durable?"durable":"not durable")+" · branch "+safe(archive.branch):"Archive not configured · local SQLite fallback is ephemeral and may be lost on Render restart. Add a read-only GITHUB_ARCHIVE_TOKEN in Render; scheduled scans remain disabled until SIGNALS_SCHEDULE_ENABLED is enabled.";
+  status.textContent=archive.reachable?"Private GitHub archive reachable · durable · branch "+safe(archive.branch):archive.archive_configured?"Archive token configured but branch is not reachable: "+safe(archive.error||"archive not initialized yet"):"Archive not configured · local SQLite fallback is ephemeral and may be lost on Render restart. Add a read-only GITHUB_ARCHIVE_TOKEN in Render; scheduled scans remain disabled until SIGNALS_SCHEDULE_ENABLED is enabled.";
   const signals=history.signals||[];
   $("signal-archive-table").querySelector("tbody").innerHTML=signals.length?signals.map(signal=>{
    const outcome=signal.outcome||{};
