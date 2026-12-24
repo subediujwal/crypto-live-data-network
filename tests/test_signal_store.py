@@ -1,3 +1,5 @@
+import pytest
+
 from app.storage.signals import SignalStore
 
 
