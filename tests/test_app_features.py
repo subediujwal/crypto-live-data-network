@@ -18,7 +18,7 @@ def test_dashboard_and_static_assets_are_served():
     assert "Loading Coinbase candlestick data" in script.text
     assert "canvas.getBoundingClientRect()" in script.text
     assert 'href="#chart">Charts</a>' in page.text
-    assert page.text.index('id="chart"') < page.text.index('id="overview"')
+    assert page.text.index('id="overview"') < page.text.index('id="top-1000"') < page.text.index('id="top-coins"') < page.text.index('id="chart"')
     assert 'id="price-chart"' in page.text
 
 

@@ -353,3 +353,22 @@ Important: this review note may predate the current README and implementation. D
 - Render reported deployment status live at 2026-12-24T15:29:58Z on main commit 598209dab38c51692d8e4d1f5a5ef980a7207023. Build succeeded, Uvicorn started, and Render health checks to /api/v1/health returned HTTP 200.
 - Service remains on Render Free plan; auto-deploy remains OFF. No environment variables, API keys, paid services, subscriptions, or plan changes were made.
 - The available external HTTP/browser inspection tools could not retrieve the production URL/API route, and no GET to /api/v1/coins/top-market-cap-1000 was observed in Render request logs during this verification. Therefore deployment is confirmed live, but 1,000 live rows and their visible rendering are NOT YET independently verified. Next acceptance check: open https://crypto-live-data-network-api.onrender.com/ and confirm the Top 1,000 table populates; if it does not, inspect the endpoint response and Render logs. Do not claim live rows until this check succeeds.
+
+
+## 2026-12-24 — Market-first interface redesign
+
+- Branch: `feat/coinmarketcap-inspired-interface`.
+- Reworked `app/web/index.html` navigation and section order so the dashboard opens with the market overview and Top 1,000 market directory; retained the Top 100, charts, exchange comparison, searchable catalogue, analysis workspace, and data-integrity section.
+- Replaced `app/web/styles.css` with a responsive light market-dashboard design: compact sticky navigation, blue accent, clean metric cards, legible ranking tables, responsive controls, and horizontal table scrolling on mobile.
+- Updated `app/web/app.js` canvas chart colors to remain legible on the light background.
+- Preserved existing element IDs, endpoint calls, pagination, search, refresh cadence, provider attribution, source/receipt timestamps, and explicit aggregated/not-live-verified states. No backend or data-contract changes were made.
+- Validation status at record time: repository source changes committed to the feature branch; automated CI and rendered browser checks are pending. Production deployment not performed.
+- Next: run frontend regression and backend tests, review the complete diff, open a pull request, inspect CI, then request/perform production deployment only after approval.
+
+
+### Interface validation follow-up — 2026-12-24
+
+- First CI attempt correctly exposed two stale layout assertions: one expected charts before overview, and one expected the previous Top 1,000 heading. Updated the regression to assert the new market-first order and retained the established Top 1,000 heading.
+- Final GitHub Actions run `51616324748` on commit `a511e3ca2cdfc980bc3ff25a44c976d09928586e` completed successfully: frontend JavaScript syntax check passed; backend tests passed (88 passed); frontend market-data regression tests passed (7 passed).
+- HTML structural review confirmed all existing required dashboard element IDs remain present exactly once and the intended section order is overview → Top 1,000 → Top 100 → chart → exchange comparison → catalogue → analysis.
+- Production deployment remains NOT PERFORMED. Render auto-deploy is disabled; this branch is ready for merge, but the live dashboard will remain unchanged until a production deployment is explicitly authorized and completed.
