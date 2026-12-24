@@ -178,25 +178,41 @@ test("slow research requests use bounded per-request timeouts without adding pol
 });
 
 
-test("Top 10,000 directory displays validated partial pages while remaining pages load", () => {
-  assert.match(source, /\/api\/v1\/coins\/top-market-cap-10000\/status/);
-  assert.match(source, /\/api\/v1\/coins\/top-market-cap-10000\/refresh/);
-  assert.match(source, /top1000PageSize=50/);
-  assert.match(source, /partial_snapshot/);
-  assert.match(source, /partial_count/);
-  assert.match(source, /Partial ranked directory/);
-  assert.match(source, /data\.coins\.length!==10000/);
-  assert.match(source, /Preparing the Top 10,000 snapshot/);
-  assert.match(source, /setTimeout\(\(\)=>\{if\(!document\.hidden&&\["top-1000","top-gainers","top-losers"\]\.includes\(document\.body\.dataset\.view\)\)loadTop1000\(\);\},5000\)/);
-  assert.match(source, /loadTop1000\(\)/);
-  assert.match(source, /document\.addEventListener\("visibilitychange"/);
-  assert.match(html, /id="top-1000"/);
-  assert.match(html, /Top 10,000 cryptocurrencies/);
-  assert.match(html, /coinlore\.com/);
-  assert.match(html, /id="top-1000-search"/);
-  assert.match(html, /id="top-1000-rows"/);
-  assert.match(html, /id="top-1000-retry"/);
-  assert.match(html, /Data provided by/);
+test("Top 10,000 browser directory is removed while global catalogue search and profiles remain", () => {
+  assert.doesNotMatch(source, /top-market-cap-10000|loadTop1000|top1000Data|top-1000|top-gainers|top-losers/);
+  assert.doesNotMatch(html, /Top 10,000 cryptocurrencies|Browse Top 10,000 Coins|id="top-1000"/);
+  assert.match(html, /id="global-search"/);
+  assert.match(html, /id="markets"/);
+  assert.match(html, /id="coin-search"/);
+  assert.match(html, /id="global-coin-rows"/);
+  assert.match(source, /async function loadGlobalCoins\(\)/);
+  assert.match(source, /\/api\/v1\/coins\?/);
+  assert.match(source, /function loadCoinResearch/);
+  assert.match(html, /id="coin-research"/);
+});
+
+test("Global header search uses the global CoinLore catalogue, not a preloaded Top 10,000 snapshot", () => {
+  assert.match(source, /async function loadGlobalSearchSuggestions/);
+  assert.match(source, /\/api\/v1\/coins\?/);
+  assert.match(source, /setTimeout\(\(\)=>loadGlobalSearchSuggestions\(term,requestId\),350\)/);
+  assert.match(source, /data-search-coin-id/);
+  assert.match(source, /openAssetResearchInNewTab\(coin\.dataset\.searchCoinId/);
+  assert.match(source, /provider search capped at 20/);
+  assert.doesNotMatch(source, /top1000Data\.filter/);
+});
+
+test("Three-timeframe BUY/SELL scenarios are source-gated, conditional and read-only", () => {
+  assert.match(source, /function renderMarketSignalReport\(report\)/);
+  assert.match(source, /function loadMarketSignal\(\)/);
+  assert.match(source, /\/api\/v1\/analysis\/signal\//);
+  assert.match(source, /renderSignalScenario\("BUY",scenarios\.bullish/);
+  assert.match(source, /renderSignalScenario\("SELL",scenarios\.bearish/);
+  assert.match(html, /id="market-signals"/);
+  assert.match(html, /id="market-signal-symbol"/);
+  assert.match(html, /id="market-signal-run"/);
+  assert.match(html, /completed Binance Spot candles/);
+  assert.match(html, /no orders or automated trading/);
+  assert.doesNotMatch(source, /placeOrder|createOrder/);
 });
 
 test("Generic API errors surface Retry-After from shared request budgets", () => {
@@ -205,49 +221,26 @@ test("Generic API errors surface Retry-After from shared request budgets", () =>
   assert.match(source, /error\.retryAfter=retryAfter/);
 });
 
-test("Top 10,000 status is read-only and the directory explicitly starts an idle refresh", () => {
-  assert.match(source, /async function startTop1000Refresh\(\)/);
-  assert.match(source, /let state=await get\("\/api\/v1\/coins\/top-market-cap-10000\/status"\)/);
-  assert.match(source, /if\(state\.status==="idle"\)\{\s*state=await startTop1000Refresh\(\)/);
-  assert.match(source, /startTop1000Refresh\(\);\s*if\(state\.status==="ready"\)state=await get\("\/api\/v1\/coins\/top-market-cap-10000\/status"\)/);
-});
-
-test("Top 10,000 retry displays server cooldown and disables premature retries", () => {
-  assert.match(source, /state\.detail\?\.retry_after_seconds\|\|response\.headers\.get\("Retry-After"\)/);
-  assert.match(source, /state\.detail\?\.message\|\|state\.detail\?\.error/);
-  assert.match(source, /Retry available in /);
-  assert.match(source, /button\.hidden=true;\s*button\.disabled=false;\s*button\.textContent="Retry refresh"/);
-  assert.match(source, /setTimeout\(\(\)=>\{button\.disabled=false;button\.textContent="Retry refresh";\},retryAfter\*1000\)/);
-});
-
 test("cryptocurrency logos appear in all directories with resilient fallbacks", () => {
   assert.ok(source.includes("function coinLogo(coin)"));
   assert.ok(source.includes("assets.coincap.io/assets/icons/"));
   assert.ok(source.includes("cryptocurrency-icons@0.18.1/128/color/"));
   assert.ok(source.includes("data-generic"));
-  assert.ok(source.split("coinLogo(coin)").length - 1 >= 3);
+  assert.ok(source.split("coinLogo(coin)").length - 1 >= 2);
   assert.match(html, /metric-coin-logo/);
   assert.match(html, /Cryptocurrency logos are visual references only/);
   assert.ok(cssForTest.includes(".coin-logo-image"));
 });
 
 
-test("Top 10,000 assets link to ranked research profiles with source-aware detail sections", () => {
-  assert.match(source, /\/api\/v1\/coin-research\//);
-  assert.match(source, /function openAssetResearch/);
-  assert.match(source, /function loadCoinResearch/);
-  assert.match(source, /data-search-coin-id/);
-  assert.match(source, /href="\/asset\//);
-  assert.match(source, /coinResearchRank\+delta/);
-  assert.match(html, /id="coin-research"/);
-  assert.match(html, /id="coin-research-prev"/);
-  assert.match(html, /id="coin-research-next"/);
-  assert.match(html, /Browse Top 10,000 Coins/);
-  assert.match(html, /data-open-view="top-1000"/);
-  assert.match(source, /View complete provider response/);
-  assert.ok(cssForTest.includes('body[data-view="coin-research"] #coin-research'));
+test("Global search results open individual coin research profiles", () => {
+  assert.match(source, /function openAssetResearchInNewTab/);
+  assert.match(source, /window\.open\(href,"_blank","noopener,noreferrer"\)/);
+  assert.match(source, /openAssetResearchInNewTab\(row\.dataset\.coinId/);
+  assert.match(source, /openAssetResearchInNewTab\(coin\.dataset\.searchCoinId/);
+  assert.match(html, /Global Coin Search/);
+  assert.doesNotMatch(html, /id="coin-research-prev"|id="coin-research-next"|top-1000/);
 });
-
 
 test("coin research renders provider arrays and extended supply metrics", () => {
   assert.match(source, /function researchArrayPreview/);
@@ -256,7 +249,7 @@ test("coin research renders provider arrays and extended supply metrics", () => 
   assert.match(source, /Maximum supply/);
   assert.match(source, /1-hour change/);
   assert.match(source, /7-day change/);
-  assert.match(source, /Directory market-cap rank/);
+  assert.match(source, /Provider search rank/);
   assert.match(source, /Provider-reported rank/);
   assert.match(source, /coin-research-directory-rank-value/);
 });
