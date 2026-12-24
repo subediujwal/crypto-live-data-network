@@ -562,9 +562,10 @@ function renderFuturesResearch(report){
   const freshness=section.freshness||{};
   const age=freshness.age_ms===null||freshness.age_ms===undefined?"age unavailable":Math.max(0,Math.round(freshness.age_ms/1000))+"s old";
   const sourceTime=section.source_timestamp||"source timestamp unavailable";
+  const finality=section.finality_reference?"Candle finality: "+section.finality_reference:"";
   const sourceUrl=String(section.source_url||"");
   const sourceLink=sourceUrl.startsWith("https://fapi.binance.com/")?'<a href="'+safe(sourceUrl)+'" target="_blank" rel="noopener noreferrer">Source endpoint ↗</a>':"";
-  const error=section.error?'<p class="futures-error">'+safe(section.error.message||JSON.stringify(section.error))+'</p>':"";
+  const error=section.error?'<p class="futures-error">'+safe(section.error.message||JSON.stringify(section.error))+(section.error.upstream_status?' · HTTP '+safe(section.error.upstream_status):"")+(section.error.retry_after?' · Retry after '+safe(section.error.retry_after)+'s':"")+'</p>':"";
   return '<details class="futures-data-card"><summary><span>'+safe(key.replaceAll("_"," "))+(recordCount===null?"":" · "+recordCount+" records")+'</span><span class="tag">'+safe(section.status||"unknown")+'</span></summary><div class="futures-data-meta"><span>'+safe(sourceTime)+'</span><span>'+safe(age)+'</span><span>Received '+safe(section.received_at||"unavailable")+'</span>'+sourceLink+'</div>'+error+'<pre>'+safe(String(raw).slice(0,5000))+'</pre></details>';
  }).join("")||'<div class="empty">No Futures research sections returned.</div>';
 }
@@ -620,7 +621,7 @@ function renderMarketSignalReport(report){
  $("market-signal-scenarios").innerHTML=renderSignalScenario("BUY",scenarios.bullish,quote)+renderSignalScenario("SELL",scenarios.bearish,quote);
  const rows=Array.isArray(report.timeframes)?report.timeframes:[];
  $("market-signal-timeframes").innerHTML=rows.length?'<div class="table-wrap signal-table-wrap"><table><thead><tr><th>TIMEFRAME</th><th>STATUS</th><th>VENUE</th><th>DATA SOURCE</th><th>TREND</th><th>RSI 14</th><th>MACD HISTOGRAM</th><th>BREAKOUT</th><th>COMPLETED CANDLES</th><th>LAST CANDLE CLOSE</th><th>CANDLE AGE (MS)</th></tr></thead><tbody>'+
-  rows.map(row=>'<tr><td>'+safe(row.timeframe)+'</td><td>'+safe(row.data_status||"unavailable")+'</td><td>'+safe(row.exchange||"—")+'</td><td>'+safe(row.source||"—")+'</td><td>'+safe(row.analysis?.trend||"unknown")+'</td><td>'+signalPrice(row.analysis?.rsi_14,"")+'</td><td>'+signalPrice(row.analysis?.macd_histogram,"")+'</td><td>'+safe(row.analysis?.breakout||"unknown")+'</td><td>'+safe(row.sample_size??0)+'</td><td>'+safe(row.source_timestamp?new Date(row.source_timestamp).toLocaleString():"Unavailable")+'</td><td>'+safe(row.candle_age_ms??"—")+'</td></tr>').join("")+
+  rows.map(row=>'<tr><td>'+safe(row.timeframe)+'</td><td>'+safe((row.data_status||"unavailable")+(row.upstream_status?" · HTTP "+row.upstream_status:"")+(row.retry_after?" · Retry after "+row.retry_after+"s":""))+'</td><td>'+safe(row.exchange||"—")+'</td><td>'+safe(row.source||"—")+'</td><td>'+safe(row.analysis?.trend||"unknown")+'</td><td>'+signalPrice(row.analysis?.rsi_14,"")+'</td><td>'+signalPrice(row.analysis?.macd_histogram,"")+'</td><td>'+safe(row.analysis?.breakout||"unknown")+'</td><td>'+safe(row.sample_size??0)+'</td><td>'+safe(row.source_timestamp?new Date(row.source_timestamp).toLocaleString():"Unavailable")+'</td><td>'+safe(row.candle_age_ms??"—")+'</td></tr>').join("")+
   '</tbody></table></div>':'<div class="empty">No timeframe evidence returned.</div>';
  const reasons=Array.isArray(quality.reasons)?quality.reasons:[];
  $("market-signal-quality").textContent="Data quality: "+String(quality.candle_coverage||"unknown")+" · "+String(quality.trade_reference||"unknown")+". "+(reasons.length?reasons.join(" "):"All required source checks passed.")+" Source: "+String(quality.source||"not specified")+".";
