@@ -1,4 +1,5 @@
 from fastapi import HTTPException
+import base64
 from fastapi.testclient import TestClient
 
 from app import main
@@ -23,6 +24,14 @@ def _summary(symbol, exchange="bybit", fallback=True):
         "data_quality": {"recent_trade_live_verified": False},
         "market_observation": None,
     }
+
+
+def _private_headers(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setenv("APP_ACCESS_USERNAME", "owner")
+    monkeypatch.setenv("APP_ACCESS_PASSWORD", "correct-horse-battery-staple-2026")
+    token = base64.b64encode(b"owner:correct-horse-battery-staple-2026").decode("ascii")
+    return {"Authorization": f"Basic {token}"}
 
 
 def _reset_cache(monkeypatch):
@@ -106,6 +115,7 @@ def test_hourly_research_rejects_unknown_report_name():
 
 def test_hourly_research_force_refresh_bypasses_fresh_process_cache(monkeypatch):
     _reset_cache(monkeypatch)
+    headers = _private_headers(monkeypatch)
     calls = []
 
     def fake_summary(symbol, interval, limit):
@@ -113,8 +123,8 @@ def test_hourly_research_force_refresh_bypasses_fresh_process_cache(monkeypatch)
         return _summary(symbol)
 
     monkeypatch.setattr(main, "get_research_summary", fake_summary)
-    first = client.get("/api/v1/research/hourly/latest")
-    forced = client.get("/api/v1/research/hourly/latest?force=true")
+    first = client.get("/api/v1/research/hourly/latest", headers=headers)
+    forced = client.get("/api/v1/research/hourly/latest?force=true", headers=headers)
     assert first.status_code == forced.status_code == 200
     assert first.json()["cache_status"] == "fresh"
     assert forced.json()["cache_status"] == "fresh"
@@ -123,6 +133,7 @@ def test_hourly_research_force_refresh_bypasses_fresh_process_cache(monkeypatch)
 
 def test_hourly_force_refresh_has_five_minute_cooldown(monkeypatch):
     _reset_cache(monkeypatch)
+    headers = _private_headers(monkeypatch)
     calls = []
 
     def fake_summary(symbol, interval, limit):
@@ -130,10 +141,10 @@ def test_hourly_force_refresh_has_five_minute_cooldown(monkeypatch):
         return _summary(symbol)
 
     monkeypatch.setattr(main, "get_research_summary", fake_summary)
-    initial = client.get("/api/v1/research/hourly/latest")
-    forced = client.get("/api/v1/research/hourly/latest?force=true")
-    cached = client.get("/api/v1/research/hourly/latest")
-    blocked = client.get("/api/v1/research/hourly/latest?force=true")
+    initial = client.get("/api/v1/research/hourly/latest", headers=headers)
+    forced = client.get("/api/v1/research/hourly/latest?force=true", headers=headers)
+    cached = client.get("/api/v1/research/hourly/latest", headers=headers)
+    blocked = client.get("/api/v1/research/hourly/latest?force=true", headers=headers)
 
     assert initial.status_code == forced.status_code == cached.status_code == 200
     assert cached.json()["cache_status"] == "cached"
@@ -145,6 +156,7 @@ def test_hourly_force_refresh_has_five_minute_cooldown(monkeypatch):
 
 def test_hourly_force_refresh_is_allowed_after_cooldown(monkeypatch):
     _reset_cache(monkeypatch)
+    headers = _private_headers(monkeypatch)
     calls = []
 
     def fake_summary(symbol, interval, limit):
@@ -152,11 +164,11 @@ def test_hourly_force_refresh_is_allowed_after_cooldown(monkeypatch):
         return _summary(symbol)
 
     monkeypatch.setattr(main, "get_research_summary", fake_summary)
-    first = client.get("/api/v1/research/hourly/latest?force=true")
+    first = client.get("/api/v1/research/hourly/latest?force=true", headers=headers)
     main._hourly_force_refresh_last_started_at["latest"] = (
         main.time.monotonic() - main._hourly_force_refresh_cooldown_seconds - 1
     )
-    second = client.get("/api/v1/research/hourly/latest?force=true")
+    second = client.get("/api/v1/research/hourly/latest?force=true", headers=headers)
 
     assert first.status_code == second.status_code == 200
     assert len(calls) == 10
