@@ -51,7 +51,7 @@ def _upstream_http_error(exc: ExchangeDataError, source: str) -> HTTPException:
             "source": source, "error": str(exc),
             "upstream_status": exc.status_code,
             "retry_after": exc.retry_after, "data_status": "unavailable",
-            "retry_policy": "Do not retry before Retry-After; Binance cooldown is shared across this service process.",
+            "retry_policy": "Honor the source Retry-After value and use backoff; do not retry in a tight loop.",
         },
         headers=headers,
     )
