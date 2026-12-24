@@ -976,3 +976,15 @@ Important: this review note may predate the current README and implementation. D
 - Planned separation: status GET becomes read-only; frontend checks for idle then explicitly POSTs to start refresh; direct snapshot GET becomes cache-only and returns HTTP 202 with state/instructions when no complete fresh snapshot exists.
 - Add a lock-free cache read helper so status/snapshot reads do not wait on the adapter's long-held 100-page fetch lock.
 - Implementation and regression tests are in progress on fix/top-10000-readonly-status; do not merge until exact-head CI and final diff audit pass.
+
+
+## 2026-12-25 — Top 10,000 read-only status and cache-only GET merged
+
+- PR #54 merged to main as 7214a3b8794b4da4767aa32d3efd592faa8c01b2.
+- Exact PR-head CI run 51674948094 and merged-main CI run 51675054999 both passed: 200 backend tests / 1 existing warning, frontend JavaScript syntax passed, and 21 frontend market-data tests passed.
+- GET /api/v1/coins/top-market-cap-10000/status is now read-only. When ready, it returns the existing fresh snapshot through a non-blocking cache read; otherwise it only reports state.
+- The frontend now explicitly POSTs to start refresh when a read-only status response is idle. Existing partial snapshot polling and failed-refresh retry behaviour are preserved.
+- Direct Top 10,000 snapshot GET is now cache-only. With no fresh complete cache it returns HTTP 202, current refresh state and instructions; it does not synchronously fetch 100 pages.
+- Added a cache accessor that does not wait for the adapter's long-held full-fetch lock, plus adapter, API and frontend regression tests.
+- Post-merge audit confirmed only the intended adapter/API/frontend/test/documentation files changed. No provider, Render setting, secret, paid resource, schedule or production deployment changed.
+- Next: continue the request-budget review for per-symbol caching, shared/global request budgets and lightweight metrics. Per-client rate limits remain deferred until trusted Render proxy identity is verified.
