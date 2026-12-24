@@ -157,7 +157,7 @@ test("Binance Futures research is a user-triggered read-only workspace with no a
   assert.match(html, /read-only Binance USD-M Futures public data/);
   const openResource = source.match(/function openResource\(id\)\{([\s\S]*?)\n\}/)?.[1] || "";
   assert.doesNotMatch(openResource, /loadFuturesResearch\(/);
-  assert.match(source, /setInterval\(/) === false;
+  assert.doesNotMatch(source, /setInterval\(/);
 });
 
 
