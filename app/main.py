@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.analysis.indicators import analyze_candles
+from app.analysis.analyst import TIMEFRAMES, build_analyst_report
 from app.cache import TTLCache
 from app.security import AccessControlMiddleware
 from app.request_budget import GlobalRequestBudgetMiddleware
@@ -40,6 +41,7 @@ ANALYSIS_CANDLE_CACHE_TTL_SECONDS = 15
 _BINANCE_ANALYSIS_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=256)
 _MULTI_TIMEFRAME_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=128)
 _RESEARCH_SUMMARY_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=256)
+_ANALYST_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=128)
 WEB_DIR = Path(__file__).parent / "web"
 app.add_middleware(GlobalRequestBudgetMiddleware)
 app.add_middleware(AccessControlMiddleware)
@@ -263,6 +265,136 @@ def get_binance_futures_research(
             "upstream_status": exc.status_code, "retry_after": exc.retry_after,
             "data_status": "unavailable",
         }, headers=headers) from exc
+
+
+@app.get("/api/v1/research/analyst/{symbol}", tags=["AI research"])
+def get_analyst_research(
+    symbol: str,
+    limit: int = Query(default=100, ge=50, le=500),
+    max_trade_age_seconds: int = Query(default=30, ge=1, le=300),
+) -> dict:
+    """Build a five-timeframe research report from completed Binance Spot candles and a fresh same-venue trade."""
+    normalized = symbol.strip().upper()
+    if not re.fullmatch(r"[A-Z0-9]{5,30}", normalized):
+        raise HTTPException(status_code=422, detail="Use a valid venue-native market pair such as BTCUSDT.")
+    quote_currency = next(
+        (quote for quote in ("USDT", "USDC", "BUSD", "FDUSD", "USD")
+         if normalized.endswith(quote) and len(normalized) > len(quote)),
+        None,
+    )
+    if quote_currency is None:
+        raise HTTPException(status_code=422, detail="The requested pair must have a supported quote currency.")
+
+    def load_candle_bundle():
+        rows = []
+        for interval in TIMEFRAMES:
+            try:
+                market = binance_adapter.get_klines(normalized, interval, limit)
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+            except ExchangeDataError as exc:
+                rows.append({
+                    "timeframe": interval,
+                    "data_status": "unavailable",
+                    "source": "binance",
+                    "received_at": None,
+                    "analysis": None,
+                    "analysis_candle_count": 0,
+                    "error": str(exc),
+                    "upstream_status": exc.status_code,
+                    "retry_after": exc.retry_after,
+                })
+                continue
+
+            try:
+                analysis = analyze_candles(market.get("candles"))
+            except ValueError as exc:
+                rows.append({
+                    "timeframe": interval,
+                    "data_status": "insufficient_history",
+                    "source": market.get("source", "Binance Spot public REST API"),
+                    "source_url": market.get("source_url"),
+                    "received_at": market.get("received_at"),
+                    "analysis": None,
+                    "analysis_candle_count": 0,
+                    "error": str(exc),
+                })
+                continue
+
+            rows.append({
+                "timeframe": interval,
+                "data_status": "historical_ohlcv",
+                "source": market.get("source", "Binance Spot public REST API"),
+                "source_url": market.get("source_url"),
+                "source_timestamp": market.get("source_timestamp"),
+                "received_at": market.get("received_at"),
+                "analysis": analysis,
+                "analysis_candle_count": analysis.get("sample_size", 0),
+                "completed_candles_only": analysis.get("completed_candles_only", False),
+                "exchange": market.get("exchange", "binance"),
+                "symbol": market.get("symbol", normalized),
+                "error": None,
+            })
+        return {"timeframes": rows}
+
+    try:
+        candle_bundle, cache_status, cache_age = _ANALYST_CANDLE_CACHE.get_or_create(
+            (normalized, limit), load_candle_bundle
+        )
+    except HTTPException:
+        raise
+    except ExchangeDataError as exc:
+        raise _upstream_http_error(exc, "binance") from exc
+
+    trade = None
+    trade_error = None
+    try:
+        # The latest trade is deliberately refreshed on every report request;
+        # it is never cached with historical candle analysis.
+        trade = binance_adapter.get_recent_trade(normalized, max_trade_age_seconds)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ExchangeDataError as exc:
+        trade_error = {
+            "source": "binance",
+            "error": str(exc),
+            "upstream_status": exc.status_code,
+            "retry_after": exc.retry_after,
+            "data_status": "unavailable",
+        }
+
+    observations = []
+    if trade is not None:
+        observations.append({
+            **trade,
+            "quote_currency": quote_currency,
+            "source": trade.get("source", "Binance Spot public REST API"),
+            "source_url": trade.get("source_url"),
+        })
+
+    generated_at = datetime.now(timezone.utc).isoformat()
+    report = build_analyst_report(
+        normalized,
+        candle_bundle["timeframes"],
+        observations,
+        candle_quote_currency=quote_currency,
+        generated_at=generated_at,
+        max_trade_age_seconds=max_trade_age_seconds,
+    )
+    return {
+        **report,
+        "exchange": "binance",
+        "product_type": "spot",
+        "candle_cache_status": cache_status,
+        "candle_cache_age_seconds": cache_age,
+        "trade_observation_error": trade_error,
+        "limitations": [
+            *report["limitations"],
+            "All five candle windows come from Binance Spot; no candle series is blended across venues.",
+            "Only a Binance recent-trade observation is currently requested. Cross-venue spread remains unavailable until separately validated event-time trade adapters are integrated.",
+            "This endpoint is read-only and does not use exchange credentials, account endpoints, order endpoints or execution.",
+        ],
+    }
 
 
 @app.get("/api/v1/data-quality", tags=["data"])
