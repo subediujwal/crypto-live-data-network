@@ -227,6 +227,36 @@ def test_ai_research_summary_keeps_candle_analysis_when_trade_feed_is_limited(mo
     assert body["data_quality"]["recent_trade_error"]["upstream_status"] == 429
     assert body["technical_analysis"]["sample_size"] == 60
 
+
+@pytest.mark.parametrize(("upstream_status", "expected_status"), [(429, 503), (451, 502), (503, 502)])
+def test_coinbase_trade_provider_failures_are_explicit_and_rate_limits_keep_retry_after(monkeypatch, upstream_status, expected_status):
+    from app import main
+    from app.exchanges.binance import ExchangeDataError
+    def unavailable(product, max_age):
+        raise ExchangeDataError("Coinbase provider unavailable", status_code=upstream_status,
+                                retry_after="9" if upstream_status == 429 else None)
+    monkeypatch.setattr(main.coinbase_adapter, "get_recent_trade", unavailable)
+    response = client.get("/api/v1/last-trade/coinbase/BTC-USD?max_age_seconds=30")
+    assert response.status_code == expected_status
+    detail = response.json()["detail"]
+    assert detail["source"] == "coinbase"
+    assert detail["upstream_status"] == upstream_status
+    assert detail["data_status"] == "unavailable"
+    if upstream_status == 429:
+        assert response.headers["retry-after"] == "9"
+        assert detail["retry_policy"].startswith("Honor the source Retry-After")
+
+
+def test_coinbase_trade_timeout_is_reported_as_upstream_unavailable(monkeypatch):
+    from app import main
+    from app.exchanges.binance import ExchangeDataError
+    monkeypatch.setattr(main.coinbase_adapter, "get_recent_trade",
+                        lambda *args: (_ for _ in ()).throw(ExchangeDataError("Coinbase request timed out.")))
+    response = client.get("/api/v1/last-trade/coinbase/ETH-USD")
+    assert response.status_code == 502
+    assert response.json()["detail"]["data_status"] == "unavailable"
+    assert "timed out" in response.json()["detail"]["error"]
+
 def test_multi_timeframe_analysis_keeps_each_timeframe_separate(monkeypatch):
     from app import main
     candles=[]
