@@ -801,7 +801,7 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - GET /api/v1/coins/top-market-cap-10000/status is read-only. The frontend explicitly POSTs /refresh after the status reports idle.
 - Direct Top 10,000 snapshot GET is cache-only and returns HTTP 202 with refresh state/instructions when no complete fresh snapshot is available. It no longer performs a synchronous 100-page provider fetch.
 - A non-blocking cache-only accessor avoids waiting on the adapter's full-fetch lock. Existing partial progress, retry cooldown and ready-cache semantics are preserved.
-- Next: add a conservative process-local global request budget for high-cost routes, test/document process-local reset behaviour, protect force operations with an approved private-mode/admin mechanism, and add lightweight metrics. Per-client rate limits remain deferred until trusted Render proxy identity is verified.
+- Next: protect force operations with an approved private-mode/admin mechanism, add explicit process-local reset tests and lightweight metrics, and assess durable provider quotas. Per-client rate limits remain deferred until trusted Render proxy identity is verified.
 - Production remains undeployed; Render auto-deploy is disabled and explicit deployment approval is required.
 
 
