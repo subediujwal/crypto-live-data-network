@@ -689,3 +689,14 @@ Personal research intent is confirmed, but Render's current service is publicly 
 
 ### Engineering discipline
 For every task: inspect current code and existing tests first; do not duplicate work; strengthen the foundation before dependent changes; implement narrowly; audit the final diff; run focused and full tests; record exact evidence and limitations. Never claim completion without verification.
+
+
+## 2026-12-25 handoff — analyst and signal foundation review
+
+- Review document: `docs/research/ANALYST_SIGNAL_FOUNDATION_REVIEW.md`.
+- Historical PR #2/#4 code has not been ported or merged. It is based on a stale, diverged branch.
+- Critical correctness blockers before implementation: (1) USD reference trades can be selected for USDT candle analysis; (2) cross-venue spreads lack event-time skew checks; (3) report-level `verified` conflates fresh trade data with historical unverified candles; (4) duplicate timeframe rows can inflate completeness/confidence; (5) missing indicator fields are counted as negative evidence.
+- The current main already has the core exchange adapters, recent-trade freshness, deterministic indicators, multi-timeframe 1h/4h/1d analysis, research summaries, and Binance Futures research. Reuse these; do not copy old duplicate adapters or existing coin-profile UI.
+- Recommended next code task: create a pure, versioned analyst contract and unit tests on a new branch from current main. Keep the API/UI integration separate until quote-currency alignment, event-time alignment, confidence semantics, bounded request costs and access controls are solved.
+- The signal archive design depends on a private GitHub branch and a server-side read-only token; no token is configured. SQLite under `/tmp` is ephemeral. Recurring Actions schedule is gated and must remain disabled until quota and archive behaviour are verified.
+- No production deployment, secret configuration, Render setting change, paid resource or trading action is authorized.
