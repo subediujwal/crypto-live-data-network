@@ -515,3 +515,10 @@ Next agent:
 3. Use a permitted HTTP diagnostic path to inspect live responses for `/api/v1/coins/top-market-cap`, `/api/v1/coins/top-market-cap-10000/status`, and `/api/v1/coins?page=1&limit=10`.
 4. If the directory remains blank, investigate the provider request, background refresh state, and frontend navigation/render path separately. Do not assume this adapter fix is the only cause.
 5. Do not merge to `main` or trigger a Render deployment without explicit user approval. Do not enable auto-deploy or incur any cost.
+
+
+### Validation update — 2026-12-25
+
+PR #37 head `fb5dbf97a061f91f83139902dd1d4268adae84d9` passed GitHub Actions run `51665690484`: JavaScript syntax check, full backend pytest suite, and frontend market-data regression tests all succeeded. The prior failing test was corrected to reflect the new null-safe market-cap behavior. This is automated test evidence only; no live provider payload was captured and production has not been deployed.
+
+PR #37 is ready for review. Keep production deployment gated: Render auto-deploy is disabled, and the production service is still on its previously observed commit. Do not trigger a deploy unless the user explicitly approves it.
