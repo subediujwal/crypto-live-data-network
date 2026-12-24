@@ -40,3 +40,7 @@ The indicator panel includes EMA 9/20/50/200, SMA 20/50/200, RSI 14, MACD and si
 
 ## AI analyst workspace
 The dashboard exposes a dedicated analyst workspace backed by `GET /api/v1/analyst/{symbol}`. It displays the five timeframe trends, current verified trade reference, data-quality status, Binance/Coinbase verified trade observations and unverified Bybit/Kraken ticker snapshots, plus conditional bullish/bearish reference scenarios, invalidation, targets, risk/reward and evidence-score components. A JSON link is available for ChatGPT and Claude. This is deterministic analysis, not a paid LLM integration or an execution signal.
+
+
+## Signal archive workspace
+The dashboard shows archived four-hour research records, expiry, confidence, outcome and aggregate performance. It labels whether the source is the durable private GitHub archive or the ephemeral local fallback. The workflow scans five high-volume Binance USDT pairs per run; it is guarded by the `SIGNALS_SCHEDULE_ENABLED` repository variable and does not execute automatically until explicitly enabled. The archive reader requires a read-only GitHub token in Render.
