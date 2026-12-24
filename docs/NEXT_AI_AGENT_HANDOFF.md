@@ -803,3 +803,18 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - A non-blocking cache-only accessor avoids waiting on the adapter's full-fetch lock. Existing partial progress, retry cooldown and ready-cache semantics are preserved.
 - Next: add a conservative process-local global request budget for high-cost routes, test/document process-local reset behaviour, protect force operations with an approved private-mode/admin mechanism, and add lightweight metrics. Per-client rate limits remain deferred until trusted Render proxy identity is verified.
 - Production remains undeployed; Render auto-deploy is disabled and explicit deployment approval is required.
+
+
+## 2026-12-25 handoff — trading provider strategy and production visibility audit
+
+- User selected **trading intelligence** as the website's primary goal and reconfirmed the free-only policy. No paid providers, subscriptions, paid infrastructure, credentials, or order execution are authorized.
+- Added `docs/research/TRADING_DATA_PROVIDER_STRATEGY.md` and linked it from README and roadmap.
+- Strategy: use the existing Binance USD-M Futures public REST adapter for mark/index/funding, funding history, open interest, open-interest history, taker flow, global long/short account ratio, order-book depth and completed Futures candles. Keep Binance Spot, Bybit Spot, Coinbase and Kraken venue observations separate. CoinLore/CoinPaprika are for aggregated asset discovery only, not futures trade signals.
+- No new provider was added. Bybit derivatives remains a future candidate and must be separately validated for schemas, timestamps, rate limits, caching and tests before implementation. No paid Glassnode/CryptoQuant subscription is justified.
+- Current main at audit time: `12dad983748c83e2d5898c518ce332f35c5dac67`. The latest main already contains the Futures API route and manual Futures research UI; the UI is loaded on demand and does not call account or order endpoints.
+- Render service `srv-dcme15bl550s738dak50` is Free, `autoDeploy=no`, and its live deployment remains `dep-dcmlj7flot8c73a79us0` at `b59541ace443f72e92504773c18f96427c7bc421`. That deployed commit predates the Futures research UI added in PR #34. This is the confirmed code-to-production visibility gap.
+- The hourly report publisher is no longer scheduled; the API produces an on-demand, process-cached report. Do not label it as an active hourly scheduler or imply that an empty report means the exchange data adapter is absent.
+- Render workspace discovery returned one workspace, and read-only service inspection confirmed the deployment state above. No service settings, environment variables, secrets, deploys or production data were changed.
+- Release gates remain: explicit user approval for production deployment; resolve the publicly reachable service's access model and CoinPaprika licence fit before exposing the latest source state.
+- Next engineering task remains the documented foundation sequence: implement and test a conservative process-local shared upstream request budget and lightweight metrics before integrating the pure analyst contract into an API. It must be documented as shared across visitors and resettable on Render restart/sleep. Do not trust arbitrary forwarded client-IP headers.
+- No code runtime tests were run for this documentation-only change. Audit the PR diff and CI before merge; do not claim the live website has been updated.
