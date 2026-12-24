@@ -156,7 +156,13 @@ async function loadTopCoins(){
   renderTopCoins();
   const cache=data.cache_status==="cached"?" · cached "+Number(data.cache_age_seconds||0).toFixed(0)+"s":" · refreshed";
   $("top-coins-updated").textContent=(data.source||"CoinPaprika")+" · "+(data.received_at?new Date(data.received_at).toLocaleString():"receipt time unavailable")+cache;
-  $("top-coins-source").textContent=data.fallback_for?"CoinLore fallback used because CoinPaprika was unavailable. "+data.fallback_reason+" · "+data.data_status+" · live_verified=false. Aggregated observations are not exchange-specific trades or executable liquidity.":data.source+" · top 100 ordered by reported USD market capitalization · "+data.data_status+" · live_verified=false. Aggregated market capitalization and prices are not exchange-specific trades or executable liquidity.";
+  const sourceDescription=data.fallback_for
+   ?"CoinLore fallback used because CoinPaprika was unavailable. "+safe(data.fallback_reason)+" · "+safe(data.data_status)+" · live_verified=false. Aggregated observations are not exchange-specific trades or executable liquidity."
+   :safe(data.source)+" · top 100 ordered by reported USD market capitalization · "+safe(data.data_status)+" · live_verified=false. Aggregated market capitalization and prices are not exchange-specific trades or executable liquidity.";
+  const sourceCredit=data.fallback_for
+   ?'<a href="https://www.coinlore.com/" target="_blank" rel="noopener noreferrer">Data provided by CoinLore</a>'
+   :'<a href="https://coinpaprika.com/api" target="_blank" rel="noopener noreferrer">Powered by CoinPaprika</a> · Free API is for personal use.';
+  $("top-coins-source").innerHTML=sourceDescription+" · "+sourceCredit;
  }catch(e){
   topCoinsData=[];
   body.innerHTML='<tr><td colspan="6" class="empty">Top-100 market data unavailable. '+safe(e.message)+(e.setup?"<br>"+safe(e.setup):"")+'</td></tr>';

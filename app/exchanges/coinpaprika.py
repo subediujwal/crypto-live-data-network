@@ -1,8 +1,8 @@
 """CoinPaprika free public ticker adapter for top market-cap assets.
 
 The free endpoint requires no API key. Values are aggregated provider data,
-not exchange-specific trades. Free-tier data refreshes on average every five
-minutes and is subject to the provider's personal-use terms and attribution.
+not exchange-specific trades. The current Free tier updates within 10 minutes
+and is subject to the provider's personal-use terms and attribution.
 """
 from __future__ import annotations
 
