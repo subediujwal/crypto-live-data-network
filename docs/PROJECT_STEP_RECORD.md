@@ -242,3 +242,10 @@ Important: this review note may predate the current README and implementation. D
 - Remaining limitations: drag-to-pan, explicit historical start/end navigation, live streaming updates, and automated responsive visual checks remain unimplemented.
 - Production: not deployed or verified.
 - Next action: confirm CI, then add chart historical navigation and improve the coin catalogue with provider-supplied logos and safe metadata.
+
+
+### 2026-12-24 — CLDN-007 test correction
+- Status: IN PROGRESS; corrected assertion awaits a fresh CI result.
+- Failed attempt: GitHub Actions run `51581121248` for commit `0fad150bcdfc6fb5a943b2b4dbcbed02adae375b` reported 81 passed and 1 failed. The only failure was the new dashboard assertion expecting the literal `<option>1h</option>`; the existing selected default is correctly rendered as `<option selected>1h</option>`. This was a test expectation error, not a runtime feature failure.
+- Correction: changed the assertion to match the option's closing text independent of whether the selected attribute is present. Commit: `0a7b633d4ef81eeae30f797823b7f568528e3cad`.
+- Next action: obtain fresh CI for the corrected branch head before marking the timeframe work TESTED.
