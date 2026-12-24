@@ -100,8 +100,16 @@ def vwap(highs, lows, closes, volumes):
 
 
 def analyze_candles(candles):
-    if not isinstance(candles, list) or len(candles) < 30:
-        raise ValueError("At least 30 candles are required for the analysis summary.")
+    if not isinstance(candles, list):
+        raise ValueError("Candles must be supplied as a list.")
+    # Binance supplies an explicit is_closed flag. If present, only completed
+    # candles are eligible for indicators; never mix a moving candle into a
+    # reproducible analysis snapshot. Sources without this field retain their
+    # existing contract and must document their own candle-finality semantics.
+    if any(isinstance(candle, dict) and "is_closed" in candle for candle in candles):
+        candles = [candle for candle in candles if isinstance(candle, dict) and candle.get("is_closed") is True]
+    if len(candles) < 30:
+        raise ValueError("At least 30 completed candles are required for the analysis summary.")
     closes = _values([c["close"] for c in candles], 30)
     highs = [float(c["high"]) for c in candles]
     lows = [float(c["low"]) for c in candles]
