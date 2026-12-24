@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0",
+  "retention_runs": 24,
+  "reports": [
+    {
+      "generated_at": "2026-12-24T16:59:07.880158+00:00",
+      "status": "unavailable",
+      "symbols_completed": 0,
+      "symbols_failed": 5,
+      "symbols": []
+    }
+  ]
+}

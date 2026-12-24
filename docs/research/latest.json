@@ -1,0 +1,52 @@
+{
+  "schema_version": "1.0",
+  "report_type": "hourly_market_research",
+  "status": "unavailable",
+  "started_at": "2026-12-24T16:58:23.714728+00:00",
+  "generated_at": "2026-12-24T16:59:07.880158+00:00",
+  "scheduled_interval_hours": 1,
+  "source": "Binance Spot public REST API via the existing Crypto Live Data Network research API",
+  "coverage": [
+    "BTCUSDT",
+    "ETHUSDT",
+    "BNBUSDT",
+    "XRPUSDT",
+    "SOLUSDT"
+  ],
+  "timeframe": "1h",
+  "requested_candles": 100,
+  "reports": [],
+  "errors": [
+    {
+      "symbol": "BTCUSDT",
+      "error": "HTTPError: HTTP Error 503: Service Unavailable",
+      "data_status": "unavailable"
+    },
+    {
+      "symbol": "ETHUSDT",
+      "error": "HTTPError: HTTP Error 503: Service Unavailable",
+      "data_status": "unavailable"
+    },
+    {
+      "symbol": "BNBUSDT",
+      "error": "HTTPError: HTTP Error 503: Service Unavailable",
+      "data_status": "unavailable"
+    },
+    {
+      "symbol": "XRPUSDT",
+      "error": "HTTPError: HTTP Error 503: Service Unavailable",
+      "data_status": "unavailable"
+    },
+    {
+      "symbol": "SOLUSDT",
+      "error": "HTTPError: HTTP Error 503: Service Unavailable",
+      "data_status": "unavailable"
+    }
+  ],
+  "limitations": [
+    "Coverage is limited to the five named Binance Spot USDT pairs; it is not a scan of every listed cryptocurrency.",
+    "Indicators describe historical OHLCV candles and are not predictions or trading instructions.",
+    "Candle data is not latest-trade verification. A recent trade is labelled verified only when its exchange event time passes the API freshness check.",
+    "The hourly GitHub Actions schedule can be delayed or skipped; the displayed next time is an estimate, not a guarantee."
+  ]
+}
