@@ -1,3 +1,5 @@
+import base64
+
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
@@ -177,3 +179,29 @@ def test_hourly_force_refresh_is_blocked_in_public_mode_but_cached_read_works(mo
     cached_read = client.get("/api/v1/research/hourly/latest")
     assert cached_read.status_code == 200
     assert cached_read.json()["cache_status"] == "fresh"
+
+
+def test_hourly_force_refresh_requires_private_basic_auth(monkeypatch):
+    _reset_cache(monkeypatch)
+    password = "x" * 24
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setenv("APP_ACCESS_USERNAME", "owner")
+    monkeypatch.setenv("APP_ACCESS_PASSWORD", password)
+    calls = []
+
+    def fake_summary(symbol, interval, limit):
+        calls.append(symbol)
+        return _summary(symbol)
+
+    monkeypatch.setattr(main, "get_research_summary", fake_summary)
+    unauthenticated = client.get("/api/v1/research/hourly/latest?force=true")
+    token = base64.b64encode(f"owner:{password}".encode("utf-8")).decode("ascii")
+    authenticated = client.get(
+        "/api/v1/research/hourly/latest?force=true",
+        headers={"Authorization": f"Basic {token}"},
+    )
+
+    assert unauthenticated.status_code == 401
+    assert authenticated.status_code == 200
+    assert authenticated.json()["cache_status"] == "fresh"
+    assert len(calls) == 5
