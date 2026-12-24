@@ -28,7 +28,8 @@
 ## Phase 5 — Frontend
 - [x] Responsive dashboard with network status, price requests, data quality labels and indicator workspace.
 - [x] Mobile and desktop CSS layouts.
-- [ ] Add interactive candle charting and searchable asset catalogue after reliable symbol metadata integration.
+- [x] Add interactive, timeframe-selectable Binance candlestick chart.
+- [ ] Add searchable asset catalogue after reliable symbol metadata integration.
 - [ ] Add accessible chart tables and deeper exchange comparison views.
 
 ## Phase 6 — AI integration
