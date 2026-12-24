@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from app import main
 from app.main import app
+from app.request_budget import DEFAULT_GLOBAL_REQUEST_BUDGETS
 
 client = TestClient(app)
 
@@ -158,5 +159,5 @@ def test_analyst_route_is_in_openapi_and_uses_shared_analysis_budget():
     assert "/api/v1/research/analyst/{symbol}" in app.openapi()["paths"]
     assert any(
         rule.name == "analysis-candles" and rule.path == "/api/v1/research/analyst/"
-        for rule in main.DEFAULT_GLOBAL_REQUEST_BUDGETS
+        for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS
     )
