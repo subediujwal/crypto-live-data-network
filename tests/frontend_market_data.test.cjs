@@ -199,3 +199,16 @@ test("coin research renders provider arrays and extended supply metrics", () => 
   assert.match(source, /Provider-reported rank/);
   assert.match(source, /coin-research-directory-rank-value/);
 });
+
+
+test("coin directory opens profiles in a new tab and profiles render daily OHLCV candlesticks", () => {
+  assert.match(source, /target="_blank" rel="noopener noreferrer"/);
+  assert.match(html, /id="coin-research-candles"/);
+  assert.match(html, /id="coin-research-chart-range"/);
+  assert.match(source, /function drawCoinResearchCandles/);
+  assert.match(source, /coinResearchHistorySection/);
+  assert.match(source, /daily candles/);
+  assert.match(source, /source timestamp/);
+  assert.match(source, /coin-research-chart-range.*addEventListener\("change"/);
+  assert.ok(cssForTest.includes(".coin-research-chart-wrap canvas"));
+});
