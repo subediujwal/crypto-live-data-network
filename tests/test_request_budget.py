@@ -175,3 +175,12 @@ def test_analyst_report_budget_is_private_only_and_bounded():
     assert rule.limit == 3
     assert rule.window_seconds == 60
     assert rule.private_only is True
+
+
+def test_public_market_signal_budget_is_six_requests_per_minute():
+    rule = next(rule for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS if rule.name == "market-signal")
+    assert rule.path == "/api/v1/analysis/signal/"
+    assert rule.limit == 6
+    assert rule.window_seconds == 60
+    assert rule.private_only is False
+

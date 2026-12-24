@@ -185,3 +185,43 @@ def test_local_clock_candle_completion_reference_returns_hold():
     assert report["signal"] == "HOLD"
     assert report["scenarios"] == {"bullish": None, "bearish": None}
     assert any("Binance server time" in reason for reason in report["data_quality"]["reasons"])
+
+
+def test_malformed_candle_source_timestamp_returns_hold():
+    source = _report("bullish")
+    source["timeframes"][1]["source_timestamp"] = "not-an-iso-timestamp"
+    report = build_market_signal_report("BTCUSDT", source)
+    assert report["signal"] == "HOLD"
+    assert report["timeframes"][1]["data_status"] == "unavailable"
+
+
+
+def test_non_finite_momentum_indicators_cannot_create_directional_scenario():
+    source = _report("bullish")
+    for row in source["timeframes"]:
+        row["analysis"]["rsi_14"] = float("nan")
+        row["analysis"]["macd_histogram"] = float("inf")
+    report = build_market_signal_report("BTCUSDT", source)
+    assert report["signal"] == "HOLD"
+    assert report["scenarios"]["bullish"] is None
+    assert report["scenarios"]["bearish"] is None
+
+
+
+def test_malformed_trade_price_returns_hold_without_reference_price():
+    source = _report("bullish")
+    source["market_observation"]["price"] = "NaN"
+    report = build_market_signal_report("BTCUSDT", source)
+    assert report["signal"] == "HOLD"
+    assert report["current_market"]["price"] is None
+    assert report["current_market"]["live_verified"] is False
+
+
+
+def test_insufficient_completed_candle_sample_returns_hold():
+    source = _report("bullish")
+    source["timeframes"][0]["analysis"]["sample_size"] = 20
+    report = build_market_signal_report("BTCUSDT", source)
+    assert report["signal"] == "HOLD"
+    assert report["timeframes"][0]["data_status"] == "unavailable"
+    assert report["scenarios"]["bullish"] is None
