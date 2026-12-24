@@ -36,6 +36,7 @@
 
 ## Phase 6 — AI integration
 - [x] Versioned JSON APIs and OpenAPI schema with source provenance and freshness limitations.
+- [x] Add versioned, on-demand AI research summary with reproducible candle-window metadata and separate trade/candle verification states.
 - [ ] Add structured research summaries and reproducible analysis snapshots.
 - [ ] Add explicit API usage examples for ChatGPT and Claude integrations.
 
