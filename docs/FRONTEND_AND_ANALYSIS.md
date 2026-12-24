@@ -16,7 +16,7 @@
 - Candle finality requires Binance server time. If the exchange server-time endpoint is unavailable, the local receipt-time fallback is labelled and ineligible for BUY/SELL.
 - The report returns conditional BUY, SELL or HOLD/no-opportunity. Missing, stale, mixed-venue, incompatible-quote or insufficient evidence produces HOLD rather than an invented direction.
 - Reports include reference price, entry range, trigger, invalidation, ATR-based targets, risk/reward, evidence weight (not a probability), per-timeframe source/venue/timestamp and candle-age provenance.
-- The API explicitly sets `is_trading_signal=false` and `execution_enabled=false`. It does not access accounts or place orders.
+- The API explicitly sets `is_trading_signal=false` and `execution_enabled=false`. It does not access accounts or place orders. See [signal eligibility and HOLD audit](research/MARKET_SIGNAL_ELIGIBILITY_AUDIT_2026-12-25.md) for the complete gate and rejection contract.
 
 ## Binance USD-M Futures Research — descriptive only
 
