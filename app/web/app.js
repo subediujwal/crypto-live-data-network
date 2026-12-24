@@ -427,6 +427,15 @@ function researchValue(object,keys){
 function researchMetric(label,value,detail=""){
  return '<div class="coin-research-metric"><span>'+safe(label)+'</span><strong>'+safe(value===null||value===undefined?"—":value)+'</strong><small>'+safe(detail)+'</small></div>';
 }
+function researchArrayPreview(value){
+ if(!Array.isArray(value)||!value.length)return "";
+ const rows=value.filter(item=>item&&typeof item==="object"&&!Array.isArray(item)).slice(0,24);
+ if(!rows.length)return '<pre>'+safe(JSON.stringify(value.slice(0,24),null,2))+'</pre>';
+ const keys=[...new Set(rows.flatMap(item=>Object.keys(item)))].slice(0,10);
+ const header='<thead><tr>'+keys.map(key=>'<th>'+safe(key.replace(/_/g," "))+'</th>').join("")+'</tr></thead>';
+ const body='<tbody>'+rows.map(item=>'<tr>'+keys.map(key=>{const cell=item[key];const display=cell&&typeof cell==="object"?JSON.stringify(cell):cell;return '<td>'+safe(display===undefined||display===null?"—":String(display))+'</td>';}).join("")+'</tr>').join("")+'</tbody>';
+ return '<div class="coin-research-table-wrap"><table class="coin-research-data-table">'+header+body+'</table></div><p class="coin-research-meta">Showing '+rows.length+' of '+value.length+' provider rows in original order. Open the complete raw response for every returned record.</p>';
+}
 function renderCoinResearchSection(name,section){
  const labels={quote:"Market quote",profile:"Project profile",markets:"Trading markets",liquidity:"Liquidity & market quality",social:"Social statistics",history:"Daily price history · OHLCV",intraday:"24-hour intraday price history",sparklines:"Multi-period price sparklines",technicals:"Technical indicators",performance:"Historical performance",forecast:"Provider forecast"};
  const title=labels[name]||name;
@@ -438,9 +447,10 @@ function renderCoinResearchSection(name,section){
  const object=researchObject(section);
  const entries=Object.entries(object).filter(([,value])=>value===null||["string","number","boolean"].includes(typeof value)).slice(0,24);
  const fields=entries.length?'<dl class="coin-research-fields">'+entries.map(([key,value])=>'<dt>'+safe(key.replace(/_/g," "))+'</dt><dd>'+safe(value===null?"—":value)+'</dd>').join("")+'</dl>':'<p class="research-unavailable">Structured fields are available in the raw provider response below.</p>';
+ const arrayPreview=researchArrayPreview(section.data);
  const json=safe(JSON.stringify(raw,null,2));
  const timestamp='Provider: '+(section.source_timestamp||"not supplied")+' · Received: '+(section.received_at||"not recorded")+' · '+(section.cache_status==="cached"?"cached "+Number(section.cache_age_seconds||0).toFixed(0)+"s":"fresh response");
- return '<article class="coin-research-card"><h3>'+safe(title)+'</h3><p class="coin-research-meta">'+safe(timestamp)+'</p>'+fields+'<details><summary>View complete provider response</summary><pre>'+json+'</pre></details></article>';
+ return '<article class="coin-research-card"><h3>'+safe(title)+'</h3><p class="coin-research-meta">'+safe(timestamp)+'</p>'+fields+arrayPreview+'<details><summary>View complete provider response</summary><pre>'+json+'</pre></details></article>';
 }
 function syncCoinResearchNavigation(){
  if(document.body.dataset.view!=="coin-research")return;
@@ -473,7 +483,7 @@ async function loadCoinResearch(assetId,rank=0){
   const marketCap=researchValue(quote,["market_cap_usd","market_cap"]);
   const volume=researchValue(quote,["volume_24h_usd","volume_24h"]);
   const change=researchValue(quote,["percent_change_24h","change_24h"]);
-  const supply=researchValue(quote,["csupply","circulating_supply"]);
+  const supply=researchValue(quote,["circulating_supply","csupply"]);
   $("coin-research-title").textContent=name+(symbol?" · "+symbol:"");
   const count=(data.available_sections||[]).length;
   $("coin-research-status").textContent=count+" of 11 research sections available · "+(data.data_status||"unknown").toUpperCase();
@@ -483,6 +493,10 @@ async function loadCoinResearch(assetId,rank=0){
    researchMetric("24-hour volume",volume===null?"—":compactUsd(volume),"USD · provider quote")+
    researchMetric("24-hour change",change===null?"—":(Number(change)>0?"+":"")+Number(change).toFixed(2)+"%","provider-reported change")+
    researchMetric("Circulating supply",supply===null?"—":numFmt(supply),symbol||"provider-reported")+
+   researchMetric("Total supply",researchValue(quote,["total_supply","tsupply"])===null?"—":numFmt(researchValue(quote,["total_supply","tsupply"])),symbol||"provider-reported")+
+   researchMetric("Maximum supply",researchValue(quote,["max_supply","msupply"])===null?"—":numFmt(researchValue(quote,["max_supply","msupply"])),symbol||"provider-reported")+
+   researchMetric("1-hour change",researchValue(quote,["percent_change_1h","change_1h"])===null?"—":String(researchValue(quote,["percent_change_1h","change_1h"]))+"%","provider-reported")+
+   researchMetric("7-day change",researchValue(quote,["percent_change_7d","change_7d"])===null?"—":String(researchValue(quote,["percent_change_7d","change_7d"]))+"%","provider-reported")+
    researchMetric("Provider rank",researchValue(quote,["rank","market_cap_rank"])??(coinResearchRank||"—"),"Rank in the CoinLore directory")+
    researchMetric("Research coverage",count+"/11","Sections with a provider response")+
    researchMetric("Verification","NOT LIVE-VERIFIED","Aggregated source; not an exchange trade");
