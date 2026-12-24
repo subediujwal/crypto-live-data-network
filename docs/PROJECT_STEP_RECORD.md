@@ -137,3 +137,18 @@ Important: this review note may predate the current README and implementation. D
 - Production: not checked; no deployment or production changes made.
 - Remaining limitations: the website still requires a configured free CoinGecko Demo API key for the global catalogue. Other previously reported defects (cooldown freshness labels, timeframe indicator reset, incomplete-candle analysis, malformed/interrupted provider responses) remain to be reproduced against the current main source before being confirmed or closed.
 - Next action: open a pull request for this focused fix, inspect its CI result, then continue with the next reproduced high-priority data-integrity defect.
+
+
+### 2026-12-24 — CLDN-002: refresh analysis when chart timeframe changes
+- Status: IMPLEMENTED; automated regression verification pending CI.
+- Problem: changing the chart timeframe reloaded the candles but left the prior timeframe's indicator cards visible, so the page could show analysis for a different interval than the chart.
+- Evidence: inspected the current `app/web/app.js`; the timeframe select's change handler called only `loadChart()`, while `loadAnalysis()` already reads the selected symbol and timeframe and immediately replaces prior results with a loading state.
+- Options considered: clear the indicator panel without recalculating (rejected because users expect current timeframe analysis); recalculate analysis on every timeframe change (chosen).
+- Chosen fix: timeframe changes now invoke both `loadChart()` and `loadAnalysis()`. This keeps the chart and indicators on the same selected interval and removes old indicator values while the new request is pending.
+- Files changed: `app/web/app.js`; `tests/test_app_features.py` (asserts the timeframe handler reloads both views).
+- Commits:
+  - `010615fe7165a5810f5a8c4d612fcfa990f26633` — timeframe refresh fix.
+  - `92dd0f709534ac435630819545231bedb7fcb397` — regression assertion.
+- Tests: regression assertion added; pull-request CI for the latest head is pending. No browser automation or interactive visual test has been run.
+- Production: not checked; no deployment or production changes made.
+- Next action: confirm CI for PR #2, then fix analysis input so unfinished candles are excluded consistently.
