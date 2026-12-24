@@ -218,6 +218,18 @@ def test_data_quality_does_not_claim_exchange_connectivity_without_probes():
     assert all(source["status"] == "configured_not_checked" for source in body["sources"])
 
 
+def test_candles_route_accepts_historical_end_time(monkeypatch):
+    from app import main
+    captured = {}
+    def fake_klines(symbol, interval, limit, **window):
+        captured.update({"symbol": symbol, "interval": interval, "limit": limit, **window})
+        return {"symbol": symbol, "timeframe": interval, "candles": []}
+    monkeypatch.setattr(main.binance_adapter, "get_klines", fake_klines)
+    response = client.get("/api/v1/candles/BTCUSDT?interval=1h&limit=80&end_time_ms=1701000000000")
+    assert response.status_code == 200
+    assert captured["end_time_ms"] == 1701000000000
+
+
 def test_dashboard_requests_stats_independently_and_has_periodic_refresh():
     script = client.get("/static/app.js").text
     assert "Promise.allSettled" in script
