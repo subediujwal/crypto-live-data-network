@@ -145,3 +145,21 @@ def test_background_refresh_reports_progress_and_completes():
     assert status["pages_completed"] == 100
     assert len(calls) == 100
     assert len(adapter.get_top_market_cap()["coins"]) == 10000
+
+
+def test_expired_cache_restarts_background_refresh(monkeypatch):
+    adapter = CoinLoreAdapter(http_get=lambda _url, _timeout: b"{}")
+    adapter._cache = (time.monotonic() - adapter.cache_ttl_seconds - 1, {})
+    adapter._refresh_status = "ready"
+    completed = threading.Event()
+
+    def refresh():
+        adapter._cache = (time.monotonic(), {"received_at": "2026-12-24T00:00:00Z"})
+        completed.set()
+        return {}
+
+    monkeypatch.setattr(adapter, "get_top_market_cap", refresh)
+    status = adapter.start_background_refresh()
+    assert status["status"] in {"refreshing", "ready"}
+    assert completed.wait(timeout=1)
+    assert adapter.refresh_status()["status"] == "ready"
