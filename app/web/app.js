@@ -20,7 +20,7 @@ document.addEventListener("error",event=>{
  img.remove();
 },true);
 
-async function get(path){const r=await fetch(API+path,{headers:{Accept:"application/json"}});let body={};try{body=await r.json();}catch{}if(!r.ok){const detail=body.detail;const error=new Error(detail?.error||detail?.message||detail||"Request failed (HTTP "+r.status+")");error.status=r.status;error.retryAfter=Number(r.headers.get("Retry-After")||detail?.retry_after||0);error.setup=detail?.setup;throw error;}return body;}
+async function get(path){const r=await fetch(API+path,{cache:"no-store",headers:{Accept:"application/json"}});let body={};try{body=await r.json();}catch{}if(!r.ok){const detail=body.detail;const error=new Error(detail?.error||detail?.message||detail||"Request failed (HTTP "+r.status+")");error.status=r.status;error.retryAfter=Number(r.headers.get("Retry-After")||detail?.retry_after||0);error.setup=detail?.setup;throw error;}return body;}
 async function loadHealth(){try{const [health,quality]=await Promise.all([get("/api/v1/health"),get("/api/v1/data-quality")]);$("api-health").textContent=health.status.toUpperCase();$("venue-count").textContent=quality.sources_configured;$("network-status").textContent="API online";$("status-copy").textContent=quality.message||"Source status loaded. Review each feed's limitations.";}catch(e){$("network-status").textContent="API unavailable";$("api-health").textContent="Unavailable";$("status-copy").textContent=e.message;}}
 
 const HOURLY_RESEARCH_URL="/api/v1/research/hourly/latest";
@@ -202,6 +202,8 @@ async function loadTop1000(){
   const state=await get("/api/v1/coins/top-market-cap-10000/status");
   if(state.status!=="ready"||!state.snapshot){
    if(state.status==="failed")throw new Error(state.error||"CoinLore refresh failed.");
+   top1000Data=[];top1000Filtered=[];
+   renderTopMovers();
    const pages=Number(state.pages_completed||0);
    body.innerHTML='<tr><td colspan="6" class="empty">Preparing the Top 10,000 snapshot: '+pages+'/100 pages completed. The first refresh may take around 100 seconds. This page will update automatically; incomplete rankings are not displayed.</td></tr>';
    $("top-1000-updated").textContent="CoinLore · REFRESHING · "+pages+"/100 pages";
@@ -264,7 +266,7 @@ function renderTopMovers(){
    const updated=coin.source_timestamp?new Date(coin.source_timestamp).toLocaleString():"provider timestamp unavailable";
    const received=coin.received_at?new Date(coin.received_at).toLocaleString():"receipt time unavailable";
    return '<tr><td class="pair">#'+(index+1)+'</td><td class="asset">'+coinLogo(coin)+'<span class="coin-name">'+safe(coin.name)+'</span> <span class="pair">'+safe(coin.symbol)+'</span></td><td>'+fmt(coin.price_usd)+'</td><td class="'+(coin.change_24h_pct>0?"positive":"negative")+'">'+change+'</td><td><span class="tag">AGGREGATED · NOT LIVE-VERIFIED</span><small class="coin-time">Provider: '+safe(updated)+'<br>Received: '+safe(received)+'</small></td></tr>';
-  }).join(""):'<tr><td colspan="5" class="empty">'+spec.empty+'</td></tr>';
+  }).join(""):'<tr><td colspan="5" class="empty">'+(top1000Data.length?spec.empty:"Top 10,000 snapshot unavailable or refreshing.")+'</td></tr>';
   $(spec.id+"-updated").textContent="CoinLore · "+(top1000Data.length?"Top 10,000 snapshot · refreshed with market directory":"Snapshot unavailable");
  });
 }
