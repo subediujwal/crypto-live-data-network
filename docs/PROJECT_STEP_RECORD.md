@@ -1022,3 +1022,15 @@ Important: this review note may predate the current README and implementation. D
 - Request-budget metrics remain unfinished; the inspected main source has no `/api/v1/operations/request-budget` route. Continue with a private-only metrics design only after reviewing cost/privacy and test coverage.
 - Remaining gates include analyst API integration, durable retention, accessible OHLCV table, selected-coin signal workflow, verified scheduled publishing, deployed route/feed/UI verification, access-model and provider-licensing resolution.
 - No source code, Render settings, environment variables, secrets, paid resources, schedule, trading capability or production deployment changed during this audit. No production deploy is authorized.
+
+
+
+## 2026-12-25 — Request-budget metrics and forced-refresh access hardening (in progress)
+
+- Current main already contains the merged sliding-window request budget from PR #61; no second limiter is being introduced.
+- Audit found two unfinished items: no aggregate admitted/rejected metrics endpoint, and `GET /api/v1/research/hourly/latest?force=true` can trigger an expensive refresh while `APP_ACCESS_MODE` defaults to public.
+- Confirmed the frontend refresh button calls the ordinary latest endpoint with a cache-busting timestamp and does not use `force=true`; private-gating the force parameter preserves the normal dashboard workflow.
+- On branch `feat/request-budget-metrics-force-guard`, extended the existing sliding-window state with bounded per-group aggregate counters and snapshots, added a private-only `GET /api/v1/operations/request-budget` endpoint, and protected forced hourly regeneration behind the existing private-mode Basic-auth gate. The five-minute cooldown remains.
+- Added tests for aggregate counter reporting, private-only authenticated metrics, public force denial, and existing force-refresh success/cooldown under valid private credentials.
+- Exact-head CI pending; do not merge until all backend/frontend checks pass and the diff is audited.
+- No Render settings, environment variables, secrets, provider credentials, paid resources, schedules or production deployment changed.
