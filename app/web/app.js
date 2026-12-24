@@ -34,14 +34,15 @@ function renderHourlyResearch(report){
  const generated=report.generated_at?new Date(report.generated_at):null;
  const validDate=generated&&!Number.isNaN(generated.getTime());
  const ageMs=validDate?Date.now()-generated.getTime():Infinity;
- const next=validDate?new Date(generated.getTime()+3600000):null;
+ const ttlMs=Math.max(60000,Number(report.cache_ttl_seconds||3600)*1000);
+ const next=validDate?new Date(generated.getTime()+ttlMs):null;
  $("research-generated-at").textContent=researchDate(report.generated_at)+" (local time)";
- $("research-next-at").textContent=next?researchDate(next.toISOString())+(Date.now()>next.getTime()?" · overdue":""):"Not available";
- const state=ageMs>2*3600000?"REPORT STALE":ageMs>75*60000?"SCHEDULE DELAYED":String(report.status||"unknown").toUpperCase();
- $("research-status").textContent=state+" · "+(report.reports||[]).length+"/"+(report.coverage||[]).length+" markets";
+ $("research-next-at").textContent=next?researchDate(next.toISOString())+(Date.now()>next.getTime()?" · refresh due":""):"Not available";
+ const state=ageMs>2*3600000?"REPORT STALE":ageMs>ttlMs?"REFRESH DUE":String(report.status||"unknown").toUpperCase();
+ $("research-status").textContent=state+" · "+(report.reports||[]).length+"/"+(report.coverage||[]).length+" markets"+(report.cache_status==="cached"?" · CACHED":"");
  const errors=Array.isArray(report.errors)?report.errors:[];
- const statusCopy=report.generation_mode==="on_demand_hourly_cache"?"On-demand market research snapshot; cached for up to one hour.":report.status==="completed"?"Latest scheduled research completed.":report.status==="partial"?"Partial research run: some markets could not be retrieved.":"The latest research run could not retrieve market data.";
- $("research-message").textContent=statusCopy+(ageMs>75*60000?" The hourly schedule appears overdue; the last saved report remains visible.":"");
+ const statusCopy=report.generation_mode==="on_demand_hourly_cache"?"On-demand market research snapshot; complete reports cache for up to one hour and partial results retry sooner.":report.status==="completed"?"Latest scheduled research completed.":report.status==="partial"?"Partial research run: some markets could not be retrieved.":"The latest research run could not retrieve market data.";
+ $("research-message").textContent=statusCopy+(ageMs>ttlMs?" The refresh window has passed; the next dashboard request will try again.":"");
  const cards=(report.reports||[]).map(item=>{
   const analysis=item.technical_analysis||{};
   const quality=item.data_quality||{};
