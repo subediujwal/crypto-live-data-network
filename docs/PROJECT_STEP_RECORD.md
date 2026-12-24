@@ -699,3 +699,10 @@ Important: this review note may predate the current README and implementation. D
   3. The coin directory validated incompatible `ids` plus `search` only inside the adapter after loading the external CoinGecko catalogue; moved this deterministic validation into the API route before any upstream request, preventing rate limits from masking a client input error.
 - Latest fix commits: `5ff1620359720c893244f5158b2ea97794c36ec8` and `29bfefc3c19d1d267ed1b75def8fb6ff5563db30`.
 - Latest GitHub Actions run for head `29bfefc3c19d1d267ed1b75def8fb6ff5563db30`: queued at last check; final result pending.
+
+
+#### CLDN-028 verification addendum — passing regression run
+- The follow-up GitHub Actions run for commit `0bf33fd64845c169ed0af9a8b650adef2da5f2c6` completed successfully: backend **163 passed, 1 warning**; frontend regression workflow passed.
+- Added a separate `node --check app/web/app.js` step to the frontend CI workflow so future changes also receive a whole-file JavaScript syntax check, not only formatting unit tests. Workflow change commit: `5a87493ba350e4a4347682fd96f89c4f693db309`; its new run was queued at the time of this record.
+- The search supports name/ticker selection and direct exchange-pair fallback; selected coins load the chart, technical indicators and AI analyst. Catalogue coins are not guaranteed to have a Binance/Coinbase pair, and this is communicated in the search status.
+- The chart layout is now tested at source/CI level, but real browser rendering on the production deployment remains UNVERIFIED because no production deployment was performed.
