@@ -780,3 +780,43 @@ def test_analysis_caches_use_symbol_interval_and_limit_as_distinct_keys(monkeypa
 
     assert all(response.status_code == 200 for response in (first, same_key, other_interval, other_limit))
     assert len(calls) == 3
+
+
+def test_shared_market_request_budget_returns_429_before_upstream_call(monkeypatch):
+    from app import main
+
+    calls = []
+    bucket = main._REQUEST_BUDGETS["market_data"]
+    bucket.reset()
+    assert bucket.consume(bucket.capacity) == 0
+    monkeypatch.setattr(main.binance_adapter, "get_price", lambda symbol: calls.append(symbol) or {})
+    response = client.get("/api/v1/prices/BTCUSDT")
+
+    assert response.status_code == 429
+    assert response.headers["retry-after"] == "1"
+    assert response.json()["detail"]["budget"] == "market_data"
+    assert response.json()["detail"]["scope"] == "shared_process_all_visitors"
+    assert calls == []
+
+
+def test_analysis_cache_hits_do_not_consume_research_budget(monkeypatch):
+    from app import main
+
+    calls = []
+    main._BINANCE_ANALYSIS_CACHE.clear()
+    bucket = main._REQUEST_BUDGETS["research_candles"]
+    bucket.reset()
+    monkeypatch.setattr(
+        main.binance_adapter, "get_klines",
+        lambda symbol, interval, limit: calls.append((symbol, interval, limit))
+        or _cache_test_market(symbol, interval, limit),
+    )
+    first = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1h&limit=60")
+    assert first.status_code == 200
+    assert bucket.consume(bucket.capacity - 1) == 0
+
+    cached = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1h&limit=60")
+
+    assert cached.status_code == 200
+    assert cached.json()["candle_cache_status"] == "cached"
+    assert len(calls) == 1
