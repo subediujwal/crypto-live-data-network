@@ -82,6 +82,21 @@ def test_binance_futures_research_route_is_read_only_and_on_demand(monkeypatch):
     assert body["trading_enabled"] is False
 
 
+def test_binance_futures_research_route_preserves_upstream_http_451(monkeypatch):
+    class RestrictedAdapter:
+        def get_research(self, symbol, interval="1h", limit=100):
+            raise main_module.BinanceFuturesResearchError(
+                "Binance USD-M Futures is region restricted.", status_code=451
+            )
+
+    monkeypatch.setattr(main_module, "binance_futures_research_adapter", RestrictedAdapter())
+    response = client.get("/api/v1/research/binance-futures/BTCUSDT")
+
+    assert response.status_code == 451
+    assert response.json()["detail"]["upstream_status"] == 451
+    assert response.json()["detail"]["data_status"] == "unavailable"
+
+
 def test_binance_futures_research_route_rejects_invalid_symbols():
     response = client.get("/api/v1/research/binance-futures/BTCUSDT!")
     assert response.status_code == 422
