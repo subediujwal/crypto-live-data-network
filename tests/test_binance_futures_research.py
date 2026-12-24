@@ -183,6 +183,20 @@ def test_futures_research_honors_rate_limit_cooldown_without_retry_storm():
     assert result["sections"]["candles"]["error"]["upstream_status"] == 429
 
 
+def test_futures_research_stops_request_burst_after_upstream_503():
+    calls = []
+
+    def http_get(url, timeout):
+        calls.append(url)
+        raise BinanceFuturesResearchError("upstream unavailable", status_code=503)
+
+    result = BinanceFuturesResearchAdapter(http_get=http_get).get_research("BTCUSDT")
+    assert len(calls) == 1
+    assert result["research_status"] == "unavailable"
+    assert result["sections"]["server_time"]["error"]["upstream_status"] == 503
+    assert result["sections"]["server_time"]["error"]["retry_after"] == "5"
+
+
 def test_futures_research_never_treats_unclosed_or_timestamp_missing_candles_as_closed():
     now, payloads = fixture_payloads()
     payloads["/fapi/v1/klines"] = make_candles(now)
