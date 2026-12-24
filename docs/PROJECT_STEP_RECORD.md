@@ -696,3 +696,11 @@ Important: this review note may predate the current README and implementation. D
 - An earlier run on a prior branch commit failed one pre-existing CoinPaprika test that expected a non-finite market cap to reject the full response. The regression expectation was updated to assert the new intended behaviour (retain the coin identity, null market cap, rank missing-cap row last); the subsequent full workflow passed.
 - The passing CI run used the exact PR head commit. A separate temporary `feat/*-ci` branch was created solely to ensure a push-triggered workflow was available; it contains the same tested logic plus a comment-only test-file change and is not part of PR #37.
 - Production remains unchanged and Render auto-deploy remains disabled. This validates code/tests, not live production API behaviour.
+
+
+### Merge and production boundary — 2026-12-25
+
+- PR #37 was merged successfully using squash merge. Merge commit: `105b206e1cc8d5f0e07c4ceec154707a63a46010`.
+- GitHub `main` now contains the null-safe CoinPaprika Top 100 and CoinLore Top 10,000 changes, their regression tests, README clarification, and the investigation/handoff records.
+- Rechecked Render after merge: the live deployment is still `b59541ace443f72e92504773c18f96427c7bc421`; Render service auto-deploy is still off. Current `main` is 39 commits ahead of the live deployment. No production deployment was triggered.
+- Therefore the code fix is merged and CI-verified, but it is not yet active on the public website. Deploying current `main` would release 39 commits beyond production, not just this directory fix. A production release strategy needs review and explicit user approval.
