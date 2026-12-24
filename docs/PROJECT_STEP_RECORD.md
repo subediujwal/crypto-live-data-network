@@ -315,3 +315,118 @@ Important: this review note may predate the current README and implementation. D
 - Added a regression test for readable payload and no-store cache headers.
 - Status at this record: code prepared on feature branch; CI, merge, Render deployment, and real external retrieval are still pending. Do not describe the connection as working until the deployed route is successfully read by the actual client.
 - Safety: analysis only; no orders, exchange secrets, paid services, or subscriptions.
+
+### 2026-12-24 — Claude engineering audit, Steps 1–5 (no application code changed)
+
+Labels: VERIFIED / NOT VERIFIED / BLOCKED / DEGRADED / NOT STARTED.
+Evidence tags: [RUN] = reproduced by execution with fake provider data; [CODE] = read from source, not executed.
+
+#### Actions
+1. Listed the GitHub repositories available to the session, attached `crypto-live-data-network` read-only, shallow-cloned `main`.
+2. Read `CLAUDE.md`, this record, `README.md`, `docs/*`, all adapters, `main.py`, indicators, dashboard JS/HTML, CI workflow; inspected tests (some by name only).
+3. Ran tests locally; read GitHub Actions history and logs; compared the two other branches.
+4. Reproduced suspected defects with throwaway scripts outside the repository (not committed).
+5. Tried to fetch the production health and OpenAPI URLs; both refused by the session's web allowlist.
+6. Checked Render and CoinGecko free-tier documentation.
+No commit, push, deploy, configuration change or spending.
+
+#### Step 1 — Baseline: VERIFIED (repository), NOT VERIFIED (production commit)
+- `main` at `5001e540dc75c39d4a9b5f488d0fc1f262c4ecac` (2026-12-24 17:28:05 +05:45); tree clean before this entry.
+- CI run 51577805605 on that commit: **72 passed, 1 warning**; workflow also runs `node --check app/web/app.js`.
+- Earlier run 51576456369 (`fe3ce3b`) failed: 1 failed (`assert 5 == 3`, source count), 71 passed. Fixed by `6f2d2b9` or earlier in that range.
+- Local (Python 3.13.18; CI uses 3.12): full `python3 -m pytest -q` BLOCKED, 3 collection errors, `fastapi` not installed and package installs disabled. Excluding `test_api_contract.py`, `test_app_features.py`, `test_health.py`: **46 passed**. `node --check`: exit 0.
+- Other branches, both diverged from `main`, not reviewed line by line: `fix/binance-cooldown-dashboard-resilience` (4 ahead, 40 behind); `verify/full-project-build` (1 ahead, 114 behind).
+- Secret check: a narrow pattern search of tracked files found no hard-coded key. Not a full secret scan; history not scanned.
+
+#### Step 2 — API contracts: DEGRADED
+- A1 (High) [CODE] No route declares a response model (all return `-> dict`), so OpenAPI has no field-level success or error schema. Confirms the earlier review note for current source. Generated OpenAPI not inspected.
+- A2 (Medium) [CODE] Error shapes differ: string `detail` (422 from adapters, 404), object `detail` (upstream), FastAPI validation list. `schema_version` exists only on some routes.
+- A3 (Medium) [CODE] Inconsistent names: `price`/`last_price`; `price_change_percent`/`price_change_pct`/`change_24h_pct`.
+- A4 (Medium) [RUN] `/coins` `catalogue_received_at` is the request time even when the catalogue is cached (up to 24 h). False provenance.
+- A5 (Low) [CODE] Versions disagree: `pyproject.toml` 0.2.0, app 0.5.0.
+- Test gap: no contract tests for response schemas or provider timeout/read failure.
+
+#### Step 3 — Providers and freshness: DEGRADED
+- P1 (High) [CODE] Indicators include the still-forming candle (`is_closed` is ignored), so RSI, MACD, breakout, momentum and volume-based values change within a period.
+- P2 (High) [RUN at function level; route effect from CODE] Analysis needs 34 candles though its guard says 30; fewer, or zero total volume, raises `ValueError`. Routes map this to 422, and in multi-timeframe one short timeframe (e.g. 1d for a new listing) discards the successful ones.
+- P3 (High) [RUN] Unhandled provider failures: connection reset / incomplete read during `read()` (Binance, Coinbase, Bybit reproduced; same pattern in Kraken, CoinGecko [CODE]); null Binance trade count (`TypeError`); huge timestamps (Binance `OSError`, CoinGecko `OverflowError`); malformed Bybit result (`AttributeError`). Expected route result is an unstructured 500.
+- P4 (Medium) [RUN] Invalid data accepted: Binance candle with high < low; CoinGecko negative price; Kraken zero price/bid/ask; Kraken zero open reported as 0% change (invented value).
+- P5 (Medium) [RUN] Year-old candles return `timestamped_candles` with no staleness indication (`live_verified` stays false).
+- P6 (Medium) [CODE] Only Binance has a rate-limit cooldown. No caching for exchange calls and no inbound rate limit, so any visitor can consume upstream quota.
+- P7 (Low) [CODE] `close_time` differs: Binance ends 1 ms before the next bucket; Coinbase equals the next bucket start. No candle gap detection.
+- P8 (Low, NOT VERIFIED) Bybit `inverse` volume/turnover units may be mislabelled as base/quote; check Bybit docs.
+- Working as intended [CODE]: recent-trade endpoints use exchange event time (30 s default, 5 s future tolerance); venues are not blended.
+
+#### Step 4 — Dashboard: DEGRADED (code reading; not run in a browser)
+- D1 (High) [CODE] During a Retry-After cooldown `loadPrices` returns without updating cards, so an old price keeps its `verified_recent_trade` label (cooldown can be up to 24 h). Cards show no timestamp or age.
+- D2 (High) [RUN, `fmt` function] Missing CoinGecko price renders as `$0.00`; missing change as `0.00%`.
+- D3 (High) [CODE] Changing timeframe reloads the chart but not the indicators. Indicator panel shows no symbol, timeframe, venue or time; heading stays `BTCUSDT`.
+- D4 (Medium) [CODE] Every `resize` event refetches candles (mobile address-bar movement can fire it); no request sequencing, so an older response can overwrite a newer one.
+- D5 (Medium) [CODE] Static claims not backed by checks: "MONITORING" live dot, "4 venues", "Search all listed coins".
+- D6 (Low) Responsive CSS breakpoint exists (760px); layout and navigation NOT VERIFIED.
+
+#### Step 5 — Reliability and free tier
+- Cause of the reported Binance 503s: NOT VERIFIED (no logs, no production access). In code, a Binance-route 503 arises from upstream 418/429 or the resulting cooldown (multi-timeframe also returns 503 when all timeframes fail). Hypothesis only: Render shared egress IP plus uncached calls.
+- [CODE] Binance calls are serialized behind one lock held during the HTTP request (5 s timeout), so slow upstream calls queue. Cooldown is in memory and lost on restart/spin-down. A dashboard load makes 5 Binance calls; then 4 every 30 s while visible.
+- Render free web service (docs, stored copy 2026-12-24; https://render.com/docs/free): spins down after 15 idle minutes, about 1 minute to wake, ephemeral disk, 750 instance hours per workspace per month. Bandwidth or build overage can be **billed** if a payment method is on file. Owner should check this.
+- CoinGecko Demo: 100 calls/min (docs, stored copy 2026-10-28; https://docs.coingecko.com/docs/common-errors-rate-limit). Monthly credits NOT VERIFIED.
+- Production health, deployed commit, live feeds, `COINGECKO_DEMO_API_KEY` presence, Render settings: BLOCKED / NOT VERIFIED.
+
+#### Documentation drift
+- README says additional exchanges are not implemented and omits Bybit, Kraken and `/coins`.
+- `FRONTEND_AND_ANALYSIS.md` says overview cards show Binance and Coinbase; code shows Binance only.
+- `DATA_CONTRACT.md` says responses do not claim live verification, but recent-trade endpoints can.
+
+#### Decisions (at 17:34, before push approval)
+- No fixes made: the record requires Steps 2–5 before proposing changes.
+- Nothing pushed: a push to `main` might trigger a Render auto-deploy (setting NOT VERIFIED).
+
+#### Proposed Step 6 (NOT STARTED), one small PR each, tests first
+1. D2, D1, D3: stop showing zero, stale-as-verified and mismatched indicators.
+2. P1, P2: closed candles only; report insufficient data per timeframe.
+3. P3, P4: structured 502 for all provider failures; validate values.
+4. A1, A2: versioned response and error models (additive, keep existing field names).
+5. P6, D4: short labelled caching, shared cooldowns, debounce resize.
+6. A4, A5, documentation drift.
+
+Step 7: PARTIAL (record updated; no code to verify).
+
+### 2026-12-24 (evening) — Recheck on current main, five defects, plan (documentation only)
+
+The owner approved pushing these findings to a separate branch, with no application code changes and no deployment. The audit above was made at `5001e54`. `main` has since advanced to `9a933586c35595b45bf85e9b31c9c066e9e916c8` (Top 100, CoinPaprika, `/assistant/market/{symbol}`). This entry rechecks on that commit. New code was NOT fully audited; other findings above (A1–A5, P2, P4–P8, D4–D6, drift) need rechecking except where listed here.
+
+#### Tests
+| Commit | Where | Result |
+|---|---|---|
+| `5001e54` | CI run 51577805605, Python 3.12 | 72 passed, 1 warning |
+| `5001e54` | Local, Python 3.13.18 | 46 passed, 3 files not collected |
+| `9a93358` | CI run 51612037821 | 82 backend passed, 1 warning (run succeeded, including the frontend test step) |
+| `9a93358` | Local | 52 backend passed with 3 files excluded; 6/6 Node frontend tests passed |
+
+Local totals are lower because `fastapi` is not installed and package installs are disabled in the audit session. `test_api_contract.py`, `test_app_features.py` and `test_health.py` import FastAPI and fail at collection. This is an environment limit, not a test failure.
+
+#### Five defects, each reproduced by execution on `9a93358`
+Method: the real `app.js` run in Node with a stub DOM and fake responses; Python modules run with fake provider payloads. No browser or live provider was used.
+
+| # | Defect | Evidence | Proposed fix | Proposed regression test |
+|---|---|---|---|---|
+| 1 | Old price keeps LIVE-VERIFIED during cooldown | ETH returns 503 with Retry-After 3600: BTC card stays `LIVE-VERIFIED · event age 1s`; the next refresh makes 0 requests and changes nothing | Cool down per asset, or expire labels on a timer from event time; downgrade cards to STALE | Node: advance the clock past 30 s during cooldown; assert no card says LIVE-VERIFIED |
+| 2 | Missing 24h change shows `0.00%` | Catalogue row with `change_24h_pct: null` renders `0.00%` (`Number(null)` is 0). The earlier `$0.00` price case is fixed on this commit | One formatter returning `—` for null, undefined or empty | Node: null price, cap and change render `—` in every table |
+| 3 | Indicators stay after timeframe change | Interval `1h`→`1d` requests only candles; indicator HTML is byte-identical | Reload or clear analysis on symbol/interval change; label it with venue, symbol, timeframe, time; drop out-of-order responses | Node: change interval; assert new analysis request and matching label; resolve responses out of order |
+| 4 | Indicators include the unfinished candle | Last candle `is_closed: false`; latest_close 104.0 (closed only: 101.0); RSI 57.53 (closed only: 50.17) | Analyze closed candles only; report the last closed candle time | pytest: a forming candle must not change any indicator |
+| 5 | Provider failures escape error handling | `ConnectionResetError`, `IncompleteRead` (Coinbase, Bybit); `TypeError` (Binance null trade count); `OSError` (huge time); `AttributeError` (Bybit); `OverflowError` (CoinGecko). Route-level 500 is inferred, not executed | Convert to each adapter's data error; validate types and ranges | pytest per adapter and exception; route test asserts structured 502 (503 for CoinGecko) |
+
+#### Prioritized implementation plan (NOT STARTED; one PR each, tests first)
+1. **P0 Honest display:** defects 1, 2, 3.
+2. **P0 Correct analysis:** defect 4; also P2 (34-candle minimum, per-timeframe insufficient-data state).
+3. **P1 Failure handling:** defect 5; then reject invalid values (P4).
+4. **P1 Data-use terms:** owner confirms CoinPaprika personal-use and attribution terms fit a public site (handoff note).
+5. **P2 Contracts:** additive response/error models (A1–A3), `/assistant/market` included; fix A4.
+6. **P2 Load and limits:** caching, cooldowns, resize debounce (P6, D4).
+7. **P3 Visual redesign and documentation**, after the fixes above.
+
+Each PR: CI green on the exact head; record updated; no deployment without explicit owner approval.
+
+#### Status
+- Application code changed by this session: none. Deployment: none. Cost: none.
+- Production: NOT VERIFIED. The handoff file says Render auto-deploy is OFF; not independently checked.
