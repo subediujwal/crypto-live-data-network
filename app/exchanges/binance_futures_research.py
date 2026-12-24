@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 import json
+from copy import deepcopy
 import math
 import re
 import statistics
@@ -198,9 +199,11 @@ class BinanceFuturesResearchAdapter:
                 "freshness": freshness, "data": payload, "error": None,
             }
         except BinanceFuturesResearchError as exc:
+            query = urlencode(params or {})
+            request_url = f"{self.base_url}{path}" + (f"?{query}" if query else "")
             return {
                 "status": "unavailable", "source": self.source,
-                "source_url": f"{self.base_url}{path}",
+                "source_url": request_url,
                 "source_timestamp": None, "received_at": datetime.now(timezone.utc).isoformat(),
                 "freshness": {"status": "unavailable", "age_ms": None, "max_age_ms": max_age_ms},
                 "data": None,
@@ -210,15 +213,59 @@ class BinanceFuturesResearchAdapter:
                 },
             }
 
+    @staticmethod
+    def _refresh_cached_report(report: dict, now: datetime | None = None) -> dict:
+        """Recompute source freshness at cache-read time without mutating cached data."""
+        refreshed = deepcopy(report)
+        now = now or datetime.now(timezone.utc)
+        sections = refreshed.get("sections", {})
+        for section in sections.values():
+            if section.get("status") not in {"available", "stale"}:
+                continue
+            freshness = section.setdefault("freshness", {})
+            source_timestamp = section.get("source_timestamp")
+            max_age_ms = freshness.get("max_age_ms")
+            if not source_timestamp or max_age_ms is None:
+                section["status"] = "timestamp_unavailable"
+                freshness["status"] = "timestamp_unavailable"
+                freshness["age_ms"] = None
+                continue
+            try:
+                stamp = datetime.fromisoformat(source_timestamp.replace("Z", "+00:00"))
+                if stamp.tzinfo is None:
+                    stamp = stamp.replace(tzinfo=timezone.utc)
+                age_ms = int((now - stamp).total_seconds() * 1000)
+            except (TypeError, ValueError, OverflowError):
+                section["status"] = "timestamp_unavailable"
+                freshness["status"] = "timestamp_unavailable"
+                freshness["age_ms"] = None
+                continue
+            freshness["age_ms"] = age_ms
+            freshness["status"] = "fresh" if -5_000 <= age_ms <= max_age_ms else "stale"
+            section["status"] = "available" if freshness["status"] == "fresh" else "stale"
+        available = sum(section.get("status") == "available" for section in sections.values())
+        stale = sum(section.get("status") == "stale" for section in sections.values())
+        unavailable = sum(section.get("status") not in {"available", "stale"} for section in sections.values())
+        refreshed["coverage"] = {
+            "available": available, "stale": stale,
+            "unavailable": unavailable, "total": len(sections),
+        }
+        refreshed["research_status"] = (
+            "complete" if unavailable == 0 and stale == 0
+            else "partial" if available or stale else "unavailable"
+        )
+        return refreshed
+
     def _closed_candles(self, raw_rows, server_time_ms: int | None, interval: str,
-                        received_at: str) -> dict:
+                        received_at: str, *, finality_reference: str | None = None) -> dict:
         if server_time_ms is None:
             return {
                 "status": "unavailable", "source": self.source,
                 "source_url": f"{self.base_url}/fapi/v1/klines",
                 "source_timestamp": None, "received_at": received_at,
-                "freshness": {"status": "unavailable", "reason": "Binance server time is unavailable; candle completion cannot be verified."},
-                "data": None, "error": {"message": "Cannot classify candles as closed without Binance server time."},
+                "finality_reference": None,
+                "freshness": {"status": "unavailable", "reason": "No fresh Binance exchange timestamp is available; candle completion cannot be verified."},
+                "data": None, "error": {"message": "Cannot classify candles as closed without a fresh Binance exchange timestamp."},
             }
         if not isinstance(raw_rows, list):
             raise BinanceFuturesResearchError("Binance returned an invalid Futures kline list.")
@@ -263,6 +310,7 @@ class BinanceFuturesResearchAdapter:
             "source_url": f"{self.base_url}/fapi/v1/klines",
             "source_timestamp": self._iso_from_ms(latest_close_ms),
             "received_at": received_at,
+            "finality_reference": finality_reference,
             "freshness": {"status": status, "age_ms": age_ms, "max_age_ms": max_age},
             "data": candles, "closed_candle_count": len(candles),
             "error": None if candles else {"message": "No valid completed candles were returned."},
@@ -370,7 +418,8 @@ class BinanceFuturesResearchAdapter:
             with self._cache_lock:
                 cached = self._cache.get(cache_key)
                 if cached and now - cached[0] < self.cache_ttl_seconds:
-                    return {**cached[1], "cache_status": "cached",
+                    refreshed = self._refresh_cached_report(cached[1])
+                    return {**refreshed, "cache_status": "cached",
                             "cache_age_seconds": round(now - cached[0], 2)}
 
             period = interval
@@ -404,27 +453,41 @@ class BinanceFuturesResearchAdapter:
                 expected_type=dict, max_age_ms=self.max_age_ms["order_book"])
 
             server_time = sections["server_time"].get("data")
-            server_time_ms = server_time.get("serverTime") if isinstance(server_time, dict) else None
-            if server_time_ms is None:
+            server_time_ms = (
+                self._source_timestamp_ms("server_time", server_time)
+                if sections["server_time"].get("status") == "available" and isinstance(server_time, dict)
+                else None
+            )
+            finality_reference = "binance_server_time" if server_time_ms is not None else None
+            if server_time_ms is None and sections["mark_funding"].get("status") == "available":
                 mark = sections["mark_funding"].get("data")
-                server_time_ms = mark.get("time") if isinstance(mark, dict) else None
-            received_at = datetime.now(timezone.utc).isoformat()
+                mark_time_ms = self._source_timestamp_ms("mark_funding", mark) if isinstance(mark, dict) else None
+                if mark_time_ms is not None:
+                    server_time_ms = mark_time_ms
+                    finality_reference = "mark_funding_time_fallback"
+            candle_params = {"symbol": normalized, "interval": interval, "limit": limit}
+            candle_query = urlencode(candle_params)
+            candle_request_url = f"{self.base_url}/fapi/v1/klines?{candle_query}"
             try:
-                candles_payload, candles_url = self._get_json(
-                    "/fapi/v1/klines", {"symbol": normalized, "interval": interval, "limit": limit})
-                candles = self._closed_candles(candles_payload, server_time_ms, interval, received_at)
+                candles_payload, candles_url = self._get_json("/fapi/v1/klines", candle_params)
+                candles_received_at = datetime.now(timezone.utc).isoformat()
+                candles = self._closed_candles(
+                    candles_payload, server_time_ms, interval, candles_received_at,
+                    finality_reference=finality_reference)
                 candles["source_url"] = candles_url
                 sections["candles"] = candles
             except BinanceFuturesResearchError as exc:
+                candles_received_at = datetime.now(timezone.utc).isoformat()
                 sections["candles"] = {
                     "status": "unavailable", "source": self.source,
-                    "source_url": f"{self.base_url}/fapi/v1/klines",
-                    "source_timestamp": None, "received_at": received_at,
+                    "source_url": candle_request_url,
+                    "source_timestamp": None, "received_at": candles_received_at,
                     "freshness": {"status": "unavailable", "age_ms": None},
                     "data": None, "error": {"message": str(exc), "upstream_status": exc.status_code,
                                             "retry_after": exc.retry_after},
                 }
 
+            received_at = datetime.now(timezone.utc).isoformat()
             available = sum(section.get("status") == "available" for section in sections.values())
             stale = sum(section.get("status") == "stale" for section in sections.values())
             unavailable = sum(section.get("status") not in {"available", "stale"} for section in sections.values())
@@ -446,7 +509,7 @@ class BinanceFuturesResearchAdapter:
                 "limitations": [
                     "Read-only public market data only; no account endpoints, API keys or order functions are used.",
                     "Mark/index prices and aggregated statistics are not the same as a latest trade event.",
-                    "Only completed klines are included; if Binance server time is unavailable, candle completion is not inferred.",
+                    "Completed klines use Binance server time; if unavailable, a fresh premiumIndex exchange timestamp may be used as an explicitly labelled fallback. If neither timestamp is fresh, candle completion is not inferred.",
                     "Top-trader account/position ratio endpoints are omitted because the current Binance documentation requires an API key.",
                     "Liquidation-event streams and historical liquidation archives are not included in this REST snapshot.",
                     "Derived values are descriptive features, not alpha signals, risk limits or trading instructions.",
