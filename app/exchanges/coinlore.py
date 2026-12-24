@@ -386,8 +386,12 @@ class CoinLoreAdapter:
                 "price_data_status": "aggregated_not_exchange_specific" if not price_error else "price_unavailable",
                 "price_error": price_error,
                 "live_verified": False, "coins": coins,
-                "cache_status": "fresh" if missing_ids else "cached",
-                "cache_age_seconds": 0 if missing_ids else 60,
+                "cache_status": "fresh" if missing_ids else ("cached" if selected else "not_needed"),
+                "cache_age_seconds": (
+                    0 if missing_ids else
+                    round(max((time.monotonic() - self._directory_price_cache[item["id"]][0]
+                               for item in selected if item["id"] in self._directory_price_cache), default=0), 2)
+                ),
                 "limitations": [
                     "The asset directory lists provider assets; listing does not prove an active tradable market.",
                     "USD quotes are aggregated provider observations, not exchange-specific latest trades.",
