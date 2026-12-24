@@ -1,4 +1,6 @@
 import json
+import threading
+import time
 
 import pytest
 
@@ -107,3 +109,39 @@ def test_top_10000_uses_ordered_position_when_provider_rank_is_null():
     assert result["coins"][0]["market_cap_rank"] == 1
     assert result["coins"][0]["provider_rank"] is None
     assert result["coins"][1]["market_cap_rank"] == 2
+
+
+def test_background_refresh_reports_progress_and_completes():
+    started = threading.Event()
+    release = threading.Event()
+    calls = []
+
+    def http_get(url, timeout):
+        calls.append(url)
+        if len(calls) == 1:
+            started.set()
+            assert release.wait(timeout=2)
+        start = int(url.split("start=")[1].split("&")[0])
+        return json.dumps(payload_for(start)).encode()
+
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None)
+    initial = adapter.start_background_refresh()
+    assert initial["status"] == "refreshing"
+    assert started.wait(timeout=1)
+
+    progress = adapter.refresh_status()
+    assert progress["status"] == "refreshing"
+    assert progress["pages_completed"] == 0
+    assert adapter.start_background_refresh()["status"] == "refreshing"
+
+    release.set()
+    deadline = time.monotonic() + 3
+    status = adapter.refresh_status()
+    while status["status"] == "refreshing" and time.monotonic() < deadline:
+        time.sleep(0.01)
+        status = adapter.refresh_status()
+
+    assert status["status"] == "ready"
+    assert status["pages_completed"] == 100
+    assert len(calls) == 100
+    assert len(adapter.get_top_market_cap()["coins"]) == 10000
