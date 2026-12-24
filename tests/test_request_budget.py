@@ -9,6 +9,7 @@ from app.request_budget import (
     DEFAULT_GLOBAL_REQUEST_BUDGETS,
     GlobalRequestBudgetMiddleware,
     GlobalRequestBudgetRule,
+    GlobalRequestBudgetState,
 )
 from app.security import AccessControlMiddleware
 
@@ -103,3 +104,46 @@ def test_default_budgets_cover_expensive_routes_not_health_or_status():
     assert all(not rule.matches("/api/v1/health", "GET") for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS)
     assert all(not rule.matches("/api/v1/coins/top-market-cap-10000/status", "GET") for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS)
     assert all(not rule.matches("/api/v1/coins/top-market-cap-10000/refresh", "POST") for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS)
+
+
+
+def test_budget_state_exposes_only_aggregate_admitted_and_rejected_metrics():
+    now = [100.0]
+    rule = GlobalRequestBudgetRule("shared", "/expensive/", 1, 60)
+    state = GlobalRequestBudgetState(rules=(rule,), clock=lambda: now[0])
+    assert state.consume(rule) == (True, 0, 0)
+    assert state.consume(rule) == (False, 60, 0)
+
+    group = state.snapshot()["groups"]["shared"]
+    assert group["requests_in_window"] == 1
+    assert group["remaining_requests"] == 0
+    assert group["admitted_requests_since_start"] == 1
+    assert group["rejected_requests_since_start"] == 1
+    assert group["retry_after_seconds_if_exhausted"] == 60
+    assert "client_ip" not in str(state.snapshot()).lower()
+    assert "symbol" not in str(state.snapshot()).lower()
+
+
+def test_main_request_budget_metrics_endpoint_is_private_and_authenticated(monkeypatch):
+    from app import main as main_module
+
+    client = TestClient(main_module.app)
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    assert client.get("/api/v1/operations/request-budget").status_code == 404
+
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setenv("APP_ACCESS_USERNAME", "owner")
+    monkeypatch.setenv("APP_ACCESS_PASSWORD", "test-password-with-more-than-16-chars")
+    assert client.get("/api/v1/operations/request-budget").status_code == 401
+
+    token = base64.b64encode(b"owner:test-password-with-more-than-16-chars").decode("ascii")
+    response = client.get(
+        "/api/v1/operations/request-budget",
+        headers={"Authorization": f"Basic {token}"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["scope"] == "all_visitors_on_one_application_process"
+    assert "coin-research" in body["groups"]
+    assert "admitted_requests_since_start" in body["groups"]["coin-research"]
+    assert "limitations" in body
