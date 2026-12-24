@@ -240,7 +240,8 @@ def test_multi_timeframe_analysis_keeps_each_timeframe_separate(monkeypatch):
 def test_shareable_coin_page_accepts_valid_binance_pair():
     response=client.get("/coin/BTCUSDT")
     assert response.status_code == 200
-    assert "Market candles" in response.text
+    assert "Bitcoin" in response.text
+    assert "Search a coin to analyze" in response.text
     assert 'id="chart-symbol"' in response.text
     assert 'id="coin-page-link"' in response.text
     assert "Search all listed coins" in response.text
@@ -340,7 +341,8 @@ def test_stablecoin_monitor_api_returns_upstream_unavailable(monkeypatch):
     monkeypatch.setattr(main.binance_adapter,"get_stablecoin_monitor",
                         lambda: (_ for _ in ()).throw(ExchangeDataError("rate limited",status_code=429)))
     response=client.get("/api/v1/stablecoins/monitor")
-    assert response.status_code == 429
+    assert response.status_code == 503
+    assert response.json()["detail"]["upstream_status"] == 429
     assert response.json()["detail"]["data_status"] == "unavailable"
 
 
