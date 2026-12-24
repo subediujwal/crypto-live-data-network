@@ -425,7 +425,7 @@ $("coin-quick-search").addEventListener("input",()=>{clearTimeout(quickSearchTim
 $("coin-quick-results").addEventListener("click",event=>{const result=event.target.closest("[data-quick-symbol]");if(result)selectQuickCoin(result.dataset.quickSymbol,result.dataset.quickName);});
 document.addEventListener("click",event=>{if(!event.target.closest("#quick-search"))$("coin-quick-results").hidden=true;});
 
-$("refresh").addEventListener("click",()=>{nextPriceRefreshAt=0;loadPrices();});
+const refreshButton=$("refresh");if(refreshButton)refreshButton.addEventListener("click",()=>{nextPriceRefreshAt=0;loadPrices();});
 $("analyze").addEventListener("click",()=>loadAnalysis());
 loadHealth();loadPrices();loadGlobalCoins();loadExchangeSnapshots();
 setInterval(()=>{if(!document.hidden)loadPrices();},30000);
