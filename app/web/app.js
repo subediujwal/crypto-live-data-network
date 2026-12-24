@@ -445,7 +445,7 @@ function researchFlattenFields(value,prefix="",depth=0,rows=[]){
 function researchFieldMarkup(value){
  if(value===null||value===undefined)return "—";
  const textValue=String(value);
- if(typeof value==="string"&&/^https?:\\/\\//i.test(value))return '<a href="'+safe(value)+'" target="_blank" rel="noopener noreferrer">'+safe(value)+'</a>';
+ if(typeof value==="string"&&/^https?:\/\//i.test(value))return '<a href="'+safe(value)+'" target="_blank" rel="noopener noreferrer">'+safe(value)+'</a>';
  return safe(textValue);
 }
 function researchMetric(label,value,detail="",valueId=""){
