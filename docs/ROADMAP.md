@@ -89,3 +89,19 @@ This roadmap describes the current GitHub `main` implementation, not the older p
 - Render's current IP allowlist is `0.0.0.0/0`; the hosted site/API is reachable publicly even though the GitHub repository is private.
 - CoinPaprika Free is documented for personal use and public redistribution/licensing is not resolved for an unrestricted hosted site. Do not expose this source publicly as licensed until the access model or provider permission is resolved.
 - The old open PRs #2, #3 and #4 are based on stale/diverged branches. Review and port only still-needed changes; do not merge them wholesale.
+
+
+## Phase 9 — Load, capacity and provider budgets
+
+- [x] Audit Render Free service configuration, sparse CPU/memory/bandwidth samples, provider inventory and current source/deployment gap.
+- [x] Document current process-local cache and request-budget limits.
+- [x] Record that the separate New Research static dashboard calls Binance directly and does not yet use this API as a shared gateway.
+- [ ] Add structured, privacy-safe route/provider metrics, latency buckets, in-flight counters and cache hit/miss/stale counts.
+- [ ] Add durable aggregate capacity snapshots and an operational audit view.
+- [ ] Design a shared quota/cache interface before any multi-instance deployment; current Free plan supports only one web-service instance.
+- [ ] Add mock-based concurrency and failure tests for bursts, provider 429/418, cache stampedes and restart during long CoinLore refresh.
+- [ ] Review the 88-commit deployed API/source divergence before any release; do not deploy blindly.
+- [ ] Confirm exact Render monthly included instance-hour, bandwidth and build-minute usage in Billing.
+- [ ] Integrate the separate static dashboard only after a shared cached market-data API and provider licensing/access model are approved.
+
+Audit: `docs/research/LOAD_CAPACITY_AND_PROVIDER_BUDGET_AUDIT_2026-12-25.md`.

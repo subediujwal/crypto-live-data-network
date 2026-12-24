@@ -879,3 +879,14 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Main CI `51677612274` passed: 212 backend tests / 1 warning, frontend syntax and 22 frontend regressions.
 - Audit: `docs/research/EXPENSIVE_OPERATION_ACCESS_AUDIT_2026-12-25.md`.
 - Next: continue analyst API integration, durable history assessment, accessible OHLCV alternative, and live website verification. Keep deployment gated by provider licensing, access model and explicit owner approval.
+
+
+## 2026-12-25 — load/capacity/provider budget audit
+
+- Added `docs/research/LOAD_CAPACITY_AND_PROVIDER_BUDGET_AUDIT_2026-12-25.md` and Phase 9 to `docs/ROADMAP.md`.
+- Render API Free service `crypto-live-data-network-api` has one instance, 512 MiB memory limit and 0.15 CPU-unit limit. Sparse samples peaked around 76.1 MiB memory; CPU samples were about 1.1% of the reported limit. Returned bandwidth points sum to about 9.098 MB, not a complete monthly total.
+- Render HTTP request metrics and request-log query returned no data; internal health checks in app logs are not user visits. Exact workspace usage must be checked in Billing → Monthly Included Usage.
+- Current repository main is 88 commits ahead of deployed API commit; auto-deploy is disabled. Do not assume main's rate budgets/metrics/security are in production.
+- Existing main has process-local request budgets, TTL/single-flight caches, Binance 429/418 cooldown, CoinLore pacing and single-flight Top 10,000 refresh. These are single-instance guards, not distributed quotas.
+- The New Research static dashboard is separate and calls Binance Futures directly from browsers; it does not currently use this API. Its current refresh costs 24 HTTP calls / 72 Binance request-weight units per minute per open tab.
+- No horizontal scaling, paid infrastructure or production deployment. Next: implement privacy-safe durable metrics, optimize redundant browser candle polling, then run mock-based load tests and design shared-cache integration.
