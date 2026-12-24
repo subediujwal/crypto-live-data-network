@@ -1065,3 +1065,17 @@ Important: this review note may predate the current README and implementation. D
 - Current main contains the private-only forced hourly refresh guard (PR #67 / commit `4f680236b7ba7463177fd88c4384b9f923444158`) and private-only aggregate request-budget diagnostics at `GET /api/v1/ops/request-budgets` (commit `2c6e327669f27d53cd5746bd91542058ae38e1d8`). Public force requests return 403; public metrics requests return 404; private mode is protected by existing HTTP Basic middleware.
 - Exact-head CI run `51677494187` passed on `4f680236b7ba7463177fd88c4384b9f923444158`: 212 backend tests / 1 existing Starlette deprecation warning, frontend JavaScript syntax and 22 frontend market-data regressions.
 - Next: audit the Top 10,000 refresh POST and other expensive operations; continue bounded analyst API integration, durable history, accessible OHLCV, scheduled research publication and live dashboard verification. Production deployment remains gated by access model, provider licensing and explicit approval.
+
+
+
+## 2026-12-25 — Expensive/forced operation audit complete
+
+- Audited all POST/PUT/PATCH/DELETE route decorators and explicit force parameters in `app/main.py`.
+- Only POST route is the public, user-triggered Top 10,000 refresh. Its adapter returns ready cache, coalesces concurrent requests into one background thread, and enforces the longer of the five-minute local retry cooldown and provider Retry-After cooldown after failure.
+- CoinLore provider calls are serialized and paced at approximately one request per second. The API returns HTTP 429 with Retry-After while cooldown is active.
+- GET status is read-only; snapshot GET is cache-only. Both are safe to poll/read without initiating provider work.
+- The only force query is hourly latest research; it is now private-mode-only after PR #67.
+- Existing tests cover explicit retry, in-progress single-flight, local cooldown, provider cooldown, ready-cache short-circuit and API Retry-After.
+- Main CI run `51677612274` on `677b7be9cd8d0fc2e9e845dc7ad7ca098bea8653` passed: 212 backend tests / 1 warning, frontend syntax and 22 frontend regressions.
+- Decision: no additional limiter or auth gate needed for the public Top 10,000 POST; preserve the UI workflow. Detailed report: `docs/research/EXPENSIVE_OPERATION_ACCESS_AUDIT_2026-12-25.md`.
+- No Render settings, secrets, paid resources, or production deployment changed.
