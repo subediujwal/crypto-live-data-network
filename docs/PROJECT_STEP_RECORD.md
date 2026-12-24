@@ -588,3 +588,10 @@ Important: this review note may predate the current README and implementation. D
 - Added unit tests for JSON and SSE parsing, request headers/arguments, caching, HTTP 429 cooldown, adapter integration and frontend display. Exact-head CI run 51633707341 passed all backend and frontend checks. PR #25 merged as 36edd2bd7eebb83bcccdc2f852d58b8f09245e58 and Render deployment dep-dcmlacui0phs738tgvlg is live. Build succeeded; logs confirmed GET / and GET /api/v1/health HTTP 200. The live profile now includes the MCP enrichment; a real profile API/MCP response was not independently read back because external HTTP probes to Render were blocked.
 
 - The deployed MCP enrichment uses one read-only research_coin call per opened coin profile, with 900-second in-process caching. It does not bulk-prefetch all 10,000 reports; rank navigation lets users browse sequentially, and each profile is fetched on demand.
+
+
+## 2026-12-24 — Expanded MCP research detail
+- Expanded the single research_coin call into a composite report using six read-only tools: research_coin, get_support_resistance (daily and weekly), get_technical_analysis, get_price_forecast and get_coin_news (up to 25 headlines).
+- The profile now preserves full daily/weekly pivot and Fibonacci levels, confluence zones, extended moving averages and oscillators, 13-day and long-term forecast scenarios, model backtest metrics, benchmark correlations and news links. Every subtool has its own status, source timestamp, raw JSON-RPC response and explicit unavailable state.
+- Tool calls are sequential and paced at approximately one per second. HTTP 429/503 stops remaining MCP calls and labels them not_requested; partial reports use a shorter 120-second cache, full reports 900 seconds.
+- Added UI detail panels and tool coverage status; the MCP report remains optional and does not block the eleven REST sections.
