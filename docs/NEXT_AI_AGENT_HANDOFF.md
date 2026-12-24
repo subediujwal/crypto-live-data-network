@@ -957,3 +957,10 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Added visible Binance Spot data attribution and links to the official Binance API Market Data Terms and CC BY-NC-SA 4.0. Commercial/monetized use requires separate written permission.
 - PR #75 remains open for final review/merge. No Render configuration or production deployment changed. Do not deploy until P0 access/licensing gates are resolved, including CoinPaprika Free public redistribution scope.
 \n
+
+## 2026-12-25 — Exact-head PR #75 verification
+
+- Latest PR branch head: ab6cdd50b33f59cbdbc42180a67851bf98f4dfbe.
+- Exact-head CI runs 51682557174 and 51682551765 both passed: backend tests, frontend JavaScript syntax, and frontend market-data regression tests.
+- Visible Binance Spot attribution and official API Market Data Terms / CC BY-NC-SA 4.0 links are included in the Market Research & Signals workspace.
+- Source PR #75 is ready for review/merge. No production deployment has been triggered. The public/private access model and CoinPaprika Free public redistribution scope remain P0 release gates.
