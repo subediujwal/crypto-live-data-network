@@ -92,3 +92,15 @@ def test_top_10000_legacy_and_current_routes_share_one_budget():
     assert middleware._consume(client, current) == (True, 0)
     assert middleware._consume(client, current) == (True, 0)
     assert middleware._consume(client, legacy)[0] is False
+
+
+def test_hourly_cache_reads_are_not_limited_but_force_refresh_is():
+    from app.rate_limit import DEFAULT_RATE_LIMIT_RULES
+
+    middleware = EndpointRateLimitMiddleware(_app(), rules=DEFAULT_RATE_LIMIT_RULES)
+    path = "/api/v1/research/hourly/latest"
+    assert middleware._rule_for(path, "GET", b"") is None
+    rule = middleware._rule_for(path, "GET", b"force=true")
+    assert rule is not None
+    assert middleware._consume("192.0.2.15", rule) == (True, 0)
+    assert middleware._consume("192.0.2.15", rule) == (False, 60)
