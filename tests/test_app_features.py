@@ -412,7 +412,8 @@ def test_top_10000_market_cap_route_returns_10000_ranked_assets(monkeypatch):
         "received_at": "2026-12-24T00:00:01+00:00",
         "data_status": "aggregated_market_data", "live_verified": False,
     } for i in range(1, 10001)]
-    monkeypatch.setattr(main.coinlore_adapter, "get_top_market_cap", lambda: {
+    monkeypatch.setattr(main.coinlore_adapter, "refresh_status", lambda: {"status": "ready"})
+    monkeypatch.setattr(main.coinlore_adapter, "get_top_market_cap", lambda **kwargs: {
         "schema_version": "1.0", "source": "CoinLore API",
         "sort": "market_cap_desc", "limit": 10000,
         "data_status": "aggregated_not_exchange_specific",
@@ -431,22 +432,39 @@ def test_top_10000_route_exposes_provider_unavailable(monkeypatch):
     from app.exchanges.coinlore import CoinLoreDataError
     def unavailable():
         raise CoinLoreDataError("provider unavailable", status_code=503)
-    monkeypatch.setattr(main.coinlore_adapter, "get_top_market_cap", unavailable)
+    monkeypatch.setattr(main.coinlore_adapter, "refresh_status", lambda: {"status": "ready"})
+    monkeypatch.setattr(main.coinlore_adapter, "get_top_market_cap", lambda **kwargs: unavailable())
     response = client.get("/api/v1/coins/top-market-cap-10000")
     assert response.status_code == 503
     assert response.json()["detail"]["source"] == "coinlore"
 
 
-def test_top_10000_status_starts_non_blocking_refresh(monkeypatch):
+def test_top_10000_status_is_read_only_and_does_not_start_refresh(monkeypatch):
     from app import main
-    monkeypatch.setattr(main.coinlore_adapter, "start_background_refresh", lambda **kwargs: {
+    monkeypatch.setattr(main.coinlore_adapter, "refresh_status", lambda: {
         "status": "refreshing", "pages_completed": 12, "pages_total": 100,
         "progress_pct": 12, "error": None,
     })
+    monkeypatch.setattr(
+        main.coinlore_adapter, "start_background_refresh",
+        lambda **kwargs: (_ for _ in ()).throw(AssertionError("GET status must not start refresh")),
+    )
     response = client.get("/api/v1/coins/top-market-cap-10000/status")
     assert response.status_code == 200
     assert response.json()["status"] == "refreshing"
     assert response.json()["pages_completed"] == 12
+
+
+def test_top_10000_idle_status_is_read_only(monkeypatch):
+    from app import main
+    monkeypatch.setattr(main.coinlore_adapter, "refresh_status", lambda: {"status": "idle"})
+    monkeypatch.setattr(
+        main.coinlore_adapter, "start_background_refresh",
+        lambda **kwargs: (_ for _ in ()).throw(AssertionError("GET status must not start refresh")),
+    )
+    response = client.get("/api/v1/coins/top-market-cap-10000/status")
+    assert response.status_code == 200
+    assert response.json()["status"] == "idle"
 
 
 def test_top_10000_refresh_endpoint_allows_explicit_retry(monkeypatch):
@@ -765,3 +783,30 @@ def test_analysis_caches_use_symbol_interval_and_limit_as_distinct_keys(monkeypa
 
     assert all(response.status_code == 200 for response in (first, same_key, other_interval, other_limit))
     assert len(calls) == 3
+
+
+def test_top_10000_direct_get_does_not_start_synchronous_cold_fetch(monkeypatch):
+    from app import main
+
+    monkeypatch.setattr(main.coinlore_adapter, "refresh_status", lambda: {"status": "idle"})
+    monkeypatch.setattr(
+        main.coinlore_adapter, "get_top_market_cap",
+        lambda **kwargs: (_ for _ in ()).throw(AssertionError("cold GET must not fetch provider pages")),
+    )
+    response = client.get("/api/v1/coins/top-market-cap-10000")
+    assert response.status_code == 503
+    assert response.json()["detail"]["status"] == "idle"
+
+
+def test_top_10000_direct_get_returns_retry_after_while_background_refresh_runs(monkeypatch):
+    from app import main
+
+    monkeypatch.setattr(main.coinlore_adapter, "refresh_status", lambda: {"status": "refreshing", "pages_completed": 4})
+    monkeypatch.setattr(
+        main.coinlore_adapter, "get_top_market_cap",
+        lambda **kwargs: (_ for _ in ()).throw(AssertionError("refreshing GET must not block on provider pages")),
+    )
+    response = client.get("/api/v1/coins/top-market-cap-10000")
+    assert response.status_code == 503
+    assert response.headers["retry-after"] == "5"
+    assert response.json()["detail"]["refresh_status"]["pages_completed"] == 4
