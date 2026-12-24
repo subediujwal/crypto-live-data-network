@@ -12,12 +12,22 @@ const end = source.indexOf("\n}\n\nlet selectedCoinName", start);
 assert.notEqual(start, -1, "dashboard price loader must exist");
 assert.notEqual(end, -1, "dashboard price loader must be complete");
 const loaderSource = source.slice(start, end + 2);
+const metaStart = source.indexOf("function updateTradeMeta(key){");
+const metaEnd = source.indexOf("\\nasync function loadPrices", metaStart);
+assert.notEqual(metaStart, -1, "trade freshness renderer must exist");
+assert.notEqual(metaEnd, -1, "trade freshness renderer must be complete");
+const metaSource = source.slice(metaStart, metaEnd);
+const getStart = source.indexOf("async function get(path,");
+const getEnd = source.indexOf("\\nasync function loadHealth", getStart);
+assert.notEqual(getStart, -1, "bounded API request helper must exist");
+const getSource = source.slice(getStart, getEnd);
 
 function harness(get) {
   const elements = new Map(["btc-price", "btc-meta", "eth-price", "eth-meta"].map(id => [id, { textContent: "" }]));
   const context = {
     pricesLoading: false,
     nextPriceRefreshAt: 0,
+    displayedTrades: {},
     Date,
     Number,
     Promise,
@@ -25,6 +35,7 @@ function harness(get) {
     fmt: (value, quote) => value == null ? "—" : String(value) + " " + quote,
     $: id => elements.get(id) || { textContent: "" },
   };
+  context.updateTradeMeta = vm.runInNewContext("(" + metaSource + ")", context);
   const loadPrices = vm.runInNewContext("(" + loaderSource + ")", context);
   return { loadPrices, elements, context };
 }
@@ -54,9 +65,20 @@ test("dashboard price cards request Coinbase native USD products, not failing Bi
   assert.equal(h.elements.get("btc-price").textContent, "67000 USD");
   assert.equal(h.elements.get("eth-price").textContent, "3500 USD");
   assert.match(h.elements.get("btc-meta").textContent, /LIVE-VERIFIED/);
-  assert.match(h.elements.get("btc-meta").textContent, /event age 1s/);
+  assert.match(h.elements.get("btc-meta").textContent, /event age \\d+s/);
   assert.match(h.elements.get("btc-meta").textContent, /BTC-USD/);
   assert.match(h.elements.get("btc-meta").textContent, /event .*received/);
+});
+
+
+test("displayed Coinbase trade ages continuously and becomes stale after its event-time limit", async () => {
+  const h = harness(async url => freshTrade("67000", url.includes("BTC-USD") ? "BTC-USD" : "ETH-USD"));
+  await h.loadPrices();
+  assert.match(h.elements.get("btc-meta").textContent, /LIVE-VERIFIED/);
+  h.context.displayedTrades.btc.trade.source_timestamp = new Date(Date.now() - 45000).toISOString();
+  h.context.updateTradeMeta("btc");
+  assert.match(h.elements.get("btc-meta").textContent, /STALE/);
+  assert.doesNotMatch(h.elements.get("btc-meta").textContent, /LIVE-VERIFIED/);
 });
 
 test("stale Coinbase trade is displayed as stale, never live-verified", async () => {
@@ -91,6 +113,40 @@ test("overlapping dashboard price refreshes are skipped", async () => {
   release();
   await first;
   assert.equal(h.context.pricesLoading, false);
+});
+
+
+test("API helper aborts timed-out requests with a visible timeout message", async () => {
+  const context = { API: "", AbortController, setTimeout, clearTimeout, Promise, Error, Number, fetch: (_url, options) => new Promise((_resolve, reject) => {
+    options.signal.addEventListener("abort", () => { const error = new Error("aborted"); error.name = "AbortError"; reject(error); }, { once: true });
+  }) };
+  const get = vm.runInNewContext("(" + getSource + ")", context);
+  await assert.rejects(get("/slow", { timeoutMs: 10 }), /Request timed out after 1 seconds/);
+});
+
+test("API helper forwards caller cancellation to fetch", async () => {
+  let requestSignal;
+  const context = { API: "", AbortController, setTimeout, clearTimeout, Promise, Error, Number, fetch: (_url, options) => {
+    requestSignal = options.signal;
+    return new Promise((_resolve, reject) => requestSignal.addEventListener("abort", () => { const error = new Error("aborted"); error.name = "AbortError"; reject(error); }, { once: true }));
+  } };
+  const get = vm.runInNewContext("(" + getSource + ")", context);
+  const caller = new AbortController();
+  const pending = get("/chart", { signal: caller.signal, timeoutMs: 1000 });
+  caller.abort();
+  await assert.rejects(pending, error => error.name === "AbortError");
+  assert.equal(requestSignal.aborted, true);
+});
+
+test("chart requests cancel superseded work and validate venue, product, timeframe and candle order", () => {
+  assert.match(source, /let chartController=null;/);
+  assert.match(source, /if\(chartController\)chartController\.abort\(\)/);
+  assert.match(source, /get\(endpoint,\{signal:requestController\.signal\}\)/);
+  assert.match(source, /d\.exchange!==exchange/);
+  assert.match(source, /d\.symbol!==venueSymbol/);
+  assert.match(source, /d\.timeframe!==expectedTimeframe/);
+  assert.match(source, /v\.t<=values\[i-1\]\.t/);
+  assert.match(source, /document\.addEventListener\("visibilitychange"/);
 });
 
 test("dashboard starts without the optional refresh button and defaults chart to Coinbase", () => {
