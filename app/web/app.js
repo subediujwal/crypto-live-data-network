@@ -153,14 +153,23 @@ async function loadChart(){
   const max=Math.max(...values.map(v=>v.h));const min=Math.min(...values.map(v=>v.l));
   const range=max-min||Math.max(max*.001,1);
   const pad={top:18,right:76,bottom:28,left:8};const plotW=width-pad.left-pad.right;const plotH=height-pad.top-pad.bottom;
-  const y=v=>pad.top+(max-v)/range*plotH;
+  const pricePlotH=plotH*.72;const volumeTop=pad.top+pricePlotH+12;const volumePlotH=Math.max(0,plotH-pricePlotH-12);
+  const y=v=>pad.top+(max-v)/range*pricePlotH;
   ctx.font="11px monospace";ctx.textAlign="left";ctx.lineWidth=1;
   for(let i=0;i<=4;i++){
-   const value=max-range*i/4,yy=pad.top+plotH*i/4;
+   const value=max-range*i/4,yy=pad.top+pricePlotH*i/4;
    ctx.strokeStyle="#294057";ctx.beginPath();ctx.moveTo(pad.left,yy);ctx.lineTo(width-pad.right,yy);ctx.stroke();
    ctx.fillStyle="#a6b7c9";ctx.fillText(value.toLocaleString("en-US",{maximumFractionDigits:2}),width-pad.right+7,yy+4);
   }
   const step=plotW/candles.length;const body=Math.max(2,Math.min(13,step*.62));
+  const maxVolume=Math.max(0,...candles.map(c=>Number(c.volume)||0));
+  ctx.strokeStyle="#294057";ctx.beginPath();ctx.moveTo(pad.left,volumeTop-6);ctx.lineTo(width-pad.right,volumeTop-6);ctx.stroke();
+  ctx.fillStyle="#8293a8";ctx.font="9px monospace";ctx.fillText("VOLUME",pad.left,volumeTop+10);
+  candles.forEach((c,i)=>{
+   const volume=Number(c.volume)||0;const barHeight=maxVolume>0?volume/maxVolume*Math.max(0,volumePlotH-14):0;
+   const x=pad.left+step*(i+.5);ctx.fillStyle=Number(c.close)>=Number(c.open)?"#69e0d0":"#ef8c91";ctx.globalAlpha=.48;
+   ctx.fillRect(x-body/2,volumeTop+volumePlotH-barHeight,body,barHeight);ctx.globalAlpha=1;
+  });
   values.forEach((v,i)=>{
    const x=pad.left+step*(i+.5);const rising=v.c>=v.o;const color=rising?"#69e0d0":"#ef8c91";
    ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=1.4;
