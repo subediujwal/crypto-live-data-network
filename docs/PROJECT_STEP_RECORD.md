@@ -1166,3 +1166,11 @@ Created `docs/WEBSITE_COMPLETION_CHECKLIST.md` as the single durable source of t
 - Created `feat/signal-hardening-followup` directly from that main commit and transplanted the 20 file-level differences from the audited follow-up tree into a single clean commit. This avoids carrying the older feature branch's 50-ahead/6-behind history into the next PR.
 - Master checklist and next-agent handoff now point to `feat/signal-hardening-followup`. The old `feat/global-search-market-signals` branch is historical and should not receive further work.
 - Next: run exact-head CI on this branch, review PR #76 diff, then address remaining research validation, historical backtesting, mobile/runtime checks and licensing/access gates.
+
+
+## 2026-12-25 — Latest-main release branch snapshot
+
+- Main advanced after the first clean follow-up snapshot. Created `feat/signal-hardening-release` from latest main `b107e885e0d8dd03b3b1b9c8b509116c67437745`.
+- Preserved the latest main `README.md`, `docs/DATA_CONTRACT.md`, and `docs/research/CONTINUATION_AUDIT_2026-12-25.md` while overlaying 20 audited code, test and handoff/checklist files from the follow-up work.
+- This is now the canonical release hardening branch. Do not continue on `feat/global-search-market-signals` or `feat/signal-hardening-followup`.
+- Re-run exact-head CI and review the new PR diff before merge.
