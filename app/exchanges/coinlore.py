@@ -30,8 +30,9 @@ class CoinLoreAdapter:
     page_size = 100
     cache_ttl_seconds = 300
 
-    def __init__(self, http_get=None, timeout_seconds: float = 15.0):
+    def __init__(self, http_get=None, timeout_seconds: float = 15.0, sleeper=None):
         self._http_get = http_get or self._default_http_get
+        self._sleep = sleeper or time.sleep
         self.timeout_seconds = timeout_seconds
         self._lock = threading.Lock()
         self._cache: tuple[float, dict] | None = None
@@ -75,6 +76,8 @@ class CoinLoreAdapter:
             normalized = []
             provider_timestamps = []
             for start in range(0, self.limit, self.page_size):
+                if start:
+                    self._sleep(1.0)
                 query = urlencode({"start": start, "limit": self.page_size, "currency": "USD"})
                 url = f"{self.base_url}{self.endpoint}?{query}"
                 try:
