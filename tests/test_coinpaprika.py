@@ -116,3 +116,5 @@ def test_top_100_keeps_named_assets_with_non_finite_market_caps_unranked_last():
     assert result["coins"][-1]["name"] == "Coin 1"
     assert result["coins"][-1]["market_cap_usd"] is None
     assert result["coins"][-1]["missing_fields"] == ["market_cap"]
+
+# CI validation branch: test logic mirrors PR #37.
