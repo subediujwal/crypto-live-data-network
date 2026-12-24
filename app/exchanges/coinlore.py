@@ -16,6 +16,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from app.exchanges.coinlore_mcp import CoinLoreMCPAdapter
+
 
 class CoinLoreDataError(RuntimeError):
     def __init__(self, message: str, *, status_code: int | None = None, retry_after: str | None = None):
@@ -32,8 +34,9 @@ class CoinLoreAdapter:
     page_size = 100
     cache_ttl_seconds = 300
 
-    def __init__(self, http_get=None, timeout_seconds: float = 15.0, sleeper=None):
+    def __init__(self, http_get=None, timeout_seconds: float = 15.0, sleeper=None, mcp_adapter=None):
         self._http_get = http_get or self._default_http_get
+        self._mcp_research = mcp_adapter or CoinLoreMCPAdapter(sleeper=sleeper)
         self._sleep = sleeper or time.sleep
         self.timeout_seconds = timeout_seconds
         self._lock = threading.Lock()
@@ -257,6 +260,7 @@ class CoinLoreAdapter:
                 cache[name] = (time.monotonic(), section)
                 sections[name] = section
 
+        sections["mcp_research"] = self._mcp_research.get_research(coin_id)
         available = [name for name, value in sections.items() if value.get("status") == "available"]
         unavailable = [name for name, value in sections.items() if value.get("status") != "available"]
         received_at = datetime.now(timezone.utc).isoformat()
@@ -278,6 +282,7 @@ class CoinLoreAdapter:
                 "Technical indicators are provider daily snapshots; forecasts are model outputs, not guaranteed future prices.",
                 "Historical OHLCV coverage is limited to the provider endpoint's available window.",
                 "Each provider section retains its own source timestamp when supplied and its service receipt timestamp.",
+                "MCP research adds support/resistance, historical benchmark correlations, model backtest accuracy and recent external headlines when available; external headlines are not verified by CoinLore and technical levels are not guaranteed to hold.",
             ],
         }
 
