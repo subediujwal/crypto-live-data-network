@@ -647,3 +647,8 @@ Important: this review note may predate the current README and implementation. D
 - Added descriptive derivatives features (basis, funding z-score, OI value change, taker-flow imbalance, global positioning, spread/depth imbalance and realized volatility). No API key, account endpoint, top-trader key-only endpoint, liquidation stream, order function or live trading signal is included. Data remains `live_verified=false`.
 - Added a manually loaded dashboard workspace. Opening it does not request data; the user must press Load. No background polling is added. Updated README, data contract, source inventory, tests and strategy research specification.
 - Exact-head CI pending. This branch is not merged or deployed. No paid resource, secret, exchange credential or production action was used.
+
+
+## 2026-12-24 correction — CoinLore MCP expansion merged, not deployed
+- PR #32 merged to `main` as `3d09f2fbcae83cb084fe108ac723722177e60867`; exact-head CI passed for `178f60da4ddea5ac2fe3c8d90291ef86c164d62d`.
+- Current production Render deployment is `dep-dcmlj7flot8c73a79us0` on commit `b59541ace443f72e92504773c18f96427c7bc421` (PR #28 research-first dashboard), status live. PR #32 expanded MCP changes are not deployed. Render auto-deploy remains disabled.
