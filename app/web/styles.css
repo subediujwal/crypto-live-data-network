@@ -97,7 +97,7 @@ body[data-view] main>.section{min-height:calc(100vh - 150px)}
 @media(min-width:851px){.app-home{padding-top:52px}.resource-grid{gap:14px}.resource-card{min-height:102px;padding:18px}}
 
 /* Left-side resource menu and compact homepage research signal. */
-.menu-toggle{width:38px;height:38px;flex:0 0 38px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--text);font:700 25px/1 system-ui;cursor:pointer;display:grid;place-items:center;transform:rotate(90deg)}
+.menu-toggle{width:38px;height:38px;flex:0 0 38px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--text);font:700 25px/1 system-ui;cursor:pointer;display:grid;place-items:center}
 .menu-toggle:hover{background:var(--blue-soft);border-color:#b9c7ff}
 .resource-menu-backdrop{position:fixed;inset:0;background:#0f172a66;z-index:30}
 .resource-menu{position:fixed;z-index:31;left:0;top:0;bottom:0;width:min(360px,88vw);padding:20px;background:#fff;box-shadow:18px 0 48px #0f172a22;transform:translateX(-105%);transition:transform .22s ease;overflow:auto}
