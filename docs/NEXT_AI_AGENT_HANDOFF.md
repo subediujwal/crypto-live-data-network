@@ -2,17 +2,17 @@
 
 **Current status — 2026-12-25 (supersedes the older handoff sections below)**
 
-- Active task: strengthen source provenance and directory data contracts before touching the production website.
-- Active draft PR #39: https://github.com/subediujwal/crypto-live-data-network/pull/39
-- Active branch: `foundation/source-provenance-audit`. Review the current branch head and exact-head GitHub Actions result before merging.
-- User confirms the project is for personal research for now. Provisional provider roles: CoinPaprika Top 100 primary with clearly labelled CoinLore fallback; CoinLore Top 10,000 and global directory; venue-native exchange feeds remain separate.
-- PR #39 adds page-level CoinLore timestamp consistency, safer CoinPaprika and Binance timestamp/numeric parsing, persistent provider attribution, and CoinLore directory/search finite-number and timestamp normalization. Missing optional metrics remain null and are listed in `missing_fields`.
-- Latest exact-head CI passed on commit `0bc30df8c944181c062deaba330d639e896e2da5`: backend 157 passed / 1 warning, frontend JavaScript syntax passed, and Node frontend market-data regression tests passed. Earlier failed runs exposed and helped correct the all-null quote status contract.
-- No provider replacement, paid service, production merge, Render configuration change, or deployment has been made. Production deployment remains subject to explicit owner approval.
-- Read `docs/research/SOURCE_PROVIDER_AUDIT.md` for provider terms and source-role decisions. Historical sections below are retained as project chronology and may describe older branches/PRs.
+- PR #75 is merged to main at merge commit 0e824bc1812378bb3fa7cc7d148483065f5a7151; it retired the Top 10,000 browser directory and added the public conditional 1h/4h/1d signal workspace.
+- Active post-merge follow-up branch: feat/global-search-market-signals; current audited head 20233d4eb19415a38991b8b1704156387c0d34b2. A new PR is required for the follow-up provider/licensing changes because PR #75 is already merged.
+- Exact-head CI passed on commit 20233d4eb19415a38991b8b1704156387c0d34b2, run 51683533193: backend 254 passed / 1 existing warning, frontend JavaScript syntax passed, and frontend market-data regressions 22 passed / 0 failed.
+- The Top 100 route now uses CoinLore's first 100 market-cap-ranked tickers, with a separate five-minute cache and shared provider pacing. CoinPaprika Free has been removed from active FastAPI wiring; its adapter/test module is dormant only.
+- The Top 10,000 browser directory and Top Gainers/Top Losers pages remain retired. Global Coin Search, separate coin research profiles, daily candlestick charts, Top 100, Binance Futures research and Market Research & Signals remain.
+- Public signal route: GET /api/v1/analysis/signal/{symbol}; on-demand, six requests per 60 seconds per service process. It requires completed Binance Spot 1h/4h/1d candles, server-clock finality, same-pair fresh event-time trade, consistent source/receipt timestamps, aligned trend/momentum/structure, and returns HOLD if requirements fail. It is read-only; no account access, exchange secrets, order placement or automated execution.
+- Binance-derived data/research is attributed and linked to CC BY-NC-SA 4.0 terms; non-commercial use only. No monetization or paid data. CoinLore's public API use requires visible attribution and fair-use pacing.
+- No production deployment has been performed for these post-merge follow-up changes. Render API service is documented as Free with autoDeploy=no; verify live settings before any manual deploy. No paid resources, plans, secrets or environment changes were made.
+- Read docs/WEBSITE_COMPLETION_CHECKLIST.md and docs/research/SOURCE_PROVIDER_AUDIT.md before continuing. First unchecked items: malformed/duplicate/low-sample signal rejection tests, Futures section provenance audit, live source smoke tests, broad coin-search/profile validation, and historical signal evaluation.
 
-
-Last updated: 2026-12-24
+Last updated: 2026-12-25
 
 ## Current mission
 Restore and verify real current market data visibly displayed on the production dashboard. Read CLAUDE.md, README.md, docs/PROJECT_STEP_RECORD.md, docs/ARCHITECTURE.md, docs/DATA_CONTRACT.md, and docs/FRONTEND_AND_ANALYSIS.md before further edits.
@@ -980,3 +980,4 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Licensing is a P0 release gate. CoinLore's API page says API data may be used commercially with visible attribution and recommends about one request/second with caching. Binance API Market Data Terms v1.0 (last updated 2026-12-04) apply CC BY-NC-SA 4.0, require same-license attribution for redistributed derivatives, exclude commercial use without a separate written enterprise licence, prohibit hosting/commercial exploitation of raw or derivative feeds, and prohibit compensated third-party signal distribution. Obtain written clarification for the planned public website display of Binance-derived signals/charts or replace that signal data source with a license clearly allowing public redistribution. Do not monetize or compensate signals in the meantime.
 - Current branch vs `main` was 50 commits ahead / 6 behind at the last compare; PR #75 is closed/merged. Recheck compare and create a clean follow-up PR after reconciling main's six newer commits. Do not force-push or rewrite history without inspecting the current branch.
 - No production deployment, paid resources, exchange secrets or trading execution were enabled.
+

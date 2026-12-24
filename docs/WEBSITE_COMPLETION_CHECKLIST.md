@@ -23,12 +23,12 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - [x] Search results open individual asset research profiles in a separate tab.
 - [x] Individual profiles expose provider-sourced detail sections and a historical daily candlestick chart where data is available.
 - [x] The website's redundant Top 10,000 directory and Top Gainers/Top Losers navigation/UI have been retired on the active feature branch. Keep the backend Top 10,000 API/cache only for optional future research use; do not restore the heavy directory without a demonstrated need.
-- [x] The smaller Top 100 market overview remains a distinct, useful market snapshot.
+- [x] The smaller Top 100 market overview remains and uses CoinLore's first 100 market-cap-ranked tickers; CoinPaprika Free is no longer an active API source.
 - [x] A Binance USD-M Futures research panel exists for on-demand descriptive funding/open-interest/taker-flow/order-book and candle evidence; it does not use account or order endpoints.
 - [x] A separate three-timeframe Binance Spot market-signal panel exists (`GET /api/v1/analysis/signal/{symbol}`) and renders conditional BUY/SELL scenarios, 1h/4h/1d evidence, reference price, source/freshness state and quality reasons.
 - [x] The public signal endpoint is designed to require same-exchange candle evidence plus a fresh event-time-verified trade before a directional signal is eligible; otherwise it must return HOLD/no eligible scenario.
 - [x] The UI does not place orders or enable automated execution.
-- [x] Exact-head CI passed on feature-branch commit `a4030c59fbe61ed09eaac63aeeb7e25296dcb1dc` (run 51683336561); live runtime/browser verification remains open.
+- [x] Exact-head CI passed on feature-branch commit `20233d4eb19415a38991b8b1704156387c0d34b2` (run 51683533193): backend 254 passed / 1 warning, frontend JavaScript syntax passed, and 22 frontend regressions passed; live runtime/browser verification remains open.
 
 ## Active work queue — execute sequentially
 
@@ -38,8 +38,9 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - [x] Reviewed PR #75 and the active branch diff; removed Top 10,000/Top Gainers/Top Losers frontend references while retaining global search, Top 100 overview, coin profiles, chart and research navigation.
 - [x] Frontend regression tests verify global CoinLore search suggestions, Enter-to-search fallback, profile routing in a separate tab and retry/error handling; browser-device testing remains open in Step 7.
 - [x] Frontend regression tests confirm the Top 10,000 directory and Top Gainers/Top Losers pages are absent and the browser uses global search rather than the 100-page snapshot.
-- [x] Top 100 is retained as a separate CoinLore market-cap preview; source code and backend tests verify the 100-row contract.
+- [x] Top 100 is retained as a separate CoinLore market-cap preview; the first /tickers/ page is one 100-row request, has a separate five-minute cache, shares the paced adapter lock, and is covered by API/adapter tests.
 - [x] Recorded exact-head commit, run ID, test totals and the remaining warning in the work log below.
+- [x] Reviewed the post-PR #75 follow-up diff: CoinPaprika was removed from active FastAPI wiring; no Render settings, paid resources, secrets, account endpoints or order functions changed.
 
 ### Step 2 — Verify every research route and data contract (P0)
 - [x] Audited the public signal route, supported quote/symbol validation, shared 6/60s request budget, 15-second candle cache, fresh per-request trade, source/event/receipt timestamps, upstream error propagation and response contract.
@@ -49,7 +50,7 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - [x] Added Binance server-time lookup with a short monotonic-clock cache; candle finality uses the exchange clock. Local-clock fallback is explicitly labelled and ineligible for BUY/SELL.
 - [ ] Verify HOLD/no-opportunity output for missing candles, stale trade, quote mismatch, insufficient sample, malformed source data and restricted upstream access.
 - [x] Verified response and UI describe the evidence score as a deterministic weight, not a probability or win-rate estimate.
-- [ ] Add/retain deterministic unit and API tests for every eligibility and rejection condition.
+- [x] Added deterministic unit/API tests for bullish/bearish scenarios, missing/stale candles, stale/inconsistent trades, mixed-venue fallback, invalid quote pair, invalidation-side pivots, scenario ranges crossing zero, and public route behavior. Additional malformed/duplicate/low-sample edge cases remain open.
 - [ ] Exercise read-only live public endpoints from the permitted environment; document HTTP status, source, receipt time and any regional/provider restrictions. Never bypass 451/region blocks.
 
 ### Step 3 — Make research discovery and coin coverage dependable (P1)
@@ -59,10 +60,10 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - [ ] Test the profile's daily candlestick chart, empty state, range selector, resize behaviour and keyboard accessibility.
 - [ ] Add a clear path from a selected coin profile to the matching venue-native Spot pair research; never guess pair symbols.
 - [ ] Document the supported asset universe and provider coverage. Do not claim all 10,000+ coins are covered unless the global provider actually returns them.
-- [ ] Verify provider attribution and licence/redistribution terms for every displayed field before public exposure.
+- [x] Resolved CoinPaprika Free Top 100 exposure by switching the active route to CoinLore with visible attribution; Binance-derived signals have visible source attribution and CC BY-NC-SA 4.0 terms. Re-check before monetization or any change in use.
 
 ### Step 4 — Build out source-verified market research (P1)
-- [ ] Inventory free/public source options and document endpoint, owner, terms, attribution, quotas, CORS/server access, coverage and reliability before integration.
+- [x] Completed the first provider/licensing inventory for CoinLore, CoinPaprika, Binance, Coinbase and candidate aggregators; see docs/research/SOURCE_PROVIDER_AUDIT.md. Broader DeFi/on-chain source research remains open.
 - [ ] Prioritize reliable free market fundamentals and derivatives data: volume/liquidity, funding, open interest, basis, taker imbalance and order-book context where source semantics permit.
 - [ ] Evaluate DeFi TVL/protocol metrics and on-chain data as separate evidence families; identify chain, asset mapping, timestamp and methodology.
 - [ ] Keep each source and venue separately attributed. Never blend incompatible quote currencies, spot/perpetual markets, timestamps or methodologies into one number.
@@ -168,3 +169,14 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - **Step 2 exchange-clock finality:** commits `92c362f4d8fdfcf2124217417ee2873b43f1a429` through `a4030c59fbe61ed09eaac63aeeb7e25296dcb1dc`, run 51683336561: Binance server time controls candle completion; local-clock fallback is ineligible for directional scenarios.
 - **Source licensing review:** CoinLore API terms require visible attribution; Binance API Market Data Terms v1.0 (2026-12-04) impose CC BY-NC-SA 4.0/non-commercial and redistribution restrictions. Public display clarification remains a P0 gate.
 
+
+
+### 2026-12-25 follow-up — CoinLore-only public Top 100 and exact-head CI
+
+- Replaced the active Top 100 provider path from CoinPaprika Free + CoinLore fallback to a single CoinLore /tickers/ first-page request. The response must validate 100 unique assets with ordered market-cap ranks; no fallback to CoinPaprika is attempted.
+- Added a separate Top 100 five-minute cache while retaining the complete Top 10,000 cache. Both use the same CoinLore adapter and request lock, preserving provider pacing.
+- Removed CoinPaprika from active app.main imports, adapter instantiation, Top 100 route and /api/v1/data-quality source inventory. Legacy adapter and its unit tests remain inactive.
+- Updated the visible Top 100 source attribution to “Data provided by CoinLore”.
+- Added/updated Top 100 API, adapter, health/data-quality tests and documented the licensing decision in the source-provider audit.
+- Exact-head CI on commit 20233d4eb19415a38991b8b1704156387c0d34b2 passed run 51683533193: 254 backend tests passed (1 existing warning), JavaScript syntax passed, and 22 frontend regressions passed.
+- New follow-up PR is required because PR #75 has already been merged. Do not treat post-merge branch commits as part of PR #75.

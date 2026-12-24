@@ -1157,3 +1157,14 @@ Created `docs/WEBSITE_COMPLETION_CHECKLIST.md` as the single durable source of t
 - Added explicit market-signal shared request-budget test (6 per 60 seconds process-wide).
 - PR #75 merged to main at `0e824bc1812378bb3fa7cc7d148483065f5a7151`; follow-up hardening on the feature branch still needs a new PR after reconciling main's newer commits.
 - Official source-terms review: CoinLore API supports commercial use with visible attribution; Binance API Market Data Terms v1.0 (2026-12-04) are CC BY-NC-SA 4.0/non-commercial, restrict derivative-feed hosting and compensated third-party signal distribution. Written clarification or a separately licensed source is required before public release.
+
+
+## 2026-12-25 — Post-merge provider/licensing follow-up
+
+- PR #75 is already merged into main (merge commit 0e824bc1812378bb3fa7cc7d148483065f5a7151). The branch feat/global-search-market-signals contains post-merge follow-up commits and requires a new PR.
+- The CoinPaprika Free Top 100 provider path was removed from active app.main because the Free plan's customer-facing redistribution scope is not suitable for a publicly reachable site without Enterprise clarification.
+- Top 100 now calls coinlore_adapter.get_top_market_cap(limit=100), using one CoinLore /tickers/ page, unique/rank validation, a separate five-minute preview cache and the same paced adapter lock used by the optional Top 10,000 snapshot.
+- CoinPaprika adapter/tests remain dormant only; there is no active import, instance, route fallback or data-quality source entry.
+- Visible Top 100 attribution now credits CoinLore. Top 10,000 browser UI remains removed; backend snapshot remains optional.
+- Exact-head CI on 20233d4eb19415a38991b8b1704156387c0d34b2 passed run 51683533193: 254 backend tests passed with one existing warning; frontend syntax passed; 22 frontend regressions passed.
+- No Render setting, deployment, paid plan, provider secret, exchange credential, account endpoint or order-execution capability was changed.

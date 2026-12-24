@@ -12,8 +12,8 @@ This roadmap describes the current GitHub `main` implementation, not the older p
 - [x] Binance Spot ticker, OHLCV candles, rolling 24-hour statistics and latest public trade with event-time freshness checks.
 - [x] Coinbase OHLCV candles and latest public trade with event-time freshness checks.
 - [x] Bybit and Kraken read-only market adapters; Bybit candle route.
-- [x] CoinPaprika Top 100 market-cap rankings with labelled CoinLore fallback.
-- [x] CoinLore global asset catalogue/search and Top 10,000 market-cap directory.
+- [x] CoinLore Top 100 market-cap rankings from one /tickers/ page, visible attribution, separate five-minute cache and shared request pacing; CoinPaprika Free is inactive.
+- [x] CoinLore global asset catalogue/search and optional backend Top 10,000 market-cap snapshot; the Top 10,000 browser directory is retired.
 - [x] Numeric, rank and timestamp normalization; explicit null/missing-field handling; provider and receipt-time provenance.
 - [x] Top 10,000 page-level timestamp provenance and partial-refresh visibility.
 - [ ] Exchange WebSocket streaming with reconnect, sequence/gap handling and event-time verification.
@@ -50,7 +50,7 @@ This roadmap describes the current GitHub `main` implementation, not the older p
 - [x] Responsive market dashboard, global search, menu navigation and mobile/desktop layouts.
 - [x] Binance/Coinbase chart and timeframe controls with source-aware labels.
 - [x] Top 100 market-cap table with five-page client pagination.
-- [x] Top 10,000 directory with filtering, pagination, retry/progress states and missing-field labels.
+- [x] Retire the redundant Top 10,000 browser directory and Top Gainers/Top Losers pages; retain the backend snapshot API/cache for optional research.
 - [x] Per-coin research profile at `/asset/{coin_id}`; selecting a directory asset opens its profile separately.
 - [x] Coin profile daily candlestick chart using CoinLore aggregated USD OHLCV, clearly not an exchange-native live feed.
 - [x] Research sections retain independent availability, source, timestamps and raw provider responses.
@@ -79,7 +79,7 @@ This roadmap describes the current GitHub `main` implementation, not the older p
 - [ ] Expand coverage only after source semantics, tests and failure modes are verified.
 
 ## Market-directory release checks
-- [x] Top 100: CoinPaprika primary, labelled CoinLore fallback, source/receipt timestamps, missing-field normalization and visible provider attribution.
+- [x] Top 100: CoinLore-only market-cap-ranked first page, source/receipt timestamps, missing-field normalization and visible provider attribution.
 - [x] Top 10,000: CoinLore paginated snapshot, per-page provenance, progress/partial state and explicit incomplete-snapshot handling.
 - [ ] Verify the currently deployed API returns valid Top 100 and Top 10,000 results.
 - [ ] Verify the deployed directory pagination, selected-coin new-tab navigation and candlestick chart visually on mobile and desktop.
@@ -115,3 +115,10 @@ The three-timeframe conditional BUY/SELL/HOLD engine and Market Research & Signa
 - BUY/SELL scenario invalidation pivots are now checked against the live trade, and Binance server time is used to exclude forming candles. Local-clock fallback is not signal-eligible.
 - Exact-head CI passed at a4030c59 (run 51683336561): 254 backend tests passed with one warning, frontend syntax passed, 22 frontend regressions passed.
 - Public release is blocked pending Binance market-data redistribution/licensing clarification and final access/security review.
+
+
+## 2026-12-25 — CoinLore-only public Top 100 follow-up
+
+- CoinPaprika Free is no longer active in the public FastAPI application. The Top 100 route uses the first 100 CoinLore market-cap-ranked tickers, with a separate five-minute cache and shared one-request-per-second adapter pacing.
+- The optional CoinLore Top 10,000 snapshot remains backend-only; the browser directory and dependent mover pages remain retired.
+- Exact-head CI on follow-up branch commit 20233d4eb19415a38991b8b1704156387c0d34b2 passed run 51683533193: backend 254 passed / 1 warning, frontend syntax and 22 frontend regressions passed.
