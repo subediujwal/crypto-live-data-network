@@ -31,6 +31,7 @@ Tests: `pytest -q`
 - `GET /api/v1/health` — process health, separate from feed verification.
 - `GET /api/v1/data-quality` — configured venues and limitations.
 - `GET /api/v1/prices/BTCUSDT` — Binance price ticker (unverified; source event timestamp absent).
+- `GET /api/v1/stats/24h/binance/BTCUSDT` — rolling 24-hour price movement, base/quote volume and trade count (not event-time verified).
 - `GET /api/v1/last-trade/binance/BTCUSDT` — latest public Binance trade with event-time freshness check.
 - `GET /api/v1/last-trade/coinbase/BTC-USD` — latest public Coinbase trade with event-time freshness check.
 
