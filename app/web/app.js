@@ -370,6 +370,8 @@ $("analyze").addEventListener("click",()=>loadAnalysis());
 /* App-like home screen, resource routing and universal site search. */
 const RESOURCE_ITEMS=[
  {id:"hourly-research",title:"Hourly Research",description:"Scheduled BTC, ETH, BNB, XRP and SOL reports",icon:"◷",keywords:"hourly background research report"},
+ {id:"top-gainers",title:"Top Gainers",description:"Strongest positive 24-hour price changes",icon:"↗",keywords:"gainers winners positive movers"},
+ {id:"top-losers",title:"Top Losers",description:"Largest negative 24-hour price changes",icon:"↘",keywords:"losers decliners negative movers"},
  {id:"overview",title:"Market Overview",description:"Bitcoin, Ethereum and platform status",icon:"◫",keywords:"overview price snapshot status"},
  {id:"top-1000",title:"Top 1,000 Coins",description:"Rankings, USD prices and market caps",icon:"▤",keywords:"markets rankings coin directory"},
  {id:"top-coins",title:"Top 100 Coins",description:"Leading assets by market capitalization",icon:"★",keywords:"top assets market cap"},
