@@ -795,3 +795,13 @@ Important: this review note may predate the current README and implementation. D
 - Corrected the directory status calculation to use the normalized metric map and updated the existing quote-endpoint-unavailable test to expect `price_unavailable`.
 - Updated the active data-contract documentation to distinguish the CoinPaprika provider's current within-10-minute update window from the local five-minute cache/poll interval.
 - Exact-head CI must be rerun and pass before PR #39 is merged. The prior failing CI runs are retained as evidence that the new tests are exercising the error paths; they are not final verification.
+
+
+## 2026-12-25 — Exact-head CI passed for foundation PR #39
+
+- Current branch head at verification: `0bc30df8c944181c062deaba330d639e896e2da5`.
+- GitHub Actions run: https://github.com/subediujwal/crypto-live-data-network/actions/runs/51669032169
+- Result: success. Backend pytest: 157 passed / 1 warning. Frontend JavaScript syntax check passed. Node frontend market-data regression suite passed.
+- The run verifies the exact current branch head including CoinLore catalogue/search numeric normalization, malformed timestamp handling, and the explicit `price_unavailable` vs `partial_market_data` state distinction.
+- Earlier CI failures were not ignored: logs were inspected, the unbound local metric bug was fixed, and the existing unavailable-quote assertion was corrected to match the intended contract. This successful exact-head run supersedes those failed attempts.
+- PR #39 remains a draft pending final review/ready-for-review step. Production is unchanged; Render deployment has not been triggered.
