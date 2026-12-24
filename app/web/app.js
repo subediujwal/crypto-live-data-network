@@ -707,7 +707,7 @@ if(globalSearch){
   if(event.key==="Escape"){globalResults.hidden=true;globalSearch.blur();}
   if(event.key==="Enter"){
    const term=globalSearch.value.trim();
-   if(term){openResource("markets");$("coin-search").value=term;searchCoins();globalResults.hidden=true;}
+   if(term){$("coin-search").value=term;coinSearch=term;coinPage=1;openResource("markets");globalResults.hidden=true;}
   }
  });
  globalResults.addEventListener("click",event=>{
