@@ -82,13 +82,16 @@ class CoinLoreMCPAdapter:
                         messages.append(json.loads(data))
                     except json.JSONDecodeError:
                         continue
-            matching = [message for message in messages if message.get("id") == request_id]
+            matching = [
+                message for message in messages
+                if isinstance(message, dict) and message.get("id") == request_id
+            ]
             if matching:
                 envelope = matching[-1]
-            elif messages:
+            elif messages and isinstance(messages[-1], dict):
                 envelope = messages[-1]
             else:
-                raise CoinLoreMCPError("CoinLore MCP returned an empty event stream.")
+                raise CoinLoreMCPError("CoinLore MCP returned no JSON-RPC response in its event stream.")
         else:
             try:
                 envelope = json.loads(text)
