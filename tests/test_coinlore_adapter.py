@@ -170,10 +170,14 @@ def test_coin_research_returns_eleven_sections_and_caches_each_endpoint():
     def http_get(url, timeout):
         calls.append(url)
         endpoint = url.split("/api/v2", 1)[1].split("?", 1)[0]
-        return json.dumps({
+        payload = {
             "data": [{"id": "90", "name": "Bitcoin", "symbol": "BTC", "endpoint": endpoint}],
             "meta": {"synced_at": "2026-12-24T20:00:00Z"},
-        }).encode()
+        }
+        if endpoint == "/coin/technicals/":
+            payload["meta"] = {}
+            payload["updated_at"] = "2026-12-24T19:00:00Z"
+        return json.dumps(payload).encode()
 
     adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None)
     result = adapter.get_coin_research("90")
@@ -186,6 +190,7 @@ def test_coin_research_returns_eleven_sections_and_caches_each_endpoint():
     }
     assert len(calls) == 11
     assert result["sections"]["profile"]["source_timestamp"] == "2026-12-24T20:00:00Z"
+    assert result["sections"]["technicals"]["source_timestamp"] == "2026-12-24T19:00:00Z"
 
     cached = adapter.get_coin_research("90")
     assert len(calls) == 11
