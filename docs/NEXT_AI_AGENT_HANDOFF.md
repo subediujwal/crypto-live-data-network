@@ -454,7 +454,7 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 - PR #28 (research-first dashboard, lazy workspace loading, removal of browser polling, CoinLore directory ID/field normalization, and quantum-inspired futures research specification) is merged to `main` at `b59541ace443f72e92504773c18f96427c7bc421`.
 - Exact-head GitHub Actions run `51636667109` for commit `3d27daf1a72189d06558525f90e429c7aa780002` completed successfully; backend tests and frontend regressions passed.
 - Render service remains Free, branch `main`, auto-deploy disabled. No production deploy was triggered for PR #28. Keep the deployed site/version distinct from merged `main` until a separately authorized deployment is made.
-- Known independent production issue: hourly research latest/history proxy returns 503 when `GITHUB_RESEARCH_READ_TOKEN` is absent. Do not request/store secrets or claim the report is live. Multi-timeframe analysis 503 also remains a separate investigation item.
+- Production is still on commit `b59541ace443f72e92504773c18f96427c7bc421`; therefore the live service may still show the legacy token-based hourly research proxy and older multi-timeframe failure behavior. PR #36 has merged the no-token on-demand hourly report and Bybit Spot fallback into `main`, but those fixes are not deployed. Do not request/store secrets or claim production is fixed before a separately authorized deployment and live verification.
 - Binance Futures strategy documentation is a research specification; the initial read-only data adapter, API route and manually triggered workspace are in `feat/binance-futures-readonly-research-rebased` (not merged/deployed). Risk sizing, alpha, optimizer and execution capabilities remain unimplemented.
 
 
@@ -483,3 +483,11 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 - No API key, account endpoint, order endpoint, trading permission, paid service or quantum hardware is used. Top-trader API-key endpoints and liquidation streams are omitted.
 - Risk sizing, Kelly/CVaR, execution-cost optimizer, alpha signals, QUBO/QAOA, QMC and quantum-walk logic remain research plans, not implemented trading logic.
 - Production remains on deploy `dep-dcmlj7flot8c73a79us0`, commit `b59541ace443f72e92504773c18f96427c7bc421`. Render auto-deploy is disabled. PR #34 is merged but this Futures feature has not been deployed; do not deploy without separate authorization.
+
+
+## Additional research hardening — 2026-12-24
+- PR #35 merged bounded frontend request timeouts. The shared API helper defaults to 15 seconds; multi-section CoinLore profiles use 60 seconds; Futures snapshots and hourly report use 90 seconds; optional hourly history uses 30 seconds. Abort errors are surfaced. No polling timers were added.
+- PR #36 merged tokenless on-demand hourly market research and Bybit Spot candle fallback. Complete reports cache for one hour; partial for five minutes; unavailable for one minute. The report uses Binance Spot first and Bybit Spot only as a clearly labelled candle fallback. It never mixes a Binance trade observation with Bybit candles.
+- Bybit V5 candles are timestamped using Bybit response server time; missing server time is rejected. Incomplete candles are excluded. MACD(12,26,9) requires 34 completed observations.
+- The hourly GitHub Actions workflow is manual-only; the hourly cron schedule is disabled to avoid redundant background requests. Manual archival remains optional.
+- PR #34 Futures workspace, PR #35 timeout hardening and PR #36 hourly/Bybit fallback are all merged to `main`. Production is still on `b59541ace443f72e92504773c18f96427c7bc421`; none of these later features is deployed. Render auto-deploy remains disabled. Do not deploy without explicit authorization.
