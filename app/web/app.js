@@ -43,6 +43,37 @@ let coinPage=1;
 let coinPages=1;
 let coinSearch="";
 let coinsLoading=false;
+function renderAnalystScenario(scenario){
+ if(!scenario)return '<div class="empty">No scenario: data quality or fresh price requirements were not met.</div>';
+ const zone=scenario.entry_reference_range;
+ const rr=scenario.risk_reward;
+ return '<div class="scenario-card"><div class="scenario-head"><b>'+safe(scenario.direction.toUpperCase())+'</b><span class="tag">'+safe(scenario.status)+'</span></div><div class="scenario-grid"><div><small>ENTRY REFERENCE</small><strong>'+fmt(zone.low)+' – '+fmt(zone.high)+'</strong></div><div><small>INVALIDATION</small><strong>'+fmt(scenario.invalidation_level)+'</strong></div><div><small>TARGET 1</small><strong>'+fmt(scenario.targets[0])+'</strong></div><div><small>TARGET 2</small><strong>'+fmt(scenario.targets[1])+'</strong></div><div><small>R:R · TARGET 1 / 2</small><strong>'+rr.target_1.toFixed(2)+' / '+rr.target_2.toFixed(2)+'</strong></div><div><small>CONFIDENCE SCORE</small><strong>'+scenario.confidence.score+'/100 · '+safe(scenario.confidence.label)+'</strong></div></div><p>'+safe(scenario.activation_condition)+'</p><small class="muted">Evidence score, not a probability. Conditional research only.</small></div>';
+}
+async function loadAnalyst(){
+ const symbol=$("chart-symbol").value.trim().toUpperCase();
+ const status=$("analyst-status");
+ const button=$("run-analyst");
+ $("analyst-json-link").href="/api/v1/analyst/"+encodeURIComponent(symbol);
+ button.disabled=true;button.textContent="Analyzing…";
+ status.textContent="Fetching five completed-candle timeframes and independent exchange observations…";
+ $("analyst-summary").innerHTML='<div class="empty">Building source-aware report…</div>';
+ $("analyst-timeframes").innerHTML="";$("analyst-scenarios").innerHTML="";$("analyst-exchanges").innerHTML="";
+ try{
+  const report=await get("/api/v1/analyst/"+encodeURIComponent(symbol));
+  const market=report.current_market;
+  $("analyst-summary").innerHTML='<article class="metric"><span>RESEARCH BIAS</span><strong>'+safe(report.research_bias.replaceAll("_"," ").toUpperCase())+'</strong><small>'+safe(report.research_status)+'</small></article><article class="metric"><span>CURRENT REFERENCE</span><strong>'+fmt(market.price,market.quote_currency||"USD")+'</strong><small>'+safe(market.source||"No verified venue")+' · '+(market.live_verified?"verified recent trade":"not verified")+'</small></article><article class="metric"><span>DATA QUALITY</span><strong>'+safe(report.data_quality.status.toUpperCase())+'</strong><small>'+report.data_quality.successful_timeframes+'/'+report.data_quality.required_timeframes.length+' timeframes · '+report.data_quality.verified_recent_trade_venues+' verified trade venues</small></article>';
+  $("analyst-timeframes").innerHTML='<h3>TIMEFRAME ALIGNMENT</h3><div class="analyst-timeframe-grid">'+report.timeframes.map(item=>'<article class="metric"><span>'+safe(item.timeframe)+'</span><strong>'+safe((item.trend||"unavailable").toUpperCase())+'</strong><small>RSI '+(item.rsi_14===null||item.rsi_14===undefined?"—":Number(item.rsi_14).toFixed(1))+' · '+safe(item.data_status)+'</small></article>').join("")+'</div>';
+  $("analyst-scenarios").innerHTML='<h3>CONDITIONAL SCENARIOS</h3><div class="analyst-scenario-grid">'+renderAnalystScenario(report.scenarios.bullish)+renderAnalystScenario(report.scenarios.bearish)+'</div>';
+  $("analyst-exchanges").innerHTML='<h3>EXCHANGE COMPARISON</h3><div class="analyst-exchange-grid">'+report.exchange_comparison.map(item=>'<div class="exchange-pill"><b>'+safe(item.exchange)+'</b><strong>'+fmt(item.price,item.quote_currency||"USD")+'</strong><small>'+safe(item.data_status)+' · '+(item.live_verified?"verified":"unverified")+'</small></div>').join("")+'</div>';
+  const reasons=report.no_opportunity_reasons||[];
+  const age=report.cache_age_seconds!==null&&report.cache_age_seconds!==undefined?" · cache "+Math.round(Number(report.cache_age_seconds))+"s":"";
+  status.textContent="Source-aware report · "+safe(report.symbol)+" · "+safe(report.generated_at)+" · "+safe(report.data_quality.status)+age+(reasons.length?" · "+reasons.join(" "):"");
+ }catch(e){
+  $("analyst-summary").innerHTML='<div class="empty">Analyst report unavailable: '+safe(e.message)+'</div>';
+  status.textContent="Analyst request failed: "+safe(e.message);
+ }finally{button.disabled=false;button.textContent="Analyze current pair";}
+}
+
 function renderMarketRanking(rows,kind){
  if(!Array.isArray(rows)||!rows.length)return '<p class="empty">No qualifying data in the current provider coverage window.</p>';
  return rows.map((coin,index)=>{
@@ -313,4 +344,4 @@ $("chart-older").addEventListener("click",()=>{
  chartEndTimeMs=Math.max(0,Date.parse(state.candles[0].open_time)-1);loadChart();
 });
 $("chart-latest").addEventListener("click",()=>{chartEndTimeMs=null;loadChart();});
-const coinMatch=window.location.pathname.match(/^\/coin\/([A-Z0-9]{5,20})$/i);if(coinMatch)$("chart-symbol").value=coinMatch[1].toUpperCase();function updateCoinPageLink(){const symbol=$("chart-symbol").value.trim().toUpperCase();$("coin-page-link").href="/coin/"+encodeURIComponent(symbol);}updateCoinPageLink();$("chart-symbol").addEventListener("input",updateCoinPageLink);$("chart-interval").addEventListener("change",()=>{chartEndTimeMs=null;loadChart();loadAnalysis();});$("symbol-apply").addEventListener("click",()=>{chartEndTimeMs=null;loadChart();loadAnalysis();});$("chart-symbol").addEventListener("keydown",event=>{if(event.key==="Enter"){chartEndTimeMs=null;loadChart();loadAnalysis();}});window.addEventListener("resize",()=>{if($("chart-interval"))loadChart();});loadChart();loadGlobalMarket();loadMarketRankings();setInterval(()=>{if(!document.hidden){loadGlobalMarket();loadMarketRankings();}},60000);if(coinMatch)loadAnalysis();
+const coinMatch=window.location.pathname.match(/^\/coin\/([A-Z0-9]{5,20})$/i);if(coinMatch)$("chart-symbol").value=coinMatch[1].toUpperCase();function updateCoinPageLink(){const symbol=$("chart-symbol").value.trim().toUpperCase();$("coin-page-link").href="/coin/"+encodeURIComponent(symbol);}updateCoinPageLink();$("chart-symbol").addEventListener("input",updateCoinPageLink);$("chart-interval").addEventListener("change",()=>{chartEndTimeMs=null;loadChart();loadAnalysis();});$("symbol-apply").addEventListener("click",()=>{chartEndTimeMs=null;loadChart();loadAnalysis();});$("chart-symbol").addEventListener("keydown",event=>{if(event.key==="Enter"){chartEndTimeMs=null;loadChart();loadAnalysis();}});window.addEventListener("resize",()=>{if($("chart-interval"))loadChart();});$("run-analyst").addEventListener("click",loadAnalyst);loadChart();loadGlobalMarket();loadMarketRankings();setInterval(()=>{if(!document.hidden){loadGlobalMarket();loadMarketRankings();}},60000);if(coinMatch)loadAnalysis();
