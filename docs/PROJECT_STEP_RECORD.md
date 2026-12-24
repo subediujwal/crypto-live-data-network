@@ -663,3 +663,15 @@ Important: this review note may predate the current README and implementation. D
 - GitHub Actions Frontend regression run #155 completed successfully (job `159446448605`); its executed Node test file reported **2 passed, 0 failed**. This workflow only exercises the existing market-value formatting tests; it does not execute the new Python static regression assertions for chart polling.
 - No backend `Tests` workflow run was returned for the latest PR head `58e5ffc515fab2f7e6a92fc333e9b9b70c2f6daf` at the time of this check. Therefore the new chart-polling assertions and full pytest suite remain **not verified**.
 - Deployed-source cross-check: Render's active deployment commit `6f2d2b91ae054a43128f37521ead7be8e4eb2aff` contains a 30-second refresh for BTC/ETH price cards but no chart refresh timer. The feature branch adds the missing chart timer. This confirms the reported distinction in source; no external endpoint response was successfully retrieved.
+
+
+### 2026-12-24 — CLDN-028: exchange-local stablecoin deviation monitor
+- Status: IMPLEMENTED; CI verification pending.
+- Problem: a stablecoin workspace was requested, but current free aggregator options reviewed for global supply data have personal-use/non-commercial or redistribution restrictions.
+- Chosen safe scope: use Binance Spot's public 24-hour ticker endpoint to monitor selected stablecoin/USDT pairs only. The endpoint computes deviation in basis points from 1 USDT, not USD, and includes price, 24h change/volume, ticker event timestamp, receipt time and a 30-second freshness flag. Status thresholds are descriptive (within 25 bps, 25–100 bps, over 100 bps); they are not a depeg forecast.
+- API/UI: `GET /api/v1/stablecoins/monitor`; on-demand dashboard table. Response sets `global_supply_included=false` and documents that this is exchange-local relative pricing.
+- Files changed: `app/exchanges/binance.py`, `tests/test_binance_adapter.py`, `app/main.py`, `tests/test_app_features.py`, `app/web/index.html`, `app/web/app.js`, `app/web/styles.css`, README/data/frontend/roadmap documentation.
+- Tests: adapter tests cover pair filtering, deviation thresholds and stale ticker handling; API tests cover success and rate-limit/unavailable behavior; frontend checks cover the workspace. CI pending.
+- Cost: Binance public Spot endpoint only; no paid data source or secret.
+- Limitations: no global circulating supply, global market cap or USD oracle is claimed. A direct USD reference would require a separately licensed data source.
+- Next action: verify CI and continue provider-health/operational monitoring.
