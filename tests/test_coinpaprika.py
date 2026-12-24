@@ -73,6 +73,25 @@ def test_top_100_rejects_incomplete_provider_payload():
         adapter.get_top_market_cap()
 
 
+def test_top_100_keeps_named_assets_when_price_or_market_cap_is_missing():
+    payload = [_ticker(i, (101 - i) * 1000) for i in range(1, 101)]
+    payload[1]["quotes"]["USD"]["price"] = None
+    payload[99]["quotes"]["USD"]["market_cap"] = None
+
+    adapter = CoinPaprikaAdapter(
+        http_get=lambda url, timeout: json.dumps(payload).encode()
+    )
+    result = adapter.get_top_market_cap()
+
+    assert len(result["coins"]) == 100
+    assert result["coins"][1]["name"] == "Coin 2"
+    assert result["coins"][1]["price_usd"] is None
+    assert result["coins"][1]["missing_fields"] == ["price"]
+    assert result["coins"][-1]["name"] == "Coin 100"
+    assert result["coins"][-1]["market_cap_usd"] is None
+    assert result["coins"][-1]["missing_fields"] == ["market_cap"]
+
+
 def test_top_100_rejects_malformed_payload():
     adapter = CoinPaprikaAdapter(http_get=lambda url, timeout: b"not-json")
     with pytest.raises(CoinPaprikaDataError, match="malformed JSON"):
