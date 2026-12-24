@@ -116,7 +116,7 @@ def test_evaluator_does_not_stop_out_before_entry_trigger():
     assert evaluated["outcome"]["r_multiple"] is None
 
 
-def test_evaluator_marks_entry_and_stop_in_same_candle_ambiguous():
+def test_evaluator_does_not_count_pre_activation_wick_as_stop():
     signal = build_research_signal(_report(), generated_at="2026-12-24T00:00:00+00:00")
     evaluated = evaluate_research_signal(
         signal, [_candle(106, 94, close=106)], evaluated_at="2026-12-24T02:00:00+00:00"
@@ -130,7 +130,12 @@ def test_evaluator_calculates_r_multiple_from_actual_signal_levels():
     report["scenarios"]["bullish"]["targets"] = [125, 135]
     signal = build_research_signal(report, generated_at="2026-12-24T00:00:00+00:00")
     evaluated = evaluate_research_signal(
-        signal, [_candle(126, 104)], evaluated_at="2026-12-24T02:00:00+00:00"
+        signal,
+        [
+            _candle(110, 104, "2026-12-24T01:00:00+00:00", close=106),
+            _candle(126, 106, "2026-12-24T02:00:00+00:00", close=124),
+        ],
+        evaluated_at="2026-12-24T03:00:00+00:00",
     )
     assert evaluated["outcome"]["status"] == "target_1_hit"
     assert evaluated["outcome"]["r_multiple"] == 2.0
