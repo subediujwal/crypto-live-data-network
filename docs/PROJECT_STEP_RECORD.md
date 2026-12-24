@@ -715,3 +715,11 @@ Important: this review note may predate the current README and implementation. D
 - Directory renderers now treat missing 24-hour percentage change as unavailable rather than coercing null to 0.00%.
 - CI passed on PR #38 head `56ed8907cf6156d6dfe8ca84dd44134ba08e93d8`: JavaScript syntax, full backend pytest suite, and frontend market-data regression suite.
 - Production Render service was not changed. Public API responses could not be independently retrieved through the available diagnostic interface, so CI and source-level regression tests are verified; live behavior still requires a production release and post-deploy checks.
+
+
+### Merge confirmation — 2026-12-25
+
+- PR #38 merged successfully as `66ae25bca3e0d31d4094a6de2728ca42b08c608a` after GitHub Actions passed on PR head `0a1eb6780fa778345f00445bffe5595fb21940c5` (full backend pytest, frontend syntax, frontend regressions).
+- Both PR #37 and PR #38 are now integrated into GitHub `main`. The directory recovery code is merged and CI-verified.
+- Rechecked Render: production remains on `b59541ace443f72e92504773c18f96427c7bc421`, service branch `main`, auto-deploy disabled. GitHub main is now 37 commits ahead of production. No deployment was triggered.
+- The public website therefore has not received these fixes yet. A deploy of current `main` would include all 37 commits, not only the coin-directory repairs. Obtain explicit user approval after explaining this release scope before triggering a production deploy.
