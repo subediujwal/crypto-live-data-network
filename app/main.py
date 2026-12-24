@@ -84,7 +84,7 @@ def coin_page(symbol: str):
 
 def _upstream_http_error(exc: ExchangeDataError, source: str) -> HTTPException:
     headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
-    status_code = 503 if exc.status_code in (418, 429) else 502
+    status_code = 503 if exc.status_code in (418, 429) or (exc.status_code is not None and exc.status_code >= 500) else 502
     return HTTPException(
         status_code=status_code,
         detail={
@@ -307,7 +307,7 @@ def get_top_market_cap_coins() -> dict:
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except CoinLoreDataError as exc:
-        status = 503 if exc.status_code in (418, 429) else 502
+        status = 503 if exc.status_code in (418, 429) or (exc.status_code is not None and exc.status_code >= 500) else 502
         headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
         raise HTTPException(status_code=status, detail={
             "source": "coinlore", "error": str(exc),
