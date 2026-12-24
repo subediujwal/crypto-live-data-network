@@ -207,6 +207,16 @@ test("Top 10,000 retry displays server cooldown and disables premature retries",
   assert.match(source, /setTimeout\(\(\)=>\{button\.disabled=false;button\.textContent="Retry refresh";\},retryAfter\*1000\)/);
 });
 
+test("Top 10,000 status polling is read-only and refresh requires the explicit control", () => {
+  const loader = source.split("async function loadTop1000(){")[1]?.split('document.addEventListener("visibilitychange"')[0] || "";
+  assert.match(loader, /get\("\/api\/v1\/coins\/top-market-cap-10000\/status"\)/);
+  assert.match(loader, /state\.status==="idle"/);
+  assert.match(loader, /Start refresh/);
+  assert.doesNotMatch(loader, /method:"POST"/);
+  const retryHandler = source.split('$("top-1000-retry").addEventListener("click"')[1] || "";
+  assert.match(retryHandler, /method:"POST"/);
+});
+
 test("cryptocurrency logos appear in all directories with resilient fallbacks", () => {
   assert.ok(source.includes("function coinLogo(coin)"));
   assert.ok(source.includes("assets.coincap.io/assets/icons/"));
