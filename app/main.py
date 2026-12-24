@@ -176,6 +176,8 @@ def get_global_coin_directory(
     ids: str | None = Query(default=None, max_length=5000),
 ) -> dict:
     """Search/paginate the asset catalogue or fetch a bounded ID set for a local watchlist."""
+    if ids is not None and search.strip():
+        raise HTTPException(status_code=422, detail="ids cannot be combined with search.")
     try:
         requested_ids = None
         if ids is not None:
