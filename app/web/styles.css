@@ -3,3 +3,5 @@
 .chart-select{font:10px 'DM Mono';letter-spacing:1px;color:var(--muted);display:flex;align-items:center;gap:10px}.chart-select select{background:#0b1827;color:var(--text);border:1px solid #36506b;padding:9px 12px;border-radius:6px;font:11px 'DM Mono'}.chart-panel{position:relative;border:1px solid var(--line);border-radius:10px;background:#0b1827;padding:17px}.chart-meta{display:flex;justify-content:space-between;gap:15px;font:10px 'DM Mono';color:var(--muted);margin:0 0 10px}.chart-meta b{color:var(--text)}#price-chart{display:block;width:100%;height:310px}.chart-empty{position:absolute;inset:50px 0 0;display:grid;place-items:center;color:var(--muted);font-size:12px;pointer-events:none}.chart-empty.hidden{display:none}@media(max-width:760px){#price-chart{height:240px}.chart-meta{flex-direction:column}.chart-select{align-self:flex-start}}
 
 .tag.verified{color:var(--cyan);border-color:#347a75}
+
+.chart-select input{width:112px;background:#0b1827;color:var(--text);border:1px solid #36506b;padding:9px 10px;border-radius:6px;font:11px 'DM Mono';text-transform:uppercase}.chart-select .outline{padding:9px 11px;font-size:11px}
