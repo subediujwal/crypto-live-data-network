@@ -126,7 +126,7 @@ def get_top_market_cap_coins() -> dict:
         }) from exc
 
 
-@app.get("/api/v1/coins/top-market-cap-1000", tags=["global asset directory"])
+@app.get("/api/v1/coins/top-market-cap-1000", tags=["global asset directory"], include_in_schema=False)
 def get_top_1000_market_cap_coins() -> dict:
     """Return the top 1,000 CoinMarketCap-ranked USD assets with provenance."""
     try:
