@@ -1190,3 +1190,9 @@ Created `docs/WEBSITE_COMPLETION_CHECKLIST.md` as the single durable source of t
 - Official CoinLore v2 reference distinguishes text `/search/` (name, symbol, slug, contract address; up to 20) from exact `/price/?ids=...` resolution for numeric IDs.
 - PR #86 implements numeric ID search and tests name, ticker, slug, numeric provider ID, ambiguous ticker and zero-result behavior.
 - Exact-head workflow `51685826741` failed before runner allocation (`runner_id=0`, no steps/logs); no test execution occurred. PR #86 remains open and unmerged pending a successful CI run.
+
+
+## 2026-12-25 — Provider licence audit
+
+- Reviewed official CoinPaprika pricing/API terms and CoinLore API v2 docs/Terms of Use. CoinPaprika Free is personal-use only and public redistribution requires Enterprise; CoinLore's API documentation says free with attribution, but its Terms of Use prohibit redistribution without express written consent.
+- No paid plan was purchased or changed. Public display of these aggregated provider fields is not marked license-cleared. Written permission or a clearly licensed replacement is required before release.
