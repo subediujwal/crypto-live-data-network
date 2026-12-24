@@ -43,6 +43,32 @@ let coinPage=1;
 let coinPages=1;
 let coinSearch="";
 let coinsLoading=false;
+function renderMarketRanking(rows,kind){
+ if(!Array.isArray(rows)||!rows.length)return '<p class="empty">No qualifying data in the current provider coverage window.</p>';
+ return rows.map((coin,index)=>{
+  const change=coin.change_24h_pct;
+  const hasChange=change!==null&&change!==undefined&&Number.isFinite(Number(change));
+  const changeText=hasChange?(Number(change)>0?"+":"")+Number(change).toFixed(2)+"%":"—";
+  const secondary=kind==="volume"?"Vol "+fmt(coin.volume_24h_usd):changeText;
+  const cls=kind==="volume"?"":hasChange&&Number(change)>0?"positive":hasChange&&Number(change)<0?"negative":"";
+  return '<div class="ranking-row"><span class="ranking-index">'+(index+1)+'</span><span class="ranking-name">'+safe(coin.name)+'<small>'+safe((coin.symbol||"").toUpperCase())+'</small></span><strong>'+fmt(coin.price_usd)+'</strong><span class="'+cls+'">'+secondary+'</span></div>';
+ }).join("");
+}
+async function loadMarketRankings(){
+ const status=$("market-rankings-status");
+ try{
+  const data=await get("/api/v1/market/rankings");
+  $("top-gainers").innerHTML=renderMarketRanking(data.top_gainers,"change");
+  $("top-losers").innerHTML=renderMarketRanking(data.top_losers,"change");
+  $("top-volume").innerHTML=renderMarketRanking(data.top_volume,"volume");
+  const age=data.cache_age_seconds!==null&&data.cache_age_seconds!==undefined?" · API cache "+Math.round(Number(data.cache_age_seconds))+"s":"";
+  status.textContent=data.source+" · "+data.universe_scope+" · aggregated, not exchange-specific or live-verified"+age;
+ }catch(e){
+  ["top-gainers","top-losers","top-volume"].forEach(id=>$(id).textContent="Market rankings unavailable: "+e.message);
+  status.textContent="Market rankings unavailable";
+ }
+}
+
 async function loadGlobalMarket(){
  const status=$("global-market-status");
  try{
@@ -267,4 +293,4 @@ $("chart-older").addEventListener("click",()=>{
  chartEndTimeMs=Math.max(0,Date.parse(state.candles[0].open_time)-1);loadChart();
 });
 $("chart-latest").addEventListener("click",()=>{chartEndTimeMs=null;loadChart();});
-const coinMatch=window.location.pathname.match(/^\/coin\/([A-Z0-9]{5,20})$/i);if(coinMatch)$("chart-symbol").value=coinMatch[1].toUpperCase();function updateCoinPageLink(){const symbol=$("chart-symbol").value.trim().toUpperCase();$("coin-page-link").href="/coin/"+encodeURIComponent(symbol);}updateCoinPageLink();$("chart-symbol").addEventListener("input",updateCoinPageLink);$("chart-interval").addEventListener("change",()=>{chartEndTimeMs=null;loadChart();loadAnalysis();});$("symbol-apply").addEventListener("click",()=>{chartEndTimeMs=null;loadChart();loadAnalysis();});$("chart-symbol").addEventListener("keydown",event=>{if(event.key==="Enter"){chartEndTimeMs=null;loadChart();loadAnalysis();}});window.addEventListener("resize",()=>{if($("chart-interval"))loadChart();});loadChart();loadGlobalMarket();if(coinMatch)loadAnalysis();
+const coinMatch=window.location.pathname.match(/^\/coin\/([A-Z0-9]{5,20})$/i);if(coinMatch)$("chart-symbol").value=coinMatch[1].toUpperCase();function updateCoinPageLink(){const symbol=$("chart-symbol").value.trim().toUpperCase();$("coin-page-link").href="/coin/"+encodeURIComponent(symbol);}updateCoinPageLink();$("chart-symbol").addEventListener("input",updateCoinPageLink);$("chart-interval").addEventListener("change",()=>{chartEndTimeMs=null;loadChart();loadAnalysis();});$("symbol-apply").addEventListener("click",()=>{chartEndTimeMs=null;loadChart();loadAnalysis();});$("chart-symbol").addEventListener("keydown",event=>{if(event.key==="Enter"){chartEndTimeMs=null;loadChart();loadAnalysis();}});window.addEventListener("resize",()=>{if($("chart-interval"))loadChart();});loadChart();loadGlobalMarket();loadMarketRankings();if(coinMatch)loadAnalysis();
