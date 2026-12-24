@@ -184,7 +184,7 @@ class CoinPaprikaAdapter:
                 "live_verified": False,
                 "coins": rows,
                 "limitations": [
-                    "CoinPaprika free ticker data is refreshed on average every five minutes.",
+                    "CoinPaprika Free-tier data updates within 10 minutes; use each row source_timestamp to assess actual freshness.",
                     "Free access is limited to 2,000 assets and 20,000 requests per month per IP.",
                     "Free API access is for personal use; attribution is required.",
                     "Aggregated prices and market capitalization are not exchange-specific trades or executable liquidity.",

@@ -262,20 +262,32 @@ class CoinLoreAdapter:
                     if not all(isinstance(value, str) and value.strip()
                                for value in (coin_id, name, symbol)):
                         continue
-                    price = item.get("price_usd", item.get("price"))
-                    change = item.get("percent_change_24h", item.get("change_24h_pct"))
+                    provider_rank = item.get("rank")
+                    if not isinstance(provider_rank, int) or isinstance(provider_rank, bool) or provider_rank < 1:
+                        provider_rank = None
+                    price = self._optional_number(item.get("price_usd", item.get("price")), "USD price")
+                    market_cap = self._optional_number(item.get("market_cap_usd", item.get("market_cap")), "USD market cap")
+                    volume = self._optional_number(item.get("volume_24h_usd", item.get("volume_24h")), "24-hour volume")
+                    change = self._optional_number(item.get("percent_change_24h", item.get("change_24h_pct")), "24-hour change")
+                    missing_fields = [
+                        field for field, value in (
+                            ("price", price), ("market_cap", market_cap),
+                            ("volume_24h", volume), ("change_24h", change),
+                        ) if value is None
+                    ]
                     coins.append({
                         "id": coin_id, "name": name, "symbol": symbol.upper(),
                         "slug": item.get("nameid"),
-                        "market_cap_rank": item.get("rank"),
-                        "provider_rank": item.get("rank"),
+                        "market_cap_rank": provider_rank,
+                        "provider_rank": provider_rank,
                         "price_usd": price,
-                        "market_cap_usd": item.get("market_cap_usd", item.get("market_cap")),
-                        "volume_24h_usd": item.get("volume_24h_usd", item.get("volume_24h")),
+                        "market_cap_usd": market_cap,
+                        "volume_24h_usd": volume,
                         "change_24h_pct": change,
-                        "source_timestamp": source_timestamp,
+                        "source_timestamp": self._optional_source_timestamp(source_timestamp),
                         "received_at": response_received_at,
-                        "data_status": "aggregated_price" if price is not None else "price_unavailable",
+                        "data_status": "aggregated_market_data" if not missing_fields else "partial_market_data",
+                        "missing_fields": missing_fields,
                         "live_verified": False,
                     })
                 result = {
@@ -323,10 +335,13 @@ class CoinLoreAdapter:
                     if coin_id in seen:
                         continue
                     seen.add(coin_id)
+                    provider_rank = item.get("rank")
+                    if not isinstance(provider_rank, int) or isinstance(provider_rank, bool) or provider_rank < 1:
+                        provider_rank = None
                     assets.append({
                         "id": coin_id, "name": name, "symbol": symbol.upper(),
-                        "slug": item.get("nameid"), "market_cap_rank": item.get("rank"),
-                        "provider_rank": item.get("rank"),
+                        "slug": item.get("nameid"), "market_cap_rank": provider_rank,
+                        "provider_rank": provider_rank,
                     })
                 if not assets:
                     raise CoinLoreDataError("CoinLore asset directory contained no valid assets.")
@@ -378,11 +393,11 @@ class CoinLoreAdapter:
                         if not isinstance(quote_id, str):
                             continue
                         normalized = {
-                            "price_usd": quote.get("price_usd", quote.get("price")),
-                            "market_cap_usd": quote.get("market_cap_usd", quote.get("market_cap")),
-                            "volume_24h_usd": quote.get("volume_24h_usd", quote.get("volume_24h")),
-                            "change_24h_pct": quote.get("percent_change_24h", quote.get("change_24h_pct")),
-                            "source_timestamp": source_timestamp,
+                            "price_usd": self._optional_number(quote.get("price_usd", quote.get("price")), "USD price"),
+                            "market_cap_usd": self._optional_number(quote.get("market_cap_usd", quote.get("market_cap")), "USD market cap"),
+                            "volume_24h_usd": self._optional_number(quote.get("volume_24h_usd", quote.get("volume_24h")), "24-hour volume"),
+                            "change_24h_pct": self._optional_number(quote.get("percent_change_24h", quote.get("change_24h_pct")), "24-hour change"),
+                            "source_timestamp": self._optional_source_timestamp(source_timestamp),
                             "received_at": quote_received_at,
                         }
                         prices[quote_id] = normalized
@@ -406,15 +421,23 @@ class CoinLoreAdapter:
             for item in selected:
                 quote = prices.get(item["id"], {})
                 price = quote.get("price_usd")
+                metrics = {
+                    "price": price,
+                    "market_cap": quote.get("market_cap_usd"),
+                    "volume_24h": quote.get("volume_24h_usd"),
+                    "change_24h": quote.get("change_24h_pct"),
+                }
+                missing_fields = [field for field, value in metrics.items() if value is None]
                 coins.append({
                     **item,
-                    "price_usd": price,
-                    "market_cap_usd": quote.get("market_cap_usd"),
-                    "volume_24h_usd": quote.get("volume_24h_usd"),
-                    "change_24h_pct": quote.get("change_24h_pct"),
+                    "price_usd": metrics["price"],
+                    "market_cap_usd": metrics["market_cap"],
+                    "volume_24h_usd": metrics["volume_24h"],
+                    "change_24h_pct": metrics["change_24h"],
                     "source_timestamp": quote.get("source_timestamp"),
                     "received_at": quote.get("received_at"),
-                    "data_status": "aggregated_price" if price is not None else "price_unavailable",
+                    "data_status": "aggregated_market_data" if not missing_fields else "partial_market_data",
+                    "missing_fields": missing_fields,
                     "live_verified": False,
                 })
 
@@ -569,6 +592,27 @@ class CoinLoreAdapter:
         if not math.isfinite(number):
             raise CoinLoreDataError(f"CoinLore returned non-finite {field}.")
         return number
+
+    @classmethod
+    def _optional_number(cls, value, field: str):
+        """Return a finite optional quote value; malformed optional fields stay unknown."""
+        try:
+            return cls._number(value, field, required=False)
+        except CoinLoreDataError:
+            return None
+
+    @staticmethod
+    def _optional_source_timestamp(value) -> str | None:
+        """Accept only timezone-aware ISO provider timestamps; never invent receipt time."""
+        if not isinstance(value, str) or not value.strip():
+            return None
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            if parsed.tzinfo is None:
+                return None
+        except ValueError:
+            return None
+        return value
 
     def get_top_market_cap(self) -> dict:
         with self._lock:
