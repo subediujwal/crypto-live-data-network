@@ -34,7 +34,8 @@
 - [x] Add interactive, timeframe-selectable Binance candlestick chart.
 - [x] Add venue-pair search input for the chart and analysis workspace.
 - [x] Add shareable pair detail routes with validated Binance symbols.
-- [ ] Add searchable asset catalogue with reliable product metadata and coin detail pages.
+- [x] Add searchable global asset catalogue and top-ten market-cap dashboard using CoinGecko aggregated data with explicit provenance and verification limits.
+- [ ] Add deeper coin detail pages and accessible chart tables.
 - [ ] Add accessible chart tables and deeper exchange comparison views.
 
 ## Phase 6 — AI integration
