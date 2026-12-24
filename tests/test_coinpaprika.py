@@ -21,9 +21,9 @@ def _ticker(index, market_cap):
     }
 
 
-def test_top_ten_is_sorted_by_market_cap_and_normalized_without_api_key():
+def test_top_100_is_sorted_by_market_cap_and_normalized_without_api_key():
     calls = []
-    payload = [_ticker(i, (11 - i) * 1000) for i in range(1, 11)]
+    payload = [_ticker(i, (101 - i) * 1000) for i in range(1, 101)]
 
     def fake_http_get(url, timeout):
         calls.append(url)
@@ -35,7 +35,7 @@ def test_top_ten_is_sorted_by_market_cap_and_normalized_without_api_key():
     result = adapter.get_top_market_cap()
 
     assert len(calls) == 1
-    assert len(result["coins"]) == 10
+    assert len(result["coins"]) == 100
     assert [coin["market_cap_usd"] for coin in result["coins"]] == sorted(
         [coin["market_cap_usd"] for coin in result["coins"]], reverse=True
     )
@@ -47,9 +47,9 @@ def test_top_ten_is_sorted_by_market_cap_and_normalized_without_api_key():
     assert "personal use" in " ".join(result["limitations"])
 
 
-def test_top_ten_cache_avoids_repeated_provider_calls():
+def test_top_100_cache_avoids_repeated_provider_calls():
     calls = []
-    payload = [_ticker(i, (11 - i) * 1000) for i in range(1, 11)]
+    payload = [_ticker(i, (101 - i) * 1000) for i in range(1, 101)]
 
     def fake_http_get(url, timeout):
         calls.append(url)
@@ -65,26 +65,26 @@ def test_top_ten_cache_avoids_repeated_provider_calls():
     assert second["cache_age_seconds"] >= 0
 
 
-def test_top_ten_rejects_incomplete_provider_payload():
+def test_top_100_rejects_incomplete_provider_payload():
     adapter = CoinPaprikaAdapter(
         http_get=lambda url, timeout: json.dumps([_ticker(1, 100)]).encode()
     )
-    with pytest.raises(CoinPaprikaDataError, match="fewer than ten"):
+    with pytest.raises(CoinPaprikaDataError, match="fewer than 100"):
         adapter.get_top_market_cap()
 
 
-def test_top_ten_rejects_malformed_payload():
+def test_top_100_rejects_malformed_payload():
     adapter = CoinPaprikaAdapter(http_get=lambda url, timeout: b"not-json")
     with pytest.raises(CoinPaprikaDataError, match="malformed JSON"):
         adapter.get_top_market_cap()
 
 
-def test_top_ten_limit_is_fixed_at_ten():
+def test_top_100_rejects_limit_outside_supported_range():
     adapter = CoinPaprikaAdapter(http_get=lambda url, timeout: b"[]")
-    with pytest.raises(ValueError, match="exactly 10"):
-        adapter.get_top_market_cap(limit=5)
+    with pytest.raises(ValueError, match="between 10 and 100"):
+        adapter.get_top_market_cap(limit=101)
 
-def test_top_ten_filters_non_finite_market_caps():
+def test_top_100_filters_non_finite_market_caps():
     payload = [_ticker(i, (11 - i) * 1000) for i in range(1, 11)]
     payload[0]["quotes"]["USD"]["market_cap"] = float("nan")
     adapter = CoinPaprikaAdapter(
