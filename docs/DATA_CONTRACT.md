@@ -155,10 +155,16 @@ The hourly JSON files are currently written into a private GitHub repository. Pu
 - Goal: reduce idle requests and unnecessary wake-ups on Render Free while making coin research the primary workflow. This does not alter provider refresh cadence or make data live-verified.
 
 
-## Binance Futures research contract (specification)
-- The hybrid classical / quantum-inspired research design is specified in [QUANTUM_INSPIRED_STRATEGY.md](QUANTUM_INSPIRED_STRATEGY.md). It is not yet implemented as a futures feature pipeline or trading strategy.
-- Binance USD-M Futures records must remain separate from Binance Spot and other venues. Every feature must carry venue, contract, native symbol, interval, source event time, receipt time, freshness, candle-completion and availability metadata.
-- Candidate funding, basis, open-interest, taker-flow, long/short, order-book and liquidation feeds are not active data sources until each endpoint's current public documentation, limits, coverage and timestamp semantics are verified and the adapter is tested.
-- Feature joins must be causal and point-in-time. Closed candles only; no future leakage or outage-spanning forward-fill. Missing derivatives fields remain null and cannot qualify a signal.
+## Binance USD-M Futures research API
+- `GET /api/v1/research/binance-futures/{symbol}?interval=1h&limit=100` fetches a read-only USD-M Futures snapshot on demand. The response preserves per-section status, source URL, source timestamp, service receipt time, freshness, errors and retry information.
+- The adapter calls Binance public `/fapi/v1/time`, `premiumIndex`, `fundingRate`, `openInterest`, `/futures/data/openInterestHist`, `takerlongshortRatio`, `globalLongShortAccountRatio`, `/fapi/v1/depth`, and `/fapi/v1/klines` sequentially. It uses no API key or account endpoints and caches each symbol/interval/limit snapshot for 60 seconds.
+- Descriptive features include mark/index basis, funding history z-score, open-interest value change, taker-flow imbalance, global long/short account ratio, top-book spread/depth imbalance, and realized volatility from completed candles. These are descriptive features, not alpha signals; the response remains `live_verified=false`.
+- The top-trader account/position ratio endpoints are omitted because current Binance docs require an API key. The liquidation WebSocket stream and historical liquidation archive are not included; no liquidation risk score is produced.
+- Binance USD-M Futures data remains separate from Binance Spot, Bybit Spot, Coinbase and other venues. Every feature preserves contract, native symbol, interval, timestamps, freshness, candle-completion and availability metadata. The Futures workspace makes no request until the user presses Load; no background polling is added.
+- No account balance, position, leverage, margin, order placement, order cancellation or private account endpoint is implemented.
+
+## Binance Futures research contract (strategy specification)
+- The hybrid classical / quantum-inspired research design is specified in [QUANTUM_INSPIRED_STRATEGY.md](QUANTUM_INSPIRED_STRATEGY.md). The initial read-only data adapter is implemented, but this is not a validated trading strategy.
+- Feature joins must be causal and point-in-time. Closed candles only; no future leakage or outage-spanning forward-fill. Missing derivatives fields remain null and cannot qualify a future signal.
 - Classical risk checks are veto-only. Kelly/CVaR, execution-cost and optimizer outputs are offline research artifacts; no account sizing or live execution is enabled.
 - QUBO/QAOA, QMC and quantum-walk methods are experimental comparisons against reproducible classical baselines. No quantum advantage or performance claim is assumed.
