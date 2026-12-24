@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import http.client
 from decimal import Decimal, InvalidOperation
 import json
 from urllib.error import HTTPError, URLError
@@ -29,8 +30,8 @@ class KrakenAdapter:
         except HTTPError as exc:
             raise ExchangeDataError(f"Kraken returned HTTP {exc.code}.", status_code=exc.code,
                                     retry_after=exc.headers.get("Retry-After")) from exc
-        except (URLError, TimeoutError) as exc:
-            raise ExchangeDataError("Unable to reach Kraken public market-data host.") from exc
+        except (http.client.HTTPException, OSError) as exc:
+            raise ExchangeDataError("Kraken response was interrupted or the network request failed.") from exc
 
     def get_ticker(self, pair: str) -> dict:
         normalized = pair.strip().upper()
@@ -41,6 +42,8 @@ class KrakenAdapter:
             payload = json.loads(self._http_get(url, self.timeout_seconds).decode("utf-8"))
         except ExchangeDataError:
             raise
+        except (http.client.HTTPException, OSError) as exc:
+            raise ExchangeDataError("Kraken response was interrupted before a complete payload was received.") from exc
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ExchangeDataError("Kraken returned malformed JSON.") from exc
         if not isinstance(payload, dict) or payload.get("error"):
