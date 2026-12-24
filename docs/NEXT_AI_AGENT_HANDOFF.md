@@ -136,3 +136,15 @@ No spending, subscriptions, paid services, secret access, exchange keys, automat
 - New adapter tests plus API/data-quality test updates are in PR #7. CI run 51605190739 was queued at last observation; verify exact PR head and run result before merge.
 - No paid services, keys, secrets, Render settings or production deploy changes.
 - After green CI, merge and deploy; owner has authorized code changes/merges and separately approved deployment in this conversation. Verify endpoint payload has exactly ten assets and confirm mobile rendered names before reporting success.
+
+
+## 2026-12-24 — PR #7 merged and deployed; end-to-end data confirmation remains
+- PR #7: https://github.com/subediujwal/crypto-live-data-network/pull/7.
+- Exact final-head CI run 51605545612 on `692783c668c23592f0d55019d9f71f2357137921`: JS syntax passed; pytest 81 passed / 1 warning; Node frontend tests 6 passed / 0 failed.
+- Merged by squash to main as `996b23e561b59192f7574760009962985e9c6d14`.
+- Render deploy `dep-dcmiqgdckfvc73f92pvg` completed status `live` at `2026-12-24T14:34:19.304158Z`; build successful and new Uvicorn process started. Free plan and auto-deploy OFF unchanged.
+- Top 10 endpoint now uses keyless CoinPaprika `/v1/tickers?quotes=USD`; sorts valid USD market caps descending; normalizes provider update and service receipt timestamps; labels all data aggregated and `live_verified=false`; caches/polls at five minutes; UI includes required attribution and mobile layout rules.
+- CoinGecko remains the separate source for global coin directory/search and still requires its free Demo key. Top 10 no longer depends on that key.
+- Provider free tier limitations: 20,000 calls/month/IP, up to 2,000 assets, average five-minute updates, personal use only, attribution required. Do not incur paid costs; do not use free tier for commercial redistribution.
+- API endpoint couldn't be fetched with the available web inspection tool. Production root extraction returned old-looking content even though GitHub's deployed-commit HTML contains Top 10 and CoinPaprika attribution. Do not infer API success or visible ten rows from a live deploy alone.
+- Next: ask user to refresh/reopen production page and verify the Top 10 names. If absent, inspect Render logs for `GET /api/v1/coins/top-market-cap` and upstream response errors. Confirm ten rows and descending market cap, timestamps, then test phone layout and capture real evidence.
