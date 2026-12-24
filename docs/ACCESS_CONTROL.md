@@ -66,3 +66,11 @@ Important limitations: one visitor can exhaust a route's shared budget for every
 - For public mode, retain the public setting only after provider licensing is resolved. Selected expensive routes now have shared process-local request budgets; durable quotas and per-client limits remain future work.
 - The Basic-auth middleware does not implement login brute-force protection. Shared route budgets protect selected expensive APIs but are not a substitute for authentication throttling or distributed quotas.
 - Production deployment still requires explicit owner approval.
+
+
+## Private operational request-budget metrics and forced research
+
+- `GET /api/v1/operations/request-budget` is hidden (404) in public mode and available only in private mode behind the existing HTTP Basic middleware.
+- The response contains aggregate route-group counts and remaining shared sliding-window capacity only. It does not expose client IPs, forwarded headers, symbols, query strings or credentials.
+- Forced hourly research regeneration (`?force=true`) is denied in public mode. In private mode it requires the existing authenticated access gate and retains the five-minute process-local cooldown.
+- The ordinary hourly latest/history reads remain available under the configured access mode; the frontend refresh button uses the normal cached endpoint and does not require the force parameter.
