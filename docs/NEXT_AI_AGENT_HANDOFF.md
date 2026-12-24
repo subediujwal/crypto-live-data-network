@@ -803,3 +803,15 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - A non-blocking cache-only accessor avoids waiting on the adapter's full-fetch lock. Existing partial progress, retry cooldown and ready-cache semantics are preserved.
 - Next: add a conservative process-local global request budget for high-cost routes, test/document process-local reset behaviour, protect force operations with an approved private-mode/admin mechanism, and add lightweight metrics. Per-client rate limits remain deferred until trusted Render proxy identity is verified.
 - Production remains undeployed; Render auto-deploy is disabled and explicit deployment approval is required.
+
+
+## 2026-12-25 handoff — shared request-budget foundation in progress
+
+- Active branch: `feat/shared-request-budget`.
+- New module: `app/request_budget.py`; route integration and private-only metrics are in `app/main.py`; tests are in `tests/test_request_budget.py`.
+- The token buckets are process-local and shared by all visitors; no IP or forwarded header is trusted. HTTP 429 responses include `Retry-After`.
+- Forced hourly regeneration requires `APP_ACCESS_MODE=private` (the existing Basic-auth middleware then authenticates the request). Metrics at `GET /api/v1/operations/request-budget` are hidden in public mode and protected by Basic auth in private mode.
+- Read-only Top 10,000 status and cache-only snapshot GET are excluded; explicit refresh is budgeted.
+- Exact-head CI is pending. Do not merge until CI passes and all changed files are reviewed.
+- No production deployment or Render changes. No paid resources or secrets.
+- Next: verify CI, audit route classifications and middleware ordering, then merge and record the exact final commit/test evidence. Per-client limits remain deferred until trusted proxy identity is verified.
