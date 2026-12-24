@@ -96,3 +96,15 @@ The user confirmed on 2026-12-25 that the website is for personal research for n
 No paid migration or source replacement is currently justified. Revisit CoinPaprika licensing if the product becomes public/customer-facing or commercial, and re-check current provider terms before that change.
 
 The CoinLore catalogue/search/fallback adapter has also been hardened to normalize optional quote metrics to finite numbers or null and to reject malformed timestamps/ranks without fabricating values. Latest changes are in draft PR #39; check the current branch-head CI before merge.
+
+
+## Important deployment caveat — personal use vs public access
+
+The user has confirmed that the project is for personal research, not a commercial product. That addresses the commercial-use question but does not, by itself, settle whether a publicly reachable Render website/API that displays CoinPaprika data to arbitrary visitors is within the Free licence. The current Render service has an allowlist of `0.0.0.0/0` (public internet access). CoinPaprika's current API terms grant a licence to develop/support a website or app, restrict further distribution of data, and its current licensing page says customer-facing redistribution requires Enterprise. The exact boundary between a personal project hosted publicly and redistribution to visitors should be confirmed with CoinPaprika before exposing its data publicly. Until clarified, do not describe personal-use intent as proof that unrestricted public display is licensed. Possible compliant paths to evaluate (no changes made): restrict the site/API to the owner for personal research, obtain written provider clarification, or use a source whose terms permit the intended public display.
+
+Attribution is also a formal requirement: the current terms specify a prominently displayed, legible “Powered by CoinPaprika” credit, no smaller than font size 10, in a distinct color and fully visible. Verify the rendered CSS size/contrast and keep the link visible after data loads and during fallback.
+
+Official terms reviewed 2026-12-25:
+- https://coinpaprika.com/terms-api (license, limits, redistribution restrictions, attribution)
+- https://coinpaprika.com/api/licensing (personal use vs customer-facing redistribution)
+- https://coinpaprika.com/api/pricing (Free tier limits and update interval)

@@ -815,3 +815,11 @@ Important: this review note may predate the current README and implementation. D
 - User confirmed current intended use is personal research. Keep CoinPaprika as provisional Top 100 primary with labelled CoinLore fallback; CoinLore remains Top 10,000 and global catalogue/search source. No provider migration or paid service is needed for this scope.
 - Verified Render service `crypto-live-data-network-api` remains on branch `main`, Free plan, `autoDeploy=no`, `autoDeployTrigger=off`. Latest live production deploy remains commit `b59541ace443f72e92504773c18f96427c7bc421`; no deploy of PR #39 has occurred.
 - No production deployment was triggered. Next work should continue foundation/quality review and then explicitly ask before any production deployment.
+
+
+## 2026-12-25 — CoinPaprika public-access licensing caveat
+
+- The user confirmed personal research use, not commercial product use. Further review of current official CoinPaprika API terms shows that this alone does not settle whether unrestricted public access to a Render-hosted website/API displaying CoinPaprika data is permitted.
+- Render service configuration currently allows all IPs (`0.0.0.0/0`). CoinPaprika terms license website/app development and require prominent attribution, but restrict further distribution; its current licensing page reserves customer-facing redistribution for Enterprise. The boundary for a personal but publicly accessible research site is not sufficiently clear from the terms reviewed.
+- Recorded the caveat in `docs/research/SOURCE_PROVIDER_AUDIT.md`. Before public production release of CoinPaprika-powered content, either restrict access to the owner, obtain written provider clarification, or choose a provider licence that clearly allows the intended public display. No service access rules or provider configuration were changed.
+- Official references: https://coinpaprika.com/terms-api ; https://coinpaprika.com/api/licensing ; https://coinpaprika.com/api/pricing

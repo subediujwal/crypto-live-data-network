@@ -627,3 +627,8 @@ Production: Render service `srv-dcme15bl550s738dak50` is configured on `main` wi
 - User confirms personal research use for now. Current source roles: CoinPaprika Top 100 primary with labelled CoinLore fallback; CoinLore Top 10,000/global directory; venue-native exchange feeds remain separate.
 - Render service is still configured with auto-deploy OFF. Last live production commit is `b59541ace443f72e92504773c18f96427c7bc421`; PR #39 is merged to GitHub main but not deployed to Render.
 - Continue auditing and strengthening code/tests before any website release. Do not trigger a production deployment without explicit approval.
+
+
+### Additional licensing gate — public reachability
+
+Personal research intent is confirmed, but Render's current service is publicly reachable (`0.0.0.0/0`). Do not assume that personal-use intent automatically authorizes showing CoinPaprika data to arbitrary visitors. Current provider terms/licensing pages restrict redistribution and reserve customer-facing redistribution for Enterprise. Before exposing CoinPaprika-powered data publicly, either restrict access to the owner, obtain written provider clarification, or use a source whose licence clearly allows the intended display. Also verify CoinPaprika's prominent “Powered by CoinPaprika” attribution meets its stated size/visibility rules. No access-control change or provider switch has been made.
