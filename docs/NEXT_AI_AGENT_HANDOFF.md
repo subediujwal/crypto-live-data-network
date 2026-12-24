@@ -346,3 +346,6 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 - Original GET /api/v1/coins/top-market-cap-10000 remains synchronous for compatibility and API consumers; the dashboard no longer uses it for cold loads. Legacy /api/v1/coins/top-market-cap-1000 is still a compatibility alias.
 - Added adapter background-refresh test, API status/retry tests, and frontend regression assertions. Run CI against the exact latest PR head; do not rely on prior runs. The most recent known failing run was caused by the old request-count test expecting 1,000 requests instead of the actual 100 and is corrected in commit f258a9a14650d85b8378b7068d26618807fdfd25.
 - Before merge, inspect concurrency/error handling in the adapter and verify frontend polling/retry. Do not merge or deploy until exact-head CI is green and review is complete. Production deployment still requires explicit approval.
+
+
+- Final UI/cache refinements: API fetch helper uses `cache: no-store`; expired Top 10,000 rows are removed from both directory and movers while background refresh is running or unavailable; cache age is calculated after the snapshot lock is acquired. README and data contract now describe the 10,000-row feature and background status/retry routes. Latest CI must include these commits.
