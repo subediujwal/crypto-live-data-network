@@ -502,7 +502,10 @@ function renderCoinLoreMcpSection(section){
   ["Extended news response · up to 25 headlines",data.news_detail]
  ];
  const detailHtml=detailSections.map(([label,value])=>value&&typeof value==="object"?'<details><summary>'+safe(label)+'</summary><pre>'+safe(JSON.stringify(value,null,2))+'</pre></details>':"").join("");
- const toolStatus=Object.entries(data.tool_status||{}).map(([key,value])=>'<li><strong>'+safe(key)+'</strong>: '+safe(value.status)+(value.error?' · '+safe(value.error):value.reason?' · '+safe(value.reason):"")+'</li>').join("");
+ const toolStatus=Object.entries(data.tool_status||{}).map(([key,value])=>{
+  const timing=[value.source_timestamp?"Source "+value.source_timestamp:"",value.received_at?"Received "+value.received_at:""].filter(Boolean).join(" · ");
+  return '<li><strong>'+safe(key)+'</strong>: '+safe(value.status)+(value.error?' · '+safe(value.error):value.reason?' · '+safe(value.reason):"")+(timing?' <small>'+safe(timing)+'</small>':"")+'</li>';
+ }).join("");
  const toolStatusHtml=toolStatus?'<details><summary>MCP tool coverage and unavailable parts</summary><ul class="coin-mcp-tool-status">'+toolStatus+'</ul></details>':"";
  const unavailable=Array.isArray(data.unavailable)?'<p class="coin-research-meta">Unavailable report parts: '+safe(data.unavailable.join(", "))+'</p>':"";
  const warnings=Array.isArray(section.warnings)&&section.warnings.length?'<ul class="research-unavailable">'+section.warnings.map(item=>'<li>'+safe(item)+'</li>').join("")+'</ul>':"";
