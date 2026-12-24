@@ -79,6 +79,8 @@ The summary is not persisted. A verified recent trade does not make the historic
 
 A directional scenario requires all 1h, 4h and 1d candle rows to match the requested Binance Spot symbol, contain sufficient completed candles, and preserve source/receipt timestamps. The signal route fetches Binance Spot server time from `/api/v3/time` (briefly cached for five seconds) and classifies candle completion against that reference. Each row exposes `completion_time_reference` and `completion_time_timestamp`. If server time is unavailable, the candle adapter labels the local-clock reference explicitly and the signal builder returns HOLD; local-clock completion is not eligible for BUY/SELL.
 
+The server-time plus three-candle bundle has a 12-second aggregate deadline. The remaining time is passed to each Binance/Bybit provider request; no new interval request is started after expiry. Completed rows are retained, expired rows are marked unavailable with `deadline_exceeded=true`, and a bundle with no completed timeframe returns 503. The latest-trade observation is refreshed after the candle bundle and is not included in this candle-collection deadline.
+
 A separate fresh Binance recent-trade event for the same pair is mandatory. Bybit fallback candles, mixed venues, stale candles/trades, timestamp inconsistencies, insufficient samples or conflicting evidence produce HOLD/no opportunity. Evidence scores are weights, not probabilities or win rates. Scenarios are conditional research only; there are no account endpoints, order placement or automated trading.
 
 ## Rolling 24-hour statistics
