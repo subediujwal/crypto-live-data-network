@@ -41,6 +41,8 @@ def test_dashboard_and_static_assets_are_served():
     assert "loadGlobalMarket" in script.text
     assert "loadMarketRankings" in script.text
     assert "loadAnalyst" in script.text
+    assert "let analystRequestId=0;" in script.text
+    assert "if(requestId!==analystRequestId)return;" in script.text
     assert 'loadSignalArchive();loadChart();loadAnalysis();loadAnalyst();' in script.text
     assert 'BUY RESEARCH' in script.text and 'SELL RESEARCH' in script.text
     assert 'HOLD · NO QUALIFIED SIGNAL' in script.text
