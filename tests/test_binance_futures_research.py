@@ -1,7 +1,7 @@
 import json
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from urllib.parse import urlparse, parse_qs
 
 import pytest
@@ -195,6 +195,92 @@ def test_futures_research_stops_request_burst_after_upstream_503():
     assert result["research_status"] == "unavailable"
     assert result["sections"]["server_time"]["error"]["upstream_status"] == 503
     assert result["sections"]["server_time"]["error"]["retry_after"] == "5"
+
+
+def test_futures_sections_record_response_receipt_time_and_full_error_source_url():
+    now, payloads = fixture_payloads()
+    payloads["/fapi/v1/klines"] = make_candles(now)
+    response_finished = {}
+
+    def http_get(url, timeout):
+        path = urlparse(url).path
+        if path == "/fapi/v1/premiumIndex":
+            time.sleep(0.02)
+            response_finished[path] = datetime.now(timezone.utc)
+            raise BinanceFuturesResearchError("provider unavailable", status_code=503, retry_after="5")
+        response = json.dumps(payloads[path]).encode()
+        response_finished[path] = datetime.now(timezone.utc)
+        return response
+
+    result = BinanceFuturesResearchAdapter(http_get=http_get).get_research("BTCUSDT")
+    section = result["sections"]["mark_funding"]
+    assert section["status"] == "unavailable"
+    assert datetime.fromisoformat(section["received_at"]) >= response_finished["/fapi/v1/premiumIndex"]
+    assert section["source_url"].endswith("/fapi/v1/premiumIndex?symbol=BTCUSDT")
+    assert section["error"]["retry_after"] == "5"
+
+
+def test_cached_report_recalculates_section_freshness_without_mutating_cache():
+    adapter = BinanceFuturesResearchAdapter(http_get=lambda *_: b"{}")
+    now = datetime(2026, 12, 25, 12, 0, tzinfo=timezone.utc)
+    report = {
+        "sections": {
+            "server_time": {
+                "status": "available", "source_timestamp": (now - timedelta(seconds=20)).isoformat(),
+                "freshness": {"status": "fresh", "age_ms": 0, "max_age_ms": 15_000},
+            },
+            "mark_funding": {
+                "status": "available", "source_timestamp": (now - timedelta(seconds=10)).isoformat(),
+                "freshness": {"status": "fresh", "age_ms": 0, "max_age_ms": 30_000},
+            },
+            "candles": {
+                "status": "available", "source_timestamp": (now - timedelta(hours=1)).isoformat(),
+                "freshness": {"status": "fresh", "age_ms": 0, "max_age_ms": 7_200_000},
+            },
+            "unavailable": {
+                "status": "unavailable", "source_timestamp": None,
+                "freshness": {"status": "unavailable", "age_ms": None, "max_age_ms": 30_000},
+            },
+        },
+    }
+    refreshed = adapter._refresh_cached_report(report, now)
+    assert refreshed["sections"]["server_time"]["status"] == "stale"
+    assert refreshed["sections"]["mark_funding"]["status"] == "available"
+    assert refreshed["sections"]["candles"]["status"] == "available"
+    assert refreshed["sections"]["unavailable"]["status"] == "unavailable"
+    assert refreshed["coverage"] == {"available": 2, "stale": 1, "unavailable": 1, "total": 4}
+    assert refreshed["research_status"] == "partial"
+    assert report["sections"]["server_time"]["status"] == "available"
+
+
+def test_futures_candles_use_fresh_mark_time_only_as_explicit_finality_fallback():
+    now, payloads = fixture_payloads()
+    payloads["/fapi/v1/time"] = {"serverTime": None}
+    payloads["/fapi/v1/klines"] = make_candles(now)
+
+    def http_get(url, timeout):
+        return json.dumps(payloads[urlparse(url).path]).encode()
+
+    result = BinanceFuturesResearchAdapter(http_get=http_get).get_research("BTCUSDT")
+    candles = result["sections"]["candles"]
+    assert result["sections"]["server_time"]["status"] == "timestamp_unavailable"
+    assert candles["status"] == "available"
+    assert candles["finality_reference"] == "mark_funding_time_fallback"
+
+
+def test_futures_candles_reject_stale_mark_time_fallback():
+    now, payloads = fixture_payloads()
+    payloads["/fapi/v1/time"] = {"serverTime": None}
+    payloads["/fapi/v1/premiumIndex"]["time"] = now - 60_000
+    payloads["/fapi/v1/klines"] = make_candles(now)
+
+    def http_get(url, timeout):
+        return json.dumps(payloads[urlparse(url).path]).encode()
+
+    result = BinanceFuturesResearchAdapter(http_get=http_get).get_research("BTCUSDT")
+    assert result["sections"]["mark_funding"]["status"] == "stale"
+    assert result["sections"]["candles"]["status"] == "unavailable"
+    assert result["sections"]["candles"]["finality_reference"] is None
 
 
 def test_futures_research_never_treats_unclosed_or_timestamp_missing_candles_as_closed():
