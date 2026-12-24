@@ -214,3 +214,12 @@ def test_malformed_trade_price_returns_hold_without_reference_price():
     assert report["signal"] == "HOLD"
     assert report["current_market"]["price"] is None
     assert report["current_market"]["live_verified"] is False
+
+
+def test_insufficient_completed_candle_sample_returns_hold():
+    source = _report("bullish")
+    source["timeframes"][0]["analysis"]["sample_size"] = 20
+    report = build_market_signal_report("BTCUSDT", source)
+    assert report["signal"] == "HOLD"
+    assert report["timeframes"][0]["data_status"] == "unavailable"
+    assert report["scenarios"]["bullish"] is None
