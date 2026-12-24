@@ -99,4 +99,8 @@ test("dashboard starts without the optional refresh button and defaults chart to
   assert.match(html, /<option value="coinbase" selected>Coinbase<\/option>/);
   assert.match(html, /BITCOIN \/ USD · COINBASE/);
   assert.match(html, /ETHEREUM \/ USD · COINBASE/);
+  const referencedIds = [...source.matchAll(/\\$\\("([^"]+)"\\)/g)].map(match => match[1]);
+  const missingIds = [...new Set(referencedIds)].filter(id => !html.includes('id="' + id + '"'));
+  assert.deepEqual(missingIds, ["refresh"], "only the explicitly optional refresh control may be absent");
+  assert.match(source, /const refreshButton=\\$\\("refresh"\\);if\\(refreshButton\\)/);
 });
