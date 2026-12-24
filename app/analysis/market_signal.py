@@ -158,8 +158,12 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
         and trade_receipt_age_ms is not None and -5_000 <= trade_receipt_age_ms <= 30_000
         and trade_event_to_receipt_ms is not None and -5_000 <= trade_event_to_receipt_ms <= 30_000
     )
+    trade_error = market_report.get("market_observation_error") if isinstance(market_report, dict) else None
     if not trade_valid:
         reasons.append("A fresh event-time-verified Binance trade for the same pair is required, with a recent receipt and consistent event/receipt timestamps; ticker or candle receipt time is not a substitute.")
+        if isinstance(trade_error, dict) and trade_error.get("error"):
+            status_text = f" (upstream HTTP {trade_error['upstream_status']})" if trade_error.get("upstream_status") is not None else ""
+            reasons.append(f"Trade observation unavailable: {trade_error['error']}{status_text}")
 
     signal, direction = "HOLD", None
     evidence, scenarios = {}, {"bullish": None, "bearish": None}
