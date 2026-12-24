@@ -1,11 +1,13 @@
 """Versioned API and responsive web application."""
 from datetime import datetime, timezone
 from pathlib import Path
+import html
+import json
 import os
 import re
 
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.analysis.indicators import analyze_candles
@@ -323,6 +325,49 @@ def get_research_summary(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ExchangeDataError as exc:
         raise _upstream_http_error(exc, "binance") from exc
+
+
+@app.get("/assistant/market/{symbol}", response_class=HTMLResponse, tags=["AI research"])
+def assistant_market_snapshot(
+    symbol: str,
+    interval: str = Query(default="15m"),
+    limit: int = Query(default=100, ge=50, le=500),
+) -> HTMLResponse:
+    """Serve the live research snapshot as readable HTML for browser-based AI clients."""
+    snapshot = get_research_summary(symbol, interval, limit)
+    serialized = json.dumps(snapshot, ensure_ascii=False, separators=(",", ":"))
+    safe_script_json = (serialized.replace("&", "\\u0026")
+                        .replace("<", "\\u003c")
+                        .replace(">", "\\u003e"))
+    visible_json = html.escape(json.dumps(snapshot, ensure_ascii=False, indent=2))
+    title = html.escape(f"{snapshot['request']['symbol']} Binance market snapshot")
+    page = f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>{title}</title>
+<style>
+body{{font:16px/1.5 system-ui,sans-serif;max-width:960px;margin:2rem auto;padding:0 1rem;background:#10151d;color:#edf2f7}}
+h1{{font-size:1.5rem}}.meta{{color:#aab6c5}}pre{{white-space:pre-wrap;overflow-wrap:anywhere;background:#182230;border:1px solid #354255;border-radius:8px;padding:1rem;font:13px/1.5 ui-monospace,monospace}}
+</style>
+</head>
+<body>
+<h1>{title}</h1>
+<p class="meta">Live on-demand Binance Spot research snapshot · Generated {html.escape(snapshot['generated_at'])} · Not a trade instruction.</p>
+<pre id="market-snapshot-readable">{visible_json}</pre>
+<script type="application/json" id="market-snapshot-json">{safe_script_json}</script>
+</body>
+</html>"""
+    return HTMLResponse(
+        content=page,
+        headers={
+            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+            "Pragma": "no-cache",
+            "X-Robots-Tag": "noindex, nofollow",
+        },
+    )
 
 
 @app.get("/api/v1/analysis/binance/{symbol}", tags=["analysis"])
