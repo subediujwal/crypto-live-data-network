@@ -363,6 +363,15 @@ def _run_market_scanner(scanner: str, timeframe: str, limit: int) -> dict:
     return report
 
 
+
+@app.get("/api/v1/stablecoins/monitor", tags=["stablecoin market data"])
+def get_stablecoin_market_monitor() -> dict:
+    """Return Binance Spot stablecoin/USDT observations, not global supply or USD-oracle data."""
+    try:
+        return binance_adapter.get_stablecoin_monitor()
+    except ExchangeDataError as exc:
+        raise _upstream_http_error(exc, "binance") from exc
+
 @app.get("/api/v1/scanners/volatility", tags=["market scanners"])
 def get_volatility_scanner(
     timeframe: str = Query(default="1h"),
