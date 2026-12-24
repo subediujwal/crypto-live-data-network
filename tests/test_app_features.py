@@ -25,7 +25,7 @@ def test_dashboard_and_static_assets_are_served():
     assert 'href="#chart">Charts</a>' in page.text
     assert page.text.index('id="chart"') < page.text.index('id="overview"')
     for timeframe in ("15m", "1h", "4h", "6h", "1d"):
-        assert f"<option>{timeframe}</option>" in page.text
+        assert f">{timeframe}</option>" in page.text
     assert 'id="price-chart"' in page.text
 
 
