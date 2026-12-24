@@ -1,6 +1,8 @@
 import json
 import threading
 import time
+from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
 
 import pytest
 
@@ -223,3 +225,20 @@ def test_coin_research_rejects_non_numeric_provider_ids():
     adapter = CoinLoreAdapter(http_get=lambda _url, _timeout: b"{}")
     with pytest.raises(CoinLoreDataError, match="numeric provider ID"):
         adapter.get_coin_research("../90")
+
+
+def test_coinlore_retry_after_http_date_sets_shared_cooldown():
+    future = datetime.now(timezone.utc) + timedelta(seconds=8)
+    retry_after = format_datetime(future, usegmt=True)
+    delays = []
+
+    def http_get(url, timeout):
+        if url.endswith("/ticker/?id=90"):
+            raise CoinLoreDataError("rate limited", status_code=429, retry_after=retry_after)
+        return json.dumps({"data": [{"id": "90"}], "meta": {}}).encode()
+
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda delay: delays.append(delay))
+    with pytest.raises(CoinLoreDataError):
+        adapter._request_json("https://api.coinlore.net/api/v2/ticker/?id=90")
+    adapter._request_json("https://api.coinlore.net/api/v2/ticker/?id=91")
+    assert delays and delays[0] >= 5
