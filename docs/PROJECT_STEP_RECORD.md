@@ -384,3 +384,10 @@ Important: this review note may predate the current README and implementation. D
 - Limitations: ranking universe is limited to top 100 by market-cap order; this is not a global all-coin top movers feed. Dedicated trending remains unimplemented until a genuinely free supported endpoint is verified.
 - Production: not deployed or verified.
 - Next action: verify CI, then investigate free DeFi and DEX endpoints without integrating paid-only APIs.
+
+
+### 2026-12-24 — CLDN-015 test fixture correction
+- Status: IN PROGRESS; corrected fixture awaits CI.
+- Failed attempt: GitHub Actions Tests run #197 for the rankings revision reported 92 passed and 1 failed. The implementation correctly returned a null image for the top gainer fixture because the highest-gain Solana fixture omitted an image URL; the test incorrectly assumed every provider row had an image.
+- Correction: added a valid HTTPS CoinGecko image URL to the top-gainer fixture so the allow-list behavior is actually tested. Commit: `11b2a5e52b8f10365bad586fb9b3e8468d10c1b7`.
+- Next action: verify fresh CI before marking market rankings TESTED.
