@@ -83,3 +83,6 @@ Coverage is intentionally limited to the five named Binance Spot USDT pairs. Tra
 ### Publication architecture note
 
 The source GitHub repository remains private. The dashboard obtains `docs/research/latest.json` and `history.json` through `/api/v1/research/hourly/{latest|history}`, a same-origin backend proxy. The proxy uses the server-only `GITHUB_RESEARCH_READ_TOKEN` environment variable and exposes only the two generated JSON reports; it never exposes the credential or source repository contents. Configure a fine-grained GitHub token with Contents: read access to this repository only in Render Environment. No token belongs in frontend code, source files, or chat.
+
+
+Coin profiles open in a separate browser tab from both the Top 10,000 directory and global coin search, leaving the directory available. Each profile also displays a responsive 30/90/180/365-day daily candlestick chart from the same CoinLore OHLCV research response, with source and receipt provenance. The chart is aggregated USD daily data (up to 365 completed UTC days), not an exchange-specific live feed.
