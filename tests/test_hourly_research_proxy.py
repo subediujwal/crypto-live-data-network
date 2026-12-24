@@ -101,3 +101,20 @@ def test_hourly_research_partial_results_retry_sooner(monkeypatch):
 def test_hourly_research_rejects_unknown_report_name():
     response = client.get("/api/v1/research/hourly/unknown")
     assert response.status_code == 404
+
+
+def test_hourly_research_force_refresh_bypasses_fresh_process_cache(monkeypatch):
+    _reset_cache(monkeypatch)
+    calls = []
+
+    def fake_summary(symbol, interval, limit):
+        calls.append(symbol)
+        return _summary(symbol)
+
+    monkeypatch.setattr(main, "get_research_summary", fake_summary)
+    first = client.get("/api/v1/research/hourly/latest")
+    forced = client.get("/api/v1/research/hourly/latest?force=true")
+    assert first.status_code == forced.status_code == 200
+    assert first.json()["cache_status"] == "fresh"
+    assert forced.json()["cache_status"] == "fresh"
+    assert len(calls) == 10
