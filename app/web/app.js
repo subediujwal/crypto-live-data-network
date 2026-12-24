@@ -244,7 +244,7 @@ async function loadTop1000(){
    return;
   }
   const data=state.snapshot;
-  if(!Array.isArray(data.coins)||data.coins.length<1||data.coins.length>10000)throw new Error("Provider returned an invalid Top 10,000 asset list.");
+  if(!Array.isArray(data.coins)||data.coins.length!==10000)throw new Error("Provider did not return a complete 10,000-asset ranking.");
   top1000Data=data.coins;
   $("top-1000-retry").hidden=true;
   renderTopMovers();
