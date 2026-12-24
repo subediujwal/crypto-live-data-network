@@ -47,6 +47,7 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - [x] Verify the Futures panel distinguishes descriptive derivatives metrics from a directional trading signal.
 - [x] Verify signal eligibility requires 1h/4h/1d completed candles and a fresh event-time trade from the same venue; no mixed-venue directional signal.
 - [x] Verify candle windows exclude still-forming candles and use exchange/server time where available.
+- [x] Bound the conditional signal's server-time plus three-timeframe candle bundle with one aggregate deadline and pass only remaining time to each provider request.
 - [ ] Verify HOLD/no-opportunity output for missing candles, stale trade, quote mismatch, insufficient sample, malformed source data and restricted upstream access.
 - [x] Verify confidence/evidence score is not represented as probability or win rate.
 - [ ] Add/retain deterministic unit and API tests for every eligibility and rejection condition.
@@ -172,3 +173,12 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - The signal builder requires `completion_time_reference=exchange_server_time`; if the time endpoint fails, local-clock candles are labelled as such and the report fails closed to HOLD. The ordinary chart and multi-timeframe endpoint retain backward-compatible local-clock behavior unless the server-time option is requested.
 - Exact PR-head CI run `51683629862` passed: 249 backend tests / 1 existing warning, frontend syntax, 22 frontend market-data regressions.
 - Remaining Step 2 gaps: no aggregate deadline across the three timeframe requests; add explicit malformed-source and regional HTTP 451/blocked-provider rejection coverage; perform permitted read-only live endpoint verification without bypassing restrictions.
+
+
+### 2026-12-25 — Aggregate signal candle deadline completed
+
+- PR #80 merged to main as `2469cdf6fea76aef9162cbd0cc694ba5f359691c`.
+- The conditional signal candle bundle has a 12-second aggregate deadline covering Binance server time and all three timeframe fetches. Remaining time is passed to Binance and Bybit requests; no new interval request begins after expiry.
+- Partial timeframe results are retained with explicit `deadline_exceeded`/unavailable status. If no timeframe completes, the endpoint returns 503. The fresh latest-trade observation occurs after the candle bundle and is outside this 12-second collection deadline.
+- Exact PR-head CI run `51684280392` passed: 251 backend tests / 1 existing warning, frontend syntax, 22 frontend regressions.
+- Remaining Step 2 gaps: malformed-source and regional HTTP 451/blocked-provider rejection coverage; permitted read-only live endpoint verification.
