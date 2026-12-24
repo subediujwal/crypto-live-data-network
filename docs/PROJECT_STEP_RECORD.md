@@ -726,3 +726,17 @@ Important: this review note may predate the current README and implementation. D
 - Commit `e67c5ba46ef44b28cc89a7a3d6dd7d1c040b7b7a` passed both GitHub Actions workflows: backend **163 passed, 1 warning**; frontend **passed**, including JavaScript syntax validation and frontend regression tests.
 - The final refinement only shows a manual exchange-pair fallback for search strings ending in USD/USDT; ordinary coin-name searches no longer show irrelevant synthetic pairs.
 - Production deployment remains intentionally pending explicit deployment authorization. All changes are committed to the feature branch and PR #2, not yet on the production website.
+
+### 2026-12-24 — CLDN-032: show selected-coin research snapshot immediately below search
+- Status: IMPLEMENTED; CI verification pending.
+- Task: CLDN-032.
+- Problem: the search-first layout displayed the selected coin chart directly after search, while the selected-coin AI research signal was further down the page and was not automatically loaded on initial dashboard load. This did not satisfy the requested hierarchy of search → analysis/signal → coin identity/chart → remaining workspaces.
+- Evidence: inspected app/web/index.html, app/web/app.js, and the existing analyst endpoint contract in docs/AI_API.md. The deterministic analyst already evaluates 15m, 1h, 4h, 6h and 1d and gates directional scenarios on data quality and verified recent-trade availability.
+- Decision: reuse the existing analyst report and its established data-quality gates. Add a compact research snapshot immediately after search; do not create an independent signal formula or imply a guaranteed trade. Show BUY RESEARCH / SELL RESEARCH only for conditional directional scenarios; otherwise show HOLD / NO QUALIFIED SIGNAL. Show evidence score as not a probability, timeframe coverage, source verification and generation timestamp. Keep the detailed analyst and all other workspaces lower on the page.
+- Files changed: app/web/index.html, app/web/app.js, app/web/styles.css, tests/test_app_features.py, docs/FRONTEND_AND_ANALYSIS.md.
+- Tests added: assert page order search → compact analysis → chart; assert snapshot fields exist; assert initial analyst loading and no-signal/degraded labels are present.
+- Tests run in this session: none locally; GitHub Actions required for verification.
+- Production: not deployed and not visually verified. PR #2 remains open; this feature branch is based on PR #2 head a60cbf58372a993ca55b77c3022397ae4f2b2735 to avoid editing another agent's branch.
+- Commit SHA: pending.
+- Limitations: the analyst is deterministic rule-based research, not a paid LLM; it depends on provider freshness and coverage; no verified source means no directional signal.
+- Next: run CI on this branch; review the resulting UI diff; then investigate live chart rendering and the guarded four-hour schedule without enabling any potentially billable workflow or production deployment.
