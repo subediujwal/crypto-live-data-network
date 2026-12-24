@@ -119,3 +119,15 @@ def test_coinlore_mcp_partial_report_is_labelled_and_short_cached():
     cached = adapter.get_research("90")
     assert cached["cache_status"] == "cached"
     assert len(calls) == 2
+
+
+def test_coinlore_mcp_cache_evicts_old_profiles_at_capacity():
+    def http_post(url, payload, headers, timeout):
+        data = {"summary": "cached", "facts": {}, "meta": {}}
+        return 200, {"Content-Type": "application/json"}, json.dumps(_mcp_response(data)).encode()
+
+    adapter = CoinLoreMCPAdapter(http_post=http_post, sleeper=lambda _delay: None)
+    adapter.max_cached_assets = 2
+    for coin_id in ("90", "80", "48543"):
+        assert adapter.get_research(coin_id)["status"] == "available"
+    assert list(adapter._cache.keys()) == ["80", "48543"]
