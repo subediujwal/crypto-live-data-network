@@ -121,14 +121,15 @@ def publish(snapshot: dict, output_dir: Path) -> None:
 
 
 def run(base_url: str, output_dir: Path) -> dict:
-    generated_at = utc_now().isoformat()
+    started_at = utc_now().isoformat()
     results, errors = [], []
     for symbol in SYMBOLS:
         try:
             results.append(fetch_summary(base_url, symbol))
         except Exception as exc:  # A failed symbol must not erase successful research for others.
             errors.append({"symbol": symbol, "error": str(exc), "data_status": "unavailable"})
-    generated_at = utc_now().isoformat()\n    snapshot = build_snapshot(results, errors, generated_at, started_at)
+    generated_at = utc_now().isoformat()
+    snapshot = build_snapshot(results, errors, generated_at, started_at)
     publish(snapshot, output_dir)
     return snapshot
 
