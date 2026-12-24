@@ -305,7 +305,7 @@ Important: this review note may predate the current README and implementation. D
 
 
 ### 2026-12-24 — CLDN-012: add historical candle navigation
-- Status: IMPLEMENTED; CI verification pending.
+- Status: TESTED for historical window API and Older/Latest/drag navigation on commit `9bde1758074d9d1f042c91101bb6627d350e9547` (88 Python tests passed); subsequent request-race refinement pending CI.
 - Problem: chart zoom could change the candle count but there was no way to browse earlier candles or return to the latest window. The candle API did not expose historical boundaries.
 - Chosen fix: added optional `start_time_ms` and `end_time_ms` to the Binance adapter and `GET /api/v1/candles/{symbol}`. The adapter validates non-negative integer millisecond timestamps and requires end greater than start when both are provided. The chart now sends `end_time_ms`, supports drag-to-pan, an Older button, and a Latest button; timeframe and symbol changes reset the window. Zoom is preserved while browsing history.
 - Files changed: `app/main.py`, `app/exchanges/binance.py`, `app/web/app.js`, `app/web/index.html`, `app/web/styles.css`, `tests/test_binance_adapter.py`, `tests/test_app_features.py`, `README.md`, `docs/DATA_CONTRACT.md`, `docs/FRONTEND_AND_ANALYSIS.md`, `docs/ROADMAP.md`.
@@ -335,3 +335,13 @@ Important: this review note may predate the current README and implementation. D
 - Files changed: `app/web/app.js`, `tests/test_app_features.py`, `docs/FRONTEND_AND_ANALYSIS.md`.
 - Commits: `3e626ed2cc02740490b7f9ce2e464a3f82179359`, `94a3c20f787f7545cfa60b186841ac6533f59bf9`, `d137664ae32f2b706b834e2d44927520ae20558d`.
 - Next action: verify all historical navigation and request-race regression tests in CI.
+
+
+### 2026-12-24 — CLDN-013: historical navigation CI checkpoint
+- Status: TESTED for code present at commit `9bde1758074d9d1f042c91101bb6627d350e9547`.
+- GitHub Actions Tests run #196 completed successfully: `node --check app/web/app.js` and `pytest -q`; result **88 passed, 1 warning**.
+- GitHub Actions Frontend regression tests run #40 completed successfully: **2 passed, 0 failed**.
+- This test run covers historical query validation, Binance start/end parameter encoding, API route end-time handling, drag/Older/Latest controls and the previously verified data/chart/directory fixes.
+- Later chart request-ID race protection commits `3e626ed2cc02740490b7f9ce2e464a3f82179359`, `94a3c20f787f7545cfa60b186841ac6533f59bf9`, and `d137664ae32f2b706b834e2d44927520ae20558d` still require a fresh CI run.
+- Production: no deployment or production verification.
+- Next action: verify current head, then implement global market overview metrics.
