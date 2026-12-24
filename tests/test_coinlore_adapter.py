@@ -197,20 +197,26 @@ def test_coin_research_returns_eleven_sections_and_caches_each_endpoint():
     assert cached["sections"]["quote"]["cache_status"] == "cached"
 
 
-def test_coin_research_stops_after_provider_rate_limit():
+def test_coin_research_stops_after_provider_rate_limit_and_honors_retry_after():
     calls = []
+    delays = []
     def http_get(url, timeout):
         calls.append(url)
         if "/coin/info/" in url:
             raise CoinLoreDataError("CoinLore rate limited", status_code=429, retry_after="5")
         return json.dumps({"data": [{"id": "90"}], "meta": {}}).encode()
 
-    result = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None).get_coin_research("90")
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda delay: delays.append(delay))
+    result = adapter.get_coin_research("90")
     assert len(calls) == 2
     assert result["sections"]["quote"]["status"] == "available"
     assert result["sections"]["profile"]["upstream_status"] == 429
     assert result["sections"]["markets"]["status"] == "not_requested"
     assert result["data_status"] == "partial"
+
+    adapter.get_coin_research("91")
+    assert len(calls) == 4
+    assert max(delays) >= 5
 
 
 def test_coin_research_rejects_non_numeric_provider_ids():
