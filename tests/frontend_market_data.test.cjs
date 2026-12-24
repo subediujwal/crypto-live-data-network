@@ -209,6 +209,7 @@ test("coin directory opens profiles in a new tab and profiles render daily OHLCV
   assert.match(source, /coinResearchHistorySection/);
   assert.match(source, /daily candles/);
   assert.match(source, /source timestamp/);
+  assert.match(source, /maximumSignificantDigits:7/);
   assert.match(source, /coin-research-chart-range.*addEventListener\("change"/);
   assert.ok(cssForTest.includes(".coin-research-chart-wrap canvas"));
 });
