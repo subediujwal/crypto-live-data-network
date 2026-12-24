@@ -212,3 +212,16 @@ def test_reference_trade_selection_prefers_newest_compatible_event():
     )
     assert report["current_market"]["source"] == "bybit"
     assert report["data_quality"]["venue_spread_status"] == "event_time_skew_exceeded"
+
+
+def test_future_dated_trade_event_is_not_eligible():
+    future = _trade(
+        "binance", "USDT", 100,
+        event="2026-12-25T12:00:10+00:00",
+        received=GENERATED,
+    )
+    report = build_analyst_report(
+        "BTCUSDT", _timeframes(), [future], generated_at=GENERATED
+    )
+    assert report["current_market"]["price"] is None
+    assert report["data_quality"]["reference_trade_status"] == "unavailable"
