@@ -112,3 +112,32 @@ def test_global_market_rejects_invalid_payload_shape():
     adapter = CoinGeckoAdapter(http_get=lambda url, timeout: b'{"unexpected":{}}', api_key="test-key")
     with pytest.raises(CoinGeckoDataError, match="invalid global"):
         adapter.get_global_market()
+
+
+def test_market_rankings_sort_volume_gainers_and_losers_with_limited_scope():
+    calls = []
+    payload = [
+        {"id":"bitcoin","name":"Bitcoin","symbol":"btc","current_price":100,"price_change_percentage_24h":2,
+         "market_cap":1000,"total_volume":500,"market_cap_rank":1,"image":"https://coin-images.coingecko.com/coins/images/1/large/btc.png"},
+        {"id":"ethereum","name":"Ethereum","symbol":"eth","current_price":50,"price_change_percentage_24h":-4,
+         "market_cap":500,"total_volume":900,"market_cap_rank":2},
+        {"id":"solana","name":"Solana","symbol":"sol","current_price":20,"price_change_percentage_24h":7,
+         "market_cap":200,"total_volume":100,"market_cap_rank":3},
+        {"id":"xrp","name":"XRP","symbol":"xrp","current_price":1,"price_change_percentage_24h":-1,
+         "market_cap":100,"total_volume":1200,"market_cap_rank":4},
+    ]
+    def http_get(url, timeout):
+        calls.append(url)
+        return json.dumps(payload).encode()
+    adapter = CoinGeckoAdapter(http_get=http_get, api_key="test-key")
+    result = adapter.get_market_rankings()
+    assert [row["id"] for row in result["top_gainers"]] == ["solana", "bitcoin"]
+    assert [row["id"] for row in result["top_losers"]] == ["ethereum", "xrp"]
+    assert [row["id"] for row in result["top_volume"]] == ["xrp", "ethereum", "bitcoin", "solana"]
+    assert result["universe_count"] == 4
+    assert "Top 100" in result["universe_scope"]
+    assert result["live_verified"] is False
+    assert result["top_gainers"][0]["image_url"].startswith("https://coin-images.coingecko.com/")
+    cached = adapter.get_market_rankings()
+    assert len(calls) == 1
+    assert cached["cache_age_seconds"] >= 0
