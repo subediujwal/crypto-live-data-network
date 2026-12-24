@@ -14,7 +14,7 @@
 4. **Analysis:** deterministic indicators and market-structure fields in `app/analysis/indicators.py`.
 5. **Frontend:** responsive dashboard, pair chart, Top 100/Top 10,000 directories, and per-coin research profile in `app/web/`.
 6. **Research:** on-demand multi-timeframe and AI-friendly research endpoints; CoinLore coin research profile sections.
-7. **Quality/operations:** tests, provider status, timestamps, caching, rate-limit cooldowns and explicit degraded/unavailable states.
+7. **Quality/operations:** tests, provider status, timestamps, bounded caches, provider cooldowns, shared process-local request budgets and explicit degraded/unavailable states.
 
 ## Data separation and verification
 - A market observation belongs to a specific venue and venue-native trading pair.
