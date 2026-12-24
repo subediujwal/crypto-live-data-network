@@ -256,11 +256,14 @@ def get_binance_futures_research(
 
 
 @app.get("/api/v1/operations/request-budget", tags=["system"])
-def get_request_budget_metrics() -> dict:
+def get_request_budget_metrics() -> JSONResponse:
     """Expose aggregate request-budget counters only in private mode."""
     if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
         raise HTTPException(status_code=404, detail="Not found.")
-    return GLOBAL_REQUEST_BUDGET_STATE.snapshot()
+    return JSONResponse(
+        GLOBAL_REQUEST_BUDGET_STATE.snapshot(),
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @app.get("/api/v1/data-quality", tags=["data"])
