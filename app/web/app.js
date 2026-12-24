@@ -23,8 +23,8 @@ document.addEventListener("error",event=>{
 async function get(path){const r=await fetch(API+path,{headers:{Accept:"application/json"}});let body={};try{body=await r.json();}catch{}if(!r.ok){const detail=body.detail;const error=new Error(detail?.error||detail?.message||detail||"Request failed (HTTP "+r.status+")");error.status=r.status;error.retryAfter=Number(r.headers.get("Retry-After")||detail?.retry_after||0);error.setup=detail?.setup;throw error;}return body;}
 async function loadHealth(){try{const [health,quality]=await Promise.all([get("/api/v1/health"),get("/api/v1/data-quality")]);$("api-health").textContent=health.status.toUpperCase();$("venue-count").textContent=quality.sources_configured;$("network-status").textContent="API online";$("status-copy").textContent=quality.message||"Source status loaded. Review each feed's limitations.";}catch(e){$("network-status").textContent="API unavailable";$("api-health").textContent="Unavailable";$("status-copy").textContent=e.message;}}
 
-const HOURLY_RESEARCH_URL="https://raw.githubusercontent.com/subediujwal/crypto-live-data-network/main/docs/research/latest.json";
-const HOURLY_HISTORY_URL="https://raw.githubusercontent.com/subediujwal/crypto-live-data-network/main/docs/research/history.json";
+const HOURLY_RESEARCH_URL="/api/v1/research/hourly/latest";
+const HOURLY_HISTORY_URL="/api/v1/research/hourly/history";
 let hourlyResearchLoading=false;
 function researchDate(value){
  const date=value?new Date(value):null;
