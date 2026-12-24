@@ -490,7 +490,7 @@ function renderCoinLoreMcpSection(section){
  const newsHtml=news.length?'<ul class="coin-mcp-news-list">'+news.map(item=>{
   const title=item?.title||item?.headline||"Untitled headline";
   const url=String(item?.url||item?.link||"");
-  const link=/^https?:\\/\\//i.test(url)?'<a href="'+safe(url)+'" target="_blank" rel="noopener noreferrer">'+safe(title)+'</a>':safe(title);
+  const link=(url.startsWith("https://")||url.startsWith("http://"))?'<a href="'+safe(url)+'" target="_blank" rel="noopener noreferrer">'+safe(title)+'</a>':safe(title);
   const meta=[item?.kind,item?.source,item?.published_at||item?.publishedAt||item?.published].filter(Boolean).join(" · ");
   return '<li>'+link+(meta?'<small>'+safe(meta)+'</small>':"")+'</li>';
  }).join("")+'</ul>':'<p class="research-unavailable">No coin-specific headlines were returned.</p>';
