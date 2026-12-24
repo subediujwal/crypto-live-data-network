@@ -430,15 +430,45 @@ def get_research_summary(
         except ExchangeDataError as exc:
             trade_error = {"source": "binance", "error": str(exc), "upstream_status": exc.status_code,
                            "retry_after": exc.retry_after}
-        market = binance_adapter.get_klines(symbol, interval, limit)
+        fallback_used = False
+        try:
+            market = binance_adapter.get_klines(symbol, interval, limit)
+        except ValueError:
+            raise
+        except ExchangeDataError as primary_error:
+            try:
+                market = bybit_adapter.get_klines(symbol, interval, limit, category="spot")
+                fallback_used = True
+                trade = None
+                trade_error = {
+                    "source": "binance", "error": str(primary_error),
+                    "upstream_status": primary_error.status_code,
+                    "retry_after": primary_error.retry_after,
+                    "note": "Binance trade observations are not combined with Bybit candle data.",
+                }
+            except ValueError:
+                raise
+            except ExchangeDataError as fallback_error:
+                raise HTTPException(status_code=503, detail={
+                    "error": "Neither Binance nor Bybit returned the requested candle window.",
+                    "binance": {"error": str(primary_error), "upstream_status": primary_error.status_code,
+                                "retry_after": primary_error.retry_after},
+                    "bybit": {"error": str(fallback_error), "upstream_status": fallback_error.status_code,
+                              "retry_after": fallback_error.retry_after},
+                    "data_status": "unavailable",
+                }) from fallback_error
         analysis = analyze_candles(market["candles"])
         generated_at = datetime.now(timezone.utc).isoformat()
         return {
             "schema_version": "1.0",
             "report_type": "market_research_summary",
             "generated_at": generated_at,
-            "request": {"exchange": "binance", "symbol": market["symbol"], "timeframe": interval, "requested_candles": limit},
-            "market_observation": trade,
+            "request": {
+                "exchange": market["exchange"], "symbol": market["symbol"],
+                "timeframe": interval, "requested_candles": limit,
+                "primary_exchange": "binance", "fallback_used": fallback_used,
+            },
+            "market_observation": trade if market["exchange"] == "binance" else None,
             "candle_window": {
                 "exchange": market["exchange"], "symbol": market["symbol"],
                 "timeframe": market["timeframe"], "source": market["source"],
@@ -448,17 +478,23 @@ def get_research_summary(
                 "last_candle_open": market["candles"][-1]["open_time"],
                 "timestamp_semantics": market["timestamp_semantics"],
                 "data_status": market["data_status"], "live_verified": False,
+                "fallback": {
+                    "used": fallback_used, "from": "binance" if fallback_used else None,
+                    "reason": "Binance candle endpoint unavailable" if fallback_used else None,
+                },
             },
             "technical_analysis": analysis,
             "data_quality": {
                 "recent_trade_live_verified": bool(trade and trade["live_verified"]),
                 "recent_trade_error": trade_error,
                 "candle_live_verified": False,
-                "status": "recent_trade_verified_candles_unverified" if trade and trade["live_verified"] else "market_event_not_freshly_verified",
+                "status": "recent_trade_verified_candles_unverified" if trade and trade["live_verified"] else "bybit_candles_unverified" if fallback_used else "market_event_not_freshly_verified",
             },
             "limitations": [
                 "The candle window is historical OHLCV context; candle boundaries do not prove latest-trade freshness.",
                 "Technical indicators are descriptive and are not predictions or trading instructions.",
+                "When Binance candles are unavailable, Bybit Spot candles are used as a separately attributed fallback.",
+                "A Binance trade observation is never combined with Bybit candle data.",
                 "This report is an on-demand snapshot and is not persisted as a research record.",
             ],
         }
