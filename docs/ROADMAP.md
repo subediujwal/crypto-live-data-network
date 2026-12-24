@@ -36,7 +36,8 @@
 - [x] Add shareable pair detail routes with validated Binance symbols.
 - [x] Add searchable, paginated global asset catalogue with aggregated market price, 24h change, market cap, volume, provider logos and image fallbacks.
 - [ ] Add dedicated global asset detail pages, filters and sorting.
-- [ ] Add accessible chart tables and deeper exchange comparison views.
+- [x] Add chart volume bars, OHLCV crosshair, wheel zoom, drag-to-pan and Older/Latest historical navigation.
+- [ ] Add accessible chart tables, explicit date/time range picker and deeper exchange comparison views.
 
 ## Phase 6 — AI integration
 - [x] Versioned JSON APIs and OpenAPI schema with source provenance and freshness limitations.
