@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-25  
 **Repository:** `subediujwal/crypto-live-data-network`  
-**Active development branch:** `feat/global-search-market-signals`  
+**Active development branch:** `feat/signal-hardening-followup`  
 **Purpose:** The single durable source of truth for unfinished website work. Read this file before every website task, verify the current repository state, complete items in order, run audits/tests, then update this file and `docs/NEXT_AI_AGENT_HANDOFF.md` before moving to the next item.
 
 ## Completion standard
@@ -168,3 +168,10 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - **Step 2 exchange-clock finality:** commits `92c362f4d8fdfcf2124217417ee2873b43f1a429` through `a4030c59fbe61ed09eaac63aeeb7e25296dcb1dc`, run 51683336561: Binance server time controls candle completion; local-clock fallback is ineligible for directional scenarios.
 - **Source licensing review:** CoinLore API terms require visible attribution; Binance API Market Data Terms v1.0 (2026-12-04) impose CC BY-NC-SA 4.0/non-commercial and redistribution restrictions. Public display clarification remains a P0 gate.
 
+
+
+## Branch and PR continuity — 2026-12-25
+
+- PR #75 is merged into `main` at `0e824bc1812378bb3fa7cc7d148483065f5a7151`. Its main-branch code includes Global Coin Search, separate coin profiles, Top 10,000 frontend retirement and conditional BUY/SELL/HOLD research UI/API.
+- Follow-up hardening is isolated on `feat/signal-hardening-followup`, created directly from the latest main commit `114cd6e41735571da47e3386f5bf551af798af03` as a clean one-commit branch. It contains the 20 file-level differences between the post-PR main tree and the verified follow-up feature tree. The older `feat/global-search-market-signals` branch is historical; do not continue work there.
+- Next release workflow: exact-head CI on `feat/signal-hardening-followup`, review the resulting PR #76 diff, then merge only after CI and licensing/access gates are clear. Production deployment remains a separate action.
