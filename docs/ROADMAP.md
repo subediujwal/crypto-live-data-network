@@ -73,3 +73,7 @@
 
 - [x] Add exchange-local stablecoin/USDT deviation monitor without claiming global supply or direct USD peg data.
 - [ ] Global stablecoin supply/market-cap coverage remains blocked pending a provider licence permitting public redistribution.
+
+- [x] Reorder the primary experience to coin search → selected-coin candlestick chart → technical analysis → AI analyst, with secondary workspaces below.
+- [x] Load default BTC technical analysis on initial page load and show the selected asset name beside its exchange pair.
+- [ ] Verify chart rendering and live candle availability against production after the approved deployment; local/CI tests do not establish production availability.
