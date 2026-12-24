@@ -1,6 +1,6 @@
 const API = "";
 const $ = (id) => document.getElementById(id);
-const fmt = (value, quote="USD") => { const n = Number(value); if(!Number.isFinite(n)) return "—"; const rendered=new Intl.NumberFormat("en-US",{maximumFractionDigits:n<1?8:2}).format(n); return quote==="USDT" ? rendered+" USDT" : new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:n<1?8:2}).format(n); };
+const fmt = (value, quote="USD") => { if(value===null||value===undefined||value==="") return "—"; const n = Number(value); if(!Number.isFinite(n)) return "—"; const rendered=new Intl.NumberFormat("en-US",{maximumFractionDigits:n<1?8:2}).format(n); return quote==="USDT" ? rendered+" USDT" : new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:n<1?8:2}).format(n); };
 const numFmt = (value) => Number(value).toLocaleString("en-US",{maximumFractionDigits:4});
 const safe = (value) => String(value ?? "").replace(/[<>&"]/g, c=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c]));
 async function get(path){const r=await fetch(API+path,{headers:{Accept:"application/json"}});let body={};try{body=await r.json();}catch{}if(!r.ok){const detail=body.detail;const error=new Error(detail?.error||detail?.message||detail||"Request failed (HTTP "+r.status+")");error.status=r.status;error.retryAfter=Number(r.headers.get("Retry-After")||detail?.retry_after||0);error.setup=detail?.setup;throw error;}return body;}
@@ -11,21 +11,29 @@ async function loadPrices(){
  if(pricesLoading||Date.now()<nextPriceRefreshAt)return;
  pricesLoading=true;
  const assets=[
-  {name:"Bitcoin",symbol:"BTCUSDT",quote:"USDT",endpoint:"/api/v1/last-trade/binance/BTCUSDT",statsEndpoint:"/api/v1/stats/24h/binance/BTCUSDT"},
-  {name:"Ethereum",symbol:"ETHUSDT",quote:"USDT",endpoint:"/api/v1/last-trade/binance/ETHUSDT",statsEndpoint:"/api/v1/stats/24h/binance/ETHUSDT"}
+  {name:"Bitcoin",symbol:"BTC",product:"BTC-USD"},
+  {name:"Ethereum",symbol:"ETH",product:"ETH-USD"}
  ];
  try{
-  const results=await Promise.all(assets.map(async x=>{
-   const [tradeResult,statsResult]=await Promise.allSettled([get(x.endpoint),get(x.statsEndpoint)]);
-   return {...x,d:tradeResult.status==="fulfilled"?tradeResult.value:null,stats:statsResult.status==="fulfilled"?statsResult.value:null,error:tradeResult.status==="rejected"?tradeResult.reason:null,statsError:statsResult.status==="rejected"?statsResult.reason:null};
+  const results=await Promise.all(assets.map(async asset=>{
+   try{return {...asset,data:await get("/api/v1/last-trade/coinbase/"+asset.product+"?max_age_seconds=30")};}
+   catch(error){return {...asset,error};}
   }));
-  const delays=results.flatMap(x=>[x.error?.retryAfter,x.statsError?.retryAfter]).filter(x=>Number.isFinite(x)&&x>0);
-  if(delays.length)nextPriceRefreshAt=Date.now()+Math.max(...delays)*1000;
-  for(const ticker of ["BTC","ETH"]){
-   const item=results.find(x=>x.symbol.startsWith(ticker));
-   if(item?.d){$(ticker.toLowerCase()+"-price").textContent=fmt(item.d.price,item.quote);$(ticker.toLowerCase()+"-meta").textContent="Binance · "+item.d.data_status;}
-   else if(item?.stats){$(ticker.toLowerCase()+"-price").textContent=fmt(item.stats.last_price,item.quote);$(ticker.toLowerCase()+"-meta").textContent="Binance 24h ticker · not event-time verified";}
-   else{$(ticker.toLowerCase()+"-price").textContent="—";$(ticker.toLowerCase()+"-meta").textContent="Exchange feed unavailable";}
+  const retryDelays=results.map(item=>item.error?.retryAfter).filter(value=>Number.isFinite(value)&&value>0);
+  if(retryDelays.length)nextPriceRefreshAt=Date.now()+Math.max(...retryDelays)*1000;
+  for(const item of results){
+   const key=item.symbol.toLowerCase();
+   if(!item.data){
+    $(key+"-price").textContent="—";
+    $(key+"-meta").textContent="Coinbase · UNAVAILABLE · "+(item.error?.message||"No trade response");
+    continue;
+   }
+   const trade=item.data;
+   const ageMs=Number(trade.freshness?.age_ms);
+   const ageLabel=Number.isFinite(ageMs)?" · event age "+Math.max(0,Math.round(ageMs/1000))+"s":" · event age unavailable";
+   const status=trade.live_verified===true?"LIVE-VERIFIED":trade.data_status==="stale_trade"?"STALE":"NOT LIVE-VERIFIED";
+   $(key+"-price").textContent=fmt(trade.price,"USD");
+   $(key+"-meta").textContent="Coinbase "+item.product+" · "+status+ageLabel+" · event "+(trade.source_timestamp||"timestamp unavailable")+" · received "+(trade.received_at||"time unavailable");
   }
  }finally{pricesLoading=false;}
 }
@@ -93,27 +101,47 @@ async function loadExchangeSnapshots(){
  }).join("");
 }
 async function loadAnalysis(){const target=$("analysis-result");target.innerHTML='<div class="empty">Calculating indicators…</div>';try{const symbol=$("chart-symbol").value.trim().toUpperCase();const interval=$("chart-interval").value;if(!/^[A-Z0-9]{5,20}$/.test(symbol))throw new Error("Enter a valid venue pair such as BTCUSDT.");const d=await get("/api/v1/analysis/binance/"+encodeURIComponent(symbol)+"?interval="+encodeURIComponent(interval)+"&limit=100");const a=d.analysis;const rows=[["RSI · 14",a.rsi_14.toFixed(2)],["MACD",a.macd.toFixed(3)],["MACD SIGNAL",a.macd_signal.toFixed(3)],["EMA · 20",numFmt(a.ema_20)],["ATR · 14",a.atr_14.toFixed(3)],["TREND",a.trend.toUpperCase()],["BB · LOWER",numFmt(a.bollinger_20.lower)],["BB · UPPER",numFmt(a.bollinger_20.upper)],["MOMENTUM · 5",a.momentum_pct["5_candles"].toFixed(2)+"%"],["REALIZED VOLATILITY",a.realized_volatility_pct_per_candle.toFixed(3)+"%"],["SUPPORT",numFmt(a.support_levels[0])],["RESISTANCE",numFmt(a.resistance_levels[0])],["BREAKOUT",a.breakout.toUpperCase()],["MARKET STRUCTURE",a.market_structure.toUpperCase()]];target.innerHTML=rows.map(([k,v])=>'<div class="indicator"><span>'+k+'</span><b>'+v+'</b></div>').join("");}catch(e){target.innerHTML='<div class="empty">Analysis unavailable: '+safe(e.message)+'</div>';}}
-$("refresh").addEventListener("click",()=>{nextPriceRefreshAt=0;loadPrices();});
+const refreshButton=$("refresh");if(refreshButton)refreshButton.addEventListener("click",()=>{nextPriceRefreshAt=0;loadPrices();});
 $("analyze").addEventListener("click",()=>loadAnalysis());
 loadHealth();loadPrices();loadGlobalCoins();loadExchangeSnapshots();
 setInterval(()=>{if(!document.hidden)loadPrices();},30000);
+setInterval(()=>{if(!document.hidden&&!chartLoading)loadChart();},30000);
 
+let chartLoading=false;
+let chartReloadRequested=false;
+let chartRequestId=0;
 async function loadChart(){
+ if(chartLoading){chartReloadRequested=true;chartRequestId++;return;}
+ chartLoading=true;
+ const requestId=++chartRequestId;
  const interval=$("chart-interval").value;
  const symbol=$("chart-symbol").value.trim().toUpperCase();
  const canvas=$("price-chart");
  const empty=$("chart-empty");
- $("chart-title").textContent=symbol+" · "+interval+" · BINANCE SPOT";
- $("chart-meta").textContent="Requesting 80 historical candles…";
- empty.textContent="Loading Binance candlestick data…";
+ let product="BTC-USD";
+ $("chart-title").textContent=symbol+" · "+interval+" · COINBASE";
+ $("chart-meta").textContent="Requesting 80 Coinbase candles…";
+ empty.textContent="Loading Coinbase candlestick data…";
  empty.classList.remove("hidden");
  try{
-  if(!/^[A-Z0-9]{5,20}$/.test(symbol))throw new Error("Enter a valid Binance pair such as BTCUSDT.");
-  const d=await get("/api/v1/candles/"+encodeURIComponent(symbol)+"?interval="+encodeURIComponent(interval)+"&limit=80");
-  if(!Array.isArray(d.candles)||d.candles.length<2)throw new Error("The exchange returned fewer than two candles.");
+  if(!/^[A-Z0-9]{5,20}$/.test(symbol))throw new Error("Enter a valid pair such as BTCUSDT.");
+  const quote=symbol.endsWith("USDT")?"USDT":symbol.endsWith("USD")?"USD":null;
+  if(!quote)throw new Error("Coinbase chart requires a USD- or USDT-quoted pair such as BTCUSDT.");
+  let base=symbol.slice(0,-quote.length);
+  if(base==="XBT")base="BTC";
+  product=base+"-USD";
+  const granularity={"1m":"ONE_MINUTE","5m":"FIVE_MINUTE","15m":"FIFTEEN_MINUTE","1h":"ONE_HOUR","4h":"FOUR_HOUR","1d":"ONE_DAY"}[interval];
+  const seconds={"1m":60,"5m":300,"15m":900,"1h":3600,"4h":14400,"1d":86400}[interval];
+  if(!granularity||!seconds)throw new Error("This timeframe is not supported by Coinbase.");
+  const endSec=Math.floor(Date.now()/1000);
+  const startSec=endSec-seconds*80;
+  const params=new URLSearchParams({granularity,start:String(startSec),end:String(endSec)});
+  const d=await get("/api/v1/candles/coinbase/"+encodeURIComponent(product)+"?"+params.toString());
+  if(requestId!==chartRequestId)return;
+  if(!Array.isArray(d.candles)||d.candles.length<2)throw new Error("Coinbase returned fewer than two candles.");
   const candles=d.candles;
   const values=candles.map(c=>({o:Number(c.open),h:Number(c.high),l:Number(c.low),c:Number(c.close)}));
-  if(values.some(v=>![v.o,v.h,v.l,v.c].every(Number.isFinite)))throw new Error("The exchange returned invalid candle values.");
+  if(values.some(v=>![v.o,v.h,v.l,v.c].every(Number.isFinite)))throw new Error("Coinbase returned invalid candle values.");
   const rect=canvas.getBoundingClientRect();
   const width=Math.max(320,Math.floor(rect.width||canvas.parentElement.clientWidth-34));
   const height=Math.max(220,Math.floor(rect.height||310));
@@ -144,12 +172,21 @@ async function loadChart(){
   ctx.strokeStyle="#8bb6ff";ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(pad.left,lastY);ctx.lineTo(width-pad.right,lastY);ctx.stroke();ctx.setLineDash([]);
   ctx.fillStyle="#8bb6ff";ctx.fillText(last.c.toLocaleString("en-US",{maximumFractionDigits:2}),width-pad.right+7,lastY-7);
   const firstTime=new Date(candles[0].open_time);const lastTime=new Date(candles[candles.length-1].open_time);
-  $("chart-meta").textContent=candles.length+" candles · "+firstTime.toLocaleString()+" — "+lastTime.toLocaleString()+" · "+d.exchange+" · historical, not live-verified";
+  const lastCandle=candles[candles.length-1];
+  const received=d.received_at?new Date(d.received_at):null;
+  const receivedLabel=received&&!Number.isNaN(received.getTime())?received.toLocaleString():"unavailable";
+  $("chart-title").textContent=product+" · "+interval+" · COINBASE";
+  $("chart-meta").textContent=candles.length+" candles · "+firstTime.toLocaleString()+" — "+lastTime.toLocaleString()+" · last bucket "+lastCandle.open_time+" to "+lastCandle.close_time+" · service received "+receivedLabel+" · candle bucket, not latest trade";
   empty.classList.add("hidden");
  }catch(e){
-  $("chart-meta").textContent="Candle feed unavailable";
+  if(requestId!==chartRequestId)return;
+  $("chart-title").textContent=product+" · "+interval+" · COINBASE";
+  $("chart-meta").textContent="Coinbase candle feed unavailable";
   empty.textContent="Chart unavailable: "+safe(e.message);
   empty.classList.remove("hidden");
+ }finally{
+  chartLoading=false;
+  if(chartReloadRequested){chartReloadRequested=false;loadChart();}
  }
 }
 const coinMatch=window.location.pathname.match(/^\/coin\/([A-Z0-9]{5,20})$/i);if(coinMatch)$("chart-symbol").value=coinMatch[1].toUpperCase();function updateCoinPageLink(){const symbol=$("chart-symbol").value.trim().toUpperCase();$("coin-page-link").href="/coin/"+encodeURIComponent(symbol);}updateCoinPageLink();$("chart-symbol").addEventListener("input",updateCoinPageLink);$("chart-interval").addEventListener("change",loadChart);$("symbol-apply").addEventListener("click",()=>{loadChart();loadAnalysis();});$("chart-symbol").addEventListener("keydown",event=>{if(event.key==="Enter"){loadChart();loadAnalysis();}});window.addEventListener("resize",()=>{if($("chart-interval"))loadChart();});loadChart();if(coinMatch)loadAnalysis();
