@@ -1,0 +1,95 @@
+# Next AI Agent Handoff — Crypto Live Data Network
+
+Last updated: 2026-12-24 (NPT)
+
+This is the current task handoff for the next ChatGPT, Claude, or other AI coding agent. Read this before doing more work. The durable project rules remain in `CLAUDE.md` and `docs/PROJECT_STEP_RECORD.md`; this file adds the latest branch/PR state and the exact next actions.
+
+## Repository and production
+
+- Repository: https://github.com/subediujwal/crypto-live-data-network
+- Production dashboard/API: https://crypto-live-data-network-api.onrender.com
+- Current working feature branch: `feat/primary-analysis-signal-strip`
+- Current PR: https://github.com/subediujwal/crypto-live-data-network/pull/4
+- PR #4 latest known head before this handoff: `07a26c7e2629b56cdd3d6bd279e427d29deed2a2`
+- PR #4 is stacked on PR #2. PR #2 must be reviewed/merged before PR #4 can be cleanly integrated.
+- PR #2: https://github.com/subediujwal/crypto-live-data-network/pull/2
+- PR #2 latest known head: `314df62a8b741d4290afb830c9b29d51ca161314`
+- Do not assume these SHAs are still current; inspect GitHub before every operation.
+
+## Owner's objective
+
+Build a professional, dependable, source-aware cryptocurrency market-data and research platform. The owner wants AI agents to collaborate through the same repository and leave clear durable handoffs. The intended dashboard hierarchy is:
+
+1. Coin search at the top.
+2. Selected coin research/signal snapshot directly below search.
+3. Selected coin name, symbol, exchange/venue and key metadata.
+4. Visible candlestick chart with 15m, 1h, 4h, 6h and 1d timeframes.
+5. Remaining analytics, workspaces and research details below.
+
+Prioritize correct market data, provenance, freshness, transparent uncertainty and reproducible research over cosmetic polish or unsupported predictions.
+
+## Latest engineering state
+
+### PR #2 — missing market values / search-first dashboard base
+- Open at the time of this note.
+- CI passed on head `314df62a8b741d4290afb830c9b29d51ca161314`: backend **163 passed, 1 warning**; frontend syntax check passed and **2 frontend tests passed**.
+- Contains the search-first layout and workflow branch-filter adjustments required for stacked PR CI.
+- Review PR and its dependency/base before merging.
+
+### PR #4 — selected coin analysis and four-hour workflow repair
+- Open at the time of this note; stacked on PR #2.
+- Adds selected-coin research snapshot after search, automatic analyst report loading on initial page/coin selection, request-ID protection against stale responses, evidence/data-quality/timeframe/source metadata, and a fix for workflow installation from `pyproject.toml` instead of a nonexistent `requirements.txt`.
+- Code/test head `0820ac8de0f79c05e02fd1313a2809795a167270` passed CI:
+  - Backend: **164 passed, 1 warning**.
+  - Frontend: JavaScript syntax check passed; **2 passed, 0 failed**.
+- Latest known handoff/audit commit: `07a26c7e2629b56cdd3d6bd279e427d29deed2a2`. The later change was documentation-only; do not claim a new test run for that docs-only head unless you verify it.
+- Existing Python warning is the Starlette TestClient/httpx deprecation notice.
+
+### Production and chart status
+- Render service `crypto-live-data-network-api` is on Free plan, Singapore region, one instance. Auto-deploy is OFF; health path `/api/v1/health`.
+- Latest known live deployment commit: `6f2d2b91ae054a43128f37521ead7be8e4eb2aff`.
+- Production source does not contain `id="quick-search"`; PR #2 branch does. The new layout is therefore not yet in production.
+- Render metadata/log/metrics were inspected read-only. No app error or 5xx request logs were returned in the inspected windows; this does not prove provider or endpoint health.
+- Direct HTTP/browser inspection was unavailable in the prior session. Live candle payloads, API response freshness, browser console/network trace, chart canvas size/rendering and mobile layout remain **NOT VERIFIED**.
+- Do not diagnose the candle/chart failure from the layout mismatch alone.
+
+### Background signal scanner
+- Four-hour workflow install command defect fixed and CI-tested in PR #4.
+- Recurring schedule remains disabled behind `SIGNALS_SCHEDULE_ENABLED`.
+- Scheduled job has not been manually dispatched/verified. Render archive token and archive branch connectivity remain unverified.
+- Do not enable recurring runs until free GitHub Actions allowance/usage and archive configuration are checked.
+
+## Immediate next actions for the next AI agent
+
+1. Re-read `CLAUDE.md`, `README.md`, `docs/PROJECT_STEP_RECORD.md`, and relevant API/data-contract/frontend/roadmap documentation. Note that `docs/AI_AGENT_MANDATE.md` was not found at the time of this handoff; do not assume it exists. Treat `CLAUDE.md` and the project step record as the authoritative instructions unless a newer mandate is added.
+2. Refresh PR #2 and PR #4 metadata, branch SHAs, reviews, checks and mergeability. Preserve the dependency order: PR #2 first, then PR #4.
+3. Inspect chart lifecycle code end-to-end before editing: candle request → response parsing/validation → timeframe mapping → chart data conversion → chart initialization/update/resize. Identify a concrete defect and add a regression test; avoid speculative UI-only changes.
+4. Obtain real browser evidence if possible: BTCUSDT 1h candles, API status/body, console errors, network failures, chart container/canvas dimensions and mobile viewport. Record exact timestamp, provider, venue and freshness. If browser access is unavailable, state that clearly and leave it NOT VERIFIED.
+5. Continue API contract/provider/freshness audit and fix the highest-risk proven issue with a small PR and tests.
+6. Keep `docs/PROJECT_STEP_RECORD.md` updated after each meaningful task. Include commit SHA, files, exact test results, unresolved blockers, and next step. Add a short entry to this handoff when PR/deployment state materially changes.
+7. Do not deploy unless the owner explicitly authorizes a production deployment. Render auto-deploy is off, and merging to `main` alone will not publish the new version.
+
+## Non-negotiable safety and operating rules
+
+- No spending, paid services, subscriptions, upgrades, purchases, paid databases or recurring costs without explicit owner approval. Prefer genuinely free tiers and disclose limits, sleep/expiry, quotas, persistence and reliability risks.
+- No automated trading, order placement or execution.
+- Never request, expose, commit or log exchange API secrets. Public market-data endpoints only.
+- Keep venue data separate. Never silently blend Binance/Coinbase/other venues.
+- Never call stale, cached, estimated, fallback or unavailable data live/verified. Show source, venue, event/observation time, retrieval time, timeframe, freshness, coverage and degraded/error status where relevant.
+- Missing values must remain missing, never be silently replaced with zero.
+- A healthy process or health endpoint does not prove market feeds are healthy.
+- Respect provider rate limits, cooldowns, timeouts and backoff.
+- Preserve existing functionality, branches and records. Avoid destructive changes and unreviewed merges.
+- Do not claim tests, live checks, browser checks or deployments that were not actually performed.
+
+## Handoff format required from every AI agent
+
+At the end of each work session, update `docs/PROJECT_STEP_RECORD.md` and report:
+- What changed and why.
+- Branch, commit SHA and PR link.
+- Exact tests/checks and pass/fail counts.
+- What is VERIFIED vs NOT VERIFIED vs BLOCKED/DEGRADED.
+- Whether production was changed/deployed (normally no).
+- The next concrete task for the next AI agent.
+
+Do not leave the next agent with only a chat message. The repository is the durable shared memory.
