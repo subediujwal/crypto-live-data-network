@@ -53,7 +53,7 @@ class CoinLoreMCPAdapter:
                 retry_after=exc.headers.get("Retry-After"),
             ) from exc
         except (URLError, TimeoutError) as exc:
-            raise CoinLoreMCPError("Unable to reach the CoinLore MCP server.") from exc
+            raise CoinLoreMCPError("Unable to reach the CoinLore MCP server.", status_code=503) from exc
 
     def _apply_cooldown(self, retry_after: str | None):
         try:
@@ -91,14 +91,14 @@ class CoinLoreMCPAdapter:
             elif messages and isinstance(messages[-1], dict):
                 envelope = messages[-1]
             else:
-                raise CoinLoreMCPError("CoinLore MCP returned no JSON-RPC response in its event stream.")
+                raise CoinLoreMCPError("CoinLore MCP returned no JSON-RPC response in its event stream.", status_code=502)
         else:
             try:
                 envelope = json.loads(text)
             except json.JSONDecodeError as exc:
-                raise CoinLoreMCPError("CoinLore MCP returned malformed JSON.") from exc
+                raise CoinLoreMCPError("CoinLore MCP returned malformed JSON.", status_code=502) from exc
         if not isinstance(envelope, dict):
-            raise CoinLoreMCPError("CoinLore MCP returned an unexpected response shape.")
+            raise CoinLoreMCPError("CoinLore MCP returned an unexpected response shape.", status_code=502)
         return envelope
 
     def _call_tool(self, tool_name: str, arguments: dict) -> dict:
@@ -157,14 +157,14 @@ class CoinLoreMCPAdapter:
         if envelope.get("error"):
             error = envelope["error"]
             message = error.get("message", "CoinLore MCP returned a JSON-RPC error.") if isinstance(error, dict) else str(error)
-            raise CoinLoreMCPError(message)
+            raise CoinLoreMCPError(message, status_code=400)
         result = envelope.get("result")
         if not isinstance(result, dict):
-            raise CoinLoreMCPError("CoinLore MCP returned no tool result.")
+            raise CoinLoreMCPError("CoinLore MCP returned no tool result.", status_code=502)
         if result.get("isError"):
             blocks = result.get("content") or []
             message = next((item.get("text") for item in blocks if isinstance(item, dict) and item.get("text")), f"CoinLore MCP tool {tool_name} reported an error.")
-            raise CoinLoreMCPError(message)
+            raise CoinLoreMCPError(message, status_code=400)
 
         structured = result.get("structuredContent") or result.get("structured_content")
         content = result.get("content") or []
@@ -239,7 +239,7 @@ class CoinLoreMCPAdapter:
                         "upstream_status": exc.status_code,
                         "retry_after": exc.retry_after,
                     }
-                    if exc.status_code in (429, 503):
+                    if exc.status_code in (429, 503) or exc.status_code is None or exc.status_code >= 500:
                         for pending_key, _pending_tool, _pending_args in tool_specs[index + 1:]:
                             tool_results[pending_key] = {
                                 "status": "not_requested",
