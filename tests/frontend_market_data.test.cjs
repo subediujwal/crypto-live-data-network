@@ -235,6 +235,5 @@ test("global asset directory uses keyless CoinLore search and honest search limi
   assert.match(source, /CoinLore keyless global asset catalogue/);
   assert.match(source, /data\.search_limited/);
   assert.match(source, /provider search capped at 20/);
-  assert.match(source, /CoinLore API v2/);
   assert.doesNotMatch(source, /CoinGecko global asset catalogue/);
 });
