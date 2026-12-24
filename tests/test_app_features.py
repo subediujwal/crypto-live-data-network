@@ -356,10 +356,10 @@ def test_top_1000_market_cap_route_returns_1000_ranked_assets(monkeypatch):
 
 def test_top_1000_route_exposes_missing_key_setup(monkeypatch):
     from app import main
-    from app.exchanges.coinmarketcap import CoinLoreDataError
+    from app.exchanges.coinlore import CoinLoreDataError
     def unavailable():
-        raise CoinLoreDataError("API key required", setup="CoinLore API is keyless.")
+        raise CoinLoreDataError("provider unavailable", status_code=503)
     monkeypatch.setattr(main.coinlore_adapter, "get_top_market_cap", unavailable)
     response = client.get("/api/v1/coins/top-market-cap-1000")
     assert response.status_code == 503
-    assert response.json()["detail"]["setup"] == "Set CoinLore API."
+    assert response.json()["detail"]["source"] == "coinlore"
