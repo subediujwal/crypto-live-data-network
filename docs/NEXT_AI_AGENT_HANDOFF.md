@@ -527,5 +527,5 @@ PR #37 is ready for review. Keep production deployment gated: Render auto-deploy
 ### Final status after PR #37 merge — 2026-12-25
 
 - PR #37 merged to `main` as `105b206e1cc8d5f0e07c4ceec154707a63a46010` after CI passed at code commit `fb5dbf97a061f91f83139902dd1d4268adae84d9`.
-- Render production is unchanged at `b59541ace443f72e92504773c18f96427c7bc421`; service auto-deploy remains disabled. GitHub `main` is now 39 commits ahead of production.
-- The fix is merged and test-verified, but not live. Do not trigger a deploy as a shortcut: it would deploy all 39 commits. Review the full release delta or prepare a separately reviewed production-based hotfix, then ask the user for explicit production deployment approval.
+- Render production is unchanged at `b59541ace443f72e92504773c18f96427c7bc421`; service auto-deploy remains disabled. GitHub `main` is now 34 commits ahead of production.
+- The fix is merged and test-verified, but not live. Do not trigger a deploy as a shortcut: it would deploy all 34 commits. Review the full release delta or prepare a separately reviewed production-based hotfix, then ask the user for explicit production deployment approval.
