@@ -449,3 +449,29 @@ Important: this review note may predate the current README and implementation. D
 - The only warning remains the non-failing Starlette/httpx TestClient deprecation notice.
 - Production: no deployment or production verification.
 - Next action: implement four-hour signal generation/archive/performance tracking, then verify free persistence options and their limits.
+
+
+### 2026-12-24 — CLDN-020: correct four-hour signal outcome evaluation
+- Status: IMPLEMENTED; regression CI pending.
+- Baseline: latest PR #2 head before this task was `251e304f9e75303c45de538b9e028a7f562ed20d`. Its GitHub Actions runs passed: backend `pytest -q` reported 108 passed, 1 warning; frontend regression suite reported 2 passed, 0 failed. JavaScript syntax check also passed.
+- Scope: inspect the newly introduced pure signal-generation/evaluation helpers before wiring them into a scheduled workflow or archive.
+- Problem discovered: `evaluate_research_signal()` treated an invalidation touch as a loss even if the entry trigger had never been reached. It also used hard-coded 1.5R/3R values instead of calculating R from the actual signal levels. Naive timestamps could also raise aware/naive datetime comparison errors.
+- Evidence: reviewed `app/analysis/signals.py` and `tests/test_signals.py`. Existing evaluator sorted completed candles and avoided ambiguous stop/target candles, but did not model entry activation; the performance test used only levels that happened to match its hard-coded R multiples.
+- Options considered: use candle close to infer intrabar ordering (rejected; OHLC candles do not disclose path); assume entry activated when a candle touched stop/target (rejected); require entry trigger touch, mark entry/stop collisions ambiguous, and compute R from signal levels (chosen).
+- Chosen fix:
+  - Require timezone-aware ISO timestamps for signal and candle evaluation.
+  - A bullish/bearish record must touch its direction-specific entry trigger before a target or invalidation can be evaluated.
+  - If entry and invalidation are both touched in the same candle, return `ambiguous_intrabar` rather than guessing order.
+  - If expiry occurs before entry activation, return `expired_untriggered`; if activated but unresolved, return `expired_unresolved`.
+  - Calculate target R-multiples from actual entry, target and invalidation prices rather than fixed constants.
+  - Reject inverted/malformed level ordering as `invalid_signal_levels`.
+- Files changed: `app/analysis/signals.py`, `tests/test_signals.py`.
+- Commits:
+  - `8e08764c2d04051e099501761ed2e62227d0d739` — evaluator correctness fix.
+  - `3608080753d6b6e8a120c874ed5a2d20d91a16f8` — entry activation and OHLC ambiguity tests.
+  - `b341503273d2f8f4bef9a15db9599c25f6d2279b` — valid bearish fixture correction.
+- Tests: latest earlier CI on `251e304f9e75303c45de538b9e028a7f562ed20d` passed 108 Python and 2 frontend tests. No CI run/check result was yet visible for the evaluator commits when this record was written; do not treat these new tests as verified until CI completes.
+- Important scope limitation discovered: the signal module is currently a pure helper only. `app/main.py` has no signal-generation/archive/performance API route, there is no four-hour scheduler, and there is no durable signal store. The tests do not establish an operational four-hour signal service.
+- Persistence constraint: the README and architecture document no configured database. Do not silently treat Render's ephemeral filesystem or process memory as durable historical storage. First evaluate free durable storage and scheduled execution options; disclose quotas, retention, sleep and reliability. No paid infrastructure or secrets are authorized.
+- Production: not deployed or checked.
+- Next action: wire the tested signal helpers into explicitly scoped API contracts and a read-only archive/performance interface only after choosing a safe persistence strategy. If no genuinely free durable store is available, label any interim process-local archive as non-durable and do not claim the four-hour system is operational.
