@@ -55,8 +55,9 @@ class CoinLoreAdapter:
                 "received_at": cached[1].get("received_at"), "error": None,
             }
         with self._refresh_state_lock:
+            status = "idle" if self._refresh_status == "ready" else self._refresh_status
             return {
-                "status": self._refresh_status,
+                "status": status,
                 "pages_completed": self._refresh_pages_completed,
                 "pages_total": 100,
                 "progress_pct": self._refresh_pages_completed,
