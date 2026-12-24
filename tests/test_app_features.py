@@ -25,6 +25,8 @@ def test_dashboard_and_static_assets_are_served():
     assert 'id="home-signal-direction"' in page.text
     assert ' </section>\n </div>\n <div class="home-footnote">' not in page.text
     assert '/api/v1/analysis/multi-timeframe/' in script.text
+    assert '/api/v1/coins/top-market-cap-10000' in script.text
+    assert "exactly 10,000 ranked assets" in script.text
     assert "function loadHomeSignal()" in script.text
     assert 'value!==null&&value!==undefined&&value!==""' in script.text
     assert 'id="global-search"' in page.text
