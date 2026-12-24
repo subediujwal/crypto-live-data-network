@@ -138,3 +138,13 @@ def test_multi_timeframe_analysis_keeps_each_timeframe_separate(monkeypatch):
     assert [item["timeframe"] for item in body["timeframes"]] == ["1h","4h","1d"]
     assert all(item["live_verified"] is False for item in body["timeframes"])
     assert all("analysis" in item for item in body["timeframes"])
+
+def test_shareable_coin_page_accepts_valid_binance_pair():
+    response=client.get("/coin/BTCUSDT")
+    assert response.status_code == 200
+    assert "Market candles" in response.text
+
+
+def test_shareable_coin_page_rejects_invalid_pair():
+    response=client.get("/coin/BTC-USD")
+    assert response.status_code == 404
