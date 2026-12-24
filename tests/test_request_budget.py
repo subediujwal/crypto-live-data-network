@@ -42,7 +42,7 @@ def test_classifier_uses_fixed_groups_and_only_force_flag():
     assert classify_request("/api/v1/research/hourly/latest", b"force=true") == "hourly_force"
     assert classify_request("/api/v1/coins/top-market-cap-10000/status") is None
     assert classify_request("/api/v1/operations/request-budget") is None
-    assert classify_request("/api/v1/coin-research/123?symbol=secret") is None
+    assert classify_request("/api/v1/coin-research/123", b"symbol=secret") == "coin_research"
 
 
 def test_expensive_route_returns_429_and_retry_after_without_using_client_ip(monkeypatch):
@@ -80,6 +80,7 @@ def test_request_budget_metrics_are_private_and_report_process_scope(monkeypatch
     assert client.get("/api/v1/operations/request-budget").status_code == 404
 
     monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    assert client.get("/api/v1/operations/request-budget").status_code == 401
     monkeypatch.setenv("APP_ACCESS_USERNAME", "owner")
     monkeypatch.setenv("APP_ACCESS_PASSWORD", "correct-horse-battery-staple-2026")
     token = base64.b64encode(b"owner:correct-horse-battery-staple-2026").decode("ascii")
