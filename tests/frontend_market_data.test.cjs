@@ -142,7 +142,7 @@ test("cryptocurrency logos appear in all directories with resilient fallbacks", 
   assert.ok(source.includes("assets.coincap.io/assets/icons/"));
   assert.ok(source.includes("cryptocurrency-icons@0.18.1/128/color/"));
   assert.ok(source.includes("data-generic"));
-  assert.equal((source.match(/coinLogo\\(coin\\)/g) || []).length >= 3, true);
+  assert.ok(source.split("coinLogo(coin)").length - 1 >= 3);
   assert.match(html, /metric-coin-logo/);
   assert.match(html, /Cryptocurrency logos are visual references only/);
   assert.ok(cssForTest.includes(".coin-logo-image"));
