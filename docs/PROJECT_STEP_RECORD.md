@@ -914,3 +914,11 @@ Important: this review note may predate the current README and implementation. D
 - Full review and implementation sequence recorded in `docs/research/API_REQUEST_BUDGET_REVIEW.md`.
 - No rate limiter, adapter, secret, environment variable, Render setting, paid resource, schedule or production deployment was changed.
 - Next: implement forced-refresh cooldown and cache/budget controls in small steps; use an in-process global budget first if necessary. Add per-client limits only after trusted proxy identity is verified. Keep analyst/scanner API integration blocked until request costs and access controls are ready.
+
+ 
+## 2026-12-25 — Access-control PR merge verification
+
+- PR #44 merged as `814245b5832ec0ea6c8985df23a0a297808d548d`.
+- Final PR head CI run `51672493822` and merged-main CI run `51672590694` both passed: 181 backend tests / 1 existing warning, frontend syntax and frontend market-data regressions.
+- Access-control middleware is now in current `main`. Its default remains public; private mode is opt-in and requires owner-managed Render environment variables. No Render environment variables, password, secrets or IP allowlist were changed.
+- The current hosted service remains publicly reachable. No production deployment occurred.
