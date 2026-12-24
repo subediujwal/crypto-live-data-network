@@ -27,8 +27,8 @@ def test_dashboard_and_static_assets_are_served():
     assert "function loadHomeSignal()" in script.text
     assert 'id="global-search"' in page.text
     assert 'data-open-view="hourly-research"' in page.text
-    assert 'data-open-view="top-gainers"' in page.text
-    assert 'data-open-view="top-losers"' in page.text
+    assert 'id:"top-gainers"' in script.text
+    assert 'id:"top-losers"' in script.text
     assert 'id="top-gainers-rows"' in page.text
     assert 'id="top-losers-rows"' in page.text
     assert "function renderTopMovers()" in script.text
