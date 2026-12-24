@@ -125,3 +125,13 @@ PR #49's Top 10,000 retry UI follow-up was audited and preserved during the bran
 - Exposes metrics only at `GET /api/v1/operations/request-budget` when `APP_ACCESS_MODE=private`; existing Basic authentication protects the route. Public mode returns 404.
 - Forced hourly regeneration (`force=true`) is now private-mode-only. The existing five-minute cooldown remains, and ordinary cached/latest/history requests are unchanged. The frontend refresh button does not use `force=true`.
 - Tests and exact-head CI pending.
+
+
+
+## Follow-up verification — private metrics and force guard
+
+- Exact code head `de6f266b01ac4cfc69980b06fd5166c089a26c81` passed CI run `51676890800`: 208 backend tests / 1 warning, frontend syntax and 22 frontend regressions.
+- Existing sliding-window state now records aggregate admitted/rejected counters and current usage; the metrics endpoint is private-only and Basic-auth protected.
+- Forced hourly regeneration requires private mode; existing cooldown and ordinary dashboard refresh are preserved.
+- Detailed audit: `docs/research/REQUEST_BUDGET_METRICS_FORCE_GUARD_AUDIT.md`.
+- PR/merge pending; no production deployment.
