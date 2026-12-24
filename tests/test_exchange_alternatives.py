@@ -23,3 +23,48 @@ def test_kraken_public_ticker_normalizes_exchange_native_pair():
     assert result["live_verified"] is False
     assert float(result["price_change_pct"]) > 1
     assert result["change_basis"] == "since_utc_daily_open"
+
+
+def test_bybit_public_klines_normalize_and_sort_venue_native_candles():
+    from app.exchanges.binance import ExchangeDataError
+
+    payload = (
+        b'{"retCode":0,"result":{"list":['
+        b'["1700003600000","101","103","100","102","12","1200"],'
+        b'["1700000000000","100","102","99","101","10","1000"]'
+        b']}}'
+    )
+    requested = []
+    adapter = BybitAdapter(http_get=lambda url, timeout: (requested.append(url) or payload))
+    result = adapter.get_klines("btcusdt", "1h", limit=50)
+    assert result["exchange"] == "bybit"
+    assert result["symbol"] == "BTCUSDT"
+    assert result["timeframe"] == "1h"
+    assert result["data_status"] == "timestamped_candles"
+    assert result["live_verified"] is False
+    assert len(result["candles"]) == 2
+    assert result["candles"][0]["open"] == "100"
+    assert result["candles"][0]["quote_volume"] == "1000"
+    assert result["candles"][0]["open_time"] < result["candles"][1]["open_time"]
+    assert "interval=60" in requested[0]
+    assert "category=spot" in requested[0]
+
+def test_bybit_klines_reject_unsuccessful_or_inconsistent_provider_data():
+    from app.exchanges.binance import ExchangeDataError
+
+    adapter = BybitAdapter(http_get=lambda url, timeout: b'{"retCode":10001,"retMsg":"invalid symbol"}')
+    try:
+        adapter.get_klines("BTCUSDT", "1h")
+    except ExchangeDataError as exc:
+        assert "unsuccessful kline response" in str(exc)
+    else:
+        raise AssertionError("Expected Bybit error response to be rejected")
+
+    bad = b'{"retCode":0,"result":{"list":[["1700000000000","100","90","99","101","10","1000"]]}}'
+    adapter = BybitAdapter(http_get=lambda url, timeout: bad)
+    try:
+        adapter.get_klines("BTCUSDT", "1h")
+    except ExchangeDataError as exc:
+        assert "invalid or inconsistent" in str(exc)
+    else:
+        raise AssertionError("Expected inconsistent OHLC data to be rejected")
