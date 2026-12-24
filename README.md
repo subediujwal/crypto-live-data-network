@@ -40,6 +40,7 @@ Recent-trade endpoints mark an observation verified only when the exchange event
 - `GET /api/v1/candles/BTCUSDT?interval=1h&limit=100` — Binance Spot OHLCV.
 - `GET /api/v1/candles/coinbase/BTC-USD?granularity=ONE_HOUR` — Coinbase candles; optional Unix-second `start` and `end`.
 - `GET /api/v1/analysis/binance/BTCUSDT?interval=1h&limit=100` — RSI, MACD, EMA, Bollinger Bands, ATR, VWAP, momentum, realized volatility, pivot support/resistance, breakout and market-structure labels.
+- `GET /assistant/market/BTCUSDT?interval=15m&limit=100` — uncached, browser-readable HTML rendering of the same AI research snapshot, for clients that cannot expose JSON responses.
 - `GET /api/v1/research/summary/BTCUSDT?interval=1h&limit=100` — versioned AI-friendly snapshot with latest trade, candle window, analysis, provenance, and explicit quality status.
 - `GET /api/v1/analysis/multi-timeframe/BTCUSDT?limit=100` — separate 1h, 4h and 1d analysis windows with per-timeframe provenance and partial-failure states.
 - `GET /docs` and `GET /openapi.json` — interactive and machine-readable API contracts.

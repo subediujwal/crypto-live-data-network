@@ -173,3 +173,14 @@ No spending, subscriptions, paid services, secret access, exchange keys, automat
 - No paid resources, secrets, API keys, Render setting changes or plan upgrades.
 - Review CoinPaprika free tier personal-use-only terms before public website deployment.
 - After authorized deploy, verify endpoint returns 100 rows, five pages of 20, descending market-cap order and responsive phone layout.
+
+
+## 2026-12-24 — ChatGPT-readable market snapshot bridge
+
+- User's intended workflow: ChatGPT should read the project's own live Binance market data directly; user should not need to copy prices or screenshots.
+- Existing canonical data endpoint: `/api/v1/research/summary/{symbol}?interval=15m&limit=100`. It returns recent Binance trade plus candle window and analysis, with explicit trade freshness and candle-not-live-verified semantics.
+- The current web retrieval client could not read the production JSON endpoint (internal access error). This is a client transport limitation observed during this audit, not proof that the API route itself is down.
+- Feature branch adds `/assistant/market/{symbol}`, an uncached HTML representation with a visible formatted JSON block and embedded application/json, intended to let a browser reader inspect the same snapshot.
+- New regression test checks response body and Cache-Control no-store.
+- Next: run CI on exact branch head; inspect test and source diff; merge only if green. Render auto-deploy is disabled and production deployment needs separate explicit user approval. After authorized deploy, test both the JSON route and HTML bridge using the actual retrieval client. If the HTML route remains inaccessible, do not claim ChatGPT is connected; investigate a supported custom MCP/connector path and disclose plan/availability limits.
+- Do not add paid services, API keys, trading permissions, or order execution.

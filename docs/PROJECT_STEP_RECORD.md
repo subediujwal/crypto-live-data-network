@@ -304,3 +304,14 @@ Important: this review note may predate the current README and implementation. D
 - Provider personal-use-only restriction remains a concern for a publicly accessible website; confirm use complies with CoinPaprika terms before production release.
 - Next: request explicit authorization to deploy PR #8. After approval, deploy and verify `/api/v1/coins/top-market-cap` returns 100 rows, five pages render 20 each, ranks descend by market cap, and mobile layout works.
 - Status: IMPLEMENTED, TESTED, MERGED TO MAIN; NOT DEPLOYED; PRODUCTION NOT VERIFIED.
+
+
+## 2026-12-24 — ChatGPT-readable market snapshot bridge (implementation in PR; deployment pending)
+
+- User clarified that Crypto Live Data Network was built so ChatGPT can directly consume the project's own live market data rather than asking the user to copy values or send screenshots.
+- Source audit found an existing canonical AI endpoint: `GET /api/v1/research/summary/{symbol}?interval=15m&limit=100`. It already combines a Binance recent trade, source-aware candle window, deterministic indicators, event/receipt timestamps, and explicit freshness/verification states.
+- A direct browser-reader test against the production JSON URL returned an internal access error in the available web retrieval client. Therefore no production payload was obtained and no current prices or indicators were verified during this audit.
+- Proposed compatibility layer: `GET /assistant/market/{symbol}?interval=15m&limit=100`, returning the same snapshot as uncached HTML with a visible JSON `pre` block and embedded `application/json`. It adds no provider, API key, paid resource, or trading capability.
+- Added a regression test for readable payload and no-store cache headers.
+- Status at this record: code prepared on feature branch; CI, merge, Render deployment, and real external retrieval are still pending. Do not describe the connection as working until the deployed route is successfully read by the actual client.
+- Safety: analysis only; no orders, exchange secrets, paid services, or subscriptions.
