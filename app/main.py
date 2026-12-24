@@ -11,6 +11,8 @@ from fastapi.staticfiles import StaticFiles
 from app.analysis.indicators import analyze_candles
 from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
 from app.exchanges.coinbase import CoinbaseAdapter
+from app.exchanges.bybit import BybitAdapter
+from app.exchanges.kraken import KrakenAdapter
 from app.exchanges.coingecko import CoinGeckoAdapter, CoinGeckoDataError
 
 app = FastAPI(
@@ -20,6 +22,8 @@ app = FastAPI(
 )
 binance_adapter = BinanceSpotAdapter()
 coinbase_adapter = CoinbaseAdapter()
+bybit_adapter = BybitAdapter()
+kraken_adapter = KrakenAdapter()
 coingecko_adapter = CoinGeckoAdapter()
 WEB_DIR = Path(__file__).parent / "web"
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
@@ -71,7 +75,7 @@ def health() -> dict:
 @app.get("/api/v1/data-quality", tags=["data"])
 def data_quality() -> dict:
     return {
-        "status": "configured_not_checked", "live_verified": False, "sources_configured": 3,
+        "status": "configured_not_checked", "live_verified": False, "sources_configured": 5,
         "sources": [
             {"exchange": "binance", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["ticker_price", "recent_trade", "rolling_24h_statistics", "ohlcv_klines"],
@@ -82,8 +86,14 @@ def data_quality() -> dict:
             {"provider": "coingecko", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["global_asset_catalogue", "aggregated_usd_prices"],
              "limitations": ["Requires a free CoinGecko Demo API key.", "Catalogue assets are not necessarily active tradable markets.", "Aggregated prices are not exchange-specific trades."]},
+            {"exchange": "bybit", "status": "configured_not_checked", "live_verified": False,
+             "available_data": ["spot_tickers", "linear_derivatives_tickers", "inverse_derivatives_tickers"],
+             "limitations": ["Ticker snapshots do not include a latest-trade event timestamp; live_verified remains false.", "Only markets listed on Bybit are available."]},
+            {"exchange": "kraken", "status": "configured_not_checked", "live_verified": False,
+             "available_data": ["spot_tickers", "best_bid_ask", "24h_volume"],
+             "limitations": ["Ticker snapshots do not include a latest-trade event timestamp; live_verified remains false.", "Kraken uses venue-native pair identifiers such as XBTUSD."]},
         ],
-        "message": "Two exchange adapters and one global asset-data provider are configured. This endpoint does not probe upstream connectivity.",
+        "message": "Four exchange adapters and one global asset-data provider are configured. This endpoint does not probe upstream connectivity.",
         "checked_at": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -106,6 +116,28 @@ def get_global_coin_directory(
             "upstream_status": exc.status_code, "data_status": "unavailable",
             "setup": "Create a free CoinGecko Demo API key and set COINGECKO_DEMO_API_KEY in Render Environment. Do not put the key in frontend code or GitHub.",
         }) from exc
+
+
+@app.get("/api/v1/market/bybit/{symbol}", tags=["market data"])
+def get_bybit_ticker(symbol: str, category: str = Query(default="spot")) -> dict:
+    """Return a Bybit V5 ticker snapshot for a venue-native symbol."""
+    try:
+        return bybit_adapter.get_ticker(symbol, category)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ExchangeDataError as exc:
+        raise _upstream_http_error(exc, "bybit") from exc
+
+
+@app.get("/api/v1/market/kraken/{pair}", tags=["market data"])
+def get_kraken_ticker(pair: str) -> dict:
+    """Return a Kraken public Spot ticker snapshot using Kraken's pair identifier."""
+    try:
+        return kraken_adapter.get_ticker(pair)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ExchangeDataError as exc:
+        raise _upstream_http_error(exc, "kraken") from exc
 
 
 @app.get("/api/v1/prices/{symbol}", tags=["market data"])
