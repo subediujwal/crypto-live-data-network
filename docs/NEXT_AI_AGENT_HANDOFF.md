@@ -736,7 +736,7 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Review: `docs/research/API_REQUEST_BUDGET_REVIEW.md`.
 - Current adapter caches/locks are useful but there is no app-level rate limiter or shared upstream request budget.
 - Expensive public paths include cold coin research (up to 11 sequential CoinLore section calls plus MCP), multi-timeframe analysis, research summary, forced hourly report generation, and forced Top 10,000 refresh.
-- Top 10,000 status GET can start a refresh; POST refresh can force another after the current thread ends. Add an explicit force cooldown and consider separating read-only status from refresh initiation.
+- Top 10,000 status GET can start a refresh; direct Top 10,000 GET can synchronously fetch 100 pages on a cold cache. POST refresh passes `force=True` but returns immediately if a valid cache is ready; it only retries failed/idle refresh. Add a cooldown for repeated failed retries and consider separating read-only status from refresh initiation.
 - Binance/Coinbase/Bybit/Kraken direct market routes and multi-timeframe/research summary routes lack a shared per-symbol cache.
 - Render sits behind Cloudflare/load balancers. Do not trust arbitrary `X-Forwarded-For` values for security rate limiting; verify trusted proxy chain first. An in-process global request budget is the safe first stage but resets on restart and is shared by all users.
 - Next code task: add Top 10,000 force-refresh cooldown with tests and retry metadata; then add route cache/request budgets. Do not add Redis/paid resources. Keep analyst/scanner routes unexposed until this work and the access-model decision are complete.
