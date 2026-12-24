@@ -183,6 +183,22 @@ def test_futures_research_honors_rate_limit_cooldown_without_retry_storm():
     assert result["sections"]["candles"]["error"]["upstream_status"] == 429
 
 
+def test_futures_research_stops_all_provider_requests_after_http_451():
+    calls = []
+
+    def http_get(url, timeout):
+        calls.append(url)
+        raise BinanceFuturesResearchError("regional restriction", status_code=451)
+
+    result = BinanceFuturesResearchAdapter(http_get=http_get).get_research("BTCUSDT")
+    assert len(calls) == 1
+    assert result["research_status"] == "unavailable"
+    assert result["coverage"] == {"available": 0, "stale": 0, "unavailable": 9, "total": 9}
+    assert all(section["status"] == "unavailable" for section in result["sections"].values())
+    assert all(section["error"]["upstream_status"] == 451 for section in result["sections"].values())
+    assert all("Automatic retries are disabled" in section["error"]["message"] for section in result["sections"].values())
+
+
 def test_futures_research_stops_request_burst_after_upstream_503():
     calls = []
 
