@@ -267,28 +267,28 @@ async function loadChart(){
   ctx.font="11px monospace";ctx.textAlign="left";ctx.lineWidth=1;
   for(let i=0;i<=4;i++){
    const value=max-range*i/4,yy=pad.top+pricePlotH*i/4;
-   ctx.strokeStyle="#294057";ctx.beginPath();ctx.moveTo(pad.left,yy);ctx.lineTo(width-pad.right,yy);ctx.stroke();
-   ctx.fillStyle="#a6b7c9";ctx.fillText(value.toLocaleString("en-US",{maximumFractionDigits:2}),width-pad.right+7,yy+4);
+   ctx.strokeStyle="#e2e8f0";ctx.beginPath();ctx.moveTo(pad.left,yy);ctx.lineTo(width-pad.right,yy);ctx.stroke();
+   ctx.fillStyle="#64748b";ctx.fillText(value.toLocaleString("en-US",{maximumFractionDigits:2}),width-pad.right+7,yy+4);
   }
   const step=plotW/candles.length;const body=Math.max(2,Math.min(13,step*.62));
   const maxVolume=Math.max(0,...candles.map(c=>Number(c.volume)||0));
-  ctx.strokeStyle="#294057";ctx.beginPath();ctx.moveTo(pad.left,volumeTop-6);ctx.lineTo(width-pad.right,volumeTop-6);ctx.stroke();
-  ctx.fillStyle="#8293a8";ctx.font="9px monospace";ctx.fillText("VOLUME",pad.left,volumeTop+10);
+  ctx.strokeStyle="#e2e8f0";ctx.beginPath();ctx.moveTo(pad.left,volumeTop-6);ctx.lineTo(width-pad.right,volumeTop-6);ctx.stroke();
+  ctx.fillStyle="#64748b";ctx.font="9px monospace";ctx.fillText("VOLUME",pad.left,volumeTop+10);
   candles.forEach((c,i)=>{
    const volume=Number(c.volume)||0;const barHeight=maxVolume>0?volume/maxVolume*Math.max(0,volumePlotH-14):0;
-   const x=pad.left+step*(i+.5);ctx.fillStyle=Number(c.close)>=Number(c.open)?"#69e0d0":"#ef8c91";ctx.globalAlpha=.48;
+   const x=pad.left+step*(i+.5);ctx.fillStyle=Number(c.close)>=Number(c.open)?"#16a34a":"#dc2626";ctx.globalAlpha=.48;
    ctx.fillRect(x-body/2,volumeTop+volumePlotH-barHeight,body,barHeight);ctx.globalAlpha=1;
   });
   values.forEach((v,i)=>{
-   const x=pad.left+step*(i+.5);const rising=v.c>=v.o;const color=rising?"#69e0d0":"#ef8c91";
+   const x=pad.left+step*(i+.5);const rising=v.c>=v.o;const color=rising?"#16a34a":"#dc2626";
    ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=1.4;
    ctx.beginPath();ctx.moveTo(x,y(v.h));ctx.lineTo(x,y(v.l));ctx.stroke();
    const top=Math.min(y(v.o),y(v.c));const bodyHeight=Math.max(1.5,Math.abs(y(v.o)-y(v.c)));
    ctx.fillRect(x-body/2,top,body,bodyHeight);
   });
   const last=values[values.length-1];const lastY=y(last.c);
-  ctx.strokeStyle="#8bb6ff";ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(pad.left,lastY);ctx.lineTo(width-pad.right,lastY);ctx.stroke();ctx.setLineDash([]);
-  ctx.fillStyle="#8bb6ff";ctx.fillText(last.c.toLocaleString("en-US",{maximumFractionDigits:2}),width-pad.right+7,lastY-7);
+  ctx.strokeStyle="#3861fb";ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(pad.left,lastY);ctx.lineTo(width-pad.right,lastY);ctx.stroke();ctx.setLineDash([]);
+  ctx.fillStyle="#3861fb";ctx.fillText(last.c.toLocaleString("en-US",{maximumFractionDigits:2}),width-pad.right+7,lastY-7);
   const firstTime=new Date(candles[0].open_time);const lastTime=new Date(candles[candles.length-1].open_time);
   const lastCandle=candles[candles.length-1];
   const received=d.received_at?new Date(d.received_at):null;
