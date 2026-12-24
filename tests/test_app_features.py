@@ -437,16 +437,55 @@ def test_top_10000_route_exposes_provider_unavailable(monkeypatch):
     assert response.json()["detail"]["source"] == "coinlore"
 
 
-def test_top_10000_status_starts_non_blocking_refresh(monkeypatch):
+def test_top_10000_status_is_read_only_and_reports_refresh_progress(monkeypatch):
     from app import main
-    monkeypatch.setattr(main.coinlore_adapter, "start_background_refresh", lambda **kwargs: {
+
+    def unexpected_refresh(*args, **kwargs):
+        raise AssertionError("status inspection must never start a provider refresh")
+
+    monkeypatch.setattr(main.coinlore_adapter, "start_background_refresh", unexpected_refresh)
+    monkeypatch.setattr(main.coinlore_adapter, "refresh_status", lambda: {
         "status": "refreshing", "pages_completed": 12, "pages_total": 100,
-        "progress_pct": 12, "error": None,
+        "progress_pct": 12, "error": None, "partial_snapshot": None,
     })
     response = client.get("/api/v1/coins/top-market-cap-10000/status")
     assert response.status_code == 200
     assert response.json()["status"] == "refreshing"
     assert response.json()["pages_completed"] == 12
+
+
+def test_top_10000_status_returns_cached_snapshot_without_sync_fetch(monkeypatch):
+    from app import main
+
+    monkeypatch.setattr(main.coinlore_adapter, "refresh_status", lambda: {
+        "status": "ready", "pages_completed": 100, "pages_total": 100,
+        "progress_pct": 100, "cache_age_seconds": 3, "received_at": "2026-12-25T00:00:00Z",
+    })
+    monkeypatch.setattr(main.coinlore_adapter, "get_cached_top_market_cap", lambda: {
+        "coins": [{"id": "90", "name": "Bitcoin"}], "cache_status": "cached",
+    })
+    monkeypatch.setattr(
+        main.coinlore_adapter, "get_top_market_cap",
+        lambda: (_ for _ in ()).throw(AssertionError("status must not call the synchronous 100-page getter")),
+    )
+
+    response = client.get("/api/v1/coins/top-market-cap-10000/status")
+    assert response.status_code == 200
+    assert response.json()["snapshot"]["coins"][0]["name"] == "Bitcoin"
+
+
+def test_top_10000_status_rechecks_state_if_cache_expires_during_read(monkeypatch):
+    from app import main
+    states = iter([
+        {"status": "ready", "pages_completed": 100, "pages_total": 100, "progress_pct": 100},
+        {"status": "idle", "pages_completed": 0, "pages_total": 100, "progress_pct": 0},
+    ])
+    monkeypatch.setattr(main.coinlore_adapter, "refresh_status", lambda: next(states))
+    monkeypatch.setattr(main.coinlore_adapter, "get_cached_top_market_cap", lambda: None)
+
+    response = client.get("/api/v1/coins/top-market-cap-10000/status")
+    assert response.status_code == 200
+    assert response.json()["status"] == "idle"
 
 
 def test_top_10000_refresh_endpoint_allows_explicit_retry(monkeypatch):
