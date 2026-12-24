@@ -38,6 +38,7 @@
 - [x] Add searchable, paginated global asset catalogue with aggregated market price, 24h change, market cap, volume, provider logos and image fallbacks.
 - [ ] Add dedicated global asset detail pages, filters and sorting.
 - [x] Add chart volume bars, OHLCV crosshair, wheel zoom, drag-to-pan and Older/Latest historical navigation.
+- [x] Add Binance Spot/Coinbase chart venue selector with explicit Coinbase USD quote mapping and venue-specific history queries.
 - [ ] Add accessible chart tables, explicit date/time range picker and deeper exchange comparison views.
 
 ## Phase 6 — AI integration
