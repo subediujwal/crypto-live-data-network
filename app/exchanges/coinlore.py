@@ -36,6 +36,88 @@ class CoinLoreAdapter:
         self.timeout_seconds = timeout_seconds
         self._lock = threading.Lock()
         self._cache: tuple[float, dict] | None = None
+        self._refresh_state_lock = threading.Lock()
+        self._refresh_thread: threading.Thread | None = None
+        self._refresh_status = "idle"
+        self._refresh_pages_completed = 0
+        self._refresh_error: str | None = None
+        self._refresh_started_at: str | None = None
+        self._refresh_finished_at: str | None = None
+
+    def refresh_status(self) -> dict:
+        """Return process-local refresh state without waiting for the 100-page fetch lock."""
+        now = time.monotonic()
+        cached = self._cache
+        if cached is not None and now - cached[0] < self.cache_ttl_seconds:
+            return {
+                "status": "ready", "pages_completed": 100, "pages_total": 100,
+                "progress_pct": 100, "cache_age_seconds": round(now - cached[0], 2),
+                "received_at": cached[1].get("received_at"), "error": None,
+            }
+        with self._refresh_state_lock:
+            return {
+                "status": self._refresh_status,
+                "pages_completed": self._refresh_pages_completed,
+                "pages_total": 100,
+                "progress_pct": self._refresh_pages_completed,
+                "started_at": self._refresh_started_at,
+                "finished_at": self._refresh_finished_at,
+                "error": self._refresh_error,
+            }
+
+    def start_background_refresh(self, *, force: bool = False) -> dict:
+        """Start one daemon refresh without holding the HTTP request open for ~100 seconds."""
+        current = self.refresh_status()
+        if current["status"] == "ready":
+            return current
+        with self._refresh_state_lock:
+            if self._refresh_thread is not None and self._refresh_thread.is_alive():
+                return {
+                    "status": self._refresh_status,
+                    "pages_completed": self._refresh_pages_completed,
+                    "pages_total": 100,
+                    "progress_pct": self._refresh_pages_completed,
+                    "started_at": self._refresh_started_at,
+                    "finished_at": self._refresh_finished_at,
+                    "error": self._refresh_error,
+                }
+            if self._refresh_status == "failed" and not force:
+                return {
+                    "status": self._refresh_status,
+                    "pages_completed": self._refresh_pages_completed,
+                    "pages_total": 100,
+                    "progress_pct": self._refresh_pages_completed,
+                    "started_at": self._refresh_started_at,
+                    "finished_at": self._refresh_finished_at,
+                    "error": self._refresh_error,
+                }
+            self._refresh_status = "refreshing"
+            self._refresh_pages_completed = 0
+            self._refresh_error = None
+            self._refresh_started_at = datetime.now(timezone.utc).isoformat()
+            self._refresh_finished_at = None
+            self._refresh_thread = threading.Thread(
+                target=self._run_background_refresh,
+                name="coinlore-top-10000-refresh",
+                daemon=True,
+            )
+            self._refresh_thread.start()
+        return self.refresh_status()
+
+    def _run_background_refresh(self) -> None:
+        try:
+            self.get_top_market_cap()
+        except Exception as exc:
+            with self._refresh_state_lock:
+                self._refresh_status = "failed"
+                self._refresh_error = str(exc)
+                self._refresh_finished_at = datetime.now(timezone.utc).isoformat()
+        else:
+            with self._refresh_state_lock:
+                self._refresh_status = "ready"
+                self._refresh_pages_completed = 100
+                self._refresh_error = None
+                self._refresh_finished_at = datetime.now(timezone.utc).isoformat()
 
     def _default_http_get(self, url: str, timeout: float) -> bytes:
         request = Request(url, headers={
@@ -80,6 +162,9 @@ class CoinLoreAdapter:
                     self._sleep(1.0)
                 query = urlencode({"start": start, "limit": self.page_size, "currency": "USD"})
                 url = f"{self.base_url}{self.endpoint}?{query}"
+                with self._refresh_state_lock:
+                    if self._refresh_status == "refreshing":
+                        self._refresh_pages_completed = start // self.page_size
                 try:
                     payload = json.loads(self._http_get(url, self.timeout_seconds).decode("utf-8"))
                 except CoinLoreDataError:
@@ -137,6 +222,9 @@ class CoinLoreAdapter:
                     })
 
             normalized.sort(key=lambda row: row["market_cap_rank"])
+            with self._refresh_state_lock:
+                if self._refresh_status == "refreshing":
+                    self._refresh_pages_completed = self.limit // self.page_size
             if len({row["id"] for row in normalized}) != self.limit:
                 raise CoinLoreDataError("CoinLore returned duplicate asset IDs in the Top 10,000 snapshot.")
             if len(normalized) != self.limit or [row["market_cap_rank"] for row in normalized] != list(range(1, self.limit + 1)):
