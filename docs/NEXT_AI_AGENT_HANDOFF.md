@@ -1,0 +1,55 @@
+# Next AI Agent Handoff — Crypto Live Data Network
+
+Last updated: 2026-12-24
+
+## Current mission
+Restore and verify real current market data visibly displayed on the production dashboard. Read CLAUDE.md, README.md, docs/PROJECT_STEP_RECORD.md, docs/ARCHITECTURE.md, docs/DATA_CONTRACT.md, and docs/FRONTEND_AND_ANALYSIS.md before further edits.
+
+## Branches and PRs
+- Production default branch: main.
+- Isolated production hotfix branch: fix/coinbase-live-dashboard.
+- Draft hotfix PR #5: https://github.com/subediujwal/crypto-live-data-network/pull/5 (base main).
+- Feature branch feat/primary-analysis-signal-strip and its PR #4 remain separate and untouched by this hotfix.
+- PR #2 remains open and broad (45 files); do not merge it merely to fix the production market-data display.
+- PR #4 is stacked on PR #2; do not merge it for this narrow hotfix.
+
+## Confirmed production baseline defects
+- Production main has an unguarded listener for a missing #refresh element in app/web/app.js. This aborts top-level script initialization before dashboard startup loaders.
+- Production main already has Coinbase recent-trade and candle API routes in app/main.py, and Coinbase adapter contract tests exist.
+- Production main dashboard currently uses Binance for BTC/ETH cards and the candlestick chart, despite production reports that Binance routes fail and Coinbase routes work.
+- Static DOM audit of main found only one missing literal element ID: refresh. The new listener guards it.
+
+## Hotfix implementation
+- app/web/app.js commit 5f6bd543891e96c84abf7d4f4eb176afc1140049:
+  - Guard missing optional refresh button.
+  - Use Coinbase BTC-USD and ETH-USD recent trades with max_age_seconds=30.
+  - Show event timestamp, server receipt time, event age, and LIVE-VERIFIED / STALE / NOT LIVE-VERIFIED / UNAVAILABLE.
+  - Clear old displayed price on failure.
+  - Use Coinbase USD products for chart; show candle bucket times separately from server receipt time.
+  - Refresh latest chart every 30s, serialize refreshes, queue symbol/timeframe changes, discard outdated responses.
+  - Null values stay unavailable rather than formatting as zero.
+- app/web/index.html commit 0c2ced04daae0d0e4857dcaa32dd4aa16d1a611e.
+- tests/frontend_market_data.test.cjs commit b52eb62440a0b5c02946c258910bcfc3f3d4fc77.
+- tests/test_app_features.py commit 500551108c91b615d27a3c6f65b19f705c3ec529.
+- .github/workflows/tests.yml commit 484bb0f57bb55b82188f35dfd43d092619ed3e65.
+- Documentation commits: see latest PR #5 branch and docs/PROJECT_STEP_RECORD.md.
+
+## Verification state
+- Static DOM audit: only absent ID is optional refresh, now null-guarded.
+- PR #5 CI: recheck exact latest PR head; tests were not yet verified when this handoff was first created.
+- No live production response payload, actual browser display, two consecutive advancing exchange event timestamps, or screenshot has been verified by this agent.
+- Production Render service tracks main and auto-deploy is OFF. No deploy has been triggered.
+
+## Next steps
+1. Check current PR #5 head and Actions checks. Fix any failing tests.
+2. Inspect PR #5 diff only; keep scope to market data recovery.
+3. Merge PR #5 only after CI and diff review. This does not deploy because Render auto-deploy is OFF.
+4. Stop and obtain explicit owner authorization before manually triggering the Render production deploy.
+5. After authorized deploy, inspect production browser console/network and ensure actual BTC/ETH prices and BTC-USD candles render.
+6. Request Coinbase trade endpoint twice, at least 30 seconds apart, and verify source_timestamp advances; confirm UI refresh updates without reload.
+7. Confirm chart labels and product mapping; test stale/error UI; capture an unmodified production screenshot only after acceptance gates pass.
+8. Save screenshot in docs/evidence/ and update docs/PROJECT_STEP_RECORD.md and this handoff with capture metadata.
+9. If any criterion fails, continue investigate/fix/test/record. Never call the mission complete based on CI or HTTP 200 alone.
+
+## Safety
+No spending, subscriptions, paid services, secret access, exchange keys, automated trading, or orders. Do not merge PR #2/#4 for this isolated repair. Do not deploy without separate explicit approval.
