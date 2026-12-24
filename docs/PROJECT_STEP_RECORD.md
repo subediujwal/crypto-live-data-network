@@ -533,7 +533,7 @@ Important: this review note may predate the current README and implementation. D
 
 - Research scope expanded after reviewing the full CoinLore API reference: added the 24-hour intraday history endpoint and multi-period 1y sparklines endpoint. Profiles now request eleven sections in total; UI coverage count, README and data contract were updated. Both use the shared request gate and per-section cache.
 
-- Final provider-throttling hardening: preserve source `updated_at`/`generated_at` when `meta.synced_at` is absent; stop a profile fetch after HTTP 429 or 503; enforce numeric Retry-After as a shared process-local cooldown for later CoinLore requests; display the retry hint on the profile. Regression test verifies a 5-second cooldown.
+- Final provider-throttling hardening: preserve source `updated_at`/`generated_at` when `meta.synced_at` is absent; stop a profile fetch after HTTP 429 or 503; enforce numeric or HTTP-date Retry-After as a shared process-local cooldown for later CoinLore requests; display the retry hint on the profile. Regression test verifies a 5-second cooldown.
 - Added a homepage shortcut directly to the Top 10,000 directory so the new directory is discoverable immediately on landing; research profiles are opened from ranked asset links.
 
 - The CoinLore request gate honors both numeric Retry-After seconds and HTTP-date Retry-After values; tests cover the HTTP-date cooldown. Research array sections render a readable first-page preview (24 rows, up to 10 columns) while preserving the complete raw provider response for inspection. Quote overview now includes circulating/total/max supply and 1h/24h/7d percentage changes when supplied.
