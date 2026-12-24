@@ -65,6 +65,7 @@ def build_snapshot(results: list[dict], errors: list[dict], generated_at: str, s
         "schema_version": "1.0",
         "report_type": "hourly_market_research",
         "status": status,
+        "started_at": started_at or generated_at,
         "generated_at": generated_at,
         "scheduled_interval_hours": 1,
         "source": "Binance Spot public REST API via the existing Crypto Live Data Network research API",
