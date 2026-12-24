@@ -120,3 +120,17 @@ test("production startup guards the optional refresh button and chart defaults t
   const missingIds = [...new Set(referencedIds)].filter(id => !html.includes('id="' + id + '"'));
   assert.deepEqual(missingIds, ["refresh"]);
 });
+
+
+test("Top 1000 directory loads, filters locally, paginates 50 rows, and refreshes conservatively", () => {
+  assert.match(source, /\/api\/v1\/coins\/top-market-cap-1000/);
+  assert.match(source, /top1000PageSize=50/);
+  assert.match(source, /exactly 1,000 ranked assets/);
+  assert.match(source, /loadTop1000\(\)/);
+  assert.match(source, /setInterval\(\(\)=>\{if\(!document\.hidden\)loadTop1000\(\);\},1200000\)/);
+  assert.match(html, /id="top-1000"/);
+  assert.match(html, /Top 1,000 cryptocurrencies/);
+  assert.match(html, /id="top-1000-search"/);
+  assert.match(html, /id="top-1000-rows"/);
+  assert.match(html, /Data provided by/);
+});
