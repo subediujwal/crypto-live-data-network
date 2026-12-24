@@ -11,7 +11,7 @@ A source-aware cryptocurrency market-data, analytics, research, and decision-sup
 - Features are complete only after tests and operational verification.
 
 ## Current implementation
-The FastAPI service provides a responsive dashboard, Binance Spot ticker and OHLCV candles, Coinbase public OHLCV candles, and deterministic technical analysis. Both venues remain independent. Ticker/candle timestamps are interpreted according to the source contract; the API deliberately keeps `live_verified=false` because the implemented endpoints do not establish latest-trade freshness.
+The FastAPI service provides a responsive dashboard, a searchable CoinGecko-backed asset directory and global market overview, Binance Spot OHLCV and recent trades, Coinbase OHLCV and recent trades, and Bybit/Kraken ticker snapshots. Binance and Coinbase recent-trade endpoints apply event-time freshness checks; ticker snapshots and OHLCV candle windows remain explicitly unverified as latest-trade observations. The five-timeframe analyst API preserves venue identity and withholds scenarios when its data-quality gates fail.
 
 ## Run locally
 Requirements: Python 3.11+.
@@ -51,14 +51,16 @@ Recent-trade endpoints mark an observation verified only when the exchange event
 - Render dashboard: https://dashboard.render.com/web/srv-dcme15bl550s738dak50
 - GitHub: https://github.com/subediujwal/crypto-live-data-network
 
-The existing Render Web Service is on the Free plan. Free-tier sleep behavior, quotas, and availability limitations apply. No database, paid add-on, paid plan, or external credential is configured.
+The existing Render Web Service is on the Free plan. Free-tier sleep behavior, quotas, and availability limitations apply. No managed database, paid add-on, or paid plan is required by the current design. The local SQLite signal fallback is ephemeral. Durable signal history uses a separate private GitHub branch and requires a read-only `GITHUB_ARCHIVE_TOKEN` on Render.
 
 ## Data limitations
 - Binance ticker response contains no source event timestamp.
 - Binance and Coinbase candle timestamps identify candle buckets, not latest trades.
 - The dashboard does not invent market capitalization, global market totals, gainers/losers, or unsupported statistics.
 - The Coinbase candle endpoint is limited to 350 buckets per request.
-- Historical persistence, continuous collection, WebSocket streaming, order books, and additional exchanges are not yet implemented.
+- General historical market-data persistence, continuous market-data collection, WebSocket streaming and order books are not implemented. Bybit and Kraken currently provide ticker snapshots only; Binance is the chart OHLCV source and Coinbase provides a separate candle endpoint.
+- The coin directory and gainers/losers/volume panels are based on CoinGecko aggregated data; rankings are derived from a top-100-by-market-cap universe, not every listed asset.
+- The four-hour signal workflow is scaffolding only until it is merged to the default branch, the schedule variable is enabled after billing review, and the Render read-only archive token is configured. The private archive branch has not yet been verified as operational.
 - Technical analysis is descriptive and does not generate trading instructions.
 
 See [Architecture](docs/ARCHITECTURE.md), [Data contract](docs/DATA_CONTRACT.md), [Frontend and analysis](docs/FRONTEND_AND_ANALYSIS.md), and [Roadmap](docs/ROADMAP.md).
@@ -74,7 +76,7 @@ Technical-analysis endpoints request 250 candles by default so 200-period moving
 - `GET /api/v1/signals/performance` — target/stop outcome counts, win rate and average R.
 - `GET /api/v1/signals/runs?days=30&limit=30` — scheduled scan runs.
 
-The scheduled workflow is `.github/workflows/four-hour-signals.yml`. It scans the five highest-volume eligible Binance Spot USDT pairs every four hours, creates bullish/bearish/neutral/no-opportunity research records, evaluates pending records using completed 4h candles, and commits durable JSON records to a private `signals/archive` branch. Scheduled execution is deliberately disabled by default; after review/merge, set the repository variable `SIGNALS_SCHEDULE_ENABLED=true` to enable it. A manual `workflow_dispatch` is available.
+The scheduled workflow is `.github/workflows/four-hour-signals.yml`. It is configured to scan the five highest-volume eligible Binance Spot USDT pairs nominally every four hours, creates bullish/bearish/neutral/no-opportunity research records, evaluates pending records using completed 4h candles, and commits durable JSON records to a private `signals/archive` branch. Scheduled execution is deliberately disabled by default; after review/merge, set the repository variable `SIGNALS_SCHEDULE_ENABLED=true` to enable it. A manual `workflow_dispatch` is available.
 
 To display the durable private archive in the Render API, create a fine-grained GitHub token with read-only Contents permission for this repository and add it to Render as `GITHUB_ARCHIVE_TOKEN`. Optional overrides: `GITHUB_ARCHIVE_REPOSITORY` and `GITHUB_ARCHIVE_BRANCH`. Without this token, the API reports an ephemeral local fallback and warns that it may be lost on restart. No paid database or persistent disk is required by the GitHub-branch archive design.
 
