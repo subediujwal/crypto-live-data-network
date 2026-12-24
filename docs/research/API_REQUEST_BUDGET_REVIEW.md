@@ -109,12 +109,21 @@ PR #49's Top 10,000 retry UI follow-up was audited and preserved during the bran
 ## 2026-12-25 — Shared process-local request budget implementation (CI pending)
 
 - Added `app/request_budget.py` with thread-safe token buckets for high-cost route groups; no per-client key or untrusted forwarded header is used.
-- Current limits (burst / full refill window): coin research 6/60s; hourly latest 2/60s; forced hourly 1/300s; Top 10,000 refresh 1/300s; multi-timeframe 20/60s; research summary 30/60s; Futures research 20/60s; single-timeframe analysis 30/60s; direct market routes 90/60s; global directory 30/60s; Top 100 12/60s.
+- Current limits (burst / full refill window): coin research 6/60s; cold hourly latest generation 2/60s (cached reads are free); multi-timeframe 20/60s; research summary 30/60s; Futures research 20/60s; single-timeframe analysis 30/60s; direct market routes 90/60s; global directory 30/60s; Top 100 12/60s. Forced hourly generation is private-mode-only and retains its existing five-minute process-global cooldown. Top 10,000 refresh relies on adapter single-flight and provider-aware cooldown rather than a duplicate middleware budget.
 - Rejected requests receive HTTP 429 and `Retry-After`. The budgets are global to the single application process and shared by all visitors.
 - Added private-only aggregate metrics at `GET /api/v1/operations/request-budget`; the existing Basic-auth middleware protects this endpoint in private mode. Public mode receives 404.
 - Forced hourly regeneration now requires private mode; the existing five-minute cooldown remains. The normal cached hourly read remains available under its separate low-volume budget.
-- The Top 10,000 read-only status and cache-only snapshot GET are deliberately excluded. The explicit refresh POST is budgeted.
+- The Top 10,000 read-only status and cache-only snapshot GET are deliberately excluded. The explicit refresh POST relies on the adapter single-flight and provider-aware retry cooldown, preserving exact upstream Retry-After metadata.
 - Regression tests cover token refill, rejection, route classification, shared scope across spoofed forwarded-IP values, excluded read-only routes, metrics access and forced-refresh access.
 - Exact-head CI is pending; no merge/verification claim until it completes.
 - Limitations: all visitors share each group bucket; budgets/counters reset on process restart/sleep and are not shared across multiple instances. This is an application admission safeguard, not durable provider quota accounting.
 - No Render settings, secrets, paid infrastructure, provider credentials, deployment, or trading functionality changed.
+
+
+## First CI failure and correction — 2026-12-25
+
+- Exact-head push CI run `51675729743` failed backend pytest: 8 failed, 198 passed, 1 warning. JavaScript syntax passed; frontend regression step was skipped due to the backend failure.
+- The middleware incorrectly charged cached hourly GETs, masking the existing cache behaviour; it also intercepted Top 10,000 refresh retries before the adapter could return its more accurate provider cooldown.
+- Test state was shared across test functions, and force-refresh tests had not been adapted to the private-mode access gate.
+- Corrective change: budget hourly requests only when the route is about to perform cold/expired generation; cached hourly reads consume no token. Forced regeneration remains private-mode-only and uses the existing five-minute cooldown. Top 10,000 refresh is excluded from the generic limiter because its adapter already enforces single-flight and provider-aware cooldown. Add test isolation and authenticated force-refresh fixtures.
+- The initial failure is retained as evidence. Re-run CI is pending; do not mark this work verified until exact-head tests pass.
