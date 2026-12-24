@@ -1147,3 +1147,12 @@ Created `docs/WEBSITE_COMPLETION_CHECKLIST.md` as the single durable source of t
 - PR #75 head ab6cdd50b33f59cbdbc42180a67851bf98f4dfbe passed CI runs 51682557174 and 51682551765 (backend tests, frontend syntax, frontend market-data regressions).
 - Top 10,000 directory UI is removed; Global Coin Search and individual profiles remain. Conditional 1h/4h/1d BUY/SELL/HOLD research workspace is added with shared 6/60s request budget and Binance source attribution/license links.
 - Source PR is ready for merge after review. Production deployment remains separately gated by public/private access decision and CoinPaprika Free redistribution review.
+
+
+## 2026-12-25 — Website stabilization and Futures provenance audit
+
+- Verified PR #75 merge `0e824bc1812378bb3fa7cc7d148483065f5a7151` and exact-head CI `51682692783` success. Source checks: 89 unique HTML IDs; global search suggestions, Enter fallback, pagination, retry handling and new-tab profiles present; Top 10,000/Gainers/Losers UI and fetch paths absent; Top 100 retained.
+- Audited public signal route: shared 6/60-second process-local budget, 15-second candle bundle cache, fresh trade request each time, same-venue completed 1h/4h/1d candle checks, timestamp/freshness gates and HOLD fallback. Bybit fallback cannot create a directional signal. Evidence score is not a probability. Tests cover major eligible/ineligible paths.
+- Audited Futures research: shared 12/60-second route budget; 60-second per-key cache and same-key single-flight; 8-second per-upstream-call timeout; upstream cooldown; section provenance/freshness and server-time-based completed candle filtering.
+- Corrected pre-request receipt timestamp in PR #77; merged as `a6ad9a0fa81254d55eb837ddc4e902c2ea29f8a8`. Exact PR-head CI `51683051986`: 243 backend tests passed / 1 existing warning; frontend syntax passed; 22 frontend market-data regressions passed.
+- Remaining: Spot candle closure uses local clock rather than fetched Binance server time; no aggregate multi-timeframe deadline; restricted/malformed failure tests and permitted live endpoint checks remain. No production deployment.
