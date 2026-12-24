@@ -30,7 +30,8 @@ This roadmap describes the current GitHub `main` implementation, not the older p
 - [x] Configurable fail-closed HTTP Basic access middleware supports public/private modes; private mode protects the dashboard, static assets and API except process health.
 - [ ] Owner configures the Render access mode and private credentials, or explicitly confirms public access. Current Render environment remains unconfigured/public.
 - [x] Shared process-local request budgets for selected expensive research routes; they avoid unverified client-IP headers and return HTTP 429/Retry-After.
-- [ ] Durable/global provider quotas, per-client limits after trusted proxy verification, and operational request metrics.
+- [x] Private-only aggregate request-budget metrics and private-mode protection for forced hourly regeneration (implemented in PR branch; pending merge).
+- [ ] Durable/global provider quotas, structured operational logs and per-client limits after trusted proxy verification.
 
 ## Phase 4 — Analysis and research
 - [x] SMA, EMA, RSI, MACD, Bollinger Bands, ATR, VWAP and deterministic analysis methodology.
