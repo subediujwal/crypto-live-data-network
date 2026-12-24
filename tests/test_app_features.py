@@ -618,3 +618,28 @@ def test_chart_latest_window_auto_refreshes_but_historical_view_pauses():
     assert 'REST snapshot' in script
     assert 'not latest-trade verification' in script
     assert 'historical window · auto-refresh paused' in script
+
+
+def test_coin_directory_supports_bounded_watchlist_id_lookup(monkeypatch):
+    from app import main
+    calls = []
+    def fake_directory(**kwargs):
+        calls.append(kwargs)
+        return {
+            "schema_version":"1.0","source":"CoinGecko Demo API",
+            "requested_ids":kwargs["ids"],"missing_ids":[],
+            "coins":[{"id":"bitcoin","name":"Bitcoin","symbol":"BTC","price_usd":67000,
+                      "change_24h_pct":1.5,"live_verified":False}],
+            "live_verified":False,
+        }
+    monkeypatch.setattr(main.coingecko_adapter,"get_directory",fake_directory)
+    response=client.get("/api/v1/coins?ids=bitcoin")
+    assert response.status_code == 200
+    assert calls[0]["ids"] == ["bitcoin"]
+    assert response.json()["coins"][0]["id"] == "bitcoin"
+
+
+def test_coin_directory_rejects_watchlist_ids_with_search_or_too_many():
+    assert client.get("/api/v1/coins?ids=bitcoin&search=btc").status_code == 422
+    many=",".join(f"coin-{index}" for index in range(51))
+    assert client.get("/api/v1/coins?ids="+many).status_code == 422
