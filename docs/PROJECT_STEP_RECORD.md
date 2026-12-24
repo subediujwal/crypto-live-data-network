@@ -611,3 +611,8 @@ Important: this review note may predate the current README and implementation. D
 - Render Free process-local caches/history clear on sleep/restart; the on-demand report is generated only when the service is awake and requested. This is not a guaranteed scheduler. Manual production deployment remains gated by the active project handoff; do not bypass that gate.
 
 - Additional safety gate: the multi-timeframe endpoint now includes a same-venue recent-trade observation only when all three frames are Binance. The homepage may issue BUY/SELL RESEARCH only if that trade event passes the API's freshness verification and matches all three candle venues; mixed venues, Bybit-only fallback (no event-time trade endpoint), stale trades or missing trades produce NO QUALIFIED SIGNAL. Historical candles alone never qualify.
+
+
+## 2026-12-24 correction — keyless directory PR merge
+- PR #26, “Restore global coin search with keyless CoinLore data,” merged successfully to `main` as merge commit `46987403f75f7a26bc665ee9f5a1807d91af6023`; the exact PR head `5ca23a7af3cfb865ca116ac11d91b88bf094d8a5` passed backend/frontend CI. Main push CI for the merge also passed.
+- This is code merged to GitHub, not a production deployment. Render remains on the prior live MCP release `dep-dcmlacui0phs738tgvlg` / commit `36edd2bd7eebb83bcccdc2f852d58b8f09245e58`. Auto-deploy is disabled and the active handoff requires owner authorization before a manual production deploy. Do not claim the keyless directory repair is live until deployed and read back from production.
