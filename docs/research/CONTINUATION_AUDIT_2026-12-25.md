@@ -145,3 +145,30 @@ No money was spent. No paid resource, database, subscription, API credential, ex
 - Main head `45004ccfdf736ef5076b2f6d09f07d57a0282e13`; CI run `51680172675` passed 227 backend tests / 1 existing warning, frontend syntax and 22 frontend regressions.
 - The analyst route remains private-mode-only with HTTP Basic and a shared 3-per-60-second budget. It has not been deployed; Render API auto-deploy is disabled.
 - Binance Futures availability remains unverified from the user's own network; GitHub runner HTTP 451 and a successful separate web fetch show egress-dependent access.
+
+
+## 2026-12-25 follow-up — website stabilization and research-route audit
+
+### Step 1 — Global search and conditional signal workspace stabilization
+
+- PR #75 merged to main as `0e824bc1812378bb3fa7cc7d148483065f5a7151`.
+- Exact PR-head workflow run `51682692783` completed successfully (frontend JavaScript syntax, backend tests and frontend market-data regressions).
+- Source audit: 89 unique DOM IDs; global search suggestions and Enter fallback, pagination, retry/error handling and separate-tab coin profiles are present. Top 10,000 and Gainers/Losers UI and fetch paths are absent. Top 100 remains.
+- The old feature branch is historical; continue from main and the first unchecked item in `docs/WEBSITE_COMPLETION_CHECKLIST.md`.
+
+### Step 2 — Signal and Futures API contract audit
+
+- Public signal endpoint uses a shared process-local budget of 6 requests per 60 seconds. Its multi-timeframe candle bundle cache is 15 seconds; recent Binance trade data is fetched on each request. Binance and Bybit adapters use bounded per-request timeouts; no aggregate three-timeframe deadline is implemented.
+- Directional signal requires all 1h/4h/1d candles to be Binance Spot, exact-symbol matched, completed-only, sufficiently sampled, timestamped and within freshness bounds, plus a fresh same-pair Binance trade with consistent event/receipt times. Mixed-venue Bybit fallback cannot create a directional scenario. BUY/SELL remain conditional research; score is not probability/win rate and execution is disabled.
+- Existing tests cover bullish/bearish eligibility, missing timeframe, stale trade/candles, mixed venue, unsupported quote, inconsistent timestamps, insufficient momentum/structure and invalid scenario levels.
+- Futures endpoint has a shared 12/60-second budget. Adapter cache is 60 seconds per symbol/interval/limit with same-key refresh serialization. Each upstream call has an 8-second timeout and shared cooldown for 418/429/5xx. Nine independent sections preserve source URL, source timestamp, receipt time, freshness and explicit unavailable states. Closed candles are checked against Binance server time or mark-price server time; candles are withheld if neither is available.
+- Defect found: Futures `_section` previously recorded `received_at` before the network request, understating source-to-receipt latency. Fixed by capturing receipt after a successful response and separately recording error receipt time on failure.
+- PR #77 merged as `a6ad9a0fa81254d55eb837ddc4e902c2ea29f8a8`. Exact PR-head CI run `51683051986` passed: 243 backend tests / 1 existing warning, frontend JavaScript syntax, 22 frontend regressions. New delayed-response regression verifies receipt timestamp ordering; request-budget contract test now explicitly includes the signal route.
+
+### Remaining findings / release constraints
+
+- Binance Spot kline `is_closed` currently uses local receipt clock; the Spot signal path does not fetch Binance server time. This is an open timestamp-integrity improvement.
+- No aggregate request deadline covers all three multi-timeframe calls; each underlying request is bounded individually.
+- Explicit malformed-source and regional HTTP 451/blocked-provider regression coverage and permitted live endpoint verification remain open.
+- The deployed API and browser have not been redeployed or verified end-to-end. Production deployment is not authorized; Render auto-deploy remains disabled.
+- No money, paid service, secret, exchange credential, account endpoint, order capability, Render configuration or production deployment was changed.
