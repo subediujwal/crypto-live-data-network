@@ -273,3 +273,21 @@ def test_top_10000_rejects_non_numeric_profile_ids():
 
     with pytest.raises(CoinLoreDataError, match="incomplete asset identity"):
         CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None).get_top_market_cap()
+
+
+def test_coin_research_stops_after_transport_error_and_keeps_mcp_fallback():
+    calls = []
+    def http_get(url, timeout):
+        calls.append(url)
+        if "/coin/info/" in url:
+            raise CoinLoreDataError("CoinLore connection timed out")
+        return json.dumps({"data": [{"id": "90"}], "meta": {}}).encode()
+
+    mcp = FakeMCPResearch()
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None, mcp_adapter=mcp)
+    result = adapter.get_coin_research("90")
+    assert len(calls) == 2
+    assert result["sections"]["profile"]["status"] == "unavailable"
+    assert result["sections"]["markets"]["status"] == "not_requested"
+    assert result["sections"]["mcp_research"]["status"] == "available"
+    assert mcp.calls == 1
