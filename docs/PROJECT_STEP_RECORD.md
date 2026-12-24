@@ -1186,3 +1186,14 @@ Created `docs/WEBSITE_COMPLETION_CHECKLIST.md` as the single durable source of t
 - Updated Futures UI to show finality reference and upstream HTTP status, and to state the 12/60 shared request limit and descriptive-only scope.
 - Added regression coverage for receipt timestamps, exact error source URLs, cache freshness, fresh/stale finality fallback and 451 no-retry.
 - Exact-head CI run 51684610716 passed: 259 backend tests, frontend syntax, and 22 frontend regressions (one existing warning).
+
+
+## 2026-12-25 — Spot signal no-opportunity and HTTP 451 hardening
+
+- Binance Spot adapter now blocks further provider requests for the process lifetime after HTTP 451.
+- Multi-timeframe analysis no longer falls back to Bybit after Binance HTTP 451. When no timeframe data is available, it returns explicit unavailable rows; the signal API returns HOLD/no-opportunity with source restriction reasons instead of inventing a direction or failing generically.
+- Signal report preserves upstream status/retry metadata and market observation errors.
+- Added unit/API regressions for malformed timestamps, non-finite momentum inputs, malformed trade price, insufficient samples, stale trade, HTTP 451 no-fallback and HOLD/no-opportunity response.
+- Futures provenance changes passed CI 51684610716 (259 backend tests, JS syntax and 22 frontend regressions).
+- Newer CI runs 51685424925 and 51685642247 failed before runner assignment (runner_id=0; no steps), so the newest Spot tests are not yet verified.
+- Render API remains on old live commit b59541ace443f72e92504773c18f96427c7bc421 with auto-deploy disabled; no production deploy occurred. Live endpoint access via current web inspection environment was unavailable.
