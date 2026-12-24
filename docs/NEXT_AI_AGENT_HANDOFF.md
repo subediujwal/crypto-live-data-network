@@ -646,3 +646,46 @@ Personal research intent is confirmed, but Render's current service is publicly 
 - GitHub Actions run 51669581250 passed: 157 backend tests passed / 1 warning; frontend syntax check passed; all 19 frontend market-data tests passed, including the provider attribution style test.
 - CoinPaprika attribution is rendered in a distinct bold blue 13.333px (10pt equivalent) style on both initial and dynamic Top 100 source labels. CoinLore fallback attribution uses the same style.
 - Public data licensing gate remains unresolved pending private access or written provider clarification. Do not deploy publicly until that is addressed.
+
+
+## 2026-12-25 handoff — foundation-first audit and pending-work sequence
+
+### Verified baseline
+- Current GitHub `main`: `87e8c35132da475934b3989cccf1c2925c48929e`.
+- Exact-main CI run `51669694145`: completed successfully.
+- GitHub repository visibility: private.
+- Render service `srv-dcme15bl550s738dak50`: Free web service, branch `main`, `autoDeploy=no`, `autoDeployTrigger=off`, IP allowlist `0.0.0.0/0`. The hosted service remains publicly reachable even though the source repository is private.
+- No production deployment or Render configuration change was made.
+
+### Old open PRs — do not merge wholesale
+- PR #2: `fix/missing-market-values-display`; 322 commits ahead / 148 behind current main; 45 changed files. Its scope includes analyst/scanner/signal modules, storage, Binance Futures changes and other older changes, not only the missing-value UI fix.
+- PR #3: `docs/continuous-ai-engineering-mandate`; 4 commits ahead / 148 behind; documentation-only and overlaps existing `CLAUDE.md` task workflow. Review selectively.
+- PR #4: `feat/primary-analysis-signal-strip`; stacked on PR #2, 394 commits ahead / 148 behind current main; 14 changed files. Its signal UI depends on backend analyst/scanner/signal/archive components absent from current main.
+- CI runs on those historical PR heads passed, but they do not verify compatibility with current main. Create fresh branches from current main and port only audited, still-needed changes.
+
+### Current-main capabilities already present
+- Top 100 CoinPaprika rankings with labelled CoinLore fallback and visible provider attribution.
+- CoinLore Top 10,000 directory, global catalogue/search, progressive partial refresh and per-page timestamp provenance.
+- Per-coin research route `/asset/{coin_id}`, separate-tab navigation from the directory, and a CoinLore aggregated daily candlestick chart.
+- Binance/Coinbase latest-trade event-time checks; Binance/Coinbase/Bybit/Kraken market adapters; 1h/4h/1d analysis; read-only Binance Futures research.
+- On-demand research summary and manual research JSON publisher.
+
+### Confirmed documentation/architecture gaps
+- The current hourly research workflow is manual `workflow_dispatch` only, not scheduled. The source repository is private, so anonymous raw-file publication is not available.
+- No analyst/scanner/signal engine is integrated into current main. The old PR proposal requires review of input data, timeframes, confidence semantics, signal expiry/outcome evaluation, archive security, GitHub Actions quotas and free-tier operation before porting.
+- No database or durable market-data collector is configured. Process-local caches and background refresh state can disappear on restart/sleep.
+- The chart is canvas-based; accessible tabular OHLCV and keyboard exploration remain open tasks.
+- Render allows all IPs. User's private-versus-public website choice remains unresolved; do not change access control or assume personal-use provider terms authorize unrestricted public distribution.
+- CoinPaprika Free public redistribution/licensing fit is unresolved for an unrestricted hosted service.
+
+### Required next sequence
+1. Finish and audit the documentation alignment PR from current main (foundation-first rule, corrected roadmap, current architecture and frontend description, this audit record).
+2. Review the signal/scanner proposal against current-main data contracts and provider limits. Design a compatible foundation before porting any signal feature.
+3. Implement the analyst/scanner foundation in small independently tested steps, if the design is sound and uses only authorized free resources.
+4. Add UI only after the backend contracts and evidence-quality gates are established.
+5. Add accessible chart data and missing observability/rate limiting in prioritized steps.
+6. Resolve private/public access and provider licensing before any public release.
+7. Ask for explicit production deployment approval; automatic deployment remains disabled.
+
+### Engineering discipline
+For every task: inspect current code and existing tests first; do not duplicate work; strengthen the foundation before dependent changes; implement narrowly; audit the final diff; run focused and full tests; record exact evidence and limitations. Never claim completion without verification.
