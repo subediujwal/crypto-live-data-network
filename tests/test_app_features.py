@@ -402,7 +402,7 @@ def test_bybit_and_kraken_ticker_routes_keep_exchange_identity(monkeypatch):
 
 
 
-def test_top_10000_market_cap_route_returns_10000_ranked_assets(monkeypatch):
+def test_top_10000_market_cap_route_returns_10000_cached_ranked_assets(monkeypatch):
     from app import main
     rows = [{
         "id": i, "name": f"Asset {i}", "symbol": f"A{i}",
@@ -412,12 +412,13 @@ def test_top_10000_market_cap_route_returns_10000_ranked_assets(monkeypatch):
         "received_at": "2026-12-24T00:00:01+00:00",
         "data_status": "aggregated_market_data", "live_verified": False,
     } for i in range(1, 10001)]
-    monkeypatch.setattr(main.coinlore_adapter, "get_top_market_cap", lambda: {
+    monkeypatch.setattr(main.coinlore_adapter, "get_cached_top_market_cap", lambda: {
         "schema_version": "1.0", "source": "CoinLore API",
         "sort": "market_cap_desc", "limit": 10000,
         "data_status": "aggregated_not_exchange_specific",
         "live_verified": False, "coins": rows,
     })
+    monkeypatch.setattr(main.coinlore_adapter, "get_top_market_cap", lambda: (_ for _ in ()).throw(AssertionError("GET must not fetch")))
     response = client.get("/api/v1/coins/top-market-cap-10000")
     assert response.status_code == 200
     body = response.json()
@@ -426,27 +427,41 @@ def test_top_10000_market_cap_route_returns_10000_ranked_assets(monkeypatch):
     assert body["live_verified"] is False
 
 
-def test_top_10000_route_exposes_provider_unavailable(monkeypatch):
+def test_top_10000_snapshot_get_returns_202_without_starting_or_fetching_when_cache_missing(monkeypatch):
     from app import main
-    from app.exchanges.coinlore import CoinLoreDataError
-    def unavailable():
-        raise CoinLoreDataError("provider unavailable", status_code=503)
-    monkeypatch.setattr(main.coinlore_adapter, "get_top_market_cap", unavailable)
+    monkeypatch.setattr(main.coinlore_adapter, "get_cached_top_market_cap", lambda: None)
+    monkeypatch.setattr(main.coinlore_adapter, "refresh_status", lambda: {"status": "idle", "pages_completed": 0})
+    monkeypatch.setattr(main.coinlore_adapter, "get_top_market_cap", lambda: (_ for _ in ()).throw(AssertionError("GET must not fetch")))
+    monkeypatch.setattr(main.coinlore_adapter, "start_background_refresh", lambda **kwargs: (_ for _ in ()).throw(AssertionError("GET must not start refresh")))
     response = client.get("/api/v1/coins/top-market-cap-10000")
-    assert response.status_code == 503
-    assert response.json()["detail"]["source"] == "coinlore"
+    assert response.status_code == 202
+    assert response.json()["status"] == "not_ready"
+    assert response.json()["refresh_status"]["status"] == "idle"
 
 
-def test_top_10000_status_starts_non_blocking_refresh(monkeypatch):
+def test_top_10000_status_is_read_only_and_reports_progress(monkeypatch):
     from app import main
-    monkeypatch.setattr(main.coinlore_adapter, "start_background_refresh", lambda **kwargs: {
+    monkeypatch.setattr(main.coinlore_adapter, "refresh_status", lambda: {
         "status": "refreshing", "pages_completed": 12, "pages_total": 100,
         "progress_pct": 12, "error": None,
     })
+    monkeypatch.setattr(main.coinlore_adapter, "start_background_refresh", lambda **kwargs: (_ for _ in ()).throw(AssertionError("status GET must not start refresh")))
+    monkeypatch.setattr(main.coinlore_adapter, "get_cached_top_market_cap", lambda: None)
     response = client.get("/api/v1/coins/top-market-cap-10000/status")
     assert response.status_code == 200
     assert response.json()["status"] == "refreshing"
     assert response.json()["pages_completed"] == 12
+
+
+def test_top_10000_status_returns_cached_snapshot_when_ready(monkeypatch):
+    from app import main
+    snapshot = {"coins": [{"id": "90"}], "cache_status": "cached"}
+    monkeypatch.setattr(main.coinlore_adapter, "refresh_status", lambda: {"status": "ready", "pages_completed": 100})
+    monkeypatch.setattr(main.coinlore_adapter, "get_cached_top_market_cap", lambda: snapshot)
+    monkeypatch.setattr(main.coinlore_adapter, "get_top_market_cap", lambda: (_ for _ in ()).throw(AssertionError("status GET must not fetch")))
+    response = client.get("/api/v1/coins/top-market-cap-10000/status")
+    assert response.status_code == 200
+    assert response.json()["snapshot"] == snapshot
 
 
 def test_top_10000_refresh_endpoint_allows_explicit_retry(monkeypatch):
