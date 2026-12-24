@@ -535,3 +535,5 @@ Important: this review note may predate the current README and implementation. D
 
 - Final provider-throttling hardening: preserve source `updated_at`/`generated_at` when `meta.synced_at` is absent; stop a profile fetch after HTTP 429 or 503; enforce numeric Retry-After as a shared process-local cooldown for later CoinLore requests; display the retry hint on the profile. Regression test verifies a 5-second cooldown.
 - Added a homepage shortcut directly to the Top 10,000 directory so the new directory is discoverable immediately on landing; research profiles are opened from ranked asset links.
+
+- The CoinLore request gate honors both numeric Retry-After seconds and HTTP-date Retry-After values; tests cover the HTTP-date cooldown. Research array sections render a readable first-page preview (24 rows, up to 10 columns) while preserving the complete raw provider response for inspection. Quote overview now includes circulating/total/max supply and 1h/24h/7d percentage changes when supplied.
