@@ -140,3 +140,11 @@ The three-timeframe conditional BUY/SELL/HOLD engine and Market Research & Signa
 - PR #86 adds exact numeric ID lookup via `/price/`, retains text search for names/symbols/slugs, and adds tests for name, ticker, slug, numeric ID, ambiguous ticker and zero-result queries. It is not merged pending exact-head CI.
 - GitHub Actions run `51685826741` failed before runner allocation (`runner_id=0`, no steps/logs); no tests executed. Do not count this task complete until a successful CI run.
 - The direct CoinLore API endpoint could not be reached from the web retrieval environment; implementation is based on the official provider schema and deterministic fixtures, not a live-response claim.
+
+
+## 2026-12-25 — Public data licensing blocker
+
+- CoinPaprika's current Free plan is described as personal use only; its pricing page states that showing data to customers or redistributing it requires Enterprise. The API terms also require prominent Powered by CoinPaprika attribution.
+- CoinLore API v2 docs say free with attribution, but its published Terms of Use state copying, redistribution or commercial use of content is prohibited without express written consent. Attribution alone is not treated as sufficient permission.
+- No paid plan is authorized. Before public exposure, obtain written permission for the exact use case or replace the provider with a source whose licence clearly allows public display. This is a release blocker, not a completed item.
+- Sources: https://coinpaprika.com/api/pricing ; https://coinpaprika.com/terms-api ; https://api.coinlore.net/api/v2/docs/ ; https://dev.coinlore.com/terms-of-use.
