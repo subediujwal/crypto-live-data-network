@@ -710,7 +710,7 @@ async function loadFuturesResearch(){
  status.textContent="Requesting Binance USD-M Futures public data. No account or order endpoint is used.";
  try{
   const params=new URLSearchParams({interval,limit:String(limit)});
-  const report=await get("/api/v1/research/binance-futures/"+encodeURIComponent(symbol)+"?"+params.toString());
+  const report=await get("/api/v1/research/binance-futures/"+encodeURIComponent(symbol)+"?"+params.toString(),{timeoutMs:60000});
   renderFuturesResearch(report);
  }catch(error){
   status.textContent="Futures research unavailable: "+String(error.message||error);
