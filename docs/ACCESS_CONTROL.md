@@ -70,3 +70,8 @@ Important limitations: one visitor can exhaust a route's shared budget for every
 ## Private request-budget diagnostics
 
 When `APP_ACCESS_MODE=private`, the authenticated `GET /api/v1/ops/request-budgets` endpoint exposes process-local current-window request counts and cumulative allowed/rejected totals for each configured budget. In public mode the endpoint returns 404. Private-mode authentication runs before the endpoint; the response is `Cache-Control: no-store` and contains no client-IP or forwarded-header data. Counters reset on process restart/sleep and are not shared across multiple workers or instances.
+
+
+## Forced hourly research access
+
+The `force=true` query on `GET /api/v1/research/hourly/latest` requires `APP_ACCESS_MODE=private` and is authenticated by the existing HTTP Basic middleware. Public mode returns HTTP 403 before provider regeneration. The existing five-minute process-local cooldown remains as a second safeguard. Normal latest/history reads and the dashboard refresh action are unchanged; the frontend does not use `force=true`.
