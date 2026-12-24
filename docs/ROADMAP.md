@@ -23,6 +23,7 @@
 ## Phase 4 — Analysis
 - [x] Implement SMA, EMA, RSI, MACD, Bollinger Bands, ATR and window VWAP.
 - [x] Add tested deterministic analysis response with timeframe and methodology.
+- [x] Add 1h, 4h and 1d multi-timeframe analysis with independent provenance and partial failure reporting.
 - [ ] Add tested support/resistance, volatility regimes, breakout and market-structure analysis.
 - [ ] Add multi-timeframe and cross-venue comparison with explicit alignment rules.
 
