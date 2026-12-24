@@ -5,47 +5,35 @@ from app.main import app
 client = TestClient(app)
 
 
-def test_health_reports_application_ok_but_market_data_unverified():
+def test_health_reports_application_ok_but_market_data_partially_configured():
     response = client.get("/api/v1/health")
-
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "ok"
-    assert body["market_data"]["status"] == "unverified"
+    assert body["market_data"]["status"] == "partially_configured"
     assert body["market_data"]["live_verified"] is False
     assert body["timestamp"]
 
 
 def test_data_quality_does_not_claim_live_data():
     response = client.get("/api/v1/data-quality")
-
     assert response.status_code == 200
     body = response.json()
-    assert body["status"] == "unverified"
+    assert body["status"] == "partially_configured"
     assert body["live_verified"] is False
     assert body["sources_configured"] == 1
     assert body["sources"][0]["exchange"] == "binance"
+    assert "ohlcv_klines" in body["sources"][0]["available_data"]
 
 
 def test_price_endpoint_returns_source_provenance(monkeypatch):
     from app import main
-
-    monkeypatch.setattr(
-        main.binance_adapter,
-        "get_price",
-        lambda symbol: {
-            "exchange": "binance",
-            "symbol": symbol,
-            "price": "65000.00",
-            "source": "Binance Spot public REST API",
-            "source_timestamp": None,
-            "data_status": "unverified",
-            "live_verified": False,
-        },
-    )
-
+    monkeypatch.setattr(main.binance_adapter, "get_price", lambda symbol: {
+        "exchange": "binance", "symbol": symbol, "price": "65000.00",
+        "source": "Binance Spot public REST API", "source_timestamp": None,
+        "data_status": "unverified", "live_verified": False,
+    })
     response = client.get("/api/v1/prices/BTCUSDT")
-
     assert response.status_code == 200
     body = response.json()
     assert body["exchange"] == "binance"
@@ -54,6 +42,28 @@ def test_price_endpoint_returns_source_provenance(monkeypatch):
 
 
 def test_price_endpoint_rejects_invalid_symbol():
-    response = client.get("/api/v1/prices/BTC!USDT")
+    assert client.get("/api/v1/prices/BTC!USDT").status_code == 422
 
-    assert response.status_code == 422
+
+def test_candles_endpoint_returns_normalized_ohlcv(monkeypatch):
+    from app import main
+    monkeypatch.setattr(main.binance_adapter, "get_klines",
+        lambda symbol, interval, limit: {
+            "exchange": "binance", "symbol": symbol, "timeframe": interval,
+            "live_verified": False, "candles": [{"open": "100", "close": "105"}],
+        })
+    response = client.get("/api/v1/candles/BTCUSDT?interval=5m&limit=25")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["exchange"] == "binance"
+    assert body["timeframe"] == "5m"
+    assert body["live_verified"] is False
+    assert body["candles"][0]["close"] == "105"
+
+
+def test_candles_endpoint_rejects_invalid_interval():
+    assert client.get("/api/v1/candles/BTCUSDT?interval=2x").status_code == 422
+
+
+def test_candles_endpoint_rejects_invalid_limit():
+    assert client.get("/api/v1/candles/BTCUSDT?limit=501").status_code == 422
