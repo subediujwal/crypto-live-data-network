@@ -223,3 +223,26 @@ def test_signal_route_does_not_fallback_after_binance_access_or_rate_restriction
     assert report["data_quality"]["restricted_provider"] is True
     assert calls == ["1h"]
     assert all(row["upstream_status"] == status_code for row in report["timeframes"])
+
+
+def test_signal_handler_returns_hold_for_malformed_candle_source_timestamp(monkeypatch):
+    market = _market_report()
+    market["timeframes"][1]["source_timestamp"] = "not-an-iso-timestamp"
+    monkeypatch.setattr(main, "get_multi_timeframe_analysis", lambda *args, **kwargs: market)
+    report = main.get_public_market_signal("BTCUSDT")
+    assert report["signal"] == "HOLD"
+    assert report["timeframes"][1]["data_status"] == "unavailable"
+    assert report["scenarios"] == {"bullish": None, "bearish": None}
+
+
+def test_signal_handler_returns_hold_for_stale_recent_trade(monkeypatch):
+    market = _market_report()
+    stale_time = datetime.now(timezone.utc) - timedelta(seconds=90)
+    market["market_observation"]["source_timestamp"] = stale_time.isoformat()
+    market["market_observation"]["data_status"] = "stale_trade"
+    market["market_observation"]["live_verified"] = False
+    monkeypatch.setattr(main, "get_multi_timeframe_analysis", lambda *args, **kwargs: market)
+    report = main.get_public_market_signal("BTCUSDT")
+    assert report["signal"] == "HOLD"
+    assert report["current_market"]["price"] is None
+    assert report["current_market"]["live_verified"] is False
