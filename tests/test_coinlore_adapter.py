@@ -70,7 +70,7 @@ def test_top_10000_rejects_non_descending_market_cap():
         return json.dumps(page).encode()
 
     with pytest.raises(CoinLoreDataError, match="did not descend"):
-        CoinLoreAdapter(http_get=http_get).get_top_market_cap()
+        CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None).get_top_market_cap()
 
 
 def test_top_10000_rejects_pagination_gap():
