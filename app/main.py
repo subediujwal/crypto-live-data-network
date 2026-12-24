@@ -81,7 +81,7 @@ def health() -> dict:
 @app.get("/api/v1/data-quality", tags=["data"])
 def data_quality() -> dict:
     return {
-        "status": "configured_not_checked", "live_verified": False, "sources_configured": 6,
+        "status": "configured_not_checked", "live_verified": False, "sources_configured": 7,
         "sources": [
             {"exchange": "binance", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["ticker_price", "recent_trade", "rolling_24h_statistics", "ohlcv_klines"],
@@ -95,6 +95,9 @@ def data_quality() -> dict:
             {"provider": "coingecko", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["global_asset_catalogue", "aggregated_usd_prices"],
              "limitations": ["Requires a free CoinGecko Demo API key.", "Catalogue assets are not necessarily active tradable markets.", "Aggregated prices are not exchange-specific trades."]},
+            {"provider": "coinmarketcap", "status": "configured_not_checked", "live_verified": False,
+             "available_data": ["top_1000_market_cap_rankings", "aggregated_usd_prices"],
+             "limitations": ["Requires server-side CMC_PRO_API_KEY and acceptance of applicable API terms.", "Basic plan lists 15,000 monthly credits; a 1,000-row listings request costs 4 credits.", "Dashboard refreshes every 20 minutes to remain within free-tier quota.", "Aggregated prices are not exchange-specific trades."]},
             {"exchange": "bybit", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["spot_tickers", "linear_derivatives_tickers", "inverse_derivatives_tickers"],
              "limitations": ["Ticker snapshots do not include a latest-trade event timestamp; live_verified remains false.", "Only markets listed on Bybit are available."]},
