@@ -448,3 +448,10 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 - All supplied numeric performance thresholds and the 5x leverage example are unverified hypotheses, not accepted deployment standards or defaults.
 - This work does not enable orders, exchange trading permissions, secrets, paid services or hardware. No live trading; no real-account sizing. Research only.
 - Next work: verify current official Binance USD-M Futures public endpoints and data semantics; implement only data adapters that can be tested with provenance/freshness/closed-candle guards. Then build classical risk and execution-cost baselines before any quantum-inspired solver experiment.
+
+
+## Expanded CoinLore MCP follow-up (2026-12-24)
+- Current clean branch: `feat/coinlore-mcp-expanded-details-final`, based on main after PR #28. The older PR #27 branch `feat/coinlore-mcp-expanded-details` is dirty against the newer base; after the clean PR merges, close PR #27 as superseded.
+- Composite MCP research now uses six sequential read-only calls: `research_coin`; daily and weekly `get_support_resistance`; `get_technical_analysis`; `get_price_forecast`; `get_coin_news` (limit 25). The UI renders full details and per-tool status/timestamps/errors; partial MCP reports are rendered rather than hidden.
+- Complete MCP reports cache 900s, partial 120s, rate-limited results are not cached; max 200 coin IDs LRU. REST research cache is max 200 coin IDs LRU. REST transport/server errors stop remaining REST calls to avoid wasting requests, but the independent MCP report is still attempted.
+- README, data contract, styles, adapter and frontend tests are updated. Exact-head CI and PR creation remain pending. No production deployment; no secret or paid resource involved.
