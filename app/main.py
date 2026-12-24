@@ -416,7 +416,9 @@ def get_bybit_candles(
     limit: int = Query(default=100, ge=1, le=1000),
     category: str = Query(default="spot"),
 ) -> dict:
-    """Return Bybit venue-native OHLCV candles with explicit source timestamps."""
+    """Return Bybit Spot venue-native OHLCV candles with explicit source timestamps."""
+    if category != "spot":
+        raise HTTPException(status_code=422, detail="Only Bybit Spot candles are exposed by this endpoint.")
     try:
         return bybit_adapter.get_klines(symbol, interval, limit, category=category)
     except ValueError as exc:
