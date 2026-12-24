@@ -62,7 +62,7 @@ class BybitAdapter:
         received = datetime.now(timezone.utc)
         return {
             "exchange": self.exchange, "category": category, "symbol": normalized,
-            "last_price": number("lastPrice"), "price_24h_pct": str(Decimal(number("price24hPcnt")) * 100),
+            "last_price": number("lastPrice"), "price_change_pct": str(Decimal(number("price24hPcnt")) * 100), "change_basis": "rolling_24h",
             "base_volume_24h": number("volume24h"), "quote_volume_24h": number("turnover24h"),
             "source": self.source, "source_url": url,
             "source_timestamp": None, "received_at": received.isoformat(),
