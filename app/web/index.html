@@ -40,6 +40,15 @@
 <div id="coin-research-sections" class="coin-research-sections"></div>
 <p class="notice">Sources: CoinLore REST API and read-only CoinLore MCP research. Profiles include project data, markets, history, technicals, support/resistance, benchmark correlations, forecast backtest accuracy and coin headlines when available. Each section retains its own timestamps and availability. Aggregated prices are not exchange-specific latest trades; technical indicators describe past prices; forecasts and technical levels are not guarantees. External publisher headlines are not verified by CoinLore.</p>
 </section>
+<section class="section" id="market-signals">
+ <div class="section-head"><div><p class="eyebrow">SOURCE-VERIFIED · 1H / 4H / 1D</p><h2>Market research & BUY / SELL scenarios</h2></div><span id="market-signal-status" class="muted">Not requested · no background scanning</span></div>
+ <div class="signal-controls"><label>Binance Spot pair<input id="market-signal-symbol" type="text" value="BTCUSDT" maxlength="30" autocomplete="off" spellcheck="false"></label><button id="market-signal-run" class="primary" type="button">Run market research ↗</button></div>
+ <p class="notice">A BUY or SELL scenario is shown only when 1h, 4h and 1d completed Binance Spot candles align and a fresh event-time-verified trade exists for the same pair. Otherwise the result is HOLD / no opportunity. Scenarios require a completed 4h trigger; evidence scores are not probabilities. Read-only research: no orders or automated trading. On-demand limit: 6 requests per 60 seconds shared across all visitors on this service instance; no 10,000-coin background scan runs.</p>
+ <div id="market-signal-summary" class="signal-summary"><div class="empty">Enter a supported Binance Spot pair and request a report.</div></div>
+ <div id="market-signal-scenarios" class="signal-scenario-grid"></div>
+ <section class="signal-subpanel"><div class="section-head"><div><h3>Timeframe evidence</h3><p class="muted">1h · 4h · 1d</p></div></div><div id="market-signal-timeframes" class="empty">Timeframe evidence will appear after a successful request.</div></section>
+ <div id="market-signal-quality" class="notice" aria-live="polite"></div>
+</section>
 <section class="section" id="top-coins"><div class="section-head"><div><p class="eyebrow">MARKET LEADERS · TOP 100</p><h2>Top 100 cryptocurrencies</h2></div><span class="muted" id="top-coins-updated">Loading market-cap rankings…</span></div>
 <div class="table-wrap top-coins-table"><table><thead><tr><th>RANK</th><th>ASSET</th><th>PRICE · USD</th><th>MARKET CAP · USD</th><th>24H CHANGE</th><th>DATA STATUS</th></tr></thead><tbody id="top-coin-rows"><tr><td colspan="6" class="empty">Loading top 100 market-cap assets…</td></tr></tbody></table></div>
 <div class="directory-pages top-coins-pages"><button id="top-coins-prev" class="outline" disabled>← Previous</button><span id="top-coins-page-label">Page 1 of 5</span><button id="top-coins-next" class="outline">Next →</button></div>
@@ -55,15 +64,6 @@
 <p id="coin-source-status" class="notice">Global coin catalogue · prices are aggregated USD observations, not exchange-specific trades.</p>
 <div class="table-wrap"><table><thead><tr><th>ASSET</th><th>SYMBOL</th><th>USD PRICE</th><th>24H CHANGE</th><th>ASSET ID</th><th>DATA STATUS</th></tr></thead><tbody id="global-coin-rows"><tr><td colspan="6" class="empty">Loading global asset catalogue…</td></tr></tbody></table></div>
 <p class="notice">Global asset directory and search data provided by <a href="https://coinlore.com/" target="_blank" rel="noopener noreferrer">CoinLore</a>. Catalogue assets are not necessarily tradable on Binance or Coinbase. Search returns up to 20 provider-ranked matches; prices are aggregated USD observations and are not live-verified exchange trades.</p><p class="notice">Cryptocurrency logos are visual references only: CoinCap image CDN is tried first, then the CC0 cryptocurrency-icons collection; unavailable artwork falls back to a ticker badge.</p>
-</section>
-<section class="section" id="market-signals">
- <div class="section-head"><div><p class="eyebrow">SOURCE-VERIFIED · 1H / 4H / 1D</p><h2>Market research & BUY / SELL scenarios</h2></div><span id="market-signal-status" class="muted">Not requested · no background scanning</span></div>
- <div class="signal-controls"><label>Binance Spot pair<input id="market-signal-symbol" type="text" value="BTCUSDT" maxlength="30" autocomplete="off" spellcheck="false"></label><button id="market-signal-run" class="primary" type="button">Run market research ↗</button></div>
- <p class="notice">A BUY or SELL scenario is shown only when 1h, 4h and 1d completed Binance Spot candles align and a fresh event-time-verified trade exists for the same pair. Otherwise the result is HOLD / no opportunity. Scenarios require a completed 4h trigger; evidence scores are not probabilities. Read-only research: no orders or automated trading. On-demand limit: 6 requests per 60 seconds shared across all visitors on this service instance; no 10,000-coin background scan runs.</p>
- <div id="market-signal-summary" class="signal-summary"><div class="empty">Enter a supported Binance Spot pair and request a report.</div></div>
- <div id="market-signal-scenarios" class="signal-scenario-grid"></div>
- <section class="signal-subpanel"><div class="section-head"><div><h3>Timeframe evidence</h3><p class="muted">1h · 4h · 1d</p></div></div><div id="market-signal-timeframes" class="empty">Timeframe evidence will appear after a successful request.</div></section>
- <div id="market-signal-quality" class="notice" aria-live="polite"></div>
 </section>
 <section class="section" id="futures-research">
  <div class="section-head"><div><p class="eyebrow">BINANCE USD-M FUTURES · READ-ONLY RESEARCH</p><h2>Futures derivatives research</h2></div><span class="muted">Public market data · requested manually · 60-second cache</span></div>

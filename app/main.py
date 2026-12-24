@@ -680,6 +680,8 @@ def get_public_market_signal(symbol: str) -> dict:
     normalized = symbol.strip().upper()
     if not re.fullmatch(r"[A-Z0-9]{5,30}", normalized):
         raise HTTPException(status_code=422, detail="Use a valid venue-pair symbol such as BTCUSDT.")
+    if not any(normalized.endswith(quote) and len(normalized) > len(quote) for quote in ("USDT", "USDC", "BUSD", "FDUSD", "USD")):
+        raise HTTPException(status_code=422, detail="Use a supported quote pair such as BTCUSDT, ETHUSDC or BTCUSD.")
     try:
         market_report = get_multi_timeframe_analysis(normalized, limit=100)
         return build_market_signal_report(normalized, market_report)
