@@ -184,3 +184,13 @@ test("Top 10,000 assets link to ranked research profiles with source-aware detai
   assert.match(html, /View complete provider response/);
   assert.ok(cssForTest.includes('body[data-view="coin-research"] #coin-research'));
 });
+
+
+test("coin research renders provider arrays and extended supply metrics", () => {
+  assert.match(source, /function researchArrayPreview/);
+  assert.match(source, /coin-research-data-table/);
+  assert.match(source, /Total supply/);
+  assert.match(source, /Maximum supply/);
+  assert.match(source, /1-hour change/);
+  assert.match(source, /7-day change/);
+});
