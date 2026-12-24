@@ -130,3 +130,7 @@ Scheduled runs are disabled by default. The workflow must first be present on th
 
 ## Volatility and breakout scans
 `GET /api/v1/scanners/volatility` returns ATR(14)/close percentage, per-candle realized volatility, relative volatility rank, momentum and source/freshness fields. `GET /api/v1/scanners/breakouts` compares the latest completed close to the prior 20 completed candles; confirmation requires volume at least 1.5× the prior 20-candle average, RSI/MACD alignment and EMA20 trend alignment. These outputs are research classifications, not trading signals. See [SCANNERS.md](SCANNERS.md).
+
+
+## Chart venue selection
+The chart selector supports Binance Spot native pairs and Coinbase USD products. Binance requests use GET /api/v1/candles/{symbol}?interval=...&limit=...; Coinbase requests use GET /api/v1/candles/coinbase/{product_id}?granularity=...&start=...&end=.... Coinbase supports the chart's 15m, 1h, 4h, 6h and 1d windows as well as 1m/5m. Requests are capped at 349 buckets to respect the adapter's 350-candle maximum window. If the input pair is USDT-quoted (for example BTCUSDT), the UI maps its base asset to the Coinbase USD product (BTC-USD), displays the actual product and warns that the quote markets are not identical. Coinbase data must not be presented as a USDT-quoted observation. Both venues' OHLCV windows remain historical and live_verified=false.
