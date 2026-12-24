@@ -73,6 +73,34 @@ def test_bearish_scenario_is_a_conditional_sell_research_case():
     assert report["scenarios"]["bullish"] is None
 
 
+def test_bullish_levels_use_support_below_live_trade_and_nearest_resistance():
+    source = _report("bullish")
+    four_hour = next(row for row in source["timeframes"] if row["timeframe"] == "4h")
+    four_hour["analysis"]["support_levels"] = [105.0, 90.0]
+    four_hour["analysis"]["resistance_levels"] = [120.0, 110.0]
+
+    report = build_market_signal_report("BTCUSDT", source)
+    scenario = report["scenarios"]["bullish"]
+    assert report["signal"] == "BUY"
+    assert scenario["entry_reference_range"]["trigger"] == 110.0
+    assert scenario["invalidation_level"] == 90.0
+    assert scenario["invalidation_level"] < 100.0
+
+
+def test_bearish_levels_use_resistance_above_live_trade_and_nearest_support():
+    source = _report("bearish")
+    four_hour = next(row for row in source["timeframes"] if row["timeframe"] == "4h")
+    four_hour["analysis"]["support_levels"] = [80.0, 90.0]
+    four_hour["analysis"]["resistance_levels"] = [95.0, 110.0]
+
+    report = build_market_signal_report("BTCUSDT", source)
+    scenario = report["scenarios"]["bearish"]
+    assert report["signal"] == "SELL"
+    assert scenario["entry_reference_range"]["trigger"] == 90.0
+    assert scenario["invalidation_level"] == 110.0
+    assert scenario["invalidation_level"] > 100.0
+
+
 def test_missing_timeframe_returns_hold_without_scenario():
     report = build_market_signal_report("BTCUSDT", _report("bullish", missing="1d"))
     assert report["signal"] == "HOLD"
