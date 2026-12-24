@@ -53,3 +53,15 @@ Restore and verify real current market data visibly displayed on the production 
 
 ## Safety
 No spending, subscriptions, paid services, secret access, exchange keys, automated trading, or orders. Do not merge PR #2/#4 for this isolated repair. Do not deploy without separate explicit approval.
+
+
+## 2026-12-24 — PR #5 final CI result and next production gate
+- Final isolated hotfix PR #5: https://github.com/subediujwal/crypto-live-data-network/pull/5
+- Branch fix/coinbase-live-dashboard; latest code/test head 315e39872a71e0c7fc899c7113c688e031b26c6f; base main; PR ready for review and mergeable.
+- CI run 51599173748 on that exact head: JS syntax check passed, pytest 72 passed / 1 warning, Node frontend market-data tests 5 passed / 0 failed.
+- The first CI run failed one stale test assertion that expected Binance's chart placeholder; updated it for Coinbase. The next CI run passed.
+- Chart now displays Coinbase OHLC candles plus volume bars; chart metadata distinguishes forming/closed candle, bucket open/close times and server receipt time. Candle data remains explicitly not latest-trade verified.
+- PR scope: 9 files; focused on the missing startup guard, Coinbase BTC/ETH recent trades, Coinbase USD candle chart, tests and relevant docs. Do not merge broad PR #2 or stacked PR #4 for this recovery.
+- Production still tracks main and Render auto-deploy is OFF. No deploy has occurred. No live browser, live payload, two consecutive event timestamp advancement or screenshot is verified.
+- Next: merge PR #5 if final review is satisfactory. Then stop and ask owner for explicit approval to manually deploy the merged main commit to Render. Only after approval, verify live page and repeat Coinbase recent-trade polls at least 30 seconds apart to confirm source_timestamp advances. Capture original screenshot under docs/evidence/ only after the acceptance gates pass. If any fail, continue fixing and retesting.
+- Mission status remains IN PROGRESS.
