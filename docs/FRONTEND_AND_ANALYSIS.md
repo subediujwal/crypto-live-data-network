@@ -48,3 +48,7 @@ The dashboard shows archived four-hour research records, expiry, confidence, out
 
 ## Futures analytics workspace
 The dashboard exposes Binance USDⓈ-M mark/index price, last funding rate and next funding time, current open interest, funding history, hourly OI history and perpetual basis. Every component retains its own status and timestamp. The workspace explicitly notes that long/short ratios and complete liquidation history are not provided.
+
+
+## Volatility and breakout workspaces
+The dashboard provides on-demand cross-sectional volatility and breakout scans. It shows relative ATR regimes, per-candle realized volatility, breakout state, level, distance, volume ratio and RSI. Results are based on completed Binance Spot candles and show partial provider failures rather than hiding them.
