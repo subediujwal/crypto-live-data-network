@@ -231,3 +231,8 @@ No spending, subscriptions, paid services, secret access, exchange keys, automat
 ## 2026-12-24 interface redesign handoff
 
 A market-first visual refresh is in progress on `feat/coinmarketcap-inspired-interface`. The HTML section order now places market overview and Top 1,000 first, followed by Top 100, charts, exchange comparison, catalogue, and analysis. CSS is a responsive light market dashboard with horizontal scrolling for wide tables on mobile. Chart canvas colors were updated for the light palette. Existing API calls, DOM IDs, pagination/search logic, source labels, attribution, and freshness disclaimers were preserved. No backend contracts changed. GitHub Actions CI passed on commit `a511e3ca2cdfc980bc3ff25a44c976d09928586e`: JavaScript syntax check, 88 backend tests, and 7 frontend regressions passed. HTML structure and required element IDs were checked. Browser-level visual review is still pending. Production deployment has NOT been performed; Render auto-deploy is disabled. Do not claim the new interface is live until a production deploy is explicitly authorized, completed, and checked. See the latest interface entry in `docs/PROJECT_STEP_RECORD.md` and `docs/FRONTEND_AND_ANALYSIS.md`.
+
+
+### Merge status — 2026-12-24
+
+PR #12 was squash-merged to `main` as `7bd777d5ee11b1be4bb35969d806b09aeac97637`. Final CI run `51616466072` passed: JS syntax, 88 backend tests, and 7 frontend regression tests. The redesign is merged but has NOT been deployed to Render. Auto-deploy remains disabled; production deployment requires explicit authorization and post-deploy verification.
