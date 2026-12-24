@@ -371,14 +371,17 @@ async function searchQuickCoins(){
   const data=await get("/api/v1/coins?"+params.toString());
   if(requestId!==quickSearchRequest)return;
   const rows=(data.coins||[]).slice(0,8);
+  const direct=query.toUpperCase().replace(/[^A-Z0-9]/g,"");
+  const directPair=direct.endsWith("USDT")||direct.endsWith("USD")?direct:direct+"USDT";
+  const directButton='<button type="button" class="quick-search-result" data-quick-symbol="'+safe(directPair)+'" data-quick-name="'+safe(query)+'"><span><b>Try exchange pair</b><small>'+safe(directPair)+'</small></span></button>';
   results.innerHTML=rows.length?rows.map(coin=>{
    const name=safe(coin.name||coin.symbol||"Unknown asset");
    const symbol=safe(String(coin.symbol||"").toUpperCase());
    const id=safe(coin.id||"");
    const logo=coin.image_url?'<img src="'+safe(coin.image_url)+'" alt="" loading="lazy">':'';
    return '<button type="button" class="quick-search-result" data-quick-symbol="'+symbol+'" data-quick-name="'+name+'">'+logo+'<span><b>'+name+'</b><small>'+symbol+' · '+id+'</small></span><span class="quick-search-price">'+fmt(coin.price_usd)+'</span></button>';
-  }).join(""):'<div class="quick-search-empty">No matching coins found. You can also enter an exchange pair such as BTCUSDT.</div>';
-  status.textContent=rows.length?rows.length+" matching assets · CoinGecko catalogue. Selecting a coin requests its Binance Spot USDT pair; not every listed asset has that pair.":"No catalogue match.";
+  }).join("")+((/^[A-Z0-9]{5,20}$/.test(direct)&&!rows.some(coin=>String(coin.symbol||"").toUpperCase()===direct))?directButton:""):directButton;
+  status.textContent=rows.length?rows.length+" matching assets · CoinGecko catalogue. Selecting a coin requests its Binance Spot USDT pair; not every listed asset has that pair.":"No catalogue match; try the direct exchange pair.";
  }catch(e){
   if(requestId!==quickSearchRequest)return;
   const direct=query.toUpperCase().replace(/[^A-Z0-9]/g,"");
