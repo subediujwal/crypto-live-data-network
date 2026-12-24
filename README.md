@@ -86,3 +86,7 @@ The source GitHub repository remains private. The dashboard obtains `docs/resear
 
 
 Coin profiles open in a separate browser tab from both the Top 10,000 directory and global coin search, leaving the directory available. Each profile also displays a responsive 30/90/180/365-day daily candlestick chart from the same CoinLore OHLCV research response, with source and receipt provenance. The chart is aggregated USD daily data (up to 365 completed UTC days), not an exchange-specific live feed.
+
+
+## Production coin research profiles
+The Top 10,000 market-cap directory and ranked coin research profiles are deployed on Render. Selecting a coin opens its profile in a new browser tab. Profiles include eleven on-demand CoinLore research sections and a daily USD OHLCV candlestick chart (30/90/180/365-day views). Missing provider fields are explicitly unavailable rather than inferred. Data is aggregated and not exchange-live-verified; the first cold directory refresh requires about 100 paced provider requests.
