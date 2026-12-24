@@ -58,7 +58,7 @@
 - `scripts/publish_hourly_research.py` can call the research API and write a latest report plus a bounded 24-run history to `docs/research/`.
 - The current `.github/workflows/hourly-research.yml` has only `workflow_dispatch`; it is a manual workflow, not an active hourly schedule.
 - The GitHub repository is private. Anonymous clients cannot fetch its raw research JSON files. The dashboard's current static report URL is therefore not a verified public delivery path.
-- A pure five-timeframe analyst report contract and regression tests now exist under `app/analysis/analyst.py`; the module is not yet wired into an API route. No scanner, signal lifecycle, archive reader or recurring scan route is integrated. Old PR branches contain a proposed scanner/archive design that still requires a fresh architecture and security review before porting.
+- The five-timeframe analyst contract in `app/analysis/analyst.py` is exposed through private-only `GET /api/v1/analysis/analyst/{symbol}`. It reuses the 15-second Binance Spot candle-analysis cache for 15m/1h/4h/6h/1d (250-candle windows), fetches fresh Binance/Bybit/Coinbase event-time trade observations, enforces 30-second trade freshness and 5-second cross-venue skew, and preserves partial/no-opportunity states. The route has a private-only 3-per-minute shared request budget and requires existing Basic authentication when private mode is enabled. It is research-only; execution is disabled. No scanner, signal lifecycle, archive reader or recurring scan route is integrated.
 
 ## Security, licensing and deployment
 - The GitHub source repository is private.
