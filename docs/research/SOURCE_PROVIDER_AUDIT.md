@@ -83,3 +83,16 @@ Record raw response metadata and test outcomes; do not save secrets or assume th
 **No provider replacement is justified yet.** Keep CoinLore for the global catalogue/Top 10,000 role while strengthening provenance and regression tests. Keep CoinPaprika as a provisional Top 100 source only while the project use remains compatible with its Free-tier personal-use terms and attribution requirements. Before a customer-facing/commercial launch, resolve licensing first or select a provider whose terms explicitly fit the distribution model. Use exchange-native adapters for venue-specific trading observations.
 
 This audit is based on the official pages linked above as reviewed on 2026-12-25. Re-check them before release.
+
+
+## User's current project scope
+
+The user confirmed on 2026-12-25 that the website is for personal research for now. The provisional no-cost source arrangement is therefore:
+
+- Top 100: CoinPaprika Free as primary, with visible CoinLore fallback and provider-specific attribution.
+- Top 10,000 and global catalogue/search: CoinLore, with fair-use pacing and attribution.
+- Venue-native trades and candles: keep Binance/Coinbase/Bybit/Kraken observations distinct from aggregated provider quotes.
+
+No paid migration or source replacement is currently justified. Revisit CoinPaprika licensing if the product becomes public/customer-facing or commercial, and re-check current provider terms before that change.
+
+The CoinLore catalogue/search/fallback adapter has also been hardened to normalize optional quote metrics to finite numbers or null and to reject malformed timestamps/ranks without fabricating values. Latest changes are in draft PR #39; check the current branch-head CI before merge.

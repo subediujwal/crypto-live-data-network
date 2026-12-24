@@ -776,3 +776,14 @@ Important: this review note may predate the current README and implementation. D
 - Added regression cases for a boolean event timestamp and an extremely large timestamp integer.
 - Code commit: a48c1b54c1e1482c482798e0e5fdda71e5e81315 on draft PR #39. Check latest CI before merge.
 - No production deployment or provider configuration change.
+
+
+## 2026-12-25 — Personal-use decision and directory contract hardening
+
+- User confirmed the Crypto Live Data Network is for personal research for now. Provider decision: retain CoinPaprika as provisional Top 100 primary with labelled CoinLore fallback; retain CoinLore for Top 10,000 and global catalogue. No provider migration or paid plan is needed for the current personal-use scope, subject to each provider's current terms and attribution.
+- Further review found the ordinary CoinLore catalogue/search paths returned quote fields as unvalidated provider strings and passed malformed source timestamps through. This left a gap between the Top 10,000 adapter's strict numeric normalization and the Top 100 fallback/catalogue path.
+- Hardened CoinLore search and batched directory quotes: finite numeric normalization for price, market cap, volume and 24h change; malformed optional values remain null and are listed in missing_fields; rank must be a positive non-boolean integer; source timestamps must be timezone-aware ISO strings or remain null. CoinLore fallback rows now use the same numeric contract.
+- Updated the CoinPaprika response limitations text to remove the stale five-minute refresh claim and use the current within-10-minutes Free-tier statement; source timestamps remain authoritative.
+- Added regression tests for NaN, Infinity, malformed numeric strings, booleans, malformed timestamps and invalid rank values in CoinLore directory/search responses.
+- Code commits: 1b02aeea45e8ccf2b0f936ce748466f893961f33 and 560519cedfc31e283db1bad764f6935eb0a02ff9 on draft PR #39. The latest branch-head CI must pass before merge.
+- No production deployment, provider migration, paid service, or Render configuration change.

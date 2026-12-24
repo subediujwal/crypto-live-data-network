@@ -596,3 +596,12 @@ Production: Render service `srv-dcme15bl550s738dak50` is configured on `main` wi
 - Binance recent-trade event timestamps now reject booleans and handle out-of-range epoch values as explicit ExchangeDataError responses instead of unhandled exceptions.
 - Regression tests cover boolean and extreme integer timestamps. Commit: a48c1b54c1e1482c482798e0e5fdda71e5e81315.
 - Verify the latest GitHub Actions run before merge. Production remains untouched.
+
+
+### User scope and additional source normalization — 2026-12-25
+
+- User confirms personal research use for now. Keep CoinPaprika as provisional Top 100 primary and CoinLore fallback; keep CoinLore for Top 10,000/catalogue. No paid provider migration.
+- Hardened CoinLore catalogue/search/fallback quote fields to finite numbers or null; malformed optional values are listed in missing_fields. Invalid ranks and timezone-naive/malformed timestamps are not trusted.
+- Added regression coverage for NaN, Infinity, malformed numeric text, booleans, invalid rank and malformed source timestamp.
+- Latest code commits: 1b02aeea45e8ccf2b0f936ce748466f893961f33 and 560519cedfc31e283db1bad764f6935eb0a02ff9. Confirm latest CI for the current branch head before merge.
+- Production remains untouched. Continue foundation review before merging or deployment.
