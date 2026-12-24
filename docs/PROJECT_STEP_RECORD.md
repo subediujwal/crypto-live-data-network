@@ -605,3 +605,15 @@ Important: this review note may predate the current README and implementation. D
 - Cost: public Binance Spot endpoints only; no paid data provider, database or service added.
 - Production: not deployed or verified.
 - Next action: verify CI; then review remaining provider-health, global market/stablecoin data and operational monitoring requirements.
+
+
+### 2026-12-24 — CLDN-030: add venue selection to the candlestick chart
+- Status: IMPLEMENTED; regression CI pending.
+- Problem: the chart supported Binance Spot only, despite the requirement for an exchange selector and the existing Coinbase OHLCV endpoint.
+- Chosen implementation: added a Binance Spot/Coinbase selector. Binance retains native pair requests; Coinbase requests venue-native USD products and maps supported input base assets to {BASE}-USD. The title and source note display the actual Coinbase product and explicitly warn that a BTCUSDT selection maps to BTC-USD, not a USDT quote. Timeframes map to Coinbase-native granularity values; historical requests are capped at 349 buckets.
+- Data integrity: the chart does not imply USD and USDT are identical. Coinbase and Binance candle windows remain historical OHLCV and are not labelled latest-trade verified. The AI indicator workspace remains Binance Spot-based and is not silently switched with the chart venue.
+- Files changed: app/web/index.html, app/web/app.js, tests/test_app_features.py, docs/FRONTEND_AND_ANALYSIS.md, docs/DATA_CONTRACT.md, README.md, docs/ROADMAP.md.
+- Commits: 3865b4bea9afdced308a642c1da24c522040e7dd, 52a855080efa5b0a8d2888134d4e4bf7d902b6d4, ac7f9016993b00ce51de501ad089ebabd42765a8, 59f373e203158ad753d44bb3d26901a7b5aed72e, 581142561aa61f40cbfc34d173b58095df17054b.
+- Tests: static frontend/API regression assertions cover selector presence, Coinbase endpoint construction, all five required timeframe mappings, 349-candle cap and explicit USD/USDT distinction. CI pending.
+- Production: no deployment or production changes.
+- Next action: verify latest branch CI, then continue on chart date/time selection, provider health and exchange comparison.
