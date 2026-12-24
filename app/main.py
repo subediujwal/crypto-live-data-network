@@ -224,13 +224,14 @@ def get_multi_timeframe_analysis(
     for interval in ("15m", "1h", "4h", "6h", "1d"):
         try:
             market = binance_adapter.get_klines(symbol, interval, limit)
+            analysis = analyze_candles(market["candles"])
             results.append({
                 "timeframe": interval, "exchange": market["exchange"],
                 "source": market["source"], "source_url": market["source_url"],
                 "received_at": market["received_at"], "candle_count": len(market["candles"]),
-                "analysis_candle_count": analyze_candles(market["candles"])["sample_size"],
+                "analysis_candle_count": analysis["sample_size"],
                 "data_status": market["data_status"], "live_verified": False,
-                "analysis": analyze_candles(market["candles"]),
+                "analysis": analysis,
             })
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
