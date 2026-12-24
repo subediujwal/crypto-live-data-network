@@ -110,7 +110,7 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
         valid = bool(
             isinstance(row, dict) and row.get("exchange") == "binance" and row.get("symbol") == normalized
             and row.get("completed_candles_only") is True
-            and row.get("finality_reference") == "binance_server_time"
+            and row.get("completion_time_reference") == "exchange_server_time"
             and isinstance(analysis, dict)
             and analysis.get("completed_candles_only") is True and sample is not None and sample >= _REQUIRED_CANDLES
             and source_time is not None and received_time is not None and age_ms is not None
