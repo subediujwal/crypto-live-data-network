@@ -36,7 +36,8 @@
 - `GET /api/v1/candles/coinbase/{product_id}`, `/api/v1/candles/bybit/{symbol}`: venue-specific candles.
 - `GET /api/v1/market/bybit/{symbol}`, `/api/v1/market/kraken/{pair}`: venue-specific market snapshots.
 - `GET /api/v1/coins/top-market-cap`: CoinPaprika Top 100, with labelled CoinLore fallback.
-- `GET /api/v1/coins/top-market-cap-10000` and `/status`: CoinLore Top 10,000 snapshot and progressive refresh state.
+- `GET /api/v1/coins/top-market-cap-10000`: fresh cached CoinLore snapshot only; returns HTTP 202 with refresh state/instructions when no complete fresh snapshot is available.
+- `GET /api/v1/coins/top-market-cap-10000/status`: read-only refresh status; it never starts provider work. The frontend explicitly starts an idle refresh through `POST /api/v1/coins/top-market-cap-10000/refresh`.
 - `GET /api/v1/coins`: CoinLore catalogue/search with batched quotes.
 - `GET /api/v1/coin-research/{coin_id}`: independently sourced coin research sections.
 - `GET /api/v1/analysis/binance/{symbol}`, `/api/v1/analysis/multi-timeframe/{symbol}`: deterministic single- and multi-timeframe analysis.
