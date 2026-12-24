@@ -12,12 +12,12 @@ def test_dashboard_and_static_assets_are_served():
     assert 'id="global-coin-rows"' in page.text
     assert "<th>MARKET CAP</th>" in page.text
     assert "<th>24H VOLUME</th>" in page.text
-    assert "coin-logo-fallback" in (await client.get("/static/app.js")).text
     css = client.get("/static/styles.css")
     assert css.status_code == 200
     assert ".directory-tools" in css.text
     script = client.get("/static/app.js")
     assert script.status_code == 200
+    assert "coin-logo-fallback" in script.text
     assert "Loading Binance candlestick data" in script.text
     assert "canvas.getBoundingClientRect()" in script.text
     assert "maxVolume" in script.text
