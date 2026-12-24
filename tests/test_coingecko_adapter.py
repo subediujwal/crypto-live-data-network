@@ -43,6 +43,11 @@ def test_directory_loads_catalogue_and_batched_prices_with_provenance():
     assert result["coins"][0]["live_verified"] is False
     assert len(calls) == 2
     assert "/coins/markets" in calls[1]
+    second = adapter.get_directory(page=1, limit=2)
+    assert len(calls) == 2
+    assert second["catalogue_received_at"] == result["catalogue_received_at"]
+    assert second["catalogue_cache_age_seconds"] >= 0
+    assert all(coin["cache_age_seconds"] >= 0 for coin in second["coins"])
 
 
 def test_directory_search_matches_symbol_name_and_id():
