@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.analysis.indicators import analyze_candles
 from app.analysis.analyst import TIMEFRAMES, build_analyst_report
+from app.analysis.market_signal import build_market_signal_report
 from app.cache import TTLCache
 from app.security import AccessControlMiddleware
 from app.request_budget import GlobalRequestBudgetMiddleware
@@ -594,7 +595,9 @@ def get_multi_timeframe_analysis(
             results.append({
                 "timeframe": interval, "exchange": market["exchange"],
                 "source": market["source"], "source_url": market["source_url"],
-                "source_timestamp": market.get("source_timestamp"),
+                "source_timestamp": next((candle.get("close_time") for candle in reversed(market["candles"]) if candle.get("is_closed") is True), None),
+                "source_timestamp_semantics": "last_completed_candle_close_time",
+                "completed_candle_count": sum(1 for candle in market["candles"] if candle.get("is_closed") is True),
                 "source_age_ms": market.get("source_age_ms"),
                 "received_at": market["received_at"], "candle_count": len(market["candles"]),
                 "analysis_candle_count": analysis.get("candle_count"),
@@ -669,6 +672,19 @@ def get_multi_timeframe_analysis(
             "Candle data is historical context and is never marked live-verified.",
         ],
     }
+
+
+@app.get("/api/v1/analysis/signal/{symbol}", tags=["analysis"])
+def get_public_market_signal(symbol: str) -> dict:
+    """Return bounded three-timeframe conditional research; never place orders."""
+    normalized = symbol.strip().upper()
+    if not re.fullmatch(r"[A-Z0-9]{5,30}", normalized):
+        raise HTTPException(status_code=422, detail="Use a valid venue-pair symbol such as BTCUSDT.")
+    try:
+        market_report = get_multi_timeframe_analysis(normalized, limit=100)
+        return build_market_signal_report(normalized, market_report)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 @app.get("/api/v1/research/summary/{symbol}", tags=["AI research"])

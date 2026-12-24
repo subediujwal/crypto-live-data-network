@@ -1,0 +1,116 @@
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from app.analysis.market_signal import build_market_signal_report
+
+
+def _iso(value):
+    return value.isoformat()
+
+
+def _analysis(trend="bullish", rsi=60.0, macd=1.0, breakout="bullish", structure="higher_highs_higher_lows"):
+    return {
+        "sample_size": 100, "completed_candles_only": True, "trend": trend,
+        "rsi_14": rsi, "macd_histogram": macd, "breakout": breakout,
+        "market_structure": structure, "atr_14": 10.0,
+        "support_levels": [90.0], "resistance_levels": [110.0],
+    }
+
+
+def _report(direction="bullish", *, missing=None, stale_trade=False, fallback=False):
+    now = datetime.now(timezone.utc)
+    rows = []
+    for interval in ("1h", "4h", "1d"):
+        if interval == missing:
+            rows.append({"timeframe": interval, "data_status": "unavailable", "error": "test missing"})
+            continue
+        bullish = direction == "bullish"
+        rows.append({
+            "timeframe": interval, "exchange": "binance", "symbol": "BTCUSDT",
+            "source": "Binance Spot OHLCV", "source_url": "https://data-api.binance.vision/api/v3/klines",
+            "source_timestamp": _iso(now - timedelta(minutes=1)), "received_at": _iso(now),
+            "completed_candles_only": True,
+            "analysis": _analysis(
+                "bullish" if bullish else "bearish", 60.0 if bullish else 40.0,
+                1.0 if bullish else -1.0, "bullish" if bullish else "bearish",
+                "higher_highs_higher_lows" if bullish else "lower_highs_lower_lows",
+            ),
+        })
+    trade_time = now - timedelta(seconds=120 if stale_trade else 2)
+    trade = {
+        "exchange": "binance", "symbol": "BTCUSDT", "price": "100",
+        "source": "Binance Spot recent public trade",
+        "source_url": "https://api.binance.com/api/v3/trades?symbol=BTCUSDT",
+        "source_timestamp": _iso(trade_time), "received_at": _iso(now),
+        "data_status": "stale_trade" if stale_trade else "verified_recent_trade",
+        "live_verified": not stale_trade,
+        "freshness": {"age_ms": 120000 if stale_trade else 2000, "max_age_ms": 30000},
+    }
+    return {
+        "symbol": "BTCUSDT", "exchange": "binance", "fallback_used": fallback,
+        "generated_at": _iso(now), "live_verified": not stale_trade,
+        "market_observation": trade, "timeframes": rows,
+    }
+
+
+def test_bullish_scenario_requires_three_completed_timeframes_and_fresh_trade():
+    report = build_market_signal_report("BTCUSDT", _report("bullish"))
+    assert report["signal"] == "BUY"
+    assert report["signal_direction"] == "bullish"
+    assert report["scenarios"]["bullish"]["status"] == "conditional"
+    assert report["scenarios"]["bullish"]["activation_condition"].startswith("A completed 4h candle")
+    assert report["current_market"]["live_verified"] is True
+    assert report["execution_enabled"] is False
+    assert report["is_trading_signal"] is False
+
+
+def test_bearish_scenario_is_a_conditional_sell_research_case():
+    report = build_market_signal_report("BTCUSDT", _report("bearish"))
+    assert report["signal"] == "SELL"
+    assert report["signal_direction"] == "bearish"
+    assert report["scenarios"]["bearish"]["status"] == "conditional"
+    assert report["scenarios"]["bullish"] is None
+
+
+def test_missing_timeframe_returns_hold_without_scenario():
+    report = build_market_signal_report("BTCUSDT", _report("bullish", missing="1d"))
+    assert report["signal"] == "HOLD"
+    assert report["research_status"] == "no_opportunity"
+    assert report["scenarios"] == {"bullish": None, "bearish": None}
+    assert report["data_quality"]["candle_coverage"] == "incomplete"
+
+
+def test_stale_trade_never_produces_directional_scenario():
+    report = build_market_signal_report("BTCUSDT", _report("bullish", stale_trade=True))
+    assert report["signal"] == "HOLD"
+    assert report["current_market"]["price"] is None
+    assert report["scenarios"]["bullish"] is None
+
+
+def test_mixed_venue_fallback_is_ineligible():
+    report = build_market_signal_report("BTCUSDT", _report("bullish", fallback=True))
+    assert report["signal"] == "HOLD"
+    assert report["scenarios"]["bullish"] is None
+
+
+def test_stale_completed_candles_are_rejected():
+    source = _report("bullish")
+    source["timeframes"][0]["source_timestamp"] = _iso(datetime.now(timezone.utc)-timedelta(hours=5))
+    report = build_market_signal_report("BTCUSDT", source)
+    assert report["signal"] == "HOLD"
+    assert report["timeframes"][0]["data_status"] == "unavailable"
+
+
+def test_invalid_quote_pair_is_rejected():
+    with pytest.raises(ValueError):
+        build_market_signal_report("BTCEUR", _report("bullish"))
+
+
+def test_incomplete_momentum_or_structure_returns_hold():
+    source = _report("bullish")
+    source["timeframes"][0]["analysis"]["macd_histogram"] = -1
+    source["timeframes"][1]["analysis"]["market_structure"] = "mixed"
+    source["timeframes"][1]["analysis"]["breakout"] = "none"
+    report = build_market_signal_report("BTCUSDT", source)
+    assert report["signal"] == "HOLD"
