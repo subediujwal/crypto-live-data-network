@@ -104,3 +104,17 @@ PR #49's Top 10,000 retry UI follow-up was audited and preserved during the bran
 - Top 10,000 status GET is read-only; the frontend explicitly POSTs refresh; direct snapshot GET is cache-only and returns HTTP 202 when not ready (PR #54).
 - PR #54 and merged-main CI both passed 200 backend tests / 1 existing warning, frontend syntax and 21 frontend market-data tests.
 - Next implementation: a process-local global request budget for high-cost routes. It must not depend on client IP or unverified forwarded headers. Document that it is shared by all visitors and resets on Render restart/sleep. Do not use paid infrastructure.
+
+
+## 2026-12-25 — Shared process-local request budget implementation (CI pending)
+
+- Added `app/request_budget.py` with thread-safe token buckets for high-cost route groups; no per-client key or untrusted forwarded header is used.
+- Current limits (burst / full refill window): coin research 6/60s; hourly latest 2/60s; forced hourly 1/300s; Top 10,000 refresh 1/300s; multi-timeframe 20/60s; research summary 30/60s; Futures research 20/60s; single-timeframe analysis 30/60s; direct market routes 90/60s; global directory 30/60s; Top 100 12/60s.
+- Rejected requests receive HTTP 429 and `Retry-After`. The budgets are global to the single application process and shared by all visitors.
+- Added private-only aggregate metrics at `GET /api/v1/operations/request-budget`; the existing Basic-auth middleware protects this endpoint in private mode. Public mode receives 404.
+- Forced hourly regeneration now requires private mode; the existing five-minute cooldown remains. The normal cached hourly read remains available under its separate low-volume budget.
+- The Top 10,000 read-only status and cache-only snapshot GET are deliberately excluded. The explicit refresh POST is budgeted.
+- Regression tests cover token refill, rejection, route classification, shared scope across spoofed forwarded-IP values, excluded read-only routes, metrics access and forced-refresh access.
+- Exact-head CI is pending; no merge/verification claim until it completes.
+- Limitations: all visitors share each group bucket; budgets/counters reset on process restart/sleep and are not shared across multiple instances. This is an application admission safeguard, not durable provider quota accounting.
+- No Render settings, secrets, paid infrastructure, provider credentials, deployment, or trading functionality changed.
