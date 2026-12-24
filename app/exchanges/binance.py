@@ -91,7 +91,7 @@ class BinanceSpotAdapter:
     def get_recent_trade(self, symbol: str, max_age_seconds: int = 30) -> dict:
         """Fetch the latest public trade and verify freshness against its event time."""
         normalized = self._validate_symbol(symbol)
-        if not isinstance(max_age_seconds, int) or not 1 <= max_age_seconds <= 300:
+        if not isinstance(max_age_seconds, int) or isinstance(max_age_seconds, bool) or not 1 <= max_age_seconds <= 300:
             raise ValueError("max_age_seconds must be between 1 and 300")
         params = urlencode({"symbol": normalized, "limit": 1})
         url = f"{self.base_url}/api/v3/trades?{params}"
