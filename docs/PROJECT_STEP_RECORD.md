@@ -767,3 +767,12 @@ Important: this review note may predate the current README and implementation. D
 - Added a regression test combining NaN volume, malformed change, and an out-of-range timestamp.
 - Code commit: 04e62c146ee71ad9ce8659eedbc66dba9cd297c7 on draft PR #39. Await the latest branch-head CI before merging.
 - Production remains unchanged; no deployment, provider change, paid service, or credential change was made.
+
+
+## 2026-12-25 — Exchange event-time parser hardening
+
+- Extended the source adapter review beyond aggregators. Binance recent-trade verification converted provider event milliseconds directly with datetime.fromtimestamp; malformed boolean or extreme timestamps could raise an unhandled exception instead of a controlled upstream-data error.
+- Added boolean metadata rejection and out-of-range timestamp handling in the Binance recent-trade adapter. Invalid timestamps now raise the adapter's explicit ExchangeDataError and cannot crash the endpoint unexpectedly.
+- Added regression cases for a boolean event timestamp and an extremely large timestamp integer.
+- Code commit: a48c1b54c1e1482c482798e0e5fdda71e5e81315 on draft PR #39. Check latest CI before merge.
+- No production deployment or provider configuration change.

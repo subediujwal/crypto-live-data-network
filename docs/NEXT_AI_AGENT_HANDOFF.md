@@ -589,3 +589,10 @@ Production: Render service `srv-dcme15bl550s738dak50` is configured on `main` wi
 - Malformed/out-of-range provider last_updated values now produce a null source timestamp rather than an unhandled server error.
 - Regression coverage added for NaN, malformed numeric text and extreme timestamps. Commit: 04e62c146ee71ad9ce8659eedbc66dba9cd297c7.
 - Check CI for the latest branch head before merge. Production remains untouched.
+
+
+### Binance event timestamp hardening — 2026-12-25
+
+- Binance recent-trade event timestamps now reject booleans and handle out-of-range epoch values as explicit ExchangeDataError responses instead of unhandled exceptions.
+- Regression tests cover boolean and extreme integer timestamps. Commit: a48c1b54c1e1482c482798e0e5fdda71e5e81315.
+- Verify the latest GitHub Actions run before merge. Production remains untouched.
