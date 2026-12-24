@@ -99,3 +99,23 @@ def test_coinlore_mcp_research_rejects_non_numeric_provider_ids_without_network(
     result = adapter.get_research("../90")
     assert result["status"] == "unavailable"
     assert calls == []
+
+
+def test_coinlore_mcp_partial_report_is_labelled_and_short_cached():
+    calls = []
+    def http_post(url, payload, headers, timeout):
+        calls.append(payload["params"]["name"])
+        if len(calls) == 2:
+            return 429, {"Retry-After": "5"}, b""
+        data = {"summary": "Partial research", "facts": {"rsi": 50}, "meta": {}}
+        return 200, {"Content-Type": "application/json"}, json.dumps(_mcp_response(data)).encode()
+
+    adapter = CoinLoreMCPAdapter(http_post=http_post, sleeper=lambda _delay: None)
+    section = adapter.get_research("90")
+    assert section["status"] == "available"
+    assert section["cache_ttl_seconds"] == 120
+    assert section["data"]["unavailable_tools"][0] == "support_resistance_daily"
+    assert section["data"]["tool_status"]["support_resistance_weekly"]["status"] == "not_requested"
+    cached = adapter.get_research("90")
+    assert cached["cache_status"] == "cached"
+    assert len(calls) == 2
