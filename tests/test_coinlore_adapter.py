@@ -163,3 +163,52 @@ def test_expired_cache_restarts_background_refresh(monkeypatch):
     assert status["status"] in {"refreshing", "ready"}
     assert completed.wait(timeout=1)
     assert adapter.refresh_status()["status"] == "ready"
+
+
+def test_coin_research_returns_nine_sections_and_caches_each_endpoint():
+    calls = []
+    def http_get(url, timeout):
+        calls.append(url)
+        endpoint = url.split("/api/v2", 1)[1].split("?", 1)[0]
+        return json.dumps({
+            "data": [{"id": "90", "name": "Bitcoin", "symbol": "BTC", "endpoint": endpoint}],
+            "meta": {"synced_at": "2026-12-24T20:00:00Z"},
+        }).encode()
+
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None)
+    result = adapter.get_coin_research("90")
+    assert result["asset_id"] == "90"
+    assert result["data_status"] == "complete"
+    assert len(result["available_sections"]) == 9
+    assert set(result["sections"]) == {
+        "quote", "profile", "markets", "liquidity", "social",
+        "history", "technicals", "performance", "forecast",
+    }
+    assert len(calls) == 9
+    assert result["sections"]["profile"]["source_timestamp"] == "2026-12-24T20:00:00Z"
+
+    cached = adapter.get_coin_research("90")
+    assert len(calls) == 9
+    assert cached["sections"]["quote"]["cache_status"] == "cached"
+
+
+def test_coin_research_stops_after_provider_rate_limit():
+    calls = []
+    def http_get(url, timeout):
+        calls.append(url)
+        if "/coin/info/" in url:
+            raise CoinLoreDataError("CoinLore rate limited", status_code=429, retry_after="5")
+        return json.dumps({"data": [{"id": "90"}], "meta": {}}).encode()
+
+    result = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None).get_coin_research("90")
+    assert len(calls) == 2
+    assert result["sections"]["quote"]["status"] == "available"
+    assert result["sections"]["profile"]["upstream_status"] == 429
+    assert result["sections"]["markets"]["status"] == "not_requested"
+    assert result["data_status"] == "partial"
+
+
+def test_coin_research_rejects_non_numeric_provider_ids():
+    adapter = CoinLoreAdapter(http_get=lambda _url, _timeout: b"{}")
+    with pytest.raises(CoinLoreDataError, match="numeric provider ID"):
+        adapter.get_coin_research("../90")
