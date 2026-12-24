@@ -1201,3 +1201,14 @@ Created `docs/WEBSITE_COMPLETION_CHECKLIST.md` as the single durable source of t
 ## Coin Metrics Community alternative (research only)
 
 Coin Metrics Community API is a possible non-commercial source for selected asset/network/reference-rate metrics. Its API documentation describes Community data as free for non-commercial use under a Creative Commons licence, and its public data archive identifies CC BY-NC 4.0. Coverage is metric/asset-specific, rate-limited, and not a drop-in replacement for broad market-cap rankings or live exchange candles. Do not switch providers until the website's non-commercial status and the exact metrics' Community availability are confirmed. References: https://github.com/coinmetrics/product-docs/blob/master/docs/access-our-data/api/README.md ; https://github.com/coinmetrics/data/blob/master/LICENSE.
+
+
+## 2026-12-25 — Main-branch research audit and regression expansion
+
+- Updated `docs/FRONTEND_AND_ANALYSIS.md` to reflect current main: Global Coin Search, Top 100, integrated Binance Spot Market Research & BUY/SELL Scenarios, and separate descriptive Futures research. Top 10,000 browser directory remains retired.
+- Added `docs/research/BINANCE_FUTURES_RESEARCH_PROVENANCE_AUDIT_2026-12-25.md` and `docs/research/MARKET_SIGNAL_ELIGIBILITY_AUDIT_2026-12-25.md`.
+- Futures adapter now recomputes section freshness and overall coverage on cache hits, rejects stale premiumIndex candle-finality fallback, preserves exact query URLs on errors, and records explicit finality reference. UI displays cache age, finality and upstream status.
+- Added Spot signal unit tests for malformed candle timestamps, non-finite momentum, malformed trade price and insufficient candle sample; added handler-level HOLD tests for malformed provenance and stale trades.
+- Existing main code already blocks Binance 403/418/429/451 fallback and bounds aggregate signal candle fetches.
+- GitHub Actions runner allocation failed before steps (`runner_id=0`, no logs); newest tests remain unverified.
+- Render API service remains on older live commit `b59541ace443f72e92504773c18f96427c7bc421`; auto-deploy disabled; no production deployment. Provider licensing for CoinPaprika/CoinLore and Binance-derived public research remains unresolved.
