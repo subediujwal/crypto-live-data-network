@@ -199,9 +199,21 @@ async function loadTop1000(){
  top1000Loading=true;
  const body=$("top-1000-rows");
  try{
-  const data=await get("/api/v1/coins/top-market-cap-10000");
+  const state=await get("/api/v1/coins/top-market-cap-10000/status");
+  if(state.status!=="ready"||!state.snapshot){
+   if(state.status==="failed")throw new Error(state.error||"CoinLore refresh failed.");
+   const pages=Number(state.pages_completed||0);
+   body.innerHTML='<tr><td colspan="6" class="empty">Preparing the Top 10,000 snapshot: '+pages+'/100 pages completed. The first refresh may take around 100 seconds. This page will update automatically; incomplete rankings are not displayed.</td></tr>';
+   $("top-1000-updated").textContent="CoinLore · REFRESHING · "+pages+"/100 pages";
+   $("top-1000-page-label").textContent="Preparing market rankings…";
+   $("top-1000-source").textContent="CoinLore aggregated market data is being collected in the background. The directory will appear only after all 10,000 ranked assets pass validation.";
+   setTimeout(loadTop1000,3000);
+   return;
+  }
+  const data=state.snapshot;
   if(!Array.isArray(data.coins)||data.coins.length!==10000)throw new Error("Provider did not return exactly 10,000 ranked assets.");
   top1000Data=data.coins;
+  $("top-1000-retry").hidden=true;
   renderTopMovers();
   const term=$("top-1000-search").value.trim().toLowerCase();
   top1000Filtered=term?top1000Data.filter(c=>[c.name,c.symbol,String(c.id)].some(v=>String(v||"").toLowerCase().includes(term))):top1000Data.slice();
@@ -218,8 +230,27 @@ async function loadTop1000(){
   $("top-1000-page-label").textContent="Rankings unavailable";
   $("top-1000-prev").disabled=true;$("top-1000-next").disabled=true;
   $("top-1000-source").textContent=e.message+(e.setup?" "+e.setup:"")+" · No stale or incomplete rankings are presented as current.";
+  $("top-1000-retry").hidden=false;
  }finally{top1000Loading=false;}
 }
+$("top-1000-retry").addEventListener("click",async()=>{
+ const button=$("top-1000-retry");
+ button.disabled=true;
+ button.textContent="Restarting…";
+ try{
+  const response=await fetch("/api/v1/coins/top-market-cap-10000/refresh",{method:"POST",headers:{Accept:"application/json"}});
+  const state=await response.json();
+  if(!response.ok)throw new Error(state.detail?.error||"Unable to restart CoinLore refresh.");
+  button.hidden=true;
+  loadTop1000();
+ }catch(error){
+  $("top-1000-source").textContent="Refresh retry failed: "+error.message;
+ }finally{
+  button.disabled=false;
+  button.textContent="Retry refresh";
+ }
+});
+
 function renderTopMovers(){
  const specs=[
   {id:"top-gainers",filter:coin=>coin.change_24h_pct>0,sort:(a,b)=>b.change_24h_pct-a.change_24h_pct,empty:"No positive 24-hour changes in the available snapshot."},
