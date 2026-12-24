@@ -348,3 +348,74 @@ def test_keyless_coin_directory_keeps_assets_visible_when_quote_endpoint_is_unav
     assert result["price_data_status"] == "price_unavailable"
     assert result["price_error"]["upstream_status"] == 503
     assert result["live_verified"] is False
+
+
+def test_keyless_global_search_uses_coinlore_and_caches_results():
+    from urllib.parse import parse_qs, urlparse
+
+    calls = []
+
+    def http_get(url, timeout):
+        calls.append(url)
+        parsed = urlparse(url)
+        params = parse_qs(parsed.query)
+        assert parsed.path.endswith("/search/")
+        assert params["q"] == ["bitcoin"]
+        assert params["include"] == ["market"]
+        return json.dumps({
+            "data": [{
+                "id": "90", "name": "Bitcoin", "symbol": "BTC",
+                "nameid": "bitcoin", "rank": 1, "price_usd": "67000",
+                "market_cap_usd": "1300000000000", "volume_24h_usd": "20000000000",
+                "percent_change_24h": "1.25",
+            }],
+            "meta": {"synced_at": "2026-12-24T00:00:00Z"},
+        }).encode()
+
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None)
+    first = adapter.get_directory(search="bitcoin")
+    second = adapter.get_directory(search="BITCOIN")
+
+    assert len(calls) == 1
+    assert first["search_limited"] is True
+    assert first["coins"][0]["id"] == "90"
+    assert first["coins"][0]["price_usd"] == "67000"
+    assert first["coins"][0]["live_verified"] is False
+    assert second["cache_status"] == "cached"
+
+
+def test_keyless_global_directory_pages_assets_and_batches_quotes():
+    from urllib.parse import parse_qs, urlparse
+
+    calls = []
+
+    def http_get(url, timeout):
+        calls.append(url)
+        parsed = urlparse(url)
+        if parsed.path.endswith("/assets/"):
+            return json.dumps({"data": [
+                {"id": "90", "name": "Bitcoin", "symbol": "BTC", "nameid": "bitcoin", "rank": 1},
+                {"id": "80", "name": "Ethereum", "symbol": "ETH", "nameid": "ethereum", "rank": 2},
+            ]}).encode()
+        if parsed.path.endswith("/ticker/"):
+            params = parse_qs(parsed.query)
+            assert params["currency"] == ["USD"]
+            ids = params["id"][0].split(",")
+            return json.dumps({"data": [{
+                "id": coin_id, "price": "67000" if coin_id == "90" else "3500",
+                "market_cap": "1000000", "volume_24h": "10000",
+                "percent_change_24h": "1.5",
+            } for coin_id in ids], "meta": {"synced_at": "2026-12-24T00:00:00Z"}}).encode()
+        raise AssertionError(f"Unexpected CoinLore URL: {url}")
+
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None)
+    first = adapter.get_directory(page=1, limit=1)
+    second = adapter.get_directory(page=2, limit=1)
+
+    assert len(calls) == 3
+    assert first["catalogue_count"] == 2
+    assert first["coins"][0]["id"] == "90"
+    assert first["coins"][0]["price_usd"] == "67000"
+    assert second["coins"][0]["id"] == "80"
+    assert second["coins"][0]["price_usd"] == "3500"
+    assert first["live_verified"] is False
