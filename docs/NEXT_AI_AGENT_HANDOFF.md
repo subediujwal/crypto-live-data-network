@@ -479,3 +479,8 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 - Read-only adapter and `GET /api/v1/research/binance-futures/{symbol}` use public endpoints for funding, mark/index, open interest, taker flow, global positioning ratio, order-book depth and completed OHLCV. Per-section source URLs/timestamps/freshness/errors are retained; snapshot cache is 60 seconds.
 - Workspace is manually loaded only; no request until Load. No API key, private account endpoint, order function, top-trader key-only endpoint, liquidation stream or live signal. Responses remain `live_verified=false`.
 - Exact-head CI and PR creation pending. No production deployment, paid resource or secret involved.
+
+
+## Merge/deployment correction — PR #32
+- Expanded CoinLore MCP research PR #32 merged to main as `3d09f2fbcae83cb084fe108ac723722177e60867`; exact-head CI passed.
+- Production remains on Render deployment `dep-dcmlj7flot8c73a79us0` / commit `b59541ace443f72e92504773c18f96427c7bc421` (PR #28 research-first dashboard). PR #32 is not deployed. Auto-deploy is disabled; do not claim expanded MCP tools are live until deployed and verified.
