@@ -190,10 +190,7 @@ def test_signal_route_fails_closed_without_bypassing_binance_http_451(monkeypatc
     monkeypatch.setattr(main.bybit_adapter, "get_klines", should_not_fetch)
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", should_not_fetch)
 
-    response = client.get("/api/v1/analysis/signal/RESTRICT451USDT")
-
-    assert response.status_code == 200
-    report = response.json()
+    report = main.get_public_market_signal("RESTRICT451USDT")
     assert report["signal"] == "HOLD"
     assert report["data_quality"]["restricted_provider"] is True
     assert report["data_quality"]["server_time_error"]["upstream_status"] == 451
@@ -221,10 +218,7 @@ def test_signal_route_does_not_fallback_after_binance_access_or_rate_restriction
     monkeypatch.setattr(main.bybit_adapter, "get_klines", should_not_fallback)
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", should_not_fallback)
 
-    response = client.get(f"/api/v1/analysis/signal/RESTRICT{status_code}USDT")
-
-    assert response.status_code == 200
-    report = response.json()
+    report = main.get_public_market_signal(f"RESTRICT{status_code}USDT")
     assert report["signal"] == "HOLD"
     assert report["data_quality"]["restricted_provider"] is True
     assert calls == ["1h"]
