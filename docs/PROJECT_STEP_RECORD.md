@@ -988,3 +988,14 @@ Important: this review note may predate the current README and implementation. D
 - Added a cache accessor that does not wait for the adapter's long-held full-fetch lock, plus adapter, API and frontend regression tests.
 - Post-merge audit confirmed only the intended adapter/API/frontend/test/documentation files changed. No provider, Render setting, secret, paid resource, schedule or production deployment changed.
 - Next: continue the request-budget review for per-symbol caching, shared/global request budgets and lightweight metrics. Per-client rate limits remain deferred until trusted Render proxy identity is verified.
+
+
+## 2026-12-25 — shared global request-budget foundation
+
+- Audited expensive route families and existing protections: CoinLore per-asset research cache; Binance Futures per-symbol cache/cooldown; 15-second shared analysis candle caches; CoinLore directory query cache; CoinPaprika Top 100 cache; explicit Top 10,000 and hourly refresh cooldowns.
+- Per-client limits remain unsafe until the Render trusted-proxy chain is verified. Added a process-local global sliding-window budget per selected high-cost route family; it is shared across all visitors and does not inspect client IP or forwarded headers.
+- Budget policy: coin research 6/minute; Binance Futures research 12/minute; single-timeframe, multi-timeframe, research summary and assistant market analysis share 30/minute; CoinLore directory search 60/minute; CoinPaprika Top 100 12/minute.
+- Access control is intentionally outermost: in private mode, unauthenticated requests are rejected before they consume the shared request budget.
+- HTTP 429 responses include Retry-After, RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset. Health checks, Top 10,000 status polling/cache-only reads, and endpoints with their own cooldowns are excluded.
+- Limitations: one visitor can exhaust a route budget for all visitors; counters reset on process restart/sleep and are not shared across multiple workers/instances. This is a coarse cost guard, not a durable provider quota or Basic-auth brute-force control.
+- Exact-head CI and final diff audit required before merge. No paid infrastructure, provider credentials, Render settings or production deployment changed.

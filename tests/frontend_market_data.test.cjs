@@ -199,6 +199,12 @@ test("Top 10,000 directory displays validated partial pages while remaining page
   assert.match(html, /Data provided by/);
 });
 
+test("Generic API errors surface Retry-After from shared request budgets", () => {
+  assert.match(source, /const retryAfter=Number\(r\.headers\.get\("Retry-After"\)\|\|detail\?\.retry_after_seconds\|\|detail\?\.retry_after\|\|body\.retry_after_seconds\|\|0\)/);
+  assert.match(source, /Retry in "\+retryAfter\+" seconds\./);
+  assert.match(source, /error\.retryAfter=retryAfter/);
+});
+
 test("Top 10,000 status is read-only and the directory explicitly starts an idle refresh", () => {
   assert.match(source, /async function startTop1000Refresh\(\)/);
   assert.match(source, /let state=await get\("\/api\/v1\/coins\/top-market-cap-10000\/status"\)/);

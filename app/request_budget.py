@@ -1,0 +1,121 @@
+"""Process-local global request budgets for selected expensive API routes.
+
+Budgets are shared across all visitors on this application process. They do not
+use client IP or forwarded headers and are a coarse abuse/cost guard, not a
+distributed quota or per-user fairness mechanism.
+"""
+from __future__ import annotations
+
+from collections import deque
+from dataclasses import dataclass
+import json
+import math
+import threading
+import time
+from typing import Callable
+
+
+@dataclass(frozen=True)
+class GlobalRequestBudgetRule:
+    name: str
+    path: str
+    limit: int
+    window_seconds: int
+    methods: tuple[str, ...] = ("GET",)
+    exact: bool = False
+
+    def matches(self, path: str, method: str) -> bool:
+        if method.upper() not in self.methods:
+            return False
+        return path == self.path if self.exact else path.startswith(self.path)
+
+
+# Rules with the same name share one budget. Analysis routes intentionally share
+# a single allowance because they consume overlapping candle/trade resources.
+DEFAULT_GLOBAL_REQUEST_BUDGETS = (
+    GlobalRequestBudgetRule("coin-research", "/api/v1/coin-research/", 6, 60),
+    GlobalRequestBudgetRule("futures-research", "/api/v1/research/binance-futures/", 12, 60),
+    GlobalRequestBudgetRule("analysis-candles", "/api/v1/analysis/binance/", 30, 60),
+    GlobalRequestBudgetRule("analysis-candles", "/api/v1/analysis/multi-timeframe/", 30, 60),
+    GlobalRequestBudgetRule("analysis-candles", "/api/v1/research/summary/", 30, 60),
+    GlobalRequestBudgetRule("analysis-candles", "/assistant/market/", 30, 60),
+    GlobalRequestBudgetRule("coin-directory-search", "/api/v1/coins", 60, 60, exact=True),
+    GlobalRequestBudgetRule("coinpaprika-top100", "/api/v1/coins/top-market-cap", 12, 60, exact=True),
+)
+
+
+class GlobalRequestBudgetMiddleware:
+    """Enforce bounded sliding-window budgets shared by all visitors."""
+
+    def __init__(
+        self,
+        app,
+        *,
+        rules: tuple[GlobalRequestBudgetRule, ...] = DEFAULT_GLOBAL_REQUEST_BUDGETS,
+        clock: Callable[[], float] = time.monotonic,
+    ):
+        self.app = app
+        self.rules = tuple(rules)
+        self.clock = clock
+        # Fixed route-name keys keep state bounded. Duplicate names share a bucket.
+        self._events = {rule.name: deque() for rule in self.rules}
+        self._lock = threading.Lock()
+
+    def _rule_for(self, path: str, method: str) -> GlobalRequestBudgetRule | None:
+        return next((rule for rule in self.rules if rule.matches(path, method)), None)
+
+    def _consume(self, rule: GlobalRequestBudgetRule) -> tuple[bool, int, int]:
+        now = self.clock()
+        with self._lock:
+            events = self._events[rule.name]
+            cutoff = now - rule.window_seconds
+            while events and events[0] <= cutoff:
+                events.popleft()
+
+            if len(events) >= rule.limit:
+                retry_after = max(1, math.ceil(events[0] + rule.window_seconds - now))
+                return False, retry_after, 0
+
+            events.append(now)
+            return True, 0, max(0, rule.limit - len(events))
+
+    async def _reject(self, send, rule: GlobalRequestBudgetRule, retry_after: int) -> None:
+        body = json.dumps({
+            "detail": "Shared request budget exceeded.",
+            "budget": rule.name,
+            "scope": "all_visitors_on_this_instance",
+            "limit": rule.limit,
+            "window_seconds": rule.window_seconds,
+            "retry_after_seconds": retry_after,
+        }, separators=(",", ":")).encode("utf-8")
+        await send({
+            "type": "http.response.start",
+            "status": 429,
+            "headers": [
+                (b"content-type", b"application/json; charset=utf-8"),
+                (b"content-length", str(len(body)).encode("ascii")),
+                (b"cache-control", b"no-store"),
+                (b"retry-after", str(retry_after).encode("ascii")),
+                (b"ratelimit-limit", str(rule.limit).encode("ascii")),
+                (b"ratelimit-remaining", b"0"),
+                (b"ratelimit-reset", str(retry_after).encode("ascii")),
+            ],
+        })
+        await send({"type": "http.response.body", "body": body})
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+
+        rule = self._rule_for(scope.get("path", ""), scope.get("method", "GET"))
+        if rule is None:
+            await self.app(scope, receive, send)
+            return
+
+        allowed, retry_after, _remaining = self._consume(rule)
+        if not allowed:
+            await self._reject(send, rule, retry_after)
+            return
+
+        await self.app(scope, receive, send)

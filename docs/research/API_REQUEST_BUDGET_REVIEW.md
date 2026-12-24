@@ -104,3 +104,12 @@ PR #49's Top 10,000 retry UI follow-up was audited and preserved during the bran
 - Top 10,000 status GET is read-only; the frontend explicitly POSTs refresh; direct snapshot GET is cache-only and returns HTTP 202 when not ready (PR #54).
 - PR #54 and merged-main CI both passed 200 backend tests / 1 existing warning, frontend syntax and 21 frontend market-data tests.
 - Next implementation: a process-local global request budget for high-cost routes. It must not depend on client IP or unverified forwarded headers. Document that it is shared by all visitors and resets on Render restart/sleep. Do not use paid infrastructure.
+
+
+## Shared global request budgets — implementation in progress
+
+- Selected expensive GET routes are receiving bounded process-local sliding-window budgets shared across all visitors, with HTTP 429 and Retry-After metadata.
+- No client IP or forwarded header is used. AccessControlMiddleware is deliberately outermost so private-mode unauthenticated requests are rejected before consuming the shared allowance.
+- Current proposed budgets: coin research 6/minute; Binance Futures research 12/minute; single-timeframe, multi-timeframe, research-summary and assistant-market analysis share 30/minute; CoinLore directory search 60/minute; CoinPaprika Top 100 12/minute.
+- Health, Top 10,000 status polling, cache-only Top 10,000 snapshot reads, and routes with their own refresh cooldowns are excluded.
+- Limitation: one visitor can exhaust the route budget for everyone; state resets on process restart/sleep and is not shared across workers/instances. These budgets are not durable provider quotas or Basic-auth brute-force protection.

@@ -43,10 +43,26 @@ The inspected Render service currently has:
 
 Therefore the current hosted service remains publicly reachable. The GitHub repository being private does not make the Render service private.
 
+## Shared global request budgets
+
+The application applies bounded sliding-window budgets to selected expensive GET routes. These budgets are process-local and shared across all visitors; they do not use client IP or forwarded headers.
+
+| Route family | Shared budget |
+|---|---:|
+| Coin research profile | 6 requests / 60 seconds |
+| Binance Futures research | 12 / 60 seconds |
+| Single-timeframe, multi-timeframe, research summary and assistant market analysis combined | 30 / 60 seconds |
+| Coin directory search | 60 / 60 seconds |
+| CoinPaprika Top 100 | 12 / 60 seconds |
+
+When exhausted, the API returns HTTP 429 with `Retry-After` and rate-limit headers. In private mode, access control runs before budget accounting, so rejected unauthenticated requests do not consume the shared allowance.
+
+Important limitations: one visitor can exhaust a route's shared budget for everyone; counters reset on process restart/sleep and are not shared across multiple workers or instances. These are coarse abuse/cost guards, not durable provider quotas, per-user fairness, or Basic-auth brute-force protection. Health, Top 10,000 status polling, cache-only snapshot reads and refresh endpoints with their own cooldowns are not included.
+
 ## Remaining security work
 
 - The owner must decide private versus public access before release.
 - For private mode, configure the environment variables in Render and verify the live health check plus authenticated dashboard/API access before deployment.
-- For public mode, retain the public setting only after provider licensing is resolved and add endpoint-level rate limiting/request budgets before exposing expensive research endpoints.
-- This middleware does not itself implement request rate limiting or brute-force protection. Do not treat it as a substitute for those controls.
+- For public mode, retain the public setting only after provider licensing is resolved. Selected expensive routes now have shared process-local request budgets; durable quotas and per-client limits remain future work.
+- The Basic-auth middleware does not implement login brute-force protection. Shared route budgets protect selected expensive APIs but are not a substitute for authentication throttling or distributed quotas.
 - Production deployment still requires explicit owner approval.
