@@ -199,6 +199,13 @@ test("Top 10,000 directory displays validated partial pages while remaining page
   assert.match(html, /Data provided by/);
 });
 
+test("Top 10,000 status is read-only and the directory explicitly starts an idle refresh", () => {
+  assert.match(source, /async function startTop1000Refresh\(\)/);
+  assert.match(source, /let state=await get\("\/api\/v1\/coins\/top-market-cap-10000\/status"\)/);
+  assert.match(source, /if\(state\.status==="idle"\)\{\s*state=await startTop1000Refresh\(\)/);
+  assert.match(source, /startTop1000Refresh\(\);\s*if\(state\.status==="ready"\)state=await get\("\/api\/v1\/coins\/top-market-cap-10000\/status"\)/);
+});
+
 test("Top 10,000 retry displays server cooldown and disables premature retries", () => {
   assert.match(source, /state\.detail\?\.retry_after_seconds\|\|response\.headers\.get\("Retry-After"\)/);
   assert.match(source, /state\.detail\?\.message\|\|state\.detail\?\.error/);
