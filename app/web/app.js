@@ -71,23 +71,20 @@ async function loadHourlyResearch(force=false){
  hourlyResearchLoading=true;
  try{
   const stamp=Date.now();
-  const [latestResponse,historyResponse]=await Promise.all([
-   fetch(HOURLY_RESEARCH_URL+"?t="+stamp+(force?"&force=true":""),{cache:"no-store",headers:{Accept:"application/json"}}),
-   fetch(HOURLY_HISTORY_URL+"?t="+stamp,{cache:"no-store",headers:{Accept:"application/json"}})
-  ]);
-  if(!latestResponse.ok)throw new Error("Latest research report is not published yet (HTTP "+latestResponse.status+").");
-  const report=await latestResponse.json();
-  if(report.report_type!=="hourly_market_research"||!Array.isArray(report.reports))throw new Error("Published research report has an unsupported format.");
+  const report=await get(HOURLY_RESEARCH_URL+"?t="+stamp+(force?"&force=true":""),{timeoutMs:90000});
+  if(report.report_type!=="hourly_market_research"||!Array.isArray(report.reports))throw new Error("Research report has an unsupported format.");
   renderHourlyResearch(report);
-  if(historyResponse.ok){
-   const history=await historyResponse.json();
+  try{
+   const history=await get(HOURLY_HISTORY_URL+"?t="+stamp,{timeoutMs:30000});
    const runs=Array.isArray(history.reports)?history.reports.slice(-6).reverse():[];
    $("research-history").innerHTML=runs.length?runs.map(run=>'<div class="research-history-row"><span>'+safe(researchDate(run.generated_at))+'</span><b class="'+(run.status==="completed"?"positive":run.status==="partial"?"warn":"negative")+'">'+safe(String(run.status||"unknown").toUpperCase())+'</b><small>'+safe(run.symbols_completed)+' completed · '+safe(run.symbols_failed)+' unavailable</small></div>').join(""):'<span class="muted">No completed research runs recorded yet.</span>';
+  }catch(historyError){
+   $("research-history").innerHTML='<span class="muted">Recent history is unavailable in this process.</span>';
   }
   hourlyResearchLoaded=true;
  }catch(error){
   $("research-status").textContent="REPORT UNAVAILABLE";
-  $("research-message").textContent="Hourly research report unavailable: "+error.message+" The scheduled workflow may not have completed its first run.";
+  $("research-message").textContent="On-demand hourly research is unavailable: "+error.message+" Provider errors and missing sections are not replaced with fabricated values.";
  }finally{hourlyResearchLoading=false;}
 }
 
