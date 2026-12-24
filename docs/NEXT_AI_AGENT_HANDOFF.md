@@ -813,3 +813,14 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - HTTP 429 includes Retry-After and RateLimit headers; frontend error messages display the retry wait. AccessControlMiddleware is outermost so private-mode unauthenticated requests do not consume budget.
 - Limits are process-local and reset on restart/sleep; they are shared across all visitors and are not durable or per-user quotas. A single visitor can exhaust a budget for everyone. Per-client limits remain deferred until trusted Render proxy identity is verified.
 - Next: protect force operations with an approved private-mode/admin mechanism, add process-local reset tests and lightweight metrics, and assess durable provider quotas. No paid resources or production deployment.
+
+## 2026-12-25 — continuation audit checkpoint
+
+- Published `docs/research/CONTINUATION_AUDIT_2026-12-25.md` after inspecting current `main`, roadmap, backend security/request-budget code, CI and Render service state.
+- Confirmed current main head at inspection: `be2d66a033477fec8efa1dcd664788627fcc1bb8`; exact-head CI run `51676380146` was still in progress. Previous verified main run `51676188223` passed 205 backend tests (one existing warning), frontend syntax and 22 frontend market-data tests.
+- Render API latest live deploy remains `b59541ace443f72e92504773c18f96427c7bc421`; auto-deploy is disabled. Render logs show health endpoint HTTP 200 at 2026-12-24 22:08 UTC only; this is not market-feed verification.
+- Found the separate Render static site is connected to `subediujwal/New-research` branch `website`, not this project's repository. Its intended role must be reconciled before changing it.
+- Found `force=true` on hourly research can trigger expensive refreshes while access mode defaults to public; the route has a five-minute process-local cooldown but no private-mode gate. Next code task: protect forced regeneration and add authenticated/private plus public-denial tests.
+- Request-budget metrics remain unfinished; the inspected main source has no `/api/v1/operations/request-budget` route. Continue with a private-only metrics design only after reviewing cost/privacy and test coverage.
+- Remaining gates include analyst API integration, durable retention, accessible OHLCV table, selected-coin signal workflow, verified scheduled publishing, deployed route/feed/UI verification, access-model and provider-licensing resolution.
+- No source code, Render settings, environment variables, secrets, paid resources, schedule, trading capability or production deployment changed during this audit. No production deploy is authorized.
