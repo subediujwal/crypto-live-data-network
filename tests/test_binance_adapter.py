@@ -107,6 +107,31 @@ def test_get_klines_rejects_invalid_parameters(symbol, interval, limit):
         adapter.get_klines(symbol, interval, limit)
 
 
+def test_get_klines_accepts_historical_start_and_end_window():
+    urls = []
+    def http_get(url, timeout):
+        urls.append(url)
+        return json.dumps([sample_kline()]).encode()
+    BinanceSpotAdapter(http_get=http_get).get_klines(
+        "BTCUSDT", "1h", 80, start_time_ms=1700000000000, end_time_ms=1701000000000
+    )
+    assert "startTime=1700000000000" in urls[0]
+    assert "endTime=1701000000000" in urls[0]
+
+
+@pytest.mark.parametrize(
+    "start_time_ms,end_time_ms",
+    [(-1, None), (None, -1), (1700000000000, 1700000000000), (1700000000001, 1700000000000)],
+)
+def test_get_klines_rejects_invalid_historical_window(start_time_ms, end_time_ms):
+    def should_not_run(url, timeout):
+        raise AssertionError("Network must not be called for invalid historical windows")
+    with pytest.raises(ValueError):
+        BinanceSpotAdapter(http_get=should_not_run).get_klines(
+            "BTCUSDT", "1h", 80, start_time_ms=start_time_ms, end_time_ms=end_time_ms
+        )
+
+
 def test_get_klines_rejects_malformed_rows():
     adapter = BinanceSpotAdapter(http_get=fake_response([[1, "bad"]]))
     with pytest.raises(ExchangeDataError):
