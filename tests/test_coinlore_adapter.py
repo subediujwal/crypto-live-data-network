@@ -252,3 +252,99 @@ def test_top_10000_rejects_non_numeric_profile_ids():
 
     with pytest.raises(CoinLoreDataError, match="incomplete asset identity"):
         CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None).get_top_market_cap()
+
+
+def test_keyless_coin_directory_paginates_assets_and_batches_quotes():
+    calls = []
+    assets = [
+        {"id": str(i), "name": f"Coin {i}", "symbol": f"C{i}", "nameid": f"coin-{i}", "rank": i}
+        for i in range(1, 4)
+    ]
+
+    def http_get(url, timeout):
+        calls.append(url)
+        if url.endswith("/assets/"):
+            return json.dumps({"data": assets}).encode()
+        assert "/ticker/?" in url
+        assert "id=1%2C2" in url
+        return json.dumps({
+            "data": [
+                {"id": "1", "price_usd": "10.5", "market_cap_usd": "1000",
+                 "volume_24h_usd": "50", "percent_change_24h": "2.5"},
+                {"id": "2", "price_usd": "0.25", "market_cap_usd": "500",
+                 "volume_24h_usd": "25", "percent_change_24h": "-1.0"},
+            ],
+            "meta": {"synced_at": "2026-12-24T20:00:00Z"},
+        }).encode()
+
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None)
+    result = adapter.get_directory(page=1, limit=2)
+    assert len(calls) == 2
+    assert result["catalogue_count"] == 3
+    assert result["total"] == 3 and result["pages"] == 2
+    assert result["source"].startswith("CoinLore")
+    assert result["coins"][0]["id"] == "1"
+    assert result["coins"][0]["market_cap_rank"] == 1
+    assert result["coins"][0]["price_usd"] == "10.5"
+    assert result["coins"][0]["change_24h_pct"] == "2.5"
+    assert result["coins"][0]["source_timestamp"] == "2026-12-24T20:00:00Z"
+    assert result["coins"][0]["live_verified"] is False
+
+    cached = adapter.get_directory(page=1, limit=2)
+    assert len(calls) == 2
+    assert cached["catalogue_cache_status"] == "cached"
+    assert cached["coins"][1]["price_usd"] == "0.25"
+
+
+def test_keyless_coin_directory_search_uses_coinlore_search_and_caps_at_20():
+    calls = []
+
+    def http_get(url, timeout):
+        calls.append(url)
+        assert "/search/?" in url
+        assert "q=solana" in url
+        assert "include=market" in url
+        return json.dumps({
+            "data": [{
+                "id": "48543", "name": "Solana", "symbol": "SOL",
+                "nameid": "solana", "rank": 5, "price_usd": "150",
+                "percent_change_24h": "3.2", "market_cap_usd": "70000000000",
+            }],
+            "meta": {"synced_at": "2026-12-24T20:01:00Z"},
+        }).encode()
+
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None)
+    result = adapter.get_directory(search="solana", page=1, limit=50)
+    assert len(calls) == 1
+    assert result["search_limited"] is True
+    assert result["search_result_limit"] == 20
+    assert result["catalogue_count"] is None
+    assert result["coins"][0]["id"] == "48543"
+    assert result["coins"][0]["price_usd"] == "150"
+    assert result["coins"][0]["change_24h_pct"] == "3.2"
+    assert result["coins"][0]["source_timestamp"] == "2026-12-24T20:01:00Z"
+    assert result["live_verified"] is False
+    assert adapter.get_directory(search="SOLANA")["cache_status"] == "cached"
+    assert len(calls) == 1
+
+    with pytest.raises(ValueError, match="one page"):
+        adapter.get_directory(search="solana", page=2)
+
+
+def test_keyless_coin_directory_keeps_assets_visible_when_quote_endpoint_is_unavailable():
+    def http_get(url, timeout):
+        if url.endswith("/assets/"):
+            return json.dumps({"data": [
+                {"id": "90", "name": "Bitcoin", "symbol": "BTC", "nameid": "bitcoin", "rank": 1}
+            ]}).encode()
+        raise CoinLoreDataError("CoinLore temporarily unavailable", status_code=503, retry_after="5")
+
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None)
+    result = adapter.get_directory()
+    assert len(result["coins"]) == 1
+    assert result["coins"][0]["name"] == "Bitcoin"
+    assert result["coins"][0]["price_usd"] is None
+    assert result["coins"][0]["data_status"] == "price_unavailable"
+    assert result["price_data_status"] == "price_unavailable"
+    assert result["price_error"]["upstream_status"] == 503
+    assert result["live_verified"] is False
