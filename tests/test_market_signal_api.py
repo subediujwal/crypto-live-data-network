@@ -195,8 +195,8 @@ def test_signal_route_fails_closed_without_bypassing_binance_http_451(monkeypatc
     assert response.status_code == 200
     report = response.json()
     assert report["signal"] == "HOLD"
-    assert report["restricted_provider"] is True
-    assert report["server_time_error"]["upstream_status"] == 451
+    assert report["data_quality"]["restricted_provider"] is True
+    assert report["data_quality"]["server_time_error"]["upstream_status"] == 451
     assert all(row["restricted_provider"] is True for row in report["timeframes"])
     assert all(row["upstream_status"] == 451 for row in report["timeframes"])
 
