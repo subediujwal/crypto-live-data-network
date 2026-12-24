@@ -388,3 +388,24 @@ def test_bybit_and_kraken_ticker_routes_keep_exchange_identity(monkeypatch):
     assert bybit.json()["live_verified"] is False
     assert kraken.json()["live_verified"] is False
 
+
+
+def test_analyst_cache_does_not_reuse_stale_verified_market_observation():
+    from datetime import datetime, timedelta, timezone
+    from app.main import _cached_analyst_report_is_fresh
+
+    now = datetime(2026, 12, 24, 12, 30, tzinfo=timezone.utc)
+    fresh = {"current_market": {"live_verified": True,
+             "source_timestamp": (now - timedelta(seconds=25)).isoformat()}}
+    stale = {"current_market": {"live_verified": True,
+             "source_timestamp": (now - timedelta(seconds=31)).isoformat()}}
+    future = {"current_market": {"live_verified": True,
+              "source_timestamp": (now + timedelta(seconds=6)).isoformat()}}
+    missing = {"current_market": {"live_verified": True, "source_timestamp": None}}
+    unverified = {"current_market": {"live_verified": False, "source_timestamp": None}}
+
+    assert _cached_analyst_report_is_fresh(fresh, now=now) is True
+    assert _cached_analyst_report_is_fresh(stale, now=now) is False
+    assert _cached_analyst_report_is_fresh(future, now=now) is False
+    assert _cached_analyst_report_is_fresh(missing, now=now) is False
+    assert _cached_analyst_report_is_fresh(unverified, now=now) is True
