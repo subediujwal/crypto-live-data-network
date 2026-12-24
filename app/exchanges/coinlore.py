@@ -479,9 +479,10 @@ class CoinLoreAdapter:
                         "source_timestamp": None,
                         "received_at": datetime.now(timezone.utc).isoformat(),
                     }
-                    if exc.status_code in (429, 503):
+                    if exc.status_code in (429, 503) or exc.status_code is None or exc.status_code >= 500:
                         stop_remaining = True
-                        stop_reason = f"A previous CoinLore endpoint returned HTTP {exc.status_code}; remaining calls were stopped to respect provider limits and availability."
+                        failure = f"HTTP {exc.status_code}" if exc.status_code is not None else "a transport or response error"
+                        stop_reason = f"A previous CoinLore endpoint returned {failure}; remaining calls were stopped to respect provider limits and availability."
                     continue
                 meta = payload.get("meta", {}) if isinstance(payload, dict) else {}
                 source_timestamp = None
