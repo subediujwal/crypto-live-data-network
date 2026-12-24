@@ -27,6 +27,8 @@ def test_dashboard_and_static_assets_are_served():
     assert 'id="refresh-signals"' in page.text
     assert 'id="signal-archive-table"' in page.text
     assert 'id="futures-analytics"' in page.text
+    assert 'id="stablecoin-monitor"' in page.text
+    assert 'id="load-stablecoins"' in page.text
     assert 'id="market-scanners"' in page.text
     assert 'id="load-volatility"' in page.text
     assert 'id="load-breakouts"' in page.text
@@ -41,6 +43,8 @@ def test_dashboard_and_static_assets_are_served():
     assert "loadAnalyst" in script.text
     assert "loadSignalArchive" in script.text
     assert "loadFutures" in script.text
+    assert "loadStablecoinMonitor" in script.text
+    assert "/api/v1/stablecoins/monitor" in script.text
     assert "loadVolatilityScanner" in script.text
     assert "loadBreakoutScanner" in script.text
     assert "/api/v1/scanners/volatility" in script.text
