@@ -61,3 +61,7 @@
 
 - [ ] Configure the read-only Render archive token and verify private archive branch access.
 - [ ] Review GitHub Actions included compute usage/billing controls before enabling the guarded four-hour schedule.
+
+- [x] Add public Binance USDⓈ-M futures mark price, funding, current/historical open interest and basis API plus dashboard workspace.
+- [ ] Add public liquidation-stream snapshots only after a WebSocket implementation can label the snapshot frequency and incomplete event coverage accurately.
+- [ ] Evaluate alternative public liquidation aggregators without implying venue-wide completeness.
