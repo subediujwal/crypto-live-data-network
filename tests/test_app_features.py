@@ -37,7 +37,7 @@ def test_global_coin_directory_route_returns_paginated_asset_catalogue(monkeypat
     monkeypatch.setattr(main.coingecko_adapter, "get_directory", lambda **kwargs: {
         "schema_version": "1.0", "catalogue_count": 12345, "total": 1,
         "page": kwargs["page"], "limit": kwargs["limit"], "pages": 1,
-        "source": "CoinPaprika Free API", "live_verified": False,
+        "source": "CoinGecko Demo API", "live_verified": False,
         "coins": [{"id": "bitcoin", "name": "Bitcoin", "symbol": "BTC",
                    "price_usd": 67000, "change_24h_pct": 1.0,
                    "data_status": "aggregated_price", "live_verified": False}],
@@ -62,7 +62,7 @@ def test_top_market_cap_route_returns_exactly_ten_aggregated_assets(monkeypatch)
         "data_status": "aggregated_market_data", "live_verified": False,
     } for i in range(1, 11)]
     monkeypatch.setattr(main.coinpaprika_adapter, "get_top_market_cap", lambda **kwargs: {
-        "schema_version": "1.0", "source": "CoinGecko Demo API",
+        "schema_version": "1.0", "source": "CoinPaprika Free API",
         "sort": "market_cap_desc", "limit": 10,
         "data_status": "aggregated_not_exchange_specific",
         "live_verified": False, "coins": rows,
