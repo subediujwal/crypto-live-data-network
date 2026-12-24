@@ -844,3 +844,16 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Force-refresh tests now use authenticated private-mode requests and include a public-mode denial case proving the generator is not called.
 - README's Top 10,000 status description corrected to read-only.
 - Exact-head CI pending. Do not merge until full backend/frontend CI passes and diff is reviewed. No production deployment.
+
+
+
+## 2026-12-25 handoff — forced hourly refresh guard merged
+
+- PR #67 merged to main as `4f680236b7ba7463177fd88c4384b9f923444158`.
+- Exact-head CI run `51677397278` passed: 212 backend tests / 1 warning, frontend syntax and 22 frontend regressions.
+- Forced latest report regeneration now requires private-mode Basic authentication. Existing five-minute cooldown remains; history and normal latest reads are unchanged.
+- Frontend refresh does not use `force=true`.
+- README Top 10,000 status endpoint description corrected.
+- Audit: `docs/research/HOURLY_FORCE_REFRESH_ACCESS_AUDIT.md`.
+- Next: audit remaining expensive/forced POST operations, confirm provider licensing and access model, and continue validating live website data without changing production configuration. Per-client limits remain deferred until trusted proxy verification.
+- No production deployment.
