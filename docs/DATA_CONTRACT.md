@@ -101,3 +101,12 @@ A report's generation timestamp is not an exchange event timestamp. Recent trade
 ## Publication availability caveat
 
 The hourly JSON files are currently written into a private GitHub repository. Public website visitors cannot read these files through the raw-content URL. The proposed frontend reader remains draft-only until a safe public report destination is configured with owner approval. This does not change the underlying research API's existing provenance contract.
+
+
+## Top 10,000 coin research profiles
+- GET /api/v1/coin-research/{coin_id} returns the available CoinLore profile for one numeric provider asset ID. The website links each ranked Top 10,000 row to a shareable /asset/{coin_id}?rank={rank} page and provides previous/next navigation by market-cap rank from 1 through 10,000.
+- Nine independently reported sections are requested: ticker quote, project profile, trading markets, liquidity, social statistics, daily OHLCV history (up to the provider's 365-day endpoint limit), technical indicators, historical performance, and model forecast.
+- Each section preserves the provider's raw response, service receipt timestamp, provider timestamp when supplied, cache state, and explicit available/unavailable/not-requested status. Missing fields are not inferred. HTTP 429 stops further calls in that profile request; Retry-After is preserved.
+- All CoinLore calls share a serialized process-local request gate with approximately one request per second pacing. Per-asset sections are cached in process with field-specific TTLs (60 seconds to 24 hours). Render restarts/sleep clear this cache.
+- Profiles are loaded on demand when a user opens an asset, not bulk-prefetched for all 10,000 assets. This respects provider pacing and avoids an unbounded 90,000-request crawl. Every ranked asset has a profile route; source coverage varies by coin and must not be represented as complete when provider sections are absent.
+- Aggregated quote/market data is not exchange-specific latest-trade data and remains live_verified=false. Technical analysis is a provider daily snapshot; forecast values are model outputs, not guaranteed future prices.
