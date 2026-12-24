@@ -48,7 +48,7 @@ async function loadSignalArchive(){
  status.textContent="Loading versioned signal archive and performance summary…";
  try{
   const [health,history,performance]=await Promise.all([
-   get("/api/v1/signals/health"),get("/api/v1/signals/history?days=30&limit=50"),get("/api/v1/signals/performance")
+   get("/api/v1/signals/health"),get("/api/v1/signals/history?days=30&limit=30"),get("/api/v1/signals/performance")
   ]);
   $("signal-total").textContent=String(performance.total_records??history.signal_count??0);
   $("signal-win-rate").textContent=performance.win_rate_pct===null||performance.win_rate_pct===undefined?"—":Number(performance.win_rate_pct).toFixed(2)+"%";
@@ -56,7 +56,7 @@ async function loadSignalArchive(){
   $("signal-decisions").textContent=String(performance.decisive_outcomes??0);
   const archive=health.archive||{};
   status.textContent=archive.reachable?"Private GitHub archive reachable · durable · branch "+safe(archive.branch):archive.archive_configured?"Archive token configured but branch is not reachable: "+safe(archive.error||"archive not initialized yet"):"Archive not configured · local SQLite fallback is ephemeral and may be lost on Render restart. Add a read-only GITHUB_ARCHIVE_TOKEN in Render; scheduled scans remain disabled until SIGNALS_SCHEDULE_ENABLED is enabled.";
-  const signals=history.signals||[];
+  const signals=(history.signals||[]).slice(0,50);
   $("signal-archive-table").querySelector("tbody").innerHTML=signals.length?signals.map(signal=>{
    const outcome=signal.outcome||{};
    return '<tr><td>'+safe(signal.symbol)+'</td><td>'+safe(signal.direction)+'</td><td>'+safe(signal.status)+'</td><td>'+Number(signal.confidence_score||0)+'/100</td><td>'+safe(signal.generated_at||"—")+'</td><td>'+safe(signal.expires_at||"—")+'</td><td>'+safe(outcome.status||"pending")+'</td><td>'+(outcome.r_multiple===null||outcome.r_multiple===undefined?"—":Number(outcome.r_multiple).toFixed(2)+"R")+'</td></tr>';
