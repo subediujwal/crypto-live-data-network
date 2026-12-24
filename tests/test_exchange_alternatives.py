@@ -20,4 +20,4 @@ def test_kraken_public_ticker_normalizes_exchange_native_pair():
     assert result["symbol"] == "XBTUSD"
     assert result["last_price"] == "65000"
     assert result["live_verified"] is False
-    assert float(result["price_24h_pct"]) > 1
+    assert float(result["price_change_pct"]) > 1\n    assert result["change_basis"] == "since_utc_daily_open"
