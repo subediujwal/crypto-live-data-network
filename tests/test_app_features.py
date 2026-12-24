@@ -238,6 +238,59 @@ def test_data_quality_does_not_claim_exchange_connectivity_without_probes():
     assert all(source["status"] == "configured_not_checked" for source in body["sources"])
 
 
+def test_ai_analyst_api_returns_machine_readable_multi_timeframe_scenarios(monkeypatch):
+    from app import main
+    candles = []
+    for index in range(250):
+        close = 100 + index
+        candles.append({
+            "open": str(close - 0.2), "high": str(close + 1),
+            "low": str(close - 1), "close": str(close),
+            "volume": "100", "is_closed": True,
+        })
+    calls = []
+    def fake_klines(symbol, interval, limit):
+        calls.append((symbol, interval, limit))
+        return {
+            "exchange": "binance", "symbol": symbol, "timeframe": interval,
+            "source": "Binance Spot", "source_url": "https://api.binance.com",
+            "received_at": "2026-12-24T12:00:00+00:00",
+            "data_status": "historical_ohlcv", "candles": candles,
+        }
+    monkeypatch.setattr(main.binance_adapter, "get_klines", fake_klines)
+    monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol: {
+        "price": "350", "exchange": "binance", "data_status": "verified_recent_trade",
+        "live_verified": True, "source_timestamp": "2026-12-24T12:00:00+00:00",
+        "received_at": "2026-12-24T12:00:00+00:00", "source": "Binance recent trade",
+    })
+    monkeypatch.setattr(main.coinbase_adapter, "get_recent_trade", lambda product: {
+        "price": "350.1", "exchange": "coinbase", "data_status": "verified_recent_trade",
+        "live_verified": True, "source_timestamp": "2026-12-24T12:00:01+00:00",
+        "received_at": "2026-12-24T12:00:01+00:00", "source": "Coinbase recent trade",
+    })
+    monkeypatch.setattr(main.bybit_adapter, "get_ticker", lambda symbol: {
+        "last_price": "350.2", "exchange": "bybit",
+        "data_status": "exchange_ticker_snapshot_unverified", "live_verified": False,
+    })
+    monkeypatch.setattr(main.kraken_adapter, "get_ticker", lambda pair: {
+        "last_price": "350.0", "exchange": "kraken",
+        "data_status": "exchange_ticker_snapshot_unverified", "live_verified": False,
+    })
+    response = client.get("/api/v1/analyst/TESTUSDT")
+    assert response.status_code == 200
+    body = response.json()
+    assert [call[1] for call in calls] == ["15m", "1h", "4h", "6h", "1d"]
+    assert all(call[2] == 250 for call in calls)
+    assert body["report_type"] == "deterministic_ai_ready_market_research"
+    assert body["research_status"] == "conditional_scenarios"
+    assert body["current_market"]["live_verified"] is True
+    assert body["data_quality"]["successful_timeframes"] == 5
+    assert body["scenarios"]["bullish"] is not None
+    assert body["scenarios"]["bearish"] is not None
+    assert body["is_trading_signal"] is False
+    assert body["execution_enabled"] is False
+
+
 def test_market_rankings_route_returns_aggregated_lists(monkeypatch):
     from app import main
     payload = {"top_gainers": [{"id":"btc"}], "top_losers": [], "top_volume": [], "live_verified": False}
