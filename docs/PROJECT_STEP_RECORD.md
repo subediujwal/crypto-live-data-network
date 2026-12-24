@@ -292,3 +292,15 @@ Important: this review note may predate the current README and implementation. D
 - Important provider restriction: CoinPaprika free API has personal-use-only terms, attribution requirement, 20,000 requests/month/IP, up to 2,000 assets, and average five-minute updates. The site is publicly accessible; assess whether the intended public display complies with personal-use terms before production deployment. Do not silently upgrade or incur costs.
 - Next: verify exact latest-head CI and review PR; merge after green checks. Production deployment requires separate explicit approval under existing deployment gate. After any deployment, verify 100 API records, descending market cap, five pages and mobile layout before claiming completion.
 - Status: IMPLEMENTED ON BRANCH; EARLIER CI GREEN; FINAL HEAD CI PENDING; NOT MERGED/NOT DEPLOYED.
+
+
+
+### 2026-12-24 — PR #8 merged; Top 100 production deployment pending approval
+- PR #8 https://github.com/subediujwal/crypto-live-data-network/pull/8 merged by squash to main as `ae6e691cbdb6510162e42a3c659eb7d2d8a1ed43`.
+- CI run 51609614816 passed on code/test head `69d1a72e4f18b5b3113af3b19b5eda8a943ae9fc`: JavaScript syntax passed; pytest 81 passed / 1 warning; frontend regression suite passed including the Top 100 pagination test. The final two commits after this tested head were documentation-only updates; merge used expected latest PR head `a80a7885e9188eecb201db2688295ba3d6078c24`.
+- Top 100 code, tests and docs are now on main. This does NOT mean the production service has been updated.
+- Render production deployment has NOT been triggered for PR #8. Existing Render deployment approval gate remains in effect; user has not explicitly approved this deployment in this Top 100 task. Do not deploy until the user explicitly authorizes it.
+- No paid resource, API key, secret, plan or Render configuration changed.
+- Provider personal-use-only restriction remains a concern for a publicly accessible website; confirm use complies with CoinPaprika terms before production release.
+- Next: request explicit authorization to deploy PR #8. After approval, deploy and verify `/api/v1/coins/top-market-cap` returns 100 rows, five pages render 20 each, ranks descend by market cap, and mobile layout works.
+- Status: IMPLEMENTED, TESTED, MERGED TO MAIN; NOT DEPLOYED; PRODUCTION NOT VERIFIED.
