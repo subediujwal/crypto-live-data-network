@@ -530,8 +530,10 @@ class CoinLoreAdapter:
 
     @staticmethod
     def _number(value, field: str, *, required: bool = True):
-        if value is None and not required:
+        if not required and (value is None or value == ""):
             return None
+        if isinstance(value, bool):
+            raise CoinLoreDataError(f"CoinLore returned invalid {field}.")
         try:
             number = float(value)
         except (TypeError, ValueError) as exc:
