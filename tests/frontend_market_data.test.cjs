@@ -229,3 +229,14 @@ test("coin research flattens nested project metadata and links provider website 
   assert.match(source, /target="_blank" rel="noopener noreferrer"/);
   assert.match(source, /researchFlattenFields\(object\)/);
 });
+
+
+test("CoinLore MCP report adds support, resistance, benchmark correlation, forecast accuracy and linked news", () => {
+  assert.match(source, /function renderCoinLoreMcpSection/);
+  assert.match(source, /mcp_research/);
+  assert.match(source, /Latest coin headlines/);
+  assert.match(source, /not verified by CoinLore/);
+  assert.match(source, /include_news/);
+  assert.match(html, /read-only CoinLore MCP research/);
+  assert.ok(cssForTest.includes(".coin-mcp-news-list"));
+});
