@@ -1,0 +1,102 @@
+import base64
+
+from fastapi.testclient import TestClient
+
+from app import main as main_module
+from app import request_budget as budget_module
+from app.main import app
+from app.request_budget import RequestBudget, classify_request
+
+client = TestClient(app)
+
+
+class Clock:
+    def __init__(self):
+        self.now = 100.0
+
+    def __call__(self):
+        return self.now
+
+    def advance(self, seconds):
+        self.now += seconds
+
+
+def test_token_bucket_rejects_and_refills_with_retry_after():
+    clock = Clock()
+    budget = RequestBudget({"small": (2, 10)}, clock=clock)
+    assert budget.consume("small") == (True, 0)
+    assert budget.consume("small") == (True, 0)
+    admitted, retry_after = budget.consume("small")
+    assert admitted is False
+    assert retry_after == 5
+    clock.advance(5)
+    assert budget.consume("small") == (True, 0)
+    metrics = budget.snapshot()["groups"]["small"]
+    assert metrics["admitted_requests"] == 3
+    assert metrics["rejected_requests"] == 1
+
+
+def test_classifier_uses_fixed_groups_and_only_force_flag():
+    assert classify_request("/api/v1/coin-research/123") == "coin_research"
+    assert classify_request("/api/v1/research/hourly/latest") == "hourly_latest"
+    assert classify_request("/api/v1/research/hourly/latest", b"force=true") == "hourly_force"
+    assert classify_request("/api/v1/coins/top-market-cap-10000/status") is None
+    assert classify_request("/api/v1/operations/request-budget") is None
+    assert classify_request("/api/v1/coin-research/123?symbol=secret") is None
+
+
+def test_expensive_route_returns_429_and_retry_after_without_using_client_ip(monkeypatch):
+    budget = RequestBudget({"coin_research": (1, 60)})
+    monkeypatch.setattr(budget_module, "REQUEST_BUDGET", budget)
+    monkeypatch.setattr(main_module.coinlore_adapter, "get_coin_research", lambda _coin_id: {
+        "coin_id": "123", "data_status": "partial", "sections": {},
+    })
+
+    first = client.get("/api/v1/coin-research/123", headers={"X-Forwarded-For": "198.51.100.1"})
+    second = client.get("/api/v1/coin-research/456", headers={"X-Forwarded-For": "203.0.113.2"})
+    assert first.status_code == 200
+    assert second.status_code == 429
+    assert second.headers["retry-after"] == "60"
+    body = second.json()["detail"]
+    assert body["budget_group"] == "coin_research"
+    assert body["budget_scope"] == "all visitors on this application process"
+    assert budget.snapshot()["groups"]["coin_research"]["rejected_requests"] == 1
+
+
+def test_status_and_cache_only_snapshot_reads_are_not_budgeted(monkeypatch):
+    budget = RequestBudget({"coin_research": (1, 60)})
+    monkeypatch.setattr(budget_module, "REQUEST_BUDGET", budget)
+    monkeypatch.setattr(main_module.coinlore_adapter, "refresh_status", lambda: {
+        "status": "idle", "pages_completed": 0, "pages_total": 100,
+    })
+    assert client.get("/api/v1/coins/top-market-cap-10000/status").status_code == 200
+    assert client.get("/api/v1/coins/top-market-cap-10000").status_code == 202
+    assert budget.snapshot()["groups"]["coin_research"]["admitted_requests"] == 0
+
+
+def test_request_budget_metrics_are_private_and_report_process_scope(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    assert client.get("/api/v1/operations/request-budget").status_code == 404
+
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setenv("APP_ACCESS_USERNAME", "owner")
+    monkeypatch.setenv("APP_ACCESS_PASSWORD", "correct-horse-battery-staple-2026")
+    token = base64.b64encode(b"owner:correct-horse-battery-staple-2026").decode("ascii")
+    response = client.get(
+        "/api/v1/operations/request-budget",
+        headers={"Authorization": f"Basic {token}"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["scope"] == "single_application_process_shared_by_all_visitors"
+    assert "coin_research" in body["groups"]
+    assert any("reset" in item for item in body["limitations"])
+
+
+def test_hourly_force_refresh_requires_private_mode(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    called = []
+    monkeypatch.setattr(main_module, "_generate_hourly_research_snapshot", lambda: called.append(True) or {})
+    response = client.get("/api/v1/research/hourly/latest?force=true")
+    assert response.status_code == 403
+    assert called == []
