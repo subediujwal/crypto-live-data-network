@@ -18,12 +18,12 @@ def payload_for(start, *, count=100):
         "data": rows,
         "meta": {
             "synced_at": "2026-12-24T20:00:00Z",
-            "next_start": start + 100 if start < 900 else None,
+            "next_start": start + 100 if start < 9900 else None,
         },
     }
 
 
-def test_top_1000_fetches_ten_pages_normalizes_and_caches():
+def test_top_10000_fetches_one_hundred_pages_normalizes_and_caches():
     calls = []
 
     def http_get(url, timeout):
@@ -34,9 +34,9 @@ def test_top_1000_fetches_ten_pages_normalizes_and_caches():
     adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None)
     result = adapter.get_top_market_cap()
 
-    assert len(calls) == 10
-    assert len(result["coins"]) == 1000
-    assert [row["market_cap_rank"] for row in result["coins"]] == list(range(1, 1001))
+    assert len(calls) == 100
+    assert len(result["coins"]) == 10000
+    assert [row["market_cap_rank"] for row in result["coins"]] == list(range(1, 10001))
     assert result["coins"][0]["name"] == "Asset 1"
     assert result["coins"][0]["source_timestamp"] == "2026-12-24T20:00:00Z"
     assert result["coins"][0]["received_at"] == result["received_at"]
@@ -48,7 +48,7 @@ def test_top_1000_fetches_ten_pages_normalizes_and_caches():
     assert len(calls) == 10
 
 
-def test_top_1000_rejects_incomplete_page():
+def test_top_10000_rejects_incomplete_page():
     def http_get(url, timeout):
         start = int(url.split("start=")[1].split("&")[0])
         return json.dumps(payload_for(start, count=99)).encode()
@@ -57,7 +57,7 @@ def test_top_1000_rejects_incomplete_page():
         CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None).get_top_market_cap()
 
 
-def test_top_1000_rejects_non_descending_market_cap():
+def test_top_10000_rejects_non_descending_market_cap():
     def http_get(url, timeout):
         start = int(url.split("start=")[1].split("&")[0])
         page = payload_for(start)
@@ -69,7 +69,7 @@ def test_top_1000_rejects_non_descending_market_cap():
         CoinLoreAdapter(http_get=http_get).get_top_market_cap()
 
 
-def test_top_1000_rejects_pagination_gap():
+def test_top_10000_rejects_pagination_gap():
     def http_get(url, timeout):
         start = int(url.split("start=")[1].split("&")[0])
         page = payload_for(start)
