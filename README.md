@@ -76,7 +76,7 @@ The dashboard displays coin marks beside assets in the Top 100, Top 10,000, and 
 
 ## Hourly background research
 
-The dashboard's first section displays an automatically published research snapshot targeted for one update per hour. A GitHub Actions workflow runs at minute 17 of each UTC hour and calls the existing Render API research endpoint sequentially for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT, using 100 Binance Spot 1-hour candles per pair. It publishes `docs/research/latest.json` and a rolling 24-run `docs/research/history.json`; the dashboard reads these public static JSON files and refreshes its display every five minutes. No Render database, API key, paid service, or exchange credential is needed.
+The dashboard's first section displays an automatically published research snapshot targeted for one update per hour. A GitHub Actions workflow runs at minute 17 of each UTC hour and calls the existing Render API research endpoint sequentially for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT, using 100 Binance Spot 1-hour candles per pair. It publishes `docs/research/latest.json` and a rolling 24-run `docs/research/history.json`; the dashboard fetches these public static JSON files only when the user opens the Hourly Research workspace or presses Refresh report; no periodic browser polling is used. No Render database, API key, paid service, or exchange credential is needed.
 
 The schedule is best-effort: GitHub may delay or skip scheduled workflows, and the Render Free web service may be asleep during collection. The dashboard therefore displays the report's actual generated timestamp, an estimated next check, overdue/stale state, partial failures and source quality. Do not assume the update happened exactly on the hour. The initial report appears only after the first successful workflow run (or a manual `workflow_dispatch`). The scheduled workflow commits research JSON to `main`; source-code changes still follow the normal PR process.
 
@@ -96,3 +96,13 @@ The Top 10,000 market-cap directory and ranked coin research profiles are deploy
 
 ## CoinLore MCP research enrichment
 The on-demand coin profile now includes an additional read-only CoinLore MCP research report alongside eleven REST sections. It adds nearest daily support/resistance, volatility, 90-day correlations against BTC/ETH/SOL/BNB, model forecast backtest accuracy and up to five recent headlines when available. External publisher headlines are not verified by CoinLore; technical levels and forecasts are not guarantees. The MCP server uses Streamable HTTP and requires no API key.
+
+
+## Research-first loading and resource policy
+- The landing page performs no market-data requests. It presents deliberate entry points for scheduled hourly research and the Top 10,000 coin research directory.
+- Market overview, gainers/losers, Top 100, charts, exchange comparisons, global catalogue search and indicator workspaces are loaded only when the user opens the relevant section.
+- Removed automatic browser polling for prices, hourly reports, rankings, multi-timeframe signals and charts. The Top 10,000 cold refresh remains user-initiated; progress is checked every 15 seconds only while the directory/movers workspace remains open, and polling stops when the user leaves.
+- Hourly research is fetched on demand and cached in the page for that visit; the user can request a fresh report manually. It does not continuously poll the private GitHub report proxy.
+- Per-coin research remains the primary workflow: the selected asset's REST/MCP sections load on demand, with provider pacing, per-coin caching, and explicit unavailable/partial states. There is no bulk profile crawl.
+- These changes reduce idle browser traffic and avoid repeatedly waking the Render Free service for hidden widgets. They do not change the underlying provider's own update schedule or guarantee Render availability.
+- CoinLore global catalogue remains keyless and cached; no CoinGecko Demo API key or other secret is required for global coin search.
