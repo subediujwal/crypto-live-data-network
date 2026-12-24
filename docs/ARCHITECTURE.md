@@ -56,7 +56,7 @@
 - `scripts/publish_hourly_research.py` can call the research API and write a latest report plus a bounded 24-run history to `docs/research/`.
 - The current `.github/workflows/hourly-research.yml` has only `workflow_dispatch`; it is a manual workflow, not an active hourly schedule.
 - The GitHub repository is private. Anonymous clients cannot fetch its raw research JSON files. The dashboard's current static report URL is therefore not a verified public delivery path.
-- No recurring signal scanner is integrated into current `main`. Old PR branches contain a proposed scanner/archive design that requires a fresh architecture and security review before porting.
+- A pure five-timeframe analyst report contract and regression tests now exist under `app/analysis/analyst.py`; the module is not yet wired into an API route. No scanner, signal lifecycle, archive reader or recurring scan route is integrated. Old PR branches contain a proposed scanner/archive design that still requires a fresh architecture and security review before porting.
 
 ## Security, licensing and deployment
 - The GitHub source repository is private.
