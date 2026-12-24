@@ -378,6 +378,6 @@ def test_top_10000_route_exposes_provider_unavailable(monkeypatch):
     def unavailable():
         raise CoinLoreDataError("provider unavailable", status_code=503)
     monkeypatch.setattr(main.coinlore_adapter, "get_top_market_cap", unavailable)
-    response = client.get("/api/v1/coins/top-market-cap-1000")
+    response = client.get("/api/v1/coins/top-market-cap-10000")
     assert response.status_code == 503
     assert response.json()["detail"]["source"] == "coinlore"
