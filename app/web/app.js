@@ -72,10 +72,30 @@ $("coin-search").addEventListener("keydown",event=>{if(event.key==="Enter")searc
 $("coin-prev").addEventListener("click",()=>{if(coinPage>1){coinPage--;loadGlobalCoins();}});
 $("coin-next").addEventListener("click",()=>{if(coinPage<coinPages){coinPage++;loadGlobalCoins();}});
 
+async function loadExchangeSnapshots(){
+ const body=$("exchange-snapshot-rows");
+ if(!body)return;
+ const requests=[
+  {name:"Bybit",pair:"BTCUSDT",url:"/api/v1/market/bybit/BTCUSDT",quote:"USDT"},
+  {name:"Kraken",pair:"XBTUSD",url:"/api/v1/market/kraken/XBTUSD",quote:"USD"}
+ ];
+ const results=await Promise.all(requests.map(async source=>{
+  try{return {...source,data:await get(source.url)};}
+  catch(error){return {...source,error};}
+ }));
+ body.innerHTML=results.map(item=>{
+  if(item.error)return '<tr><td>'+item.name+'</td><td>'+item.pair+'</td><td colspan="3">—</td><td>UNAVAILABLE · '+safe(item.error.message)+'</td></tr>';
+  const d=item.data;
+  const change=Number(d.price_24h_pct);
+  const changeText=Number.isFinite(change)?(change>0?"+":"")+change.toFixed(2)+"%":"—";
+  const volume=d.quote_volume_24h!==undefined?numFmt(d.quote_volume_24h)+" "+item.quote:numFmt(d.base_volume_24h)+" base";
+  return '<tr><td class="asset">'+item.name+'</td><td class="pair">'+item.pair+'</td><td>'+fmt(d.last_price,item.quote)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+changeText+'</td><td>'+volume+'</td><td><span class="tag">SNAPSHOT · NOT LIVE-VERIFIED</span><small class="coin-time">'+safe(new Date(d.received_at).toLocaleString())+'</small></td></tr>';
+ }).join("");
+}
 async function loadAnalysis(){const target=$("analysis-result");target.innerHTML='<div class="empty">Calculating indicators…</div>';try{const symbol=$("chart-symbol").value.trim().toUpperCase();const interval=$("chart-interval").value;if(!/^[A-Z0-9]{5,20}$/.test(symbol))throw new Error("Enter a valid venue pair such as BTCUSDT.");const d=await get("/api/v1/analysis/binance/"+encodeURIComponent(symbol)+"?interval="+encodeURIComponent(interval)+"&limit=100");const a=d.analysis;const rows=[["RSI · 14",a.rsi_14.toFixed(2)],["MACD",a.macd.toFixed(3)],["MACD SIGNAL",a.macd_signal.toFixed(3)],["EMA · 20",numFmt(a.ema_20)],["ATR · 14",a.atr_14.toFixed(3)],["TREND",a.trend.toUpperCase()],["BB · LOWER",numFmt(a.bollinger_20.lower)],["BB · UPPER",numFmt(a.bollinger_20.upper)],["MOMENTUM · 5",a.momentum_pct["5_candles"].toFixed(2)+"%"],["REALIZED VOLATILITY",a.realized_volatility_pct_per_candle.toFixed(3)+"%"],["SUPPORT",numFmt(a.support_levels[0])],["RESISTANCE",numFmt(a.resistance_levels[0])],["BREAKOUT",a.breakout.toUpperCase()],["MARKET STRUCTURE",a.market_structure.toUpperCase()]];target.innerHTML=rows.map(([k,v])=>'<div class="indicator"><span>'+k+'</span><b>'+v+'</b></div>').join("");}catch(e){target.innerHTML='<div class="empty">Analysis unavailable: '+safe(e.message)+'</div>';}}
 $("refresh").addEventListener("click",()=>{nextPriceRefreshAt=0;loadPrices();});
 $("analyze").addEventListener("click",()=>loadAnalysis());
-loadHealth();loadPrices();loadGlobalCoins();
+loadHealth();loadPrices();loadGlobalCoins();loadExchangeSnapshots();
 setInterval(()=>{if(!document.hidden)loadPrices();},30000);
 
 async function loadChart(){
