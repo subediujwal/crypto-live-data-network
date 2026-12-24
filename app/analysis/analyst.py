@@ -310,7 +310,15 @@ def build_analyst_report(
         expected_base=expected_base,
     )
     quote_compatible = [row for row in eligible if quote and row["quote_currency"] == quote]
-    preferred = sorted(quote_compatible, key=lambda row: _PREFERRED_VENUES.get(row.get("exchange"), 99))
+    # Prefer the newest eligible event; use venue preference only to break ties.
+    preferred = sorted(
+        quote_compatible,
+        key=lambda row: (
+            row["_event_time"],
+            -_PREFERRED_VENUES.get(row.get("exchange"), 99),
+        ),
+        reverse=True,
+    )
     current = preferred[0] if preferred else None
 
     spread = None
