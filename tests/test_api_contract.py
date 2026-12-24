@@ -19,7 +19,7 @@ def test_analysis_functions_are_documented_as_not_live_verified():
 
 
 def test_top_100_falls_back_to_coinlore_when_coinpaprika_is_unavailable(monkeypatch):
-    def unavailable(_limit):
+    def unavailable(*, limit):
         raise main.CoinPaprikaDataError("CoinPaprika unavailable")
 
     fallback_coins = [{
@@ -46,7 +46,7 @@ def test_top_100_falls_back_to_coinlore_when_coinpaprika_is_unavailable(monkeypa
 
 
 def test_top_100_returns_unavailable_only_if_both_sources_fail(monkeypatch):
-    def unavailable(_limit):
+    def unavailable(*, limit):
         raise main.CoinPaprikaDataError("CoinPaprika unavailable")
 
     def fallback_unavailable(*, page, limit):
