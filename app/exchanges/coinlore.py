@@ -637,13 +637,18 @@ class CoinLoreAdapter:
             return None
         return value
 
-    def get_top_market_cap(self) -> dict:
+    def get_top_market_cap(self, *, allow_refresh: bool = True) -> dict:
         with self._lock:
             now = time.monotonic()
             if self._cache is not None and now - self._cache[0] < self.cache_ttl_seconds:
                 cached = self._cache[1]
                 return {**cached, "cache_status": "cached",
                         "cache_age_seconds": round(now - self._cache[0], 2)}
+            if not allow_refresh:
+                raise CoinLoreDataError(
+                    "Cached Top 10,000 snapshot is not ready; start or wait for the background refresh.",
+                    status_code=503,
+                )
 
             normalized = []
             provider_timestamps = []
