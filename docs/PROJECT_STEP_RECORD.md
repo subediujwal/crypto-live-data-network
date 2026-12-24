@@ -372,3 +372,11 @@ Important: this review note may predate the current README and implementation. D
 - Final GitHub Actions run `51616324748` on commit `a511e3ca2cdfc980bc3ff25a44c976d09928586e` completed successfully: frontend JavaScript syntax check passed; backend tests passed (88 passed); frontend market-data regression tests passed (7 passed).
 - HTML structural review confirmed all existing required dashboard element IDs remain present exactly once and the intended section order is overview → Top 1,000 → Top 100 → chart → exchange comparison → catalogue → analysis.
 - Production deployment remains NOT PERFORMED. Render auto-deploy is disabled; this branch is ready for merge, but the live dashboard will remain unchanged until a production deployment is explicitly authorized and completed.
+
+
+### Merge confirmation — 2026-12-24
+
+- Pull request #12 was squash-merged into `main`: https://github.com/subediujwal/crypto-live-data-network/pull/12
+- Squash merge commit: `7bd777d5ee11b1be4bb35969d806b09aeac97637`.
+- The merged head passed GitHub Actions run `51616466072` (JavaScript syntax, 88 backend tests, 7 frontend regression tests).
+- Production deployment was NOT performed. Render auto-deploy remains disabled; the redesign is merged in GitHub but is not yet confirmed on the live website.
