@@ -207,3 +207,21 @@ Important: this review note may predate the current README and implementation. D
 - This evidence covers the missing-price formatter, timeframe refresh, completed-candle filter, rate-limit display/backoff regression assertions, interrupted transport normalization, malformed Bybit response handling, and existing regression suite.
 - Production: not deployed or verified. No Render environment, deployment, or paid resource was changed.
 - Next action: continue with API/UI requirement gap analysis and remaining platform work; this CI result does not certify production behaviour.
+
+
+### 2026-12-24 — CLDN-007: complete the required five chart and analysis timeframes
+- Status: IMPLEMENTED; CI verification pending.
+- Problem: the chart offered 15m, 1h, 4h and 1d but omitted the required 6h option. The multi-timeframe analysis endpoint only scanned 1h, 4h and 1d.
+- Evidence: inspected `app/web/index.html`, `app/main.py`, existing multi-timeframe API tests, README and data-contract documentation. Binance adapter already supports 15m and 6h intervals.
+- Options considered: expose 6h only in the chart (rejected because the analysis API would remain inconsistent); add 6h and 15m to the multi-timeframe research scan and keep the UI selector aligned with all five required windows (chosen).
+- Chosen fix: chart selector now includes 6h; the multi-timeframe endpoint independently scans 15m, 1h, 4h, 6h and 1d, preserving per-window provenance and partial exchange failures. Each window reports fetched `candle_count` separately from `analysis_candle_count`, which excludes unfinished candles. The analysis result is calculated once per timeframe.
+- Files changed: `app/main.py`, `app/web/index.html`, `tests/test_app_features.py`, `docs/DATA_CONTRACT.md`, `README.md`, and `docs/ROADMAP.md`.
+- Commits:
+  - `90e0a650b8983e084b2f7fed43321b83a6626540` — expand multi-timeframe API.
+  - `764a79e1a3590aaefd901986a1ae579d44f4e2c7` — add 6h chart option.
+  - `5c4f79b5d2b26eb13fb80aa5e65432a225195f18` — update five-timeframe tests.
+  - `18c08acd3dcedce4a635e9d1996e92c897528a66`, `7170002b4460d5530f55d2e3d6d187014cfc9247`, `9d1c1c7653d80c6b98a8ed66d9497b0131d53513` — update API, README and roadmap documentation.
+  - `0fad150bcdfc6fb5a943b2b4dbcbed02adae375b` — calculate each timeframe's analysis once.
+- Tests: updated API test expects all five intervals and verifies analysis candle counts. CI pending for this commit.
+- Production: not deployed or verified.
+- Next action: confirm five-timeframe CI, then continue on missing chart interaction/volume and asset catalogue metadata.
