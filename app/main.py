@@ -1,33 +1,35 @@
-"""Initial API application.
-
-This foundation intentionally reports market-data integrations as not configured
-until a verified exchange adapter is implemented and tested.
-"""
+"""Versioned API for source-aware cryptocurrency market data."""
 from datetime import datetime, timezone
 import os
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
+
+from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
 
 app = FastAPI(
     title="Crypto Live Data Network API",
     description=(
         "Source-aware cryptocurrency market-data and research API. "
-        "Market feeds are not yet connected in this foundation release."
+        "Binance public Spot ticker access is implemented; its ticker response "
+        "does not provide an event timestamp, so it is not labelled verified live."
     ),
-    version="0.1.0",
+    version="0.2.0",
 )
+
+binance_adapter = BinanceSpotAdapter()
 
 
 @app.get("/api/v1/health", tags=["system"])
 def health() -> dict:
-    """Report application process health, not market-data availability."""
+    """Report API process health separately from data verification."""
     return {
         "status": "ok",
         "service": "crypto-live-data-network-api",
         "environment": os.getenv("APP_ENV", "development"),
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "market_data": {
-            "status": "not_configured",
+            "status": "unverified",
+            "sources_configured": 1,
             "live_verified": False,
         },
     }
@@ -35,11 +37,45 @@ def health() -> dict:
 
 @app.get("/api/v1/data-quality", tags=["data"])
 def data_quality() -> dict:
-    """Report the honest initial state of the data pipeline."""
+    """Report configured source readiness without overstating freshness."""
     return {
-        "status": "not_configured",
+        "status": "unverified",
         "live_verified": False,
-        "sources_configured": 0,
-        "message": "No exchange data sources have been integrated yet.",
+        "sources_configured": 1,
+        "sources": [
+            {
+                "exchange": "binance",
+                "status": "configured",
+                "live_verified": False,
+                "limitation": (
+                    "The ticker/price response has no source event timestamp; "
+                    "receipt time alone cannot prove event freshness."
+                ),
+            }
+        ],
+        "message": "One public source adapter is configured; timestamp verification is not available for this ticker endpoint.",
         "checked_at": datetime.now(timezone.utc).isoformat(),
     }
+
+
+@app.get("/api/v1/prices/{symbol}", tags=["market data"])
+def get_price(symbol: str) -> dict:
+    """Fetch one Binance Spot ticker price, preserving source and limitations."""
+    try:
+        return binance_adapter.get_price(symbol)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ExchangeDataError as exc:
+        headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
+        status_code = 503 if exc.status_code in (418, 429) else 502
+        raise HTTPException(
+            status_code=status_code,
+            detail={
+                "source": "binance",
+                "error": str(exc),
+                "upstream_status": exc.status_code,
+                "retry_after": exc.retry_after,
+                "data_status": "unavailable",
+            },
+            headers=headers,
+        ) from exc
