@@ -783,3 +783,15 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - PR-head CI `51674122472` passed: 195 backend tests / 1 existing warning, frontend syntax and frontend market-data regressions.
 - PR #49's Top 10,000 cooldown retry UI was audited and preserved. It displays server cooldown metadata and disables premature retries.
 - Next: implement the remaining request-budget controls in small steps: forced hourly research cooldown, read-only Top 10,000 status, safe cold-cache GET behaviour, then global request budgets/rate limits and lightweight metrics. Keep per-client limits blocked until trusted Render proxy identity is verified.
+
+
+## 2026-12-25 handoff — Top 10,000 status read-only foundation
+
+- Working branch: `fix/top-10000-status-readonly` (branched from current main).
+- Root issue: the status GET previously called `start_background_refresh()`, so a read/poll could trigger a 100-page provider job. Its ready branch then called the synchronous full-fetch getter, leaving a cache-expiry race.
+- Implemented: GET status now uses read-only adapter status plus a fresh-cache-only, non-blocking snapshot accessor. It never calls the background starter or synchronous 100-page getter. The cache accessor does not wait on the full-refresh lock and rejects expired cache entries.
+- Frontend: opening the workspace reads status only; idle state shows an explicit Start refresh button. Only the button's POST starts collection. Polling and visibility-change refreshes remain GET-only.
+- Tests added: API read-only/no-fetch/race cases, adapter TTL/non-blocking cache access, and frontend GET-versus-explicit-POST contract.
+- Pending: run exact branch-head CI, inspect all job steps/logs, audit diff, open PR and merge only after CI passes. No production deployment.
+- Separate open issue: direct `GET /api/v1/coins/top-market-cap-10000` still synchronously fetches all 100 pages on a cold cache. Audit callers and redesign that behaviour next; do not conflate it with the status-route fix.
+- After that: audit per-symbol candle/research caches (some historical candle caching is already merged), then design conservative in-process global request budgets and metrics. Keep per-client rate limits blocked until trusted proxy identity is verified.
