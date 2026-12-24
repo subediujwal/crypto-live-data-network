@@ -90,6 +90,20 @@ def test_futures_research_uses_public_usdm_endpoints_and_derives_descriptive_fea
     assert "top-trader" in " ".join(result["limitations"]).lower()
 
 
+def test_futures_research_does_not_count_un_timestamped_sections_as_complete():
+    now, payloads = fixture_payloads()
+    payloads["/fapi/v1/klines"] = make_candles(now)
+    payloads["/fapi/v1/premiumIndex"].pop("time")
+
+    def http_get(url, timeout):
+        return json.dumps(payloads[urlparse(url).path]).encode()
+
+    result = BinanceFuturesResearchAdapter(http_get=http_get).get_research("BTCUSDT")
+    assert result["sections"]["mark_funding"]["status"] == "timestamp_unavailable"
+    assert result["research_status"] == "partial"
+    assert result["coverage"]["available"] + result["coverage"]["stale"] + result["coverage"]["unavailable"] == result["coverage"]["total"]
+
+
 def test_futures_research_cache_prevents_repeat_provider_requests():
     now, payloads = fixture_payloads()
     payloads["/fapi/v1/klines"] = make_candles(now)
