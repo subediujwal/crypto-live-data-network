@@ -96,6 +96,8 @@ test("production startup guards the optional refresh button and chart defaults t
   assert.match(source, /chartRequestId/);
   assert.match(source, /\/api\/v1\/candles\/coinbase\//);
   assert.match(source, /last bucket .*service received/);
+  assert.match(source, /maxVolume/);
+  assert.match(source, /fillText\("VOLUME"/);
   assert.match(html, /BITCOIN \/ USD · COINBASE/);
   assert.match(html, /ETHEREUM \/ USD · COINBASE/);
   assert.match(html, /Loading Coinbase candlestick data/);
