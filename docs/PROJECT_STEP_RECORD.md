@@ -595,7 +595,7 @@ Important: this review note may predate the current README and implementation. D
 
 
 ### 2026-12-24 — CLDN-027: completed-candle volatility and breakout scanners
-- Status: IMPLEMENTED; CI verification pending.
+- Status: TESTED (GitHub Actions Tests run #308: 155 passed, 1 warning; Frontend regression run #152: 2 passed).
 - Problem: volatility and breakout workspaces were specified but not backed by reproducible calculations.
 - Chosen implementation: `app/analysis/scanners.py` reuses the tested indicator engine. Volatility rows include ATR(14)/close, realized log-return volatility per candle (not annualized), momentum, trend, volume ratio and cross-sectional quartile rank. Breakout rows compare the latest completed close against the previous 20 completed candles, excluding the current candle from the range; confirmation requires 1.5× the previous 20-candle average volume, RSI/MACD alignment and EMA20 trend alignment.
 - API: `GET /api/v1/scanners/volatility` and `GET /api/v1/scanners/breakouts`; bounded 5–20 symbol universe, 1h/4h/1d timeframes, 60-second cache, explicit per-symbol errors and partial result status. The dashboard includes on-demand volatility and breakout tables. All scanner responses set `is_trading_signal=false` and `execution_enabled=false`.
@@ -608,7 +608,7 @@ Important: this review note may predate the current README and implementation. D
 
 
 ### 2026-12-24 — CLDN-030: add venue selection to the candlestick chart
-- Status: IMPLEMENTED; regression CI pending.
+- Status: TESTED (GitHub Actions Tests run #308: 155 passed, 1 warning; Frontend regression run #152: 2 passed).
 - Problem: the chart supported Binance Spot only, despite the requirement for an exchange selector and the existing Coinbase OHLCV endpoint.
 - Chosen implementation: added a Binance Spot/Coinbase selector. Binance retains native pair requests; Coinbase requests venue-native USD products and maps supported input base assets to {BASE}-USD. The title and source note display the actual Coinbase product and explicitly warn that a BTCUSDT selection maps to BTC-USD, not a USDT quote. Timeframes map to Coinbase-native granularity values; historical requests are capped at 349 buckets.
 - Data integrity: the chart does not imply USD and USDT are identical. Coinbase and Binance candle windows remain historical OHLCV and are not labelled latest-trade verified. The AI indicator workspace remains Binance Spot-based and is not silently switched with the chart venue.
@@ -636,3 +636,24 @@ Important: this review note may predate the current README and implementation. D
 - Tests added: static regression checks for 30-second polling, historical pause, overlapping-refresh guard, candle finality label and non-live-trade disclaimer. CI status pending at record time; no local runner is available in this tool session.
 - Production: no source changes deployed; no deployment triggered. Current live deployment remains on main commit `6f2d2b9...`. Do not claim the user can see the fix until it is merged/deployed and externally verified.
 - Next: obtain CI on the latest feature branch; inspect any failures. After merge/deployment is explicitly authorized, verify public chart endpoints and the rendered page on production. Separately investigate why the user's reported production live-data widgets may be unavailable; the current web inspection tool could not directly fetch the production endpoints.
+
+
+### 2026-12-24 — CLDN-031: scanner and multi-venue chart CI verification
+- Status: VERIFIED for source and test code at commit `c56a95daaf82ef451b15b3da6b31a0a6791585c8`.
+- Failed attempts recorded:
+  - Runs #303 and #304 initially exposed stale chart-loading assertions and breakout fixtures with insufficiently clear MACD momentum; the scanner correctly refused to call a setup confirmed when MACD alignment was absent.
+  - Run #306 had only one remaining failure: the static test expected the old fixed Binance loading string after the UI became venue-aware.
+- Corrections: use accelerating bullish/bearish test price series so the fixture has non-zero MACD histogram aligned with its trend; update the chart assertion to the stable dynamic loading prefix and assert venue/source controls.
+- Latest CI: GitHub Actions Tests run #308 passed **155 Python tests, 1 warning**; frontend regression run #152 passed **2/2**. The Python workflow also ran `node --check app/web/app.js`.
+- Scope includes volatility/breakout scanner logic and tests, Binance/Coinbase chart venue selector, quote-market disclosure, all earlier signal/futures/provider tests.
+- Production: not deployed or verified by this change.
+
+### 2026-12-24 — CLDN-032: read-only production baseline inspection
+- Status: PARTIALLY VERIFIED (Render service/process health only; full route verification unavailable).
+- Render service `srv-dcme15bl550s738dak50` is a Free Web Service on branch `main`, with auto-deploy disabled. Latest observed live deployment: `6f2d2b91ae054a43128f37521ead7be8e4eb2aff`, deploy status `live`, deployment event succeeded at `2026-12-24T11:36:14Z`.
+- Render internal app logs show repeated `GET /api/v1/health` responses with `200 OK` during the 12:35–12:42 UTC inspection window; no application error/warning logs were returned for the inspected period. Request-type logs were empty.
+- Production code at the deployed commit does not include the branch-only four-hour signal routes or Binance USDⓈ-M Futures endpoint. Those features remain PR-only and are not claimed as production features.
+- Direct service environment-variable listing returned no keys; Render's listing excludes linked environment-group variables, so this is not proof that no inherited variables exist.
+- Direct web access to the public health/API URLs was unavailable through the browser inspection tool. Therefore no full endpoint, market freshness, chart or mobile verification is claimed.
+- No Render settings, environment variables, deployment, paid service or production data were changed during this inspection.
+- Next action: once a reviewed merge/deploy is explicitly authorized, repeat endpoint-by-endpoint production checks; meanwhile continue feature-branch work.
