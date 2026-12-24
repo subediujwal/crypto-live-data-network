@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.analysis.indicators import analyze_candles
+from app.security import AccessControlMiddleware
 from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
 from app.exchanges.binance_futures_research import BinanceFuturesResearchAdapter, BinanceFuturesResearchError
 from app.exchanges.coinbase import CoinbaseAdapter
@@ -34,6 +35,7 @@ kraken_adapter = KrakenAdapter()
 coinpaprika_adapter = CoinPaprikaAdapter()
 coinlore_adapter = CoinLoreAdapter()
 WEB_DIR = Path(__file__).parent / "web"
+app.add_middleware(AccessControlMiddleware)
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
 

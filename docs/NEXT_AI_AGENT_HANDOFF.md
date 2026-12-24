@@ -719,3 +719,13 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - The module has 14 focused tests and is deliberately not connected to FastAPI or UI.
 - Next task is an access-control/request-budget foundation audit: review current public Render reachability, expensive endpoints, existing caches/cooldowns, client identity/proxy semantics and free-tier limits. Do not add the analyst API route until the private/public choice and safe request-cost controls are resolved.
 - Existing user decision still needed before release: private owner-only site or public site. Do not change Render IP allowlist or secrets.
+
+
+## 2026-12-25 handoff — configurable access-control foundation
+
+- Current branch `feat/configurable-app-access-control` adds `app/security.py` and applies it to the full ASGI app.
+- `APP_ACCESS_MODE=public` is the default; `private` requires `APP_ACCESS_PASSWORD` (minimum 16 chars) and optionally `APP_ACCESS_USERNAME` (default `owner`). Only `/api/v1/health` bypasses auth. Invalid private configuration fails closed.
+- CI run `51672240780` passed: 179 backend tests, frontend syntax and frontend market-data regression tests.
+- No Render environment variable, password, secret, IP allowlist or deployment changed. The hosted site remains publicly reachable.
+- Access-control setup guide: `docs/ACCESS_CONTROL.md`.
+- Remaining before API integration/release: owner must choose private/public; implement endpoint-level rate limiting and bounded upstream request budgets; verify provider licensing for public use. Do not configure secrets or change Render without owner direction.

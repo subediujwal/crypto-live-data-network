@@ -890,3 +890,14 @@ Important: this review note may predate the current README and implementation. D
 - Final contract has 14 focused analyst tests. The pure module is now part of current main but is not wired to a FastAPI route, UI, scanner, signal lifecycle or archive.
 - Diff audit: only `app/analysis/analyst.py`, `tests/test_analyst.py`, roadmap/architecture, research review, project record and handoff changed. No exchange adapter, provider, Render config, secret, workflow schedule or production code path was changed.
 - Next: design access control, upstream request budgets, cache policy and rate limiting before exposing the analyst module through an API. The private/public website decision remains unresolved; do not assume or silently choose either model.
+
+
+## 2026-12-25 — Configurable access-control foundation implemented
+
+- Added `app/security.py` pure ASGI middleware and enabled it in `app/main.py`.
+- `APP_ACCESS_MODE=public` preserves current behaviour (default). `APP_ACCESS_MODE=private` protects dashboard, static assets, docs and API with HTTP Basic authentication; only `GET /api/v1/health` is exempt for Render health checks.
+- Private mode requires `APP_ACCESS_PASSWORD` of at least 16 characters; missing/weak password and invalid mode fail closed with HTTP 503. Username defaults to `owner`. Credentials are compared with `hmac.compare_digest`, never logged or committed.
+- Added 8 access-control regression tests for public/private mode, authenticated/unauthenticated requests, malformed headers, missing/weak credentials, invalid mode and health-check exemption.
+- Exact latest branch-head CI run `51672240780` passed: 179 backend tests / 1 existing warning; frontend JavaScript syntax and frontend market-data regressions passed.
+- Added `docs/ACCESS_CONTROL.md`. The middleware is code only: no Render environment variable, secret or IP allowlist was changed. The hosted service remains public because the owner has not selected a mode.
+- Rate limiting/brute-force protection and upstream request budgets are not included in this change; they remain required before exposing additional expensive research endpoints.

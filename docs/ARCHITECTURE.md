@@ -61,7 +61,9 @@
 ## Security, licensing and deployment
 - The GitHub source repository is private.
 - The Render service's currently inspected IP allowlist is `0.0.0.0/0`, so the hosted dashboard/API is publicly reachable. Repository privacy does not make the Render service private.
-- The user's private-versus-public website preference remains unresolved. Do not change access controls without explicit owner direction.
+- `app/security.py` provides configurable `APP_ACCESS_MODE=public|private` access control. Private mode requires a strong server-side `APP_ACCESS_PASSWORD` and protects all dashboard/static/API paths except `/api/v1/health`; invalid or incomplete private configuration fails closed. The default remains public to preserve current behaviour until the owner chooses and configures a mode.
+- The user's private-versus-public website preference remains unresolved. No Render environment variable or IP allowlist was changed; the hosted service remains publicly reachable. Do not change production access controls without explicit owner direction.
+- The middleware does not implement rate limiting or brute-force protection. Endpoint-level request budgets and rate limits remain pending.
 - CoinPaprika Free is documented for personal use; whether the current unrestricted hosted site constitutes permitted use/redistribution is not resolved. Before public release, restrict access to the owner, obtain written provider clarification, or use a source with clear public-display rights.
 - Render automatic deployment is disabled. Production deployment requires explicit owner approval.
 - Render Free sleep, quota and instance limitations apply. Do not claim continuous background execution or durable collection.
