@@ -117,8 +117,15 @@ def analyze_candles(candles):
     latest = closes[-1]
     rsi_values = rsi(closes, 14)
     macd_values = macd(closes)
+    ema9 = ema(closes, 9)[-1]
     ema20 = ema(closes, 20)[-1]
-    ema50 = ema(closes, min(50, len(closes)))[-1] if len(closes) >= 50 else None
+    ema50 = ema(closes, 50)[-1] if len(closes) >= 50 else None
+    ema200 = ema(closes, 200)[-1] if len(closes) >= 200 else None
+    sma20 = sma(closes, 20)[-1]
+    sma50 = sma(closes, 50)[-1] if len(closes) >= 50 else None
+    sma200 = sma(closes, 200)[-1] if len(closes) >= 200 else None
+    volume_avg_20 = sum(volumes[-20:]) / 20
+    volume_ratio_20 = volumes[-1] / volume_avg_20 if volume_avg_20 > 0 else None
     band = bollinger(closes, 20)
     atr_values = atr(highs, lows, closes, 14)
     returns = [log(closes[i] / closes[i-1]) for i in range(1, len(closes)) if closes[i] > 0 and closes[i-1] > 0]
@@ -147,7 +154,9 @@ def analyze_candles(candles):
         "rsi_14": rsi_values[-1], "macd": macd_values["macd"][-1],
         "macd_signal": macd_values["signal"][-1],
         "macd_histogram": macd_values["histogram"][-1],
-        "ema_20": ema20, "ema_50": ema50,
+        "ema_9": ema9, "ema_20": ema20, "ema_50": ema50, "ema_200": ema200,
+        "sma_20": sma20, "sma_50": sma50, "sma_200": sma200,
+        "volume_20_avg": volume_avg_20, "volume_ratio_20": volume_ratio_20,
         "bollinger_20": {"lower": band["lower"][-1], "middle": band["middle"][-1], "upper": band["upper"][-1]},
         "atr_14": atr_values[-1],
         "vwap_window": vwap(highs, lows, closes, volumes),
