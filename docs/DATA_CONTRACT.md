@@ -46,11 +46,16 @@ The API returns venue-specific records. Planned sources or features are not repr
 - Maximum requested window is 350 buckets. `start` identifies each candle's bucket opening timestamp in Unix seconds; the close boundary is calculated from granularity. Neither represents latest-trade event time.
 
 
+## Bybit Spot candles
+- `GET /api/v1/candles/bybit/{symbol}?interval=1h&limit=100&category=spot` uses the public Bybit V5 `/v5/market/kline` endpoint; no API key is required for public Spot market data.
+- Supported intervals include 1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h, 6h, 12h, 1d and 1w. The adapter validates the provider's OHLCV fields, converts Unix-millisecond bucket starts to UTC, sorts oldest-to-newest, and records service `received_at`.
+- Bybit kline start times are candle-bucket opening times, not latest-trade event timestamps. Responses remain `live_verified=false`.
+
 ## Production dashboard market-data path
 - BTC/ETH overview prices call Coinbase recent-trade routes: /api/v1/last-trade/coinbase/BTC-USD?max_age_seconds=30 and the corresponding ETH-USD route. Cards display source_timestamp, received_at, freshness.age_ms, data_status and live_verified. Stale observations are marked STALE; request failures clear the old price and show UNAVAILABLE.
 - The dashboard maps BTCUSDT/ETHUSDT UI selections to Coinbase native BTC-USD/ETH-USD chart products. The displayed chart title identifies the Coinbase product and USD quote; it must not be described as a USDT venue pair.
 - Coinbase candle responses contain OHLCV, open_time, calculated close_time and service received_at. They remain live_verified=false because candle bucket times are not latest-trade event timestamps. The latest chart window refreshes every 30 seconds while visible; refresh requests do not overlap and outdated responses are discarded/queued.
-- Technical analysis remains on Binance Spot and is not silently switched by the chart source. Binance failures must remain visible as degraded analysis, not be substituted with Coinbase data without a separate source label.
+- Multi-timeframe analysis uses Binance Spot as primary and may retry a failed interval on Bybit Spot. The actual venue, source URL and receipt time are returned per timeframe. It never substitutes Coinbase candles or blends candles from different venues into one timeframe.
 
 ## Analysis
 `GET /api/v1/analysis/binance/{symbol}?interval=1h&limit=100` returns indicators and methodology for the exact candle window used. It is descriptive, not predictive or a trading recommendation.
@@ -70,7 +75,7 @@ Receipt time is ingestion metadata. Missing event timestamps remain null. Curren
 The summary is not persisted. A verified recent trade does not make the historical candle window `live_verified`.
 
 ## Multi-timeframe analysis
-`GET /api/v1/analysis/multi-timeframe/{symbol}?limit=100` independently fetches and analyzes Binance 1h, 4h and 1d candles. Each timeframe has its own source, receipt timestamp, candle count and verification status. A failed timeframe is reported as unavailable while successful timeframes are retained; if all fail, the endpoint returns 503 with per-timeframe errors. This is not a synchronized cross-timeframe snapshot.
+`GET /api/v1/analysis/multi-timeframe/{symbol}?limit=100` independently fetches Binance 1h, 4h and 1d candles and retries an unavailable interval on Bybit Spot. Each timeframe reports its actual exchange, source URL, receipt timestamp, candle count, verification status and whether fallback was used. A failed interval remains unavailable while successful intervals are retained; if all sources fail, the endpoint returns 503 with both venue errors. If successful timeframes come from different venues, the response is marked `exchange=mixed`; the homepage refuses to calculate a single directional signal from mixed-venue frames. This is not a synchronized cross-timeframe snapshot.
 
 ## Rolling 24-hour statistics
 `GET /api/v1/stats/24h/binance/{symbol}` returns the Binance rolling 24-hour price change, percentage change, weighted average, open/high/low/last prices, base volume, quote volume, trade count and rolling-window boundaries. The response is `rolling_24h_statistics_unverified`; the window boundaries and local receipt timestamp do not prove the latest trade event time. Do not conflate the 24-hour statistics response with the independently verified recent-trade endpoint.
@@ -86,7 +91,7 @@ The free CoinPaprika tier requires no key or registration, covers up to 2,000 as
 
 `GET /assistant/market/{symbol}?interval=15m&limit=100` renders the existing `/api/v1/research/summary/{symbol}` payload as uncached HTML. The complete JSON is visible in a `pre` block and also embedded as `application/json`. This is a transport/readability compatibility layer, not a second market-data source. It preserves Binance venue identity, event time, receipt time, freshness status, candle timestamp semantics, and the existing warning that candles are not latest-trade verified. Responses send `Cache-Control: no-store` and `X-Robots-Tag: noindex`.
 
-This bridge is intended to test whether browser-based AI clients can retrieve the same on-demand snapshot when their web reader cannot expose a raw JSON endpoint. It does not itself grant ChatGPT a persistent custom connector or guarantee that every browser reader can access the Render host. Verify the deployed URL with a real browser/web retrieval before claiming the bridge works.
+This bridge is intended to test whether browser-based AI clients can retrieve the same on-demand snapshot when their web reader cannot expose a raw JSON endpoint. It does not itself grant ChatGPT a persistent custom connector or guarantee that every browser reader can access the Render host. The returned snapshot records the actual candle venue; Binance trade observations are omitted when the candle fallback came from Bybit. Verify the deployed URL with a real browser/web retrieval before claiming the bridge works.
 
 
 ## Top 10,000 by market capitalization
@@ -99,13 +104,12 @@ This bridge is intended to test whether browser-based AI clients can retrieve th
 - Background refresh state and cache are process-local. A Render restart/sleep can interrupt an in-flight refresh and clear cached data; the next dashboard request starts a new full refresh. No partial snapshot or stale fallback is served as current.
 - CMC's published commercial terms limit the license to one registered product, with end users using the product for personal, non-commercial purposes; data may appear only as part of the product, not as a standalone data feed. Prominent attribution is required. The owner must register/accept the current terms for the website before enabling public data display.
 
-## Hourly published research
-
-The dashboard consumes `docs/research/latest.json` and `docs/research/history.json`, generated by `scripts/publish_hourly_research.py` from the existing `GET /api/v1/research/summary/{symbol}?interval=1h&limit=100` API. Coverage is BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT on Binance Spot. The collector retains each API report's `generated_at`, `request`, `market_observation`, `candle_window`, `technical_analysis`, `data_quality` and limitations. A top-level status is `completed`, `partial` or `unavailable`; individual failed symbols are listed in `errors`. The history file retains the latest 24 run summaries.
-
-A report's generation timestamp is not an exchange event timestamp. Recent trades can be live-verified only through the API's event-time freshness test. OHLCV candles and all indicators calculated from them remain historical context with `live_verified=false`. The frontend labels this distinction and marks old reports as overdue/stale. The scheduled workflow is best-effort, not a guarantee of exactly-on-the-hour publication.
-
-## Publication availability caveat
+## Hourly research snapshot
+- `GET /api/v1/research/hourly/latest` generates an on-demand snapshot for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT using 100 1h candles per market. Binance Spot is primary; failed candle requests may use Bybit Spot. Each market report retains its actual exchange, source URL, receipt time, candle window, technical analysis, data-quality state and limitations.
+- Complete snapshots are cached in process for up to 3600 seconds; partial snapshots retry after 300 seconds and fully unavailable snapshots after 60 seconds. The cache is cleared by Render Free sleep/restart. The endpoint does not require a GitHub read token.
+- `GET /api/v1/research/hourly/history` returns the last 24 process-local run summaries. This short history is also cleared on restart/sleep.
+- The hourly GitHub Actions publisher continues to archive `docs/research/latest.json` and a rolling 24-run `history.json` in the private repository for durable audit history. The website does not fetch these private files.
+- The dashboard triggers the on-demand snapshot when loaded and refreshes its view every five minutes. This is not a guaranteed scheduler while Render is asleep. Candle indicators remain `live_verified=false`; Binance trade observations are never combined with Bybit candles.
 
 The hourly JSON files are currently written into a private GitHub repository. Public website visitors cannot read these files through the raw-content URL. The proposed frontend reader remains draft-only until a safe public report destination is configured with owner approval. This does not change the underlying research API's existing provenance contract.
 
