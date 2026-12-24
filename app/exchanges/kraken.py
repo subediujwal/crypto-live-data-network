@@ -69,7 +69,7 @@ class KrakenAdapter:
         received = datetime.now(timezone.utc)
         return {
             "exchange": self.exchange, "symbol": normalized, "market_id": key,
-            "last_price": last, "price_24h_pct": str(change),
+            "last_price": last, "price_change_pct": str(change), "change_basis": "since_utc_daily_open",
             "base_volume_24h": number(row["v"][1], "24h volume"),
             "best_bid": number(row["b"][0], "best bid"),
             "best_ask": number(row["a"][0], "best ask"),
