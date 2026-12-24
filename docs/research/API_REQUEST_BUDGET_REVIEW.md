@@ -113,3 +113,14 @@ PR #49's Top 10,000 retry UI follow-up was audited and preserved during the bran
 - Current proposed budgets: coin research 6/minute; Binance Futures research 12/minute; single-timeframe, multi-timeframe, research-summary and assistant-market analysis share 30/minute; CoinLore directory search 60/minute; CoinPaprika Top 100 12/minute.
 - Health, Top 10,000 status polling, cache-only Top 10,000 snapshot reads, and routes with their own refresh cooldowns are excluded.
 - Limitation: one visitor can exhaust the route budget for everyone; state resets on process restart/sleep and is not shared across workers/instances. These budgets are not durable provider quotas or Basic-auth brute-force protection.
+
+
+
+## Merged implementation — PR #61
+
+- PR #61 merged as `a63da10131946aa80dc4ed5e12a7550db1df1429`.
+- The current implementation uses one process-local sliding-window middleware with named shared route budgets; it does not use client IP or forwarded headers.
+- Exact PR-head run `51676233055` and merged-main run `51676188223` both passed: 205 backend tests / 1 warning, frontend syntax and 22 frontend regressions.
+- Full details: `docs/research/SHARED_GLOBAL_REQUEST_BUDGET_AUDIT_REPORT.md`.
+- Follow-up remains: private-only aggregate admitted/rejected counters, force-operation access review, durable quota accounting, structured operational metrics and trusted-proxy-based per-client controls.
+- Duplicate PR #59 was closed without merging; retain the merged sliding-window implementation and do not add a second limiter.
