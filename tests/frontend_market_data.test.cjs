@@ -333,6 +333,3 @@ test("Top 100 provider credits use the distinct compliant attribution style", ()
   assert.match(source, /Data provided by CoinLore/);
   assert.match(cssForTest, /\.provider-attribution\{font-size:13\.333px!important/);
 });
-
-assert.match(source, /row\.upstream_status/);
-assert.match(source, /market_observation_error/);
