@@ -278,3 +278,11 @@ Important constraints: GitHub scheduled workflows are best-effort and may be del
 ### Blocker: private repository cannot serve public report JSON
 
 PR #14 is open as DRAFT. Repository metadata confirms the source repo is private, so anonymous visitors to the public Render website cannot fetch `docs/research/latest.json` or `history.json` from raw.githubusercontent.com. The current branch's report URL design is not production-viable. Do not merge/deploy it as-is. Ask the owner to choose between a separate public data-only repository (requires a narrowly scoped owner-configured write credential for cross-repo publishing) and browser-side hourly refresh while the dashboard is open (not true server-side background scheduling, and no shared durable history). Do not change source repo visibility, create/store secrets, expose credentials in frontend code, or add an unauthenticated write endpoint.
+
+
+## 2026-12-24 — Private research report proxy architecture
+
+- Replaced browser requests to private raw GitHub URLs with same-origin `/api/v1/research/hourly/latest` and `/api/v1/research/hourly/history` endpoints.
+- Added a strict allowlist proxy in `app/main.py`; it uses server-only `GITHUB_RESEARCH_READ_TOKEN` and can read only `latest.json` or `history.json` from `docs/research/` in the private source repository. No arbitrary file path, write action, or credential exposure is available.
+- Required owner setup: create a fine-grained GitHub token scoped to this repository with Contents: read only, then add it as `GITHUB_RESEARCH_READ_TOKEN` in Render service Environment. Never paste the token into chat or commit it.
+- After secret configuration, manually dispatch the scheduled workflow once to create the first report, verify proxy JSON responses, run CI and review the feature branch. Production deployment remains separately approval-gated; Render auto-deploy is disabled.
