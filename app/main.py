@@ -42,6 +42,14 @@ def dashboard():
     return FileResponse(WEB_DIR / "index.html")
 
 
+@app.get("/asset/{coin_id}", include_in_schema=False)
+def asset_research_page(coin_id: str):
+    """Serve a shareable research page for a numeric CoinLore asset ID."""
+    if not re.fullmatch(r"\d{1,20}", coin_id):
+        raise HTTPException(status_code=404, detail="Unknown or invalid asset ID.")
+    return FileResponse(WEB_DIR / "index.html")
+
+
 @app.get("/coin/{symbol}", include_in_schema=False)
 def coin_page(symbol: str):
     """Serve a shareable venue-pair research page for a validated Binance symbol."""
@@ -168,6 +176,21 @@ def get_top_market_cap_coins() -> dict:
             "source": "coinpaprika", "error": str(exc),
             "upstream_status": exc.status_code, "data_status": "unavailable",
             "message": "The keyless CoinPaprika free public endpoint is temporarily unavailable. No stale rankings are shown.",
+        }) from exc
+
+
+@app.get("/api/v1/coin-research/{coin_id}", tags=["coin research"])
+def get_coin_research(coin_id: str) -> dict:
+    """Return all available CoinLore detail sections for one provider asset ID."""
+    if not re.fullmatch(r"\d{1,20}", coin_id):
+        raise HTTPException(status_code=422, detail="Asset ID must be a numeric CoinLore provider ID.")
+    try:
+        return coinlore_adapter.get_coin_research(coin_id)
+    except CoinLoreDataError as exc:
+        raise HTTPException(status_code=503, detail={
+            "source": "coinlore", "error": str(exc),
+            "upstream_status": exc.status_code, "retry_after": exc.retry_after,
+            "data_status": "unavailable",
         }) from exc
 
 
