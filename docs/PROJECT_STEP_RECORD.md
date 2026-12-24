@@ -761,3 +761,9 @@ Important: this review note may predate the current README and implementation. D
 - Production: not deployed; no Render configuration changed.
 - Commit SHA: pending.
 - Next: inspect chart runtime evidence and ensure the UI never presents stale or old-coin signal data; validate the workflow on a branch/PR that actually triggers CI after the base PR is integrated.
+
+#### CLDN-032 / CLDN-033 CI follow-up — enable stacked feature PR checks
+- The existing backend and frontend workflows were originally restricted to pull requests targeting main, so PR #4 (stacked on PR #2) received no checks.
+- Updated both workflow branch filters on PR #2's base branch to also run for pull requests targeting fix/missing-market-values-display. This preserves the default-main checks and enables regression checks for stacked work.
+- PR #2 head advanced to 314df62a8b741d4290afb830c9b29d51ca161314. Its backend test job completed successfully; frontend JavaScript syntax and market-value formatting steps completed successfully, with the workflow job finalization still pending at last inspection.
+- PR #4 must synchronize against the updated base before its own checks can be observed. No local tests or browser visual checks have been performed.
