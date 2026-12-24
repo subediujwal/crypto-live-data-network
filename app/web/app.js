@@ -572,7 +572,7 @@ function moveCoinResearch(delta){
  const target=coinResearchRank+delta;
  if(top1000Data.length!==10000||target<1||target>10000)return;
  const coin=top1000Data[target-1];
- if(coin)openAssetResearch(coin.id,target,true);
+ if(coin)openAssetResearchInNewTab(coin.id,target);
 }
 $("coin-research-back").addEventListener("click",()=>{window.history.pushState({},"","/");openResource("top-1000");});
 $("coin-research-prev").addEventListener("click",()=>moveCoinResearch(-1));
@@ -612,6 +612,13 @@ if($("resource-menu-close"))$("resource-menu-close").addEventListener("click",cl
 if(menuBackdrop)menuBackdrop.addEventListener("click",closeResourceMenu);
 document.addEventListener("keydown",event=>{if(event.key==="Escape")closeResourceMenu();});
 
+function openAssetResearchInNewTab(assetId,rank=0){
+ const id=String(assetId||"");
+ if(!/^\\d{1,20}$/.test(id))return;
+ const numericRank=Number(rank)||0;
+ const href="/asset/"+encodeURIComponent(id)+(numericRank>0?"?rank="+encodeURIComponent(numericRank):"");
+ window.open(href,"_blank","noopener,noreferrer");
+}
 function openAssetResearch(assetId,rank=0,push=true){
  const id=String(assetId||"");
  if(!/^\d{1,20}$/.test(id))return;
@@ -673,7 +680,7 @@ if(globalSearch){
  globalResults.addEventListener("click",event=>{
   const resource=event.target.closest("[data-search-resource]"),coin=event.target.closest("[data-search-coin-id]");
   if(resource){openResource(resource.dataset.searchResource);return;}
-  if(coin){openAssetResearch(coin.dataset.searchCoinId,Number(coin.dataset.searchRank)||0,true);globalResults.hidden=true;}
+  if(coin){openAssetResearchInNewTab(coin.dataset.searchCoinId,Number(coin.dataset.searchRank)||0);globalResults.hidden=true;}
  });
  globalClear.addEventListener("click",()=>{globalSearch.value="";globalSearch.focus();globalResults.hidden=true;globalClear.style.display="none";});
  document.addEventListener("click",event=>{if(!event.target.closest(".global-search-wrap"))globalResults.hidden=true;});
