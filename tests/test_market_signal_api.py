@@ -265,6 +265,7 @@ def test_signal_returns_hold_when_malformed_binance_candles_require_mixed_venue_
 
     assert report["signal"] == "HOLD"
     assert report["data_quality"]["fallback_used"] is True
+    assert report["data_quality"]["trade_reference"] == "unavailable_or_stale"
     assert [row["exchange"] for row in report["timeframes"]] == ["bybit", "binance", "binance"]
     assert report["timeframes"][0]["error"] is None
     assert any("1h requires" in reason for reason in report["data_quality"]["reasons"])
