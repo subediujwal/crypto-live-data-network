@@ -167,11 +167,12 @@ class BinanceFuturesResearchAdapter:
 
     def _section(self, name: str, path: str, params: dict | None = None,
                  expected_type=None, max_age_ms: int | None = None) -> dict:
-        received = datetime.now(timezone.utc)
         try:
             payload, url = self._get_json(path, params)
             if expected_type and not isinstance(payload, expected_type):
                 raise BinanceFuturesResearchError(f"Binance returned an invalid {name} response shape.")
+            # Receipt time must be captured after the upstream response arrives.
+            received = datetime.now(timezone.utc)
             stamp_ms = self._source_timestamp_ms(name, payload)
             age_ms = int((received.timestamp() * 1000) - int(stamp_ms)) if stamp_ms is not None else None
             freshness = {
@@ -196,7 +197,7 @@ class BinanceFuturesResearchAdapter:
             return {
                 "status": "unavailable", "source": self.source,
                 "source_url": f"{self.base_url}{path}",
-                "source_timestamp": None, "received_at": received.isoformat(),
+                "source_timestamp": None, "received_at": datetime.now(timezone.utc).isoformat(),
                 "freshness": {"status": "unavailable", "age_ms": None, "max_age_ms": max_age_ms},
                 "data": None,
                 "error": {
