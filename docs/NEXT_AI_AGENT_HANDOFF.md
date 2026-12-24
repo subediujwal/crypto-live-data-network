@@ -426,3 +426,5 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 - It adds daily/weekly pivots, Fibonacci levels and confluence zones, extended EMA/SMA and oscillator details, 13-day and long-term forecast scenarios, backtest metrics, 90-day benchmark correlations and up to 25 headlines. All tool statuses, per-tool timestamps and raw JSON-RPC responses are retained.
 - Partial report after 429/503 marks remaining tools not_requested and caches for 120s; full report cache is 900s. MCP section is optional; REST profile data remains available if the MCP server is down.
 - Run exact-head CI and review the composite MCP parser and frontend before merge/deploy. Live production currently has the initial MCP report with research_coin only; expanded six-tool details are not yet deployed.
+
+- Memory safety for sequential rank browsing: both REST profile-section cache and MCP composite-report cache are bounded to 200 assets per process using LRU eviction. MCP full reports cache for 900 seconds; partial reports for 120 seconds. This prevents a user traversing all 10,000 ranks from retaining every raw report in Render memory.
