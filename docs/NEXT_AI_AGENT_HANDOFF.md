@@ -74,3 +74,14 @@ No spending, subscriptions, paid services, secret access, exchange keys, automat
 - PR #5 is isolated, base main, ready for review, mergeable. Do not merge PR #2/#4 for this hotfix.
 - Render auto-deploy is OFF; no production deploy or screenshot yet. After merging PR #5, request separate explicit owner authorization before manually deploying. Then verify production browser, live prices/candles, two advancing source_timestamp observations at least 30 seconds apart, and only then save an original screenshot under docs/evidence/.
 - Mission remains IN PROGRESS.
+
+
+## 2026-12-24 — PR #5 merged; waiting for production deploy authorization
+- Isolated market-data hotfix PR #5 merged to main via squash.
+- PR: https://github.com/subediujwal/crypto-live-data-network/pull/5
+- Merge commit: 8932b84bdecae1b4fdaf5479202d2dd7f0d5e018.
+- Final PR-head CI run 51599454541 passed: JavaScript syntax check, pytest 72 passed / 1 warning, Node frontend tests 5 passed / 0 failed.
+- Render read-only configuration: service srv-dcme15bl550s738dak50; connected branch main; Free plan; Singapore; autoDeploy OFF.
+- Latest production deploy is still dep-dcmg71u1egvs73ecg5g0 at commit 6f2d2b91ae054a43128f37521ead7be8e4eb2aff. The merged fix is not yet deployed.
+- Do not trigger deployment without separate explicit owner approval. Once approved, deploy the merged main commit, verify actual browser-rendered Coinbase prices/candles, poll recent trades twice >=30 seconds apart and confirm source_timestamp advances, then save an unmodified screenshot under docs/evidence/ and update this record.
+- Mission remains IN PROGRESS; no production screenshot or end-to-end live verification exists yet.
