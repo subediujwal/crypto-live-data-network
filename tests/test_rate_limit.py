@@ -102,5 +102,6 @@ def test_hourly_cache_reads_are_not_limited_but_force_refresh_is():
     assert middleware._rule_for(path, "GET", b"") is None
     rule = middleware._rule_for(path, "GET", b"force=true")
     assert rule is not None
+    assert middleware._rule_for(path, "GET", b"force=1") is not None
     assert middleware._consume("192.0.2.15", rule) == (True, 0)
     assert middleware._consume("192.0.2.15", rule) == (False, 60)
