@@ -474,3 +474,6 @@ Important: this review note may predate the current README and implementation. D
 
 
 - Follow-up correction after merge: removed a redundant closing wrapper in the homepage signal panel and added a regression assertion. This is a markup-only correction; it does not change signal logic or data sources.
+
+
+- Signal integrity follow-up: null, undefined and empty indicator values are now rejected before numeric conversion, preventing JavaScript's `Number(null) === 0` behavior from treating missing inputs as valid. The panel returns NO QUALIFIED SIGNAL for incomplete indicators.
