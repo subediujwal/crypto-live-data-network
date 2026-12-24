@@ -25,7 +25,9 @@ This roadmap describes the current GitHub `main` implementation, not the older p
 - [x] In-process background refresh for the large CoinLore directory.
 - [ ] Durable application database and historical market-data retention. No database is currently configured.
 - [ ] Request-level metrics, structured operational logs and endpoint rate limiting.
-- [ ] Explicit authentication/access control for the hosted dashboard/API. Render currently allows all IP addresses; public/private access intent remains unresolved.
+- [x] Configurable fail-closed HTTP Basic access middleware supports public/private modes; private mode protects the dashboard, static assets and API except process health.
+- [ ] Owner configures the Render access mode and private credentials, or explicitly confirms public access. Current Render environment remains unconfigured/public.
+- [ ] Endpoint-level rate limiting and upstream request budgets for expensive research routes.
 
 ## Phase 4 — Analysis and research
 - [x] SMA, EMA, RSI, MACD, Bollinger Bands, ATR, VWAP and deterministic analysis methodology.
