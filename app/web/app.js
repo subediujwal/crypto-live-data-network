@@ -155,7 +155,27 @@ async function loadExchangeSnapshots(){
   return '<tr><td class="asset">'+item.name+'</td><td class="pair">'+item.pair+'</td><td>'+fmt(d.last_price,item.quote)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+changeText+'</td><td>'+volume+'</td><td><span class="tag">SNAPSHOT · NOT LIVE-VERIFIED</span><small class="coin-time">'+safe(new Date(d.received_at).toLocaleString())+'</small></td></tr>';
  }).join("");
 }
-async function loadAnalysis(){const target=$("analysis-result");target.innerHTML='<div class="empty">Calculating indicators…</div>';try{const symbol=$("chart-symbol").value.trim().toUpperCase();const interval=$("chart-interval").value;if(!/^[A-Z0-9]{5,20}$/.test(symbol))throw new Error("Enter a valid venue pair such as BTCUSDT.");const d=await get("/api/v1/analysis/binance/"+encodeURIComponent(symbol)+"?interval="+encodeURIComponent(interval)+"&limit=100");const a=d.analysis;const rows=[["RSI · 14",a.rsi_14.toFixed(2)],["MACD",a.macd.toFixed(3)],["MACD SIGNAL",a.macd_signal.toFixed(3)],["EMA · 20",numFmt(a.ema_20)],["ATR · 14",a.atr_14.toFixed(3)],["TREND",a.trend.toUpperCase()],["BB · LOWER",numFmt(a.bollinger_20.lower)],["BB · UPPER",numFmt(a.bollinger_20.upper)],["MOMENTUM · 5",a.momentum_pct["5_candles"].toFixed(2)+"%"],["REALIZED VOLATILITY",a.realized_volatility_pct_per_candle.toFixed(3)+"%"],["SUPPORT",numFmt(a.support_levels[0])],["RESISTANCE",numFmt(a.resistance_levels[0])],["BREAKOUT",a.breakout.toUpperCase()],["MARKET STRUCTURE",a.market_structure.toUpperCase()]];target.innerHTML=rows.map(([k,v])=>'<div class="indicator"><span>'+k+'</span><b>'+v+'</b></div>').join("");}catch(e){target.innerHTML='<div class="empty">Analysis unavailable: '+safe(e.message)+'</div>';}}
+let analysisRequestId=0;
+async function loadAnalysis(){
+ const requestId=++analysisRequestId;
+ const target=$("analysis-result");
+ const symbol=$("chart-symbol").value.trim().toUpperCase();
+ const interval=$("chart-interval").value;
+ target.innerHTML='<div class="empty">Calculating indicators for '+safe(symbol)+' · '+safe(interval)+'…</div>';
+ try{
+  if(!/^[A-Z0-9]{5,20}$/.test(symbol))throw new Error("Enter a valid venue pair such as BTCUSDT.");
+  const d=await get("/api/v1/analysis/binance/"+encodeURIComponent(symbol)+"?interval="+encodeURIComponent(interval)+"&limit=100");
+  if(requestId!==analysisRequestId)return;
+  const a=d.analysis;
+  const rows=[["RSI · 14",a.rsi_14.toFixed(2)],["MACD",a.macd.toFixed(3)],["MACD SIGNAL",a.macd_signal.toFixed(3)],["EMA · 20",numFmt(a.ema_20)],["ATR · 14",a.atr_14.toFixed(3)],["TREND",a.trend.toUpperCase()],["BB · LOWER",numFmt(a.bollinger_20.lower)],["BB · UPPER",numFmt(a.bollinger_20.upper)],["MOMENTUM · 5",a.momentum_pct["5_candles"].toFixed(2)+"%"],["REALIZED VOLATILITY",a.realized_volatility_pct_per_candle.toFixed(3)+"%"],["SUPPORT",numFmt(a.support_levels[0])],["RESISTANCE",numFmt(a.resistance_levels[0])],["BREAKOUT",a.breakout.toUpperCase()],["MARKET STRUCTURE",a.market_structure.toUpperCase()]];
+  const meta=(d.source||d.exchange||"Binance")+" · "+interval+" · "+(d.analysis_candles??a.sample_size??"")+" completed candles · historical analysis";
+  target.innerHTML=rows.map(([k,v])=>'<div class="indicator"><span>'+k+'</span><b>'+v+'</b></div>').join("")+'<small class="analysis-meta">'+safe(meta)+'</small>';
+ }catch(e){
+  if(requestId!==analysisRequestId)return;
+  target.innerHTML='<div class="empty">Analysis unavailable: '+safe(e.message)+'</div>';
+ }
+}
+
 $("refresh").addEventListener("click",()=>{nextPriceRefreshAt=0;loadPrices();});
 $("analyze").addEventListener("click",()=>loadAnalysis());
 loadHealth();loadPrices();loadGlobalCoins();loadExchangeSnapshots();
