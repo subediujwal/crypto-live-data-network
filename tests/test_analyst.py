@@ -78,3 +78,18 @@ def test_analyst_preserves_unverified_exchange_tickers_without_counting_them_as_
     assert report["data_quality"]["verified_recent_trade_venues"] == 0
     assert report["current_market"]["live_verified"] is False
     assert report["scenarios"]["bullish"] is None
+
+
+def test_analyst_does_not_compute_spread_between_usd_and_usdt_quotes():
+    report = build_analyst_report("BTCUSDT", _timeframe_rows(), _exchanges())
+    assert report["data_quality"]["verified_recent_trade_venues"] == 2
+    assert report["data_quality"]["comparable_verified_venues"] == 1
+    assert report["data_quality"]["venue_spread_pct"] is None
+
+
+def test_analyst_computes_spread_only_for_matching_quote_currencies():
+    exchanges = _exchanges()
+    exchanges[1]["quote_currency"] = "USDT"
+    report = build_analyst_report("BTCUSDT", _timeframe_rows(), exchanges)
+    assert report["data_quality"]["comparable_verified_venues"] == 2
+    assert report["data_quality"]["venue_spread_pct"] > 0
