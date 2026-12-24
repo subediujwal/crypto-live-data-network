@@ -598,3 +598,21 @@ Important: this review note may predate the current README and implementation. D
 - Updated `GET /api/v1/coins`, data-quality inventory, frontend labels, backend/frontend tests, README and data contract. The global catalogue no longer requires CoinGecko Demo credentials. No paid resource, secret or subscription was created.
 - Verification status: exact-head CI and PR review are still required. This branch has not been merged or deployed. Render auto-deploy is disabled. After CI and diff review, merge, then follow the production deployment gate and verify live search, all-assets pagination and browser rendering.
 - Separate known production failures remain: hourly report endpoints return 503 because the private GitHub report cannot be read without its configured token; multi-timeframe analysis also returned 503. These were not changed by this global-directory branch and must remain explicitly unavailable until independently resolved.
+
+
+## 2026-12-24 — Research-first website and reduced idle load
+- Reframed the landing page around scheduled research and Top 10,000 per-coin research, replacing the automatic multi-timeframe home signal panel with direct research entry points.
+- Removed all initial fetches from the landing page. Opening a workspace triggers only that workspace's data calls.
+- Made hourly research on-demand with an explicit Refresh report button; the report is not polled every five minutes.
+- Made market overview, Top 100, Top 10,000, gainers/losers, global search, charts, exchange comparisons and technical-analysis data lazy-loaded on workspace entry.
+- Removed browser polling timers for prices (30s), hourly report (5m), Top 100 (5m), Top 10,000 (5m), multi-timeframe signal (5m), and charts (30s). Top 10,000 refresh status is checked every 15 seconds only while its directory/mover workspace is open.
+- Retained CoinLore pacing, per-asset research caching and explicit source timestamps/availability states. No bulk research crawl or paid resources added.
+- Keyless global directory/search was merged in PR #26 (46987403f75f7a26bc665ee9f5a1807d91af6023); this follow-up remains on fix/research-first-low-load-dashboard until exact-head CI and review pass.
+- No production deployment has been made for this follow-up. Render auto-deploy is disabled; deploy only after the follow-up PR is merged and build verified.
+
+
+## 2026-12-24 — Binance Futures classical / quantum-inspired research framework
+- Added `docs/QUANTUM_INSPIRED_STRATEGY.md` with a staged research plan: verified public USD-M Futures data, causal risk/derivatives features, fractional-Kelly comparisons, VaR/CVaR, Almgren–Chriss and square-root impact benchmarks, alpha hypotheses, QUBO/QAOA and classical-baseline comparisons, QMC, and exploratory graph/quantum-walk risk modelling.
+- Reframed user-provided metrics (14-day Sharpe, DSR, drawdown and leverage examples) as unverified research hypotheses; none is a validated strategy or accepted live-trading gate.
+- Corrected key technical overstatements and documented the assumptions/limitations of Kelly, QAOA vs quantum annealing, amplitude estimation, and linear-impact execution schedules.
+- No futures adapter, alpha, risk-sizing engine, optimizer, QPU or order functionality is claimed as implemented. Read-only research only; free sources only.

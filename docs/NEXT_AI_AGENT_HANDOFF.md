@@ -428,3 +428,23 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 - Backend/frontend tests and README/data-contract updates are included. Exact-head CI and diff review remain pending. This branch is not merged/deployed. Render auto-deploy is off; do not trigger production deploy until the keyless directory passes CI, is merged, and the project deployment gate is satisfied.
 - Other observed failures remain separate: hourly research latest/history endpoints return 503 because the private GitHub report cannot be retrieved without its configured read token; multi-timeframe analysis returned 503. Do not claim those are fixed by the global directory work. The main Coinbase trade/candle endpoints returned 200 in the same production log window.
 - Correct current Render deployment record for the previous live MCP release: `dep-dcmlacui0phs738tgvlg`, commit `36edd2bd7eebb83bcccdc2f852d58b8f09245e58`. Earlier deployment `dep-dcml6utckfvc73fgio3g` was superseded/deactivated by it.
+
+
+## Latest follow-up — research-first low-load dashboard (2026-12-24)
+- Current follow-up branch: fix/research-first-low-load-dashboard, based on main after PR #26 merged the keyless CoinLore global directory.
+- Landing page is research-first and idle: it makes no API calls until the user opens a workspace.
+- Hourly research loads on workspace entry or manual refresh; no five-minute browser polling.
+- Other market data (overview, Top 100, Top 10,000, gainers/losers, global catalogue search, chart, exchange comparison and indicator workspaces) loads only when opened.
+- Removed browser timers for prices, hourly research, Top 100, Top 10,000, multi-timeframe signal and chart. Top 10,000 background-refresh progress is polled every 15 seconds only while its directory/mover workspace is active.
+- Coin profiles remain the primary research feature and are fetched only for the selected asset. Existing REST/MCP pacing and caches remain in place; no bulk prefetch.
+- CoinLore directory quote normalization accepts both USD field names and price / market_cap / volume_24h variants; numeric IDs are normalized to strings.
+- Tests were updated for the idle landing page and provider field variants. Exact-head CI, review, merge and production deployment are still pending. Do not deploy before those gates pass; Render auto-deploy is disabled.
+- Preserve the no-cost rule. Do not add a database, paid plan, subscriptions or API secrets.
+
+
+## Binance Futures hybrid research framework — 2026-12-24
+- Added `docs/QUANTUM_INSPIRED_STRATEGY.md` as a research-only specification covering classical risk, funding/OI/taker/order-book/liquidation features, execution-cost models, alpha hypotheses, QUBO/QAOA, QMC and quantum-walk experiments.
+- Important corrections are explicit: the supplied edge/odds Kelly shorthand is not the general Kelly formula; QAOA is not quantum annealing/tunnelling; amplitude-estimation query complexity does not imply an automatic fourfold sample reduction on commodity hardware; Almgren–Chriss linear-impact schedules and square-root impact are separate assumptions.
+- All supplied numeric performance thresholds and the 5x leverage example are unverified hypotheses, not accepted deployment standards or defaults.
+- This work does not enable orders, exchange trading permissions, secrets, paid services or hardware. No live trading; no real-account sizing. Research only.
+- Next work: verify current official Binance USD-M Futures public endpoints and data semantics; implement only data adapters that can be tested with provenance/freshness/closed-candle guards. Then build classical risk and execution-cost baselines before any quantum-inspired solver experiment.

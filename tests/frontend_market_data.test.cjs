@@ -92,7 +92,7 @@ test("price refresh lock prevents overlapping provider requests", async () => {
 test("top-100 section loads paginated aggregated market-cap rankings and labels source status", () => {
   assert.match(source, /\/api\/v1\/coins\/top-market-cap/);
   assert.match(source, /loadTopCoins\(\)/);
-  assert.match(source, /setInterval\(\(\)=>\{if\(!document\.hidden\)loadTopCoins\(\);\},300000\)/);
+  assert.match(source, /if\(id==="top-coins"\)loadTopCoins\(\);/);
   assert.match(source, /AGGREGATED · NOT LIVE-VERIFIED/);
   assert.match(source, /No stale rankings are presented as current/);
   assert.match(html, /id="top-coins"/);
@@ -109,7 +109,8 @@ test("hourly research dashboard loads persisted hourly reports and labels freshn
   assert.ok(source.includes('const HOURLY_RESEARCH_URL="/api/v1/research/hourly/latest";'));
   assert.ok(source.includes('const HOURLY_HISTORY_URL="/api/v1/research/hourly/history";'));
   assert.match(source, /loadHourlyResearch\(\)/);
-  assert.match(source, /setInterval\(\(\)=>\{if\(!document\.hidden\)loadHourlyResearch\(\);\},300000\)/);
+  assert.match(source, /if\(id==="hourly-research"\)loadHourlyResearch\(\);/);
+  assert.match(source, /if\(\$\("research-refresh"\)\)\$\("research-refresh"\)\.addEventListener\("click",\(\)=>loadHourlyResearch\(true\)\)/);
   assert.match(source, /recent_trade_live_verified===true/);
   assert.match(source, /Candle data is historical/);
   assert.match(html, /id="hourly-research"/);
@@ -121,9 +122,11 @@ test("hourly research dashboard loads persisted hourly reports and labels freshn
 });
 
 test("production startup guards the optional refresh button and chart defaults to Coinbase", () => {
-  assert.match(source, /const refreshButton=\$\("refresh"\);if\(refreshButton\)refreshButton\.addEventListener/);
-  assert.match(source, /loadHealth\(\);loadHourlyResearch\(\);loadPrices\(\);loadTopCoins\(\);loadTop1000\(\);loadGlobalCoins\(\);loadExchangeSnapshots\(\);/);
-  assert.match(source, /setInterval\(\(\)=>\{if\(!document\.hidden&&!chartLoading\)loadChart\(\);\},30000\)/);
+  assert.match(source, /if\(\$\("research-refresh"\)\)\$\("research-refresh"\)\.addEventListener\("click",\(\)=>loadHourlyResearch\(true\)\)/);
+  assert.doesNotMatch(source, /loadHealth\(\);loadHourlyResearch\(\);loadPrices\(\);loadTopCoins\(\);loadTop1000\(\);loadGlobalCoins\(\);loadExchangeSnapshots\(\);/);
+  assert.match(source, /if\(id==="overview"\)\{loadHealth\(\);loadPrices\(\);\}/);
+  assert.doesNotMatch(source, /setInterval\(/);
+  assert.match(source, /if\(id==="chart"&&!chartLoading\)loadChart\(\);/);
   assert.match(source, /chartReloadRequested/);
   assert.match(source, /chartRequestId/);
   assert.match(source, /\/api\/v1\/candles\/coinbase\//);
@@ -137,7 +140,7 @@ test("production startup guards the optional refresh button and chart defaults t
   const dynamicIds = ["coin-research-directory-rank-value"];
   const missingIds = [...new Set(referencedIds)].filter(id => !html.includes('id="' + id + '"') && !dynamicIds.includes(id));
   assert.ok(source.includes(dynamicIds[0]), "rank metric ID must be rendered dynamically by the research view");
-  assert.deepEqual(missingIds, ["refresh"]);
+  assert.deepEqual(missingIds, []);
 });
 
 
@@ -147,9 +150,9 @@ test("Top 10,000 directory polls background refresh, filters locally, and pagina
   assert.match(source, /top1000PageSize=50/);
   assert.match(source, /exactly 10,000 ranked assets/);
   assert.match(source, /Preparing the Top 10,000 snapshot/);
-  assert.match(source, /setTimeout\(loadTop1000,3000\)/);
+  assert.match(source, /setTimeout\(\(\)=>\{if\(!document\.hidden&&\["top-1000","top-gainers","top-losers"\]\.includes\(document\.body\.dataset\.view\)\)loadTop1000\(\);\},15000\)/);
   assert.match(source, /loadTop1000\(\)/);
-  assert.match(source, /setInterval\(\(\)=>\{if\(!document\.hidden\)loadTop1000\(\);\},300000\)/);
+  assert.match(source, /document\.addEventListener\("visibilitychange"/);
   assert.match(html, /id="top-1000"/);
   assert.match(html, /Top 10,000 cryptocurrencies/);
   assert.match(html, /coinlore\.com/);
