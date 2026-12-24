@@ -947,3 +947,13 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - CI run 51681965840 failed in backend test `test_dashboard_and_static_assets_are_served` because an old section-order assertion expected market-signals before Top 100/chart. The actual HTML order is overview, Top 100, chart, then market-signals. Updated the test in commit `6fb98d11210f7171ba46212b166c93a6db3db071`; exact-head rerun is pending.
 - Do not call the website ready for real signals until the signal contract, same-venue/fresh-trade gating, no-signal cases, source provenance, historical out-of-sample evaluation, mobile UX, access/licensing and deployed smoke tests are complete.
 - No deployment, paid resource, credentials, trading execution or access-control changes were made during checklist creation.
+
+
+## 2026-12-25 — PR #75 signal workspace CI and attribution checkpoint
+
+- The Top 10,000 browser directory and Top Gainers/Top Losers UI are removed; Global Coin Search and separate asset profiles remain.
+- The public three-timeframe conditional signal API and UI are integrated in PR #75. The API is on-demand and bounded at 6 requests per 60 seconds shared process-locally. BUY/SELL require completed Binance Spot 1h/4h/1d candles, fresh event-time-verified same-pair trade, 3/3 trend votes, at least 5/6 momentum votes, structural support and no opposing evidence. Otherwise HOLD/no opportunity.
+- Exact-head CI run 51682404051 passed on 3e12cb93f3b007230d82cf46a8d9f91542781ff4: backend tests, frontend syntax and frontend market-data regressions.
+- Added visible Binance Spot data attribution and links to the official Binance API Market Data Terms and CC BY-NC-SA 4.0. Commercial/monetized use requires separate written permission.
+- PR #75 remains open for final review/merge. No Render configuration or production deployment changed. Do not deploy until P0 access/licensing gates are resolved, including CoinPaprika Free public redistribution scope.
+\n
