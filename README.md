@@ -138,3 +138,8 @@ The Top 10,000 ranked browser directory and dependent Top Gainers/Top Losers pag
 The on-demand Market Research & Signals workspace analyses a selected Binance Spot pair across completed 1h, 4h and 1d candles and a fresh event-time-verified trade. It returns conditional BUY or SELL scenarios only when same-venue source, freshness, trend, momentum and structure rules pass; otherwise it returns HOLD/no opportunity. The shared process-local limit is 6 requests per 60 seconds. No automatic 10,000-coin scanner, account access or order execution is included.
 
 Binance Spot data attribution and license links are displayed in the workspace. The data and derived research are for non-commercial use under the reviewed CC BY-NC-SA 4.0 terms; commercial/monetized use requires separate written licensing permission. CoinPaprika Free customer-facing redistribution scope remains a separate release gate.
+
+
+## Provider licensing gate
+
+Public display rights for the current CoinPaprika and CoinLore aggregated data are not marked cleared. CoinPaprika Free is personal-use only and customer-facing redistribution requires Enterprise; CoinLore's API documentation says free with attribution, but its Terms of Use prohibit redistribution without express written consent. No paid plan is authorized. See `docs/DATA_CONTRACT.md` and the completion checklist before any public release.
