@@ -180,7 +180,13 @@ def test_hourly_force_refresh_is_rejected_in_public_mode(monkeypatch):
     _reset_cache(monkeypatch)
     monkeypatch.setenv("APP_ACCESS_MODE", "public")
     calls = []
-    monkeypatch.setattr(main, "_generate_hourly_research_snapshot", lambda: calls.append("generated") or {})
+    monkeypatch.setattr(
+        main, "_generate_hourly_research_snapshot",
+        lambda: calls.append("generated") or {
+            "generated_at": "2026-12-25T00:00:00+00:00",
+            "status": "completed", "reports": [], "errors": [],
+        },
+    )
 
     response = client.get("/api/v1/research/hourly/latest?force=true")
 
