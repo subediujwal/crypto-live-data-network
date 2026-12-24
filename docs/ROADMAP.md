@@ -12,7 +12,8 @@
 - [x] Add Binance rolling 24-hour price movement and volume statistics with explicit unverified status.
 - [x] Validate numeric payloads, symbol/product IDs, intervals, limits and candle chronology.
 - [ ] Add trade-level or WebSocket event timestamps for stronger latest-market freshness verification.
-- [ ] Add validated order-book snapshots and a third exchange adapter.
+- [x] Add Bybit and Kraken public ticker snapshots with explicit unverified status.
+- [ ] Add validated order-book snapshots and a full additional OHLCV exchange adapter.
 
 ## Phase 3 — Backend
 - [x] Versioned price, candle, analysis, health and data-quality endpoints.
@@ -25,7 +26,7 @@
 - [x] Implement SMA, EMA, RSI, MACD, Bollinger Bands, ATR and window VWAP.
 - [x] Add tested deterministic analysis response with timeframe and methodology.
 - [x] Add 15m, 1h, 4h, 6h and 1d multi-timeframe analysis with independent provenance and partial failure reporting.
-- [ ] Add tested support/resistance, volatility regimes, breakout and market-structure analysis.
+- [x] Add tested pivot support/resistance, realized volatility, breakout and market-structure metrics.
 - [ ] Add multi-timeframe and cross-venue comparison with explicit alignment rules.
 
 ## Phase 5 — Frontend
@@ -40,12 +41,13 @@
 - [ ] Add accessible chart tables, explicit date/time range picker and deeper exchange comparison views.
 
 ## Phase 6 — AI integration
-- [ ] Expose four-hour research-signal generation, archive and performance APIs using the deterministic signal helpers; preserve no-opportunity states and no execution capability.
-- [ ] Establish a genuinely free, durable signal-history store and reliable four-hour scheduler; document persistence, retention, sleep and quota limitations before relying on either.
+- [x] Implement deterministic four-hour signal generation/evaluation, API health/history/runs/performance endpoints, and no-opportunity/ambiguous-outcome handling.
+- [x] Implement a versioned private GitHub archive writer/reader and guarded four-hour workflow; local SQLite fallback is always non-durable.
+- [ ] Merge to the default branch, review GitHub Actions allowance/billing controls, enable the schedule variable, configure the Render read-only archive token, and verify a real scheduled run and archive read.
 - [x] Versioned JSON APIs and OpenAPI schema with source provenance and freshness limitations.
 - [x] Add versioned, on-demand AI research summary with reproducible candle-window metadata and separate trade/candle verification states.
 - [ ] Add structured research summaries and reproducible analysis snapshots.
-- [ ] Add explicit API usage examples for ChatGPT and Claude integrations.
+- [x] Add explicit API usage examples for ChatGPT and Claude integrations.
 
 ## Phase 7 — Deployment
 - [x] Existing Render Free web service and successful deployment of prior backend.
