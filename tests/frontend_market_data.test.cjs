@@ -129,7 +129,8 @@ test("Top 1000 directory loads, filters locally, paginates 50 rows, and refreshe
   assert.match(source, /loadTop1000\(\)/);
   assert.match(source, /setInterval\(\(\)=>\{if\(!document\.hidden\)loadTop1000\(\);\},300000\)/);
   assert.match(html, /id="top-1000"/);
-  assert.match(html, /Top 1,000 cryptocurrencies/);\n  assert.match(html, /coinlore\\.com/);
+  assert.match(html, /Top 1,000 cryptocurrencies/);
+  assert.match(html, /coinlore\.com/);
   assert.match(html, /id="top-1000-search"/);
   assert.match(html, /id="top-1000-rows"/);
   assert.match(html, /Data provided by/);
