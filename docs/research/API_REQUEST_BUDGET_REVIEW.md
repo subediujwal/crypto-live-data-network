@@ -103,13 +103,14 @@ PR #49's Top 10,000 retry UI follow-up was audited and preserved during the bran
 - 15-second per-symbol analysis candle caches: merged and tested (PR #50).
 - Top 10,000 status GET is read-only; the frontend explicitly POSTs refresh; direct snapshot GET is cache-only and returns HTTP 202 when not ready (PR #54).
 - PR #54 and merged-main CI both passed 200 backend tests / 1 existing warning, frontend syntax and 21 frontend market-data tests.
-- Next implementation: a process-local global request budget for high-cost routes. It must not depend on client IP or unverified forwarded headers. Document that it is shared by all visitors and resets on Render restart/sleep. Do not use paid infrastructure.
+- Shared global request budgets for selected high-cost routes are now implemented and verified in main commit `a63da10131946aa80dc4ed5e12a7550db1df1429`; no client IP or forwarded header is used.
 
 
-## Shared global request budgets — implementation in progress
+## Shared global request budgets — merged and verified
 
-- Selected expensive GET routes are receiving bounded process-local sliding-window budgets shared across all visitors, with HTTP 429 and Retry-After metadata.
+- Selected expensive GET routes now have bounded process-local sliding-window budgets shared across all visitors, with HTTP 429 and Retry-After metadata.
 - No client IP or forwarded header is used. AccessControlMiddleware is deliberately outermost so private-mode unauthenticated requests are rejected before consuming the shared allowance.
-- Current proposed budgets: coin research 6/minute; Binance Futures research 12/minute; single-timeframe, multi-timeframe, research-summary and assistant-market analysis share 30/minute; CoinLore directory search 60/minute; CoinPaprika Top 100 12/minute.
+- Verified budgets: coin research 6/minute; Binance Futures research 12/minute; single-timeframe, multi-timeframe, research-summary and assistant-market analysis share 30/minute; CoinLore directory search 60/minute; CoinPaprika Top 100 12/minute.
 - Health, Top 10,000 status polling, cache-only Top 10,000 snapshot reads, and routes with their own refresh cooldowns are excluded.
-- Limitation: one visitor can exhaust the route budget for everyone; state resets on process restart/sleep and is not shared across workers/instances. These budgets are not durable provider quotas or Basic-auth brute-force protection.
+- Limitations: one visitor can exhaust the route budget for everyone; state resets on process restart/sleep and is not shared across workers/instances. These budgets are not durable provider quotas or Basic-auth brute-force protection.
+- Main CI run `51676188223` passed 205 backend tests / 1 existing warning, frontend JavaScript syntax and frontend market-data regressions. A second run `51676233055` also completed successfully.
