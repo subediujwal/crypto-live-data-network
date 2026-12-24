@@ -8,7 +8,7 @@ It never places trades and never creates market data or indicators itself.
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 import json
 from pathlib import Path
 import time
@@ -53,7 +53,7 @@ def fetch_summary(base_url: str, symbol: str) -> dict:
     raise RuntimeError(last_error or "Research request failed.")
 
 
-def build_snapshot(results: list[dict], errors: list[dict], generated_at: str) -> dict:
+def build_snapshot(results: list[dict], errors: list[dict], generated_at: str, started_at: str | None = None) -> dict:
     """Build a status-bearing hourly report without upgrading historical candles to live data."""
     if results and not errors:
         status = "completed"
@@ -128,7 +128,7 @@ def run(base_url: str, output_dir: Path) -> dict:
             results.append(fetch_summary(base_url, symbol))
         except Exception as exc:  # A failed symbol must not erase successful research for others.
             errors.append({"symbol": symbol, "error": str(exc), "data_status": "unavailable"})
-    snapshot = build_snapshot(results, errors, generated_at)
+    generated_at = utc_now().isoformat()\n    snapshot = build_snapshot(results, errors, generated_at, started_at)
     publish(snapshot, output_dir)
     return snapshot
 
