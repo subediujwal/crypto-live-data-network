@@ -89,3 +89,41 @@ def test_futures_adapter_returns_structured_error_for_malformed_json():
     adapter=BinanceUsdMFuturesAdapter(http_get=lambda url,timeout:b"{")
     with pytest.raises(ExchangeDataError):
         adapter.get_mark_price("BTCUSDT")
+
+
+def test_futures_history_records_are_sorted_and_latest_timestamp_is_explicit():
+    now = _ms_now()
+    payload = [
+        {"symbol":"BTCUSDT","fundingRate":"0.0002","fundingTime":now-3600000},
+        {"symbol":"BTCUSDT","fundingRate":"0.0001","fundingTime":now-7200000},
+    ]
+    adapter=BinanceUsdMFuturesAdapter(http_get=lambda url,timeout:json.dumps(payload).encode())
+    result=adapter.get_funding_history("BTCUSDT",limit=10)
+    assert result["history_order"] == "ascending"
+    assert result["records"][0]["funding_rate"] == 0.0001
+    assert result["source_timestamp"] == result["records"][-1]["funding_time"]
+
+
+def test_open_interest_history_discards_negative_values_and_sorts():
+    now = _ms_now()
+    payload = [
+        {"symbol":"BTCUSDT","sumOpenInterest":"12","sumOpenInterestValue":"1200","timestamp":now},
+        {"symbol":"BTCUSDT","sumOpenInterest":"-1","sumOpenInterestValue":"100","timestamp":now-3600000},
+        {"symbol":"BTCUSDT","sumOpenInterest":"10","sumOpenInterestValue":"1000","timestamp":now-7200000},
+    ]
+    adapter=BinanceUsdMFuturesAdapter(http_get=lambda url,timeout:json.dumps(payload).encode())
+    result=adapter.get_open_interest_history("BTCUSDT")
+    assert [row["sum_open_interest"] for row in result["records"]] == [10, 12]
+    assert result["source_timestamp"] == result["records"][-1]["timestamp"]
+
+
+def test_basis_history_sorts_records_by_source_timestamp():
+    now = _ms_now()
+    payload = [
+        {"pair":"BTCUSDT","basis":"2","basisRate":"0.002","timestamp":now},
+        {"pair":"BTCUSDT","basis":"1","basisRate":"0.001","timestamp":now-300000},
+    ]
+    adapter=BinanceUsdMFuturesAdapter(http_get=lambda url,timeout:json.dumps(payload).encode())
+    result=adapter.get_basis_history("BTCUSDT")
+    assert [row["basis"] for row in result["records"]] == [1, 2]
+    assert result["source_timestamp"] == result["records"][-1]["timestamp"]
