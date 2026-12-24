@@ -39,6 +39,7 @@
 - [ ] Add dedicated global asset detail pages, filters and sorting.
 - [x] Add chart volume bars, OHLCV crosshair, wheel zoom, drag-to-pan and Older/Latest historical navigation.
 - [x] Add Binance Spot/Coinbase chart venue selector with explicit Coinbase USD quote mapping and venue-specific history queries.
+- [x] Add 30-second visible-page REST refresh for the latest chart window; pause refresh during historical browsing and label forming/closed candle plus snapshot receipt time.
 - [ ] Add accessible chart tables, explicit date/time range picker and deeper exchange comparison views.
 
 ## Phase 6 — AI integration
