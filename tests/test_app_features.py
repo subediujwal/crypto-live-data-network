@@ -23,6 +23,7 @@ def test_dashboard_and_static_assets_are_served():
     assert 'id="resource-menu-items"' in page.text
     assert 'class="resource-grid"' not in page.text
     assert 'id="home-signal-direction"' in page.text
+    assert ' </section>\n </div>\n <div class="home-footnote">' not in page.text
     assert '/api/v1/analysis/multi-timeframe/' in script.text
     assert "function loadHomeSignal()" in script.text
     assert 'id="global-search"' in page.text
