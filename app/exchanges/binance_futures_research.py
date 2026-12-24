@@ -96,9 +96,10 @@ class BinanceFuturesResearchAdapter:
             try:
                 raw = self._http_get(url, self.timeout_seconds)
             except BinanceFuturesResearchError as exc:
-                if exc.status_code in (418, 429):
+                if exc.status_code in (418, 429) or (exc.status_code is not None and 500 <= exc.status_code < 600):
+                    default_delay = 5 if exc.status_code is not None and 500 <= exc.status_code < 600 else 60
                     try:
-                        delay = max(1.0, min(86_400.0, float(exc.retry_after or 60)))
+                        delay = max(1.0, min(86_400.0, float(exc.retry_after or default_delay)))
                     except (TypeError, ValueError):
                         try:
                             retry_at = parsedate_to_datetime(exc.retry_after)
@@ -106,7 +107,7 @@ class BinanceFuturesResearchAdapter:
                                 retry_at = retry_at.replace(tzinfo=timezone.utc)
                             delay = max(1.0, min(86_400.0, (retry_at - datetime.now(timezone.utc)).total_seconds()))
                         except (TypeError, ValueError, OverflowError):
-                            delay = 60.0
+                            delay = float(default_delay)
                     self._cooldown_until = time.monotonic() + delay
                     self._cooldown_status = exc.status_code
                     raise BinanceFuturesResearchError(
