@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import json
+import math
 import threading
 import time
 from urllib.error import HTTPError, URLError
@@ -78,9 +79,9 @@ class CoinPaprikaAdapter:
                     continue
                 market_cap = quote.get("market_cap")
                 price = quote.get("price")
-                if not isinstance(market_cap, (int, float)) or market_cap <= 0:
+                if not isinstance(market_cap, (int, float)) or not math.isfinite(market_cap) or market_cap <= 0:
                     continue
-                if not isinstance(price, (int, float)) or price <= 0:
+                if not isinstance(price, (int, float)) or not math.isfinite(price) or price <= 0:
                     continue
                 if not all(isinstance(item.get(k), str) and item[k].strip()
                            for k in ("id", "name", "symbol")):
