@@ -518,3 +518,6 @@ Important: this review note may predate the current README and implementation. D
 
 
 - Follow-up hardening: refresh-status polling uses `Cache-Control`-independent client `cache: no-store`; expired Top 10,000 data is cleared from the directory and movers while a new snapshot is being built, so old movers are not presented as current. Cache age is measured after acquiring the snapshot lock to avoid negative ages when a synchronous compatibility request waits behind the background refresh. README/API docs now describe the 10,000-row directory and async endpoints.
+
+
+- Cache-expiry regression found during final review: adapter state could remain `ready` after its 300-second cache expired, preventing a new background refresh from starting. Expired cache plus prior `ready` state now resolves to `idle`, and a regression test verifies refresh restarts after expiry.
