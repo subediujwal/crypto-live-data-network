@@ -979,3 +979,14 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Licensing is a P0 release gate. CoinLore's API page says API data may be used commercially with visible attribution and recommends about one request/second with caching. Binance API Market Data Terms v1.0 (last updated 2026-12-04) apply CC BY-NC-SA 4.0, require same-license attribution for redistributed derivatives, exclude commercial use without a separate written enterprise licence, prohibit hosting/commercial exploitation of raw or derivative feeds, and prohibit compensated third-party signal distribution. Obtain written clarification for the planned public website display of Binance-derived signals/charts or replace that signal data source with a license clearly allowing public redistribution. Do not monetize or compensate signals in the meantime.
 - Current branch vs `main` was 50 commits ahead / 6 behind at the last compare; PR #75 is closed/merged. Recheck compare and create a clean follow-up PR after reconciling main's six newer commits. Do not force-push or rewrite history without inspecting the current branch.
 - No production deployment, paid resources, exchange secrets or trading execution were enabled.
+
+
+## 2026-12-25 — Binance Futures research provenance audit
+
+- Completed Step 2's Futures route provenance/freshness audit. See `docs/research/BINANCE_FUTURES_RESEARCH_PROVENANCE_AUDIT_2026-12-25.md`.
+- Fixed receipt timestamps to be recorded after each upstream response, preserved exact source query URLs on errors, and recalculated freshness/coverage on cache hits.
+- Added explicit candle finality provenance (Binance server time preferred; fresh premiumIndex timestamp fallback; no stale or local-clock fallback).
+- HTTP 451 now blocks all further adapter requests for the process lifetime; no retries or regional bypasses. UI exposes upstream status, source URL, source time, receipt time, age, cache age and finality reference.
+- Futures panel is explicitly descriptive-only and separate from the Spot conditional signal workspace.
+- Exact-head CI 51684610716 passed on 9fc3793df13801c2148550616dbddeec7e35f439: 259 backend tests, frontend syntax and 22 frontend regressions.
+- Next unchecked Step 2 item is to verify the Spot signal HOLD/no-opportunity behavior for malformed/restricted upstream responses, then exercise public read-only endpoints from a permitted environment. Do not bypass 451.
