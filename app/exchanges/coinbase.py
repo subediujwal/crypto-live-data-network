@@ -76,7 +76,7 @@ class CoinbaseAdapter:
         seconds = self.granularities[granularity]
         if end <= start:
             raise ValueError("end must be greater than start.")
-        if end - start > seconds * 350:
+        if end - start > seconds * 349:
             raise ValueError("Requested time window exceeds Coinbase's 350-candle limit.")
 
         params = urlencode({"start": start, "end": end, "granularity": granularity})
