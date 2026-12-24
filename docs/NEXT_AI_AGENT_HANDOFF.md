@@ -1001,3 +1001,16 @@ The latest PR #83/#86 attempts were retried; both again completed with `runner_i
 Latest main exact-head check: commit `d4cc25e1c3c0db96c39b2ecacf4e3b7fdf1a0fae`, workflow `51686566903`; runner assignment again failed (`runner_id=0`, no steps/logs). No test result is available. Retry only after runner allocation works.
 
 Latest main HEAD `998b54d9e32b6d1c2e549ade6c8a1fccf21adabe` workflow `51686727211` again failed before runner assignment (`runner_id=0`, no steps/logs); no tests executed.
+
+
+## Latest website integration handoff — 2026-12-25
+
+- The actual production website is the separate repository subediujwal/New-research, branch website, Render static site new-research-market-dashboard.
+- The website does not have a Top 10,000 directory. It has a compact Top 10 Futures overview, which is distinct and should remain. Global Coin Search is being added as a separate workspace; Research Insights and conditional BUY/SELL/HOLD research are already part of the website branch from PR #1.
+- New-research PR #4 (branch feat/global-coin-search-integration) adds global CoinLore search and separate-tab /asset/{coin_id} profiles. Exact-head CI passed npm test and npm run build on b007761b0a843fa42a9c6e62040c91702258c312. PR remains open pending API deployment and browser-origin verification.
+- API PR #85 (strict CORS allowlist) merged to main as 094985a14ff4256ab362757a46ea6ae0f69b70df. API PR #86 (exact numeric CoinLore provider-ID search) merged as dd95723f86477ec732d48e53777a7cb34afffdb1.
+- API CI attempts for PR #85/#86 failed before runner assignment (runner_id=0, no steps). Do not report these as passing tests. The changes were manually reviewed; post-deploy browser/API smoke is still required.
+- API Render service is crypto-live-data-network-api. Auto-deploy is disabled and its deployed commit is older than current main. Manual deployment is authorized by the user, but Render tool access requires the user to confirm the workspace named “My Workspace”. Do not deploy until that confirmation arrives.
+- After workspace confirmation: inspect service details and current deploy, deploy latest main without changing plans/env/secrets, monitor to live, then smoke-test GET /api/v1/health, GET /api/v1/coins?search=bitcoin, numeric ID search, /asset/{coin_id}, and OPTIONS preflight with Origin https://new-research-market-dashboard.onrender.com. Do not expose secrets.
+- Only after API smoke tests pass should New-research PR #4 be merged into website (this triggers the approved static-site production deployment). Then verify global search, new-tab profiles, mobile layout and research/signal panels.
+- Binance-derived public research remains non-commercial under CC BY-NC-SA 4.0; no monetization or sale of signals without written permission. No paid services or subscriptions.

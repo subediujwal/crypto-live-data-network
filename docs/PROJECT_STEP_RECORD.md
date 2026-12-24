@@ -1220,3 +1220,14 @@ Coin Metrics Community API is a possible non-commercial source for selected asse
 
 
 Latest main verification attempt: commit `998b54d9e32b6d1c2e549ade6c8a1fccf21adabe`, workflow `51686727211`; runner_id=0 and empty steps/logs. No tests executed.
+
+
+## 2026-12-25 — Live website integration sequence
+
+- Confirmed the actual website is subediujwal/New-research (Render static site), separate from the API repository. The API repository's packaged app/web frontend is not the production static site.
+- Confirmed the static website has no Top 10,000 directory. It has a Top 10 Futures overview and Research Insights; keep those. Global Coin Search is being integrated separately in New-research PR #4.
+- API PR #85 merged strict CORS to main (094985a14ff4256ab362757a46ea6ae0f69b70df). API PR #86 merged exact numeric CoinLore provider-ID search (dd95723f86477ec732d48e53777a7cb34afffdb1).
+- API PR #85/#86 GitHub Actions jobs did not acquire a runner (runner_id=0; no steps). Treat as not executed, not as test failures or passes. Website PR #4 exact-head CI passed npm test and npm run build on b007761b0a843fa42a9c6e62040c91702258c312.
+- API CORS and numeric search are merged but not deployed. Render API auto-deploy is disabled. User authorized deployment, but must confirm the Render workspace “My Workspace” before tool access/deploy.
+- After confirmation, deploy API main, monitor live, smoke-test health, global search text/numeric ID, profile route and CORS preflight from production website origin. Then merge New-research PR #4 to trigger static-site deployment and verify live UI.
+- No paid resources, plan changes, secrets, or order execution.

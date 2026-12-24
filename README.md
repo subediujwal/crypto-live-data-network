@@ -11,7 +11,7 @@ A source-aware cryptocurrency market-data, analytics, research, and decision-sup
 - Features are complete only after tests and operational verification.
 
 ## Current implementation
-The FastAPI service provides a responsive dashboard, a CoinPaprika-ranked top-100 table, a CoinLore-ranked top-10,000 market-cap directory, a keyless CoinLore global asset catalogue and search, Binance Spot ticker and OHLCV candles, Coinbase public OHLCV candles, and deterministic technical analysis. Both venues remain independent. Ticker/candle timestamps are interpreted according to the source contract; the API deliberately keeps `live_verified=false` because the implemented endpoints do not establish latest-trade freshness.
+The FastAPI service provides a responsive dashboard, a CoinPaprika-ranked Top 100 table with labelled CoinLore fallback, a keyless CoinLore global asset catalogue and search, individual asset research profiles, Binance Spot ticker and OHLCV candles, Coinbase public OHLCV candles, and deterministic technical analysis. The old Top 10,000 browser directory and its Gainers/Losers pages are retired; the backend Top 10,000 snapshot remains optional. Both venues remain independent. Ticker/candle timestamps are interpreted according to the source contract; the API deliberately keeps `live_verified=false` because the implemented endpoints do not establish latest-trade freshness.
 
 ## Run locally
 Requirements: Python 3.11+.
@@ -143,3 +143,12 @@ Binance Spot data attribution and license links are displayed in the workspace. 
 ## Provider licensing gate
 
 Public display rights for the current CoinPaprika and CoinLore aggregated data are not marked cleared. CoinPaprika Free is personal-use only and customer-facing redistribution requires Enterprise; CoinLore's API documentation says free with attribution, but its Terms of Use prohibit redistribution without express written consent. No paid plan is authorized. See `docs/DATA_CONTRACT.md` and the completion checklist before any public release.
+
+
+## Browser integration and CORS
+
+- The separate React/Vite static website repository is subediujwal/New-research. Its Global Coin Search integration is tracked in PR #4 and opens individual /asset/{coin_id} profiles in a new tab.
+- API PR #85 adds a strict CORS allowlist for https://new-research-market-dashboard.onrender.com and http://localhost:5173, GET/OPTIONS only, no credentials, and exposes Retry-After. It is merged to main but is not active on the live Render API until a manual deploy.
+- API PR #86 adds exact numeric CoinLore provider-ID search through /price/?ids=... while preserving text search and ambiguous ticker matches. It is merged to main.
+- The static website's compact Top 10 Futures overview is not a Top 10,000 directory. Global Coin Search is the path for the wider CoinLore asset catalogue.
+- The API service's currently deployed Render commit is older than main; do not claim these API changes are live until a manual deployment reaches live and browser-origin smoke tests pass.

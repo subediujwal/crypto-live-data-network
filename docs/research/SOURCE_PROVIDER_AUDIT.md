@@ -121,3 +121,13 @@ Official references:
 - https://creativecommons.org/licenses/by-nc-sa/4.0/
 
 This summary is not legal advice. Recheck the provider terms before release or any change in usage. The website also uses CoinPaprika Free data for the Top 100 snapshot; its customer-facing redistribution scope remains a separate P0 release gate in the completion checklist.
+
+
+## Global Coin Search browser integration and CORS — 2026-12-25
+
+- API PR #85 merged as 094985a14ff4256ab362757a46ea6ae0f69b70df. CORS allows only the production static website origin and local Vite origin, GET/OPTIONS, no credentials, and exposes Retry-After. This is source-code state only; Render API has not yet been deployed with the change.
+- API PR #86 merged as dd95723f86477ec732d48e53777a7cb34afffdb1. CoinLore numeric search uses exact /price/?ids=... lookup, checks that the returned object ID matches the requested ID, and keeps text search for names, symbols, slugs and contract addresses. Ambiguous ticker matches remain in provider order; unknown IDs/text return empty results.
+- The separate New Research static website repository has Global Coin Search integration in PR #4. It queries GET /api/v1/coins on explicit search/browse actions and opens /asset/{coin_id} in a separate tab. The website PR exact-head CI passed npm test and npm run build.
+- The website's compact Top 10 Futures overview is not a Top 10,000 directory. The Top 10,000 browser directory is retired in the API dashboard; the backend snapshot endpoint remains optional.
+- API PR #85/#86 exact-head Actions attempts failed before runner allocation (runner_id=0, no steps). These are not passing tests and not evidence of a code-test failure. The API changes were manually reviewed; live API smoke tests remain required after deployment.
+- Current Render API deployment remains on older commit b59541ace443f72e92504773c18f96427c7bc421, auto-deploy is disabled, and no production deploy has occurred. Confirm the Render workspace before operating on resources.
