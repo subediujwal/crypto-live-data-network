@@ -121,6 +121,8 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
         if not valid:
             all_valid = False
             reasons.append(f"{interval} requires at least {_REQUIRED_CANDLES} recent completed Binance Spot candles, verified against Binance server time, with matching symbol and source timestamps.")
+            if isinstance(row, dict) and row.get("upstream_status") is not None:
+                reasons.append(f"{interval} Binance source returned HTTP {row['upstream_status']}; no alternate venue is used after a regional restriction.")
         normalized_rows.append({
             "timeframe": interval,
             "exchange": row.get("exchange") if isinstance(row, dict) else None,
