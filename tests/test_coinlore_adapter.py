@@ -606,3 +606,28 @@ def test_coin_directory_batch_quotes_sanitizes_invalid_optional_values():
     assert coin["source_timestamp"] is None
     assert coin["data_status"] == "partial_market_data"
     assert {"price", "volume_24h", "change_24h"} <= set(coin["missing_fields"])
+
+
+def test_failed_top_10000_refresh_retry_observes_cooldown():
+    adapter = CoinLoreAdapter(http_get=lambda _url, _timeout: b"{}")
+    adapter._refresh_status = "failed"
+    adapter._refresh_error = "previous provider failure"
+    adapter._last_refresh_failure_monotonic = time.monotonic()
+
+    status = adapter.start_background_refresh(force=True)
+
+    assert status["status"] == "cooldown"
+    assert 1 <= status["retry_after_seconds"] <= adapter.refresh_retry_cooldown_seconds
+    assert adapter._refresh_status == "failed"
+
+
+def test_top_10000_force_retry_does_not_bypass_a_valid_ready_cache():
+    adapter = CoinLoreAdapter(http_get=lambda _url, _timeout: b"{}")
+    adapter._cache = (time.monotonic(), {"received_at": "2026-12-25T00:00:00Z"})
+    adapter._refresh_status = "ready"
+
+    status = adapter.start_background_refresh(force=True)
+
+    assert status["status"] == "ready"
+    assert status["cache_status"] == "cached"
+    assert adapter._refresh_thread is None
