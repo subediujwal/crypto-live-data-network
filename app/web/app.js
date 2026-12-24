@@ -151,12 +151,12 @@ async function loadTopCoins(){
  const body=$("top-coin-rows");
  try{
   const data=await get("/api/v1/coins/top-market-cap");
-  if(!Array.isArray(data.coins)||data.coins.length!==100)throw new Error("Provider did not return exactly 100 ranked assets.");
+  if(!Array.isArray(data.coins)||data.coins.length<1||data.coins.length>100)throw new Error("Provider returned an invalid Top 100 asset list.");
   topCoinsData=data.coins;
   renderTopCoins();
   const cache=data.cache_status==="cached"?" · cached "+Number(data.cache_age_seconds||0).toFixed(0)+"s":" · refreshed";
-  $("top-coins-updated").textContent="CoinPaprika · "+(data.received_at?new Date(data.received_at).toLocaleString():"receipt time unavailable")+cache;
-  $("top-coins-source").textContent=data.source+" · top 100 ordered by reported USD market capitalization · "+data.data_status+" · live_verified=false. Aggregated market capitalization and prices are not exchange-specific trades or executable liquidity.";
+  $("top-coins-updated").textContent=(data.source||"CoinPaprika")+" · "+(data.received_at?new Date(data.received_at).toLocaleString():"receipt time unavailable")+cache;
+  $("top-coins-source").textContent=data.fallback_for?"CoinLore fallback used because CoinPaprika was unavailable. "+data.fallback_reason+" · "+data.data_status+" · live_verified=false. Aggregated observations are not exchange-specific trades or executable liquidity.":data.source+" · top 100 ordered by reported USD market capitalization · "+data.data_status+" · live_verified=false. Aggregated market capitalization and prices are not exchange-specific trades or executable liquidity.";
  }catch(e){
   topCoinsData=[];
   body.innerHTML='<tr><td colspan="6" class="empty">Top-100 market data unavailable. '+safe(e.message)+(e.setup?"<br>"+safe(e.setup):"")+'</td></tr>';
