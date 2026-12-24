@@ -11,7 +11,7 @@ A source-aware cryptocurrency market-data, analytics, research, and decision-sup
 - Features are complete only after tests and operational verification.
 
 ## Current implementation
-The FastAPI service provides a responsive dashboard, a searchable CoinGecko-backed asset directory and global market overview, Binance Spot OHLCV and recent trades, Coinbase OHLCV and recent trades, and Bybit/Kraken ticker snapshots. Binance and Coinbase recent-trade endpoints apply event-time freshness checks; ticker snapshots and OHLCV candle windows remain explicitly unverified as latest-trade observations. The five-timeframe analyst API preserves venue identity and withholds scenarios when its data-quality gates fail.
+The FastAPI service provides a responsive dashboard, a searchable CoinGecko-backed asset directory and global market overview, Binance Spot OHLCV and recent trades, Coinbase OHLCV and recent trades, Bybit/Kraken ticker snapshots, and public Binance USDⓈ-M Futures mark/index, funding, open-interest and basis data. Binance and Coinbase recent-trade endpoints apply event-time freshness checks; ticker snapshots and OHLCV candle windows remain explicitly unverified as latest-trade observations. The five-timeframe analyst API preserves venue identity and withholds scenarios when its data-quality gates fail.
 
 ## Run locally
 Requirements: Python 3.11+.
@@ -60,7 +60,8 @@ The existing Render Web Service is on the Free plan. Free-tier sleep behavior, q
 - The Coinbase candle endpoint is limited to 350 buckets per request.
 - General historical market-data persistence, continuous market-data collection, WebSocket streaming and order books are not implemented. Bybit and Kraken currently provide ticker snapshots only; Binance is the chart OHLCV source and Coinbase provides a separate candle endpoint.
 - The coin directory and gainers/losers/volume panels are based on CoinGecko aggregated data; rankings are derived from a top-100-by-market-cap universe, not every listed asset.
-- The four-hour signal workflow is scaffolding only until it is merged to the default branch, the schedule variable is enabled after billing review, and the Render read-only archive token is configured. The private archive branch has not yet been verified as operational.
+- The four-hour signal workflow is implemented but not operational until it is merged to the default branch, the schedule variable is enabled after billing review, and the Render read-only archive token is configured. The private archive branch has not yet been verified as operational.
+- Binance USDⓈ-M Futures metrics are separate from Spot data. Mark/index price and current open interest have event-time freshness checks; historical funding/OI/basis records are not live-verified. Public comprehensive liquidation history and top-trader long/short ratios are not provided.
 - Technical analysis is descriptive and does not generate trading instructions.
 
 See [Architecture](docs/ARCHITECTURE.md), [Data contract](docs/DATA_CONTRACT.md), [Frontend and analysis](docs/FRONTEND_AND_ANALYSIS.md), and [Roadmap](docs/ROADMAP.md).
