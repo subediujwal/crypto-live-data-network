@@ -88,7 +88,7 @@ test("price refresh lock prevents overlapping provider requests", async () => {
   assert.equal(h.context.pricesLoading, false);
 });
 
-test("top-ten section loads CoinGecko market-cap rankings and labels aggregated data", () => {
+test("top-ten section loads aggregated market-cap rankings and labels source status", () => {
   assert.match(source, /\/api\/v1\/coins\/top-market-cap/);
   assert.match(source, /loadTopCoins\(\)/);
   assert.match(source, /setInterval\(\(\)=>\{if\(!document\.hidden\)loadTopCoins\(\);\},300000\)/);
