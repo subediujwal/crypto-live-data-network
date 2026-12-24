@@ -594,56 +594,57 @@ function analystPrice(value,quote){
  return new Intl.NumberFormat("en-US",{maximumFractionDigits:number<1?8:4}).format(number)+(quote?" "+quote:"");
 }
 function renderAnalystScenario(label,scenario,quote){
- if(!scenario)return '<article class="analyst-scenario unavailable"><h3>'+safe(label)+'</h3><p>No eligible scenario. Required candle coverage or a fresh compatible reference trade is missing.</p></article>';
+ if(!scenario)return '<article class="analyst-scenario unavailable"><h3>'+safe(label)+'</h3><p>No eligible '+safe(label)+' scenario under the current evidence rules.</p></article>';
  const range=scenario.entry_reference_range||{},targets=Array.isArray(scenario.targets)?scenario.targets:[];
  const confidence=scenario.confidence||{};
  const direction=label==="BUY"?"buy":"sell";
- return '<article class="analyst-scenario '+direction+'"><div class="analyst-scenario-head"><h3>'+safe(label)+' SCENARIO</h3><span class="tag">'+safe(String(scenario.status||"conditional").replaceAll("_"," "))+'</span></div>'+
-  '<p class="analyst-scenario-note">Conditional setup · activation is still required</p>'+
+ return '<article class="analyst-scenario '+direction+'"><div class="analyst-scenario-head"><h3>'+safe(label)+' SCENARIO</h3><span class="tag">CONDITIONAL</span></div>'+
+  '<p class="analyst-scenario-note">Research scenario only · waiting for confirmation</p>'+
   '<div class="analyst-level-grid"><div><span>ENTRY REFERENCE RANGE</span><b>'+analystPrice(range.low,quote)+' – '+analystPrice(range.high,quote)+'</b></div><div><span>TRIGGER</span><b>'+analystPrice(range.trigger,quote)+'</b></div><div><span>INVALIDATION</span><b>'+analystPrice(scenario.invalidation_level,quote)+'</b></div><div><span>TARGET 1</span><b>'+analystPrice(targets[0],quote)+'</b></div><div><span>TARGET 2</span><b>'+analystPrice(targets[1],quote)+'</b></div><div><span>EVIDENCE SCORE</span><b>'+safe(confidence.score??"—")+'/100 · '+safe(confidence.label||"unrated")+'</b></div></div>'+
   '<p class="analyst-activation">'+safe(scenario.activation_condition||"Activation condition unavailable.")+'</p>'+
   '<p class="fine-print">Illustrative risk/reward: target 1 '+safe(scenario.risk_reward?.target_1??"—")+'R · target 2 '+safe(scenario.risk_reward?.target_2??"—")+'R. Evidence score is not a probability.</p></article>';
 }
 function renderAnalystReport(report){
- const quote=report.candle_quote_currency||report.current_market?.quote_currency||"";
+ const quote=report.current_market?.quote_currency||"";
  const quality=report.data_quality||{},market=report.current_market||{};
- const bias=String(report.research_bias||"insufficient_data").replaceAll("_"," ");
- $("analyst-status").textContent=String(report.research_status||"unknown").replaceAll("_"," ").toUpperCase()+" · "+bias+" · generated "+(report.generated_at?new Date(report.generated_at).toLocaleString():"time unavailable");
+ const signal=String(report.signal||"HOLD").toUpperCase();
+ const coverage=Array.isArray(report.timeframes)?report.timeframes:[];
+ $("analyst-status").textContent=signal+" · "+String(report.research_status||"unknown").replaceAll("_"," ")+" · generated "+(report.generated_at?new Date(report.generated_at).toLocaleString():"time unavailable");
  $("analyst-summary").innerHTML='<div class="analyst-summary-grid">'+
-  '<article><span>REFERENCE PRICE</span><b>'+analystPrice(market.price,quote)+'</b><small>'+safe(market.source||"No verified venue")+' · '+(market.live_verified===true?"fresh trade verified":"not live-verified")+'</small></article>'+
-  '<article><span>CANDLE COVERAGE</span><b>'+safe(quality.successful_timeframes??0)+' / 5</b><small>'+safe(quality.candle_coverage_status||quality.status||"unknown")+' timeframes</small></article>'+
-  '<article><span>TRADE REFERENCE</span><b>'+safe(quality.reference_trade_status||"unavailable")+'</b><small>'+safe(quality.reference_trade_venue||"No eligible venue")+' · '+safe(quality.reference_trade_quote_currency||quote)+'</small></article>'+
-  '<article><span>RESEARCH BIAS</span><b>'+safe(bias)+'</b><small>Not a calibrated prediction</small></article></div>';
+  '<article><span>MARKET SIGNAL</span><b>'+safe(signal)+'</b><small>'+safe(report.signal_direction||"no directional bias")+' · conditional research only</small></article>'+
+  '<article><span>REFERENCE PRICE</span><b>'+analystPrice(market.price,quote)+'</b><small>'+safe(market.exchange||"No verified venue")+' · '+(market.live_verified===true?"fresh trade verified":"not live-verified")+'</small></article>'+
+  '<article><span>CANDLE COVERAGE</span><b>'+coverage.filter(row=>row.data_status==="available").length+' / 3</b><small>'+safe(quality.candle_coverage||"unknown")+' · 1h / 4h / 1d</small></article>'+
+  '<article><span>TRADE REFERENCE</span><b>'+safe(quality.trade_reference||"unavailable")+'</b><small>'+(market.freshness_age_ms!=null?Math.round(market.freshness_age_ms/1000)+"s old":"event time unavailable")+'</small></article></div>';
  const scenarios=report.scenarios||{};
- $("analyst-scenarios").innerHTML=renderAnalystScenario("BUY",scenarios.bullish,quote)+renderAnalystScenario("SELL",scenarios.bearish,quote);
- const timeframeRows=Array.isArray(report.timeframes)?report.timeframes:[];
- $("analyst-timeframes").innerHTML=timeframeRows.length?'<div class="table-wrap analyst-table-wrap"><table><thead><tr><th>TIMEFRAME</th><th>STATUS</th><th>TREND</th><th>RSI 14</th><th>MACD HISTOGRAM</th><th>BREAKOUT</th><th>COMPLETED CANDLES</th><th>LAST CANDLE CLOSE</th></tr></thead><tbody>'+
-  timeframeRows.map(row=>'<tr><td>'+safe(row.timeframe)+'</td><td>'+safe(row.data_status||"unavailable")+'</td><td>'+safe(row.trend||"unknown")+'</td><td>'+analystPrice(row.rsi_14,"")+'</td><td>'+analystPrice(row.macd_histogram,"")+'</td><td>'+safe(row.breakout||"unknown")+'</td><td>'+safe(row.completed_candles??0)+'</td><td>'+safe(row.latest_completed_candle_close_time?new Date(row.latest_completed_candle_close_time).toLocaleString():"Unavailable")+'</td></tr>').join("")+'</tbody></table></div>':'<div class="empty">No timeframe rows returned.</div>';
- const exchanges=Array.isArray(report.exchange_comparison)?report.exchange_comparison:[];
- $("analyst-exchanges").innerHTML=exchanges.length?'<div class="table-wrap analyst-table-wrap"><table><thead><tr><th>VENUE</th><th>PAIR</th><th>QUOTE</th><th>PRICE</th><th>STATUS</th><th>EVENT TIME</th><th>REFERENCE ELIGIBLE</th></tr></thead><tbody>'+
-  exchanges.map(row=>'<tr><td>'+safe(row.exchange||"unknown")+'</td><td>'+safe(row.symbol||"—")+'</td><td>'+safe(row.quote_currency||"—")+'</td><td>'+analystPrice(row.price,row.quote_currency)+'</td><td>'+safe(row.data_status||"unavailable")+'</td><td>'+safe(row.source_timestamp?new Date(row.source_timestamp).toLocaleString():"Unavailable")+'</td><td>'+safe(row.reference_eligible===true?"Yes":"No")+'</td></tr>').join("")+'</tbody></table></div>':'<div class="empty">No recent-trade observations returned.</div>';
+ $("analyst-scenarios").innerHTML=(signal==="HOLD"?'<article class="analyst-scenario unavailable"><h3>HOLD · NO OPPORTUNITY</h3><p>No directional scenario passed all required trend, momentum, structure, candle-freshness and recent-trade checks. No BUY or SELL setup is displayed.</p></article>':"")+renderAnalystScenario("BUY",scenarios.bullish,quote)+renderAnalystScenario("SELL",scenarios.bearish,quote);
+ const timeframeRows=coverage;
+ $("analyst-timeframes").innerHTML=timeframeRows.length?'<div class="table-wrap analyst-table-wrap"><table><thead><tr><th>TIMEFRAME</th><th>STATUS</th><th>VENUE</th><th>TREND</th><th>RSI 14</th><th>MACD HISTOGRAM</th><th>BREAKOUT</th><th>STRUCTURE</th><th>CANDLES</th></tr></thead><tbody>'+
+  timeframeRows.map(row=>{const a=row.analysis||{};return '<tr><td>'+safe(row.timeframe)+'</td><td>'+safe(row.data_status||"unavailable")+'</td><td>'+safe(row.exchange||"—")+'</td><td>'+safe(a.trend||"unknown")+'</td><td>'+analystPrice(a.rsi_14,"")+'</td><td>'+analystPrice(a.macd_histogram,"")+'</td><td>'+safe(a.breakout||"unknown")+'</td><td>'+safe(a.market_structure||"unknown")+'</td><td>'+safe(row.sample_size??0)+'</td></tr>';}).join("")+
+  '</tbody></table></div>':'<div class="empty">No timeframe rows returned.</div>';
+ $("analyst-exchanges").innerHTML='<div class="analyst-provenance"><p><b>Trade source:</b> '+safe(market.source||"Unavailable")+'</p><p><b>Trade event time:</b> '+safe(market.source_timestamp?new Date(market.source_timestamp).toLocaleString():"Unavailable")+'</p><p><b>Trade received:</b> '+safe(market.received_at?new Date(market.received_at).toLocaleString():"Unavailable")+'</p><p><b>Source:</b> '+safe(quality.source||"Binance Spot market data")+'</p></div><div class="table-wrap analyst-table-wrap"><table><thead><tr><th>TIMEFRAME</th><th>VENUE</th><th>DATA SOURCE</th><th>SOURCE TIME</th><th>RECEIVED</th><th>AGE (MS)</th></tr></thead><tbody>'+
+  coverage.map(row=>'<tr><td>'+safe(row.timeframe)+'</td><td>'+safe(row.exchange||"—")+'</td><td>'+safe(row.source||"—")+'</td><td>'+safe(row.source_timestamp?new Date(row.source_timestamp).toLocaleString():"Unavailable")+'</td><td>'+safe(row.received_at?new Date(row.received_at).toLocaleString():"Unavailable")+'</td><td>'+safe(row.candle_age_ms??"—")+'</td></tr>').join("")+'</tbody></table></div>';
  const reasons=Array.isArray(quality.reasons)?quality.reasons:[];
- const warnings=Array.isArray(quality.warnings)?quality.warnings:[];
- $("analyst-quality").textContent="Data quality: "+String(quality.status||"unknown")+" · "+(quality.missing_timeframes?.length?"Missing: "+quality.missing_timeframes.join(", ")+". ":"")+(reasons.length?"Reasons: "+reasons.join(" "):"")+(warnings.length?" Warnings: "+warnings.join(" "):"")+" Report is_trading_signal="+String(report.is_trading_signal)+"; execution_enabled="+String(report.execution_enabled)+".";
+ const limitations=Array.isArray(report.limitations)?report.limitations:[];
+ $("analyst-quality").textContent="Data quality: "+String(quality.candle_coverage||"unknown")+" · trade reference "+String(quality.trade_reference||"unavailable")+" · fallback_used="+String(quality.fallback_used===true)+". "+(reasons.length?"Reasons: "+reasons.join(" "):"")+(limitations.length?" Limitations: "+limitations.join(" "):"")+" is_trading_signal="+String(report.is_trading_signal)+"; execution_enabled="+String(report.execution_enabled)+".";
 }
 async function loadAnalystResearch(){
  const input=$("analyst-symbol"),button=$("analyst-run"),status=$("analyst-status");
  const symbol=String(input?.value||"").trim().toUpperCase();
- if(!/^[A-Z0-9]{3,30}$/.test(symbol)){status.textContent="Enter a valid venue-native spot pair, for example BTCUSDT.";return;}
- button.disabled=true;button.textContent="Analysing five timeframes…";status.textContent="Requesting completed candles and fresh exchange observations for "+symbol+".";
+ if(!/^[A-Z0-9]{5,30}$/.test(symbol)){status.textContent="Enter a valid supported spot pair, for example BTCUSDT.";return;}
+ button.disabled=true;button.textContent="Checking three timeframes…";status.textContent="Requesting completed 1h, 4h and 1d candles plus a fresh Binance trade for "+symbol+".";
  $("analyst-summary").innerHTML='<div class="empty">Loading source-aware market research…</div>';
  $("analyst-scenarios").innerHTML="";$("analyst-timeframes").textContent="Loading timeframe evidence…";
- $("analyst-exchanges").textContent="Loading exchange observations…";$("analyst-quality").textContent="";
+ $("analyst-exchanges").textContent="Loading source provenance…";$("analyst-quality").textContent="";
  try{
-  const report=await get("/api/v1/analysis/analyst/"+encodeURIComponent(symbol),{timeoutMs:90000});
-  if(report.report_type!=="deterministic_ai_ready_market_research"||report.symbol!==symbol)throw new Error("Analyst API returned an unsupported report or different market symbol.");
+  const report=await get("/api/v1/analysis/signal/"+encodeURIComponent(symbol),{timeoutMs:90000});
+  if(report.report_type!=="three_timeframe_conditional_market_signal"||report.symbol!==symbol)throw new Error("Signal API returned an unsupported report or different market symbol.");
   renderAnalystReport(report);
  }catch(error){
-  const message=error?.status===403?"The five-timeframe analyst API is private-mode-only. No BUY or SELL scenario is displayed in public mode. Keep this endpoint protected; the website access mode must be configured privately before this panel can return reports.":"Research unavailable: "+String(error?.message||error);
+  const message=error?.status===429?"Shared signal request limit reached. "+String(error.message||"Wait before retrying."):"Research unavailable: "+String(error?.message||error);
   status.textContent=message;$("analyst-summary").innerHTML='<div class="empty">'+safe(message)+'</div>';
   $("analyst-scenarios").innerHTML="";$("analyst-timeframes").textContent="Unavailable.";
-  $("analyst-exchanges").textContent="Unavailable.";$("analyst-quality").textContent="No signal is inferred from missing or restricted data.";
- }finally{button.disabled=false;button.textContent="Run five-timeframe research ↗";}
+  $("analyst-exchanges").textContent="Unavailable.";$("analyst-quality").textContent="No signal is inferred from missing, stale or restricted data.";
+ }finally{button.disabled=false;button.textContent="Run market signal research ↗";}
 }
 if($("analyst-run"))$("analyst-run").addEventListener("click",loadAnalystResearch);
 if($("analyst-symbol"))$("analyst-symbol").addEventListener("keydown",event=>{if(event.key==="Enter")loadAnalystResearch();});
