@@ -94,7 +94,11 @@ def build_research_signal(report, *, generated_at=None, expiry_hours=4, min_conf
         "data_quality": report.get("data_quality"),
         "timeframes": report.get("timeframes"),
         "no_opportunity_reasons": reasons,
-        "outcome": {"status": "pending", "r_multiple": None, "evaluated_at": None},
+        "outcome": {
+            "status": "pending" if status == "active" else direction,
+            "r_multiple": None,
+            "evaluated_at": None,
+        },
         "is_trading_signal": False,
         "execution_enabled": False,
         "methodology": "Research-only four-hour record derived from the deterministic analyst report. No trade is placed. The record expires after the configured horizon.",
@@ -244,6 +248,9 @@ def summarize_signal_performance(signals):
         "win_rate_pct": round(wins / resolved * 100, 2) if resolved else None,
         "average_r_multiple": round(sum(multiples) / len(multiples), 3) if multiples else None,
         "ambiguous_excluded_from_win_rate": counts.get("ambiguous_intrabar", 0),
-        "unresolved_excluded_from_win_rate": counts.get("pending", 0) + counts.get("expired_unresolved", 0),
+        "unresolved_excluded_from_win_rate": (
+            counts.get("pending", 0) + counts.get("awaiting_entry", 0)
+            + counts.get("expired_unresolved", 0) + counts.get("expired_untriggered", 0)
+        ),
         "is_backtested_probability": False,
     }
