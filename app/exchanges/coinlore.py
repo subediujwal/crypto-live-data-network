@@ -286,7 +286,7 @@ class CoinLoreAdapter:
                         "change_24h_pct": change,
                         "source_timestamp": self._optional_source_timestamp(source_timestamp),
                         "received_at": response_received_at,
-                        "data_status": "aggregated_market_data" if not missing_fields else "partial_market_data",
+                        "data_status": ("price_unavailable" if all(value is None for value in (price, market_cap, volume, change)) else ("aggregated_market_data" if not missing_fields else "partial_market_data")),
                         "missing_fields": missing_fields,
                         "live_verified": False,
                     })
@@ -436,7 +436,7 @@ class CoinLoreAdapter:
                     "change_24h_pct": metrics["change_24h"],
                     "source_timestamp": quote.get("source_timestamp"),
                     "received_at": quote.get("received_at"),
-                    "data_status": "aggregated_market_data" if not missing_fields else "partial_market_data",
+                    "data_status": ("price_unavailable" if all(value is None for value in (price, market_cap, volume, change)) else ("aggregated_market_data" if not missing_fields else "partial_market_data")),
                     "missing_fields": missing_fields,
                     "live_verified": False,
                 })
