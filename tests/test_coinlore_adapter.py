@@ -629,7 +629,7 @@ def test_top_10000_force_retry_does_not_bypass_a_valid_ready_cache():
     status = adapter.start_background_refresh(force=True)
 
     assert status["status"] == "ready"
-    assert status["cache_status"] == "cached"
+    assert status["received_at"] == "2026-12-25T00:00:00Z"
     assert adapter._refresh_thread is None
 
 
