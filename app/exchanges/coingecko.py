@@ -99,7 +99,10 @@ class CoinGeckoAdapter:
             self._catalogue_received_at = datetime.now(timezone.utc).isoformat()
             return catalogue
 
-    def get_directory(self, *, search: str = "", page: int = 1, limit: int = 50) -> dict:
+    def get_directory(
+        self, *, search: str = "", page: int = 1, limit: int = 50,
+        ids: list[str] | None = None,
+    ) -> dict:
         if not isinstance(page, int) or page < 1:
             raise ValueError("page must be at least 1")
         if not isinstance(limit, int) or not 1 <= limit <= 100:
@@ -107,16 +110,38 @@ class CoinGeckoAdapter:
         if not isinstance(search, str) or len(search) > 100:
             raise ValueError("search must be 100 characters or fewer")
         catalogue = self._get_catalogue()
-        term = search.strip().casefold()
-        matches = catalogue if not term else [
-            item for item in catalogue
-            if term in item["name"].casefold()
-            or term in item["symbol"].casefold()
-            or term in item["id"].casefold()
-        ]
-        total = len(matches)
-        start = (page - 1) * limit
-        selected = matches[start:start + limit]
+        requested_ids = []
+        missing_ids = []
+        if ids is not None:
+            if search.strip():
+                raise ValueError("ids cannot be combined with search.")
+            if not isinstance(ids, list) or not 1 <= len(ids) <= 50:
+                raise ValueError("ids must contain between 1 and 50 CoinGecko IDs.")
+            for coin_id in ids:
+                if not isinstance(coin_id, str) or not coin_id or len(coin_id) > 100 or not all(
+                    character.isalnum() or character == "-" for character in coin_id
+                ):
+                    raise ValueError("ids contains an invalid CoinGecko ID.")
+            if len(set(ids)) != len(ids):
+                raise ValueError("ids must not contain duplicates.")
+            requested_ids = list(ids)
+            catalogue_by_id = {item["id"]: item for item in catalogue}
+            selected = [catalogue_by_id[coin_id] for coin_id in requested_ids if coin_id in catalogue_by_id]
+            missing_ids = [coin_id for coin_id in requested_ids if coin_id not in catalogue_by_id]
+            total = len(selected)
+            page = 1
+            limit = max(1, len(requested_ids))
+        else:
+            term = search.strip().casefold()
+            matches = catalogue if not term else [
+                item for item in catalogue
+                if term in item["name"].casefold()
+                or term in item["symbol"].casefold()
+                or term in item["id"].casefold()
+            ]
+            total = len(matches)
+            start = (page - 1) * limit
+            selected = matches[start:start + limit]
         ids = [item["id"] for item in selected]
         prices: dict[str, dict] = {}
         cache_ages: dict[str, float] = {}
@@ -212,6 +237,8 @@ class CoinGeckoAdapter:
             "limit": limit,
             "total": total,
             "pages": (total + limit - 1) // limit,
+            "requested_ids": requested_ids,
+            "missing_ids": missing_ids,
             "price_data_status": "aggregated_not_exchange_specific",
             "live_verified": False,
             "coins": rows,
