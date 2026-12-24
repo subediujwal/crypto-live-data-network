@@ -3,12 +3,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 import os
 import re
+import threading
+import time
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.analysis.indicators import analyze_candles
+from app.analysis.analyst import build_analyst_report
 from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
 from app.exchanges.coinbase import CoinbaseAdapter
 from app.exchanges.bybit import BybitAdapter
@@ -27,6 +30,9 @@ kraken_adapter = KrakenAdapter()
 coingecko_adapter = CoinGeckoAdapter()
 WEB_DIR = Path(__file__).parent / "web"
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+
+_ANALYST_CACHE: dict[str, tuple[float, dict]] = {}
+_ANALYST_CACHE_LOCK = threading.Lock()
 
 
 @app.get("/", include_in_schema=False)
@@ -252,6 +258,90 @@ def get_coinbase_candles(
     except ExchangeDataError as exc:
         raise _upstream_http_error(exc, "coinbase") from exc
 
+
+
+@app.get("/api/v1/analyst/{symbol}", tags=["AI analyst"])
+def get_ai_analyst_report(symbol: str) -> dict:
+    """Build a cached, deterministic research snapshot for ChatGPT/Claude consumers."""
+    normalized = symbol.strip().upper()
+    if not re.fullmatch(r"[A-Z0-9]{5,20}", normalized):
+        raise HTTPException(status_code=422, detail="Use a valid venue pair such as BTCUSDT.")
+
+    with _ANALYST_CACHE_LOCK:
+        cached = _ANALYST_CACHE.get(normalized)
+        if cached and time.monotonic() - cached[0] < 30:
+            return {**cached[1], "cache_status": "cached", "cache_age_seconds": round(time.monotonic() - cached[0], 3)}
+
+    timeframe_rows = []
+    for interval in ("15m", "1h", "4h", "6h", "1d"):
+        try:
+            market = binance_adapter.get_klines(normalized, interval, 250)
+            analysis = analyze_candles(market["candles"])
+            timeframe_rows.append({
+                "timeframe": interval, "exchange": market["exchange"],
+                "source": market["source"], "source_url": market["source_url"],
+                "received_at": market["received_at"], "candle_count": len(market["candles"]),
+                "analysis_candle_count": analysis["sample_size"],
+                "data_status": market["data_status"], "live_verified": False,
+                "analysis": analysis,
+            })
+        except (ExchangeDataError, ValueError) as exc:
+            timeframe_rows.append({
+                "timeframe": interval, "exchange": "binance",
+                "data_status": "unavailable", "live_verified": False,
+                "error": str(exc),
+                "upstream_status": getattr(exc, "status_code", None),
+            })
+
+    observations = []
+
+    def record_observation(exchange, venue_symbol, quote_currency, fetch):
+        try:
+            data = fetch()
+            price = data.get("price", data.get("last_price"))
+            observations.append({
+                "exchange": exchange, "symbol": venue_symbol,
+                "quote_currency": quote_currency, "price": price,
+                "data_status": data.get("data_status", "unavailable"),
+                "live_verified": data.get("live_verified") is True,
+                "source_timestamp": data.get("source_timestamp"),
+                "received_at": data.get("received_at"),
+                "source": data.get("source"), "source_url": data.get("source_url"),
+            })
+        except (ExchangeDataError, ValueError) as exc:
+            observations.append({
+                "exchange": exchange, "symbol": venue_symbol,
+                "quote_currency": quote_currency, "price": None,
+                "data_status": "unavailable", "live_verified": False,
+                "source_timestamp": None, "received_at": None,
+                "error": str(exc), "upstream_status": getattr(exc, "status_code", None),
+            })
+
+    quote = "USDT" if normalized.endswith("USDT") else "USD" if normalized.endswith("USD") else None
+    record_observation("binance", normalized, quote, lambda: binance_adapter.get_recent_trade(normalized))
+    if quote:
+        base = normalized[:-4] if quote == "USDT" else normalized[:-3]
+        coinbase_base = "BTC" if base == "XBT" else base
+        record_observation("coinbase", f"{coinbase_base}-USD", "USD",
+                           lambda: coinbase_adapter.get_recent_trade(f"{coinbase_base}-USD"))
+        record_observation("bybit", normalized, quote, lambda: bybit_adapter.get_ticker(normalized))
+        kraken_base = "XBT" if base == "BTC" else base
+        kraken_pair = f"{kraken_base}USD"
+        record_observation("kraken", kraken_pair, "USD", lambda: kraken_adapter.get_ticker(kraken_pair))
+    else:
+        for exchange in ("coinbase", "bybit", "kraken"):
+            observations.append({
+                "exchange": exchange, "symbol": normalized, "quote_currency": None,
+                "price": None, "data_status": "unsupported_quote_for_cross_venue_comparison",
+                "live_verified": False, "source_timestamp": None, "received_at": None,
+            })
+
+    report = build_analyst_report(normalized, timeframe_rows, observations)
+    report["cache_status"] = "fresh"
+    report["cache_age_seconds"] = 0.0
+    with _ANALYST_CACHE_LOCK:
+        _ANALYST_CACHE[normalized] = (time.monotonic(), report)
+    return report
 
 @app.get("/api/v1/analysis/multi-timeframe/{symbol}", tags=["analysis"])
 def get_multi_timeframe_analysis(
