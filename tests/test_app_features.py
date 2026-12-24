@@ -8,9 +8,11 @@ def test_dashboard_and_static_assets_are_served():
     page = client.get("/")
     assert page.status_code == 200
     assert "Crypto Live Data Network" in page.text
+    assert "Search all listed coins" in page.text
+    assert 'id="global-coin-rows"' in page.text
     css = client.get("/static/styles.css")
     assert css.status_code == 200
-    assert "color-scheme:dark" in css.text
+    assert ".directory-tools" in css.text
     script = client.get("/static/app.js")
     assert script.status_code == 200
     assert "Loading Binance candlestick data" in script.text
@@ -20,13 +22,37 @@ def test_dashboard_and_static_assets_are_served():
     assert 'id="price-chart"' in page.text
 
 
-def test_data_quality_reports_two_independent_sources():
+def test_data_quality_reports_two_exchange_sources_and_global_catalogue():
     response = client.get("/api/v1/data-quality")
     assert response.status_code == 200
     body = response.json()
-    assert body["sources_configured"] == 2
-    assert {item["exchange"] for item in body["sources"]} == {"binance", "coinbase"}
+    assert body["sources_configured"] == 3
+    assert {item["exchange"] for item in body["sources"] if "exchange" in item} == {"binance", "coinbase"}
+    assert any(item.get("provider") == "coingecko" for item in body["sources"])
     assert body["live_verified"] is False
+
+
+def test_global_coin_directory_route_returns_paginated_asset_catalogue(monkeypatch):
+    from app import main
+    monkeypatch.setattr(main.coingecko_adapter, "get_directory", lambda **kwargs: {
+        "schema_version": "1.0", "catalogue_count": 12345, "total": 1,
+        "page": kwargs["page"], "limit": kwargs["limit"], "pages": 1,
+        "source": "CoinGecko Demo API", "live_verified": False,
+        "coins": [{"id": "bitcoin", "name": "Bitcoin", "symbol": "BTC",
+                   "price_usd": 67000, "change_24h_pct": 1.0,
+                   "data_status": "aggregated_price", "live_verified": False}],
+    })
+    response = client.get("/api/v1/coins?search=btc&page=1&limit=50")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["catalogue_count"] == 12345
+    assert body["coins"][0]["id"] == "bitcoin"
+    assert body["live_verified"] is False
+
+
+def test_global_coin_directory_validates_pagination():
+    response = client.get("/api/v1/coins?page=0")
+    assert response.status_code == 422
 
 
 def test_coinbase_candle_endpoint_preserves_venue(monkeypatch):
@@ -152,7 +178,7 @@ def test_shareable_coin_page_accepts_valid_binance_pair():
     assert "Market candles" in response.text
     assert 'id="chart-symbol"' in response.text
     assert 'id="coin-page-link"' in response.text
-    assert "24H QUOTE VOLUME" in response.text
+    assert "Search all listed coins" in response.text
 
 
 def test_shareable_coin_page_rejects_invalid_pair():
@@ -184,3 +210,4 @@ def test_dashboard_requests_stats_independently_and_has_periodic_refresh():
     assert "Promise.allSettled" in script
     assert 'setInterval(()=>{if(!document.hidden)loadPrices();},30000)' in script
     assert "nextPriceRefreshAt" in script
+    assert "loadGlobalCoins" in script
