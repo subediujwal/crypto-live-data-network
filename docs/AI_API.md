@@ -69,3 +69,7 @@ Labels: high 75–100, moderate 50–74, low 0–49. These labels describe the a
 - Provider outages, stale trades, missing candles and unsupported pairs remain visible as unavailable/degraded states.
 - The endpoint is for research only. It is not investment advice, does not submit orders, and has no trading execution capability.
 - The 30-second cache is process-local and resets when the service restarts.
+
+
+## Four-hour research signals
+The analyst report feeds a separate four-hour signal engine. Signal generation is performed by `scripts/run_signal_cycle.py` and the guarded workflow `.github/workflows/four-hour-signals.yml`. The engine records neutral/no-opportunity outcomes rather than forcing a direction. Historical records and performance summaries are committed to the private `signals/archive` branch. See the README for required repository variable and Render read-only token configuration.
