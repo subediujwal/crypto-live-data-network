@@ -337,3 +337,12 @@ Important: this review note may predate the current README and implementation. D
 - Adapter fetches ten 100-row pages sequentially, validates rank sequence and descending market cap, preserves each page's provider sync timestamp and server receipt timestamp, and caches five minutes. Dashboard polls five minutes and links visible CoinLore attribution.
 - Existing Top 100 path unchanged; Top 1,000 stays aggregated and explicitly not live-verified.
 - Automated tests added for pagination, completeness, sorting, cache and unavailable/malformed states. CI and live endpoint verification pending at this checkpoint.
+
+
+### Top 1,000 CoinLore migration — CI and merge checkpoint
+- PR #11: https://github.com/subediujwal/crypto-live-data-network/pull/11.
+- Final exact-head commit tested: 1fd7315206787d9f434c5067ea7d945aa68568f4.
+- GitHub Actions run 51614868984 completed successfully on that exact head: frontend JavaScript syntax, full backend pytest suite, and frontend market-data regression suite all passed.
+- PR #11 merged by squash to main as 0b40d14514c7ee2105211fe63dfbfa20e5ca4907.
+- The adapter observes CoinLore's fair-use pacing by waiting one second between page requests; successful results are cached five minutes.
+- Production deploy is now authorized by the owner but has not yet been triggered at this checkpoint. Render auto-deploy remains disabled. After deployment, verify the live Top-1,000 endpoint and rendered dashboard before claiming the data is available.
