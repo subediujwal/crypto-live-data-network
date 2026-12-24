@@ -50,6 +50,33 @@ def test_global_coin_directory_route_returns_paginated_asset_catalogue(monkeypat
     assert body["live_verified"] is False
 
 
+
+def test_top_market_cap_route_returns_exactly_ten_aggregated_assets(monkeypatch):
+    from app import main
+    rows = [{
+        "id": f"asset-{i}", "name": f"Asset {i}", "symbol": f"A{i}",
+        "market_cap_rank": i, "price_usd": 100 - i,
+        "market_cap_usd": 1000000 - i, "change_24h_pct": 1.5,
+        "source_timestamp": "2026-12-24T00:00:00+00:00",
+        "received_at": "2026-12-24T00:00:01+00:00",
+        "data_status": "aggregated_market_data", "live_verified": False,
+    } for i in range(1, 11)]
+    monkeypatch.setattr(main.coingecko_adapter, "get_top_market_cap", lambda **kwargs: {
+        "schema_version": "1.0", "source": "CoinGecko Demo API",
+        "sort": "market_cap_desc", "limit": 10,
+        "data_status": "aggregated_not_exchange_specific",
+        "live_verified": False, "coins": rows,
+    })
+    response = client.get("/api/v1/coins/top-market-cap")
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body["coins"]) == 10
+    assert [coin["market_cap_rank"] for coin in body["coins"]] == list(range(1, 11))
+    assert body["live_verified"] is False
+    assert all(coin["live_verified"] is False for coin in body["coins"])
+
+
+
 def test_global_coin_directory_validates_pagination():
     response = client.get("/api/v1/coins?page=0")
     assert response.status_code == 422
