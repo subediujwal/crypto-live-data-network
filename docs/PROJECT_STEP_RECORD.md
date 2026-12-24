@@ -624,3 +624,15 @@ Important: this review note may predate the current README and implementation. D
 - Correction: assert the actual stable prefix `empty.textContent="Loading "+venueLabel+" candlestick data` and retain the selector/source-note assertions.
 - Commit: `c56a95daaf82ef451b15b3da6b31a0a6791585c8`.
 - Frontend workflow #150 passed **2/2**. Backend CI must be rerun after this assertion correction.
+
+
+### 2026-12-24 18:30 NPT — CLDN-031: diagnose and add automatic latest-chart refresh
+- User report: "I can't see live chat data" interpreted as a report that live chart/market data was not visible.
+- Production inspection: Render service `srv-dcme15bl550s738dak50` is a Free web service on `main`, auto-deploy off. Latest live deployment observed was commit `6f2d2b91ae054a43128f37521ead7be8e4eb2aff` (deployment `dep-dcmg71u1egvs73ecg5g0`, status live). The open PR #2 feature branch is not the deployed main branch. Render request and warning/error log queries returned no records in the queried window. The web inspection tool could not access the production onrender.com API endpoints, so actual upstream production market-data responses remain unverified.
+- Root cause confirmed in source: `loadChart()` was called on page startup and user interactions only. No timer refreshed the selected chart, so the forming candle remained frozen until manual reload/change. Candle API responses explicitly set `live_verified=false`; candle bucket snapshots are not latest-trade verification.
+- Change: latest-window chart now polls the selected venue's REST candles every 30 seconds while the page is visible. A guard prevents overlapping refresh calls. Historical browsing pauses polling; the Latest control returns to the auto-refreshing window. Chart metadata now shows the provider receipt time, whether the last candle is still forming or closed, and whether the view is auto-refreshing or historical. Venue/quote distinction is preserved.
+- Files changed: `app/web/app.js`, `tests/test_app_features.py`, `docs/FRONTEND_AND_ANALYSIS.md`, `docs/ROADMAP.md`.
+- Commits: `03f9ce675f8b181801b4edfeb7409d77fbd8bfbd` (chart refresh implementation), `6c70ab7394a5bf70767b23ab2fb7d2d30f0a3293` (regression assertions).
+- Tests added: static regression checks for 30-second polling, historical pause, overlapping-refresh guard, candle finality label and non-live-trade disclaimer. CI status pending at record time; no local runner is available in this tool session.
+- Production: no source changes deployed; no deployment triggered. Current live deployment remains on main commit `6f2d2b9...`. Do not claim the user can see the fix until it is merged/deployed and externally verified.
+- Next: obtain CI on the latest feature branch; inspect any failures. After merge/deployment is explicitly authorized, verify public chart endpoints and the rendered page on production. Separately investigate why the user's reported production live-data widgets may be unavailable; the current web inspection tool could not directly fetch the production endpoints.
