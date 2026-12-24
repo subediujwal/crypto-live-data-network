@@ -20,21 +20,29 @@ async function loadPrices(){
  if(pricesLoading||Date.now()<nextPriceRefreshAt)return;
  pricesLoading=true;
  const assets=[
-  {name:"Bitcoin",symbol:"BTCUSDT",quote:"USDT",endpoint:"/api/v1/last-trade/binance/BTCUSDT",statsEndpoint:"/api/v1/stats/24h/binance/BTCUSDT"},
-  {name:"Ethereum",symbol:"ETHUSDT",quote:"USDT",endpoint:"/api/v1/last-trade/binance/ETHUSDT",statsEndpoint:"/api/v1/stats/24h/binance/ETHUSDT"}
+  {name:"Bitcoin",symbol:"BTC",product:"BTC-USD"},
+  {name:"Ethereum",symbol:"ETH",product:"ETH-USD"}
  ];
  try{
-  const results=await Promise.all(assets.map(async x=>{
-   const [tradeResult,statsResult]=await Promise.allSettled([get(x.endpoint),get(x.statsEndpoint)]);
-   return {...x,d:tradeResult.status==="fulfilled"?tradeResult.value:null,stats:statsResult.status==="fulfilled"?statsResult.value:null,error:tradeResult.status==="rejected"?tradeResult.reason:null,statsError:statsResult.status==="rejected"?statsResult.reason:null};
+  const results=await Promise.all(assets.map(async asset=>{
+   try{return {...asset,data:await get("/api/v1/last-trade/coinbase/"+asset.product+"?max_age_seconds=30")};}
+   catch(error){return {...asset,error};}
   }));
-  const delays=results.flatMap(x=>[x.error?.retryAfter,x.statsError?.retryAfter]).filter(x=>Number.isFinite(x)&&x>0);
-  if(delays.length)nextPriceRefreshAt=Date.now()+Math.max(...delays)*1000;
-  for(const ticker of ["BTC","ETH"]){
-   const item=results.find(x=>x.symbol.startsWith(ticker));
-   if(item?.d){$(ticker.toLowerCase()+"-price").textContent=fmt(item.d.price,item.quote);$(ticker.toLowerCase()+"-meta").textContent="Binance · "+item.d.data_status;}
-   else if(item?.stats){$(ticker.toLowerCase()+"-price").textContent=fmt(item.stats.last_price,item.quote);$(ticker.toLowerCase()+"-meta").textContent="Binance 24h ticker · not event-time verified";}
-   else{$(ticker.toLowerCase()+"-price").textContent="—";$(ticker.toLowerCase()+"-meta").textContent="Exchange feed unavailable";}
+  const retryDelays=results.map(item=>item.error?.retryAfter).filter(value=>Number.isFinite(value)&&value>0);
+  if(retryDelays.length)nextPriceRefreshAt=Date.now()+Math.max(...retryDelays)*1000;
+  for(const item of results){
+   const key=item.symbol.toLowerCase();
+   if(!item.data){
+    $(key+"-price").textContent="—";
+    $(key+"-meta").textContent="Coinbase · UNAVAILABLE · "+(item.error?.message||"No trade response");
+    continue;
+   }
+   const trade=item.data;
+   const ageMs=Number(trade.freshness?.age_ms);
+   const ageLabel=Number.isFinite(ageMs)?" · event age "+Math.max(0,Math.round(ageMs/1000))+"s":" · event age unavailable";
+   const status=trade.live_verified===true?"LIVE-VERIFIED":trade.data_status==="stale_trade"?"STALE":"NOT LIVE-VERIFIED";
+   $(key+"-price").textContent=fmt(trade.price,"USD");
+   $(key+"-meta").textContent="Coinbase "+item.product+" · "+status+ageLabel+" · event "+(trade.source_timestamp||"timestamp unavailable")+" · received "+(trade.received_at||"time unavailable");
   }
  }finally{pricesLoading=false;}
 }
