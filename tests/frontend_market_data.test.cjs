@@ -7,6 +7,7 @@ const { test } = require("node:test");
 const webDir = path.join(__dirname, "..", "app", "web");
 const source = fs.readFileSync(path.join(webDir, "app.js"), "utf8");
 const html = fs.readFileSync(path.join(webDir, "index.html"), "utf8");
+const cssForTest = fs.readFileSync(path.join(webDir, "styles.css"), "utf8");
 const start = source.indexOf("async function loadPrices(){");
 const end = source.indexOf("\n}\n\nconst compactUsd", start);
 assert.notEqual(start, -1, "dashboard price loader must exist");
@@ -134,4 +135,15 @@ test("Top 1000 directory loads, filters locally, paginates 50 rows, and refreshe
   assert.match(html, /id="top-1000-search"/);
   assert.match(html, /id="top-1000-rows"/);
   assert.match(html, /Data provided by/);
+});
+
+test("cryptocurrency logos appear in all directories with resilient fallbacks", () => {
+  assert.ok(source.includes("function coinLogo(coin)"));
+  assert.ok(source.includes("assets.coincap.io/assets/icons/"));
+  assert.ok(source.includes("cryptocurrency-icons@0.18.1/128/color/"));
+  assert.ok(source.includes("data-generic"));
+  assert.ok(source.split("coinLogo(coin)").length - 1 >= 3);
+  assert.match(html, /metric-coin-logo/);
+  assert.match(html, /Cryptocurrency logos are visual references only/);
+  assert.ok(cssForTest.includes(".coin-logo-image"));
 });

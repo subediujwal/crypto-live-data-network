@@ -64,3 +64,6 @@ The existing Render Web Service is on the Free plan. Free-tier sleep behavior, q
 - Technical analysis is descriptive and does not generate trading instructions.
 
 See [Architecture](docs/ARCHITECTURE.md), [Data contract](docs/DATA_CONTRACT.md), [Frontend and analysis](docs/FRONTEND_AND_ANALYSIS.md), and [Roadmap](docs/ROADMAP.md).
+
+## Cryptocurrency logos
+The dashboard displays coin marks beside assets in the Top 100, Top 1,000, and global catalogue, plus Bitcoin and Ethereum overview cards. Logo images are presentation-only and do not affect market-data provenance. The UI tries the CoinCap public icon CDN first, then the CC0 `cryptocurrency-icons` collection, and finally a ticker badge if no image exists. Image availability depends on third-party CDNs and browser connectivity.
