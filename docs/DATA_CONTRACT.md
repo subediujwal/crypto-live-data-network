@@ -61,7 +61,7 @@ The API returns venue-specific records. Planned sources or features are not repr
 `GET /api/v1/analysis/binance/{symbol}?interval=1h&limit=100` returns indicators and methodology for the exact candle window used. It is descriptive, not predictive or a trading recommendation.
 
 ## Status and aggregates
-Receipt time is ingestion metadata. Missing event timestamps remain null. Current responses do not claim live verification. Cross-exchange aggregation is not implemented; future aggregates must disclose method, included/excluded venues, time alignment, sample size and calculation time.
+Receipt time is ingestion metadata. Missing event timestamps remain null. Candle windows remain unverified; only a recent-trade endpoint with a valid exchange event timestamp can set `live_verified=true`. Cross-exchange aggregation is not implemented; future aggregates must disclose method, included/excluded venues, time alignment, sample size and calculation time.
 
 ## AI research summary
 `GET /api/v1/research/summary/{symbol}?interval=1h&limit=100` returns a versioned (`schema_version=1.0`) on-demand JSON snapshot containing:
@@ -75,7 +75,7 @@ Receipt time is ingestion metadata. Missing event timestamps remain null. Curren
 The summary is not persisted. A verified recent trade does not make the historical candle window `live_verified`.
 
 ## Multi-timeframe analysis
-`GET /api/v1/analysis/multi-timeframe/{symbol}?limit=100` independently fetches Binance 1h, 4h and 1d candles and retries an unavailable interval on Bybit Spot. Each timeframe reports its actual exchange, source URL, receipt timestamp, candle count, verification status and whether fallback was used. A failed interval remains unavailable while successful intervals are retained; if all sources fail, the endpoint returns 503 with both venue errors. If successful timeframes come from different venues, the response is marked `exchange=mixed`; the homepage refuses to calculate a single directional signal from mixed-venue frames. This is not a synchronized cross-timeframe snapshot.
+`GET /api/v1/analysis/multi-timeframe/{symbol}?limit=100` independently fetches Binance 1h, 4h and 1d candles and retries an unavailable interval on Bybit Spot. Each timeframe reports its actual exchange, source URL, receipt timestamp, candle count, verification status and whether fallback was used. A failed interval remains unavailable while successful intervals are retained; if all sources fail, the endpoint returns 503 with both venue errors. If successful timeframes come from different venues, the response is marked `exchange=mixed`; the homepage refuses to calculate a single directional signal from mixed-venue frames. Even when all candles come from one venue, a BUY/SELL research signal requires a separate recent trade whose exchange event timestamp passes the freshness check and whose venue matches all three candle windows. Historical candles alone never qualify. This is not a synchronized cross-timeframe snapshot.
 
 ## Rolling 24-hour statistics
 `GET /api/v1/stats/24h/binance/{symbol}` returns the Binance rolling 24-hour price change, percentage change, weighted average, open/high/low/last prices, base volume, quote volume, trade count and rolling-window boundaries. The response is `rolling_24h_statistics_unverified`; the window boundaries and local receipt timestamp do not prove the latest trade event time. Do not conflate the 24-hour statistics response with the independently verified recent-trade endpoint.
