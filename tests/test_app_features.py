@@ -45,12 +45,41 @@ def test_dashboard_and_static_assets_are_served():
     assert "loadHealth();loadHourlyResearch();loadPrices();loadTopCoins();loadTop1000();loadGlobalCoins();loadExchangeSnapshots();loadHomeSignal();" not in script.text
 
 
+def test_binance_futures_research_route_is_read_only_and_on_demand(monkeypatch):
+    from app import main
+
+    class FakeAdapter:
+        def get_research(self, symbol, interval="1h", limit=100):
+            return {
+                "exchange": "binance_futures", "symbol": symbol.upper(),
+                "interval": interval, "requested_candles": limit,
+                "live_verified": False, "trading_enabled": False,
+                "research_status": "partial", "sections": {},
+            }
+
+    monkeypatch.setattr(main, "binance_futures_research_adapter", FakeAdapter())
+    response = client.get("/api/v1/research/binance-futures/btcusdt?interval=4h&limit=60")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["exchange"] == "binance_futures"
+    assert body["symbol"] == "BTCUSDT"
+    assert body["interval"] == "4h"
+    assert body["requested_candles"] == 60
+    assert body["live_verified"] is False
+    assert body["trading_enabled"] is False
+
+
+def test_binance_futures_research_route_rejects_invalid_symbols():
+    response = client.get("/api/v1/research/binance-futures/BTCUSDT!")
+    assert response.status_code == 422
+
+
 def test_data_quality_reports_two_exchange_sources_and_global_catalogue():
     response = client.get("/api/v1/data-quality")
     assert response.status_code == 200
     body = response.json()
-    assert body["sources_configured"] == 6
-    assert {item["exchange"] for item in body["sources"] if "exchange" in item} == {"binance", "coinbase", "bybit", "kraken"}
+    assert body["sources_configured"] == 7
+    assert {item["exchange"] for item in body["sources"] if "exchange" in item} == {"binance", "binance_futures", "coinbase", "bybit", "kraken"}
     assert {item.get("provider") for item in body["sources"] if "provider" in item} == {"coinpaprika", "coinlore"}
     assert body["live_verified"] is False
 
