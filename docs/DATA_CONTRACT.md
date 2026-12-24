@@ -126,3 +126,7 @@ Scheduled runs are disabled by default. The workflow must first be present on th
 - The endpoint returns partial component data if one upstream metric fails; the overall quality state reports the number of successful components.
 - Top-trader long/short ratios and complete public liquidation history are not provided. The former requires an API key; the latter is not available from the discontinued legacy all-market REST endpoint. No private account or trading endpoint is used.
 - See [FUTURES_API.md](FUTURES_API.md) for the endpoint-level field reference.
+
+
+## Volatility and breakout scans
+`GET /api/v1/scanners/volatility` returns ATR(14)/close percentage, per-candle realized volatility, relative volatility rank, momentum and source/freshness fields. `GET /api/v1/scanners/breakouts` compares the latest completed close to the prior 20 completed candles; confirmation requires volume at least 1.5× the prior 20-candle average, RSI/MACD alignment and EMA20 trend alignment. These outputs are research classifications, not trading signals. See [SCANNERS.md](SCANNERS.md).
