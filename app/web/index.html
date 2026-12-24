@@ -30,6 +30,14 @@
 <div id="analyst-scenarios" class="analyst-scenarios"></div>
 <div id="analyst-exchanges" class="analyst-exchanges"></div>
 </section>
+<section class="section" id="market-scanners"><div class="section-head"><div><p class="eyebrow">07 / MARKET SCANNERS</p><h2>Volatility &amp; breakout scans</h2><span class="muted">Binance Spot · completed candles only · research scans, not trading signals</span></div><div class="scanner-controls"><button id="load-volatility" class="outline">Scan volatility · 1h</button><button id="load-breakouts" class="outline">Scan breakouts · 4h</button></div></div>
+<p id="scanner-status" class="notice">Run a volatility or breakout scan across the highest-volume eligible USDT pairs.</p>
+<div class="scanner-grid">
+<div><h3>VOLATILITY RANKING</h3><div class="table-wrap"><table id="volatility-table"><thead><tr><th>PAIR</th><th>ATR %</th><th>REALIZED VOL / BAR</th><th>REGIME</th><th>TREND</th><th>VOL RATIO</th></tr></thead><tbody><tr><td colspan="6">No volatility scan loaded.</td></tr></tbody></table></div></div>
+<div><h3>BREAKOUT CANDIDATES</h3><div class="table-wrap"><table id="breakout-table"><thead><tr><th>PAIR</th><th>STATUS</th><th>LEVEL</th><th>DISTANCE</th><th>VOL RATIO</th><th>RSI</th></tr></thead><tbody><tr><td colspan="6">No breakout scan loaded.</td></tr></tbody></table></div></div>
+</div>
+<p class="muted">Volatility regimes are relative ranks within the scanned universe. Breakout confirmation requires a close beyond the previous 20-candle range, at least 1.5x prior 20-candle volume, RSI/MACD alignment and EMA20 trend alignment. Historical volatility is per candle and is not annualized.</p>
+</section>
 <section class="section" id="futures-analytics"><div class="section-head"><div><p class="eyebrow">06 / DERIVATIVES MARKET DATA</p><h2>Futures analytics</h2><span class="muted">Binance USDⓈ-M public market data · no API key</span></div><button id="load-futures" class="outline">Load futures metrics</button></div>
 <p id="futures-status" class="notice">Select a USDT-margined pair in the chart and load mark price, funding, open interest and basis.</p>
 <div id="futures-metrics" class="futures-metrics"><article class="metric"><span>MARK PRICE</span><strong>—</strong><small>Awaiting futures data</small></article><article class="metric"><span>INDEX PRICE</span><strong>—</strong><small>Spot index reference</small></article><article class="metric"><span>LAST FUNDING</span><strong>—</strong><small>Historical funding event</small></article><article class="metric"><span>OPEN INTEREST</span><strong>—</strong><small>Base-asset contract quantity</small></article></div>
