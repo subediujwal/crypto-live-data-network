@@ -49,7 +49,7 @@ The API returns venue-specific records. Planned sources or features are not repr
 ## Bybit Spot candles
 - `GET /api/v1/candles/bybit/{symbol}?interval=1h&limit=100&category=spot` uses the public Bybit V5 `/v5/market/kline` endpoint; no API key is required for public Spot market data.
 - Supported intervals include 1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h, 6h, 12h, 1d and 1w. The adapter validates the provider's OHLCV fields, converts Unix-millisecond bucket starts to UTC, sorts oldest-to-newest, and records service `received_at`.
-- Bybit kline start times are candle-bucket opening times, not latest-trade event timestamps. Responses remain `live_verified=false`.
+- Bybit kline start times are candle-bucket opening times, not latest-trade event timestamps. The adapter reports `is_closed` using the bucket boundary and service receipt time; technical indicators exclude still-forming candles whenever finality metadata is present. Direct candle responses retain the incomplete latest bucket for charting. Responses remain `live_verified=false`.
 
 ## Production dashboard market-data path
 - BTC/ETH overview prices call Coinbase recent-trade routes: /api/v1/last-trade/coinbase/BTC-USD?max_age_seconds=30 and the corresponding ETH-USD route. Cards display source_timestamp, received_at, freshness.age_ms, data_status and live_verified. Stale observations are marked STALE; request failures clear the old price and show UNAVAILABLE.
@@ -107,7 +107,7 @@ This bridge is intended to test whether browser-based AI clients can retrieve th
 ## Hourly research snapshot
 - `GET /api/v1/research/hourly/latest` generates an on-demand snapshot for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT using 100 1h candles per market. Binance Spot is primary; failed candle requests may use Bybit Spot. Each market report retains its actual exchange, source URL, receipt time, candle window, technical analysis, data-quality state and limitations.
 - Complete snapshots are cached in process for up to 3600 seconds; partial snapshots retry after 300 seconds and fully unavailable snapshots after 60 seconds. The cache is cleared by Render Free sleep/restart. The endpoint does not require a GitHub read token.
-- `GET /api/v1/research/hourly/history` returns the last 24 process-local run summaries. This short history is also cleared on restart/sleep.
+- `GET /api/v1/research/hourly/latest?force=true` bypasses a still-fresh process cache when the user explicitly refreshes. `GET /api/v1/research/hourly/history` returns the last 24 process-local run summaries. This short history is also cleared on restart/sleep.
 - The hourly GitHub Actions publisher continues to archive `docs/research/latest.json` and a rolling 24-run `history.json` in the private repository for durable audit history. The website does not fetch these private files.
 - The dashboard triggers the on-demand snapshot when loaded and refreshes its view every five minutes. This is not a guaranteed scheduler while Render is asleep. Candle indicators remain `live_verified=false`; Binance trade observations are never combined with Bybit candles.
 
