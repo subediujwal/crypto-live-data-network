@@ -833,3 +833,14 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Exact branch-head CI `51676704202` passed 211 backend tests / 1 existing warning, frontend syntax and frontend market-data regressions.
 - Next: protect hourly `force=true` regeneration behind private-mode authentication; it remains callable in public mode with only a five-minute cooldown. Then review other force/expensive operations. Per-client limits remain deferred until trusted proxy identity is verified.
 - No Render access settings changed, no paid resources, and no production deployment.
+
+
+
+## 2026-12-25 handoff — forced hourly refresh guard in progress
+
+- Branch: `feat/hourly-force-private-guard`, based on current main after PR #64 merged private request-budget metrics.
+- No new request-budget middleware or metrics endpoint; current main already exposes authenticated private-only `GET /api/v1/ops/request-budgets`.
+- `force=true` on hourly latest now requires private mode and existing Basic auth. Five-minute cooldown remains. Normal latest/history reads and the frontend refresh button remain unchanged.
+- Force-refresh tests now use authenticated private-mode requests and include a public-mode denial case proving the generator is not called.
+- README's Top 10,000 status description corrected to read-only.
+- Exact-head CI pending. Do not merge until full backend/frontend CI passes and diff is reviewed. No production deployment.

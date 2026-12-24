@@ -201,6 +201,9 @@ def get_hourly_research_report(report_name: str, force: bool = Query(default=Fal
                 "limitations": ["History is process-local and is cleared when the free service restarts or sleeps."],
             }
 
+    if force and os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
+        raise HTTPException(status_code=403, detail="Forced report regeneration requires private application access.")
+
     with _hourly_research_lock:
         now = time.monotonic()
         cached_report = _hourly_research_cache.get("report")

@@ -1032,3 +1032,15 @@ Important: this review note may predate the current README and implementation. D
 - Exact branch-head CI run `51676704202` passed 211 backend tests / 1 existing warning, frontend JavaScript syntax and frontend market-data regressions.
 - Next security task: protect hourly `force=true` behind private-mode authentication; current public mode still permits this expensive operation subject to its five-minute cooldown. The user has not changed Render access mode or chosen public/private release model.
 - No Render settings, secrets, paid services, schedules, trading actions or production deployment changed.
+
+
+
+## 2026-12-25 — Forced hourly research access guard (in progress)
+
+- Current main already has private-only request-budget metrics from PR #64 at `2c6e327669f27d53cd5746bd91542058ae38e1d8`; no duplicate metrics endpoint or middleware was added.
+- Remaining finding from the continuation audit: `GET /api/v1/research/hourly/latest?force=true` can trigger provider refresh while access mode defaults to public, subject only to a five-minute process-local cooldown.
+- Inspected `app/web/app.js`: the dashboard refresh button calls the normal latest endpoint with a cache-busting timestamp and does not send `force=true`.
+- On branch `feat/hourly-force-private-guard`, forced latest regeneration now requires `APP_ACCESS_MODE=private`; existing Basic-auth middleware authenticates the request. History remains read-only and is not gated by the force flag.
+- Updated force-refresh tests to authenticate in private mode and added a public-mode denial test that verifies provider generation is not called.
+- Corrected README's stale Top 10,000 status description: status GET is read-only and does not start provider work.
+- Exact-head CI pending. No Render settings, environment variables, secrets, paid resources or production deployment changed.
