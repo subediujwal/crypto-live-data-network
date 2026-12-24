@@ -926,3 +926,14 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Provenance coverage is explicit; missing candle timestamps are not silently reported as complete.
 - Coinbase is called only for USD-quoted symbols, avoiding a wasted incompatible USD request for USDT/BUSD/FDUSD pairs.
 - The API contract labels the candle product as spot. The route remains private-only and is not connected to the separate public New Research website.
+
+
+## 2026-12-25 — Research-first dashboard redesign (active branch)
+
+- User requested removing the Top 10,000 coin directory if Global Coin Search already provides access to individual coin profiles, and using the space for market research and BUY/SELL scenarios.
+- Confirmed in source: Global Coin Search is independent of the Top 10,000 snapshot. It calls GET /api/v1/coins?search=..., returns up to 20 provider-ranked matches, and opens /asset/{coin_id} profiles with provider data, markets, liquidity, social metrics, history and daily candlestick chart where available.
+- The old Top 10,000 UI separately called the 100-page CoinLore snapshot endpoints and powered Top Gainers/Top Losers. It is redundant for asset discovery and has been removed from the frontend in branch feat/research-first-dashboard; the backend snapshot API/cache are retained but no longer called by the browser.
+- The replacement Market Research & Signals UI calls the existing GET /api/v1/analysis/analyst/{symbol} contract and renders conditional BUY/bullish and SELL/bearish scenarios, levels, risk/reward, evidence scores, five-timeframe evidence and venue observations.
+- Important access gate: the analyst endpoint intentionally returns HTTP 403 unless APP_ACCESS_MODE=private. The new UI explains this and shows no signal when public mode is active. Do not make the route public or put Basic-auth credentials in browser code. A private deployment requires an owner-configured Basic-auth username/password and explicit access-model decision.
+- No Render settings, environment variables, secrets, paid resources, production deployments, provider credentials, or trading functions were changed.
+- Next: run exact-head CI, audit frontend DOM/event references and source diff, review PR, merge source only if tests pass; production deployment remains a separate step.

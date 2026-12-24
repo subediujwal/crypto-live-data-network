@@ -42,7 +42,7 @@ This roadmap describes the current GitHub `main` implementation, not the older p
 - [x] Read-only Binance Futures research snapshot.
 - [x] Pure five-timeframe analyst report contract (15m, 1h, 4h, 6h, 1d) with quote-safe reference selection, event-time alignment, duplicate-timeframe rejection and bounded non-probabilistic evidence scoring.
 - [x] Integrate the analyst contract into a bounded, private-mode-only API route with independently reported candle coverage and recent-trade freshness (merged in PR #73; public website integration and deployment remain gated).
-- [ ] Evidence-gated BUY/SELL/HOLD research scenarios, with no-opportunity states and no execution capability.
+- [x] Evidence-gated bullish/bearish conditional research scenarios, with no-opportunity states and no execution capability (API contract and UI integrated; private-mode access gate remains).
 - [ ] Cross-venue and cross-timeframe comparison with explicit quote-currency and time-alignment rules.
 - [ ] Historical signal evaluation and a durable archive with verified retention semantics.
 
@@ -50,12 +50,12 @@ This roadmap describes the current GitHub `main` implementation, not the older p
 - [x] Responsive market dashboard, global search, menu navigation and mobile/desktop layouts.
 - [x] Binance/Coinbase chart and timeframe controls with source-aware labels.
 - [x] Top 100 market-cap table with five-page client pagination.
-- [x] Top 10,000 directory with filtering, pagination, retry/progress states and missing-field labels.
+- [x] Top 10,000 market-cap snapshot API and cache remain available for optional research jobs; its redundant website directory, 100-page refresh UI and derived mover pages were removed. Global Coin Search is the primary asset discovery path.
 - [x] Per-coin research profile at `/asset/{coin_id}`; selecting a directory asset opens its profile separately.
 - [x] Coin profile daily candlestick chart using CoinLore aggregated USD OHLCV, clearly not an exchange-native live feed.
 - [x] Research sections retain independent availability, source, timestamps and raw provider responses.
 - [ ] Accessible tabular OHLCV alternative for canvas charts and keyboard-operable chart exploration.
-- [ ] Selected-coin multi-timeframe analyst/signal summary in the primary search-to-chart hierarchy.
+- [x] Selected-symbol five-timeframe analyst workspace with conditional bullish/BUY and bearish/SELL scenarios, activation, invalidation and targets; the API remains private-mode-only and intentionally withholds results while the hosted service is in public mode.
 - [ ] Deeper, explicitly aligned exchange comparison views.
 
 ## Phase 6 — AI and scheduled research
@@ -89,3 +89,13 @@ This roadmap describes the current GitHub `main` implementation, not the older p
 - Render's current IP allowlist is `0.0.0.0/0`; the hosted site/API is reachable publicly even though the GitHub repository is private.
 - CoinPaprika Free is documented for personal use and public redistribution/licensing is not resolved for an unrestricted hosted site. Do not expose this source publicly as licensed until the access model or provider permission is resolved.
 - The old open PRs #2, #3 and #4 are based on stale/diverged branches. Review and port only still-needed changes; do not merge them wholesale.
+
+
+## 2026-12-25 — Research-first market workspace
+
+- Removed the Top 10,000 ranked directory, Top Gainers and Top Losers pages from the website navigation and frontend. The large CoinLore snapshot endpoint and backend cache are retained but no longer requested by the browser.
+- Kept Global Coin Search (GET /api/v1/coins) and per-asset research profiles (/asset/{coin_id}), so visitors can search the global catalogue and open available asset details without preloading 10,000 rankings.
+- Replaced the redundant directory/mover pages with a five-timeframe Market Research & BUY/SELL Scenarios workspace using the existing analyst contract.
+- UI displays conditional bullish/BUY and bearish/SELL scenarios, reference entry range, trigger, invalidation, targets, risk/reward, non-probabilistic evidence score, 15m/1h/4h/6h/1d evidence, venue observations and data-quality reasons.
+- The analyst API remains private-mode-only. The UI explicitly displays the access restriction and withholds scenarios in public mode. Do not weaken API access control or expose credentials in browser code to make the panel appear live.
+- All research is read-only. is_trading_signal=false and execution_enabled=false; no orders or automated execution are introduced.

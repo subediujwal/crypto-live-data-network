@@ -123,3 +123,10 @@ The five-timeframe analyst endpoint is merged to main (PR #73) but remains priva
 
 
 The private analyst API response preserves per-timeframe source URLs, latest completed candle close times, receipt times, completed-candle status and candle-cache age. Coinbase is queried only when the requested pair is USD-quoted; non-USD quote pairs do not spend a request on an incompatible USD product.
+
+
+## Research-first market discovery and scenarios
+
+Global Coin Search is the primary way to find assets. It queries the provider's global catalogue and opens individual research profiles without requiring a preloaded Top 10,000 ranking. The website's Top 10,000 ranked directory and its Top Gainers/Top Losers pages have been removed to avoid duplicating coin discovery and to prioritize research.
+
+The Market Research & BUY/SELL Scenarios workspace uses the five-timeframe analyst API (15m, 1h, 4h, 6h and 1d). It presents conditional bullish and bearish scenarios with trigger, invalidation, targets, risk/reward and non-probabilistic evidence scores. These are research scenarios, not trading signals or order instructions. The analyst endpoint remains private-mode-only; no results are shown while the service is in public mode. No exchange orders or automated execution are enabled.

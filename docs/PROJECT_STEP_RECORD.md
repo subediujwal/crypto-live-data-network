@@ -1119,3 +1119,13 @@ Important: this review note may predate the current README and implementation. D
 - Added explicit source timestamp coverage and tests for complete/partial provenance.
 - Avoided Coinbase USD calls for non-USD pairs; added a regression test for USD-quoted Coinbase selection.
 - API remains private-only, request-budgeted, read-only and not deployed to Render.
+
+
+## 2026-12-25 — Top 10,000 directory removal and research workspace
+
+- Audited the current frontend. Global Coin Search is a separate /api/v1/coins provider search (up to 20 matches), and its coin profiles are opened independently at /asset/{coin_id}; it does not depend on the Top 10,000 market-cap snapshot.
+- Removed the Top 10,000 directory, its 100-page progress/retry UI, and Top Gainers/Top Losers pages that depended on the same 10,000-asset snapshot. The backend Top 10,000 API/cache is retained for future optional use; browser no longer calls it.
+- Kept global search, coin profiles, source-labelled provider details and daily OHLCV candlestick chart. Coin profile rank is now the provider rank from search, not a rank in a downloaded 10,000-asset list.
+- Added a five-timeframe Market Research & BUY/SELL Scenarios workspace using the existing analyst API. Displays conditional bullish/bearish scenarios, entry reference range, trigger, invalidation, targets, risk/reward, evidence score, timeframe coverage and exchange observations.
+- Preserved API security: analyst endpoint remains private-mode-only. In public mode the UI explicitly reports the 403 access gate and withholds scenarios. No Basic-auth secret is placed in browser code.
+- No exchange orders, automatic execution, paid services, secrets, Render changes or deployments were added. CI and source review are pending.

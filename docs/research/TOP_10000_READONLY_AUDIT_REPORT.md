@@ -138,3 +138,12 @@ A separate duplicate implementation attempt, PR #55, was closed without merging 
 **PASS — implementation merged and CI verified.**
 
 The root cause was fixed at the API/adapter boundary, the frontend now initiates provider work through the explicit refresh action, and regression tests protect the read-only/cache-only contracts. The remaining request-budget and release-gate items are recorded above and in the project handoff.
+
+
+## Frontend product decision — 2026-12-25
+
+The website now uses Global Coin Search as its primary coin-discovery path. GET /api/v1/coins searches the global CoinLore catalogue independently of the 10,000-asset market-cap snapshot and returns up to 20 provider-ranked matches; each result opens a /asset/{coin_id} research profile. The Top 10,000 directory and its Top Gainers/Top Losers pages were therefore removed from the frontend to avoid duplicating coin discovery and to reduce the need to request/cache a 100-page ranking. The backend Top 10,000 endpoints and cache remain intact for optional future jobs.
+
+The freed website workspace is replaced by a five-timeframe analyst interface using the existing analyst API. It displays conditional BUY/bullish and SELL/bearish scenarios only when the API returns an eligible report, including entry range, trigger, invalidation, targets, risk/reward, evidence score, timeframe coverage, venue observations and data-quality reasons. The endpoint remains private-mode-only. In public mode the interface explicitly reports the access gate and withholds scenarios; the access restriction must not be bypassed by embedding credentials into browser code or making the endpoint public without a separate access-model decision.
+
+No production deployment or Render environment change is included in this branch.
