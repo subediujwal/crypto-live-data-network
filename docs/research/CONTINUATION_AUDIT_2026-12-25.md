@@ -188,3 +188,18 @@ No money was spent. No paid resource, database, subscription, API credential, ex
 - Add an aggregate deadline for the three timeframe fetches; current Binance and Bybit adapters bound each individual HTTP request, but there is no total request deadline.
 - Add explicit malformed upstream payload and HTTP 451/restricted-provider regression cases for the signal/Futures routes.
 - Perform permitted read-only live endpoint checks and record source/receipt times and regional/provider limitations. Do not bypass regional restrictions; do not deploy without explicit authorization.
+
+
+## 2026-12-25 follow-up — aggregate signal candle deadline
+
+- PR #80 merged to main as `2469cdf6fea76aef9162cbd0cc694ba5f359691c`.
+- Conditional signal candle collection now has one 12-second aggregate deadline covering the Binance server-time request and the 1h/4h/1d candle requests. The remaining budget is passed to each Binance/Bybit request; no new timeframe request is started once expired.
+- Late or unstarted intervals are preserved as explicit unavailable rows with `deadline_exceeded=true`. If no timeframe completes, the API returns 503 with per-timeframe errors. Successful partial intervals remain visible but cannot produce a directional signal.
+- The fresh Binance recent-trade observation is requested after candle collection and is not included in the 12-second candle-bundle deadline; its own HTTP timeout and event freshness validation still apply.
+- Exact PR-head CI run `51684280392` passed: 251 backend tests / 1 existing warning, frontend JavaScript syntax, 22 frontend regressions.
+- No production deployment, paid resource, secret, exchange credential, order capability or Render configuration was changed.
+
+### Remaining Step 2 work
+
+- Add explicit malformed upstream payload and HTTP 451/restricted-provider regression cases for signal/Futures routes.
+- Perform permitted read-only live endpoint checks and record HTTP status, source/receipt times and regional/provider limitations. Do not bypass regional restrictions; do not deploy without explicit authorization.
