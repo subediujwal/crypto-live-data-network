@@ -249,3 +249,23 @@ Important: this review note may predate the current README and implementation. D
 - Failed attempt: GitHub Actions run `51581121248` for commit `0fad150bcdfc6fb5a943b2b4dbcbed02adae375b` reported 81 passed and 1 failed. The only failure was the new dashboard assertion expecting the literal `<option>1h</option>`; the existing selected default is correctly rendered as `<option selected>1h</option>`. This was a test expectation error, not a runtime feature failure.
 - Correction: changed the assertion to match the option's closing text independent of whether the selected attribute is present. Commit: `0a7b633d4ef81eeae30f797823b7f568528e3cad`.
 - Next action: obtain fresh CI for the corrected branch head before marking the timeframe work TESTED.
+
+
+### 2026-12-24 — CLDN-009: enrich global coin directory with logos and market metrics
+- Status: IMPLEMENTED; CI verification pending.
+- Problem: the global directory previously fetched only aggregated USD price/change through `/simple/price`; it had no coin logos, market-cap or volume columns, and could not support the intended richer catalogue view.
+- Evidence: inspected the CoinGecko Demo API's official `/coins/markets` reference. It returns an image URL, current price, market cap, market-cap rank, total volume, 24h change and last-updated timestamp; supports ID filtering and pagination. The Demo API requires the backend key header.
+- Options considered: fetch `/coins/{id}` separately for every asset (rejected due to excessive requests); fetch market data for the selected page in ID batches using `/coins/markets` (chosen).
+- Chosen fix: keep the full asset catalogue from `/coins/list`, fetch selected page metadata from `/coins/markets` in batches of up to 50, cache observations for up to 60 seconds, and return source timestamp, receipt time and cache age. Image URLs are restricted to HTTPS CoinGecko image hosts. Missing market values remain null. Frontend now renders logos with a symbol/name fallback and adds market-cap and 24h-volume columns; null values display as unavailable.
+- Official provider documentation reviewed: `https://docs.coingecko.com/demo/reference/coins-markets`, `https://docs.coingecko.com/demo/reference/coins-list`, and `https://docs.coingecko.com/demo/reference/authentication`.
+- Files changed: `app/exchanges/coingecko.py`, `app/web/app.js`, `app/web/index.html`, `app/web/styles.css`, `tests/test_coingecko_adapter.py`, `tests/test_app_features.py`, `README.md`, `docs/DATA_CONTRACT.md`, `docs/FRONTEND_AND_ANALYSIS.md`, and `docs/ROADMAP.md`.
+- Commits:
+  - `4ee7ab282020da81d2a992a28c71e610354864fa` — provider markets metadata, image URL validation and cache fields.
+  - `e56aa3a4e53f2344cb0352f419aba0a4832ac609` — provider adapter regression tests.
+  - `b43b8ede6f11c781dc25c5fafa78ca1f3342491f`, `b85e3e159a8e65cadfd7832de49d9f06337a374d`, `3aedd9770168e7eccd1f867788f4fd324fb3ee73` — directory rendering, columns and logo fallback styles.
+  - `d988e2df338747a9baea442c83cb69c97f143465` — frontend regression assertions.
+  - `ffd730821e05ae585a781e6583f26bfb0d1f8f45`, `0dd1d4e00af5625734a9f9098f32289b79689701`, `61c8cb3d80744feaca81c9b71c57e54916a3b4c5`, `b301e6a8308ddda831ef1671b5d11884f159fb7a` — API, data contract, frontend and roadmap documentation.
+- Tests: adapter tests now validate image, market cap, volume and market-data endpoint usage; frontend tests assert the new columns and fallback. CI pending.
+- Limitations: the directory still depends on a configured CoinGecko Demo API key. Aggregated values remain distinct from venue-specific exchange prices. Sorting/filter controls and dedicated asset detail pages remain unfinished.
+- Production: not deployed or verified.
+- Next action: verify CI, then improve historical chart navigation and continue the AI research workspace.
