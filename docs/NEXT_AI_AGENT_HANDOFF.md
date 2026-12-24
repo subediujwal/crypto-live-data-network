@@ -999,3 +999,5 @@ The latest PR #83/#86 attempts were retried; both again completed with `runner_i
 
 
 Latest main exact-head check: commit `d4cc25e1c3c0db96c39b2ecacf4e3b7fdf1a0fae`, workflow `51686566903`; runner assignment again failed (`runner_id=0`, no steps/logs). No test result is available. Retry only after runner allocation works.
+
+Latest main HEAD `998b54d9e32b6d1c2e549ade6c8a1fccf21adabe` workflow `51686727211` again failed before runner assignment (`runner_id=0`, no steps/logs); no tests executed.
