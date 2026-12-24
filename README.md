@@ -30,8 +30,9 @@ Tests: `pytest -q`
 - `GET /coin/BTCUSDT` — shareable Binance pair detail page with chart and analysis workspace.
 - `GET /api/v1/health` — process health, separate from feed verification.
 - `GET /api/v1/data-quality` — configured venues and limitations.
+- `GET /api/v1/operations/request-budget` — aggregate process-local request-budget metrics; available only in private access mode.
 - `GET /api/v1/coins/top-market-cap-10000` — exactly 10,000 CoinLore-ranked assets, 50 per page in the dashboard, with USD price, market cap, 24h change and separate provider/receipt timestamps. Uses 100 sequential 100-row pages from the keyless CoinLore API; successful payload cached for five minutes.
-- `GET /api/v1/coins/top-market-cap-10000/status` — starts/checks a non-blocking background refresh and reports progress; returns the complete snapshot only after validation.
+- `GET /api/v1/coins/top-market-cap-10000/status` — read-only refresh status/progress; returns the complete snapshot only when a fresh complete cache is already available. It never starts provider work.
 - `GET /api/v1/coins?search=bitcoin&page=1&limit=50` — keyless CoinLore global directory. With no search, it pages the lightweight `/assets/` catalogue and fetches selected-page USD quotes in one batch; with search, CoinLore returns up to 20 ranked matches with optional market fields. Catalogue metadata is cached in-process for 24 hours and quotes for 60 seconds. If quote data is unavailable, asset names remain visible with price marked unavailable.
 - `GET /api/v1/coin-research/{coin_id}` — eleven CoinLore research sections for a single numeric provider ID: quote, project profile, markets, liquidity, social statistics, daily OHLCV, 24-hour intraday history, multi-period sparklines, technicals, performance and model forecast. The shareable website profile is `/asset/{coin_id}?rank={rank}`; Top 10,000 rows link directly to profiles and include previous/next market-cap-rank navigation.
 - `POST /api/v1/coins/top-market-cap-10000/refresh` — explicitly retries a failed background refresh. The legacy `/api/v1/coins/top-market-cap-1000` path remains as a compatibility alias and now returns 10,000 assets.
@@ -117,3 +118,7 @@ The research-first / reduced-idle-load changes were merged in PR #28 at `b59541a
 
 ## On-demand hourly research and venue fallback
 Hourly market research is now generated on demand by the API and cached for one hour on complete results (shorter retry windows for partial/unavailable results). Binance Spot candles are primary; Bybit Spot candles are a separately attributed fallback. The report never combines a Binance trade observation with Bybit candles. The scheduled GitHub Actions publisher has been disabled; optional archival is manual only. Bybit candle finality uses the exchange response timestamp, and incomplete candles are excluded from indicators.
+
+## Request budgets and operational limits
+
+Expensive API route groups use conservative process-local token buckets. When a group is exhausted, the API returns HTTP 429 with `Retry-After`. Budgets are shared by all visitors on the running application instance, reset when Render restarts or sleeps the process, and are not shared across multiple instances. No client IP or unverified forwarded header is used. Forced hourly report regeneration requires private application access; aggregate request-budget metrics are available only in private mode. These safeguards do not create durable quota accounting or guarantee Render/provider availability.
