@@ -1174,3 +1174,12 @@ Created `docs/WEBSITE_COMPLETION_CHECKLIST.md` as the single durable source of t
 - If no timeframe completes, the route returns 503 with per-timeframe deadline states. The fresh latest-trade event is requested after the candle bundle and is not counted inside this 12-second deadline.
 - Exact PR-head CI run `51684280392`: 251 backend tests passed / 1 existing warning, frontend syntax passed, 22 frontend regressions passed.
 - Remaining: malformed/restricted-provider regression coverage and permitted live endpoint checks. No production deployment.
+
+
+## 2026-12-25 — Restricted-provider and malformed-source audit
+
+- PR #81 merged as `65b5f401f37795a7fdc92dc5962993c528839b8c`. Binance Spot HTTP 403/418/429/451 stops further requests and never triggers Bybit fallback. Signal returns HOLD with restriction and upstream diagnostics. Spot 403/451 use a five-minute default shared cooldown.
+- Binance Futures adapter stops remaining sections after HTTP 403/451 using shared cooldown; malformed JSON/response-shape sections remain unavailable rather than inferred. The Futures route preserves HTTP 451 if an exception reaches it.
+- Added tests for server-time and candle HTTP restrictions, no alternate-provider fallback, Futures HTTP 451, malformed Futures JSON/shape and shared cooldown. Exact PR-head CI run `51685040168`: 261 backend tests / 1 existing warning; frontend syntax passed; 22 frontend regressions passed.
+- PR #83 adds a focused malformed Binance Spot candle/mixed-venue HOLD API regression. Its first two Actions attempts failed before a runner was allocated (runner_id 0; no steps/logs); no test execution occurred. It remains open and unmerged pending a successful exact-head CI run.
+- No regional restriction was bypassed, and no deployment/provider access/paid resource/secret/trading behavior changed.
