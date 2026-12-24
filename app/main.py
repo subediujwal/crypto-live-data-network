@@ -517,7 +517,8 @@ def assistant_market_snapshot(
                         .replace("<", "\\u003c")
                         .replace(">", "\\u003e"))
     visible_json = html.escape(json.dumps(snapshot, ensure_ascii=False, indent=2))
-    title = html.escape(f"{snapshot['request']['symbol']} Binance market snapshot")
+    exchange_label = str(snapshot["request"].get("exchange", "unknown")).upper()
+    title = html.escape(f"{snapshot['request']['symbol']} {exchange_label} market snapshot")
     page = f"""<!doctype html>
 <html lang="en">
 <head>
@@ -532,7 +533,7 @@ h1{{font-size:1.5rem}}.meta{{color:#aab6c5}}pre{{white-space:pre-wrap;overflow-w
 </head>
 <body>
 <h1>{title}</h1>
-<p class="meta">Live on-demand Binance Spot research snapshot · Generated {html.escape(snapshot['generated_at'])} · Not a trade instruction.</p>
+<p class="meta">On-demand {html.escape(exchange_label)} Spot research snapshot · Generated {html.escape(snapshot['generated_at'])} · Historical candles are not live-trade verification.</p>
 <pre id="market-snapshot-readable">{visible_json}</pre>
 <script type="application/json" id="market-snapshot-json">{safe_script_json}</script>
 </body>
