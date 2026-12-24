@@ -1174,3 +1174,15 @@ Created `docs/WEBSITE_COMPLETION_CHECKLIST.md` as the single durable source of t
 - Preserved the latest main `README.md`, `docs/DATA_CONTRACT.md`, and `docs/research/CONTINUATION_AUDIT_2026-12-25.md` while overlaying 20 audited code, test and handoff/checklist files from the follow-up work.
 - This is now the canonical release hardening branch. Do not continue on `feat/global-search-market-signals` or `feat/signal-hardening-followup`.
 - Re-run exact-head CI and review the new PR diff before merge.
+
+
+## 2026-12-25 — Binance Futures provenance audit and regression hardening
+
+- Added `docs/research/BINANCE_FUTURES_RESEARCH_PROVENANCE_AUDIT_2026-12-25.md` documenting all nine public USD-M Futures sections, official endpoint paths, source timestamp fields, post-response receipt time, freshness limits, cache semantics, request budget, cooldowns and status handling.
+- Fixed section receipt timestamps to be recorded after HTTP completion and preserved exact query strings in error source URLs.
+- Recomputed each section's age/status and overall coverage on cache hits so a cached report cannot continue to label stale observations fresh.
+- Preferred Binance server time for candle finality; only a fresh premiumIndex exchange timestamp may be used as a labelled fallback. Stale fallback and missing exchange time yield unavailable candles.
+- Added process-lifetime HTTP 451 blocking; no additional provider calls are made after a regional restriction.
+- Updated Futures UI to show finality reference and upstream HTTP status, and to state the 12/60 shared request limit and descriptive-only scope.
+- Added regression coverage for receipt timestamps, exact error source URLs, cache freshness, fresh/stale finality fallback and 451 no-retry.
+- Exact-head CI run 51684610716 passed: 259 backend tests, frontend syntax, and 22 frontend regressions (one existing warning).
