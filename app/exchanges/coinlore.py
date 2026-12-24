@@ -99,12 +99,18 @@ class CoinLoreAdapter:
                 if start == self.limit - self.page_size and meta.get("next_start") not in (None, self.limit):
                     raise CoinLoreDataError("CoinLore final page returned an unexpected next offset.")
 
-                for item in rows:
+                for row_index, item in enumerate(rows):
                     if not isinstance(item, dict):
                         raise CoinLoreDataError("CoinLore returned an invalid asset row.")
-                    rank = item.get("rank")
-                    if not isinstance(rank, int) or isinstance(rank, bool):
-                        raise CoinLoreDataError("CoinLore returned a missing or invalid market-cap rank.")
+                    provider_rank = item.get("rank")
+                    if provider_rank is not None and (
+                            not isinstance(provider_rank, int) or isinstance(provider_rank, bool)
+                            or provider_rank < 1):
+                        raise CoinLoreDataError("CoinLore returned an invalid provider market-cap rank.")
+                    # CoinLore documents /tickers/ as market-cap ordered. Use the
+                    # verified page position as our directory rank when provider
+                    # rank is null; retain the provider value separately.
+                    directory_rank = start + row_index + 1
                     asset_id = item.get("id")
                     name, symbol = item.get("name"), item.get("symbol")
                     if (asset_id is None or not str(asset_id).strip()
@@ -118,7 +124,8 @@ class CoinLoreAdapter:
                         "id": str(asset_id),
                         "name": name,
                         "symbol": symbol,
-                        "market_cap_rank": rank,
+                        "market_cap_rank": directory_rank,
+                        "provider_rank": provider_rank,
                         "price_usd": price,
                         "market_cap_usd": market_cap,
                         "volume_24h_usd": self._number(item.get("volume_24h_usd"), "24-hour volume", required=False),
