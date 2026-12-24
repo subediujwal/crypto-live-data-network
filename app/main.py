@@ -554,6 +554,20 @@ def get_multi_timeframe_analysis(
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
             except ExchangeDataError as exc:
                 primary_error = exc
+                if exc.status_code == 451:
+                    results.append({
+                        "timeframe": interval, "exchange": "binance",
+                        "data_status": "unavailable", "live_verified": False,
+                        "error": str(exc), "upstream_status": 451,
+                        "retry_after": None,
+                        "fallback": {
+                            "used": False, "from": None,
+                            "primary_error": str(exc),
+                            "primary_upstream_status": 451,
+                            "blocked": True,
+                        },
+                    })
+                    continue
                 try:
                     market = bybit_adapter.get_klines(symbol, interval, limit, category="spot")
                 except ValueError as fallback_value_error:
@@ -600,11 +614,6 @@ def get_multi_timeframe_analysis(
                 },
             })
         successful = [item for item in results if "analysis" in item]
-        if not successful:
-            raise HTTPException(status_code=503, detail={
-                "error": "No timeframe data could be retrieved from Binance or Bybit.",
-                "results": results,
-            })
         exchanges = sorted({item["exchange"] for item in successful})
         return {
             "results": results,
@@ -638,7 +647,7 @@ def get_multi_timeframe_analysis(
     trade_verified = bool(market_observation and market_observation.get("live_verified") is True)
     return {
         "schema_version": "1.0",
-        "exchange": exchanges[0] if len(exchanges) == 1 else "mixed",
+        "exchange": exchanges[0] if len(exchanges) == 1 else ("mixed" if len(exchanges) > 1 else "unavailable"),
         "primary_exchange": "binance", "fallback_exchange": "bybit",
         "fallback_used": fallback_used,
         "symbol": symbol.upper(),
