@@ -141,7 +141,13 @@ def get_research_summary(
 ) -> dict:
     """Return a reproducible, provenance-rich research snapshot for AI clients."""
     try:
-        trade = binance_adapter.get_recent_trade(symbol)
+        trade = None
+        trade_error = None
+        try:
+            trade = binance_adapter.get_recent_trade(symbol)
+        except ExchangeDataError as exc:
+            trade_error = {"source": "binance", "error": str(exc), "upstream_status": exc.status_code,
+                           "retry_after": exc.retry_after}
         market = binance_adapter.get_klines(symbol, interval, limit)
         analysis = analyze_candles(market["candles"])
         generated_at = datetime.now(timezone.utc).isoformat()
@@ -163,9 +169,10 @@ def get_research_summary(
             },
             "technical_analysis": analysis,
             "data_quality": {
-                "recent_trade_live_verified": trade["live_verified"],
+                "recent_trade_live_verified": bool(trade and trade["live_verified"]),
+                "recent_trade_error": trade_error,
                 "candle_live_verified": False,
-                "status": "recent_trade_verified_candles_unverified" if trade["live_verified"] else "market_event_not_freshly_verified",
+                "status": "recent_trade_verified_candles_unverified" if trade and trade["live_verified"] else "market_event_not_freshly_verified",
             },
             "limitations": [
                 "The candle window is historical OHLCV context; candle boundaries do not prove latest-trade freshness.",
