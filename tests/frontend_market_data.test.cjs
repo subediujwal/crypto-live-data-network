@@ -123,6 +123,9 @@ test("hourly research dashboard loads tokenless cached snapshots and labels actu
   assert.match(source, /marketExchange/);
   assert.match(source, /venues\.length>1/);
   assert.match(source, /CROSS-VENUE · DEGRADED/);
+  assert.match(source, /observation\.live_verified!==true/);
+  assert.match(source, /Historical candles alone are not enough/);
+  assert.match(source, /TRADE VERIFIED · CANDLES ONLY/);
   assert.match(source, /Bybit fallback/);
   assert.match(html, /Next refresh eligible/);
 });
