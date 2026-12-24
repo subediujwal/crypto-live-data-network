@@ -990,3 +990,15 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Futures panel is explicitly descriptive-only and separate from the Spot conditional signal workspace.
 - Exact-head CI 51684610716 passed on 9fc3793df13801c2148550616dbddeec7e35f439: 259 backend tests, frontend syntax and 22 frontend regressions.
 - Next unchecked Step 2 item is to verify the Spot signal HOLD/no-opportunity behavior for malformed/restricted upstream responses, then exercise public read-only endpoints from a permitted environment. Do not bypass 451.
+
+
+## 2026-12-25 — Spot signal HOLD and regional restriction hardening
+
+- Added process-lifetime HTTP 451 blocking to the Binance Spot adapter.
+- The multi-timeframe loader no longer attempts Bybit fallback after Binance HTTP 451. If all candle sources are unavailable, it returns explicit unavailable timeframe rows so the Spot signal API can return HOLD/no-opportunity rather than a generic 503.
+- Signal reports now preserve upstream HTTP status and trade-observation errors in quality reasons and timeframe rows.
+- Added tests for malformed candle timestamps, non-finite momentum, malformed trade price, insufficient samples, stale trade, and HTTP 451 no-fallback/HOLD API behavior.
+- The Futures provenance/freshness changes passed exact-head CI 51684610716 (259 backend tests, frontend syntax and 22 frontend regressions).
+- Newer Spot-hardening CI runs 51685424925 and 51685642247 failed before runner assignment (runner_id=0, no steps). Treat Spot tests as unverified until GitHub Actions runners execute them.
+- Live API endpoint checks remain blocked by the current inspection environment. Render service is public, on the older commit b59541ace443f72e92504773c18f96427c7bc421, and auto-deploy is disabled. No deployment was triggered.
+- Next: obtain a successful exact-head CI run; then verify read-only endpoints from the Render service/permitted region without bypassing HTTP 451. Resolve CoinPaprika public redistribution and Binance derived-feed licensing/access model before public deployment.
