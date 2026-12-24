@@ -747,3 +747,12 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - PR #44 merged to current main as `814245b5832ec0ea6c8985df23a0a297808d548d`.
 - Final CI run `51672493822` and post-merge main run `51672590694` passed: 181 backend tests, frontend syntax and frontend market-data regression tests.
 - The middleware is available but defaults to public. Render environment settings and IP allowlist were not changed; hosted service is still public until the owner chooses and configures a mode.
+
+
+## 2026-12-25 handoff — Top 10,000 retry cooldown merged
+
+- PR #47 merged as `46e4b155fe50fccbae0d824cb782392e007ff123`.
+- Failed Top 10,000 refresh retries are now throttled for five minutes or the longer provider Retry-After period; API returns HTTP 429 with Retry-After.
+- Ready-cache behaviour remains unchanged; the endpoint does not force refresh when a valid cache exists.
+- CI runs `51673240040` and `51673327505` passed: 185 backend tests, frontend syntax and frontend market-data regression tests.
+- Still pending: separate status inspection from refresh initiation; avoid synchronous 100-page cold-cache GET; cache multi-timeframe/research summary per symbol; add application-level request budgets/rate limits and lightweight metrics. Do not trust arbitrary X-Forwarded-For values.

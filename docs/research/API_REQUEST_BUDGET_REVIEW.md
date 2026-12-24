@@ -44,7 +44,7 @@ Do not add the analyst/scanner API until request costs and access controls are b
 
 ## Recommended implementation sequence
 
-1. Add explicit cooldown to repeated Top 10,000 refresh retries after failure; preserve single-flight behaviour and return a meaningful retry-after value. Keep the endpoint's current ready-cache behaviour explicit unless a true force-refresh feature is deliberately designed.
+1. [x] Add a five-minute cooldown to repeated Top 10,000 refresh retries after failure; honour longer provider Retry-After values, preserve single-flight behaviour, and return HTTP 429 with a Retry-After header. The endpoint still returns a valid ready cache rather than forcing a new refresh.
 2. Separate status inspection from refresh initiation where the frontend can be safely updated. A read-only status endpoint should not unexpectedly start a 100-page job. Also make the direct Top 10,000 GET's cold-cache behaviour explicit because it can fetch all 100 pages synchronously.
 3. Add short per-symbol caches for multi-timeframe analysis and research summary, keyed by normalized symbol and query parameters; include source and cache-age metadata.
 4. Add an in-process endpoint request budget for high-cost routes, with HTTP 429 and `Retry-After`; keep the limits conservative and documented.
@@ -62,3 +62,10 @@ Do not add the analyst/scanner API until request costs and access controls are b
 ## Scope exclusions
 
 No rate limiter, provider adapter, environment variable, Render configuration, secret, paid resource, schedule, trading feature or production deployment was changed during this audit.
+
+
+## Implementation status — Top 10,000 failed-retry cooldown
+
+PR #47 was merged as `46e4b155fe50fccbae0d824cb782392e007ff123`. A failed background refresh now records its failure time; an explicit retry is blocked for at least five minutes, or longer if CoinLore's provider cooldown requires it. The API returns HTTP 429 and `Retry-After`. The ready-cache behaviour is unchanged: `force=True` does not bypass a valid cache. PR CI run `51673240040` and merged-main run `51673327505` passed 185 backend tests / 1 existing warning, frontend syntax and frontend market-data regressions.
+
+Still pending: read-only status separation, cold-cache direct GET behaviour, route-level per-symbol caches, general request budgets/rate limits, trusted client identity and metrics.
