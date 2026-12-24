@@ -110,3 +110,7 @@ A directional record is research-only and expires after four hours. Activation r
 The scheduled workflow writes versioned JSON runs and a performance summary to the separate private `signals/archive` Git branch using the workflow's repository-scoped token. The Render API reads it with a fine-grained token having read-only Contents permission (`GITHUB_ARCHIVE_TOKEN`). Local SQLite is a fallback only and is always reported as non-durable.
 
 Scheduled runs are disabled by default. The workflow must first be present on the default branch; only then can the repository variable `SIGNALS_SCHEDULE_ENABLED=true` enable scheduled execution. The Render read-only token must also be configured before the API can read the private archive. A configured workflow file or token is not proof that a scheduled scan has run; verify workflow-run history and archive reachability separately.
+
+
+## USDⓈ-M Futures
+`GET /api/v1/futures/{symbol}` returns separate objects for `mark_price`, `funding_history`, `open_interest`, `open_interest_history` and `basis_history`. Current mark/index and current open interest carry freshness state; historical funding/OI/basis records are never labelled live. Open-interest history is restricted to the latest 30 days and may have gaps. Mark price is not Spot last price. Current OI contract quantity is distinct from historical OI value. See [FUTURES_API.md](FUTURES_API.md).
