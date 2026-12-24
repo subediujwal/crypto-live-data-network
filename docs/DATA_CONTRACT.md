@@ -65,3 +65,7 @@ The directory response also returns `catalogue_cache_age_seconds` and per-coin `
 
 ## Historical Binance candle windows
 `GET /api/v1/candles/{symbol}` accepts optional `start_time_ms` and `end_time_ms` Unix millisecond boundaries. They are passed to Binance as `startTime` and `endTime`. Values must be non-negative integers; when both are supplied, end must be greater than start. `limit` remains bounded to 1–500. Historical candle responses remain OHLCV observations and are not latest-trade verification.
+
+
+## Global market snapshot
+`GET /api/v1/market/global` returns CoinGecko `/global` aggregated statistics: `market_cap_usd`, `volume_24h_usd`, `btc_dominance_pct`, `eth_dominance_pct`, `market_cap_change_24h_pct`, active cryptocurrency/market counts, optional fear-and-greed value/sentiment, provider `source_timestamp`, service `received_at`, and `cache_age_seconds`. The snapshot is cached for up to 60 seconds in process memory. `live_verified` is always false because these are aggregated global statistics, not venue-specific trades. Missing fields remain null.
