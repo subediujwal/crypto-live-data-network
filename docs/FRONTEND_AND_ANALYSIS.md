@@ -27,6 +27,7 @@ The legacy Top 10,000 snapshot API/cache remains available in the backend for op
 - The public signal route is bounded at 6 requests per 60 seconds and only emits a directional conditional scenario after same-symbol Binance Spot candle and fresh-trade checks. Binance server time is required to classify candle completion for this route.
 - Binance Futures derivatives research is separate from Spot market research and is descriptive only. Funding, open interest, taker flow, ratios, order-book data and completed candles retain their own source/freshness states.
 - Binance HTTP 403/418/429/451 restrictions are surfaced as unavailable/HOLD diagnostics; the frontend never substitutes another venue to work around a restriction.
+- Public redistribution rights for CoinPaprika/CoinLore data are not cleared; obtain written permission or replace the provider with an explicitly licensed source before public release. No paid plan is authorized.
 - No UI feature places orders or enables automated trading.
 
 ## Scheduled research status
