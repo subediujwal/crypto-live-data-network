@@ -318,3 +318,13 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 - Render deployment `dep-dcmkiarrjlhs73c79oj0` is `live`; the service health endpoint returned HTTP 200 during rollout. Production URL: https://crypto-live-data-network-api.onrender.com
 - Render auto-deploy remains disabled. Future production deploys still require explicit approval.
 - The homepage signal defaults to BTCUSDT and evaluates Binance Spot 1h/4h/1d candles. BUY/SELL RESEARCH require full three-timeframe alignment; incomplete inputs produce NO QUALIFIED SIGNAL. Candle research is not live-trade verification and no orders are placed.
+
+
+## 2026-12-24 — Top 10,000 market-cap directory implementation (in progress)
+- Created feature branch `feat/top-10000-market-cap-directory` from `main`.
+- Updated the CoinLore adapter target from 1,000 to 10,000 assets: 100 sequential 100-row pages, continuous provider ranks 1–10,000, descending reported market-cap validation, per-page source timestamps, one service receipt timestamp, and five-minute in-process cache.
+- Added `/api/v1/coins/top-market-cap-10000`; retained the old `/api/v1/coins/top-market-cap-1000` path as a compatibility alias returning the same 10,000-row snapshot.
+- Updated the existing directory UI and frontend validation to display/search/page through 10,000 rows; Top Gainers/Losers now derive from the same Top 10,000 snapshot.
+- CoinLore data remains aggregated and `live_verified=false`; this is not evidence that each asset is listed on any particular exchange.
+- Cold refresh requires 100 sequential API requests and about 99 seconds of intentional pacing. The current cache is in-process memory only and can be lost when the free Render service restarts or sleeps. This latency/persistence limitation must be resolved or explicitly accepted before claiming production-ready reliability.
+- Changes are on the feature branch only. Tests, CI, PR review, merge and production deployment have not yet been completed. Render production deployment remains approval-gated.
