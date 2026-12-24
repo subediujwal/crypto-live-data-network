@@ -676,3 +676,23 @@ Important: this review note may predate the current README and implementation. D
 - PR #34, #35 and #36 are merged to main and CI passed on their exact heads.
 - Render production remains on deploy `dep-dcmlj7flot8c73a79us0`, commit `b59541ace443f72e92504773c18f96427c7bc421`. Auto-deploy is disabled; PR #34–#36 are not deployed.
 - The live service may still have the old hourly token dependency and older multi-timeframe behavior until a separately authorized deployment. Verify health and real endpoints after deployment; do not claim these features are live before then.
+
+
+## 2026-12-25 — Blank coin directory investigation and fix branch
+
+- Investigated repository `subediujwal/crypto-live-data-network` and Render service `crypto-live-data-network-api` without changing production.
+- Render service configuration confirms the production service is on branch `main`, has auto-deploy disabled, and the last observed production deployment was commit `b59541ace443f72e92504773c18f96427c7bc421`. The working `main` branch was previously observed 31 commits ahead of that deployed commit; production has not been updated by this task.
+- Source inspection identified a direct blank-directory failure mode in both ranking adapters: CoinLore Top 10,000 required every row to have price and market cap, and CoinPaprika Top 100 discarded any row missing either field. A single missing quote could therefore remove an otherwise valid named asset; strict row-count validation could then reject the entire response and render an empty directory.
+- Created isolated branch `fix/restore-blank-coin-directories` from `main`. Updated both adapters to retain valid identity rows, represent missing price/market-cap/volume/change values as `null`, and identify partial quote rows without fabricating values. CoinLore's descending-market-cap check now compares only available market-cap observations while retaining provider rank order.
+- Added regression tests for partial quote fields in both adapters. Updated README documentation.
+- Render request logs observed repeated HTTP 200 responses from `/api/v1/coins/top-market-cap-10000/status`; those access logs do not expose the response body or prove the refresh completed. No successful live provider payload was independently retrieved in this environment.
+- Validation status: source changes and regression tests are committed to the isolated branch; automated tests have not yet been run. The GitHub Actions push-run lookup returned no runs. Do not claim the fix is verified until the regression suite and API contract tests pass.
+- Next steps: open a draft PR from `fix/restore-blank-coin-directories`, inspect CI results, run adapter/API tests in a supported environment, and inspect live API JSON through a permitted HTTP diagnostic path. Only after tests pass should a reviewed PR be merged. Production deployment remains separately gated by explicit user approval; Render auto-deploy remains disabled.
+
+
+### Validation update — 2026-12-25
+
+- GitHub Actions workflow `Tests` completed successfully for PR #37 at commit `fb5dbf97a061f91f83139902dd1d4268adae84d9` (run `51665690484`). The workflow ran `node --check app/web/app.js`, the full backend `pytest -q` suite, and `node --test tests/frontend_market_data.test.cjs`; all steps passed.
+- An earlier run on a prior branch commit failed one pre-existing CoinPaprika test that expected a non-finite market cap to reject the full response. The regression expectation was updated to assert the new intended behaviour (retain the coin identity, null market cap, rank missing-cap row last); the subsequent full workflow passed.
+- The passing CI run used the exact PR head commit. A separate temporary `feat/*-ci` branch was created solely to ensure a push-triggered workflow was available; it contains the same tested logic plus a comment-only test-file change and is not part of PR #37.
+- Production remains unchanged and Render auto-deploy remains disabled. This validates code/tests, not live production API behaviour.

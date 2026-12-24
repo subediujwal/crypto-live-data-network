@@ -70,6 +70,34 @@ def test_top_10000_fetches_one_hundred_pages_normalizes_and_caches():
     assert len(calls) == 100
 
 
+def test_top_10000_keeps_named_assets_when_quote_fields_are_missing():
+    def http_get(url, timeout):
+        start = int(url.split("start=")[1].split("&")[0])
+        page = payload_for(start)
+        if start == 0:
+            page["data"][0]["price_usd"] = None
+            page["data"][0]["market_cap_usd"] = None
+            page["data"][1]["price_usd"] = None
+            page["data"][1]["volume_24h_usd"] = ""
+        return json.dumps(page).encode()
+
+    result = CoinLoreAdapter(
+        http_get=http_get, sleeper=lambda _delay: None
+    ).get_top_market_cap()
+
+    assert len(result["coins"]) == 10000
+    assert result["coins"][0]["name"] == "Asset 1"
+    assert result["coins"][0]["price_usd"] is None
+    assert result["coins"][0]["market_cap_usd"] is None
+    assert result["coins"][0]["data_status"] == "partial_market_data"
+    assert set(result["coins"][0]["missing_fields"]) >= {"price", "market_cap"}
+    assert result["coins"][1]["name"] == "Asset 2"
+    assert result["coins"][1]["price_usd"] is None
+    assert result["coins"][1]["market_cap_usd"] == 999998
+    assert result["coins"][1]["volume_24h_usd"] is None
+    assert "volume_24h" in result["coins"][1]["missing_fields"]
+
+
 def test_top_10000_rejects_incomplete_page():
     def http_get(url, timeout):
         start = int(url.split("start=")[1].split("&")[0])

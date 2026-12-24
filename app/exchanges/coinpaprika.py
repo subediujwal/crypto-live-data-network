@@ -79,16 +79,38 @@ class CoinPaprikaAdapter:
                     continue
                 market_cap = quote.get("market_cap")
                 price = quote.get("price")
-                if not isinstance(market_cap, (int, float)) or not math.isfinite(market_cap) or market_cap <= 0:
-                    continue
-                if not isinstance(price, (int, float)) or not math.isfinite(price) or price <= 0:
-                    continue
+                valid_market_cap = (
+                    isinstance(market_cap, (int, float))
+                    and not isinstance(market_cap, bool)
+                    and math.isfinite(market_cap) and market_cap > 0
+                )
+                valid_price = (
+                    isinstance(price, (int, float))
+                    and not isinstance(price, bool)
+                    and math.isfinite(price) and price > 0
+                )
                 if not all(isinstance(item.get(k), str) and item[k].strip()
                            for k in ("id", "name", "symbol")):
                     continue
-                candidates.append((float(market_cap), item, quote))
+                # Keep a valid named asset even when one quote field is absent.
+                # Known market caps rank first; provider rank is only a fallback
+                # for assets whose market cap is unavailable (never fabricated).
+                provider_rank = item.get("rank")
+                if not isinstance(provider_rank, int) or isinstance(provider_rank, bool) or provider_rank < 1:
+                    provider_rank = 10**9
+                candidates.append((
+                    float(market_cap) if valid_market_cap else None,
+                    item,
+                    quote,
+                    float(price) if valid_price else None,
+                    provider_rank,
+                ))
 
-            candidates.sort(key=lambda row: row[0], reverse=True)
+            candidates.sort(key=lambda row: (
+                row[0] is None,
+                -(row[0] or 0),
+                row[4],
+            ))
             selected = candidates[:limit]
             if len(selected) != limit:
                 raise CoinPaprikaDataError(
@@ -97,7 +119,7 @@ class CoinPaprikaAdapter:
 
             received_at = datetime.now(timezone.utc).isoformat()
             rows = []
-            for index, (_, item, quote) in enumerate(selected, start=1):
+            for index, (market_cap, item, quote, price, _provider_rank) in enumerate(selected, start=1):
                 updated = item.get("last_updated")
                 source_timestamp = None
                 if isinstance(updated, (int, float)) and updated > 0:
@@ -110,13 +132,14 @@ class CoinPaprikaAdapter:
                     "symbol": item["symbol"].upper(),
                     "market_cap_rank": index,
                     "provider_rank": item.get("rank"),
-                    "price_usd": quote["price"],
-                    "market_cap_usd": quote["market_cap"],
+                    "price_usd": price,
+                    "market_cap_usd": market_cap,
                     "volume_24h_usd": quote.get("volume_24h"),
                     "change_24h_pct": quote.get("percent_change_24h"),
                     "source_timestamp": source_timestamp,
                     "received_at": received_at,
-                    "data_status": "aggregated_market_data",
+                    "data_status": "aggregated_market_data" if price is not None and market_cap is not None else "partial_market_data",
+                    "missing_fields": [field for field, value in (("price", price), ("market_cap", market_cap)) if value is None],
                     "live_verified": False,
                 })
 
@@ -138,6 +161,7 @@ class CoinPaprikaAdapter:
                     "Free access is limited to 2,000 assets and 20,000 requests per month per IP.",
                     "Free API access is for personal use; attribution is required.",
                     "Aggregated prices and market capitalization are not exchange-specific trades or executable liquidity.",
+                    "A valid named asset remains in the directory when its individual price or market cap is unavailable; missing values are null.",
                     "Provider last_updated is distinct from service received_at.",
                 ],
             }
