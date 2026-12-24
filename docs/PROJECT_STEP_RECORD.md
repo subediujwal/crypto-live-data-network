@@ -778,3 +778,13 @@ Important: this review note may predate the current README and implementation. D
 - Production homepage and candle endpoint could not be retrieved through the available external page inspection; no production browser verification is claimed.
 - Background schedule remains disabled; workflow install bug is fixed in PR #4 but not yet executed in CI. Archive branch and Render read-only archive connectivity remain unverified.
 - Next: obtain PR #4 checks once GitHub schedules them or validate the branch in a CI-enabled environment; reproduce the chart issue on a real browser; review deployment branch and Render configuration only after the code PRs are integrated and explicit deployment authorization is provided.
+
+#### CLDN-032 / CLDN-033 final CI verification — 2026-12-24
+- Latest PR #4 head: `0820ac8de0f79c05e02fd1313a2809795a167270` (merge commit includes the two CI-filter commits from PR #2's base branch; no application changes were lost).
+- Backend workflow completed SUCCESS: JavaScript syntax check passed; `pytest -q` reported **164 passed, 1 warning**. This includes the new regression assertions for search → research snapshot → chart ordering, automatic analyst loading, stale analyst response protection, and the four-hour workflow dependency source.
+- Frontend workflow completed SUCCESS: `node --check app/web/app.js` passed; Node frontend regression tests **2 passed, 0 failed**.
+- The only Python warning is the existing Starlette TestClient/httpx deprecation notice; no test failed.
+- Status: CLDN-032 = TESTED (CI); CLDN-033 = TESTED (CI). The code is not yet production VERIFIED.
+- Production and visual chart: still NOT VERIFIED. No successful browser rendering test or live production endpoint inspection has been obtained; no deployment was performed.
+- Four-hour scheduled operation: still BLOCKED/DEGRADED pending enabling the guarded schedule after cost allowance review and configuring Render's read-only archive token. The workflow's dependency installation defect is fixed and covered by CI, but the scheduled job itself has not been manually dispatched.
+- Next: obtain a real browser screenshot/console/network trace for the chart issue; verify provider candle responses for BTCUSDT on production once access is available; then continue resolving data freshness and scheduled archive operational blockers. Do not claim these until evidenced.
