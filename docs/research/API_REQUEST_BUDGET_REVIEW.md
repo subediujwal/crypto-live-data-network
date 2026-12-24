@@ -119,3 +119,13 @@ PR #49's Top 10,000 retry UI follow-up was audited and preserved during the bran
 ## Private request-budget metrics — implementation status
 
 The request-budget middleware now tracks cumulative allowed/rejected counts and current-window usage. Authenticated private-mode users can read these counters from `/api/v1/ops/request-budgets`; the route returns 404 in public mode and `Cache-Control: no-store` in private mode. No client IP is exposed. Tests cover counters, sliding-window pruning, new-instance reset behaviour, public-mode hiding and private-mode authentication. Exact branch-head CI run `51676704202` passed 211 backend tests / 1 existing warning, frontend syntax and frontend market-data regressions.
+
+
+
+## Forced hourly refresh access follow-up (in progress)
+
+- `force=true` on hourly latest now requires private-mode access; the existing HTTP Basic middleware authenticates the request. Public mode returns 403 before provider work.
+- The five-minute process-local cooldown remains unchanged.
+- The frontend refresh button was inspected and uses the ordinary latest endpoint with a timestamp parameter, not `force=true`; normal dashboard refresh is preserved.
+- Tests cover public denial/no generation and private authenticated force success/cooldown.
+- Exact-head CI pending.
