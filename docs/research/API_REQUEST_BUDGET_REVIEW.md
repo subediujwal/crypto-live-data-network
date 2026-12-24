@@ -68,7 +68,7 @@ No rate limiter, provider adapter, environment variable, Render configuration, s
 
 PR #47 was merged as `46e4b155fe50fccbae0d824cb782392e007ff123`. A failed background refresh now records its failure time; an explicit retry is blocked for at least five minutes, or longer if CoinLore's provider cooldown requires it. The API returns HTTP 429 and `Retry-After`. The ready-cache behaviour is unchanged: `force=True` does not bypass a valid cache. PR CI run `51673240040` and merged-main run `51673327505` passed 185 backend tests / 1 existing warning, frontend syntax and frontend market-data regressions.
 
-Still pending: read-only status separation, cold-cache direct GET behaviour, route-level per-symbol caches, general request budgets/rate limits, trusted client identity and metrics.
+Still pending: global application request budgets/rate limits, trusted client identity and metrics.
 
 
 ## Frontend cooldown feedback follow-up — 2026-12-25
@@ -98,3 +98,8 @@ Still pending: global application request budgets/rate limits, forced hourly res
 - The frontend explicitly calls POST /api/v1/coins/top-market-cap-10000/refresh after a read-only status response reports idle; the POST remains the only start/retry action.
 - The direct snapshot GET is being changed to return a fresh complete cached snapshot only. If none is available, it returns HTTP 202 with the refresh state and an explicit instruction to use the status/POST flow; it must not synchronously fetch 100 pages.
 - Adapter cache reads intentionally avoid the long-held fetch lock so status and cache-only reads remain responsive while the 100-page collection runs.
+
+
+## Implementation status — forced hourly refresh cooldown
+
+PR #52 merged as `a64516663fdb37aa090ce4da2cbf25a1aae6c2a5`. Explicit `force=true` regeneration is limited to one request per five minutes per report name. Repeated force requests return HTTP 429 with `Retry-After` and structured cooldown metadata; ordinary cached reads continue to work. PR CI run `51674625962` passed 197 backend tests / 1 existing warning, frontend syntax and frontend market-data regressions. The subsequent Top 10,000 status/read-only change was merged separately as `7214a3b8794b4da4767aa32d3efd592faa8c01b2`; its main CI run `51675054999` passed 200 backend tests / 1 existing warning plus frontend checks.
