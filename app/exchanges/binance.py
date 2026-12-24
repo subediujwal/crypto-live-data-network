@@ -371,3 +371,68 @@ class BinanceSpotAdapter:
             "universe_count": len(ranked),
             "limit": limit,
         }
+
+
+    def get_stablecoin_monitor(self) -> dict:
+        """Return exchange-local stablecoin/USDT price deviations; this is not global supply or USD pricing."""
+        payload = self._get_json(f"{self.base_url}/api/v3/ticker/24hr")
+        if not isinstance(payload, list):
+            raise ExchangeDataError("Binance returned invalid 24-hour ticker data for stablecoin monitoring.")
+        stablecoin_bases = {"USDC", "FDUSD", "DAI", "TUSD", "USDP", "USDE", "USDD", "PYUSD", "BUSD"}
+        received_at = datetime.now(timezone.utc)
+        records = []
+        for row in payload:
+            if not isinstance(row, dict):
+                continue
+            symbol = row.get("symbol")
+            if not isinstance(symbol, str) or not symbol.endswith("USDT"):
+                continue
+            base = symbol[:-4]
+            if base not in stablecoin_bases:
+                continue
+            try:
+                price = float(row.get("lastPrice"))
+                quote_volume = float(row.get("quoteVolume"))
+                close_time = int(row.get("closeTime"))
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if not math.isfinite(price) or price <= 0 or not math.isfinite(quote_volume) or quote_volume < 0:
+                continue
+            source_time = datetime.fromtimestamp(close_time / 1000, tz=timezone.utc)
+            age = (received_at - source_time).total_seconds()
+            recent = 0 <= age <= 30
+            deviation_bps = (price - 1.0) * 10000
+            absolute_deviation = abs(deviation_bps)
+            status = "within_25bps" if absolute_deviation <= 25 else "watch_25_to_100bps" if absolute_deviation <= 100 else "large_deviation_over_100bps"
+            records.append({
+                "symbol": symbol, "base_asset": base, "quote_currency": "USDT",
+                "last_price_usdt": price, "reference_price_usdt": 1.0,
+                "peg_deviation_bps_vs_usdt": round(deviation_bps, 4),
+                "status": status, "change_24h_pct": self._finite_number(row.get("priceChangePercent")),
+                "quote_volume_24h_usdt": quote_volume,
+                "high_24h_usdt": self._finite_number(row.get("highPrice")),
+                "low_24h_usdt": self._finite_number(row.get("lowPrice")),
+                "source_timestamp": source_time.isoformat(),
+                "received_at": received_at.isoformat(),
+                "data_status": "verified_recent_24h_ticker" if recent else "stale_24h_ticker",
+                "live_verified": recent,
+            })
+        records.sort(key=lambda item: abs(item["peg_deviation_bps_vs_usdt"]), reverse=True)
+        return {
+            "exchange": "binance", "source": "Binance Spot 24h ticker",
+            "source_url": f"{self.base_url}/api/v3/ticker/24hr",
+            "quote_currency": "USDT", "reference_price": 1.0,
+            "reference_semantics": "Deviation is measured against 1 USDT, not a direct USD oracle or global stablecoin peg.",
+            "records": records, "record_count": len(records),
+            "generated_at": received_at.isoformat(),
+            "data_status": "available" if records else "no_stablecoin_usdt_pairs_available",
+            "global_supply_included": False,
+        }
+
+    @staticmethod
+    def _finite_number(value):
+        try:
+            parsed = float(value)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        return parsed if math.isfinite(parsed) else None
