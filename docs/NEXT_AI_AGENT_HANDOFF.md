@@ -419,3 +419,10 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 - Frontend renders MCP summary, facts, news links, warnings and raw response; UI count is 12 sections (11 REST + 1 MCP). README and data contract updated. Exact-head CI run 51633707341 passed all backend and frontend checks. PR #25 merged as 36edd2bd7eebb83bcccdc2f852d58b8f09245e58. Render deployment dep-dcmlacui0phs738tgvlg is live; build succeeded and logs confirmed homepage and health endpoint HTTP 200. The MCP enrichment is deployed. A real profile API/MCP response was not independently read back because external HTTP probes to Render were blocked.
 
 - All twelve profile sections are on-demand (11 REST + one MCP report); the MCP report is cached for 900 seconds. The website supports rank #1–#10,000 navigation, but it does not crawl/precompute every coin profile automatically. This avoids an unbounded multi-day provider crawl and process-local cache loss. To browse sequentially, open rank #1 and use Next rank; the report is fetched when a profile is opened.
+
+
+## Expanded CoinLore MCP report (follow-up branch, not deployed)
+- Composite MCP report now uses six sequential tools: research_coin; get_support_resistance for 1d and 1w; get_technical_analysis; get_price_forecast; get_coin_news with limit 25.
+- It adds daily/weekly pivots, Fibonacci levels and confluence zones, extended EMA/SMA and oscillator details, 13-day and long-term forecast scenarios, backtest metrics, 90-day benchmark correlations and up to 25 headlines. All tool statuses, per-tool timestamps and raw JSON-RPC responses are retained.
+- Partial report after 429/503 marks remaining tools not_requested and caches for 120s; full report cache is 900s. MCP section is optional; REST profile data remains available if the MCP server is down.
+- Run exact-head CI and review the composite MCP parser and frontend before merge/deploy. Live production currently has the initial MCP report with research_coin only; expanded six-tool details are not yet deployed.
