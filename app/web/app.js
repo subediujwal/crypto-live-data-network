@@ -218,7 +218,7 @@ async function loadGlobalCoins(){
   $("coin-next").disabled=coinPage>=coinPages;
   const catalogueAge=Number.isFinite(Number(data.catalogue_cache_age_seconds))?" · catalogue cache "+Math.round(Number(data.catalogue_cache_age_seconds))+"s":"";
   $("coin-source-status").textContent=data.source+" · "+data.price_data_status+catalogueAge+" · aggregated market data, not exchange-specific trades";
-  if(!data.coins.length){body.innerHTML='<tr><td colspan="8" class="empty">No assets match this search.</td></tr>';return;}
+  if(!data.coins.length){body.innerHTML='<tr><td colspan="9" class="empty">No assets match this search.</td></tr>';return;}
   body.innerHTML=data.coins.map(coin=>{
    const rawChange=coin.change_24h_pct;
    const change=Number(rawChange);
@@ -230,19 +230,86 @@ async function loadGlobalCoins(){
    const logo=coin.image_url
     ? '<span class="coin-logo-wrap"><img class="coin-logo" src="'+safe(coin.image_url)+'" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="coin-logo-fallback" hidden>'+fallback+'</span></span>'
     : '<span class="coin-logo-wrap"><span class="coin-logo-fallback">'+fallback+'</span></span>';
-   return '<tr><td class="asset"><span class="asset-identity">'+logo+'<span>'+safe(coin.name)+'</span></span></td><td class="pair">'+safe(coin.symbol)+'</td><td>'+fmt(coin.price_usd)+'</td><td class="'+(hasChange&&change>0?"positive":hasChange&&change<0?"negative":"")+'">'+changeText+'</td><td>'+fmt(coin.market_cap_usd)+'</td><td>'+fmt(coin.volume_24h_usd)+'</td><td class="pair">'+safe(coin.id)+'</td><td><span class="tag">'+status+'</span><small class="coin-time">'+safe(timestamp)+'</small></td></tr>';
+   const saved=getWatchlistIds().includes(coin.id);
+   const watchButton='<button class="outline watchlist-toggle" data-watchlist-id="'+safe(coin.id)+'" aria-pressed="'+(saved?"true":"false")+'">'+(saved?"Saved":"Add")+'</button>';
+   return '<tr><td class="asset"><span class="asset-identity">'+logo+'<span>'+safe(coin.name)+'</span></span></td><td class="pair">'+safe(coin.symbol)+'</td><td>'+fmt(coin.price_usd)+'</td><td class="'+(hasChange&&change>0?"positive":hasChange&&change<0?"negative":"")+'">'+changeText+'</td><td>'+fmt(coin.market_cap_usd)+'</td><td>'+fmt(coin.volume_24h_usd)+'</td><td class="pair">'+safe(coin.id)+'</td><td><span class="tag">'+status+'</span><small class="coin-time">'+safe(timestamp)+'</small></td><td>'+watchButton+'</td></tr>';
   }).join("");
   body.querySelectorAll("img.coin-logo").forEach(img=>img.addEventListener("error",()=>{img.hidden=true;if(img.nextElementSibling)img.nextElementSibling.hidden=false;},{once:true}));
  }catch(e){
   $("coin-count").textContent="Catalogue unavailable";
   $("coin-page-label").textContent="Page "+coinPage;
   $("coin-source-status").textContent=e.message+(e.setup?" "+e.setup:"");
-  body.innerHTML='<tr><td colspan="8" class="empty">Global coin directory unavailable. '+safe(e.message)+(e.setup?"<br>"+safe(e.setup):"")+'</td></tr>';
+  body.innerHTML='<tr><td colspan="9" class="empty">Global coin directory unavailable. '+safe(e.message)+(e.setup?"<br>"+safe(e.setup):"")+'</td></tr>';
   $("coin-prev").disabled=true;$("coin-next").disabled=true;
  }finally{coinsLoading=false;}
 }
-function searchCoins(){coinSearch=$("coin-search").value.trim();coinPage=1;loadGlobalCoins();}
+const WATCHLIST_STORAGE_KEY="cldn.watchlist.v1";
+let watchlistRequestId=0;
+function getWatchlistIds(){
+ try{
+  const value=JSON.parse(localStorage.getItem(WATCHLIST_STORAGE_KEY)||"[]");
+  return Array.isArray(value)?[...new Set(value.filter(id=>typeof id==="string"&&id.length>0))].slice(0,50):[];
+ }catch{return [];}
+}
+function saveWatchlistIds(ids){
+ try{localStorage.setItem(WATCHLIST_STORAGE_KEY,JSON.stringify(ids));return true;}
+ catch{return false;}
+}
+function updateWatchlistButtons(){
+ const saved=new Set(getWatchlistIds());
+ document.querySelectorAll("[data-watchlist-id]").forEach(button=>{
+  const active=saved.has(button.dataset.watchlistId);
+  button.textContent=active?"Saved":"Add";
+  button.setAttribute("aria-pressed",active?"true":"false");
+ });
+}
+async function toggleWatchlist(coinId){
+ const ids=getWatchlistIds();
+ const next=ids.includes(coinId)?ids.filter(id=>id!==coinId):ids.length<50?[...ids,coinId]:ids;
+ if(next.length===ids.length&& !ids.includes(coinId)){
+  $("watchlist-status").textContent="Watchlist limit reached (50 assets). Remove an asset before adding another.";
+  return;
+ }
+ if(!saveWatchlistIds(next)){
+  $("watchlist-status").textContent="This browser could not save local storage. Check browser privacy/storage settings.";
+  return;
+ }
+ updateWatchlistButtons();
+ await loadWatchlist();
+}
+async function loadWatchlist(){
+ const requestId=++watchlistRequestId;
+ const body=$("watchlist-rows");
+ const ids=getWatchlistIds();
+ if(!ids.length){
+  body.innerHTML='<tr><td colspan="7" class="empty">Add assets from the directory above. Your list is stored only in this browser.</td></tr>';
+  $("watchlist-status").textContent="0 saved assets · local browser storage · CoinGecko aggregated data, not live-verified.";
+  return;
+ }
+ body.innerHTML='<tr><td colspan="7" class="empty">Refreshing '+ids.length+' watchlist assets…</td></tr>';
+ try{
+  const data=await get("/api/v1/coins?ids="+encodeURIComponent(ids.join(",")));
+  if(requestId!==watchlistRequestId)return;
+  const rows=(data.coins||[]).map(coin=>{
+   const raw=coin.change_24h_pct,change=Number(raw);
+   const hasChange=raw!==null&&raw!==undefined&&raw!==""&&Number.isFinite(change);
+   const changeText=hasChange?(change>0?"+":"")+change.toFixed(2)+"%":"—";
+   return '<tr><td class="asset">'+safe(coin.name)+'</td><td class="pair">'+safe(coin.symbol)+'</td><td>'+fmt(coin.price_usd)+'</td><td class="'+(hasChange&&change>0?"positive":hasChange&&change<0?"negative":"")+'">'+changeText+'</td><td>'+fmt(coin.market_cap_usd)+'</td><td>'+fmt(coin.volume_24h_usd)+'</td><td><button class="outline" data-watchlist-remove="'+safe(coin.id)+'">Remove</button></td></tr>';
+  });
+  for(const missing of data.missing_ids||[])rows.push('<tr><td colspan="6" class="empty">'+safe(missing)+' is no longer in the current CoinGecko catalogue.</td><td><button class="outline" data-watchlist-remove="'+safe(missing)+'">Remove</button></td></tr>');
+  body.innerHTML=rows.length?rows.join(""):'<tr><td colspan="7" class="empty">No watchlist market data is currently available.</td></tr>';
+  $("watchlist-status").textContent=ids.length+" saved assets · "+(data.coins||[]).length+" returned · "+data.source+" · aggregated USD, not exchange-specific or live-verified.";
+ }catch(error){
+  if(requestId!==watchlistRequestId)return;
+  body.innerHTML='<tr><td colspan="7" class="empty">Watchlist refresh unavailable: '+safe(error.message)+'</td></tr>';
+  $("watchlist-status").textContent="Saved IDs remain in this browser; market values were not refreshed.";
+ }
+}
+function searchCoins(){coinSearch=$("coin-search").value.trim();coinPage=1;loadGlobalCoins();loadWatchlist();}
 $("coin-search-button").addEventListener("click",searchCoins);
+$("global-coin-rows").addEventListener("click",event=>{const button=event.target.closest("[data-watchlist-id]");if(button)toggleWatchlist(button.dataset.watchlistId);});
+$("watchlist-rows").addEventListener("click",event=>{const button=event.target.closest("[data-watchlist-remove]");if(button)toggleWatchlist(button.dataset.watchlistRemove);});
+$("watchlist-refresh").addEventListener("click",loadWatchlist);
 $("coin-search").addEventListener("keydown",event=>{if(event.key==="Enter")searchCoins();});
 $("coin-prev").addEventListener("click",()=>{if(coinPage>1){coinPage--;loadGlobalCoins();}});
 $("coin-next").addEventListener("click",()=>{if(coinPage<coinPages){coinPage++;loadGlobalCoins();}});
