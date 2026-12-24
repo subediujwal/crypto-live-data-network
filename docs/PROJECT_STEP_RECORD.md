@@ -714,3 +714,9 @@ Important: this review note may predate the current README and implementation. D
   - Frontend: **passed**, including the new whole-file `node --check app/web/app.js` syntax step and existing frontend regression tests.
 - Final UI copy was clarified in commit `e4a19fc606c8fd6c3218a122c4e9ddccb99e74b0`: the technical-analysis action now refers to the selected coin rather than hard-coded BTC. CI for this final copy-only commit was queued at the time of this note.
 - Latest code changes are on `fix/missing-market-values-display` and remain part of open PR #2. No merge to `main`, production deployment or production browser verification has been performed.
+
+
+#### CLDN-028 final presentation and CI confirmation
+- Commit `5a87493ba350e4a4347682fd96f89c4f693db309`: both workflows passed; backend **163 passed, 1 warning**; frontend passed with whole-file JavaScript syntax check and frontend regression tests.
+- The subsequent copy-only UI commit `e4a19fc606c8fd6c3218a122c4e9ddccb99e74b0` also passed both backend and frontend workflows.
+- A final search refinement in `e67c5ba46ef44b28cc89a7a3d6dd7d1c040b7b7a` limits the direct-pair suggestion to pair-shaped queries ending in USD/USDT, avoiding confusing pair suggestions for ordinary coin-name searches. CI for this final refinement is running.
