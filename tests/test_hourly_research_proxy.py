@@ -1,3 +1,5 @@
+import base64
+
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
@@ -29,6 +31,14 @@ def _reset_cache(monkeypatch):
     monkeypatch.setattr(main, "_hourly_research_cache", {"cached_at": 0.0, "report": None})
     monkeypatch.setattr(main, "_hourly_research_history", [])
     monkeypatch.setattr(main, "_hourly_force_refresh_last_started_at", {})
+
+
+def _private_headers(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setenv("APP_ACCESS_USERNAME", "research-admin")
+    monkeypatch.setenv("APP_ACCESS_PASSWORD", "test-password-with-more-than-16-chars")
+    token = base64.b64encode(b"research-admin:test-password-with-more-than-16-chars").decode("ascii")
+    return {"Authorization": f"Basic {token}"}
 
 
 def test_hourly_research_latest_works_without_private_github_token(monkeypatch):
@@ -113,8 +123,9 @@ def test_hourly_research_force_refresh_bypasses_fresh_process_cache(monkeypatch)
         return _summary(symbol)
 
     monkeypatch.setattr(main, "get_research_summary", fake_summary)
-    first = client.get("/api/v1/research/hourly/latest")
-    forced = client.get("/api/v1/research/hourly/latest?force=true")
+    headers = _private_headers(monkeypatch)
+    first = client.get("/api/v1/research/hourly/latest", headers=headers)
+    forced = client.get("/api/v1/research/hourly/latest?force=true", headers=headers)
     assert first.status_code == forced.status_code == 200
     assert first.json()["cache_status"] == "fresh"
     assert forced.json()["cache_status"] == "fresh"
@@ -130,10 +141,11 @@ def test_hourly_force_refresh_has_five_minute_cooldown(monkeypatch):
         return _summary(symbol)
 
     monkeypatch.setattr(main, "get_research_summary", fake_summary)
-    initial = client.get("/api/v1/research/hourly/latest")
-    forced = client.get("/api/v1/research/hourly/latest?force=true")
-    cached = client.get("/api/v1/research/hourly/latest")
-    blocked = client.get("/api/v1/research/hourly/latest?force=true")
+    headers = _private_headers(monkeypatch)
+    initial = client.get("/api/v1/research/hourly/latest", headers=headers)
+    forced = client.get("/api/v1/research/hourly/latest?force=true", headers=headers)
+    cached = client.get("/api/v1/research/hourly/latest", headers=headers)
+    blocked = client.get("/api/v1/research/hourly/latest?force=true", headers=headers)
 
     assert initial.status_code == forced.status_code == cached.status_code == 200
     assert cached.json()["cache_status"] == "cached"
@@ -152,11 +164,40 @@ def test_hourly_force_refresh_is_allowed_after_cooldown(monkeypatch):
         return _summary(symbol)
 
     monkeypatch.setattr(main, "get_research_summary", fake_summary)
-    first = client.get("/api/v1/research/hourly/latest?force=true")
+    headers = _private_headers(monkeypatch)
+    first = client.get("/api/v1/research/hourly/latest?force=true", headers=headers)
     main._hourly_force_refresh_last_started_at["latest"] = (
         main.time.monotonic() - main._hourly_force_refresh_cooldown_seconds - 1
     )
-    second = client.get("/api/v1/research/hourly/latest?force=true")
+    second = client.get("/api/v1/research/hourly/latest?force=true", headers=headers)
 
     assert first.status_code == second.status_code == 200
     assert len(calls) == 10
+
+
+
+def test_hourly_force_refresh_is_rejected_in_public_mode(monkeypatch):
+    _reset_cache(monkeypatch)
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    calls = []
+    monkeypatch.setattr(main, "_generate_hourly_research_snapshot", lambda: calls.append("generated") or {})
+
+    response = client.get("/api/v1/research/hourly/latest?force=true")
+
+    assert response.status_code == 403
+    assert response.json()["detail"]["error"] == "forced_refresh_requires_private_mode"
+    assert calls == []
+
+
+def test_hourly_force_refresh_requires_private_authentication(monkeypatch):
+    _reset_cache(monkeypatch)
+    headers = _private_headers(monkeypatch)
+    calls = []
+    monkeypatch.setattr(main, "_generate_hourly_research_snapshot", lambda: calls.append("generated") or {})
+
+    unauthenticated = client.get("/api/v1/research/hourly/latest?force=true")
+    authenticated = client.get("/api/v1/research/hourly/latest?force=true", headers=headers)
+
+    assert unauthenticated.status_code == 401
+    assert authenticated.status_code == 200
+    assert calls == ["generated"]
