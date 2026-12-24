@@ -27,7 +27,7 @@ Do not add the analyst/scanner API until request costs and access controls are b
 
 ## Expensive or state-changing GET/POST behaviour
 
-1. `GET /api/v1/coins/top-market-cap-10000/status` calls `start_background_refresh()` when the cache is not ready. A status read can therefore start a 100-page background collection.
+1. [x] `GET /api/v1/coins/top-market-cap-10000/status` is now read-only. It uses adapter status and a fresh-cache-only non-blocking snapshot accessor; it does not start a background collection or call the synchronous 100-page getter. Collection starts only through the explicit POST refresh action.
 2. `POST /api/v1/coins/top-market-cap-10000/refresh` calls `start_background_refresh(force=True)`, but a valid ready cache is returned unchanged. It retries failed/idle refreshes; failed retries now return HTTP 429 with a five-minute cooldown or longer provider Retry-After.
 3. `GET /api/v1/research/hourly/{report_name}?force=true` bypasses the normal one-hour cache.
 4. `GET /api/v1/coin-research/{coin_id}` can initiate up to 11 sequential CoinLore REST section calls plus a composite MCP research request on a cold asset cache.
@@ -90,3 +90,13 @@ PR #50 merged as `862d4430bbbb24066a143176bc405f8c39654ba1`. A bounded per-key s
 PR #49's Top 10,000 retry UI follow-up was audited and preserved during the branch update: it reads the API's message and Retry-After metadata, disables premature retries and restores the button after the cooldown. It was already merged as `2af4cdafcf3b389d4f51734fa044ff45b69d4bf4` and has a frontend regression test.
 
 Still pending: global application request budgets/rate limits, forced hourly research cooldown, read-only Top 10,000 status, non-blocking cold-cache GET, trusted client identity and operational metrics.
+
+
+## Implementation status — read-only Top 10,000 status
+
+- Root cause: the status GET mixed observation with the side effect of starting a 100-page collection. Its ready response also called the synchronous getter after the status check, leaving a narrow cache-expiry race.
+- Fix: status GET now calls `refresh_status()` and `get_cached_top_market_cap()`. The latter reads only a fresh published cache snapshot without waiting on the full-fetch lock. An expiry race triggers a second status read; it never falls back to network collection.
+- Frontend: status polling is read-only. The idle state presents an explicit Start refresh button, and only that control sends POST. Visibility polling and progress polling remain GET-only.
+- Tests cover status GET side-effect isolation, ready snapshot without synchronous fetch, cache-expiry race, cache TTL/non-blocking access, and frontend explicit POST ownership.
+- Exact branch-head CI and final diff audit are pending.
+- Distinct remaining risk: direct `GET /api/v1/coins/top-market-cap-10000` still performs a synchronous 100-page fetch on cold/expired cache. This requires a separate API contract/caller audit before changing it.
