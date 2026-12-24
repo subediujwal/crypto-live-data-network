@@ -800,3 +800,12 @@ Important: this review note may predate the current README and implementation. D
 - External HTTP inspection: Render homepage and API endpoints could not be retrieved through the available web/container network paths (container DNS resolution failed). Therefore API health, live candle payloads, chart canvas rendering, and browser console/network behaviour remain NOT VERIFIED.
 - Safety: no deploy, restart, environment-variable read/change, paid resource, or production mutation was performed. Render auto-deploy is disabled, so merging to main alone will not deploy the website; deployment requires a separate explicit action.
 - Next: after PR #2/PR #4 are reviewed and merged, request explicit deployment authorization, then deploy the reviewed commit and verify /api/v1/health, /api/v1/candles/BTCUSDT?interval=1h&limit=5, /api/v1/analyst/BTCUSDT, browser canvas dimensions and chart rendering, and mobile layout.
+
+
+### 2026-12-24 — CLDN-035: explicit next-AI handoff added
+- Added `docs/NEXT_AI_AGENT_HANDOFF.md` on `feat/primary-analysis-signal-strip` so the next ChatGPT/Claude agent has a durable, repository-based instruction message rather than relying on chat history.
+- The handoff records the current PR #2 → PR #4 dependency, latest known commit/test evidence, production deployment/layout discrepancy, unverified chart/live-data checks, disabled scanner schedule, immediate next actions, and the no-cost/no-trading/no-secrets/no-deploy boundaries.
+- Clarified that `docs/AI_AGENT_MANDATE.md` was not found during inspection; `CLAUDE.md` and this project record are the authoritative instruction files unless a newer mandate is added.
+- No application code, production settings, secrets, scheduled jobs, or deployment were changed.
+- Verification: GitHub confirmed the new handoff file commit on the feature branch; documentation-only change, no tests run.
+- Next: every AI agent must read this handoff and append exact evidence to this project record after meaningful work.
