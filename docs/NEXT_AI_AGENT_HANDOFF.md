@@ -955,7 +955,7 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - The public three-timeframe conditional signal API and UI are integrated in PR #75. The API is on-demand and bounded at 6 requests per 60 seconds shared process-locally. BUY/SELL require completed Binance Spot 1h/4h/1d candles, fresh event-time-verified same-pair trade, 3/3 trend votes, at least 5/6 momentum votes, structural support and no opposing evidence. Otherwise HOLD/no opportunity.
 - Exact-head CI run 51682404051 passed on 3e12cb93f3b007230d82cf46a8d9f91542781ff4: backend tests, frontend syntax and frontend market-data regressions.
 - Added visible Binance Spot data attribution and links to the official Binance API Market Data Terms and CC BY-NC-SA 4.0. Commercial/monetized use requires separate written permission.
-- PR #75 remains open for final review/merge. No Render configuration or production deployment changed. Do not deploy until P0 access/licensing gates are resolved, including CoinPaprika Free public redistribution scope.
+- PR #75 was merged into main at merge commit `0e824bc1812378bb3fa7cc7d148483065f5a7151`; post-merge hardening on the feature branch requires a new PR. No Render configuration or production deployment changed. Do not deploy until P0 access/licensing gates are resolved, including Binance market-data public redistribution and non-commercial licensing clarification.
 \n
 
 ## 2026-12-25 — Exact-head PR #75 verification
@@ -963,4 +963,20 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Latest PR branch head: ab6cdd50b33f59cbdbc42180a67851bf98f4dfbe.
 - Exact-head CI runs 51682557174 and 51682551765 both passed: backend tests, frontend JavaScript syntax, and frontend market-data regression tests.
 - Visible Binance Spot attribution and official API Market Data Terms / CC BY-NC-SA 4.0 links are included in the Market Research & Signals workspace.
-- Source PR #75 is ready for review/merge. No production deployment has been triggered. The public/private access model and CoinPaprika Free public redistribution scope remain P0 release gates.
+- Source PR #75 is merged. The feature branch contains follow-up hardening that must be proposed separately. No production deployment has been triggered. The public/private access model and CoinPaprika Free public redistribution scope remain P0 release gates.
+
+
+## 2026-12-25 — Signal-engine hardening and current release boundary
+
+- Master checklist: `docs/WEBSITE_COMPLETION_CHECKLIST.md`. Read it first and continue at the first unchecked item in sequence.
+- PR #75 was merged into `main` at `0e824bc1812378bb3fa7cc7d148483065f5a7151`. It delivered the research-first layout, global search, separate coin profiles, Top 10,000 frontend retirement and conditional BUY/SELL/HOLD interface. The active feature branch has additional hardening after that merge; it is not yet in main.
+- Follow-up signal hardening:
+  - BUY invalidation now uses the nearest support below the verified live trade; SELL invalidation uses the nearest resistance above it. Pivot levels are re-filtered against the live trade because pivots are calculated from the last completed candle close.
+  - Binance Spot adapter now queries `/api/v3/time` before klines, briefly extrapolates the server clock using monotonic time, and sets candle `is_closed` against the exchange clock. If the server-time endpoint fails, local-clock fallback is explicitly labelled; the signal engine rejects that timeframe for directional BUY/SELL.
+  - Multi-timeframe response preserves `finality_reference`, server-time value and fallback error. Signal engine requires `finality_reference=binance_server_time`.
+  - Added tests for correct BUY/SELL invalidation side, Binance server-time parsing, candle close boundary, explicit local-clock fallback rejection, and the public signal budget.
+- Exact-head CI run 51683336561 passed on `a4030c59fbe61ed09eaac63aeeb7e25296dcb1dc`: JavaScript syntax passed; backend 254 passed / 1 warning; frontend regressions 22 passed / 0 failed.
+- Later documentation-only commit(s) update the checklist and handoff. Re-check the latest feature branch head and CI before opening the next PR; do not cite the older a4030c59 result as proof for a newer commit.
+- Licensing is a P0 release gate. CoinLore's API page says API data may be used commercially with visible attribution and recommends about one request/second with caching. Binance API Market Data Terms v1.0 (last updated 2026-12-04) apply CC BY-NC-SA 4.0, require same-license attribution for redistributed derivatives, exclude commercial use without a separate written enterprise licence, prohibit hosting/commercial exploitation of raw or derivative feeds, and prohibit compensated third-party signal distribution. Obtain written clarification for the planned public website display of Binance-derived signals/charts or replace that signal data source with a license clearly allowing public redistribution. Do not monetize or compensate signals in the meantime.
+- Current branch vs `main` was 50 commits ahead / 6 behind at the last compare; PR #75 is closed/merged. Recheck compare and create a clean follow-up PR after reconciling main's six newer commits. Do not force-push or rewrite history without inspecting the current branch.
+- No production deployment, paid resources, exchange secrets or trading execution were enabled.
