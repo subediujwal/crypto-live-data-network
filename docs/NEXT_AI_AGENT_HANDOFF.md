@@ -996,3 +996,6 @@ Coin Metrics Community API is a possible non-commercial source for selected asse
 ## GitHub Actions runner allocation check — 2026-12-25
 
 The latest PR #83/#86 attempts were retried; both again completed with `runner_id=0`, empty steps and no logs, so no tests executed. GitHub's public status page currently reports All Systems Operational and Actions Operational, with no current public incident. This does not identify the account/repository-level cause; do not assume a billing or permission cause without evidence. Recheck runner allocation before merging either PR. Source: https://www.githubstatus.com/.
+
+
+Latest main exact-head check: commit `d4cc25e1c3c0db96c39b2ecacf4e3b7fdf1a0fae`, workflow `51686566903`; runner assignment again failed (`runner_id=0`, no steps/logs). No test result is available. Retry only after runner allocation works.
