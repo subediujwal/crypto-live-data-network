@@ -99,7 +99,7 @@ test("top-100 section loads paginated aggregated market-cap rankings and labels 
   assert.match(html, /Top 100 cryptocurrencies/);
   assert.match(source, /topCoinsPageSize=20/);
   assert.match(source, /data\.coins\.length<1\|\|data\.coins\.length>100/);
-  assert.match(source, /data\.change_24h_pct===null\|\|coin\.change_24h_pct===undefined/);
+  assert.match(source, /coin\.change_24h_pct===null\|\|coin\.change_24h_pct===undefined/);
   assert.match(html, /id="top-coins-next"/);
   assert.match(html, /id="top-coin-rows"/);
   assert.match(html, /MARKET CAP · USD/);
