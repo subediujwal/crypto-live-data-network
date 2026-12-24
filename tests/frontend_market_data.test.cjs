@@ -122,7 +122,7 @@ test("hourly research dashboard loads persisted hourly reports and labels freshn
 });
 
 test("production startup guards the optional refresh button and chart defaults to Coinbase", () => {
-  assert.match(source, /const refreshButton=\$\("refresh"\);if\(refreshButton\)refreshButton\.addEventListener/);
+  assert.match(source, /if\(\$\("research-refresh"\)\)\$\("research-refresh"\)\.addEventListener\("click",\(\)=>loadHourlyResearch\(true\)\)/);
   assert.doesNotMatch(source, /loadHealth\(\);loadHourlyResearch\(\);loadPrices\(\);loadTopCoins\(\);loadTop1000\(\);loadGlobalCoins\(\);loadExchangeSnapshots\(\);/);
   assert.match(source, /if\(id==="overview"\)\{loadHealth\(\);loadPrices\(\);\}/);
   assert.doesNotMatch(source, /setInterval\(/);
