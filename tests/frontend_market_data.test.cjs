@@ -149,6 +149,42 @@ test("chart requests cancel superseded work and validate venue, product, timefra
   assert.match(source, /document\.addEventListener\("visibilitychange"/);
 });
 
+
+test("full dashboard startup runs with the optional refresh control absent", async () => {
+  const ids = [...html.matchAll(/id="([^"]+)"/g)].map(match => match[1]);
+  const makeElement = id => ({
+    id, value: id === "chart-symbol" ? "BTCUSDT" : id === "chart-interval" ? "1h" : id === "chart-exchange" ? "coinbase" : "",
+    textContent: "", innerHTML: "", href: "", hidden: false, dataset: {}, style: {},
+    classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
+    addEventListener() {}, querySelector() { return makeElement(id + "-child"); },
+    querySelectorAll() { return []; }, getBoundingClientRect() { return { width: 640, height: 300 }; },
+    getContext() { return null; }, closest() { return null; }, setPointerCapture() {},
+    parentElement: { clientWidth: 640 },
+  });
+  const elements = new Map(ids.map(id => [id, makeElement(id)]));
+  const requests = [];
+  const context = {
+    document: {
+      getElementById: id => id === "refresh" ? null : elements.get(id) || null,
+      querySelectorAll: () => [],
+      addEventListener() {},
+      hidden: false,
+    },
+    window: { location: { pathname: "/" }, devicePixelRatio: 1, addEventListener() {} },
+    localStorage: { getItem: () => "[]", setItem() {} },
+    fetch: async (url) => {
+      requests.push(url);
+      return { ok: false, status: 503, json: async () => ({ detail: { error: "mock provider unavailable" } }), headers: { get: () => null } };
+    },
+    AbortController, URLSearchParams, setTimeout: () => 1, clearTimeout() {}, setInterval: () => 1,
+    console: { log() {}, warn() {}, error() {} },
+  };
+  assert.doesNotThrow(() => vm.runInNewContext(source, context));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.ok(requests.some(url => url.includes("/api/v1/last-trade/coinbase/BTC-USD")));
+  assert.ok(requests.some(url => url.includes("/api/v1/candles/coinbase/BTC-USD")));
+});
+
 test("dashboard starts without the optional refresh button and defaults chart to Coinbase", () => {
   assert.match(source, /const refreshButton=\$\("refresh"\);if\(refreshButton\)refreshButton\.addEventListener/);
   assert.match(source, /loadHealth\(\);loadPrices\(\);loadGlobalCoins\(\);loadExchangeSnapshots\(\);/);
