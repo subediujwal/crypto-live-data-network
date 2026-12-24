@@ -118,6 +118,19 @@ class BinanceSpotAdapter:
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ExchangeDataError("Binance returned malformed JSON.") from exc
 
+    def get_server_time_ms(self) -> int:
+        """Fetch Binance's server clock for candle-finality decisions."""
+        payload = self._get_json(f"{self.base_url}/api/v3/time")
+        if not isinstance(payload, dict) or isinstance(payload.get("serverTime"), bool):
+            raise ExchangeDataError("Binance returned an invalid server-time response.")
+        try:
+            server_time_ms = int(payload["serverTime"])
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
+            raise ExchangeDataError("Binance returned an invalid server-time response.") from exc
+        if server_time_ms <= 0:
+            raise ExchangeDataError("Binance returned an invalid server-time response.")
+        return server_time_ms
+
     @staticmethod
     def _validate_symbol(symbol: str) -> str:
         normalized = symbol.strip().upper()
