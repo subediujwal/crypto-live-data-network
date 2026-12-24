@@ -78,5 +78,17 @@ def test_default_rules_cover_expensive_routes_and_not_health():
     }
     assert ("coin-research", "/api/v1/coin-research/", ("GET",)) in paths
     assert ("top-10000-refresh-trigger", "/api/v1/coins/top-market-cap-10000/refresh", ("POST",)) in paths
-    assert ("top-10000-legacy-alias", "/api/v1/coins/top-market-cap-1000", ("GET",)) in paths
+    assert ("top-10000-snapshot", "/api/v1/coins/top-market-cap-1000", ("GET",)) in paths
     assert all(not rule.matches("/api/v1/health", "GET") for rule in DEFAULT_RATE_LIMIT_RULES)
+
+
+def test_top_10000_legacy_and_current_routes_share_one_budget():
+    from app.rate_limit import DEFAULT_RATE_LIMIT_RULES
+
+    middleware = EndpointRateLimitMiddleware(_app(), rules=DEFAULT_RATE_LIMIT_RULES)
+    current = next(rule for rule in DEFAULT_RATE_LIMIT_RULES if rule.path.endswith("top-market-cap-10000"))
+    legacy = next(rule for rule in DEFAULT_RATE_LIMIT_RULES if rule.path.endswith("top-market-cap-1000"))
+    client = "192.0.2.14"
+    assert middleware._consume(client, current) == (True, 0)
+    assert middleware._consume(client, current) == (True, 0)
+    assert middleware._consume(client, legacy)[0] is False
