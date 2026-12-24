@@ -40,7 +40,7 @@ function renderHourlyResearch(report){
  const state=ageMs>2*3600000?"REPORT STALE":ageMs>75*60000?"SCHEDULE DELAYED":String(report.status||"unknown").toUpperCase();
  $("research-status").textContent=state+" · "+(report.reports||[]).length+"/"+(report.coverage||[]).length+" markets";
  const errors=Array.isArray(report.errors)?report.errors:[];
- const statusCopy=report.status==="completed"?"Latest scheduled research completed.":report.status==="partial"?"Partial research run: some markets could not be retrieved.":"The latest scheduled run could not retrieve market research.";
+ const statusCopy=report.generation_mode==="on_demand_hourly_cache"?"On-demand market research snapshot; cached for up to one hour.":report.status==="completed"?"Latest scheduled research completed.":report.status==="partial"?"Partial research run: some markets could not be retrieved.":"The latest research run could not retrieve market data.";
  $("research-message").textContent=statusCopy+(ageMs>75*60000?" The hourly schedule appears overdue; the last saved report remains visible.":"");
  const cards=(report.reports||[]).map(item=>{
   const analysis=item.technical_analysis||{};
@@ -48,7 +48,9 @@ function renderHourlyResearch(report){
   const trade=item.market_observation;
   const candles=item.candle_window||{};
   const price=trade&&trade.price!=null?trade.price:analysis.latest_close;
-  const priceLabel=trade&&trade.price!=null?"Latest Binance trade observation":"Last 1h candle close";
+  const marketExchange=String(candles.exchange||item.request?.exchange||"unknown").toUpperCase();
+  const tradeExchange=String(trade?.exchange||marketExchange).toUpperCase();
+  const priceLabel=trade&&trade.price!=null?"Latest "+tradeExchange+" trade observation":"Last 1h candle close";
   const verified=quality.recent_trade_live_verified===true;
   const rsi=Number(analysis.rsi_14), momentum=Number(analysis.momentum_pct?.["20_candles"]);
   const trend=String(analysis.trend||"unknown").replace(/_/g," ");
@@ -56,14 +58,15 @@ function renderHourlyResearch(report){
   const structure=String(analysis.market_structure||"not available").replace(/_/g," ");
   const candleTime=researchDate(candles.received_at);
   const eventTime=trade?.source_timestamp?researchDate(trade.source_timestamp):"No verified trade timestamp";
-  return '<article class="research-card"><div class="research-card-head"><div><b>'+safe(item.request?.symbol||"Unknown pair")+'</b><small>Binance Spot · '+safe(item.request?.timeframe||"1h")+' candles</small></div><span class="research-pill '+(verified?"verified":"unverified")+'">'+(verified?"TRADE VERIFIED":"TRADE UNVERIFIED")+'</span></div><strong class="research-price">'+fmt(price,"USDT")+'</strong><small class="research-price-label">'+priceLabel+'</small><div class="research-metrics"><div><span>TREND</span><b>'+safe(trend)+'</b></div><div><span>RSI · 14</span><b>'+(Number.isFinite(rsi)?rsi.toFixed(1):"—")+'</b></div><div><span>20-CANDLE MOMENTUM</span><b class="'+(momentum>0?"positive":momentum<0?"negative":"")+'">'+(Number.isFinite(momentum)?(momentum>0?"+":"")+momentum.toFixed(2)+"%":"—")+'</b></div><div><span>BREAKOUT</span><b>'+safe(breakout)+'</b></div></div><div class="research-card-foot"><span>Trade event: '+safe(eventTime)+'</span><span>Candles received: '+safe(candleTime)+'</span><span>Historical candle analysis · not a prediction</span></div></article>';
+  return '<article class="research-card"><div class="research-card-head"><div><b>'+safe(item.request?.symbol||"Unknown pair")+'</b><small>'+safe(marketExchange)+' Spot · '+safe(item.request?.timeframe||"1h")+' candles</small></div><span class="research-pill '+(verified?"verified":"unverified")+'">'+(verified?"TRADE VERIFIED":"TRADE UNVERIFIED")+'</span></div><strong class="research-price">'+fmt(price,"USDT")+'</strong><small class="research-price-label">'+priceLabel+'</small><div class="research-metrics"><div><span>TREND</span><b>'+safe(trend)+'</b></div><div><span>RSI · 14</span><b>'+(Number.isFinite(rsi)?rsi.toFixed(1):"—")+'</b></div><div><span>20-CANDLE MOMENTUM</span><b class="'+(momentum>0?"positive":momentum<0?"negative":"")+'">'+(Number.isFinite(momentum)?(momentum>0?"+":"")+momentum.toFixed(2)+"%":"—")+'</b></div><div><span>BREAKOUT</span><b>'+safe(breakout)+'</b></div></div><div class="research-card-foot"><span>Trade event: '+safe(eventTime)+'</span><span>Candles received: '+safe(candleTime)+'</span><span>Historical candle analysis · not a prediction</span></div></article>';
  }).join("");
  $("research-results").innerHTML=cards||'<div class="empty">No successful market reports in this run.</div>';
  if(errors.length){
   const failed=errors.map(error=>safe(error.symbol)+": "+safe(error.error)).join(" · ");
   $("research-message").textContent+=" Failed markets: "+failed;
  }
- $("research-provenance").textContent="Generated "+researchDate(report.generated_at)+" · Source: Binance Spot public REST API · 1h OHLCV · "+(report.requested_candles||100)+" candles per pair · "+(report.reports||[]).length+" successful / "+errors.length+" unavailable. Candle data is historical and never marked live-verified. "+(report.limitations||[]).join(" ");
+ const sources=Array.isArray(report.sources)&&report.sources.length?report.sources.map(value=>String(value).toUpperCase()).join(", "):String(report.source||"Provider not specified");
+ $("research-provenance").textContent="Generated "+researchDate(report.generated_at)+" · Sources: "+sources+" · 1h OHLCV · "+(report.requested_candles||100)+" candles per pair · "+(report.reports||[]).length+" successful / "+errors.length+" unavailable. Candle data is historical and never marked live-verified. "+(report.limitations||[]).join(" ");
 }
 async function loadHourlyResearch(){
  if(hourlyResearchLoading)return;
@@ -371,10 +374,10 @@ async function loadHomeSignal(){
  const requestId=++homeSignalRequestId;
  const input=$("home-signal-symbol"),button=$("home-signal-run"),refresh=$("home-signal-refresh");
  const symbol=(input.value||"BTCUSDT").trim().toUpperCase();
- if(!/^[A-Z0-9]{5,20}$/.test(symbol)){homeSignalSet("NO QUALIFIED SIGNAL","Enter a valid Binance Spot pair such as BTCUSDT.","—","INVALID INPUT","No market request was made.","Pair validation failed.");return;}
+ if(!/^[A-Z0-9]{5,20}$/.test(symbol)){homeSignalSet("NO QUALIFIED SIGNAL","Enter a valid USDT pair such as BTCUSDT.","—","INVALID INPUT","No market request was made.","Pair validation failed.");return;}
  input.value=symbol;
  button.disabled=true;refresh.disabled=true;
- homeSignalSet("ANALYSIS RUNNING","Fetching independent 1h, 4h and 1d Binance Spot candle analyses.","—","CHECKING","Candle windows are historical context, not live trades.","Analyzing "+symbol+"…");
+ homeSignalSet("ANALYSIS RUNNING","Fetching separate 1h, 4h and 1d candles (Binance primary; Bybit fallback).","—","CHECKING","Each timeframe keeps its actual venue; mixed venues cannot produce one signal.","Analyzing "+symbol+"…");
  try{
   const report=await get("/api/v1/analysis/multi-timeframe/"+encodeURIComponent(symbol)+"?limit=100");
   if(requestId!==homeSignalRequestId)return;
@@ -388,6 +391,13 @@ async function loadHomeSignal(){
    return;
   }
   const ordered=expected.map(tf=>valid.find(item=>item.timeframe===tf));
+  const venues=[...new Set(ordered.map(item=>String(item.exchange||"unknown").toLowerCase()))];
+  if(venues.length>1){
+   const venueSummary=ordered.map(item=>item.timeframe+": "+String(item.exchange||"unknown").toUpperCase()).join(" · ");
+   homeSignalSet("NO QUALIFIED SIGNAL","Timeframes came from different exchanges. Cross-venue candles are not combined into a directional signal.","3/3 timeframes","CROSS-VENUE · DEGRADED",venueSummary,"Generated "+String(report.generated_at||"time unavailable")+" · "+symbol+" · no cross-exchange signal.");
+   return;
+  }
+  const venueLabel=venues[0].toUpperCase()+" Spot";
   const checks=ordered.map(item=>{
    const a=item.analysis,hasValue=value=>value!==null&&value!==undefined&&value!==""&&Number.isFinite(Number(value));
    const rsi=hasValue(a.rsi_14)?Number(a.rsi_14):NaN,macd=hasValue(a.macd)?Number(a.macd):NaN,signal=hasValue(a.macd_signal)?Number(a.macd_signal):NaN;
@@ -402,7 +412,7 @@ async function loadHomeSignal(){
   const direction=bullish?"BUY RESEARCH":bearish?"SELL RESEARCH":"HOLD · NO QUALIFIED SIGNAL";
   const reason=bullish?"All three timeframes align bullish: trend, MACD and RSI confirmation.":bearish?"All three timeframes align bearish: trend, MACD and RSI confirmation.":"The strict three-timeframe confirmation is not met. No directional signal is issued.";
   const receipts=ordered.map(x=>x.timeframe+": "+String(x.received_at||"receipt time unavailable")).join(" · ");
-  homeSignalSet(direction,reason,"3/3 checked","COMPLETE · CANDLES ONLY","Binance Spot · "+receipts,"Generated "+String(report.generated_at||"time unavailable")+" · "+symbol+" · not live-verified");
+  homeSignalSet(direction,reason,"3/3 checked","COMPLETE · CANDLES ONLY",venueLabel+" · "+receipts,"Generated "+String(report.generated_at||"time unavailable")+" · "+symbol+" · not live-verified"+(report.fallback_used?" · Bybit fallback used":""));
  }catch(e){
   if(requestId!==homeSignalRequestId)return;
   homeSignalSet("NO QUALIFIED SIGNAL","Research data unavailable: "+safe(e.message),"—","UNAVAILABLE","No stale or partial signal is displayed.","Could not verify "+symbol+".");
