@@ -424,8 +424,8 @@ function researchValue(object,keys){
  for(const key of keys){if(object&&object[key]!==undefined&&object[key]!==null&&object[key]!=="")return object[key];}
  return null;
 }
-function researchMetric(label,value,detail=""){
- return '<div class="coin-research-metric"><span>'+safe(label)+'</span><strong>'+safe(value===null||value===undefined?"—":value)+'</strong><small>'+safe(detail)+'</small></div>';
+function researchMetric(label,value,detail="",valueId=""){
+ return '<div class="coin-research-metric"><span>'+safe(label)+'</span><strong'+(valueId?' id="'+safe(valueId)+'"':"")+'>'+safe(value===null||value===undefined?"—":value)+'</strong><small>'+safe(detail)+'</small></div>';
 }
 function researchArrayPreview(value){
  if(!Array.isArray(value)||!value.length)return "";
@@ -459,6 +459,7 @@ function syncCoinResearchNavigation(){
   if(found>=0)coinResearchRank=found+1;
  }
  $("coin-research-rank").textContent=coinResearchRank?"Rank #"+coinResearchRank+" of 10,000":"Rank not resolved";
+ const directoryRankValue=$("coin-research-directory-rank-value");if(directoryRankValue)directoryRankValue.textContent=coinResearchRank||"—";
  $("coin-research-prev").disabled=!(top1000Data.length===10000&&coinResearchRank>1);
  $("coin-research-next").disabled=!(top1000Data.length===10000&&coinResearchRank>0&&coinResearchRank<10000);
 }
@@ -497,7 +498,8 @@ async function loadCoinResearch(assetId,rank=0){
    researchMetric("Maximum supply",researchValue(quote,["max_supply","msupply"])===null?"—":numFmt(researchValue(quote,["max_supply","msupply"])),symbol||"provider-reported")+
    researchMetric("1-hour change",researchValue(quote,["percent_change_1h","change_1h"])===null?"—":String(researchValue(quote,["percent_change_1h","change_1h"]))+"%","provider-reported")+
    researchMetric("7-day change",researchValue(quote,["percent_change_7d","change_7d"])===null?"—":String(researchValue(quote,["percent_change_7d","change_7d"]))+"%","provider-reported")+
-   researchMetric("Provider rank",researchValue(quote,["rank","market_cap_rank"])??(coinResearchRank||"—"),"Rank in the CoinLore directory")+
+   researchMetric("Directory market-cap rank",coinResearchRank||"—","Position in the validated Top 10,000 snapshot","coin-research-directory-rank-value")+
+   researchMetric("Provider-reported rank",researchValue(quote,["rank","market_cap_rank"])??"—","Raw CoinLore ticker field; may be null")+
    researchMetric("Research coverage",count+"/11","Sections with a provider response")+
    researchMetric("Verification","NOT LIVE-VERIFIED","Aggregated source; not an exchange trade");
   $("coin-research-sections").innerHTML=Object.entries(sections).map(([key,value])=>renderCoinResearchSection(key,value)).join("");
