@@ -824,3 +824,14 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Request-budget metrics remain unfinished; the inspected main source has no `/api/v1/operations/request-budget` route. Continue with a private-only metrics design only after reviewing cost/privacy and test coverage.
 - Remaining gates include analyst API integration, durable retention, accessible OHLCV table, selected-coin signal workflow, verified scheduled publishing, deployed route/feed/UI verification, access-model and provider-licensing resolution.
 - No source code, Render settings, environment variables, secrets, paid resources, schedule, trading capability or production deployment changed during this audit. No production deploy is authorized.
+
+
+
+## 2026-12-25 handoff — private metrics and force guard in progress
+
+- Branch: `feat/request-budget-metrics-force-guard`, based on current main after continuation audit CI passed.
+- Reuses the merged `GlobalRequestBudgetMiddleware`; do not add a second limiter.
+- Adds aggregate per-route-group admitted/rejected counters and remaining capacity to the existing sliding-window state. The new `GET /api/v1/operations/request-budget` endpoint is hidden in public mode and requires existing HTTP Basic auth in private mode.
+- Forced hourly report regeneration (`force=true`) is now private-mode-only; normal latest/history reads and the frontend refresh button remain unchanged. Existing five-minute cooldown is preserved.
+- Regression tests cover metrics counters, public/private metrics access, public force denial and private authenticated force refresh.
+- Exact-head CI is pending. Do not merge until tests pass. No Render changes or production deployment.
