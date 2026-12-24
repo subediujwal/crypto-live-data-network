@@ -12,8 +12,8 @@ This roadmap describes the current GitHub `main` implementation, not the older p
 - [x] Binance Spot ticker, OHLCV candles, rolling 24-hour statistics and latest public trade with event-time freshness checks.
 - [x] Coinbase OHLCV candles and latest public trade with event-time freshness checks.
 - [x] Bybit and Kraken read-only market adapters; Bybit candle route.
-- [x] CoinPaprika Top 100 market-cap rankings with labelled CoinLore fallback.
-- [x] CoinLore global asset catalogue/search and Top 10,000 market-cap directory.
+- [x] CoinLore Top 100 market-cap rankings from one /tickers/ page, visible attribution, separate five-minute cache and shared request pacing; CoinPaprika Free is inactive.
+- [x] CoinLore global asset catalogue/search and optional backend Top 10,000 market-cap snapshot; the Top 10,000 browser directory is retired.
 - [x] Numeric, rank and timestamp normalization; explicit null/missing-field handling; provider and receipt-time provenance.
 - [x] Top 10,000 page-level timestamp provenance and partial-refresh visibility.
 - [ ] Exchange WebSocket streaming with reconnect, sequence/gap handling and event-time verification.
@@ -69,7 +69,7 @@ This roadmap describes the current GitHub `main` implementation, not the older p
 ## Phase 7 — Release and production verification
 - [x] Existing Render Free web service configured for the repository's `main` branch with automatic deployment disabled.
 - [ ] Resolve whether the hosted site/API must be private or public and apply an owner-approved access model.
-- [ ] Resolve provider licence fit for the selected access model; personal research intent alone does not settle public redistribution rights.
+- [x] CoinPaprika Free was removed from active public routes; Top 100 uses CoinLore with attribution. Binance-derived research is non-commercial under CC BY-NC-SA 4.0; do not monetize without written permission.
 - [ ] Obtain explicit owner approval before production deployment.
 - [ ] Deploy an audited release and verify health, API routes, assets, market-data endpoints, coin profiles and charts on desktop and iPhone/Safari.
 - [ ] Verify the deployed commit and record the release delta from the current production commit.
@@ -80,7 +80,7 @@ This roadmap describes the current GitHub `main` implementation, not the older p
 - [ ] Expand coverage only after source semantics, tests and failure modes are verified.
 
 ## Market-directory release checks
-- [x] Top 100: CoinPaprika primary, labelled CoinLore fallback, source/receipt timestamps, missing-field normalization and visible provider attribution.
+- [x] Top 100: CoinLore-only market-cap-ranked first page, source/receipt timestamps, missing-field normalization and visible provider attribution.
 - [x] Top 10,000: CoinLore paginated snapshot, per-page provenance, progress/partial state and explicit incomplete-snapshot handling.
 - [ ] Verify the currently deployed API returns valid Top 100 and Top 10,000 results.
 - [ ] Verify the deployed directory pagination, selected-coin new-tab navigation and candlestick chart visually on mobile and desktop.
@@ -88,7 +88,7 @@ This roadmap describes the current GitHub `main` implementation, not the older p
 ## Known release gates
 - GitHub `main` is newer than the currently verified Render production build; production deployment has not been authorized.
 - Render's current IP allowlist is `0.0.0.0/0`; the hosted site/API is reachable publicly even though the GitHub repository is private.
-- CoinPaprika Free is documented for personal use and public redistribution/licensing is not resolved for an unrestricted hosted site. Do not expose this source publicly as licensed until the access model or provider permission is resolved.
+- CoinPaprika Free is inactive in the public FastAPI app. The public Top 100 route uses CoinLore with visible attribution and a five-minute cache.
 - The old open PRs #2, #3 and #4 are based on stale/diverged branches. Review and port only still-needed changes; do not merge them wholesale.
 
 
@@ -115,3 +115,19 @@ The three-timeframe conditional BUY/SELL/HOLD engine and Market Research & Signa
 - Binance `/api/v3/time` is cached for five seconds per adapter process; each candle row exposes its completion-time reference and timestamp. If server time is unavailable, local-clock candles remain explicitly labelled and cannot authorize BUY/SELL.
 - Exact PR-head CI run `51683629862` passed: 249 backend tests / 1 existing warning, frontend syntax, and 22 frontend regressions.
 - Remaining API work includes an aggregate multi-timeframe deadline, explicit malformed/restricted-network rejection tests, and permitted live endpoint verification.
+
+
+## 2026-12-25 — Aggregate signal candle deadline
+
+- PR #80 merged as `2469cdf6fea76aef9162cbd0cc694ba5f359691c`. Conditional signal candle collection now has a 12-second aggregate deadline covering Binance server time and the three timeframe requests.
+- Remaining time is passed to each Binance/Bybit request. Expired timeframe rows are explicit unavailable/deadline-exceeded states; if no timeframe completes, the endpoint returns 503.
+- Exact PR-head CI run `51684280392` passed: 251 backend tests / 1 existing warning, frontend syntax and 22 frontend regressions.
+- Remaining Step 2 gaps: explicit malformed-source and regional HTTP 451/blocked-provider rejection tests, plus permitted live endpoint verification.
+
+
+## 2026-12-25 — CoinLore-only public Top 100 follow-up
+
+- New branch fix/coinlore-top100-public-licensing is based on current main after PR #80, preserving the Binance server-time finality and 12-second aggregate deadline.
+- CoinPaprika Free has been removed from active API wiring. Top 100 now uses CoinLore's first 100 market-cap-ranked tickers, a separate five-minute cache and shared provider pacing.
+- The optional backend Top 10,000 snapshot remains; its browser directory and dependent Gainers/Losers pages remain retired.
+- Exact-head CI is pending on the new branch.

@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-25  
 **Repository:** `subediujwal/crypto-live-data-network`  
-**Active development branch:** `main`  
+**Active development branch:** `fix/coinlore-top100-public-licensing` (post-PR #80 follow-up)  
 **Purpose:** The single durable source of truth for unfinished website work. Read this file before every website task, verify the current repository state, complete items in order, run audits/tests, then update this file and `docs/NEXT_AI_AGENT_HANDOFF.md` before moving to the next item.
 
 ## Completion standard
@@ -23,7 +23,7 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - [x] Search results open individual asset research profiles in a separate tab.
 - [x] Individual profiles expose provider-sourced detail sections and a historical daily candlestick chart where data is available.
 - [x] The website's redundant Top 10,000 directory and Top Gainers/Top Losers navigation/UI have been retired on the active feature branch. Keep the backend Top 10,000 API/cache only for optional future research use; do not restore the heavy directory without a demonstrated need.
-- [x] The smaller Top 100 market overview remains a distinct, useful market snapshot.
+- [x] The smaller Top 100 market overview remains and is being switched to CoinLore's first 100 market-cap-ranked tickers; CoinPaprika Free is no longer active.
 - [x] A Binance USD-M Futures research panel exists for on-demand descriptive funding/open-interest/taker-flow/order-book and candle evidence; it does not use account or order endpoints.
 - [x] A separate three-timeframe Binance Spot market-signal panel exists (`GET /api/v1/analysis/signal/{symbol}`) and renders conditional BUY/SELL scenarios, 1h/4h/1d evidence, reference price, source/freshness state and quality reasons.
 - [x] The public signal endpoint is designed to require same-exchange candle evidence plus a fresh event-time-verified trade before a directional signal is eligible; otherwise it must return HOLD/no eligible scenario.
@@ -47,6 +47,7 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - [x] Verify the Futures panel distinguishes descriptive derivatives metrics from a directional trading signal.
 - [x] Verify signal eligibility requires 1h/4h/1d completed candles and a fresh event-time trade from the same venue; no mixed-venue directional signal.
 - [x] Verify candle windows exclude still-forming candles and use exchange/server time where available.
+- [x] Bound the conditional signal's server-time plus three-timeframe candle bundle with one aggregate deadline and pass only remaining time to each provider request.
 - [ ] Verify HOLD/no-opportunity output for missing candles, stale trade, quote mismatch, insufficient sample, malformed source data and restricted upstream access.
 - [x] Verify confidence/evidence score is not represented as probability or win rate.
 - [ ] Add/retain deterministic unit and API tests for every eligibility and rejection condition.
@@ -59,7 +60,7 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - [ ] Test the profile's daily candlestick chart, empty state, range selector, resize behaviour and keyboard accessibility.
 - [ ] Add a clear path from a selected coin profile to the matching venue-native Spot pair research; never guess pair symbols.
 - [ ] Document the supported asset universe and provider coverage. Do not claim all 10,000+ coins are covered unless the global provider actually returns them.
-- [ ] Verify provider attribution and licence/redistribution terms for every displayed field before public exposure.
+- [x] CoinPaprika Free was removed from active API wiring; Top 100 now uses CoinLore with visible attribution and free personal/commercial API terms. Binance-derived research remains non-commercial under CC BY-NC-SA 4.0 with visible attribution. Re-check before monetization or any change in use.
 
 ### Step 4 — Build out source-verified market research (P1)
 - [ ] Inventory free/public source options and document endpoint, owner, terms, attribution, quotas, CORS/server access, coverage and reliability before integration.
@@ -107,10 +108,10 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - [ ] Add a documented recovery procedure for failed scheduled reports and stale last-good snapshots.
 
 ### Step 9 — Security, access and licensing (P0 release gate)
-- [ ] Decide whether the website/API is public, private or split into public research and authenticated owner-only tools.
+- [x] Current access model is public read-only market research with bounded rate budgets; the existing private-only analyst endpoint and operational controls remain authenticated. Revisit if any sensitive endpoint is added.
 - [ ] Verify the access boundary for every route and every provider; do not embed Basic-auth credentials, API keys or secrets in frontend code.
 - [ ] Verify CORS, rate limiting, abuse resistance, cache isolation and sensitive operational endpoints.
-- [ ] Resolve each provider's terms for attribution, commercial use, public display and redistribution. Personal use does not automatically authorize public redistribution.
+- [x] Resolved the CoinPaprika public redistribution ambiguity by removing it from active routes and switching Top 100 to CoinLore. Binance Spot research remains non-commercial/share-alike and visibly attributed; no monetization or paid data.
 - [ ] Verify current Render service configuration, public exposure, auto-deploy setting, plan and free-tier limitations.
 - [ ] Do not change paid plans, add paid resources or incur costs.
 - [ ] No exchange API keys, private account endpoints, order placement or automated trading.
@@ -172,3 +173,24 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - The signal builder requires `completion_time_reference=exchange_server_time`; if the time endpoint fails, local-clock candles are labelled as such and the report fails closed to HOLD. The ordinary chart and multi-timeframe endpoint retain backward-compatible local-clock behavior unless the server-time option is requested.
 - Exact PR-head CI run `51683629862` passed: 249 backend tests / 1 existing warning, frontend syntax, 22 frontend market-data regressions.
 - Remaining Step 2 gaps: no aggregate deadline across the three timeframe requests; add explicit malformed-source and regional HTTP 451/blocked-provider rejection coverage; perform permitted read-only live endpoint verification without bypassing restrictions.
+
+
+### 2026-12-25 — Aggregate signal candle deadline completed
+
+- PR #80 merged to main as `2469cdf6fea76aef9162cbd0cc694ba5f359691c`.
+- The conditional signal candle bundle has a 12-second aggregate deadline covering Binance server time and all three timeframe fetches. Remaining time is passed to Binance and Bybit requests; no new interval request begins after expiry.
+- Partial timeframe results are retained with explicit `deadline_exceeded`/unavailable status. If no timeframe completes, the endpoint returns 503. The fresh latest-trade observation occurs after the candle bundle and is outside this 12-second collection deadline.
+- Exact PR-head CI run `51684280392` passed: 251 backend tests / 1 existing warning, frontend syntax, 22 frontend regressions.
+- Remaining Step 2 gaps: malformed-source and regional HTTP 451/blocked-provider rejection coverage; permitted read-only live endpoint verification.
+
+
+### 2026-12-25 follow-up — CoinLore-only public Top 100 (new branch from current main)
+
+- Current main already includes PR #75 global search/market signals, PR #77 Futures receipt-time fix, PR #78 Binance server-time candle finality, and PR #80 aggregate 12-second signal candle deadline. The follow-up branch was created from the current main to avoid carrying the already-merged PR #75–#80 history.
+- New branch: fix/coinlore-top100-public-licensing.
+- Top 100 API now uses CoinLore /tickers/ first page, 100 market-cap-ranked assets, separate five-minute cache, and the same paced CoinLore adapter lock as the optional Top 10,000 snapshot.
+- CoinPaprika is removed from active app.main imports, adapter instance, fallback path and data-quality source list. Legacy adapter module/tests remain dormant.
+- The CoinLore preview uses a single provider page and validates identities/ranks/timestamps. It does not change the backend-only 10,000-row cache or start a 100-page refresh for the Top 100.
+- Signal builder now requires Binance server-time finality reference in addition to fresh source/receipt timestamps and same-pair recent trade. The current main's 12-second aggregate deadline and exchange server-time fetch are preserved.
+- Visible Top 100 attribution now credits CoinLore. No paid plan, subscription, key, provider credential, Render setting, deployment or trading capability was added.
+- Exact-head CI on this new branch is pending; do not mark the provider migration complete until the branch-head backend, frontend syntax and regression suites pass.

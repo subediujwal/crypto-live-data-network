@@ -1165,3 +1165,25 @@ Created `docs/WEBSITE_COMPLETION_CHECKLIST.md` as the single durable source of t
 - Each timeframe records its completion-time reference/timestamp. The signal builder only accepts `exchange_server_time`; local-clock fallback or a failed time endpoint produces HOLD rather than a directional scenario.
 - Exact PR-head CI run `51683629862`: 249 backend tests passed / 1 existing warning, frontend JavaScript syntax passed, 22 frontend market-data regressions passed.
 - Remaining: aggregate request deadline, malformed/restricted-provider regression coverage and permitted live endpoint verification. No production deployment.
+
+
+## 2026-12-25 — Aggregate deadline for conditional signal candle collection
+
+- PR #80 merged as `2469cdf6fea76aef9162cbd0cc694ba5f359691c`.
+- The server-time plus 1h/4h/1d candle bundle now shares a 12-second aggregate deadline. Binance/Bybit requests receive only the remaining time; expired rows are explicitly unavailable and tagged `deadline_exceeded`.
+- If no timeframe completes, the route returns 503 with per-timeframe deadline states. The fresh latest-trade event is requested after the candle bundle and is not counted inside this 12-second deadline.
+- Exact PR-head CI run `51684280392`: 251 backend tests passed / 1 existing warning, frontend syntax passed, 22 frontend regressions passed.
+- Remaining: malformed/restricted-provider regression coverage and permitted live endpoint checks. No production deployment.
+
+
+## 2026-12-25 — CoinLore-only public Top 100 follow-up branch
+
+- Created branch fix/coinlore-top100-public-licensing from current main after PR #80, rather than reusing the old feature branch with already-merged history.
+- Preserved main's Binance server-time finality, Futures receipt-time correction, and 12-second aggregate signal candle deadline.
+- Switched the Top 100 route from CoinPaprika Free with CoinLore fallback to a single CoinLore /tickers/ first-page request. The 100-row response has its own five-minute cache, shares the paced adapter lock, and validates identity, rank order and timestamps.
+- Removed CoinPaprika from active FastAPI imports, instance, fallback route and data-quality inventory. The legacy adapter and its tests remain dormant.
+- Updated the visible Top 100 source attribution to “Data provided by CoinLore”.
+- Copied the latest signal builder finality gate requiring Binance server-time candle completion, consistent source/receipt times and fresh same-pair trade.
+- Added/updated Top 100 API, adapter, health/data-quality and public signal-budget tests.
+- No Render configuration, deployment, paid plan, provider secret, exchange credential, account endpoint or order-execution capability was changed.
+- Exact-head CI for the new branch is pending.
