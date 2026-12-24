@@ -45,18 +45,19 @@ def _quote(symbol):
 
 
 def _scenario(direction, price, atr, analysis, score):
+    # Indicator pivots are calculated against the last completed candle close,
+    # while price is the newer verified trade. Re-filter against that trade so
+    # a stale pivot cannot put a BUY stop above spot or a SELL stop below spot.
+    support = [v for v in (_number(x) for x in (analysis.get("support_levels") or [])) if v is not None and 0 < v < price]
+    resistance = [v for v in (_number(x) for x in (analysis.get("resistance_levels") or [])) if v is not None and v > price]
     if direction == "bullish":
-        resistance = analysis.get("resistance_levels") or []
-        support = analysis.get("support_levels") or []
-        trigger = next((v for v in (_number(x) for x in resistance) if v is not None and v > price), price + 0.5 * atr)
-        invalidation = next((v for v in (_number(x) for x in support) if v is not None and v < trigger), trigger - atr)
+        trigger = min(resistance) if resistance else price + 0.5 * atr
+        invalidation = max(support) if support else price - 0.5 * atr
         target_1, target_2 = trigger + 1.5 * atr, trigger + 3.0 * atr
         activation = "A completed 4h candle closes above the reference trigger."
     else:
-        support = analysis.get("support_levels") or []
-        resistance = analysis.get("resistance_levels") or []
-        trigger = next((v for v in (_number(x) for x in support) if v is not None and v < price), price - 0.5 * atr)
-        invalidation = next((v for v in (_number(x) for x in resistance) if v is not None and v > trigger), trigger + atr)
+        trigger = max(support) if support else price - 0.5 * atr
+        invalidation = min(resistance) if resistance else price + 0.5 * atr
         target_1, target_2 = trigger - 1.5 * atr, trigger - 3.0 * atr
         activation = "A completed 4h candle closes below the reference trigger."
     risk = abs(trigger - invalidation)
