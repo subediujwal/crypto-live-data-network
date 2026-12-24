@@ -309,7 +309,7 @@ async function loadGlobalCoins(){
   if(coinSearch)params.set("search",coinSearch);
   const data=await get("/api/v1/coins?"+params.toString());
   coinPages=Math.max(1,data.pages||1);
-  $("coin-count").textContent=data.search_limited?"Up to "+Number(data.total).toLocaleString("en-US")+" matching assets · provider search capped at 20":" "+Number(data.total).toLocaleString("en-US")+" matching assets · "+Number(data.catalogue_count).toLocaleString("en-US")+" listed assets";
+  $("coin-count").textContent=data.search_limited?"Up to "+Number(data.total).toLocaleString("en-US")+" matching assets · provider search capped at 20":Number(data.total).toLocaleString("en-US")+" matching assets · "+Number(data.catalogue_count).toLocaleString("en-US")+" listed assets;
   $("coin-page-label").textContent="Page "+coinPage+" of "+coinPages;
   $("coin-prev").disabled=coinPage<=1;
   $("coin-next").disabled=coinPage>=coinPages;
