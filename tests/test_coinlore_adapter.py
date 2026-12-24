@@ -369,3 +369,28 @@ def test_keyless_coin_directory_keeps_assets_visible_when_quote_endpoint_is_unav
     assert result["price_data_status"] == "price_unavailable"
     assert result["price_error"]["upstream_status"] == 503
     assert result["live_verified"] is False
+
+
+def test_keyless_coin_directory_accepts_integer_ids_and_v2_quote_field_names():
+    def http_get(url, timeout):
+        if url.endswith("/assets/"):
+            return json.dumps({"data": [
+                {"id": 90, "name": "Bitcoin", "symbol": "BTC", "nameid": "bitcoin", "rank": 1}
+            ]}).encode()
+        assert "/ticker/?" in url
+        return json.dumps({
+            "data": [{
+                "id": 90, "price": "67000", "market_cap": "1300000000000",
+                "volume_24h": "20000000000", "percent_change_24h": "1.5",
+            }],
+            "meta": {"synced_at": "2026-12-24T20:00:00Z"},
+        }).encode()
+
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None)
+    result = adapter.get_directory(page=1, limit=1)
+
+    assert result["coins"][0]["id"] == "90"
+    assert result["coins"][0]["price_usd"] == "67000"
+    assert result["coins"][0]["market_cap_usd"] == "1300000000000"
+    assert result["coins"][0]["volume_24h_usd"] == "20000000000"
+    assert result["coins"][0]["change_24h_pct"] == "1.5"
