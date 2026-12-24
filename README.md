@@ -93,4 +93,4 @@ The Top 10,000 market-cap directory and ranked coin research profiles are deploy
 
 
 ## CoinLore MCP research enrichment
-The on-demand coin profile now includes an additional read-only CoinLore MCP research report alongside eleven REST sections. It adds nearest daily support/resistance, volatility, 90-day correlations against BTC/ETH/SOL/BNB, model forecast backtest accuracy and up to five recent headlines when available. External publisher headlines are not verified by CoinLore; technical levels and forecasts are not guarantees. The MCP server uses Streamable HTTP and requires no API key.
+The on-demand coin profile now includes an additional read-only CoinLore MCP research report alongside eleven REST sections. It adds daily and weekly support/resistance with pivots/Fibonacci/confluence, full technical indicators, 13-day and long-term forecast scenarios, 90-day correlations against BTC/ETH/SOL/BNB, forecast backtest accuracy and up to 25 recent headlines when available. External publisher headlines are not verified by CoinLore; technical levels and forecasts are not guarantees. The MCP server uses Streamable HTTP and requires no API key.
