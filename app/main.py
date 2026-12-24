@@ -67,7 +67,7 @@ def data_quality() -> dict:
         "status": "partially_configured", "live_verified": False, "sources_configured": 2,
         "sources": [
             {"exchange": "binance", "status": "configured", "live_verified": False,
-             "available_data": ["ticker_price", "recent_trade", "ohlcv_klines"],
+             "available_data": ["ticker_price", "recent_trade", "rolling_24h_statistics", "ohlcv_klines"],
              "limitations": ["Ticker endpoint has no source event timestamp; use recent_trade for event-time freshness.", "Recent trade is live_verified only when event age is within the requested threshold.", "Kline timestamps are candle boundaries, not latest-trade timestamps."]},
             {"exchange": "coinbase", "status": "configured", "live_verified": False,
              "available_data": ["recent_trade", "ohlcv_candles"],
@@ -82,6 +82,17 @@ def data_quality() -> dict:
 def get_price(symbol: str) -> dict:
     try:
         return binance_adapter.get_price(symbol)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ExchangeDataError as exc:
+        raise _upstream_http_error(exc, "binance") from exc
+
+
+@app.get("/api/v1/stats/24h/binance/{symbol}", tags=["market data"])
+def get_binance_24h_stats(symbol: str) -> dict:
+    """Return Binance rolling 24-hour price movement and volume, not live-verified."""
+    try:
+        return binance_adapter.get_24h_stats(symbol)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ExchangeDataError as exc:
