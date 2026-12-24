@@ -134,3 +134,7 @@ Scheduled runs are disabled by default. The workflow must first be present on th
 
 ## Chart venue selection
 The chart selector supports Binance Spot native pairs and Coinbase USD products. Binance requests use GET /api/v1/candles/{symbol}?interval=...&limit=...; Coinbase requests use GET /api/v1/candles/coinbase/{product_id}?granularity=...&start=...&end=.... Coinbase supports the chart's 15m, 1h, 4h, 6h and 1d windows as well as 1m/5m. Requests are capped at 349 buckets to respect the adapter's 350-candle maximum window. If the input pair is USDT-quoted (for example BTCUSDT), the UI maps its base asset to the Coinbase USD product (BTC-USD), displays the actual product and warns that the quote markets are not identical. Coinbase data must not be presented as a USDT-quoted observation. Both venues' OHLCV windows remain historical and live_verified=false.
+
+
+## Stablecoin monitor
+`GET /api/v1/stablecoins/monitor` returns available Binance Spot pairs for selected stablecoin bases quoted in USDT. `peg_deviation_bps_vs_usdt` measures deviation from 1 USDT, not 1 USD. Each row includes 24h ticker source time, receipt time, freshness, quote volume, 24h change and a threshold label. The response explicitly sets `global_supply_included=false`.
