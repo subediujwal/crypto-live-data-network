@@ -16,6 +16,20 @@ def sample_kline(open_ms=1000, close_ms=1999):
     ]
 
 
+def test_get_server_time_ms_returns_exchange_clock():
+    adapter = BinanceSpotAdapter(http_get=fake_response({"serverTime": 1700000000123}))
+    assert adapter.get_server_time_ms() == 1700000000123
+
+
+@pytest.mark.parametrize("payload", [
+    [], {}, {"serverTime": True}, {"serverTime": 0}, {"serverTime": "not-a-time"},
+])
+def test_get_server_time_ms_rejects_invalid_responses(payload):
+    adapter = BinanceSpotAdapter(http_get=fake_response(payload))
+    with pytest.raises(ExchangeDataError):
+        adapter.get_server_time_ms()
+
+
 def test_get_price_preserves_exchange_source_and_does_not_claim_verified_live():
     adapter = BinanceSpotAdapter(
         http_get=fake_response({"symbol": "BTCUSDT", "price": "67234.12000000"})
