@@ -184,9 +184,20 @@ def get_coinbase_last_trade(product_id: str, max_age_seconds: int = Query(defaul
 
 
 @app.get("/api/v1/candles/{symbol}", tags=["market data"])
-def get_candles(symbol: str, interval: str = Query(default="1m"), limit: int = Query(default=100, ge=1, le=500)) -> dict:
+def get_candles(
+    symbol: str,
+    interval: str = Query(default="1m"),
+    limit: int = Query(default=100, ge=1, le=500),
+    start_time_ms: int | None = Query(default=None, ge=0),
+    end_time_ms: int | None = Query(default=None, ge=0),
+) -> dict:
     try:
-        return binance_adapter.get_klines(symbol, interval, limit)
+        window = {}
+        if start_time_ms is not None:
+            window["start_time_ms"] = start_time_ms
+        if end_time_ms is not None:
+            window["end_time_ms"] = end_time_ms
+        return binance_adapter.get_klines(symbol, interval, limit, **window)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ExchangeDataError as exc:
