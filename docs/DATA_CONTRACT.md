@@ -2,6 +2,13 @@
 
 The API returns venue-specific records. Planned sources or features are not represented as active until integrated and tested.
 
+## Top ten by market capitalization
+- `GET /api/v1/coins/top-market-cap` returns exactly ten CoinGecko `/coins/markets` rows ordered by `market_cap_desc` in USD.
+- Each row preserves provider `market_cap_rank`, current USD price, market capitalization, 24-hour volume/change, provider `last_updated` timestamp and service `received_at` timestamp.
+- The response is `aggregated_not_exchange_specific` and always `live_verified=false`. It is not a venue feed, proof of tradability, or executable liquidity.
+- Successful provider responses are cached in-process for 60 seconds. A provider failure is returned as unavailable; expired cache is not silently presented as fresh.
+- The endpoint requires the free CoinGecko Demo API key and remains subject to its rate limits and monthly quota.
+
 ## Provenance
 | Field | Meaning |
 |---|---|
