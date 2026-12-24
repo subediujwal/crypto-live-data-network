@@ -803,3 +803,13 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - A non-blocking cache-only accessor avoids waiting on the adapter's full-fetch lock. Existing partial progress, retry cooldown and ready-cache semantics are preserved.
 - Next: add a conservative process-local global request budget for high-cost routes, test/document process-local reset behaviour, protect force operations with an approved private-mode/admin mechanism, and add lightweight metrics. Per-client rate limits remain deferred until trusted Render proxy identity is verified.
 - Production remains undeployed; Render auto-deploy is disabled and explicit deployment approval is required.
+
+
+## 2026-12-25 handoff — shared global request budgets
+
+- Branch security/global-request-budgets adds a process-local global sliding-window budget for selected expensive GET route families. It is shared by all visitors and does not rely on client IP or forwarded headers.
+- AccessControlMiddleware is outermost so private-mode unauthenticated requests do not consume budget.
+- Limits: coin research 6/min; Binance Futures research 12/min; analysis candle family (single/multi-timeframe, research summary, assistant market) 30/min shared; CoinLore directory search 60/min; CoinPaprika Top 100 12/min.
+- HTTP 429 includes Retry-After and RateLimit headers. Health, Top 10,000 status/cache-only GET and endpoints with their own cooldowns are excluded.
+- Limits are process-local and reset on restart/sleep; they are shared across all visitors and are not durable or per-user quotas. A single visitor can exhaust a budget for everyone.
+- Verify exact-head CI and review all default route mappings before merge. Do not introduce IP-based limits until Render trusted-proxy identity is verified. No paid resources or production deployment.
