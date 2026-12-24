@@ -780,3 +780,35 @@ def test_analysis_caches_use_symbol_interval_and_limit_as_distinct_keys(monkeypa
 
     assert all(response.status_code == 200 for response in (first, same_key, other_interval, other_limit))
     assert len(calls) == 3
+
+
+def test_request_budget_metrics_endpoint_is_hidden_in_public_mode(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    response = client.get("/api/v1/ops/request-budgets")
+    assert response.status_code == 404
+
+
+def test_request_budget_metrics_endpoint_requires_private_auth(monkeypatch):
+    import base64
+
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setenv("APP_ACCESS_USERNAME", "owner")
+    monkeypatch.setenv("APP_ACCESS_PASSWORD", "test-password-with-more-than-16-chars")
+
+    unauthenticated = client.get("/api/v1/ops/request-budgets")
+    assert unauthenticated.status_code == 401
+
+    token = base64.b64encode(b"owner:test-password-with-more-than-16-chars").decode("ascii")
+    response = client.get(
+        "/api/v1/ops/request-budgets",
+        headers={"Authorization": f"Basic {token}"},
+    )
+
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    body = response.json()
+    assert body["scope"] == "all_visitors_on_this_instance"
+    assert body["process_local"] is True
+    assert "coin-research" in body["budgets"]
+    assert "analysis-candles" in body["budgets"]
+    assert body["budgets"]["coin-research"]["allowed_total"] >= 0
