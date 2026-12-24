@@ -8,7 +8,7 @@ The analysis endpoint calculates RSI(14), MACD(12,26,9), EMA(20), Bollinger Band
 
 Coinbase candle integration uses venue-native product IDs and Coinbase granularity values. Coinbase candle `start` is a bucket-opening timestamp; the close boundary is calculated from the requested granularity. This is not a latest-trade timestamp, so `live_verified` remains false.
 
-The chart accepts a Binance Spot pair symbol (for example, BTCUSDT or ETHUSDT) and offers a venue selector for Binance Spot or Coinbase. Coinbase candles use the venue-native USD product (for example, a BTCUSDT chart selection is mapped to BTC-USD); the chart title and source note show the actual Coinbase product and explicitly warn that USD and USDT quote markets are not identical. The analysis workspace remains Binance Spot-based. Symbols and products are validated by the API adapter before public requests are made. The overview cards show recent BTC and ETH trades from Binance and Coinbase separately; they are not combined into an artificial USD/USDT aggregate.
+The chart accepts a Binance Spot pair symbol (for example, BTCUSDT or ETHUSDT) and offers a venue selector for Binance Spot or Coinbase. Coinbase candles use the venue-native USD product (for example, a BTCUSDT chart selection is mapped to BTC-USD); the chart title and source note show the actual Coinbase product and explicitly warn that USD and USDT quote markets are not identical. The analysis workspace remains Binance Spot-based. Symbols and products are validated by the API adapter before public requests are made. The overview cards show recent BTC and ETH trades from Binance; Coinbase is currently selectable for chart candles only. The two venues are never combined into an artificial USD/USDT aggregate.
 
 
 
