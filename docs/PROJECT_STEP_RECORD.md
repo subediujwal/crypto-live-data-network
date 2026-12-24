@@ -391,3 +391,13 @@ Important: this review note may predate the current README and implementation. D
 - Known limitation found during verification: `/api/v1/coins?page=1&limit=50` returned HTTP 503. Route is the separate CoinGecko Demo catalogue and requires `COINGECKO_DEMO_API_KEY`. Render's service-level environment variable name listing returned no keys; values were not read. No API key was added and no paid plan/service was created. This does not block the CoinLore Top 1,000 directory. Investigate replacing the separate all-assets catalogue with a keyless source (or reuse Top 1,000) rather than requiring a key.
 - Browser visual/mobile inspection remains incomplete because external page retrieval could not read the Render-hosted page in this environment. User should hard-refresh the page and visually review; treat the successful homepage/API requests as deployment verification, not proof of every UI element's rendering.
 - No production settings, auto-deploy configuration, secrets, or billing were changed.
+
+
+## 2026-12-24 — Cryptocurrency logos across dashboard directories
+- User requested cryptocurrency logos for all coins listed on the website.
+- Feature branch: `feat/crypto-logos-all-directories` from `main`.
+- Added a shared frontend coin-logo renderer to Top 100, Top 1,000 and global catalogue rows, plus Bitcoin and Ethereum overview cards.
+- Logo lookup is presentation-only: try CoinCap public icon CDN by sanitized ticker; on failure try the CC0 `cryptocurrency-icons` collection on jsDelivr; if both fail, retain a visible ticker badge. Lazy image loading and accessible labels are used. No market-data source, values, API contracts, exchange routing, or freshness labels are changed.
+- Added visible disclosure that third-party artwork may be unavailable and the fallback is a ticker badge. Documented logo-source limitations in README.
+- Added frontend regression assertions for directory render paths and fallback chain. Exact-head CI and code review remain pending.
+- No paid resources, API keys, secrets, Render settings, or production deployment changes. Render auto-deploy remains disabled; do not deploy until the owner explicitly approves a manual production deploy.
