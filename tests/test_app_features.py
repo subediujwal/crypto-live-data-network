@@ -211,6 +211,7 @@ def test_dashboard_requests_stats_independently_and_has_periodic_refresh():
     assert 'setInterval(()=>{if(!document.hidden)loadPrices();},30000)' in script
     assert "nextPriceRefreshAt" in script
     assert "loadGlobalCoins" in script
+    assert '$("chart-interval").addEventListener("change",()=>{loadChart();loadAnalysis();});' in script
 
 def test_bybit_and_kraken_ticker_routes_keep_exchange_identity(monkeypatch):
     from app import main
