@@ -18,7 +18,7 @@ class CoinLoreMCPError(RuntimeError):
 
 
 class CoinLoreMCPAdapter:
-    """Fetch the one-call research report, including key levels and optional coin news."""
+    """Fetch a cached composite research report and extended analysis tools."""
 
     url = "https://mcp.coinlore.com/mcp"
     source = "CoinLore MCP research"
