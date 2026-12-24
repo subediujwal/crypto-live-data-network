@@ -48,6 +48,7 @@ Recent-trade endpoints mark an observation verified only when the exchange event
 - `GET /assistant/market/BTCUSDT?interval=15m&limit=100` — uncached, browser-readable HTML rendering of the same AI research snapshot, for clients that cannot expose JSON responses.
 - `GET /api/v1/research/summary/BTCUSDT?interval=1h&limit=100` — versioned AI-friendly snapshot with latest trade, candle window, analysis, provenance, and explicit quality status.
 - `GET /api/v1/analysis/multi-timeframe/BTCUSDT?limit=100` — separate 1h, 4h and 1d analysis windows with per-timeframe provenance and partial-failure states.
+- `GET /api/v1/analysis/analyst/BTCUSDT` — private-mode-only five-timeframe research (15m, 1h, 4h, 6h, 1d), with fresh Binance, Bybit Spot and Coinbase recent-trade observations, quote/event-time alignment, and explicit partial-data states. Requires `APP_ACCESS_MODE=private` plus HTTP Basic authentication; the shared process-local budget is 3 requests per 60 seconds. Research only; no order execution.
 - `GET /docs` and `GET /openapi.json` — interactive and machine-readable API contracts.
 
 ## Deployment
@@ -117,3 +118,5 @@ The research-first / reduced-idle-load changes were merged in PR #28 at `b59541a
 
 ## On-demand hourly research and venue fallback
 Hourly market research is now generated on demand by the API and cached for one hour on complete results (shorter retry windows for partial/unavailable results). Binance Spot candles are primary; Bybit Spot candles are a separately attributed fallback. The report never combines a Binance trade observation with Bybit candles. The scheduled GitHub Actions publisher has been disabled; optional archival is manual only. Bybit candle finality uses the exchange response timestamp, and incomplete candles are excluded from indicators.
+
+The five-timeframe analyst endpoint is private-only and is not currently consumed by the separate public New Research static dashboard. Do not make it public or wire it to the public site until the owner decides the access model and provider/licensing review is complete.
