@@ -210,21 +210,41 @@ async function loadTop1000(){
  try{
   const state=await get("/api/v1/coins/top-market-cap-10000/status");
   if(state.status!=="ready"||!state.snapshot){
+   const partial=state.partial_snapshot;
+   if(partial&&Array.isArray(partial.coins)&&partial.coins.length){
+    top1000Data=partial.coins;
+    const term=$("top-1000-search").value.trim().toLowerCase();
+    top1000Filtered=term?top1000Data.filter(c=>[c.name,c.symbol,String(c.id)].some(v=>String(v||"").toLowerCase().includes(term))):top1000Data.slice();
+    top1000Page=1;
+    renderTopMovers();
+    renderTop1000();
+    const pages=Number(state.pages_completed||partial.pages_completed||0);
+    const total=Number(partial.partial_count||partial.coins.length);
+    const shown=partial.coins.length;
+    const failed=state.status==="failed";
+    $("top-1000-updated").textContent="CoinLore · "+(failed?"REFRESH FAILED":"REFRESHING")+" · "+pages+"/100 pages";
+    $("top-1000-source").textContent="Partial ranked directory: "+shown+" names displayed from "+total+" validated assets; "+pages+"/100 provider pages completed. Values not yet received remain unavailable. "+(failed?("Last refresh error: "+(state.error||"unknown error")+". Retry to resume collection."):"Remaining pages are loading; rankings are not yet complete.");
+    $("top-1000-retry").hidden=!failed;
+    if(!failed&&["top-1000","top-gainers","top-losers"].includes(document.body.dataset.view)){
+     setTimeout(()=>{if(!document.hidden&&["top-1000","top-gainers","top-losers"].includes(document.body.dataset.view))loadTop1000();},5000);
+    }
+    return;
+   }
    if(state.status==="failed")throw new Error(state.error||"CoinLore refresh failed.");
    top1000Data=[];top1000Filtered=[];
    renderTopMovers();
    const pages=Number(state.pages_completed||0);
-   body.innerHTML='<tr><td colspan="6" class="empty">Preparing the Top 10,000 snapshot: '+pages+'/100 pages completed. The first refresh may take around 100 seconds. This page will update automatically; incomplete rankings are not displayed.</td></tr>';
+   body.innerHTML='<tr><td colspan="6" class="empty">Preparing the Top 10,000 snapshot: '+pages+'/100 pages completed. The first ranked names will appear as soon as the first page is validated.</td></tr>';
    $("top-1000-updated").textContent="CoinLore · REFRESHING · "+pages+"/100 pages";
    $("top-1000-page-label").textContent="Preparing market rankings…";
-   $("top-1000-source").textContent="CoinLore aggregated market data is being collected in the background. The directory will appear only after all 10,000 ranked assets pass validation.";
+   $("top-1000-source").textContent="CoinLore aggregated market data is being collected sequentially, respecting its request pacing.";
    if(["top-1000","top-gainers","top-losers"].includes(document.body.dataset.view)){
-    setTimeout(()=>{if(!document.hidden&&["top-1000","top-gainers","top-losers"].includes(document.body.dataset.view))loadTop1000();},15000);
+    setTimeout(()=>{if(!document.hidden&&["top-1000","top-gainers","top-losers"].includes(document.body.dataset.view))loadTop1000();},5000);
    }
    return;
   }
   const data=state.snapshot;
-  if(!Array.isArray(data.coins)||data.coins.length!==10000)throw new Error("Provider did not return exactly 10,000 ranked assets.");
+  if(!Array.isArray(data.coins)||data.coins.length<1||data.coins.length>10000)throw new Error("Provider returned an invalid Top 10,000 asset list.");
   top1000Data=data.coins;
   $("top-1000-retry").hidden=true;
   renderTopMovers();
