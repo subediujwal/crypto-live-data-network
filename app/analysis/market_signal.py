@@ -228,6 +228,8 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
             "trade_reference": "fresh_verified" if trade_valid else "unavailable_or_stale",
             "reasons": reasons,
             "fallback_used": market_report.get("fallback_used") is True if isinstance(market_report, dict) else False,
+            "restricted_provider": market_report.get("restricted_provider") is True if isinstance(market_report, dict) else False,
+            "server_time_error": market_report.get("server_time_error") if isinstance(market_report, dict) else None,
             "source": "Binance Spot OHLCV plus a separate fresh Binance public trade event.",
         },
         "is_trading_signal": False, "execution_enabled": False,
