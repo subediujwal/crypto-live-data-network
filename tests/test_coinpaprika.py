@@ -1,5 +1,4 @@
 import json
-from urllib.parse import urlparse
 
 import pytest
 
@@ -84,3 +83,12 @@ def test_top_ten_limit_is_fixed_at_ten():
     adapter = CoinPaprikaAdapter(http_get=lambda url, timeout: b"[]")
     with pytest.raises(ValueError, match="exactly 10"):
         adapter.get_top_market_cap(limit=5)
+
+def test_top_ten_filters_non_finite_market_caps():
+    payload = [_ticker(i, (11 - i) * 1000) for i in range(1, 11)]
+    payload[0]["quotes"]["USD"]["market_cap"] = float("nan")
+    adapter = CoinPaprikaAdapter(
+        http_get=lambda url, timeout: json.dumps(payload).encode()
+    )
+    with pytest.raises(CoinPaprikaDataError, match="fewer than ten"):
+        adapter.get_top_market_cap()
