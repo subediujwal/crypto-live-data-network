@@ -105,9 +105,9 @@ def data_quality() -> dict:
 
 @app.get("/api/v1/coins/top-market-cap", tags=["global asset directory"])
 def get_top_market_cap_coins() -> dict:
-    """Return ten aggregated USD assets ranked by reported market capitalization."""
+    """Return the top 100 aggregated USD assets ranked by reported market capitalization."""
     try:
-        return coinpaprika_adapter.get_top_market_cap(limit=10)
+        return coinpaprika_adapter.get_top_market_cap(limit=100)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except CoinPaprikaDataError as exc:
