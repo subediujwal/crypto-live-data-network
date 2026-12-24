@@ -41,6 +41,10 @@ class CoinLoreAdapter:
         self._last_request_started = 0.0
         self._cooldown_until = 0.0
         self._cache: tuple[float, dict] | None = None
+        self._directory_lock = threading.Lock()
+        self._directory_assets_cache: tuple[float, list[dict], str] | None = None
+        self._directory_price_cache: dict[str, tuple[float, dict]] = {}
+        self._directory_search_cache: dict[str, tuple[float, dict]] = {}
         self._research_lock = threading.Lock()
         self._research_cache: dict[str, dict[str, tuple[float, dict]]] = {}
         self._refresh_state_lock = threading.Lock()
@@ -178,6 +182,218 @@ class CoinLoreAdapter:
         if not isinstance(payload, (dict, list)):
             raise CoinLoreDataError("CoinLore returned an unexpected response shape.")
         return payload
+
+    def get_directory(self, *, search: str = "", page: int = 1, limit: int = 50) -> dict:
+        """Return a keyless global asset directory, using CoinLore search or its lightweight asset list."""
+        if not isinstance(page, int) or isinstance(page, bool) or page < 1:
+            raise ValueError("page must be at least 1")
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
+            raise ValueError("limit must be between 1 and 100")
+        if not isinstance(search, str) or len(search) > 100:
+            raise ValueError("search must be 100 characters or fewer")
+
+        term = search.strip()
+        received_at = datetime.now(timezone.utc).isoformat()
+        source = "CoinLore API v2 (keyless global catalogue)"
+        if term:
+            if page != 1:
+                raise ValueError("CoinLore search returns one page of up to 20 matches")
+            cache_key = term.casefold()
+            with self._directory_lock:
+                now = time.monotonic()
+                cached = self._directory_search_cache.get(cache_key)
+                if cached and now - cached[0] < 60:
+                    return {**cached[1], "cache_status": "cached",
+                            "cache_age_seconds": round(now - cached[0], 2)}
+                query = urlencode({"q": term, "include": "market"})
+                url = f"{self.base_url}/search/?{query}"
+                payload = self._request_json(url)
+                rows = payload.get("data") if isinstance(payload, dict) else None
+                if not isinstance(rows, list):
+                    raise CoinLoreDataError("CoinLore search returned an invalid result list.")
+                meta = payload.get("meta", {}) if isinstance(payload, dict) else {}
+                source_timestamp = meta.get("synced_at") if isinstance(meta, dict) else None
+                response_received_at = datetime.now(timezone.utc).isoformat()
+                coins = []
+                for item in rows[:min(limit, 20)]:
+                    if not isinstance(item, dict):
+                        continue
+                    coin_id = item.get("id")
+                    name = item.get("name")
+                    symbol = item.get("symbol")
+                    if not all(isinstance(value, str) and value.strip()
+                               for value in (coin_id, name, symbol)):
+                        continue
+                    price = item.get("price_usd", item.get("price"))
+                    change = item.get("percent_change_24h", item.get("change_24h_pct"))
+                    coins.append({
+                        "id": coin_id, "name": name, "symbol": symbol.upper(),
+                        "slug": item.get("nameid"),
+                        "market_cap_rank": item.get("rank"),
+                        "provider_rank": item.get("rank"),
+                        "price_usd": price,
+                        "market_cap_usd": item.get("market_cap_usd", item.get("market_cap")),
+                        "volume_24h_usd": item.get("volume_24h_usd", item.get("volume_24h")),
+                        "change_24h_pct": change,
+                        "source_timestamp": source_timestamp,
+                        "received_at": response_received_at,
+                        "data_status": "aggregated_price" if price is not None else "price_unavailable",
+                        "live_verified": False,
+                    })
+                result = {
+                    "schema_version": "1.0", "source": source,
+                    "source_url": url, "catalogue_received_at": response_received_at,
+                    "catalogue_count": None, "search": term, "page": 1,
+                    "limit": min(limit, 20), "total": len(coins), "pages": 1,
+                    "search_limited": True, "search_result_limit": 20,
+                    "price_data_status": "aggregated_not_exchange_specific",
+                    "live_verified": False, "coins": coins,
+                    "cache_status": "fresh", "cache_age_seconds": 0,
+                    "limitations": [
+                        "CoinLore search returns up to 20 matching assets per query.",
+                        "USD prices are aggregated provider observations, not exchange-specific latest trades.",
+                        "A missing price or timestamp remains unavailable; it is never filled with zero or the current time.",
+                    ],
+                }
+                self._directory_search_cache[cache_key] = (time.monotonic(), result)
+                return result
+
+        with self._directory_lock:
+            now = time.monotonic()
+            assets_cache = self._directory_assets_cache
+            if assets_cache and now - assets_cache[0] < 86400:
+                assets = assets_cache[1]
+                catalogue_received_at = assets_cache[2]
+                catalogue_cache_status = "cached"
+                catalogue_cache_age = round(now - assets_cache[0], 2)
+            else:
+                payload = self._request_json(f"{self.base_url}/assets/")
+                rows = payload.get("data") if isinstance(payload, dict) else None
+                if not isinstance(rows, list):
+                    raise CoinLoreDataError("CoinLore asset directory returned an invalid result list.")
+                assets = []
+                seen = set()
+                for item in rows:
+                    if not isinstance(item, dict):
+                        continue
+                    coin_id, name, symbol = item.get("id"), item.get("name"), item.get("symbol")
+                    if not all(isinstance(value, str) and value.strip()
+                               for value in (coin_id, name, symbol)):
+                        continue
+                    if coin_id in seen:
+                        continue
+                    seen.add(coin_id)
+                    assets.append({
+                        "id": coin_id, "name": name, "symbol": symbol.upper(),
+                        "slug": item.get("nameid"), "market_cap_rank": item.get("rank"),
+                        "provider_rank": item.get("rank"),
+                    })
+                if not assets:
+                    raise CoinLoreDataError("CoinLore asset directory contained no valid assets.")
+                catalogue_received_at = datetime.now(timezone.utc).isoformat()
+                self._directory_assets_cache = (time.monotonic(), assets, catalogue_received_at)
+                catalogue_cache_status = "fresh"
+                catalogue_cache_age = 0
+
+            term_key = term.casefold()
+            matches = assets if not term_key else [
+                item for item in assets
+                if term_key in item["name"].casefold()
+                or term_key in item["symbol"].casefold()
+                or term_key in str(item.get("slug") or "").casefold()
+                or term_key in item["id"].casefold()
+            ]
+            total = len(matches)
+            start = (page - 1) * limit
+            selected = matches[start:start + limit]
+            prices = {}
+            missing_ids = []
+            now = time.monotonic()
+            for item in selected:
+                coin_id = item["id"]
+                cached = self._directory_price_cache.get(coin_id)
+                if cached and now - cached[0] < 60:
+                    prices[coin_id] = cached[1]
+                else:
+                    missing_ids.append(coin_id)
+
+            price_error = None
+            if missing_ids:
+                query = urlencode({"id": ",".join(missing_ids), "currency": "USD"})
+                price_url = f"{self.base_url}/ticker/?{query}"
+                try:
+                    price_payload = self._request_json(price_url)
+                    quote_rows = price_payload.get("data") if isinstance(price_payload, dict) else None
+                    if not isinstance(quote_rows, list):
+                        raise CoinLoreDataError("CoinLore ticker returned an invalid quote list.")
+                    meta = price_payload.get("meta", {}) if isinstance(price_payload, dict) else {}
+                    source_timestamp = meta.get("synced_at") if isinstance(meta, dict) else None
+                    quote_received_at = datetime.now(timezone.utc).isoformat()
+                    for quote in quote_rows:
+                        if not isinstance(quote, dict) or not isinstance(quote.get("id"), str):
+                            continue
+                        normalized = {
+                            "price_usd": quote.get("price_usd"),
+                            "market_cap_usd": quote.get("market_cap_usd"),
+                            "volume_24h_usd": quote.get("volume_24h_usd"),
+                            "change_24h_pct": quote.get("percent_change_24h"),
+                            "source_timestamp": source_timestamp,
+                            "received_at": quote_received_at,
+                        }
+                        prices[quote["id"]] = normalized
+                        self._directory_price_cache[quote["id"]] = (time.monotonic(), normalized)
+                    for coin_id in missing_ids:
+                        if coin_id not in prices:
+                            normalized = {
+                                "price_usd": None, "market_cap_usd": None,
+                                "volume_24h_usd": None, "change_24h_pct": None,
+                                "source_timestamp": source_timestamp, "received_at": quote_received_at,
+                            }
+                            prices[coin_id] = normalized
+                            self._directory_price_cache[coin_id] = (time.monotonic(), normalized)
+                except CoinLoreDataError as exc:
+                    price_error = {
+                        "error": str(exc), "upstream_status": exc.status_code,
+                        "retry_after": exc.retry_after,
+                    }
+
+            coins = []
+            for item in selected:
+                quote = prices.get(item["id"], {})
+                price = quote.get("price_usd")
+                coins.append({
+                    **item,
+                    "price_usd": price,
+                    "market_cap_usd": quote.get("market_cap_usd"),
+                    "volume_24h_usd": quote.get("volume_24h_usd"),
+                    "change_24h_pct": quote.get("change_24h_pct"),
+                    "source_timestamp": quote.get("source_timestamp"),
+                    "received_at": quote.get("received_at"),
+                    "data_status": "aggregated_price" if price is not None else "price_unavailable",
+                    "live_verified": False,
+                })
+
+            return {
+                "schema_version": "1.0", "source": source,
+                "source_url": f"{self.base_url}/assets/",
+                "catalogue_received_at": catalogue_received_at,
+                "catalogue_cache_status": catalogue_cache_status,
+                "catalogue_cache_age_seconds": catalogue_cache_age,
+                "catalogue_count": len(assets), "search": term,
+                "page": page, "limit": limit, "total": total,
+                "pages": (total + limit - 1) // limit,
+                "search_limited": False,
+                "price_data_status": "aggregated_not_exchange_specific" if not price_error else "price_unavailable",
+                "price_error": price_error,
+                "live_verified": False, "coins": coins,
+                "cache_status": "fresh" if missing_ids else "cached",
+                "cache_age_seconds": 0 if missing_ids else 60,
+                "limitations": [
+                    "The asset directory lists provider assets; listing does not prove an active tradable market.",
+                    "USD quotes are aggregated provider observations, not exchange-specific latest trades.",
+                    "CoinLore's source timestamps are preserved when supplied; missing timestamps remain unavailable.",
+                ],
+            }
 
     def get_coin_research(self, coin_id: str) -> dict:
         """Return available profile, market, social, historical and analysis fields for one CoinLore asset."""
