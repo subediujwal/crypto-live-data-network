@@ -785,15 +785,17 @@ def test_analysis_caches_use_symbol_interval_and_limit_as_distinct_keys(monkeypa
 def test_shared_market_request_budget_returns_429_before_upstream_call(monkeypatch):
     from app import main
 
+    from app.budget import TokenBucket
+
     calls = []
-    bucket = main._REQUEST_BUDGETS["market_data"]
-    bucket.reset()
-    assert bucket.consume(bucket.capacity) == 0
+    bucket = TokenBucket(capacity=1, refill_per_second=0.001)
+    monkeypatch.setitem(main._REQUEST_BUDGETS, "market_data", bucket)
+    assert bucket.consume() == 0
     monkeypatch.setattr(main.binance_adapter, "get_price", lambda symbol: calls.append(symbol) or {})
     response = client.get("/api/v1/prices/BTCUSDT")
 
     assert response.status_code == 429
-    assert response.headers["retry-after"] == "1"
+    assert response.headers["retry-after"] == "1000"
     assert response.json()["detail"]["budget"] == "market_data"
     assert response.json()["detail"]["scope"] == "shared_process_all_visitors"
     assert calls == []
@@ -802,10 +804,12 @@ def test_shared_market_request_budget_returns_429_before_upstream_call(monkeypat
 def test_analysis_cache_hits_do_not_consume_research_budget(monkeypatch):
     from app import main
 
+    from app.budget import TokenBucket
+
     calls = []
     main._BINANCE_ANALYSIS_CACHE.clear()
-    bucket = main._REQUEST_BUDGETS["research_candles"]
-    bucket.reset()
+    bucket = TokenBucket(capacity=1, refill_per_second=0.001)
+    monkeypatch.setitem(main._REQUEST_BUDGETS, "research_candles", bucket)
     monkeypatch.setattr(
         main.binance_adapter, "get_klines",
         lambda symbol, interval, limit: calls.append((symbol, interval, limit))
@@ -813,7 +817,6 @@ def test_analysis_cache_hits_do_not_consume_research_budget(monkeypatch):
     )
     first = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1h&limit=60")
     assert first.status_code == 200
-    assert bucket.consume(bucket.capacity - 1) == 0
 
     cached = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1h&limit=60")
 
