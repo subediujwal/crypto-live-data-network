@@ -79,7 +79,7 @@ def test_data_quality_reports_two_exchange_sources_and_global_catalogue():
     assert response.status_code == 200
     body = response.json()
     assert body["sources_configured"] == 7
-    assert {item["exchange"] for item in body["sources"] if "exchange" in item} == {"binance", "coinbase", "bybit", "kraken"}
+    assert {item["exchange"] for item in body["sources"] if "exchange" in item} == {"binance", "binance_futures", "coinbase", "bybit", "kraken"}
     assert {item.get("provider") for item in body["sources"] if "provider" in item} == {"coinpaprika", "coinlore"}
     assert body["live_verified"] is False
 
