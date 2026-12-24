@@ -967,3 +967,10 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Exact-head CI runs 51682557174 and 51682551765 both passed: backend tests, frontend JavaScript syntax, and frontend market-data regression tests.
 - Visible Binance Spot attribution and official API Market Data Terms / CC BY-NC-SA 4.0 links are included in the Market Research & Signals workspace.
 - Source PR #75 is ready for review/merge. No production deployment has been triggered. The public/private access model and CoinPaprika Free public redistribution scope remain P0 release gates.
+
+
+## Release blocker — provider data redistribution rights
+
+- Do not assume current attribution is enough for public display. CoinPaprika Free is personal-use only; customer-facing redistribution requires Enterprise. CoinLore API docs advertise free with attribution, but Terms of Use prohibit redistribution without express written consent.
+- No paid plan is authorized. Obtain written permission for the actual website use case or replace the provider with a source whose licence clearly permits public display. Keep the licensing checklist open; do not claim legal clearance or make a paid-plan change.
+- References: https://coinpaprika.com/api/pricing ; https://coinpaprika.com/terms-api ; https://api.coinlore.net/api/v2/docs/ ; https://dev.coinlore.com/terms-of-use.
