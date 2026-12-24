@@ -136,4 +136,26 @@ A component is not considered implemented merely because it is described here. I
 - reproducible parameters, seeds and output records;
 - explicit statement of limitations and unavailable inputs.
 
-**Current status:** specification added; no futures alpha, Kelly sizing, CVaR gate, execution optimizer, QUBO/QAOA, quantum Monte Carlo, quantum walk, or trading function is claimed as implemented or validated.
+## 9. Phase 0 implementation status — initial read-only USD-M Futures feed
+
+The repository now includes `BinanceFuturesResearchAdapter` and an on-demand API route:
+
+`GET /api/v1/research/binance-futures/{symbol}?interval=1h&limit=100`
+
+The adapter currently requests these public USD-M Futures endpoints sequentially:
+- `GET /fapi/v1/time`
+- `GET /fapi/v1/premiumIndex` — mark/index price, latest funding rate and next funding time
+- `GET /fapi/v1/fundingRate` — funding history
+- `GET /fapi/v1/openInterest` and `GET /futures/data/openInterestHist`
+- `GET /futures/data/takerlongshortRatio`
+- `GET /futures/data/globalLongShortAccountRatio`
+- `GET /fapi/v1/depth?limit=20`
+- `GET /fapi/v1/klines` — only completed candles, classified using Binance server time
+
+The snapshot is on-demand, cached for 60 seconds per symbol/interval/limit, and contains section-level source URL, source timestamp, service receipt time, freshness, availability and errors. It calculates descriptive features only: mark/index basis, funding history z-score, open-interest value change, taker-flow imbalance, global account long/short ratio, best-book spread, top-depth imbalance and realized volatility from completed candles. It does not create an alpha score or trade signal.
+
+Top-trader account/position endpoints are intentionally excluded because Binance's current USD-M documentation marks them as requiring an API key. The liquidation-event WebSocket stream is also not implemented in this first REST snapshot. The data-quality inventory labels the new adapter as configured, not connectivity-verified. The API is not automatically polled by the browser.
+
+Official endpoint contract: [Binance USD-M Futures Market Data REST API](https://developers.binance.com/docs/derivatives/usds-margined-futures/market-data/rest-api). The current docs describe the public funding, mark-price, open-interest, taker ratio, global long/short ratio, order-book and kline routes. The top-trader ratio pages show an API-key header requirement.
+
+**Current status:** the initial read-only Futures data adapter and route are implemented in the feature branch and covered by deterministic tests; exact-head CI and review are still required. No futures alpha, Kelly sizing, CVaR gate, execution optimizer, QUBO/QAOA, quantum Monte Carlo, quantum walk, or trading function is claimed as implemented or validated. The production site does not yet include this new Futures API until its code change is merged and separately deployed.
