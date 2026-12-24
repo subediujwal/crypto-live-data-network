@@ -235,16 +235,16 @@ test("Global search results open independent research profiles with source-aware
 test("Five-timeframe analyst workspace renders conditional BUY and SELL scenarios without execution", () => {
   assert.match(source, /function renderAnalystReport\(report\)/);
   assert.match(source, /function loadAnalystResearch\(\)/);
-  assert.match(source, /\/api\/v1\/analysis\/analyst\//);
+  assert.match(source, /\/api\/v1\/analysis\/signal\//);
   assert.match(source, /renderAnalystScenario\("BUY",scenarios\.bullish/);
   assert.match(source, /renderAnalystScenario\("SELL",scenarios\.bearish/);
-  assert.match(source, /private-mode-only/);
+  assert.match(source, /three_timeframe_conditional_market_signal/);
   assert.match(html, /id="market-research"/);
   assert.match(html, /id="analyst-symbol"/);
   assert.match(html, /id="analyst-run"/);
   assert.match(html, /id="analyst-scenarios"/);
   assert.match(html, /completed 4h confirmation/);
-  assert.match(html, /not trading signals/);
+  assert.match(html, /not predictions or order instructions/);
   assert.doesNotMatch(source, /placeOrder|createOrder/);
 });
 
