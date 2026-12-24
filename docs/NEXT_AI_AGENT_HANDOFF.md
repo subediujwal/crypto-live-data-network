@@ -550,3 +550,11 @@ PR #38 changes:
 Validation: GitHub Actions passed at PR #38 head `56ed8907cf6156d6dfe8ca84dd44134ba08e93d8`: backend pytest, frontend syntax check, and frontend regression tests. PR #38 can be merged after review.
 
 Production: Render service `srv-dcme15bl550s738dak50` is configured on `main` with auto-deploy off. Last observed production deploy is still `b59541ace443f72e92504773c18f96427c7bc421`. Do not trigger a deploy without explicit user approval. Current main contains many commits beyond production; review the exact release delta before deployment. Public API JSON was not retrievable through the current diagnostic tool, so perform real post-deploy endpoint and browser checks once a release is approved.
+
+
+### Merge confirmation and deployment gate — 2026-12-25
+
+- PR #38 merged as `66ae25bca3e0d31d4094a6de2728ca42b08c608a`; CI passed at PR head `0a1eb6780fa778345f00445bffe5595fb21940c5`.
+- PR #37 and #38 fixes are integrated into `main`: quote-null-safe rows, progressive first-1,000 visibility during Top 10,000 refresh, partial-data retention after later-page failures, labelled Top-100 CoinLore fallback, and null percentage changes rendered as unavailable.
+- Production Render remains at `b59541ace443f72e92504773c18f96427c7bc421`; auto-deploy is off. GitHub `main` is 37 commits ahead of production. No deploy has occurred.
+- The website is not fixed live until these commits are deployed. Do not trigger production deploy without explicit user approval. Deploying current `main` releases 37 commits beyond the live build; explain this scope and ask approval. Post-deploy, verify health, Top 100 JSON, Top 10,000 status and progressive snapshot, then inspect the browser directory and retry behavior.
