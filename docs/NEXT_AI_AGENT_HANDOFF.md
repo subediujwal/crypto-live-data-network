@@ -151,3 +151,15 @@ Do not leave the next agent with only a chat message. The repository is the dura
 - Production live endpoints could not be fetched by the assistant web opener in this iteration. No browser rendering, two-cycle timestamp advancement, production deployment, or screenshot is verified.
 - Next: check exact-head CI, fix failures, confirm backend test workflow ran, retrieve actual Coinbase BTC/ETH recent-trade and BTC 1h candle payloads from Render, repeat trade poll after >=30s to prove advancing event timestamps, and only after explicit owner deployment approval run the production browser check and capture screenshot. Render auto-deploy is OFF.
 - Mission status: IN PROGRESS; do not call website recovered.
+
+
+## 2026-12-24 — recovery iteration 1 CI and docs checkpoint
+- Coinbase data path implemented on feature branch: BTC/ETH overview cards use Coinbase BTC-USD/ETH-USD recent-trade endpoints with max_age_seconds=30, event timestamp, service receipt time, event age, explicit verified/stale/unavailable states, and old-price clearing on failure. Chart defaults to Coinbase while preserving Binance as a separate selectable source; Coinbase chart product mapping uses USD and is explicitly disclosed.
+- Regression coverage added in tests/frontend_market_data.test.cjs for routing, freshness labels, stale/error states, clearing old prices, overlap lock, startup guard, default Coinbase venue, and missing optional DOM ID audit.
+- Existing Python dashboard tests were updated to match the new source contract and default venue. Test fix commit: 96021740b7cb1e383ab9e638284d29423a78f299.
+- Exact code/test head CI: 165 pytest tests passed with 1 warning; 7 Node frontend tests passed, 0 failed; JS syntax check passed. Successful runs: 51598213114 and 51598213102. An earlier CI run failed two assertions that still expected Binance stats/selector defaults; those stale assertions were corrected before the successful runs.
+- Updated docs/FRONTEND_AND_ANALYSIS.md, docs/ARCHITECTURE.md, docs/DATA_CONTRACT.md. Commits 5390f2d8af15d7a8917444abcb2a1a425e28c1eb, e9694b5201026bd375b610a758d666d037365f4d, e9746d47d890a02f938f8209b05ae73d1c7bffa1.
+- Latest docs head: e9746d47d890a02f938f8209b05ae73d1c7bffa1; re-check CI on this exact head.
+- No production live payload, consecutive event timestamp progression, rendered browser verification, screenshot, or deployment has been obtained. The mission is NOT complete.
+- Render auto-deploy is OFF; production tracks main. No merge/deploy or Render configuration change without separate explicit owner approval.
+- Next steps: check CI on final docs head; obtain real Coinbase BTC/ETH recent-trade and BTC 1h candle payloads from Render; poll again after >=30 seconds and compare source_timestamp; after explicit deploy approval, verify the browser UI and refresh behavior, then capture and commit an unmodified screenshot under docs/evidence/. Continue investigation if any gate fails.
