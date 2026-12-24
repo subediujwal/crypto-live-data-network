@@ -58,11 +58,11 @@ def data_quality() -> dict:
         "status": "partially_configured", "live_verified": False, "sources_configured": 2,
         "sources": [
             {"exchange": "binance", "status": "configured", "live_verified": False,
-             "available_data": ["ticker_price", "ohlcv_klines"],
-             "limitations": ["Ticker has no source event timestamp.", "Kline timestamps are candle boundaries, not latest-trade timestamps."]},
+             "available_data": ["ticker_price", "recent_trade", "ohlcv_klines"],
+             "limitations": ["Ticker endpoint has no source event timestamp; use recent_trade for event-time freshness.", "Recent trade is live_verified only when event age is within the requested threshold.", "Kline timestamps are candle boundaries, not latest-trade timestamps."]},
             {"exchange": "coinbase", "status": "configured", "live_verified": False,
-             "available_data": ["ohlcv_candles"],
-             "limitations": ["Candle start is a bucket boundary, not a latest-trade timestamp.", "Public candle endpoint is window-limited to 350 records."]},
+             "available_data": ["recent_trade", "ohlcv_candles"],
+             "limitations": ["Recent trade is live_verified only when event age is within the requested threshold.", "Candle start is a bucket boundary, not a latest-trade timestamp.", "Public candle endpoint is window-limited to 350 records."]},
         ],
         "message": "Two public exchange adapters are configured. Ticker and candle data are timestamped with source semantics preserved; live freshness verification is not claimed.",
         "checked_at": datetime.now(timezone.utc).isoformat(),
@@ -77,6 +77,28 @@ def get_price(symbol: str) -> dict:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ExchangeDataError as exc:
         raise _upstream_http_error(exc, "binance") from exc
+
+
+@app.get("/api/v1/last-trade/binance/{symbol}", tags=["market data"])
+def get_binance_last_trade(symbol: str, max_age_seconds: int = Query(default=30, ge=1, le=300)) -> dict:
+    """Return the latest public Binance trade with event-time freshness verification."""
+    try:
+        return binance_adapter.get_recent_trade(symbol, max_age_seconds)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ExchangeDataError as exc:
+        raise _upstream_http_error(exc, "binance") from exc
+
+
+@app.get("/api/v1/last-trade/coinbase/{product_id}", tags=["market data"])
+def get_coinbase_last_trade(product_id: str, max_age_seconds: int = Query(default=30, ge=1, le=300)) -> dict:
+    """Return the newest public Coinbase trade with event-time freshness verification."""
+    try:
+        return coinbase_adapter.get_recent_trade(product_id, max_age_seconds)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ExchangeDataError as exc:
+        raise _upstream_http_error(exc, "coinbase") from exc
 
 
 @app.get("/api/v1/candles/{symbol}", tags=["market data"])
