@@ -11,6 +11,7 @@ import json
 import math
 import threading
 import time
+from email.utils import parsedate_to_datetime
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -161,7 +162,13 @@ class CoinLoreAdapter:
                     try:
                         cooldown = max(1.0, float(exc.retry_after or 1.0))
                     except (TypeError, ValueError):
-                        cooldown = 1.0
+                        try:
+                            retry_at = parsedate_to_datetime(exc.retry_after)
+                            if retry_at.tzinfo is None:
+                                retry_at = retry_at.replace(tzinfo=timezone.utc)
+                            cooldown = max(1.0, retry_at.timestamp() - time.time())
+                        except (TypeError, ValueError, OverflowError):
+                            cooldown = 1.0
                     self._cooldown_until = max(self._cooldown_until, time.monotonic() + cooldown)
                 raise
         try:
