@@ -104,18 +104,20 @@ $("analyze").addEventListener("click",()=>loadAnalysis());
 loadHealth();loadPrices();loadGlobalCoins();loadExchangeSnapshots();
 setInterval(()=>{if(!document.hidden)loadPrices();},30000);
 
+let chartLimit=80;
 async function loadChart(){
  const interval=$("chart-interval").value;
  const symbol=$("chart-symbol").value.trim().toUpperCase();
  const canvas=$("price-chart");
  const empty=$("chart-empty");
+ canvas.__chartState=null;
  $("chart-title").textContent=symbol+" · "+interval+" · BINANCE SPOT";
- $("chart-meta").textContent="Requesting 80 historical candles…";
+ $("chart-meta").textContent="Requesting "+chartLimit+" historical candles…";
  empty.textContent="Loading Binance candlestick data…";
  empty.classList.remove("hidden");
  try{
   if(!/^[A-Z0-9]{5,20}$/.test(symbol))throw new Error("Enter a valid Binance pair such as BTCUSDT.");
-  const d=await get("/api/v1/candles/"+encodeURIComponent(symbol)+"?interval="+encodeURIComponent(interval)+"&limit=80");
+  const d=await get("/api/v1/candles/"+encodeURIComponent(symbol)+"?interval="+encodeURIComponent(interval)+"&limit="+chartLimit);
   if(!Array.isArray(d.candles)||d.candles.length<2)throw new Error("The exchange returned fewer than two candles.");
   const candles=d.candles;
   const values=candles.map(c=>({o:Number(c.open),h:Number(c.high),l:Number(c.low),c:Number(c.close)}));
@@ -131,14 +133,23 @@ async function loadChart(){
   const max=Math.max(...values.map(v=>v.h));const min=Math.min(...values.map(v=>v.l));
   const range=max-min||Math.max(max*.001,1);
   const pad={top:18,right:76,bottom:28,left:8};const plotW=width-pad.left-pad.right;const plotH=height-pad.top-pad.bottom;
-  const y=v=>pad.top+(max-v)/range*plotH;
+  const pricePlotH=plotH*.72;const volumeTop=pad.top+pricePlotH+12;const volumePlotH=Math.max(0,plotH-pricePlotH-12);
+  const y=v=>pad.top+(max-v)/range*pricePlotH;
   ctx.font="11px monospace";ctx.textAlign="left";ctx.lineWidth=1;
   for(let i=0;i<=4;i++){
-   const value=max-range*i/4,yy=pad.top+plotH*i/4;
+   const value=max-range*i/4,yy=pad.top+pricePlotH*i/4;
    ctx.strokeStyle="#294057";ctx.beginPath();ctx.moveTo(pad.left,yy);ctx.lineTo(width-pad.right,yy);ctx.stroke();
    ctx.fillStyle="#a6b7c9";ctx.fillText(value.toLocaleString("en-US",{maximumFractionDigits:2}),width-pad.right+7,yy+4);
   }
   const step=plotW/candles.length;const body=Math.max(2,Math.min(13,step*.62));
+  const maxVolume=Math.max(0,...candles.map(c=>Number(c.volume)||0));
+  ctx.strokeStyle="#294057";ctx.beginPath();ctx.moveTo(pad.left,volumeTop-6);ctx.lineTo(width-pad.right,volumeTop-6);ctx.stroke();
+  ctx.fillStyle="#8293a8";ctx.font="9px monospace";ctx.fillText("VOLUME",pad.left,volumeTop+10);
+  candles.forEach((c,i)=>{
+   const volume=Number(c.volume)||0;const barHeight=maxVolume>0?volume/maxVolume*Math.max(0,volumePlotH-14):0;
+   const x=pad.left+step*(i+.5);ctx.fillStyle=Number(c.close)>=Number(c.open)?"#69e0d0":"#ef8c91";ctx.globalAlpha=.48;
+   ctx.fillRect(x-body/2,volumeTop+volumePlotH-barHeight,body,barHeight);ctx.globalAlpha=1;
+  });
   values.forEach((v,i)=>{
    const x=pad.left+step*(i+.5);const rising=v.c>=v.o;const color=rising?"#69e0d0":"#ef8c91";
    ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=1.4;
@@ -150,7 +161,9 @@ async function loadChart(){
   ctx.strokeStyle="#8bb6ff";ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(pad.left,lastY);ctx.lineTo(width-pad.right,lastY);ctx.stroke();ctx.setLineDash([]);
   ctx.fillStyle="#8bb6ff";ctx.fillText(last.c.toLocaleString("en-US",{maximumFractionDigits:2}),width-pad.right+7,lastY-7);
   const firstTime=new Date(candles[0].open_time);const lastTime=new Date(candles[candles.length-1].open_time);
-  $("chart-meta").textContent=candles.length+" candles · "+firstTime.toLocaleString()+" — "+lastTime.toLocaleString()+" · "+d.exchange+" · historical, not live-verified";
+  const meta=candles.length+" candles · "+firstTime.toLocaleString()+" — "+lastTime.toLocaleString()+" · "+d.exchange+" · historical, not live-verified";
+  $("chart-meta").textContent=meta;
+  canvas.__chartState={base:ctx.getImageData(0,0,canvas.width,canvas.height),ratio,width,height,pad,plotW,pricePlotH,max,min,range,candles,meta};
   empty.classList.add("hidden");
  }catch(e){
   $("chart-meta").textContent="Candle feed unavailable";
@@ -158,4 +171,28 @@ async function loadChart(){
   empty.classList.remove("hidden");
  }
 }
+const chartCanvas=$("price-chart");
+chartCanvas.addEventListener("pointermove",event=>{
+ const state=chartCanvas.__chartState;if(!state)return;
+ const rect=chartCanvas.getBoundingClientRect();const x=event.clientX-rect.left;const y=event.clientY-rect.top;
+ const step=state.plotW/state.candles.length;const index=Math.max(0,Math.min(state.candles.length-1,Math.floor((x-state.pad.left)/step)));
+ const ctx=chartCanvas.getContext("2d");ctx.putImageData(state.base,0,0);ctx.setTransform(state.ratio,0,0,state.ratio,0,0);
+ const crossX=state.pad.left+step*(index+.5);ctx.strokeStyle="#b7c8dc";ctx.lineWidth=1;ctx.setLineDash([3,4]);
+ ctx.beginPath();ctx.moveTo(crossX,state.pad.top);ctx.lineTo(crossX,state.height-state.pad.bottom);ctx.stroke();
+ if(y>=state.pad.top&&y<=state.pad.top+state.pricePlotH){
+  ctx.beginPath();ctx.moveTo(state.pad.left,y);ctx.lineTo(state.width-state.pad.right,y);ctx.stroke();
+ }
+ ctx.setLineDash([]);
+ const candle=state.candles[index];
+ $("chart-meta").textContent=new Date(candle.open_time).toLocaleString()+" · O "+numFmt(candle.open)+" H "+numFmt(candle.high)+" L "+numFmt(candle.low)+" C "+numFmt(candle.close)+" · VOL "+numFmt(candle.volume);
+});
+chartCanvas.addEventListener("pointerleave",()=>{
+ const state=chartCanvas.__chartState;if(!state)return;
+ const ctx=chartCanvas.getContext("2d");ctx.putImageData(state.base,0,0);ctx.setTransform(state.ratio,0,0,state.ratio,0,0);
+ $("chart-meta").textContent=state.meta;
+});
+chartCanvas.addEventListener("wheel",event=>{
+ if(!chartCanvas.__chartState)return;
+ event.preventDefault();chartLimit=Math.max(20,Math.min(500,chartLimit+(event.deltaY>0?20:-20)));loadChart();
+},{passive:false});
 const coinMatch=window.location.pathname.match(/^\/coin\/([A-Z0-9]{5,20})$/i);if(coinMatch)$("chart-symbol").value=coinMatch[1].toUpperCase();function updateCoinPageLink(){const symbol=$("chart-symbol").value.trim().toUpperCase();$("coin-page-link").href="/coin/"+encodeURIComponent(symbol);}updateCoinPageLink();$("chart-symbol").addEventListener("input",updateCoinPageLink);$("chart-interval").addEventListener("change",()=>{loadChart();loadAnalysis();});$("symbol-apply").addEventListener("click",()=>{loadChart();loadAnalysis();});$("chart-symbol").addEventListener("keydown",event=>{if(event.key==="Enter"){loadChart();loadAnalysis();}});window.addEventListener("resize",()=>{if($("chart-interval"))loadChart();});loadChart();if(coinMatch)loadAnalysis();
