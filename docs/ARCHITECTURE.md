@@ -1,8 +1,8 @@
 # Architecture
 
-## Initial implementation boundary
+## Current implementation
 
-The first release establishes a small FastAPI application and explicit readiness reporting. It does not yet connect to exchanges, persist market data, or calculate indicators.
+The API foundation now includes a Binance Spot public REST adapter and a single-symbol price endpoint. The adapter uses Binance's market-data-only host and requires no API key. It does not access account data or trading endpoints.
 
 ## Target modules
 
@@ -21,20 +21,22 @@ The first release establishes a small FastAPI application and explicit readiness
 - A market observation belongs to a specific exchange and trading pair.
 - Never merge exchange prices or volumes into one unlabeled value.
 - Any aggregate must identify its methodology, contributing venues, observation window, and exclusions.
-- Every time-sensitive record must expose source time and ingestion/observation time where available.
+- Source event time and local receipt time are distinct fields.
+- The Binance ticker/price endpoint has no source event timestamp. Its response is therefore marked `unverified`, with `live_verified=false`.
 - A fallback source changes provenance and status; it must never silently masquerade as the primary source.
 - Unknown or missing values remain unknown; they are not filled with invented values.
 
-## Initial API behavior
+## Current API behavior
 
-- `/api/v1/health` reports whether the API process responds.
-- `/api/v1/data-quality` reports that no source is configured.
-- Application health must not be interpreted as market-data health.
+- `GET /api/v1/health` reports process health separately from market-data verification.
+- `GET /api/v1/data-quality` reports the configured Binance adapter and its timestamp limitation.
+- `GET /api/v1/prices/{symbol}` fetches one Binance Spot ticker price, e.g. `BTCUSDT`.
+- Upstream rate-limit responses are surfaced as unavailable/degraded responses with retry metadata; the adapter does not retry aggressively.
 
 ## Technology decisions
 
-- Backend foundation: Python 3.11+ and FastAPI.
-- API contract: JSON with explicit status and timestamp metadata.
+- Backend: Python 3.11+ and FastAPI.
+- API contract: JSON with explicit source, status, and timestamp metadata.
 - Database: deferred until data volume, retention, and free-tier constraints are evaluated.
 - Frontend: deferred until backend contracts and verified market-data behavior are established.
 - Hosting: existing Render workspace only; deployment requires a free-tier suitability check.
