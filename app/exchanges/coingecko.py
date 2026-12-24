@@ -11,7 +11,7 @@ import os
 import threading
 import time
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 from urllib.request import Request, urlopen
 
 
@@ -111,7 +111,8 @@ class CoinGeckoAdapter:
         start = (page - 1) * limit
         selected = matches[start:start + limit]
         ids = [item["id"] for item in selected]
-        prices = {}
+        prices: dict[str, dict] = {}
+        cache_ages: dict[str, float] = {}
         if ids:
             cached_ids = []
             now = time.monotonic()
@@ -119,48 +120,83 @@ class CoinGeckoAdapter:
                 cached = self._price_cache.get(coin_id)
                 if cached and now - cached[0] < 60:
                     prices[coin_id] = cached[1]
+                    cache_ages[coin_id] = round(now - cached[0], 3)
                 else:
                     cached_ids.append(coin_id)
-            # CoinGecko's simple-price endpoint accepts batches; keep each request small.
+            # The markets endpoint supplies image, price, market cap, volume and
+            # update timestamp in one request for up to 100 selected assets.
             for offset in range(0, len(cached_ids), 50):
                 batch = cached_ids[offset:offset + 50]
-                payload = self._json("/simple/price", {
-                    "ids": ",".join(batch), "vs_currencies": "usd",
-                    "include_24hr_change": "true", "include_last_updated_at": "true",
+                payload = self._json("/coins/markets", {
+                    "vs_currency": "usd",
+                    "ids": ",".join(batch),
+                    "order": "market_cap_desc",
+                    "per_page": len(batch),
+                    "page": 1,
+                    "sparkline": "false",
+                    "price_change_percentage": "24h",
                 })
-                if not isinstance(payload, dict):
-                    raise CoinGeckoDataError("CoinGecko returned invalid price data.")
+                if not isinstance(payload, list):
+                    raise CoinGeckoDataError("CoinGecko returned invalid market data.")
                 fetched_at = datetime.now(timezone.utc).isoformat()
-                for coin_id in batch:
-                    row = payload.get(coin_id, {})
+                requested = set(batch)
+                for row in payload:
+                    if not isinstance(row, dict) or row.get("id") not in requested:
+                        continue
+                    image_url = row.get("image")
+                    parsed_image = urlparse(image_url) if isinstance(image_url, str) else None
+                    if not parsed_image or parsed_image.scheme != "https" or parsed_image.hostname not in {
+                        "coin-images.coingecko.com", "assets.coingecko.com"
+                    }:
+                        image_url = None
                     normalized = {
-                        "usd": row.get("usd") if isinstance(row, dict) else None,
-                        "usd_24h_change": row.get("usd_24h_change") if isinstance(row, dict) else None,
-                        "last_updated_at": row.get("last_updated_at") if isinstance(row, dict) else None,
+                        "usd": row.get("current_price"),
+                        "usd_24h_change": row.get("price_change_percentage_24h"),
+                        "market_cap_usd": row.get("market_cap"),
+                        "volume_24h_usd": row.get("total_volume"),
+                        "market_cap_rank": row.get("market_cap_rank"),
+                        "image_url": image_url,
+                        "last_updated": row.get("last_updated") if isinstance(row.get("last_updated"), str) else None,
                         "received_at": fetched_at,
                     }
-                    prices[coin_id] = normalized
-                    self._price_cache[coin_id] = (time.monotonic(), normalized)
+                    prices[row["id"]] = normalized
+                    cache_ages[row["id"]] = 0.0
+                    self._price_cache[row["id"]] = (time.monotonic(), normalized)
+                # Assets without a market row remain explicitly unavailable.
+                for coin_id in batch:
+                    if coin_id not in prices:
+                        normalized = {
+                            "usd": None, "usd_24h_change": None,
+                            "market_cap_usd": None, "volume_24h_usd": None,
+                            "market_cap_rank": None, "image_url": None,
+                            "last_updated": None, "received_at": fetched_at,
+                        }
+                        prices[coin_id] = normalized
+                        cache_ages[coin_id] = 0.0
+                        self._price_cache[coin_id] = (time.monotonic(), normalized)
         rows = []
         for item in selected:
-            price = prices.get(item["id"], {})
+            market = prices.get(item["id"], {})
+            has_price = market.get("usd") is not None
             rows.append({
                 **item,
-                "price_usd": price.get("usd"),
-                "change_24h_pct": price.get("usd_24h_change"),
-                "source_timestamp": (
-                    datetime.fromtimestamp(price["last_updated_at"], timezone.utc).isoformat()
-                    if isinstance(price.get("last_updated_at"), (int, float)) and price["last_updated_at"] > 0
-                    else None
-                ),
-                "received_at": price.get("received_at"),
-                "data_status": "aggregated_price" if price.get("usd") is not None else "price_unavailable",
+                "price_usd": market.get("usd"),
+                "change_24h_pct": market.get("usd_24h_change"),
+                "market_cap_usd": market.get("market_cap_usd"),
+                "volume_24h_usd": market.get("volume_24h_usd"),
+                "market_cap_rank": market.get("market_cap_rank"),
+                "image_url": market.get("image_url"),
+                "source_timestamp": market.get("last_updated"),
+                "received_at": market.get("received_at"),
+                "cache_age_seconds": cache_ages.get(item["id"]),
+                "data_status": "aggregated_market_data" if has_price else "price_unavailable",
                 "live_verified": False,
             })
         return {
             "schema_version": "1.0",
             "source": self.source,
-            "source_url": f"{self.base_url}/coins/list",
+            "source_url": f"{self.base_url}/coins/markets",
+            "catalogue_source_url": f"{self.base_url}/coins/list",
             "catalogue_received_at": datetime.now(timezone.utc).isoformat(),
             "catalogue_count": len(catalogue),
             "search": search,
@@ -173,7 +209,8 @@ class CoinGeckoAdapter:
             "coins": rows,
             "limitations": [
                 "CoinGecko catalogue entries are assets, not proof of an active tradable market.",
-                "USD prices are aggregated observations, not exchange-specific latest trades.",
+                "USD market data is aggregated and is not an exchange-specific latest trade.",
+                "Missing prices, market caps, volumes and images remain null; they are never filled with zero.",
                 "CoinGecko Demo API key, rate limits and monthly call quota apply.",
             ],
         }
