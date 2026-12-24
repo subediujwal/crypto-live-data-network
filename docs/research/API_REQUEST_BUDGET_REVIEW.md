@@ -76,3 +76,8 @@ Still pending: read-only status separation, cold-cache direct GET behaviour, rou
 - Backend cooldown and HTTP 429 retry metadata are already merged and CI-verified in main commit `46e4b155fe50fccbae0d824cb782392e007ff123`.
 - The frontend retry handler previously read `detail.error`, while the API sends `detail.message`; it also ignored `retry_after_seconds` / `Retry-After`. This made the wait unclear and allowed repeated button clicks during cooldown.
 - Frontend follow-up displays the server message and wait, disables the retry button for the returned cooldown, and re-enables it afterward. A frontend regression test covers this behaviour.
+
+
+## Frontend retry feedback verification
+
+PR #49 merged as `2af4cdafcf3b389d4f51734fa044ff45b69d4bf4`. Exact PR-head run `51673708520` and merged-main run `51673800794` both passed: 185 backend tests / 1 existing warning, JavaScript syntax, and all 20 frontend market-data tests. The retry UI now displays server cooldown text and wait metadata, disables the retry button for that wait, and restores it afterward. Backend cooldown code was not duplicated.
