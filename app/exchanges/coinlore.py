@@ -225,6 +225,8 @@ class CoinLoreAdapter:
                     if not isinstance(item, dict):
                         continue
                     coin_id = item.get("id")
+                    if isinstance(coin_id, int) and not isinstance(coin_id, bool):
+                        coin_id = str(coin_id)
                     name = item.get("name")
                     symbol = item.get("symbol")
                     if not all(isinstance(value, str) and value.strip()
@@ -283,6 +285,8 @@ class CoinLoreAdapter:
                     if not isinstance(item, dict):
                         continue
                     coin_id, name, symbol = item.get("id"), item.get("name"), item.get("symbol")
+                    if isinstance(coin_id, int) and not isinstance(coin_id, bool):
+                        coin_id = str(coin_id)
                     if not all(isinstance(value, str) and value.strip()
                                for value in (coin_id, name, symbol)):
                         continue
@@ -336,18 +340,23 @@ class CoinLoreAdapter:
                     source_timestamp = meta.get("synced_at") if isinstance(meta, dict) else None
                     quote_received_at = datetime.now(timezone.utc).isoformat()
                     for quote in quote_rows:
-                        if not isinstance(quote, dict) or not isinstance(quote.get("id"), str):
+                        if not isinstance(quote, dict):
+                            continue
+                        quote_id = quote.get("id")
+                        if isinstance(quote_id, int) and not isinstance(quote_id, bool):
+                            quote_id = str(quote_id)
+                        if not isinstance(quote_id, str):
                             continue
                         normalized = {
-                            "price_usd": quote.get("price_usd"),
-                            "market_cap_usd": quote.get("market_cap_usd"),
-                            "volume_24h_usd": quote.get("volume_24h_usd"),
-                            "change_24h_pct": quote.get("percent_change_24h"),
+                            "price_usd": quote.get("price_usd", quote.get("price")),
+                            "market_cap_usd": quote.get("market_cap_usd", quote.get("market_cap")),
+                            "volume_24h_usd": quote.get("volume_24h_usd", quote.get("volume_24h")),
+                            "change_24h_pct": quote.get("percent_change_24h", quote.get("change_24h_pct")),
                             "source_timestamp": source_timestamp,
                             "received_at": quote_received_at,
                         }
-                        prices[quote["id"]] = normalized
-                        self._directory_price_cache[quote["id"]] = (time.monotonic(), normalized)
+                        prices[quote_id] = normalized
+                        self._directory_price_cache[quote_id] = (time.monotonic(), normalized)
                     for coin_id in missing_ids:
                         if coin_id not in prices:
                             normalized = {
