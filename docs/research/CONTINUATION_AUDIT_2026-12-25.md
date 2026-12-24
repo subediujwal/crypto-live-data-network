@@ -225,3 +225,11 @@ No money was spent. No paid resource, database, subscription, API credential, ex
 - Found a coverage gap: the adapter sent numeric provider-ID queries to `/search/`, although the documented exact-ID route is `/price/?ids=...`. PR #86 changes numeric queries to exact ID lookup and retains text search for names/tickers/slugs/contracts.
 - PR #86 tests cover name, symbol, slug, exact numeric provider ID, ambiguous ticker matches and zero-result text/ID queries, plus the public `/api/v1/coins?search=90` route.
 - Workflow run `51685826741` failed before runner allocation (`runner_id=0`, empty steps, no logs). This is an infrastructure failure; no test execution occurred. PR #86 remains open and unmerged. Direct API retrieval from the web environment was unavailable, so no live-response validation is claimed.
+
+
+## 2026-12-25 follow-up — provider redistribution rights
+
+- CoinPaprika's official pricing page says Free is personal use only and public/customer-facing redistribution requires Enterprise; its API terms require visible Powered by attribution.
+- CoinLore API v2 docs advertise free use with attribution, but its published Terms of Use prohibit copying, redistribution or commercial use without express written consent. These terms are not treated as equivalent to blanket public-display permission.
+- No paid subscription was purchased or authorized. Public display remains a release blocker until written permission for the actual use case is obtained or a replacement provider with explicit public-display rights is implemented.
+- Sources: https://coinpaprika.com/api/pricing ; https://coinpaprika.com/terms-api ; https://api.coinlore.net/api/v2/docs/ ; https://dev.coinlore.com/terms-of-use.
