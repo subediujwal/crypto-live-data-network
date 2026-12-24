@@ -661,3 +661,12 @@ def test_coin_directory_rejects_watchlist_ids_with_search_or_too_many():
     assert client.get("/api/v1/coins?ids=bitcoin&search=btc").status_code == 422
     many=",".join(f"coin-{index}" for index in range(51))
     assert client.get("/api/v1/coins?ids="+many).status_code == 422
+
+
+def test_dashboard_script_guards_optional_refresh_control():
+    page = client.get("/")
+    script = client.get("/static/app.js")
+    assert page.status_code == 200
+    assert 'id="refresh"' not in page.text
+    assert 'const refreshButton=$("refresh");if(refreshButton)refreshButton.addEventListener' in script.text
+    assert 'loadChart();if(coinMatch)loadAnalysis();' in script.text
