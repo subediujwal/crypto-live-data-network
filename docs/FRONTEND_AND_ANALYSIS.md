@@ -18,3 +18,7 @@ Binance candle adapters expose `is_closed` based on the exchange candle close bo
 
 ## Candlestick chart interactions
 The dashboard draws exchange OHLC candles and volume bars from the same Binance Spot candle response. Hovering the chart shows the selected candle's timestamp, OHLC and volume with a crosshair overlay. Mouse-wheel zoom adjusts the requested candle window between 20 and 500 candles and debounces requests to avoid issuing a burst of provider calls. Chart data remains historical OHLCV and is not labelled as latest-trade verified. Drag-to-pan and explicit historical start/end navigation are not implemented yet.
+
+
+## Global coin directory
+The dashboard provides a paginated search over the CoinGecko active-asset catalogue, matching name, symbol or provider ID. Each page shows provider-supplied logo (with a text fallback), aggregated USD price, 24-hour percentage change, market capitalization, 24-hour volume, asset ID and data status. Aggregated market data is never described as a venue-specific latest trade or live-verified exchange price. Null price/change/cap/volume values render as unavailable rather than zero.
