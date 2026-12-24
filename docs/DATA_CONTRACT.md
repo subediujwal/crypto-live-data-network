@@ -47,3 +47,6 @@ Receipt time is ingestion metadata. Missing event timestamps remain null. Curren
 - Explicit limitations and no trading recommendation.
 
 The summary is not persisted. A verified recent trade does not make the historical candle window `live_verified`.
+
+## Multi-timeframe analysis
+`GET /api/v1/analysis/multi-timeframe/{symbol}?limit=100` independently fetches and analyzes Binance 1h, 4h and 1d candles. Each timeframe has its own source, receipt timestamp, candle count and verification status. A failed timeframe is reported as unavailable while successful timeframes are retained; if all fail, the endpoint returns 503 with per-timeframe errors. This is not a synchronized cross-timeframe snapshot.
