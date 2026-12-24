@@ -212,3 +212,11 @@ test("coin directory opens profiles in a new tab and profiles render daily OHLCV
   assert.match(source, /coin-research-chart-range.*addEventListener\("change"/);
   assert.ok(cssForTest.includes(".coin-research-chart-wrap canvas"));
 });
+
+
+test("coin profile selections from directory and global search open a separate tab", () => {
+  assert.match(source, /function openAssetResearchInNewTab/);
+  assert.match(source, /window\.open\(href,"_blank","noopener,noreferrer"\)/);
+  assert.match(source, /openAssetResearchInNewTab\(coin\.id,target\)/);
+  assert.match(source, /openAssetResearchInNewTab\(coin\.dataset\.searchCoinId/);
+});
