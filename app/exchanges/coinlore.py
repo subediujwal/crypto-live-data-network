@@ -34,6 +34,7 @@ class CoinLoreAdapter:
     limit = 10000
     page_size = 100
     cache_ttl_seconds = 300
+    refresh_retry_cooldown_seconds = 300
     max_cached_research_assets = 200
 
     def __init__(self, http_get=None, timeout_seconds: float = 15.0, sleeper=None, mcp_adapter=None):
@@ -59,6 +60,7 @@ class CoinLoreAdapter:
         self._refresh_partial_coins: list[dict] = []
         self._refresh_partial_received_at: str | None = None
         self._refresh_error: str | None = None
+        self._last_refresh_failure_monotonic = 0.0
         self._refresh_started_at: str | None = None
         self._refresh_finished_at: str | None = None
 
@@ -134,6 +136,25 @@ class CoinLoreAdapter:
                     "error": self._refresh_error,
                     "partial_snapshot": self._partial_snapshot_unlocked(),
                 }
+            if self._refresh_status == "failed" and force:
+                now = time.monotonic()
+                elapsed = now - self._last_refresh_failure_monotonic
+                local_remaining = self.refresh_retry_cooldown_seconds - elapsed
+                provider_remaining = self._cooldown_until - now
+                remaining = max(local_remaining, provider_remaining)
+                if remaining > 0:
+                    return {
+                        "status": "cooldown",
+                        "pages_completed": self._refresh_pages_completed,
+                        "pages_total": 100,
+                        "progress_pct": self._refresh_pages_completed,
+                        "started_at": self._refresh_started_at,
+                        "finished_at": self._refresh_finished_at,
+                        "error": self._refresh_error,
+                        "retry_after_seconds": max(1, int(remaining + 0.999)),
+                        "partial_snapshot": self._partial_snapshot_unlocked(),
+                    }
+            self._last_refresh_failure_monotonic = 0.0
             self._refresh_status = "refreshing"
             self._refresh_pages_completed = 0
             self._refresh_partial_coins = []
@@ -156,12 +177,14 @@ class CoinLoreAdapter:
             with self._refresh_state_lock:
                 self._refresh_status = "failed"
                 self._refresh_error = str(exc)
+                self._last_refresh_failure_monotonic = time.monotonic()
                 self._refresh_finished_at = datetime.now(timezone.utc).isoformat()
         else:
             with self._refresh_state_lock:
                 self._refresh_status = "ready"
                 self._refresh_pages_completed = 100
                 self._refresh_error = None
+                self._last_refresh_failure_monotonic = 0.0
                 self._refresh_finished_at = datetime.now(timezone.utc).isoformat()
 
     def _default_http_get(self, url: str, timeout: float) -> bytes:

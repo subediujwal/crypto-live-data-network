@@ -617,3 +617,19 @@ def test_multi_timeframe_candles_alone_never_claim_fresh_trade_verification(monk
     body = response.json()
     assert body["live_verified"] is False
     assert body["market_observation"]["live_verified"] is False
+
+
+def test_top_10000_refresh_retry_cooldown_returns_429_and_retry_after(monkeypatch):
+    from app import main
+
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setattr(
+        main.coinlore_adapter,
+        "start_background_refresh",
+        lambda force=False: {"status": "cooldown", "retry_after_seconds": 75},
+    )
+    response = client.post("/api/v1/coins/top-market-cap-10000/refresh")
+    assert response.status_code == 429
+    assert response.headers["retry-after"] == "75"
+    assert response.json()["detail"]["status"] == "cooldown"
+    assert response.json()["detail"]["retry_after_seconds"] == 75

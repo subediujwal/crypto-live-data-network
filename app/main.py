@@ -345,8 +345,21 @@ def get_top_10000_market_cap_refresh_status() -> dict:
 
 @app.post("/api/v1/coins/top-market-cap-10000/refresh", tags=["global asset directory"])
 def restart_top_10000_market_cap_refresh() -> dict:
-    """Retry a failed Top 10,000 refresh on explicit request."""
-    return coinlore_adapter.start_background_refresh(force=True)
+    """Retry a failed Top 10,000 refresh after the provider cooldown."""
+    status = coinlore_adapter.start_background_refresh(force=True)
+    if status.get("status") == "cooldown":
+        retry_after = int(status.get("retry_after_seconds", 1))
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "source": "coinlore",
+                "status": "cooldown",
+                "message": "Top 10,000 refresh retry is cooling down after a previous failure.",
+                "retry_after_seconds": retry_after,
+            },
+            headers={"Retry-After": str(retry_after)},
+        )
+    return status
 
 
 @app.get("/api/v1/coins", tags=["global asset directory"])
