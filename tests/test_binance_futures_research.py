@@ -1,4 +1,6 @@
 import json
+import threading
+import time
 from datetime import datetime, timezone
 from urllib.parse import urlparse, parse_qs
 
@@ -120,6 +122,38 @@ def test_futures_research_cache_prevents_repeat_provider_requests():
     assert first["cache_status"] == "fresh"
     assert second["cache_status"] == "cached"
     assert second["cache_age_seconds"] >= 0
+
+
+def test_parallel_requests_for_same_contract_share_one_refresh():
+    now, payloads = fixture_payloads()
+    payloads["/fapi/v1/klines"] = make_candles(now)
+    calls = []
+    calls_lock = threading.Lock()
+
+    def http_get(url, timeout):
+        with calls_lock:
+            calls.append(url)
+        time.sleep(0.002)
+        return json.dumps(payloads[urlparse(url).path]).encode()
+
+    adapter = BinanceFuturesResearchAdapter(http_get=http_get)
+    start = threading.Barrier(2)
+    results = []
+
+    def worker():
+        start.wait()
+        results.append(adapter.get_research("BTCUSDT"))
+
+    threads = [threading.Thread(target=worker) for _ in range(2)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=5)
+
+    assert all(not thread.is_alive() for thread in threads)
+    assert len(calls) == 9
+    assert len(results) == 2
+    assert {item["cache_status"] for item in results} == {"fresh", "cached"}
 
 
 def test_futures_research_rejects_invalid_symbol_interval_and_limit():
