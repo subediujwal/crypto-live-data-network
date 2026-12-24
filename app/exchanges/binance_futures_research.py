@@ -59,6 +59,8 @@ class BinanceFuturesResearchAdapter:
         self._cooldown_status = 429
         self._cache_lock = threading.Lock()
         self._cache: dict[tuple[str, str, int], tuple[float, dict]] = {}
+        self._key_locks_guard = threading.Lock()
+        self._key_locks: dict[tuple[str, str, int], threading.Lock] = {}
 
     @staticmethod
     def _default_http_get(url: str, timeout: float) -> bytes:
@@ -336,6 +338,19 @@ class BinanceFuturesResearchAdapter:
                 features["return_observations"] = len(returns)
         return features
 
+    def _lock_for_key(self, cache_key: tuple[str, str, int]) -> threading.Lock:
+        with self._key_locks_guard:
+            lock = self._key_locks.get(cache_key)
+            if lock is None:
+                if len(self._key_locks) >= self.max_cache_entries:
+                    for old_key, old_lock in list(self._key_locks.items()):
+                        if not old_lock.locked():
+                            self._key_locks.pop(old_key, None)
+                            break
+                lock = threading.Lock()
+                self._key_locks[cache_key] = lock
+            return lock
+
     def get_research(self, symbol: str, interval: str = "1h", limit: int = 100) -> dict:
         normalized = self._validate_symbol(symbol)
         if interval not in self.intervals_ms:
@@ -343,96 +358,98 @@ class BinanceFuturesResearchAdapter:
         if not isinstance(limit, int) or isinstance(limit, bool) or not 30 <= limit <= 500:
             raise ValueError("limit must be between 30 and 500")
         cache_key = (normalized, interval, limit)
-        now = time.monotonic()
-        with self._cache_lock:
-            cached = self._cache.get(cache_key)
-            if cached and now - cached[0] < self.cache_ttl_seconds:
-                return {**cached[1], "cache_status": "cached",
-                        "cache_age_seconds": round(now - cached[0], 2)}
+        with self._lock_for_key(cache_key):
+            cache_key = (normalized, interval, limit)
+            now = time.monotonic()
+            with self._cache_lock:
+                cached = self._cache.get(cache_key)
+                if cached and now - cached[0] < self.cache_ttl_seconds:
+                    return {**cached[1], "cache_status": "cached",
+                            "cache_age_seconds": round(now - cached[0], 2)}
 
-        period = interval
-        sections = {}
-        sections["server_time"] = self._section(
-            "server_time", "/fapi/v1/time", expected_type=dict,
-            max_age_ms=self.max_age_ms["server_time"])
-        sections["mark_funding"] = self._section(
-            "mark_funding", "/fapi/v1/premiumIndex", {"symbol": normalized},
-            expected_type=dict, max_age_ms=self.max_age_ms["mark_funding"])
-        sections["funding_history"] = self._section(
-            "funding_history", "/fapi/v1/fundingRate", {"symbol": normalized, "limit": 30},
-            expected_type=list, max_age_ms=self.max_age_ms["funding_history"])
-        sections["open_interest"] = self._section(
-            "open_interest", "/fapi/v1/openInterest", {"symbol": normalized},
-            expected_type=dict, max_age_ms=self.max_age_ms["open_interest"])
-        sections["open_interest_history"] = self._section(
-            "open_interest_history", "/futures/data/openInterestHist",
-            {"symbol": normalized, "period": period, "limit": 30},
-            expected_type=list, max_age_ms=self.intervals_ms[interval] * 3)
-        sections["taker_flow"] = self._section(
-            "taker_flow", "/futures/data/takerlongshortRatio",
-            {"symbol": normalized, "period": period, "limit": 30},
-            expected_type=list, max_age_ms=self.intervals_ms[interval] * 3)
-        sections["global_long_short"] = self._section(
-            "global_long_short", "/futures/data/globalLongShortAccountRatio",
-            {"symbol": normalized, "period": period, "limit": 30},
-            expected_type=list, max_age_ms=self.intervals_ms[interval] * 3)
-        sections["order_book"] = self._section(
-            "order_book", "/fapi/v1/depth", {"symbol": normalized, "limit": 20},
-            expected_type=dict, max_age_ms=self.max_age_ms["order_book"])
+            period = interval
+            sections = {}
+            sections["server_time"] = self._section(
+                "server_time", "/fapi/v1/time", expected_type=dict,
+                max_age_ms=self.max_age_ms["server_time"])
+            sections["mark_funding"] = self._section(
+                "mark_funding", "/fapi/v1/premiumIndex", {"symbol": normalized},
+                expected_type=dict, max_age_ms=self.max_age_ms["mark_funding"])
+            sections["funding_history"] = self._section(
+                "funding_history", "/fapi/v1/fundingRate", {"symbol": normalized, "limit": 30},
+                expected_type=list, max_age_ms=self.max_age_ms["funding_history"])
+            sections["open_interest"] = self._section(
+                "open_interest", "/fapi/v1/openInterest", {"symbol": normalized},
+                expected_type=dict, max_age_ms=self.max_age_ms["open_interest"])
+            sections["open_interest_history"] = self._section(
+                "open_interest_history", "/futures/data/openInterestHist",
+                {"symbol": normalized, "period": period, "limit": 30},
+                expected_type=list, max_age_ms=self.intervals_ms[interval] * 3)
+            sections["taker_flow"] = self._section(
+                "taker_flow", "/futures/data/takerlongshortRatio",
+                {"symbol": normalized, "period": period, "limit": 30},
+                expected_type=list, max_age_ms=self.intervals_ms[interval] * 3)
+            sections["global_long_short"] = self._section(
+                "global_long_short", "/futures/data/globalLongShortAccountRatio",
+                {"symbol": normalized, "period": period, "limit": 30},
+                expected_type=list, max_age_ms=self.intervals_ms[interval] * 3)
+            sections["order_book"] = self._section(
+                "order_book", "/fapi/v1/depth", {"symbol": normalized, "limit": 20},
+                expected_type=dict, max_age_ms=self.max_age_ms["order_book"])
 
-        server_time = sections["server_time"].get("data")
-        server_time_ms = server_time.get("serverTime") if isinstance(server_time, dict) else None
-        if server_time_ms is None:
-            mark = sections["mark_funding"].get("data")
-            server_time_ms = mark.get("time") if isinstance(mark, dict) else None
-        received_at = datetime.now(timezone.utc).isoformat()
-        try:
-            candles_payload, candles_url = self._get_json(
-                "/fapi/v1/klines", {"symbol": normalized, "interval": interval, "limit": limit})
-            candles = self._closed_candles(candles_payload, server_time_ms, interval, received_at)
-            candles["source_url"] = candles_url
-            sections["candles"] = candles
-        except BinanceFuturesResearchError as exc:
-            sections["candles"] = {
-                "status": "unavailable", "source": self.source,
-                "source_url": f"{self.base_url}/fapi/v1/klines",
-                "source_timestamp": None, "received_at": received_at,
-                "freshness": {"status": "unavailable", "age_ms": None},
-                "data": None, "error": {"message": str(exc), "upstream_status": exc.status_code,
-                                        "retry_after": exc.retry_after},
+            server_time = sections["server_time"].get("data")
+            server_time_ms = server_time.get("serverTime") if isinstance(server_time, dict) else None
+            if server_time_ms is None:
+                mark = sections["mark_funding"].get("data")
+                server_time_ms = mark.get("time") if isinstance(mark, dict) else None
+            received_at = datetime.now(timezone.utc).isoformat()
+            try:
+                candles_payload, candles_url = self._get_json(
+                    "/fapi/v1/klines", {"symbol": normalized, "interval": interval, "limit": limit})
+                candles = self._closed_candles(candles_payload, server_time_ms, interval, received_at)
+                candles["source_url"] = candles_url
+                sections["candles"] = candles
+            except BinanceFuturesResearchError as exc:
+                sections["candles"] = {
+                    "status": "unavailable", "source": self.source,
+                    "source_url": f"{self.base_url}/fapi/v1/klines",
+                    "source_timestamp": None, "received_at": received_at,
+                    "freshness": {"status": "unavailable", "age_ms": None},
+                    "data": None, "error": {"message": str(exc), "upstream_status": exc.status_code,
+                                            "retry_after": exc.retry_after},
+                }
+
+            available = sum(section.get("status") == "available" for section in sections.values())
+            stale = sum(section.get("status") == "stale" for section in sections.values())
+            unavailable = sum(section.get("status") not in {"available", "stale"} for section in sections.values())
+            result = {
+                "schema_version": "1.0",
+                "research_type": "binance_usdm_futures_market_research",
+                "exchange": self.exchange, "symbol": normalized,
+                "contract_type": "USD-M perpetual market data",
+                "interval": interval, "requested_candles": limit,
+                "source": self.source, "source_url": self.base_url,
+                "generated_at": received_at, "received_at": received_at,
+                "sections": sections,
+                "derived_features": self._derive_features(sections),
+                "coverage": {"available": available, "stale": stale,
+                             "unavailable": unavailable, "total": len(sections)},
+                "research_status": "complete" if unavailable == 0 and stale == 0 else "partial" if available or stale else "unavailable",
+                "live_verified": False,
+                "trading_enabled": False,
+                "limitations": [
+                    "Read-only public market data only; no account endpoints, API keys or order functions are used.",
+                    "Mark/index prices and aggregated statistics are not the same as a latest trade event.",
+                    "Only completed klines are included; if Binance server time is unavailable, candle completion is not inferred.",
+                    "Top-trader account/position ratio endpoints are omitted because the current Binance documentation requires an API key.",
+                    "Liquidation-event streams and historical liquidation archives are not included in this REST snapshot.",
+                    "Derived values are descriptive features, not alpha signals, risk limits or trading instructions.",
+                ],
+                "cache_status": "fresh", "cache_age_seconds": 0,
             }
-
-        available = sum(section.get("status") == "available" for section in sections.values())
-        stale = sum(section.get("status") == "stale" for section in sections.values())
-        unavailable = sum(section.get("status") not in {"available", "stale"} for section in sections.values())
-        result = {
-            "schema_version": "1.0",
-            "research_type": "binance_usdm_futures_market_research",
-            "exchange": self.exchange, "symbol": normalized,
-            "contract_type": "USD-M perpetual market data",
-            "interval": interval, "requested_candles": limit,
-            "source": self.source, "source_url": self.base_url,
-            "generated_at": received_at, "received_at": received_at,
-            "sections": sections,
-            "derived_features": self._derive_features(sections),
-            "coverage": {"available": available, "stale": stale,
-                         "unavailable": unavailable, "total": len(sections)},
-            "research_status": "complete" if unavailable == 0 and stale == 0 else "partial" if available or stale else "unavailable",
-            "live_verified": False,
-            "trading_enabled": False,
-            "limitations": [
-                "Read-only public market data only; no account endpoints, API keys or order functions are used.",
-                "Mark/index prices and aggregated statistics are not the same as a latest trade event.",
-                "Only completed klines are included; if Binance server time is unavailable, candle completion is not inferred.",
-                "Top-trader account/position ratio endpoints are omitted because the current Binance documentation requires an API key.",
-                "Liquidation-event streams and historical liquidation archives are not included in this REST snapshot.",
-                "Derived values are descriptive features, not alpha signals, risk limits or trading instructions.",
-            ],
-            "cache_status": "fresh", "cache_age_seconds": 0,
-        }
-        with self._cache_lock:
-            if cache_key not in self._cache and len(self._cache) >= self.max_cache_entries:
-                oldest_key = min(self._cache, key=lambda key: self._cache[key][0])
-                self._cache.pop(oldest_key, None)
-            self._cache[cache_key] = (time.monotonic(), result)
-        return result
+            with self._cache_lock:
+                if cache_key not in self._cache and len(self._cache) >= self.max_cache_entries:
+                    oldest_key = min(self._cache, key=lambda key: self._cache[key][0])
+                    self._cache.pop(oldest_key, None)
+                self._cache[cache_key] = (time.monotonic(), result)
+            return result
