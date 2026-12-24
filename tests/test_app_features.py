@@ -16,12 +16,18 @@ def test_dashboard_and_static_assets_are_served():
     assert 'id="btc-dominance"' in page.text
     assert 'id="eth-dominance"' in page.text
     assert 'id="fear-greed"' in page.text
+    assert 'id="market-rankings"' in page.text
+    assert 'id="top-gainers"' in page.text
+    assert 'id="top-losers"' in page.text
+    assert 'id="top-volume"' in page.text
     css = client.get("/static/styles.css")
     assert css.status_code == 200
     assert ".directory-tools" in css.text
     script = client.get("/static/app.js")
     assert script.status_code == 200
     assert "loadGlobalMarket" in script.text
+    assert "loadMarketRankings" in script.text
+    assert "renderMarketRanking" in script.text
     assert "coin-logo-fallback" in script.text
     assert "API cache" in script.text
     assert "catalogue_cache_age_seconds" in script.text
