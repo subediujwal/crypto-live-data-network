@@ -81,3 +81,11 @@ The shared analysis result includes `ema_9`, `ema_20`, `ema_50`, `ema_200`, `sma
 
 ## AI analyst research report
 `GET /api/v1/analyst/{symbol}` returns a deterministic report documented in [AI_API.md](AI_API.md). The endpoint requires five independent Binance candle windows and available verified recent-trade data from Binance or Coinbase to produce conditional scenarios. If fewer than three windows succeed, no fresh verified reference price exists, or ATR is unavailable, scenarios are null and no-opportunity reasons are returned. Exchange comparisons retain venue and quote currency; spread is calculated only within matching quote currencies. Confidence scores are evidence weights, not probabilities. `is_trading_signal` and `execution_enabled` are always false.
+
+
+## Four-hour research signals
+Signal records use `signal_type=four_hour_research_signal`, a stable `signal_id`, `symbol`, `direction` (bullish, bearish, neutral or no_opportunity), `generated_at`, `expires_at`, `confidence_score`, entry reference range, invalidation, targets, risk/reward, source report timestamp, data quality, timeframes, and an `outcome` object. `is_trading_signal` and `execution_enabled` are always false.
+
+The cycle evaluates active records against completed Binance 4h candles. If a candle touches both invalidation and a target, the result is `ambiguous_intrabar`; the system does not guess which occurred first. Outcomes are target_1_hit, target_2_hit, invalidated, ambiguous_intrabar, pending or expired_unresolved. Win rate includes only decisive target/stop outcomes; ambiguous and unresolved records are excluded. Confidence is an evidence score, not a win probability.
+
+Durable records are versioned JSON files on the private `signals/archive` Git branch, with an aggregated `performance.json`. The website reads this branch using a read-only `GITHUB_ARCHIVE_TOKEN` secret. The scheduled workflow writes using GitHub Actions' repository-scoped `GITHUB_TOKEN`; it does not need an exchange key or database. If the token is not configured in Render, API history/performance fall back to local SQLite and explicitly report `durable=false`.
