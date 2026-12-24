@@ -31,6 +31,13 @@ The API returns venue-specific records. Planned sources or features are not repr
 - Supported granularities: ONE_MINUTE, FIVE_MINUTE, FIFTEEN_MINUTE, THIRTY_MINUTE, ONE_HOUR, TWO_HOUR, FOUR_HOUR, SIX_HOUR, ONE_DAY.
 - Maximum requested window is 350 buckets. `start` identifies each candle's bucket opening timestamp in Unix seconds; the close boundary is calculated from granularity. Neither represents latest-trade event time.
 
+
+## Production dashboard market-data path
+- BTC/ETH overview prices call Coinbase recent-trade routes: /api/v1/last-trade/coinbase/BTC-USD?max_age_seconds=30 and the corresponding ETH-USD route. Cards display source_timestamp, received_at, freshness.age_ms, data_status and live_verified. Stale observations are marked STALE; request failures clear the old price and show UNAVAILABLE.
+- The dashboard maps BTCUSDT/ETHUSDT UI selections to Coinbase native BTC-USD/ETH-USD chart products. The displayed chart title identifies the Coinbase product and USD quote; it must not be described as a USDT venue pair.
+- Coinbase candle responses contain OHLCV, open_time, calculated close_time and service received_at. They remain live_verified=false because candle bucket times are not latest-trade event timestamps. The latest chart window refreshes every 30 seconds while visible; refresh requests do not overlap and outdated responses are discarded/queued.
+- Technical analysis remains on Binance Spot and is not silently switched by the chart source. Binance failures must remain visible as degraded analysis, not be substituted with Coinbase data without a separate source label.
+
 ## Analysis
 `GET /api/v1/analysis/binance/{symbol}?interval=1h&limit=100` returns indicators and methodology for the exact candle window used. It is descriptive, not predictive or a trading recommendation.
 

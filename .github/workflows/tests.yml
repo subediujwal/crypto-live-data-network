@@ -21,5 +21,7 @@ jobs:
         run: python -m pip install -e ".[dev]"
       - name: Check frontend JavaScript syntax
         run: node --check app/web/app.js
-      - name: Run tests
+      - name: Run backend tests
         run: pytest -q
+      - name: Run frontend market-data regressions
+        run: node --test tests/frontend_market_data.test.cjs

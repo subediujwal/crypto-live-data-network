@@ -15,7 +15,7 @@ def test_dashboard_and_static_assets_are_served():
     assert ".directory-tools" in css.text
     script = client.get("/static/app.js")
     assert script.status_code == 200
-    assert "Loading Binance candlestick data" in script.text
+    assert "Loading Coinbase candlestick data" in script.text
     assert "canvas.getBoundingClientRect()" in script.text
     assert 'href="#chart">Charts</a>' in page.text
     assert page.text.index('id="chart"') < page.text.index('id="overview"')
@@ -205,11 +205,15 @@ def test_data_quality_does_not_claim_exchange_connectivity_without_probes():
     assert all(source["status"] == "configured_not_checked" for source in body["sources"])
 
 
-def test_dashboard_requests_stats_independently_and_has_periodic_refresh():
+def test_dashboard_uses_coinbase_event_time_prices_and_refreshes_periodically():
     script = client.get("/static/app.js").text
-    assert "Promise.allSettled" in script
+    assert '"/api/v1/last-trade/coinbase/"+asset.product+"?max_age_seconds=30"' in script
+    assert '"BTC-USD"' in script and '"ETH-USD"' in script
     assert 'setInterval(()=>{if(!document.hidden)loadPrices();},30000)' in script
-    assert "nextPriceRefreshAt" in script
+    assert 'setInterval(()=>{if(!document.hidden&&!chartLoading)loadChart();},30000)' in script
+    assert "LIVE-VERIFIED" in script and "STALE" in script and "UNAVAILABLE" in script
+    assert "source_timestamp" in script and "received_at" in script and "freshness?.age_ms" in script
+    assert 'const refreshButton=$("refresh");if(refreshButton)' in script
     assert "loadGlobalCoins" in script
 
 def test_bybit_and_kraken_ticker_routes_keep_exchange_identity(monkeypatch):

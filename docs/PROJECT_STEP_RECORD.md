@@ -116,3 +116,69 @@ Important: this review note may predate the current README and implementation. D
 - Tests: not run; documentation-only change.
 - Production: not checked during this handoff.
 - Next: Claude should follow Step 1 and then complete Steps 2–5 before proposing code changes.
+
+
+### 2026-12-24 — CLDN production hotfix PR #5: isolate market-data recovery from stacked feature PRs
+- Reason for a separate production hotfix: PR #2 contains 45 files spanning analyst/scanners/signals, exchange adapters, futures, storage, frontend and documentation; PR #4 is stacked on PR #2 and includes selected-coin research and workflow changes. Neither should be merged wholesale solely to repair the production dashboard. The production main branch already contains Coinbase recent-trade and candle API routes, so a focused patch can restore the primary market display without pulling in those unrelated features.
+- Created branch fix/coinbase-live-dashboard from main commit 5001e540dc75c39d4a9b5f488d0fc1f262c4ecac.
+- Production-baseline changes:
+  1. app/web/app.js:
+     - Null-guard optional #refresh listener so startup continues.
+     - Route BTC/ETH overview prices through Coinbase BTC-USD/ETH-USD recent-trade endpoints with max_age_seconds=30.
+     - Display source_timestamp, received_at, freshness.age_ms and LIVE-VERIFIED / STALE / NOT LIVE-VERIFIED / UNAVAILABLE.
+     - Clear prior prices when a provider request fails.
+     - Default candlestick chart data path to Coinbase native USD products; display the actual product and candle bucket vs service receipt timestamps.
+     - Refresh latest chart window every 30 seconds while visible; serialize requests, queue a changed symbol/timeframe after the active request, and reject outdated responses.
+     - Fix formatter so null/empty values remain unavailable rather than being coerced to zero.
+     - app.js commit: 5f6bd543891e96c84abf7d4f4eb176afc1140049.
+  2. app/web/index.html:
+     - Label overview prices as USD/Coinbase; identify Coinbase candle source and timestamp limitations.
+     - commit: 0c2ced04daae0d0e4857dcaa32dd4aa16d1a611e.
+  3. tests/frontend_market_data.test.cjs:
+     - Added Node regression tests for Coinbase routing, verified/stale/error display, old-price clearing, overlap protection, startup guard, Coinbase candle route and refresh scheduling, and static DOM reference audit.
+     - commit: b52eb62440a0b5c02946c258910bcfc3f3d4fc77.
+  4. tests/test_app_features.py:
+     - Replaced outdated Binance dashboard expectations with Coinbase event-time verified routing and both price/chart refresh assertions.
+     - commit: 500551108c91b615d27a3c6f65b19f705c3ec529.
+  5. .github/workflows/tests.yml:
+     - Added Node frontend recovery regression suite after pytest.
+     - commit: 484bb0f57bb55b82188f35dfd43d092619ed3e65.
+- Opened draft PR #5 to main: https://github.com/subediujwal/crypto-live-data-network/pull/5. Initial PR head: 500551108c91b615d27a3c6f65b19f705c3ec529. CI pending; check latest head after documentation updates.
+- Static DOM audit of the production baseline: 82 literal getElementById helper references were checked against main index.html; only absent ID is refresh, and the new listener is null-guarded.
+- No PR #2 or #4 merge, no production deployment, no Render setting or environment-variable change, no secret change, and no paid resource.
+- Live verification is still NOT VERIFIED: direct assistant web access to Render endpoints failed; no live response body, production browser trace, two-cycle advancing source timestamp, or screenshot captured.
+- Next: complete docs updates and inspect exact diff; run PR #5 CI on latest head; if green, PR #5 is the isolated route to main. Because Render auto-deploy is OFF, merging PR #5 will not deploy automatically. Stop and request explicit owner approval before manually triggering a production deploy. Only after that approval can the production browser be checked and an unmodified screenshot be committed under docs/evidence/.
+- Mission status: IN PROGRESS. Do not declare success based on CI alone.
+
+
+### 2026-12-24 — CLDN production hotfix PR #5: CI feedback and final code verification
+- Initial PR #5 CI on head 72fa9297f6b1714055973e440cb8b53b595dbaeb failed one pre-existing dashboard assertion because it expected the Binance loading placeholder. Updated it to the Coinbase placeholder in tests/test_app_features.py; correction commit 4f02784a8f3a0687c4ac469d1a05a3438d6fa6bd.
+- Added volume bars to the Coinbase OHLCV chart so the visual chart represents volume as well as open/high/low/close; chart metadata also labels whether the final candle is forming or closed. Code commit e262977c896b8fb790b84c5fa7cfd4456fa15c09.
+- Added a frontend regression assertion for the volume bars; test commit 315e39872a71e0c7fc899c7113c688e031b26c6f.
+- Final GitHub Actions run for exact PR #5 head 315e39872a71e0c7fc899c7113c688e031b26c6f:
+  - JavaScript syntax check passed.
+  - Backend pytest: 72 passed, 1 warning.
+  - Node frontend market-data regression suite: 5 passed, 0 failed.
+  - Run ID: 51599173748.
+- An earlier run on head 4f02784a8f3a0687c4ac469d1a05a3438d6fa6bd also passed the same 72 Python and 5 Node tests; the later run includes the added OHLCV volume bars.
+- Final PR #5 diff remains isolated to 9 files (app/web/app.js, app/web/index.html, tests, one workflow, and the focused frontend/data-contract/project/handoff documentation). PR #2 and PR #4 were not merged or modified by this hotfix.
+- PR #5 is open, ready for review, base main, head 315e39872a71e0c7fc899c7113c688e031b26c6f, mergeable=true. No merge has been performed yet.
+- No production deploy, Render configuration change, environment-variable change, secret change, paid resource, or trading action occurred.
+- Production browser and live API payloads remain NOT VERIFIED in this session. There is no two-cycle event timestamp progression proof and no screenshot.
+- Next: if PR #5 final diff and CI are accepted, merge the isolated hotfix to main (do not merge PR #2/#4). Render auto-deploy is OFF, so merging does not deploy. Stop and request explicit owner authorization before triggering the manual Render deploy. After authorization, verify actual production prices/candles and two advancing Coinbase source timestamps, then capture the unmodified screenshot in docs/evidence/.
+- Mission status: IN PROGRESS; production display acceptance gates remain unmet.
+
+
+### 2026-12-24 — CLDN production hotfix PR #5: final exact-head CI
+- Final PR head before this record update: 7fae29bd3b31e37318f626317cd201bfd7b8b2e6.
+- Exact-head GitHub Actions run 51599336706 completed successfully:
+  - JavaScript syntax check passed.
+  - Backend pytest: 72 passed, 1 warning.
+  - Node frontend market-data regressions: 5 passed, 0 failed.
+- The test suite includes: Coinbase BTC/ETH route mapping, fresh trade state, stale trade state, provider failure clearing old values, overlap prevention, missing #refresh guard, static DOM reference audit, Coinbase chart source, and OHLCV volume bar rendering.
+- PR #5 final source includes Coinbase volume bars and candle finality state (forming/closed); candle bucket timestamps remain distinct from latest-trade event timestamps.
+- PR #5 head at this checkpoint is 7fae29bd3b31e37318f626317cd201bfd7b8b2e6, base main, open, ready for review, mergeable. The current PR body records the test results.
+- No production deploy or Render change occurred. Render auto-deploy is OFF.
+- Production browser evidence, live response bodies, two-cycle exchange source timestamp advancement and screenshot remain NOT VERIFIED.
+- Next: merge only this focused PR #5 after final review; do not merge PR #2/#4. Then stop and obtain explicit owner approval before manually deploying to Render. After approval, run live browser/API verification and capture the screenshot only after all acceptance criteria pass.
+- Mission status: IN PROGRESS.
