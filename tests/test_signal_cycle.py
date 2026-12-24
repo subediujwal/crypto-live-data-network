@@ -47,8 +47,12 @@ def test_signal_cycle_updates_prior_pending_outcome_before_new_scan(tmp_path, mo
     old_path.parent.mkdir(parents=True)
     old_path.write_text(json.dumps({"date":"2026-12-23","runs":[run]}))
     monkeypatch.setattr(run_signal_cycle.binance_adapter,"get_klines",lambda *args,**kwargs:{
-        "candles":[{"high":"121","low":"104","close":"115","is_closed":True,
-                    "close_time":"2026-12-24T00:00:00+00:00"}]
+        "candles":[
+            {"high":"110","low":"100","close":"106","is_closed":True,
+             "close_time":"2026-12-23T22:00:00+00:00"},
+            {"high":"121","low":"104","close":"115","is_closed":True,
+             "close_time":"2026-12-24T00:00:00+00:00"},
+        ]
     })
     monkeypatch.setattr(run_signal_cycle.binance_adapter,"get_top_usdt_symbols",
                         lambda limit: {"symbols":[],"universe_count":0,"source":"test"})
@@ -73,8 +77,10 @@ def test_signal_cycle_rechecks_awaiting_entry_until_trigger_or_expiry(tmp_path, 
     candles = [
         {"high": "104", "low": "96", "close": "101", "is_closed": True,
          "close_time": "2026-12-24T01:00:00+00:00"},
-        {"high": "121", "low": "104", "close": "115", "is_closed": True,
+        {"high": "110", "low": "104", "close": "106", "is_closed": True,
          "close_time": "2026-12-24T02:00:00+00:00"},
+        {"high": "121", "low": "106", "close": "120", "is_closed": True,
+         "close_time": "2026-12-24T03:00:00+00:00"},
     ]
     monkeypatch.setattr(run_signal_cycle.binance_adapter, "get_klines", lambda *args, **kwargs: {
         "candles": candles
@@ -89,7 +95,7 @@ def test_signal_cycle_rechecks_awaiting_entry_until_trigger_or_expiry(tmp_path, 
     assert first["outcome"]["status"] == "awaiting_entry"
 
     run_signal_cycle.run_cycle(
-        tmp_path, scan_limit=1, now=datetime(2026, 12, 24, 2, 0, tzinfo=timezone.utc)
+        tmp_path, scan_limit=1, now=datetime(2026, 12, 24, 3, 0, tzinfo=timezone.utc)
     )
     second = json.loads(old_path.read_text())["runs"][0]["signals"][0]
     assert second["outcome"]["status"] == "target_1_hit"
