@@ -105,14 +105,17 @@ class CoinLoreAdapter:
                     rank = item.get("rank")
                     if not isinstance(rank, int) or isinstance(rank, bool):
                         raise CoinLoreDataError("CoinLore returned a missing or invalid market-cap rank.")
+                    asset_id = item.get("id")
                     name, symbol = item.get("name"), item.get("symbol")
-                    if not isinstance(name, str) or not name.strip() or not isinstance(symbol, str) or not symbol.strip():
+                    if (asset_id is None or not str(asset_id).strip()
+                            or not isinstance(name, str) or not name.strip()
+                            or not isinstance(symbol, str) or not symbol.strip()):
                         raise CoinLoreDataError("CoinLore returned incomplete asset identity.")
                     price = self._number(item.get("price_usd"), "USD price")
                     market_cap = self._number(item.get("market_cap_usd"), "USD market cap")
                     change = self._number(item.get("percent_change_24h"), "24-hour change", required=False)
                     normalized.append({
-                        "id": str(item.get("id", "")),
+                        "id": str(asset_id),
                         "name": name,
                         "symbol": symbol,
                         "market_cap_rank": rank,
@@ -127,6 +130,8 @@ class CoinLoreAdapter:
                     })
 
             normalized.sort(key=lambda row: row["market_cap_rank"])
+            if len({row["id"] for row in normalized}) != self.limit:
+                raise CoinLoreDataError("CoinLore returned duplicate asset IDs in the Top 10,000 snapshot.")
             if len(normalized) != self.limit or [row["market_cap_rank"] for row in normalized] != list(range(1, self.limit + 1)):
                 raise CoinLoreDataError("CoinLore rankings were incomplete, duplicated, or not ranked 1–10,000.")
             if any(normalized[i]["market_cap_usd"] < normalized[i + 1]["market_cap_usd"] for i in range(len(normalized) - 1)):
