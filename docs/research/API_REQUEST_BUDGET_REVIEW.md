@@ -6,7 +6,7 @@
 
 ## Summary
 
-Provider adapters already contain useful locks, pacing, caches and upstream cooldowns. However, current `main` has no application-level endpoint rate limiter or shared upstream request budget. Several public routes can bypass or trigger expensive work. The new access-control middleware can protect the service if the owner configures private mode, but the current default remains public and Render has not been configured.
+Provider adapters already contain useful locks, pacing, caches and upstream cooldowns. A first-stage process-local token-bucket budget now protects direct exchange market-data routes and uncached analysis candle work. It is shared by all visitors and resets on process restart/sleep; it is not a per-client limiter and does not yet cover every provider route. The access-control middleware remains opt-in; current default and Render configuration remain public.
 
 Do not add the analyst/scanner API until request costs and access controls are bounded.
 
@@ -20,9 +20,9 @@ Do not add the analyst/scanner API until request costs and access controls are b
 | CoinPaprika Top 100 | Process-local cache 300 seconds; limit 10–100 | Cache miss can consume a provider request; provider free quota is per IP |
 | Binance Futures research | Process-local cache 60 seconds, up to 128 entries, request lock and upstream cooldown | Cache is process-local; repeated symbol variations can still create misses |
 | Hourly research snapshot | Process-local one-hour cache after full success; shorter retry cache on partial/unavailable data; generation lock; forced regeneration is limited to once per report name every five minutes | Still callable without authentication in public mode; process-local cooldown resets on restart |
-| Binance/Coinbase/Bybit/Kraken market and candle routes | Query bounds and adapter-level error/cooldown handling where supported | Many direct price/candle/trade/analysis calls have no shared route cache or app-level request budget |
-| Multi-timeframe analysis | Three timeframe candle bundle cached for 15 seconds; cache age/source timestamps exposed; latest Binance trade fetched fresh on every request | Process-local cache only; no per-client request budget |
-| Research summary | Candle window and analysis cached for 15 seconds; latest Binance trade fetched fresh on every request | Process-local cache only; no per-client request budget |
+| Binance/Coinbase/Bybit/Kraken market and candle routes | Query bounds, adapter error handling, plus shared process-local `market_data` budget (120-token burst, 2 tokens/second refill) | All visitors share one bucket; no per-client fairness; bucket resets on process restart/sleep |
+| Multi-timeframe analysis | Three timeframe candle bundle cached for 15 seconds; cache misses consume the shared `research_candles` budget; latest Binance trade consumes `market_data` on every request | Process-local cache/budgets only; no per-client request budget |
+| Research summary | Candle window and analysis cached for 15 seconds; cache misses consume `research_candles`; latest Binance trade consumes `market_data` on every request | Process-local cache/budgets only; no per-client request budget |
 | Top 10,000 refresh endpoint | Background single-flight thread; failed retry cooldown; HTTP 429 with Retry-After | Explicit POST starts/retries; valid ready cache is returned unchanged |
 
 ## Expensive or state-changing GET/POST behaviour
@@ -104,3 +104,9 @@ PR #49's Top 10,000 retry UI follow-up was audited and preserved during the bran
 - Top 10,000 status GET is read-only; the frontend explicitly POSTs refresh; direct snapshot GET is cache-only and returns HTTP 202 when not ready (PR #54).
 - PR #54 and merged-main CI both passed 200 backend tests / 1 existing warning, frontend syntax and 21 frontend market-data tests.
 - Next implementation: a process-local global request budget for high-cost routes. It must not depend on client IP or unverified forwarded headers. Document that it is shared by all visitors and resets on Render restart/sleep. Do not use paid infrastructure.
+
+## Implementation status — first-stage shared request budgets
+
+The current branch adds `app/budget.py` with a thread-safe token bucket. `market_data` has a 120-token burst and refills at 2 tokens/second; `research_candles` has a 30-token burst and refills at 0.5 tokens/second. These are application guardrails, not provider-published quotas. They apply to direct Binance/Coinbase/Bybit/Kraken market-data routes, uncached single/multi-timeframe analysis candle loads, and fresh recent-trade observations. Candle-cache hits do not consume the research budget. Responses use HTTP 429 and `Retry-After`; the response identifies the shared process scope. No client IP or forwarded header is trusted.
+
+Not yet covered: CoinLore coin-research (which retains its 1 request/second adapter pacing and section/composite caches), Binance Futures (60-second cache/lock/cooldown), CoinPaprika (300-second cache), and Top 10,000 background collection (single-flight plus failed-retry cooldown). Per-client fairness is intentionally deferred until the Render trusted proxy chain is verified. No Redis/Key Value or paid service is used.
