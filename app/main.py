@@ -425,11 +425,6 @@ def get_research_summary(
     try:
         trade = None
         trade_error = None
-        try:
-            trade = binance_adapter.get_recent_trade(symbol)
-        except ExchangeDataError as exc:
-            trade_error = {"source": "binance", "error": str(exc), "upstream_status": exc.status_code,
-                           "retry_after": exc.retry_after}
         fallback_used = False
         try:
             market = binance_adapter.get_klines(symbol, interval, limit)
@@ -439,7 +434,6 @@ def get_research_summary(
             try:
                 market = bybit_adapter.get_klines(symbol, interval, limit, category="spot")
                 fallback_used = True
-                trade = None
                 trade_error = {
                     "source": "binance", "error": str(primary_error),
                     "upstream_status": primary_error.status_code,
@@ -457,6 +451,12 @@ def get_research_summary(
                               "retry_after": fallback_error.retry_after},
                     "data_status": "unavailable",
                 }) from fallback_error
+        if not fallback_used:
+            try:
+                trade = binance_adapter.get_recent_trade(symbol)
+            except ExchangeDataError as exc:
+                trade_error = {"source": "binance", "error": str(exc), "upstream_status": exc.status_code,
+                               "retry_after": exc.retry_after}
         analysis = analyze_candles(market["candles"])
         generated_at = datetime.now(timezone.utc).isoformat()
         return {
