@@ -30,3 +30,5 @@ The overview calls the versioned `/api/v1/market/global` endpoint and displays a
 
 ## Market rankings
 The dashboard displays 24-hour gainers, losers and volume leaders derived from the top 100 assets by CoinGecko market-cap order. The coverage label is visible next to the panel, the endpoint cache age is shown, and rankings refresh periodically. This is a limited-universe market-mover view, not an all-market ranking or an exchange-specific signal.
+
+Analysis requests also carry a request ID. If users change symbol/timeframe or request a newer analysis before an earlier response returns, the earlier response is discarded and cannot overwrite the current indicator view. The panel labels the requested interval and completed-candle count.
