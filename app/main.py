@@ -261,7 +261,7 @@ def get_binance_futures_research(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except BinanceFuturesResearchError as exc:
-        status = 503 if exc.status_code in (418, 429) else 502
+        status = 503 if exc.status_code in (418, 429, 500, 502, 503, 504) else 502
         headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
         raise HTTPException(status_code=status, detail={
             "source": "binance_futures", "error": str(exc),
