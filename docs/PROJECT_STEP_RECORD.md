@@ -702,5 +702,5 @@ Important: this review note may predate the current README and implementation. D
 
 - PR #37 was merged successfully using squash merge. Merge commit: `105b206e1cc8d5f0e07c4ceec154707a63a46010`.
 - GitHub `main` now contains the null-safe CoinPaprika Top 100 and CoinLore Top 10,000 changes, their regression tests, README clarification, and the investigation/handoff records.
-- Rechecked Render after merge: the live deployment is still `b59541ace443f72e92504773c18f96427c7bc421`; Render service auto-deploy is still off. Current `main` is 39 commits ahead of the live deployment. No production deployment was triggered.
-- Therefore the code fix is merged and CI-verified, but it is not yet active on the public website. Deploying current `main` would release 39 commits beyond production, not just this directory fix. A production release strategy needs review and explicit user approval.
+- Rechecked Render after merge: the live deployment is still `b59541ace443f72e92504773c18f96427c7bc421`; Render service auto-deploy is still off. Current `main` is 34 commits ahead of the live deployment. No production deployment was triggered.
+- Therefore the code fix is merged and CI-verified, but it is not yet active on the public website. Deploying current `main` would release 34 commits beyond production, not just this directory fix. A production release strategy needs review and explicit user approval.
