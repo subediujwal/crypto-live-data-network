@@ -1,0 +1,81 @@
+import json
+
+import pytest
+
+from app.exchanges.coinlore import CoinLoreAdapter, CoinLoreDataError
+
+
+def payload_for(start, *, count=100):
+    rows = []
+    for rank in range(start + 1, start + count + 1):
+        rows.append({
+            "id": str(rank), "name": f"Asset {rank}", "symbol": f"A{rank}",
+            "rank": rank, "price_usd": str(2000 - rank),
+            "market_cap_usd": str(1000000 - rank),
+            "volume_24h_usd": "12345.5", "percent_change_24h": "1.25",
+        })
+    return {
+        "data": rows,
+        "meta": {
+            "synced_at": "2026-12-24T20:00:00Z",
+            "next_start": start + 100 if start < 900 else None,
+        },
+    }
+
+
+def test_top_1000_fetches_ten_pages_normalizes_and_caches():
+    calls = []
+
+    def http_get(url, timeout):
+        calls.append(url)
+        start = int(url.split("start=")[1].split("&")[0])
+        return json.dumps(payload_for(start)).encode()
+
+    adapter = CoinLoreAdapter(http_get=http_get)
+    result = adapter.get_top_market_cap()
+
+    assert len(calls) == 10
+    assert len(result["coins"]) == 1000
+    assert [row["market_cap_rank"] for row in result["coins"]] == list(range(1, 1001))
+    assert result["coins"][0]["name"] == "Asset 1"
+    assert result["coins"][0]["source_timestamp"] == "2026-12-24T20:00:00Z"
+    assert result["coins"][0]["received_at"] == result["received_at"]
+    assert result["live_verified"] is False
+    assert result["source"] == "CoinLore API (aggregated market data)"
+
+    cached = adapter.get_top_market_cap()
+    assert cached["cache_status"] == "cached"
+    assert len(calls) == 10
+
+
+def test_top_1000_rejects_incomplete_page():
+    def http_get(url, timeout):
+        start = int(url.split("start=")[1].split("&")[0])
+        return json.dumps(payload_for(start, count=99)).encode()
+
+    with pytest.raises(CoinLoreDataError, match="exactly 100 assets"):
+        CoinLoreAdapter(http_get=http_get).get_top_market_cap()
+
+
+def test_top_1000_rejects_non_descending_market_cap():
+    def http_get(url, timeout):
+        start = int(url.split("start=")[1].split("&")[0])
+        page = payload_for(start)
+        if start == 100:
+            page["data"][0]["market_cap_usd"] = "9999999"
+        return json.dumps(page).encode()
+
+    with pytest.raises(CoinLoreDataError, match="did not descend"):
+        CoinLoreAdapter(http_get=http_get).get_top_market_cap()
+
+
+def test_top_1000_rejects_pagination_gap():
+    def http_get(url, timeout):
+        start = int(url.split("start=")[1].split("&")[0])
+        page = payload_for(start)
+        if start == 0:
+            page["meta"]["next_start"] = 200
+        return json.dumps(page).encode()
+
+    with pytest.raises(CoinLoreDataError, match="pagination sequence"):
+        CoinLoreAdapter(http_get=http_get).get_top_market_cap()
