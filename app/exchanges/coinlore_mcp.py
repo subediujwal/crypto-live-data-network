@@ -52,7 +52,7 @@ class CoinLoreMCPAdapter:
                 status_code=exc.code,
                 retry_after=exc.headers.get("Retry-After"),
             ) from exc
-        except (URLError, TimeoutError) as exc:
+        except (URLError, OSError) as exc:
             raise CoinLoreMCPError("Unable to reach the CoinLore MCP server.", status_code=503) from exc
 
     def _apply_cooldown(self, retry_after: str | None):
