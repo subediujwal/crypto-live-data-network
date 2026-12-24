@@ -138,12 +138,12 @@ test("Top 1000 directory loads, filters locally, paginates 50 rows, and refreshe
 });
 
 test("cryptocurrency logos appear in all directories with resilient fallbacks", () => {
-  assert.match(source, /function coinLogo\\(coin\\)/);
-  assert.match(source, /assets\\.coincap\\.io\\/assets\\/icons\\//);
-  assert.match(source, /cryptocurrency-icons@0\\.18\\.1\\/128\\/color/);
-  assert.match(source, /data-generic/);
+  assert.ok(source.includes("function coinLogo(coin)"));
+  assert.ok(source.includes("assets.coincap.io/assets/icons/"));
+  assert.ok(source.includes("cryptocurrency-icons@0.18.1/128/color/"));
+  assert.ok(source.includes("data-generic"));
   assert.equal((source.match(/coinLogo\\(coin\\)/g) || []).length >= 3, true);
   assert.match(html, /metric-coin-logo/);
   assert.match(html, /Cryptocurrency logos are visual references only/);
-  assert.match(cssForTest, /\\.coin-logo-image/);
+  assert.ok(cssForTest.includes(".coin-logo-image"));
 });
