@@ -137,8 +137,11 @@ class CoinLoreAdapter:
                     "partial_snapshot": self._partial_snapshot_unlocked(),
                 }
             if self._refresh_status == "failed" and force:
-                elapsed = time.monotonic() - self._last_refresh_failure_monotonic
-                remaining = self.refresh_retry_cooldown_seconds - elapsed
+                now = time.monotonic()
+                elapsed = now - self._last_refresh_failure_monotonic
+                local_remaining = self.refresh_retry_cooldown_seconds - elapsed
+                provider_remaining = self._cooldown_until - now
+                remaining = max(local_remaining, provider_remaining)
                 if remaining > 0:
                     return {
                         "status": "cooldown",
