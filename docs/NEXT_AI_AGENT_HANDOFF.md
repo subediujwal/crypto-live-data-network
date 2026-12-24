@@ -365,3 +365,5 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 - The profile API now has eleven sections (not nine): ticker, profile, markets, liquidity, social stats, 365-day daily OHLCV, 24-hour intraday history, 1-year sparklines, technicals, performance, and forecast. CoinLore history uses `/coin/history/?id=...&interval=1h&limit=24`; sparklines uses `/sparklines/?ids=...&period=1y`. Tests and coverage labels were updated.
 
 - Request-gate hardening: CoinLore HTTP 429/503 now stops the current profile fetch, and numeric Retry-After is enforced as a shared process-local cooldown before any later CoinLore call. The UI displays Retry-After on unavailable sections; a regression test verifies a 5-second cooldown.
+
+- The CoinLore request gate honors both numeric Retry-After seconds and HTTP-date Retry-After values; tests cover the HTTP-date cooldown. Research array sections render a readable first-page preview (24 rows, up to 10 columns) while preserving the complete raw provider response for inspection. Quote overview now includes circulating/total/max supply and 1h/24h/7d percentage changes when supplied.
