@@ -70,7 +70,7 @@ def test_binance_futures_research_route_is_read_only_and_on_demand(monkeypatch):
 
 
 def test_binance_futures_research_route_rejects_invalid_symbols():
-    response = client.get("/api/v1/research/binance-futures/BTC%2FUSDT")
+    response = client.get("/api/v1/research/binance-futures/BTCUSDT!")
     assert response.status_code == 422
 
 
