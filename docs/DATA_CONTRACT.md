@@ -75,7 +75,7 @@ The summary is not persisted. A verified recent trade does not make the historic
 
 ## Global Coin Search and provider identity
 
-The browser's Global Coin Search uses CoinLore v2. Text queries are sent to `/search/?q=...`, which supports names, symbols, slugs and token contract addresses and returns up to 20 provider-ranked matches. Numeric CoinLore provider IDs are not treated as ordinary text search: they resolve through `/price/?ids={id}&include=market_cap,volume_24h,change_24h`, whose response preserves the exact ID, name, symbol, slug and optional USD market fields. Unknown IDs and zero-result text queries return an empty result set; the UI must not fabricate a match or map an ambiguous ticker to a single asset.
+The browser's Global Coin Search currently sends text queries to CoinLore v2 `/search/?q=...`, which supports names, symbols, slugs and token contract addresses and returns up to 20 provider-ranked matches. Numeric CoinLore provider-ID lookup through `/price/?ids={id}&include=market_cap,volume_24h,change_24h` is proposed in PR #86 and is not yet merged into main. When implemented, unknown IDs and zero-result text queries must return an empty result set; the UI must not fabricate a match or map an ambiguous ticker to a single asset.
 
 Official provider reference: https://dev.coinlore.com/cryptocurrency-data-api (Search and Simple prices sections). Provider text-search and exact-ID behavior are distinct and must remain separately tested.
 
