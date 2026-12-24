@@ -26,7 +26,7 @@ def test_data_quality_does_not_claim_live_data():
     assert body["sources"][1]["exchange"] == "coinbase"
     assert body["sources"][2]["provider"] == "coinpaprika"
     assert body["sources"][3]["provider"] == "coingecko"
-    assert body["sources"][4]["provider"] == "coinmarketcap"
+    assert body["sources"][4]["provider"] == "coinlore"
     assert "ohlcv_klines" in body["sources"][0]["available_data"]
 
 
