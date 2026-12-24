@@ -484,6 +484,22 @@ def get_multi_timeframe_analysis(
         })
     exchanges = sorted({item["exchange"] for item in successful})
     fallback_used = any(item.get("fallback", {}).get("used") for item in successful)
+    market_observation = None
+    market_observation_error = None
+    if len(successful) == 3 and exchanges == ["binance"]:
+        try:
+            market_observation = binance_adapter.get_recent_trade(symbol)
+        except ExchangeDataError as exc:
+            market_observation_error = {
+                "exchange": "binance", "error": str(exc),
+                "upstream_status": exc.status_code, "retry_after": exc.retry_after,
+            }
+    else:
+        market_observation_error = {
+            "error": "A same-venue event-time trade observation is unavailable for these candle sources.",
+            "candle_exchanges": exchanges,
+        }
+    trade_verified = bool(market_observation and market_observation.get("live_verified") is True)
     return {
         "schema_version": "1.0",
         "exchange": exchanges[0] if len(exchanges) == 1 else "mixed",
@@ -491,11 +507,15 @@ def get_multi_timeframe_analysis(
         "fallback_used": fallback_used,
         "symbol": symbol.upper(),
         "generated_at": datetime.now(timezone.utc).isoformat(),
+        "market_observation": market_observation,
+        "market_observation_error": market_observation_error,
+        "live_verified": trade_verified,
         "timeframes": results,
         "limitations": [
             "Each timeframe is fetched independently and can have a different receipt time.",
             "A failed Binance interval may be retried on Bybit Spot; the actual exchange and source are recorded separately for every timeframe.",
             "No candle series is blended across exchanges. Mixed-venue timeframes must not be treated as one synchronized signal.",
+            "A directional homepage signal requires a fresh, event-time-verified trade observation from the same exchange as all three candle windows.",
             "Candle data is historical context and is never marked live-verified.",
         ],
     }
