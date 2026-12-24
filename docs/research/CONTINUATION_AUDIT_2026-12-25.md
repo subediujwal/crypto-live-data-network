@@ -112,3 +112,15 @@ No money was spent. No paid resource, database, subscription, API credential, ex
 - Exact-head main commit `4f680236b7ba7463177fd88c4384b9f923444158`; CI run `51677494187` passed: 212 backend tests / 1 existing warning, frontend JavaScript syntax, and 22 frontend market-data regressions.
 - The separate Render static dashboard is intentional and currently live at its own repository commit. The Crypto Live Data API service is a separate, stale deployment whose integration role with the static dashboard is unconfirmed.
 - No Render deployment or service configuration was changed.
+
+
+
+## Expensive/forced operation audit closure
+
+- Audited all mutation routes and explicit force parameters in `app/main.py`.
+- Only POST is the public Top 10,000 refresh action. The adapter prevents duplicate background workers, returns the ready cache, and enforces the longer of its five-minute failed-retry cooldown and provider Retry-After cooldown.
+- Status GET is read-only; snapshot GET is cache-only. The frontend refresh button intentionally uses the public POST.
+- The only other force parameter is hourly latest research, now private-mode-only after PR #67.
+- Existing tests cover the Top 10,000 single-flight, ready-cache, local/provider cooldown and API Retry-After behaviour. No additional code change was needed.
+- Detailed report: `docs/research/EXPENSIVE_OPERATION_ACCESS_AUDIT_2026-12-25.md`.
+- Main CI `51677612274` passed: 212 backend tests / 1 warning, frontend syntax and 22 frontend regressions.
