@@ -879,3 +879,13 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Main CI `51677612274` passed: 212 backend tests / 1 warning, frontend syntax and 22 frontend regressions.
 - Audit: `docs/research/EXPENSIVE_OPERATION_ACCESS_AUDIT_2026-12-25.md`.
 - Next: continue analyst API integration, durable history assessment, accessible OHLCV alternative, and live website verification. Keep deployment gated by provider licensing, access model and explicit owner approval.
+
+## 2026-12-25 handoff — five-timeframe analyst API integrated
+
+- Branch `feat/five-timeframe-analyst-api` adds private-only `GET /api/v1/analysis/analyst/{symbol}` using the pure contract in `app/analysis/analyst.py`.
+- Five Binance Spot intervals: 15m, 1h, 4h, 6h, 1d; 250 candles each; shared 15-second candle-analysis cache; only completed candles contribute to indicators.
+- Recent trade observations: Binance Spot, Bybit V5 Spot and Coinbase. Freshness <=30 seconds; cross-venue event-time skew <=5 seconds. Quote currencies are not mixed. Kraken remains omitted until a verified event-time trade adapter exists.
+- The route is private-only; public mode returns 403 before provider fetches, private mode requires Basic auth, and the private-only shared request budget is 3 requests per 60 seconds. The bounded executor has 24 workers.
+- Partial candle coverage and no-opportunity states are preserved; `execution_enabled=false`. No order/account endpoints.
+- Exact code-head CI `51678511006` passed 223 backend tests / 1 existing warning, frontend syntax and 22 frontend regressions.
+- Next: integrate the analyst API into the selected-coin research profile and candlestick-chart UI; then review durable history and evidence-gated signal lifecycle. Keep public/private and CoinPaprika licensing release gates unresolved until the owner decides. No production deployment without explicit approval.
