@@ -114,3 +114,15 @@ Scheduled runs are disabled by default. The workflow must first be present on th
 
 ## USDⓈ-M Futures
 `GET /api/v1/futures/{symbol}` returns separate objects for `mark_price`, `funding_history`, `open_interest`, `open_interest_history` and `basis_history`. Current mark/index and current open interest carry freshness state; historical funding/OI/basis records are never labelled live. Open-interest history is restricted to the latest 30 days and may have gaps. Mark price is not Spot last price. Current OI contract quantity is distinct from historical OI value. See [FUTURES_API.md](FUTURES_API.md).
+
+
+## Binance USDⓈ-M Futures
+`GET /api/v1/futures/{symbol}` returns five independent components: mark/index price, funding history, current open interest, historical open interest and perpetual basis. The venue is always identified as Binance USDⓈ-M Futures and is never blended with Spot data.
+
+- Current mark price and current open interest are marked verified only when the upstream matching-engine timestamp is within 30 seconds. A successful HTTP response or recent receipt time alone is insufficient.
+- Funding history, historical open interest and basis are historical event series and are never labelled live.
+- Current open-interest contract quantity and historical open-interest notional value are distinct measures.
+- Historical open-interest coverage is limited to the latest 30 days and may contain gaps.
+- The endpoint returns partial component data if one upstream metric fails; the overall quality state reports the number of successful components.
+- Top-trader long/short ratios and complete public liquidation history are not provided. The former requires an API key; the latter is not available from the discontinued legacy all-market REST endpoint. No private account or trading endpoint is used.
+- See [FUTURES_API.md](FUTURES_API.md) for the endpoint-level field reference.
