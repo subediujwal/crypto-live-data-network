@@ -17,7 +17,6 @@ from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
 from app.exchanges.coinbase import CoinbaseAdapter
 from app.exchanges.bybit import BybitAdapter
 from app.exchanges.kraken import KrakenAdapter
-from app.exchanges.coingecko import CoinGeckoAdapter, CoinGeckoDataError
 from app.exchanges.coinpaprika import CoinPaprikaAdapter, CoinPaprikaDataError
 from app.exchanges.coinlore import CoinLoreAdapter, CoinLoreDataError
 
@@ -30,7 +29,6 @@ binance_adapter = BinanceSpotAdapter()
 coinbase_adapter = CoinbaseAdapter()
 bybit_adapter = BybitAdapter()
 kraken_adapter = KrakenAdapter()
-coingecko_adapter = CoinGeckoAdapter()
 coinpaprika_adapter = CoinPaprikaAdapter()
 coinlore_adapter = CoinLoreAdapter()
 WEB_DIR = Path(__file__).parent / "web"
@@ -134,7 +132,7 @@ def get_hourly_research_report(report_name: str) -> Response:
 @app.get("/api/v1/data-quality", tags=["data"])
 def data_quality() -> dict:
     return {
-        "status": "configured_not_checked", "live_verified": False, "sources_configured": 7,
+        "status": "configured_not_checked", "live_verified": False, "sources_configured": 6,
         "sources": [
             {"exchange": "binance", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["ticker_price", "recent_trade", "rolling_24h_statistics", "ohlcv_klines"],
@@ -145,9 +143,6 @@ def data_quality() -> dict:
             {"provider": "coinpaprika", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["top_market_cap_tickers", "aggregated_usd_prices"],
              "limitations": ["Free endpoint requires no API key; 20,000 requests/month per IP and up to 2,000 assets.", "Free data refreshes on average every five minutes; personal use and attribution required.", "Aggregated prices are not exchange-specific trades."]},
-            {"provider": "coingecko", "status": "configured_not_checked", "live_verified": False,
-             "available_data": ["global_asset_catalogue", "aggregated_usd_prices"],
-             "limitations": ["Requires a free CoinGecko Demo API key.", "Catalogue assets are not necessarily active tradable markets.", "Aggregated prices are not exchange-specific trades."]},
             {"provider": "coinlore", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["top_10000_market_cap_rankings", "aggregated_usd_prices"],
              "limitations": ["Keyless API; CoinLore documents free personal and commercial use with visible attribution.", "No monthly quota; fair-use guidance recommends about one request per second and caching.", "Market snapshots refresh every few minutes; dashboard refreshes every five minutes.", "Aggregated prices are not exchange-specific trades."]},
@@ -158,7 +153,7 @@ def data_quality() -> dict:
              "available_data": ["spot_tickers", "best_bid_ask", "24h_volume"],
              "limitations": ["Ticker snapshots do not include a latest-trade event timestamp; live_verified remains false.", "Kraken uses venue-native pair identifiers such as XBTUSD."]},
         ],
-        "message": "Four exchange adapters and three aggregated global asset-data providers are configured. This endpoint does not probe upstream connectivity.",
+        "message": "Four exchange adapters and two aggregated global asset-data providers are configured. This endpoint does not probe upstream connectivity.",
         "checked_at": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -233,18 +228,19 @@ def get_global_coin_directory(
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=50, ge=1, le=100),
 ) -> dict:
-    """Search and paginate the global asset catalogue with batched aggregated USD prices."""
+    """Search and paginate the keyless CoinLore global asset catalogue."""
     try:
-        return coingecko_adapter.get_directory(search=search, page=page, limit=limit)
+        return coinlore_adapter.get_directory(search=search, page=page, limit=limit)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except CoinGeckoDataError as exc:
+    except CoinLoreDataError as exc:
         status = 429 if exc.status_code == 429 else 503
+        headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
         raise HTTPException(status_code=status, detail={
-            "source": "coingecko", "error": str(exc),
-            "upstream_status": exc.status_code, "data_status": "unavailable",
-            "setup": "Create a free CoinGecko Demo API key and set COINGECKO_DEMO_API_KEY in Render Environment. Do not put the key in frontend code or GitHub.",
-        }) from exc
+            "source": "coinlore", "error": str(exc),
+            "upstream_status": exc.status_code, "retry_after": exc.retry_after,
+            "data_status": "unavailable",
+        }, headers=headers) from exc
 
 
 @app.get("/api/v1/market/bybit/{symbol}", tags=["market data"])
