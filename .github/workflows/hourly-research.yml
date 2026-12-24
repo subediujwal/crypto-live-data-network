@@ -33,5 +33,6 @@ jobs:
             echo "Research report is unchanged; nothing to commit."
           else
             git commit -m "chore: publish hourly market research"
+            git pull --rebase origin main
             git push origin HEAD:main
           fi
