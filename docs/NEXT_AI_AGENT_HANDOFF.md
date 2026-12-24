@@ -1002,3 +1002,6 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Newer Spot-hardening CI runs 51685424925 and 51685642247 failed before runner assignment (runner_id=0, no steps). Treat Spot tests as unverified until GitHub Actions runners execute them.
 - Live API endpoint checks remain blocked by the current inspection environment. Render service is public, on the older commit b59541ace443f72e92504773c18f96427c7bc421, and auto-deploy is disabled. No deployment was triggered.
 - Next: obtain a successful exact-head CI run; then verify read-only endpoints from the Render service/permitted region without bypassing HTTP 451. Resolve CoinPaprika public redistribution and Binance derived-feed licensing/access model before public deployment.
+
+
+Signal eligibility/HOLD audit: `docs/research/MARKET_SIGNAL_ELIGIBILITY_AUDIT_2026-12-25.md`. It records the full candle/trade eligibility contract, HOLD cases, HTTP 451 no-fallback behavior, test coverage and current CI/live-verification blockers.
