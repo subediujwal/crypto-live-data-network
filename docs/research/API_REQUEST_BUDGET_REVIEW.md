@@ -103,7 +103,7 @@ PR #49's Top 10,000 retry UI follow-up was audited and preserved during the bran
 - 15-second per-symbol analysis candle caches: merged and tested (PR #50).
 - Top 10,000 status GET is read-only; the frontend explicitly POSTs refresh; direct snapshot GET is cache-only and returns HTTP 202 when not ready (PR #54).
 - PR #54 and merged-main CI both passed 200 backend tests / 1 existing warning, frontend syntax and 21 frontend market-data tests.
-- Next: protect force operations behind private-mode authentication or an approved server-side admin token; add explicit process-local reset tests and lightweight operational metrics. Per-client limits remain deferred until trusted proxy identity is verified.
+- Next: protect force operations behind private-mode authentication or an approved server-side admin token, assess durable provider quotas, add structured operational logs, and verify trusted proxy identity before per-client limits.
 
 
 ## Shared global request budgets — merged and verified
@@ -115,3 +115,7 @@ PR #49's Top 10,000 retry UI follow-up was audited and preserved during the bran
 - Limitation: one visitor can exhaust the route budget for everyone; state resets on process restart/sleep and is not shared across workers/instances. These budgets are not durable provider quotas or Basic-auth brute-force protection.
 
 - PR #61 merged as a63da10131946aa80dc4ed5e12a7550db1df1429. Exact PR-head run 51676064927 and merged-main run 51676188223 passed: 205 backend tests / 1 existing warning, JavaScript syntax and 22 frontend market-data tests.
+
+## Private request-budget metrics — implementation status
+
+The request-budget middleware now tracks cumulative allowed/rejected counts and current-window usage. Authenticated private-mode users can read these counters from `/api/v1/ops/request-budgets`; the route returns 404 in public mode and `Cache-Control: no-store` in private mode. No client IP is exposed. Tests cover counters, sliding-window pruning, new-instance reset behaviour, public-mode hiding and private-mode authentication. Exact branch-head CI run `51676704202` passed 211 backend tests / 1 existing warning, frontend syntax and frontend market-data regressions.
