@@ -1056,3 +1056,11 @@ Important: this review note may predate the current README and implementation. D
 - Corrected exact-head CI run `51676890800` passed: 208 backend tests / 1 existing warning; frontend syntax passed; 22 frontend market-data tests passed.
 - Dedicated report: `docs/research/REQUEST_BUDGET_METRICS_FORCE_GUARD_AUDIT.md`.
 - PR and merge pending; no Render settings, secrets, paid resources or production deployment changed.
+
+
+
+### Final diff-audit refinements — 2026-12-25
+
+- Final README review found the Top 10,000 status description still claimed that the status GET starts a background refresh. Corrected it to match the merged read-only status/cache-only implementation.
+- Private metrics now return `Cache-Control: no-store` to prevent stale operational counters from being cached; added a response-header regression assertion.
+- These final code/test/documentation refinements require a new exact-head CI run before merge.
