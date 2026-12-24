@@ -13,12 +13,12 @@ assert.notEqual(start, -1, "dashboard price loader must exist");
 assert.notEqual(end, -1, "dashboard price loader must be complete");
 const loaderSource = source.slice(start, end + 2);
 const metaStart = source.indexOf("function updateTradeMeta(key){");
-const metaEnd = source.indexOf("\\nasync function loadPrices", metaStart);
+const metaEnd = source.indexOf("\nasync function loadPrices", metaStart);
 assert.notEqual(metaStart, -1, "trade freshness renderer must exist");
 assert.notEqual(metaEnd, -1, "trade freshness renderer must be complete");
 const metaSource = source.slice(metaStart, metaEnd);
 const getStart = source.indexOf("async function get(path,");
-const getEnd = source.indexOf("\\nasync function loadHealth", getStart);
+const getEnd = source.indexOf("\nasync function loadHealth", getStart);
 assert.notEqual(getStart, -1, "bounded API request helper must exist");
 const getSource = source.slice(getStart, getEnd);
 
@@ -65,7 +65,7 @@ test("dashboard price cards request Coinbase native USD products, not failing Bi
   assert.equal(h.elements.get("btc-price").textContent, "67000 USD");
   assert.equal(h.elements.get("eth-price").textContent, "3500 USD");
   assert.match(h.elements.get("btc-meta").textContent, /LIVE-VERIFIED/);
-  assert.match(h.elements.get("btc-meta").textContent, /event age \\d+s/);
+  assert.match(h.elements.get("btc-meta").textContent, /event age \d+s/);
   assert.match(h.elements.get("btc-meta").textContent, /BTC-USD/);
   assert.match(h.elements.get("btc-meta").textContent, /event .*received/);
 });
