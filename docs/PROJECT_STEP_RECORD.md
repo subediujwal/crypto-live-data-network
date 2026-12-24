@@ -210,7 +210,7 @@ Important: this review note may predate the current README and implementation. D
 
 
 ### 2026-12-24 — CLDN-007: complete the required five chart and analysis timeframes
-- Status: IMPLEMENTED; CI verification pending.
+- Status: TESTED for core directory implementation on commit `5590271dda08e487a3866979b53388aa99602b07` (82 Python tests passed); cache-age UI additions require the latest CI run.
 - Problem: the chart offered 15m, 1h, 4h and 1d but omitted the required 6h option. The multi-timeframe analysis endpoint only scanned 1h, 4h and 1d.
 - Evidence: inspected `app/web/index.html`, `app/main.py`, existing multi-timeframe API tests, README and data-contract documentation. Binance adapter already supports 15m and 6h intervals.
 - Options considered: expose 6h only in the chart (rejected because the analysis API would remain inconsistent); add 6h and 15m to the multi-timeframe research scan and keep the UI selector aligned with all five required windows (chosen).
@@ -245,7 +245,7 @@ Important: this review note may predate the current README and implementation. D
 
 
 ### 2026-12-24 — CLDN-007 test correction
-- Status: IN PROGRESS; corrected assertion awaits a fresh CI result.
+- Status: TESTED (corrected five-timeframe assertion passed in GitHub Actions run #185 on commit `5590271dda08e487a3866979b53388aa99602b07`; 82 Python tests passed).
 - Failed attempt: GitHub Actions run `51581121248` for commit `0fad150bcdfc6fb5a943b2b4dbcbed02adae375b` reported 81 passed and 1 failed. The only failure was the new dashboard assertion expecting the literal `<option>1h</option>`; the existing selected default is correctly rendered as `<option selected>1h</option>`. This was a test expectation error, not a runtime feature failure.
 - Correction: changed the assertion to match the option's closing text independent of whether the selected attribute is present. Commit: `0a7b633d4ef81eeae30f797823b7f568528e3cad`.
 - Next action: obtain fresh CI for the corrected branch head before marking the timeframe work TESTED.
@@ -272,14 +272,23 @@ Important: this review note may predate the current README and implementation. D
 
 
 ### 2026-12-24 — CLDN-008 frontend test correction
-- Status: IN PROGRESS; corrected test awaits fresh CI.
+- Status: TESTED (the corrected chart and asset-directory regression tests passed in GitHub Actions run #185 on commit `5590271dda08e487a3866979b53388aa99602b07`; 82 Python tests passed).
 - Failed attempt: CI run `51581360923` for commit `0a7b633d4ef81eeae30f797823b7f568528e3cad` reported 81 passed and 1 failed. The failure was a test assertion checking a FastAPI TestClient `Response` object as if it were a string, rather than checking `response.text`. The JavaScript syntax check and frontend-only workflow passed.
 - Correction: updated all chart-source assertions to inspect `script.text`. Commit: `a0a4211afea1b1aeeac4e370e517044efe567a37`. Added CSS to ensure hidden logo fallbacks remain hidden until an image fails.
 - Next action: confirm the current full Python and frontend CI runs; do not mark chart or directory work verified before the fresh results.
 
 
 ### 2026-12-24 — CLDN-009 test correction
-- Status: IN PROGRESS; corrected test awaits fresh CI.
+- Status: TESTED (the corrected chart and asset-directory regression tests passed in GitHub Actions run #185 on commit `5590271dda08e487a3866979b53388aa99602b07`; 82 Python tests passed).
 - Review finding: while reviewing the latest test file, an assertion had been written with `await` inside a synchronous pytest function. This is invalid Python syntax and would prevent test collection.
 - Correction: reused the already-created TestClient response variable and checked its `.text` property instead. Commit: `4d0bfb4a42eccc1cc70bb6e3d8e96f1c24cbd626`.
 - Next action: verify the new CI run before marking the enriched directory tested.
+
+
+### 2026-12-24 — CLDN-010: regression verification checkpoint
+- Status: VERIFIED for all changes present at commit `5590271dda08e487a3866979b53388aa99602b07`.
+- GitHub Actions Tests run #185 completed successfully: `node --check app/web/app.js` and `pytest -q`; result **82 passed, 1 warning** (Starlette/httpx TestClient deprecation only).
+- This successful run includes the five-timeframe API, chart volume/crosshair/zoom, the global directory's provider market-data integration, logo fallback, table columns, malformed/interrupted provider regression tests, and the earlier three data-integrity fixes.
+- The subsequent cache-age display and test assertions were committed in `2f7af0961be4bc74910f0ed36051718297882ab6`, `7f653e923125ed6e668d7bc02b3bb0da87cc35f3`, and `016d2aff8c673ec60fd4b9fcc17e27b3518c4d28`; these later commits still need fresh CI.
+- Production: no deployment, production verification, or Render configuration changes.
+- Next action: confirm fresh CI for current PR head; then proceed to historical chart navigation and global market overview.
