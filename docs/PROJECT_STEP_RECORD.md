@@ -556,7 +556,7 @@ Important: this review note may predate the current README and implementation. D
 
 
 ### 2026-12-24 — CLDN-026: Binance USDⓈ-M futures analytics
-- Status: TESTED (GitHub Actions Tests run #287: 140 passed, 1 warning; Frontend regression tests run #131: 2 passed).
+- Status: TESTED (latest GitHub Actions Tests run #292: 143 passed, 1 warning; Frontend regression tests run #136: 2 passed).
 - Research: official Binance USDⓈ-M market-data docs confirm public endpoints for mark/index price (`/fapi/v1/premiumIndex`), funding history (`/fapi/v1/fundingRate`), current open interest (`/fapi/v1/openInterest`), OI history (`/futures/data/openInterestHist`) and basis (`/futures/data/basis`). OI history is limited to the latest month and gaps are possible. Funding history limits are capped at 200 per request in this adapter to stay within the documented shared rate-limit band.
 - Chosen implementation: separate `BinanceUsdMFuturesAdapter` using the existing HTTP/cooldown/error-handling base; API `GET /api/v1/futures/{symbol}`; dashboard Futures Analytics workspace. Each metric retains source, timestamp and freshness. Mark price and current OI are verified only within 30 seconds; historical observations are not labelled live.
 - Explicit exclusions: top-trader long/short ratios require an API key; legacy all-market liquidation REST history is discontinued and the remaining force-order endpoint is account-specific. No exchange secrets or private endpoints are used; no complete liquidation coverage is claimed.
@@ -581,3 +581,14 @@ Important: this review note may predate the current README and implementation. D
 - Scope boundary: the Binance Futures adapter and UI were added after this CI checkpoint. Their tests are present in the branch, but no passing CI result for the later futures commits had been observed at the time of this entry.
 - Production: not deployed or checked.
 - Next action: obtain passing CI for the latest branch including Futures; then continue on remaining DEX/DeFi, exchange comparison, chart selector/date range and production verification tasks. The scheduled signal workflow and private archive remain blocked pending default-branch merge, GitHub billing review, and Render read-only token configuration.
+
+
+### 2026-12-24 — CLDN-028: verify futures market-data normalization and daily archive compatibility
+- Status: VERIFIED for the tested feature-branch code at commit `291c595550993b56fed48dd73889d79b1af71640`.
+- Futures history hardening: funding, historical open-interest and basis rows are sorted by source timestamp before returning; the latest source timestamp therefore matches the final ordered row. Negative open-interest quantity/notional rows are discarded.
+- Archive format: the scanner writes one daily `runs.json` containing multiple scan runs; the GitHub reader flattens nested daily runs and signals, preserves each run's archive path, and reports run/signal counts. Regression coverage uses the actual daily archive shape.
+- Files: `app/exchanges/binance_futures.py`, `tests/test_binance_futures_adapter.py`, `app/storage/github_archive.py`, `tests/test_github_signal_archive.py`.
+- Commits: `2fca19b3c476ea9bd63ef54de37b46ac86f4ac34` (futures history ordering/validation), `291c595550993b56fed48dd73889d79b1af71640` (history regression tests). Daily archive reader/tests are present in the current PR head.
+- CI evidence: GitHub Actions Tests run #292 passed **143 Python tests, 1 warning**. Frontend regression run #136 passed **2/2**. The Python workflow also ran `node --check app/web/app.js`.
+- Production: not deployed or verified.
+- Next action: inspect production baseline health without changing it; continue with remaining DEX/DeFi and chart/exchange-comparison gaps. Do not merge/deploy or enable the four-hour schedule until required owner configuration/review is complete.
