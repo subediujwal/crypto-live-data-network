@@ -56,3 +56,6 @@
 - [ ] Monitor source quality, rate limits and service reliability.
 - [ ] Evaluate persistence and retention against genuinely free options.
 - [ ] Add coverage only after adapter tests and source semantics are verified.
+
+- [ ] Configure the read-only Render archive token and verify private archive branch access.
+- [ ] Review GitHub Actions included compute usage/billing controls before enabling the guarded four-hour schedule.
