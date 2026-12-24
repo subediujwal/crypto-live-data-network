@@ -409,3 +409,12 @@ Important: this review note may predate the current README and implementation. D
 - Logo rendering is now merged into Top 100, Top 1,000 and global catalogue rows, plus BTC/ETH overview cards. Primary icon URLs use the verified CC0 cryptocurrency-icons jsDelivr collection; CoinCap's public icon CDN is the secondary fallback; generic CC0 artwork and then ticker badge are final fallbacks. Lazy loading, alt labels and sanitized ticker paths are implemented.
 - No market-data/API contracts or freshness semantics changed. Third-party logo image availability has not yet been verified in the production browser.
 - Production deployment NOT performed. Render auto-deploy remains OFF. Owner must explicitly authorize a manual production deploy; do not deploy on the basis of merge alone.
+
+
+### Production deployment — cryptocurrency logos — 2026-12-24
+- Owner explicitly approved manual production deployment in chat.
+- Render service `crypto-live-data-network-api` deployment `dep-dcmjsorl550s738ulht0` is `live`; deployed commit `5ad7bae01b2b0db0ed782ea1d3f1dba5607194ea`, which includes merged PR #13 logo implementation and documentation follow-up.
+- Render build completed successfully; application startup completed; Render health-check requests to `/api/v1/health` returned HTTP 200. Post-live homepage request returned HTTP 200. Static CSS and JS requests returned 304 (valid cache responses).
+- Important pre-existing issue remains: `GET /api/v1/coins?page=1&limit=50` returned HTTP 503 during post-deploy traffic. This is the previously identified CoinGecko Demo-backed global catalogue dependency; do not report the global catalogue as fixed or its coin logos as verified until that endpoint is repaired. Top 1000 is separate and CoinLore-backed.
+- Render auto-deploy remains disabled; free plan retained; no paid resources, API keys, or secrets added.
+- External browser visual verification and individual third-party icon CDN availability have not been confirmed. Ask owner to hard-refresh the live website and visually review logo loading on iPhone.
