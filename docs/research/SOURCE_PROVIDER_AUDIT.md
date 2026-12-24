@@ -47,7 +47,7 @@ The current pricing page describes the Demo plan as 100 calls/minute and 10,000 
 
 ## Current repository implementation facts
 
-- `/api/v1/coins/top-market-cap`: CoinPaprika primary; on provider/data failure, a labelled CoinLore catalogue fallback is attempted. The fallback may return fewer than 100 rows. Both sources remain aggregated and `live_verified=false`.
+- `/api/v1/coins/top-market-cap`: CoinLore `/tickers/` first page, exactly 100 market-cap-ranked rows when the provider response passes rank/identity/timestamp validation. One page only; separate five-minute preview cache; shares the adapter's paced request lock with the optional Top 10,000 refresh. Aggregated and `live_verified=false`.
 - `/api/v1/coins/top-market-cap-10000`: CoinLore's v2 tickers endpoint, 100 sequential pages of 100. The complete snapshot is cached for five minutes only after validation. A background status endpoint exposes validated partial rows while loading or after a later-page failure; partial rows are never a complete 10,000-row snapshot.
 - `/api/v1/coins`: CoinLore catalogue/search with batched quote lookup. Catalogue identity can remain available when quote fields are missing.
 - Binance/Coinbase/Bybit/Kraken feeds are venue-specific. Aggregator values are not exchange-native trades or executable liquidity.
@@ -80,7 +80,7 @@ Record raw response metadata and test outcomes; do not save secrets or assume th
 
 ## Decision
 
-**No provider replacement is justified yet.** Keep CoinLore for the global catalogue/Top 10,000 role while strengthening provenance and regression tests. Keep CoinPaprika as a provisional Top 100 source only while the project use remains compatible with its Free-tier personal-use terms and attribution requirements. Before a customer-facing/commercial launch, resolve licensing first or select a provider whose terms explicitly fit the distribution model. Use exchange-native adapters for venue-specific trading observations.
+**Decision (2026-12-25 follow-up): CoinLore is the only active aggregated market-data provider in the FastAPI application.** The Top 100 endpoint now uses the first 100 market-cap-ranked CoinLore tickers, and the global catalogue/search and optional backend Top 10,000 snapshot also use CoinLore. CoinPaprika Free is no longer imported or called by app.main; its adapter and tests remain as inactive historical code only. This avoids exposing a personal-use-only provider feed on the publicly reachable dashboard without paying for an Enterprise licence. Continue to use exchange-native adapters for venue-specific observations.
 
 This audit is based on the official pages linked above as reviewed on 2026-12-25. Re-check them before release.
 
@@ -89,13 +89,14 @@ This audit is based on the official pages linked above as reviewed on 2026-12-25
 
 The user confirmed on 2026-12-25 that the website is for personal research for now. The provisional no-cost source arrangement is therefore:
 
-- Top 100: CoinPaprika Free as primary, with visible CoinLore fallback and provider-specific attribution.
-- Top 10,000 and global catalogue/search: CoinLore, with fair-use pacing and attribution.
+- Top 100: CoinLore /tickers first page (100 rows), with visible attribution and a separate five-minute preview cache.
+- Top 10,000 backend snapshot and global catalogue/search: CoinLore, with fair-use pacing and attribution.
+- CoinPaprika: inactive; do not reconnect it to a public route without an updated licence review.
 - Venue-native trades and candles: keep Binance/Coinbase/Bybit/Kraken observations distinct from aggregated provider quotes.
 
 No paid migration or source replacement is currently justified. Revisit CoinPaprika licensing if the product becomes public/customer-facing or commercial, and re-check current provider terms before that change.
 
-The CoinLore catalogue/search/fallback adapter has also been hardened to normalize optional quote metrics to finite numbers or null and to reject malformed timestamps/ranks without fabricating values. Latest changes are in draft PR #39; check the current branch-head CI before merge.
+The CoinLore catalogue/search/Top 100 adapter normalizes optional quote metrics to finite numbers or null, rejects malformed timestamps/ranks, uses a separate Top 100 cache, and preserves one-request-per-second pacing through the same adapter lock. CoinPaprika remains only as an unused adapter/test module.
 
 
 ## Important deployment caveat — personal use vs public access
@@ -120,4 +121,13 @@ Official references:
 - https://bin.bnbstatic.com/static/cms/cg08ou2ak0tn7mcplvfg/file/357e770240217327e18cb0709bffb5012253c00efaa7b52eb96add4d2fdb99c9.pdf
 - https://creativecommons.org/licenses/by-nc-sa/4.0/
 
-This summary is not legal advice. Recheck the provider terms before release or any change in usage. The website also uses CoinPaprika Free data for the Top 100 snapshot; its customer-facing redistribution scope remains a separate P0 release gate in the completion checklist.
+This summary is not legal advice. Recheck the provider terms before release or any change in usage. The CoinPaprika Top 100 redistribution gate was resolved in source by removing CoinPaprika from the active API and switching the public Top 100 route to CoinLore. Binance-derived research remains non-commercial, share-alike and visibly attributed; re-check its current terms before any monetization or change in distribution.
+
+
+## CoinLore-only public Top 100 decision — 2026-12-25
+
+- CoinPaprika's published Free plan is personal-use only and customer-facing redistribution requires Enterprise. Because the Render API is publicly reachable, personal intent alone was not sufficient assurance for the Top 100 feed.
+- The active FastAPI Top 100 route now calls coinlore_adapter.get_top_market_cap(limit=100). This uses one CoinLore /tickers/ page, validates the 100-row market-cap rank sequence, caches separately for five minutes, and shares the same paced adapter/request lock as the optional 10,000-row snapshot.
+- CoinPaprika imports, active adapter instance, fallback route and data-quality source entry have been removed from app.main. The old adapter/test module remains dormant and is not exposed through the application.
+- The visible Top 100 attribution now reads “Data provided by CoinLore” and links the provider. The optional Top 10,000 API/cache remains backend-only; the website does not load it.
+- No paid plan, subscription, secret, or provider credential was added. CoinLore is documented as free for personal/commercial use with attribution and fair-use pacing; confirm its terms again before release.
