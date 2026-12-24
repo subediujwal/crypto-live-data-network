@@ -541,3 +541,5 @@ Important: this review note may predate the current README and implementation. D
 - Readability refinement: array-valued source sections now render a compact scrollable table (up to 24 rows and 10 columns) while retaining every provider row in the expandable raw response. The quote overview now includes total/maximum supply and 1h/7d change where supplied. CSS table colors use existing theme tokens.
 
 - Rank provenance correction: profile overview now shows validated Top 10,000 directory position separately from the raw CoinLore provider-reported rank. If CoinLore's rank field is null, the provider rank remains unavailable; the derived directory rank is not substituted into that source field.
+
+- Rank provenance correction: profile overview now shows validated Top 10,000 directory position separately from the raw CoinLore provider-reported rank. If CoinLore's rank field is null, the provider rank remains unavailable; the derived directory rank is not substituted into that source field.
