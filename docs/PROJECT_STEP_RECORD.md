@@ -276,3 +276,19 @@ Important: this review note may predate the current README and implementation. D
 - Exact API endpoint probe could not be completed through the available web fetcher; `/api/v1/coins/top-market-cap` returned inaccessible to that tool. Production root HTML extraction returned stale-looking pre-feature content even though GitHub file at deployed commit contains Top 10 markup and CoinPaprika attribution. Treat actual production endpoint payload and rendered browser table as NOT YET VERIFIED; do not state that ten coin names are confirmed visible until a real browser/device check or a successful API response is observed.
 - Next: user should fully refresh/reopen the production page and inspect Top 10. If names still do not appear, capture the current page and check Render app logs for `GET /api/v1/coins/top-market-cap` status and upstream error. Then verify ten rows, descending market cap, provider and receipt timestamps, and mobile layout. Capture a genuine screenshot only after confirming.
 - Status: MERGED AND RENDER REPORTS LIVE; AUTOMATED TESTS GREEN; PRODUCTION API RESPONSE AND USER-VISIBLE TEN-ROW TABLE STILL REQUIRE END-TO-END CONFIRMATION.
+
+
+
+### 2026-12-24 — PR #8: expand Top 10 to Top 100
+- User clarified desired scope: **100 coins total**, not 110. Current task is to show the 100 highest USD market-cap assets.
+- Branch: `feat/top-100-market-cap`; PR #8: https://github.com/subediujwal/crypto-live-data-network/pull/8.
+- Changed `CoinPaprikaAdapter.get_top_market_cap` to accept a supported limit of 10–100 (default 100), validate finite USD prices/market caps, sort descending by reported market cap, return the requested count, and fail unavailable if fewer than 100 valid assets are supplied. Five-minute in-process cache retained.
+- API `GET /api/v1/coins/top-market-cap` now requests exactly 100.
+- Dashboard heading changed to “Top 100 cryptocurrencies”; displays 20 rows per page with Previous/Next controls (five pages), and retains rank, asset name/symbol, USD price, USD market cap, 24h change, provider timestamp and service receipt timestamp. Data remains aggregated and `live_verified=false`.
+- Corrected old Top 10 section provider label from CoinGecko to CoinPaprika and corrected README/API contract descriptions.
+- Tests updated for 100-row response, market-cap descending order, incomplete/malformed/non-finite payloads, cache and API route; frontend test asserts pagination controls and Top 100 heading.
+- Initial CI run 51609531434 passed on earlier PR head `8fc160474c8dcc6f898926acab658ea9ecfd0c03`: JavaScript syntax, pytest 81 passed / 1 warning, frontend regression step passed. Subsequent documentation/wording updates advanced branch head to `421904530e63da7db4d90048ff877da65945416d`; exact latest-head CI run 51609604311 was queued at last check. Verify this run before merge.
+- PR #8 is open; not merged or deployed. No paid resource, API key, secret, plan or Render configuration changed.
+- Important provider restriction: CoinPaprika free API has personal-use-only terms, attribution requirement, 20,000 requests/month/IP, up to 2,000 assets, and average five-minute updates. The site is publicly accessible; assess whether the intended public display complies with personal-use terms before production deployment. Do not silently upgrade or incur costs.
+- Next: verify exact latest-head CI and review PR; merge after green checks. Production deployment requires separate explicit approval under existing deployment gate. After any deployment, verify 100 API records, descending market cap, five pages and mobile layout before claiming completion.
+- Status: IMPLEMENTED ON BRANCH; EARLIER CI GREEN; FINAL HEAD CI PENDING; NOT MERGED/NOT DEPLOYED.
