@@ -118,3 +118,28 @@ def test_get_klines_rejects_non_chronological_rows():
     )
     with pytest.raises(ExchangeDataError):
         adapter.get_klines("BTCUSDT", "1m", 10)
+
+from datetime import datetime, timezone
+
+
+def test_recent_trade_uses_exchange_event_timestamp_for_freshness():
+    now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    adapter = BinanceSpotAdapter(http_get=fake_response([
+        {"id": 123, "price": "67000.25", "qty": "0.01", "time": now_ms,
+         "isBuyerMaker": False, "isBestMatch": True}
+    ]))
+    result = adapter.get_recent_trade("BTCUSDT")
+    assert result["exchange"] == "binance"
+    assert result["price"] == "67000.25"
+    assert result["live_verified"] is True
+    assert result["data_status"] == "verified_recent_trade"
+    assert result["freshness"]["age_ms"] <= 30000
+
+
+def test_recent_trade_marks_old_event_stale():
+    adapter = BinanceSpotAdapter(http_get=fake_response([
+        {"id": 123, "price": "67000.25", "qty": "0.01", "time": 1000}
+    ]))
+    result = adapter.get_recent_trade("BTCUSDT")
+    assert result["live_verified"] is False
+    assert result["data_status"] == "stale_trade"
