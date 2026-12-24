@@ -35,6 +35,7 @@ def _private_headers(monkeypatch):
 def _analysis():
     return {
         "sample_size": 250,
+        "completed_candles_only": True,
         "trend": "bullish",
         "rsi_14": 62.0,
         "macd_histogram": 1.25,
@@ -140,6 +141,8 @@ def test_analyst_api_requires_basic_auth_and_returns_five_timeframe_report(monke
     assert report["timeframes"][0]["source_url"] == "https://data-api.binance.vision/api/v3/klines"
     assert report["timeframes"][0]["latest_completed_candle_close_time"] == 1766667599999
     assert report["timeframes"][0]["completed_candles_only"] is True
+    assert report["data_quality"]["source_timestamp_coverage"] == "complete"
+    assert report["data_quality"]["source_timestamped_timeframes"] == 5
     assert report["execution_enabled"] is False
     assert report["api_contract"]["candle_limit"] == 250
     assert report["api_contract"]["trade_observations"] == ["binance", "bybit"]
@@ -160,6 +163,7 @@ def test_analyst_api_preserves_partial_timeframe_coverage(monkeypatch):
     missing = next(row for row in report["timeframes"] if row["timeframe"] == "6h")
     assert missing["data_status"] == "unavailable"
     assert "temporary candle source failure" in missing["error"]
+    assert report["data_quality"]["source_timestamped_timeframes"] == 4
 
 
 def test_analyst_api_does_not_use_wrong_quote_trade_as_reference(monkeypatch):
