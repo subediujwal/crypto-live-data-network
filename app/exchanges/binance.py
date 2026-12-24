@@ -47,6 +47,7 @@ class BinanceSpotAdapter:
         self._request_lock = threading.Lock()
         self._cooldown_until = 0.0
         self._cooldown_status = 429
+        self._blocked_status: int | None = None
         self._server_time_cache_lock = threading.Lock()
         self._server_time_cached_ms = None
         self._server_time_cached_at = 0.0
@@ -95,6 +96,12 @@ class BinanceSpotAdapter:
         # Serialize Binance REST calls per process and enforce one adapter-wide
         # cooldown, so a 429/418 on one endpoint pauses every endpoint.
         with self._request_lock:
+            if self._blocked_status == 451:
+                raise ExchangeDataError(
+                    "Binance returned HTTP 451; regional/provider access is restricted. "
+                    "Automatic retries are disabled for this process.",
+                    status_code=451,
+                )
             now = time.monotonic()
             remaining = self._cooldown_until - now
             if remaining > 0:
@@ -107,6 +114,13 @@ class BinanceSpotAdapter:
             try:
                 raw = self._http_get(url, self.timeout_seconds)
             except ExchangeDataError as exc:
+                if exc.status_code == 451:
+                    self._blocked_status = 451
+                    raise ExchangeDataError(
+                        "Binance returned HTTP 451; regional/provider access is restricted. "
+                        "Automatic retries are disabled for this process.",
+                        status_code=451,
+                    ) from exc
                 if exc.status_code in (418, 429):
                     delay = self._retry_delay(exc.retry_after, exc.status_code)
                     self._cooldown_until = time.monotonic() + delay
