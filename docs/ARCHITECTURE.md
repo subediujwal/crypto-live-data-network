@@ -5,6 +5,7 @@
 - Binance Spot adapter provides ticker price and OHLCV klines from the public market-data host.
 - Coinbase adapter provides public Advanced Trade OHLCV candles and latest public trades using native product IDs and granularity values.
 - Bybit and Kraken adapters provide venue-specific public ticker snapshots; these remain unverified event-time observations.
+- Binance USDⓈ-M Futures adapter provides mark/index price, funding history, current and historical open interest, and perpetual basis as a separate derivatives venue.
 - CoinGecko adapter provides the global asset catalogue, aggregated market overview and top-100-derived rankings.
 - Dependency-free analysis functions calculate SMA, EMA, RSI, MACD, Bollinger Bands, ATR, VWAP, volume, realized volatility, pivot support/resistance, breakout and market-structure metrics.
 
