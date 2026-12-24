@@ -47,3 +47,24 @@ def test_coinbase_rejects_duplicate_or_non_chronological_timestamps():
     adapter=CoinbaseAdapter(http_get=response({"candles":[candle,candle]}))
     with pytest.raises(ExchangeDataError):
         adapter.get_candles("BTC-USD","ONE_MINUTE",1700000000,1700000600)
+
+from datetime import datetime, timezone
+
+
+def test_recent_trade_uses_newest_event_timestamp_and_freshness():
+    now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    payload = {"trades":[
+        {"trade_id":"older","product_id":"BTC-USD","price":"65000","size":"0.1","time":"2020-01-01T00:00:00Z"},
+        {"trade_id":"newest","product_id":"BTC-USD","price":"67000","size":"0.01","time":now},
+    ],"best_bid":"66999","best_ask":"67001"}
+    adapter=CoinbaseAdapter(http_get=response(payload))
+    result=adapter.get_recent_trade("BTC-USD")
+    assert result["trade_id"] == "newest"
+    assert result["live_verified"] is True
+    assert result["data_status"] == "verified_recent_trade"
+
+
+def test_recent_trade_marks_old_event_stale():
+    payload={"trades":[{"trade_id":"old","product_id":"BTC-USD","price":"100","size":"1","time":"2020-01-01T00:00:00Z"}]}
+    result=CoinbaseAdapter(http_get=response(payload)).get_recent_trade("BTC-USD")
+    assert result["live_verified"] is False
