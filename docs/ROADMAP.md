@@ -115,3 +115,11 @@ The three-timeframe conditional BUY/SELL/HOLD engine and Market Research & Signa
 - Binance `/api/v3/time` is cached for five seconds per adapter process; each candle row exposes its completion-time reference and timestamp. If server time is unavailable, local-clock candles remain explicitly labelled and cannot authorize BUY/SELL.
 - Exact PR-head CI run `51683629862` passed: 249 backend tests / 1 existing warning, frontend syntax, and 22 frontend regressions.
 - Remaining API work includes an aggregate multi-timeframe deadline, explicit malformed/restricted-network rejection tests, and permitted live endpoint verification.
+
+
+## 2026-12-25 — Aggregate signal candle deadline
+
+- PR #80 merged as `2469cdf6fea76aef9162cbd0cc694ba5f359691c`. Conditional signal candle collection now has a 12-second aggregate deadline covering Binance server time and the three timeframe requests.
+- Remaining time is passed to each Binance/Bybit request. Expired timeframe rows are explicit unavailable/deadline-exceeded states; if no timeframe completes, the endpoint returns 503.
+- Exact PR-head CI run `51684280392` passed: 251 backend tests / 1 existing warning, frontend syntax and 22 frontend regressions.
+- Remaining Step 2 gaps: explicit malformed-source and regional HTTP 451/blocked-provider rejection tests, plus permitted live endpoint verification.
