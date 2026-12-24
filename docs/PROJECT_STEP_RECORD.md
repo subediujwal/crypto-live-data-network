@@ -876,3 +876,39 @@ Status: RESEARCHED AGAINST OFFICIAL DOCS; NOT IMPLEMENTED; NOT CONNECTIVITY-TEST
 - VERIFIED: missing optional refresh control in production HTML; unguarded listener in production/main JS; guarded listener in feature branch; chart and price refresh intervals in feature-branch source; PR heads/states and CI completion.
 - NOT VERIFIED: current live production API payloads, external provider reachability from Render, actual browser console/network behavior, actual live chart redraw on production, and current exchange event freshness. No deployment, Render setting change, merge, paid resource, or secret change performed.
 - Next: obtain independent DeepSeek and Gemini review of this evidence and proposed minimal remediation. Then reconcile their findings with the repository; implement only necessary changes on the feature branch, add regression tests, update this record/handoff, and re-check CI. Production deployment remains separately gated by explicit owner authorization.
+
+
+### 2026-12-24 — CLDN live-data investigation after Gemini review (Render and source verification)
+- Review received: owner identified the supplied external report as Gemini's response. DeepSeek's independent response is still outstanding. This entry records our independent checks against the connected private GitHub repository and Render workspace; Gemini's claims are not treated as source evidence by themselves.
+- Production/deployment state verified through Render read-only tools:
+  - Service: `crypto-live-data-network-api`; Render service ID `srv-dcme15bl550s738dak50`.
+  - Plan: Free; region: Singapore; one instance; linked branch: `main`.
+  - Auto-deploy: OFF (`autoDeploy=no`, trigger `off`). A GitHub merge/push alone will not publish code; a manual Render deploy would be required and remains separately gated by explicit owner authorization.
+  - Latest observed live deploy: `dep-dcmg71u1egvs73ecg5g0`, commit `6f2d2b91ae054a43128f37521ead7be8e4eb2aff`, status `live`.
+- Deployed-source verification at that exact Render commit:
+  - `app/web/app.js` contains the unguarded `$("refresh").addEventListener(...)` binding.
+  - `app/web/index.html` contains no `id="refresh"`.
+  - Therefore the startup exception reported by Gemini is confirmed in the currently deployed source snapshot, not merely inferred from the current main branch.
+  - The main and feature-branch static DOM-reference audit found only one referenced ID absent from each matching HTML file: `refresh`. The feature branch handles this one optional ID with a null guard; no other static ID mismatch was found in this audit.
+- Provider configuration verification:
+  - Binance adapter on both main and feature branch uses `https://data-api.binance.vision`, not `api.binance.com`.
+  - Render region is Singapore, not a US region. Gemini's specific US-region geo-block hypothesis does not match the observed configuration. Provider reachability is still a separate live question.
+- Actual Render application access logs observed on 2026-12-24 (UTC):
+  - Binance BTCUSDT candle, Binance recent-trade/stat requests and Binance analysis requests returned HTTP 503 in several observed requests, including requests around 13:35:55–13:37:18 UTC.
+  - CoinGecko `/api/v1/coins` returned HTTP 503 around 13:35:55–13:37:22 UTC and also earlier.
+  - Coinbase BTC-USD candle request returned HTTP 200 at 13:37:44 UTC.
+  - Bybit BTCUSDT and Kraken XBTUSD snapshot requests returned HTTP 200 at 13:38:10 UTC.
+  - These are real server access-log status observations; no response bodies or source event timestamps were available in the logs, so they do not prove that current prices/candles were successfully returned.
+- Interpretation, with uncertainty preserved:
+  - Binance API route code maps upstream 418/429 responses and the adapter-wide rate-limit cooldown to HTTP 503. Other upstream errors map to 502. The repeated 503s are therefore consistent with a Binance rate-limit/IP-restriction response or an active shared cooldown, but the access logs do not expose the upstream status or Retry-After value. Exact cause remains unverified.
+  - CoinGecko adapter explicitly returns an unavailable error if `COINGECKO_DEMO_API_KEY` is absent; the route maps most CoinGecko errors to HTTP 503 (and upstream 429 to 429). The observed 503 does not distinguish missing/invalid key from other provider errors. Do not inspect or expose secret values; if necessary, verify only whether the variable is configured.
+  - Coinbase, Bybit and Kraken 200 responses show those specific requests completed, but the response bodies and source freshness were not available in the log stream.
+  - Render process health checks returning 200 are not evidence of exchange health; `/api/v1/health` intentionally reports market data as `not_checked`.
+- CI/PR state rechecked:
+  - Commit `3f5be6164221d75bde357c14cc0305411ff9078c` has successful GitHub Actions runs for `Tests` and `Frontend regression tests`.
+  - PR #2 remains open, base `main`, head `314df62a8b741d4290afb830c9b29d51ca161314`, 45 files changed (5,289 additions / 130 deletions), mergeable state clean, but GitHub reports `rebaseable=false`.
+  - PR #4 remains open, base PR #2 branch, head `3f5be6164221d75bde357c14cc0305411ff9078c`, 10 files changed (361 additions / 7 deletions), mergeable state clean and rebaseable.
+  - Neither PR was merged. No production deploy, Render configuration change, environment-variable change, paid resource, or secret change was made.
+- Environment limitations: direct outbound DNS/HTTP from the assistant's container failed, and the web page opener could not retrieve the onrender.com page. Render access logs provide request statuses only, not JSON payloads. No actual browser console, browser network trace, chart screenshot, or two-cycle exchange-event timestamp verification was captured in this step.
+- Current verified conclusion: there are at least two independent blockers to address before production can display current data: (1) deployed frontend startup crash; (2) Binance upstream/cooldown failures returning 503. CoinGecko catalogue availability is an additional separate issue. The feature branch contains the startup guard, but it is not deployed.
+- Next action: wait for DeepSeek's review as previously requested, reconcile it with these source and Render facts, then implement the smallest safe fix/tests on the feature branch. Investigate Binance 503 upstream status/Retry-After and CoinGecko key configuration without exposing secrets. After code and CI verification, request explicit production-deploy approval; only then capture a genuine screenshot and verify at least two advancing exchange-event timestamps. Do not mark the website recovered yet.
