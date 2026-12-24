@@ -637,6 +637,21 @@ class CoinLoreAdapter:
             return None
         return value
 
+    def get_cached_top_market_cap(self) -> dict | None:
+        """Return a complete, unexpired snapshot without waiting for or starting provider work."""
+        cached = self._cache
+        if cached is None:
+            return None
+        now = time.monotonic()
+        age = now - cached[0]
+        if age >= self.cache_ttl_seconds:
+            return None
+        return {
+            **cached[1],
+            "cache_status": "cached",
+            "cache_age_seconds": round(age, 2),
+        }
+
     def get_top_market_cap(self) -> dict:
         with self._lock:
             now = time.monotonic()
