@@ -559,14 +559,30 @@ def get_bybit_candles(
 def get_multi_timeframe_analysis(
     symbol: str,
     limit: int = Query(default=100, ge=50, le=500),
+    require_server_time: bool = False,
 ) -> dict:
     """Compare separate Binance timeframes, caching candles but refreshing the trade."""
     def load_candle_bundle():
         results = []
+        server_time_ms = None
+        server_time_error = None
+        if require_server_time:
+            try:
+                server_time_ms = binance_adapter.get_server_time_ms()
+            except ExchangeDataError as exc:
+                server_time_error = {
+                    "source": "binance", "error": str(exc),
+                    "upstream_status": exc.status_code, "retry_after": exc.retry_after,
+                }
         for interval in ("1h", "4h", "1d"):
             primary_error = None
             try:
-                market = binance_adapter.get_klines(symbol, interval, limit)
+                if require_server_time:
+                    market = binance_adapter.get_klines(
+                        symbol, interval, limit, server_time_ms=server_time_ms
+                    )
+                else:
+                    market = binance_adapter.get_klines(symbol, interval, limit)
             except ValueError as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
             except ExchangeDataError as exc:
@@ -602,6 +618,8 @@ def get_multi_timeframe_analysis(
                 "received_at": market["received_at"], "candle_count": len(market["candles"]),
                 "analysis_candle_count": analysis.get("candle_count"),
                 "completed_candles_only": analysis.get("completed_candles_only", False),
+                "completion_time_reference": market.get("completion_time_reference"),
+                "completion_time_timestamp": market.get("completion_time_timestamp"),
                 "timestamp_semantics": market.get("timestamp_semantics"),
                 "data_status": market["data_status"], "live_verified": False,
                 "analysis": analysis,
@@ -623,10 +641,11 @@ def get_multi_timeframe_analysis(
             "results": results,
             "exchanges": exchanges,
             "fallback_used": any(item.get("fallback", {}).get("used") for item in successful),
+            "server_time_error": server_time_error,
         }
 
     bundle, cache_status, cache_age = _MULTI_TIMEFRAME_CANDLE_CACHE.get_or_create(
-        (symbol.strip().upper(), limit), load_candle_bundle
+        (symbol.strip().upper(), limit, require_server_time), load_candle_bundle
     )
     results = bundle["results"]
     exchanges = bundle["exchanges"]
@@ -660,6 +679,11 @@ def get_multi_timeframe_analysis(
         "candle_cache_age_seconds": cache_age,
         "market_observation": market_observation,
         "market_observation_error": market_observation_error,
+        "server_time_error": bundle.get("server_time_error"),
+        "candle_completion_time_reference": (
+            "exchange_server_time" if require_server_time and bundle.get("server_time_error") is None
+            else "local_receipt_time" if require_server_time else "not_required"
+        ),
         "live_verified": trade_verified,
         "timeframes": results,
         "limitations": [
@@ -669,6 +693,7 @@ def get_multi_timeframe_analysis(
             "A failed Binance interval may be retried on Bybit Spot; the actual exchange and source are recorded separately for every timeframe.",
             "No candle series is blended across exchanges. Mixed-venue timeframes must not be treated as one synchronized signal.",
             "A directional homepage signal requires a fresh, event-time-verified trade observation from the same exchange as all three candle windows.",
+            "The conditional signal route requires Binance server time to verify Spot candle completion; local-clock fallback is not signal-eligible.",
             "Candle data is historical context and is never marked live-verified.",
         ],
     }
@@ -683,7 +708,9 @@ def get_public_market_signal(symbol: str) -> dict:
     if not any(normalized.endswith(quote) and len(normalized) > len(quote) for quote in ("USDT", "USDC", "BUSD", "FDUSD", "USD")):
         raise HTTPException(status_code=422, detail="Use a supported quote pair such as BTCUSDT, ETHUSDC or BTCUSD.")
     try:
-        market_report = get_multi_timeframe_analysis(normalized, limit=100)
+        market_report = get_multi_timeframe_analysis(
+            normalized, limit=100, require_server_time=True
+        )
         return build_market_signal_report(normalized, market_report)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
