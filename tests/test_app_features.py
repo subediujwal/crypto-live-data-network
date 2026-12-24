@@ -312,6 +312,28 @@ def test_breakout_scanner_api_orders_confirmed_setups_and_preserves_source(monke
     assert response.json()["is_trading_signal"] is False
 
 
+def test_stablecoin_monitor_api_exposes_relative_usdt_deviation(monkeypatch):
+    from app import main
+    payload={"exchange":"binance","quote_currency":"USDT","reference_price":1.0,
+             "reference_semantics":"relative to USDT only","global_supply_included":False,
+             "records":[{"symbol":"USDCUSDT","peg_deviation_bps_vs_usdt":-10.0,"live_verified":True}]}
+    monkeypatch.setattr(main.binance_adapter,"get_stablecoin_monitor",lambda:payload)
+    response=client.get("/api/v1/stablecoins/monitor")
+    assert response.status_code == 200
+    assert response.json()["global_supply_included"] is False
+    assert response.json()["records"][0]["peg_deviation_bps_vs_usdt"] == -10.0
+
+
+def test_stablecoin_monitor_api_returns_upstream_unavailable(monkeypatch):
+    from app import main
+    from app.exchanges.binance import ExchangeDataError
+    monkeypatch.setattr(main.binance_adapter,"get_stablecoin_monitor",
+                        lambda: (_ for _ in ()).throw(ExchangeDataError("rate limited",status_code=429)))
+    response=client.get("/api/v1/stablecoins/monitor")
+    assert response.status_code == 429
+    assert response.json()["detail"]["data_status"] == "unavailable"
+
+
 def test_market_scanner_api_returns_partial_results_on_symbol_failure(monkeypatch):
     from app import main
     from app.exchanges.binance import ExchangeDataError
