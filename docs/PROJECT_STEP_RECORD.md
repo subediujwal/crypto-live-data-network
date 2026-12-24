@@ -346,3 +346,10 @@ Important: this review note may predate the current README and implementation. D
 - PR #11 merged by squash to main as 0b40d14514c7ee2105211fe63dfbfa20e5ca4907.
 - The adapter observes CoinLore's fair-use pacing by waiting one second between page requests; successful results are cached five minutes.
 - Production deploy is now authorized by the owner but has not yet been triggered at this checkpoint. Render auto-deploy remains disabled. After deployment, verify the live Top-1,000 endpoint and rendered dashboard before claiming the data is available.
+
+
+### 2026-12-24 — CoinLore Top 1,000 production deployment
+- Owner explicitly authorized the deployment; manually triggered Render service srv-dcme15bl550s738dak50 deployment dep-dcmjkibtqb8s738jg6d0.
+- Render reported deployment status live at 2026-12-24T15:29:58Z on main commit 598209dab38c51692d8e4d1f5a5ef980a7207023. Build succeeded, Uvicorn started, and Render health checks to /api/v1/health returned HTTP 200.
+- Service remains on Render Free plan; auto-deploy remains OFF. No environment variables, API keys, paid services, subscriptions, or plan changes were made.
+- The available external HTTP/browser inspection tools could not retrieve the production URL/API route, and no GET to /api/v1/coins/top-market-cap-1000 was observed in Render request logs during this verification. Therefore deployment is confirmed live, but 1,000 live rows and their visible rendering are NOT YET independently verified. Next acceptance check: open https://crypto-live-data-network-api.onrender.com/ and confirm the Top 1,000 table populates; if it does not, inspect the endpoint response and Render logs. Do not claim live rows until this check succeeds.
