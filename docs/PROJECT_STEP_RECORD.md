@@ -901,3 +901,14 @@ Important: this review note may predate the current README and implementation. D
 - Exact latest branch-head CI run `51672240780` passed: 179 backend tests / 1 existing warning; frontend JavaScript syntax and frontend market-data regressions passed.
 - Added `docs/ACCESS_CONTROL.md`. The middleware is code only: no Render environment variable, secret or IP allowlist was changed. The hosted service remains public because the owner has not selected a mode.
 - Rate limiting/brute-force protection and upstream request budgets are not included in this change; they remain required before exposing additional expensive research endpoints.
+
+
+## 2026-12-25 — selected expensive-route rate-limit foundation
+
+- Audited the current API before implementation. Expensive uncached or cache-bypassable paths included per-coin research, research summary, Binance Futures research, multi-timeframe analysis, assistant snapshots, forced hourly research generation, and Top 10,000 refresh operations.
+- Added `app/rate_limit.py` with bounded per-client sliding-window counters and HTTP 429 responses carrying `Retry-After` and rate-limit headers. Applied it after access control in `app/main.py` so expensive unauthenticated requests in private mode are also throttled before auth processing.
+- Limits: coin research, research summary, Futures research, multi-timeframe analysis and assistant snapshots 6/minute/client; hourly latest 1/minute/client; Top 10,000 snapshot 2/minute/client; refresh status 30/minute/client; explicit refresh POST 1/5 minutes/client.
+- Added focused tests for enforcement, independent client buckets, method/path matching, sliding-window expiry, bounded state and health-path exclusion.
+- Limitations: counters are process-local, reset on restart, and are not shared across workers/instances. They are not global provider quotas, concurrency limits, or Basic-auth brute-force protection. Client identity relies on the ASGI connection address; trusted-proxy configuration must be verified before assuming this represents each visitor.
+- No Render settings, secrets, paid resources, provider choices, scheduled workflows or production deployment changed.
+- Exact branch-head CI and final diff audit are required before merge.
