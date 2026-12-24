@@ -109,6 +109,13 @@ class BybitAdapter:
             raise ExchangeDataError("Bybit returned no kline records.")
 
         received = datetime.now(timezone.utc)
+        try:
+            server_time_ms = int(payload["time"])
+            if server_time_ms <= 0:
+                raise ValueError("non-positive server time")
+            server_time = datetime.fromtimestamp(server_time_ms / 1000, timezone.utc)
+        except (KeyError, TypeError, ValueError, OverflowError, OSError) as exc:
+            raise ExchangeDataError("Bybit kline response is missing a valid server timestamp.") from exc
         candles = []
         seen_starts = set()
         for row in rows:
@@ -132,20 +139,25 @@ class BybitAdapter:
                 close_time = open_time.timestamp() + interval_seconds
             except (OverflowError, OSError, ValueError) as exc:
                 raise ExchangeDataError("Bybit returned an out-of-range kline timestamp.") from exc
+            close_time_ms = start_ms + interval_seconds * 1000
             candles.append({
                 "open_time": open_time.isoformat(),
                 "close_time": datetime.fromtimestamp(close_time, timezone.utc).isoformat(),
+                "close_time_ms": close_time_ms,
                 "open": str(opened), "high": str(high), "low": str(low),
                 "close": str(closed), "volume": str(volume),
                 "quote_volume": str(turnover),
-                "is_closed": close_time <= received.timestamp(),
+                "is_closed": close_time_ms <= server_time_ms,
             })
         candles.sort(key=lambda candle: candle["open_time"])
         return {
             "exchange": self.exchange, "category": category, "symbol": normalized,
             "timeframe": interval, "source": self.source, "source_url": url,
+            "source_timestamp": server_time.isoformat(),
+            "source_timestamp_ms": server_time_ms,
             "received_at": received.isoformat(),
-            "timestamp_semantics": "Bybit kline startTime is the candle bucket opening time in Unix milliseconds; close_time is the calculated bucket boundary, not a latest-trade event timestamp.",
+            "source_age_ms": int((received - server_time).total_seconds() * 1000),
+            "timestamp_semantics": "Bybit response-level time is the exchange server timestamp; kline startTime is the candle bucket opening time, and close_time is the calculated bucket boundary, not a latest-trade event timestamp.",
             "data_status": "timestamped_candles", "live_verified": False,
             "candles": candles, "candle_count": len(candles), "fallback": None,
         }
