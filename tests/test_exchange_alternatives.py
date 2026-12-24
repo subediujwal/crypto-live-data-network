@@ -91,7 +91,7 @@ def test_bybit_klines_reject_unsuccessful_or_inconsistent_provider_data():
     else:
         raise AssertionError("Expected Bybit error response to be rejected")
 
-    bad = b'{"retCode":0,"result":{"list":[["1700000000000","100","90","99","101","10","1000"]]}}'
+    bad = b'{"retCode":0,"time":1700003600000,"result":{"list":[["1700000000000","100","90","99","101","10","1000"]]}}'
     adapter = BybitAdapter(http_get=lambda url, timeout: bad)
     try:
         adapter.get_klines("BTCUSDT", "1h")
