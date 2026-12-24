@@ -144,7 +144,7 @@ class CoinLoreAdapter:
                 status_code=exc.code,
                 retry_after=exc.headers.get("Retry-After"),
             ) from exc
-        except (URLError, TimeoutError) as exc:
+        except (URLError, OSError) as exc:
             raise CoinLoreDataError("Unable to reach the CoinLore API.") from exc
 
     def _request_json(self, url: str):
