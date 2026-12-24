@@ -260,8 +260,9 @@ def test_futures_research_marks_wrong_server_time_shape_unavailable_without_gues
 
     assert result["sections"]["server_time"]["status"] == "unavailable"
     assert "invalid server_time response shape" in result["sections"]["server_time"]["error"]["message"]
-    # Mark-price time is an explicit exchange timestamp fallback for candle closure.
+    # A fresh premiumIndex timestamp is an explicit exchange-time fallback.
     assert result["sections"]["candles"]["status"] == "available"
+    assert result["sections"]["candles"]["finality_reference"] == "mark_funding_time_fallback"
 
 
 def test_futures_research_stops_all_sections_after_http_451_without_retrying():
@@ -280,3 +281,69 @@ def test_futures_research_stops_all_sections_after_http_451_without_retrying():
         section["error"]["upstream_status"] == 451
         for section in result["sections"].values()
     )
+
+
+def test_futures_cache_hit_recalculates_freshness_and_coverage():
+    adapter = BinanceFuturesResearchAdapter(http_get=lambda *_: b"{}")
+    now = datetime(2026, 12, 25, 12, 0, tzinfo=timezone.utc)
+    report = {
+        "sections": {
+            "server_time": {
+                "status": "available", "source_timestamp": (now - timedelta(seconds=20)).isoformat(),
+                "freshness": {"status": "fresh", "age_ms": 0, "max_age_ms": 15_000},
+            },
+            "mark_funding": {
+                "status": "available", "source_timestamp": (now - timedelta(seconds=10)).isoformat(),
+                "freshness": {"status": "fresh", "age_ms": 0, "max_age_ms": 30_000},
+            },
+            "candles": {
+                "status": "available", "source_timestamp": (now - timedelta(hours=1)).isoformat(),
+                "freshness": {"status": "fresh", "age_ms": 0, "max_age_ms": 7_200_000},
+            },
+            "unavailable": {
+                "status": "unavailable", "source_timestamp": None,
+                "freshness": {"status": "unavailable", "age_ms": None, "max_age_ms": 30_000},
+            },
+        },
+    }
+    refreshed = adapter._refresh_cached_report(report, now)
+    assert refreshed["sections"]["server_time"]["status"] == "stale"
+    assert refreshed["sections"]["mark_funding"]["status"] == "available"
+    assert refreshed["sections"]["candles"]["status"] == "available"
+    assert refreshed["sections"]["unavailable"]["status"] == "unavailable"
+    assert refreshed["coverage"] == {"available": 2, "stale": 1, "unavailable": 1, "total": 4}
+    assert refreshed["research_status"] == "partial"
+    assert report["sections"]["server_time"]["status"] == "available"
+
+
+def test_futures_candles_reject_stale_premium_index_time_fallback():
+    now, payloads = fixture_payloads()
+    payloads["/fapi/v1/time"] = []
+    payloads["/fapi/v1/premiumIndex"]["time"] = now - 60_000
+    payloads["/fapi/v1/klines"] = make_candles(now)
+
+    def http_get(url, timeout):
+        return json.dumps(payloads[urlparse(url).path]).encode()
+
+    result = BinanceFuturesResearchAdapter(http_get=http_get).get_research("BTCUSDT")
+    assert result["sections"]["server_time"]["status"] == "unavailable"
+    assert result["sections"]["mark_funding"]["status"] == "stale"
+    assert result["sections"]["candles"]["status"] == "unavailable"
+    assert result["sections"]["candles"]["finality_reference"] is None
+
+
+def test_futures_error_section_keeps_exact_query_in_source_url():
+    now, payloads = fixture_payloads()
+    payloads["/fapi/v1/klines"] = make_candles(now)
+
+    def http_get(url, timeout):
+        path = urlparse(url).path
+        if path == "/fapi/v1/premiumIndex":
+            raise BinanceFuturesResearchError("provider unavailable", status_code=503, retry_after="5")
+        return json.dumps(payloads[path]).encode()
+
+    result = BinanceFuturesResearchAdapter(http_get=http_get).get_research("BTCUSDT")
+    section = result["sections"]["mark_funding"]
+    assert section["status"] == "unavailable"
+    assert section["source_url"].endswith("/fapi/v1/premiumIndex?symbol=BTCUSDT")
+    assert section["error"]["upstream_status"] == 503
