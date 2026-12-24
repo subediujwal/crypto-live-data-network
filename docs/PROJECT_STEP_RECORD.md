@@ -740,3 +740,10 @@ Important: this review note may predate the current README and implementation. D
 - Commit SHA: pending.
 - Limitations: the analyst is deterministic rule-based research, not a paid LLM; it depends on provider freshness and coverage; no verified source means no directional signal.
 - Next: run CI on this branch; review the resulting UI diff; then investigate live chart rendering and the guarded four-hour schedule without enabling any potentially billable workflow or production deployment.
+
+#### CLDN-032 review addendum — prevent stale analyst responses overwriting a newly selected coin
+- Problem found during review: rapid coin changes could allow a slower earlier analyst HTTP response to finish after a newer request and overwrite the latest selected coin's analysis.
+- Fix: added a monotonically increasing analyst request ID; obsolete responses/errors are ignored and the compact summary is reset to an explicit loading state on each request.
+- Regression assertion: frontend source test checks the request token and stale-response guard.
+- Status: IMPLEMENTED; CI verification pending.
+- Tests run locally: none; GitHub Actions pending.
