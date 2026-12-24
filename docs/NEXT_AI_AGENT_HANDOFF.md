@@ -309,3 +309,12 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 - Added a homepage Binance Spot research panel for a user-selected pair (defaults to BTCUSDT). It uses the existing multi-timeframe analysis API (1h, 4h, 1d) and only emits BUY RESEARCH or SELL RESEARCH when all three timeframes agree on trend, MACD direction and a bounded RSI range. Otherwise it displays HOLD / NO QUALIFIED SIGNAL; partial data yields NO QUALIFIED SIGNAL.
 - The panel labels its inputs as historical candle research, includes generation/receipt context, and never claims candle data is live-verified or executes trades.
 - These are code changes on the existing Top Gainers/Losers PR branch; run frontend and backend CI against the exact head before merge. Production remains unchanged pending verified tests and deployment approval.
+
+
+## Release status — 2026-12-24
+- PR #16 (Top Gainers/Top Losers, left three-dot resource menu, and homepage multi-timeframe research panel) was merged to `main`.
+- PR #18 corrected the homepage signal-panel wrapper markup; PR #19 hardened signal validation so null, undefined and empty RSI/MACD inputs cannot be coerced to zero.
+- GitHub Actions passed for the feature and both follow-up corrections. The latest deployed commit is `9c767b95d0b13403ff4dab423ff49f3589e96c2d`.
+- Render deployment `dep-dcmkiarrjlhs73c79oj0` is `live`; the service health endpoint returned HTTP 200 during rollout. Production URL: https://crypto-live-data-network-api.onrender.com
+- Render auto-deploy remains disabled. Future production deploys still require explicit approval.
+- The homepage signal defaults to BTCUSDT and evaluates Binance Spot 1h/4h/1d candles. BUY/SELL RESEARCH require full three-timeframe alignment; incomplete inputs produce NO QUALIFIED SIGNAL. Candle research is not live-trade verification and no orders are placed.
