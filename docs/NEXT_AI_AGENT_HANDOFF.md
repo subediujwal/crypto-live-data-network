@@ -879,3 +879,13 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Main CI `51677612274` passed: 212 backend tests / 1 warning, frontend syntax and 22 frontend regressions.
 - Audit: `docs/research/EXPENSIVE_OPERATION_ACCESS_AUDIT_2026-12-25.md`.
 - Next: continue analyst API integration, durable history assessment, accessible OHLCV alternative, and live website verification. Keep deployment gated by provider licensing, access model and explicit owner approval.
+
+
+
+## 2026-12-25 handoff — architecture documentation synchronized
+
+- Corrected `docs/ARCHITECTURE.md` so it reflects the merged shared request budgets, private-only aggregate metrics endpoint and private-mode forced hourly refresh guard.
+- Per-client limits remain deferred until trusted Render proxy identity is verified.
+- Next implementation priority: wire the existing pure five-timeframe `app/analysis/analyst.py` contract into a read-only API route, preserving candle source provenance, quote-currency compatibility, event-time freshness and explicit insufficient-data states. Do not mark a research scenario as a trading signal or enable execution.
+- Continue from current main; inspect the contract/tests and adapters before implementation. Add route budget coverage and tests, then audit the repository and write a dedicated report.
+- No production deployment or Render changes.
