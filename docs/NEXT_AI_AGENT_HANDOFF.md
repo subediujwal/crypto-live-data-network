@@ -991,3 +991,8 @@ Coin Metrics Community API is a possible non-commercial source for selected asse
 - Exact-head CI remains pending: GitHub Actions jobs are failing before runner assignment (`runner_id=0`, no steps/logs). No test failure details are available; do not claim a pass.
 - The live Render API remains on old commit `b59541ace443f72e92504773c18f96427c7bc421`, auto-deploy disabled. No deployment was triggered. Live endpoint inspection from this environment was unavailable.
 - Next: obtain successful exact-head CI, complete the permitted live endpoint check, then continue to Step 3 provider-ID/profile identity and licensing. Public deployment remains blocked until CoinPaprika/CoinLore and Binance data redistribution rights are cleared in writing.
+
+
+## GitHub Actions runner allocation check — 2026-12-25
+
+The latest PR #83/#86 attempts were retried; both again completed with `runner_id=0`, empty steps and no logs, so no tests executed. GitHub's public status page currently reports All Systems Operational and Actions Operational, with no current public incident. This does not identify the account/repository-level cause; do not assume a billing or permission cause without evidence. Recheck runner allocation before merging either PR. Source: https://www.githubstatus.com/.
