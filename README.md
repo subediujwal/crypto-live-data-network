@@ -49,7 +49,7 @@ Recent-trade endpoints mark an observation verified only when the exchange event
 - Render dashboard: https://dashboard.render.com/web/srv-dcme15bl550s738dak50
 - GitHub: https://github.com/subediujwal/crypto-live-data-network
 
-The existing Render Web Service is on the Free plan. Free-tier sleep behavior, quotas, and availability limitations apply. No database, paid add-on, paid plan, or external credential is configured.
+The existing Render Web Service is on the Free plan. Free-tier sleep behavior, quotas, and availability limitations apply. No database, paid add-on, paid plan, or exchange API credential is configured. CoinGecko market-data endpoints require the free Demo API key in `COINGECKO_DEMO_API_KEY`.
 
 ## Data limitations
 - Binance ticker response contains no source event timestamp.
