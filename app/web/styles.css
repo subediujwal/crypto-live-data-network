@@ -9,3 +9,31 @@
 
 .metric span.coin-logo{display:inline-grid;}
 .metric span.coin-logo-fallback{display:grid;}
+
+/* Scheduled hourly research dashboard. */
+.research-summary-bar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 12px}
+.research-summary-bar>div{background:#fff;border:1px solid var(--line);border-radius:8px;padding:13px 15px;min-width:0}
+.research-summary-bar span{display:block;color:#64748b;font:700 9px system-ui;letter-spacing:.5px;text-transform:uppercase}
+.research-summary-bar strong{display:block;color:#111827;font:650 12px system-ui;margin-top:7px;overflow-wrap:anywhere}
+.research-message{padding:12px 14px;border:1px solid #dbeafe;background:#f8fbff;color:#334155;border-radius:8px;font-size:11px;line-height:1.6;margin-bottom:12px}
+.research-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.research-card{background:#fff;border:1px solid var(--line);border-radius:9px;padding:15px;min-width:0;box-shadow:0 1px 2px #0f172a05}
+.research-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.research-card-head b{display:block;font:750 14px system-ui;color:#111827}
+.research-card-head small,.research-price-label{display:block;color:#64748b;font-size:10px;margin-top:4px}
+.research-pill{display:inline-block;border-radius:4px;padding:5px 6px;font:700 8px system-ui;letter-spacing:.3px;white-space:nowrap}
+.research-pill.verified{color:#166534;background:#f0fdf4;border:1px solid #bbf7d0}
+.research-pill.unverified{color:#8a6416;background:#fffbeb;border:1px solid #f3e5bd}
+.research-price{display:block;font:750 24px system-ui;letter-spacing:-.5px;color:#111827;margin-top:15px}
+.research-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:13px}
+.research-metrics>div{background:#f8fafc;border:1px solid #eef2f7;border-radius:6px;padding:9px}
+.research-metrics span{display:block;font:700 8px system-ui;color:#64748b;letter-spacing:.35px}
+.research-metrics b{display:block;font:650 12px system-ui;color:#111827;margin-top:5px;text-transform:capitalize;overflow-wrap:anywhere}
+.research-card-foot{display:grid;gap:4px;border-top:1px solid #f1f5f9;margin-top:12px;padding-top:9px;color:#64748b;font:9px/1.5 ui-monospace,monospace;overflow-wrap:anywhere}
+.research-history-wrap{margin-top:16px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:13px 15px}
+.research-history-title{font:700 11px system-ui;color:#111827;margin-bottom:8px}
+.research-history-title span{font:10px system-ui;color:#64748b;font-weight:400;margin-left:6px}
+.research-history-row{display:grid;grid-template-columns:minmax(0,1.5fr) auto minmax(0,1fr);gap:10px;align-items:center;padding:8px 0;border-top:1px solid #f1f5f9;font-size:10px;color:#64748b}
+.research-history-row b{font:700 9px system-ui}
+.research-history-row small{text-align:right;font-size:9px}
+@media(max-width:650px){.research-summary-bar{grid-template-columns:1fr}.research-grid{grid-template-columns:1fr}.research-history-row{grid-template-columns:1fr auto}.research-history-row small{grid-column:1/-1;text-align:left}.research-history-title span{display:block;margin:4px 0 0}}

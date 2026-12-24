@@ -418,3 +418,30 @@ Important: this review note may predate the current README and implementation. D
 - Important pre-existing issue remains: `GET /api/v1/coins?page=1&limit=50` returned HTTP 503 during post-deploy traffic. This is the previously identified CoinGecko Demo-backed global catalogue dependency; do not report the global catalogue as fixed or its coin logos as verified until that endpoint is repaired. Top 1000 is separate and CoinLore-backed.
 - Render auto-deploy remains disabled; free plan retained; no paid resources, API keys, or secrets added.
 - External browser visual verification and individual third-party icon CDN availability have not been confirmed. Ask owner to hard-refresh the live website and visually review logo loading on iPhone.
+
+## 2026-12-24 — Hourly background research dashboard (implementation in progress)
+
+- User requested a research interface at the top of the website with background research and a research date shown every hour. User confirmed automatic scheduled research.
+- Feature branch: `feat/hourly-background-research-dashboard`.
+- Reused the existing provenance-rich `/api/v1/research/summary/{symbol}` endpoint; no second indicator engine or new exchange data adapter.
+- Added a dependency-free GitHub Actions publisher targeted at minute 17 of every UTC hour. It requests 100 Binance Spot 1-hour candles for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT sequentially, publishes `docs/research/latest.json` and a 24-run `docs/research/history.json`, and preserves partial/unavailable outcomes.
+- Added a dashboard section immediately after the hero with last report date/time, estimated next run, five market cards, source/freshness labels, partial failure status and recent run history. The browser refreshes the published static report every five minutes; it does not create new market-data requests.
+- No Render database, paid worker, subscription, API key, exchange credential, or trading/order functionality added. GitHub Actions scheduled runs are best-effort; Render Free may sleep. Exact hourly completion is not guaranteed and the UI communicates overdue/stale reports.
+- Automated tests and exact-head CI still pending. No PR merged and no production deployment performed. Render auto-deploy remains disabled; obtain explicit deployment approval after review and CI.
+
+### Publication architecture blocker discovered — 2026-12-24
+
+- Repository metadata confirms `subediujwal/crypto-live-data-network` is PRIVATE. The proposed frontend fetches `docs/research/latest.json` and `history.json` from raw.githubusercontent.com, which anonymous public website visitors cannot read from a private repository.
+- Therefore PR #14 is draft-only and must NOT be merged or deployed as currently implemented. The hourly collector/publisher code can generate reports, but its private-repository output is not a usable public website data source.
+- Safe paths to evaluate with the owner: (1) separate public data-only report repository plus a narrowly scoped GitHub Actions write credential supplied/configured by the owner; or (2) browser-side hourly refresh while the dashboard is open, which is not server-side background scheduling and has no shared durable history.
+- Do not change repository visibility, create credentials, expose a token in frontend code, add unauthenticated public write endpoints, or change Render deployment settings without explicit owner decision. No secret or visibility setting has been changed.
+
+
+## 2026-12-24 — Hourly research dashboard publication hardening
+
+- Confirmed the source repository is private; direct public raw GitHub URLs in the initial dashboard implementation could not be read by website visitors.
+- Replaced those frontend URLs with same-origin backend routes `/api/v1/research/hourly/latest` and `/api/v1/research/hourly/history`.
+- Added a strict allowlist proxy in `app/main.py` that retrieves only the two report JSON files using `GITHUB_RESEARCH_READ_TOKEN`, a server-side fine-grained GitHub credential. It has no arbitrary path access or write capability; the token is never sent to the browser.
+- Added backend tests for missing token behavior, allowlist enforcement, successful proxy response, and credential non-disclosure. Updated frontend regression assertions and README/handoff documentation.
+- Owner setup still required before the proxy can serve reports: configure a fine-grained token restricted to this repository with Contents: read only as Render environment variable `GITHUB_RESEARCH_READ_TOKEN`. Never paste the token into chat or commit it.
+- CI for the newest branch head is queued. No merge, secret configuration, or production deployment has occurred. Render auto-deploy remains disabled. After token setup, manually dispatch the hourly workflow to seed the first report, verify API output and dashboard behavior, then seek explicit deployment approval.

@@ -5,9 +5,11 @@ import html
 import json
 import os
 import re
+import urllib.error
+import urllib.request
 
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from app.analysis.indicators import analyze_candles
@@ -76,6 +78,49 @@ def health() -> dict:
             "live_verified": False,
         },
     }
+
+
+@app.get("/api/v1/research/hourly/{report_name}", tags=["AI research"])
+def get_hourly_research_report(report_name: str) -> Response:
+    """Proxy only the two published research JSON files from the private GitHub repository."""
+    if report_name not in {"latest", "history"}:
+        raise HTTPException(status_code=404, detail="Unknown research report.")
+    token = os.getenv("GITHUB_RESEARCH_READ_TOKEN", "").strip()
+    if not token:
+        raise HTTPException(status_code=503, detail={
+            "error": "Hourly research publication is awaiting server configuration.",
+            "data_status": "unavailable",
+            "setup": "Set GITHUB_RESEARCH_READ_TOKEN in Render Environment using a fine-grained GitHub token with Contents: read access to this repository only.",
+        })
+    url = ("https://api.github.com/repos/subediujwal/crypto-live-data-network/"
+           f"contents/docs/research/{report_name}.json")
+    request = urllib.request.Request(url, headers={
+        "Accept": "application/vnd.github.raw+json",
+        "Authorization": f"Bearer {token}",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "CryptoLiveDataNetwork-ResearchDashboard/1.0",
+    })
+    try:
+        with urllib.request.urlopen(request, timeout=12) as upstream:
+            content = upstream.read()
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            raise HTTPException(status_code=404, detail={
+                "error": "The first hourly research report has not been published yet.",
+                "data_status": "not_yet_published",
+            }) from exc
+        status = 503 if exc.code in (403, 429) else 502
+        raise HTTPException(status_code=status, detail={
+            "error": "The private research report could not be retrieved from GitHub.",
+            "upstream_status": exc.code, "data_status": "unavailable",
+        }) from exc
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        raise HTTPException(status_code=503, detail={
+            "error": "The research report source is temporarily unreachable.",
+            "data_status": "unavailable",
+        }) from exc
+    return Response(content=content, media_type="application/json",
+                    headers={"Cache-Control": "public, max-age=60, stale-while-revalidate=120"})
 
 
 @app.get("/api/v1/data-quality", tags=["data"])

@@ -104,9 +104,25 @@ test("top-100 section loads paginated aggregated market-cap rankings and labels 
   assert.match(html, /MARKET CAP · USD/);
 });
 
+
+test("hourly research dashboard loads persisted hourly reports and labels freshness", () => {
+  assert.ok(source.includes('const HOURLY_RESEARCH_URL="/api/v1/research/hourly/latest";'));
+  assert.ok(source.includes('const HOURLY_HISTORY_URL="/api/v1/research/hourly/history";'));
+  assert.match(source, /loadHourlyResearch\(\)/);
+  assert.match(source, /setInterval\(\(\)=>\{if\(!document\.hidden\)loadHourlyResearch\(\);\},300000\)/);
+  assert.match(source, /recent_trade_live_verified===true/);
+  assert.match(source, /Candle data is historical/);
+  assert.match(html, /id="hourly-research"/);
+  assert.match(html, /id="research-generated-at"/);
+  assert.match(html, /id="research-next-at"/);
+  assert.match(html, /id="research-results"/);
+  assert.match(html, /BTC · ETH · BNB · XRP · SOL/);
+  assert.ok(cssForTest.includes(".research-grid"));
+});
+
 test("production startup guards the optional refresh button and chart defaults to Coinbase", () => {
   assert.match(source, /const refreshButton=\$\("refresh"\);if\(refreshButton\)refreshButton\.addEventListener/);
-  assert.match(source, /loadHealth\(\);loadPrices\(\);loadTopCoins\(\);loadTop1000\(\);loadGlobalCoins\(\);loadExchangeSnapshots\(\);/);
+  assert.match(source, /loadHealth\(\);loadHourlyResearch\(\);loadPrices\(\);loadTopCoins\(\);loadTop1000\(\);loadGlobalCoins\(\);loadExchangeSnapshots\(\);/);
   assert.match(source, /setInterval\(\(\)=>\{if\(!document\.hidden&&!chartLoading\)loadChart\(\);\},30000\)/);
   assert.match(source, /chartReloadRequested/);
   assert.match(source, /chartRequestId/);

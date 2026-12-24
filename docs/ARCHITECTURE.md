@@ -41,3 +41,13 @@ No database, persistent collector, WebSocket consumer, worker, private exchange 
 - The dashboard requests the ten highest reported market-cap assets from CoinGecko through `/api/v1/coins/top-market-cap`.
 - CoinGecko aggregate values remain separate from exchange adapters and are always marked `live_verified=false`.
 - The successful top-ten response is cached in process for 60 seconds; provider failures remain explicit unavailable responses.
+
+## Hourly research collection and publication
+
+A scheduled GitHub Actions workflow (`.github/workflows/hourly-research.yml`) runs at minute 17 of each UTC hour and calls the existing `/api/v1/research/summary/{symbol}` API for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT. The dependency-free `scripts/publish_hourly_research.py` validates each report and writes a latest snapshot plus a bounded 24-run history under `docs/research/`. The dashboard reads these public JSON files from the repository's raw-content host; it does not poll the research API itself.
+
+This is scheduled batch collection, not a continuously running worker. GitHub scheduled workflows are best-effort and can be delayed or skipped. The Render Free service may sleep, adding cold-start delay. The UI shows actual report time and overdue/stale state rather than promising exact hourly delivery. Failed symbols remain explicit and successful symbols are retained. The candle analysis remains historical and `live_verified=false`; recent trade freshness is a separate field. No exchange credentials, database, paid resources, or order execution are used.
+
+## Publication limitation — private source repository
+
+The source repository is private. The scheduled collector can write JSON reports to the repository, but public visitors cannot fetch those files anonymously from raw.githubusercontent.com. The draft dashboard's static report URL is therefore not usable on the public website yet. Do not merge or deploy until an owner-approved public publication path is selected. No repository visibility or credential changes have been made.

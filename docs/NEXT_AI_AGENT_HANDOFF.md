@@ -268,3 +268,21 @@ The CoinMarketCap-inspired interface is deployed on Render. Deploy `dep-dcmjpgbr
 - Important pre-existing issue remains: `GET /api/v1/coins?page=1&limit=50` returned HTTP 503 during post-deploy traffic. This is the previously identified CoinGecko Demo-backed global catalogue dependency; do not report the global catalogue as fixed or its coin logos as verified until that endpoint is repaired. Top 1000 is separate and CoinLore-backed.
 - Render auto-deploy remains disabled; free plan retained; no paid resources, API keys, or secrets added.
 - External browser visual verification and individual third-party icon CDN availability have not been confirmed. Ask owner to hard-refresh the live website and visually review logo loading on iPhone.
+
+## 2026-12-24 — Hourly research dashboard implementation handoff
+
+Feature branch: `feat/hourly-background-research-dashboard`. The user requested automatic background market research and a research date every hour. The implementation reuses the existing `/api/v1/research/summary/{symbol}` API for five Binance Spot pairs (BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT, SOLUSDT), 1h timeframe, 100 candles. A GitHub Actions workflow is scheduled at minute 17 UTC hourly and supports manual `workflow_dispatch`. It writes `docs/research/latest.json` and a rolling 24-run `docs/research/history.json`; the website reads those static files from raw.githubusercontent.com and refreshes the view every five minutes. No Render worker/database, secret, paid resource, or trade execution is introduced.
+
+Important constraints: GitHub scheduled workflows are best-effort and may be delayed/skipped; Render Free can sleep, so cold starts can delay collection. Dashboard next-run time is an estimate, not a guarantee. Recent-trade verification is separate from historical candle analysis; candle data remains `live_verified=false`. The first report is not available until the workflow runs once. Check CI and review the workflow's contents-write permission and scheduled commit behavior. After merge, manually dispatch the workflow once if desired, inspect the published JSON and action logs, then seek explicit user approval before manual Render production deployment (auto-deploy is OFF). Do not claim hourly reports are visible until a first report exists and the website deployment has been verified.
+
+### Blocker: private repository cannot serve public report JSON
+
+PR #14 is open as DRAFT. Repository metadata confirms the source repo is private, so anonymous visitors to the public Render website cannot fetch `docs/research/latest.json` or `history.json` from raw.githubusercontent.com. The current branch's report URL design is not production-viable. Do not merge/deploy it as-is. Ask the owner to choose between a separate public data-only repository (requires a narrowly scoped owner-configured write credential for cross-repo publishing) and browser-side hourly refresh while the dashboard is open (not true server-side background scheduling, and no shared durable history). Do not change source repo visibility, create/store secrets, expose credentials in frontend code, or add an unauthenticated write endpoint.
+
+
+## 2026-12-24 — Private research report proxy architecture
+
+- Replaced browser requests to private raw GitHub URLs with same-origin `/api/v1/research/hourly/latest` and `/api/v1/research/hourly/history` endpoints.
+- Added a strict allowlist proxy in `app/main.py`; it uses server-only `GITHUB_RESEARCH_READ_TOKEN` and can read only `latest.json` or `history.json` from `docs/research/` in the private source repository. No arbitrary file path, write action, or credential exposure is available.
+- Required owner setup: create a fine-grained GitHub token scoped to this repository with Contents: read only, then add it as `GITHUB_RESEARCH_READ_TOKEN` in Render service Environment. Never paste the token into chat or commit it.
+- After secret configuration, manually dispatch the scheduled workflow once to create the first report, verify proxy JSON responses, run CI and review the feature branch. Production deployment remains separately approval-gated; Render auto-deploy is disabled.
