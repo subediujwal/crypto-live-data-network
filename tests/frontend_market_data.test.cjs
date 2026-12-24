@@ -235,6 +235,7 @@ test("CoinLore MCP report adds support, resistance, benchmark correlation, forec
   assert.match(source, /function renderCoinLoreMcpSection/);
   assert.match(source, /mcp_research/);
   assert.match(source, /Latest coin headlines/);
+  assert.match(source, /CoinLore MCP source/);
   assert.match(source, /not verified by CoinLore/);
   assert.match(html, /read-only CoinLore MCP research/);
   assert.ok(cssForTest.includes(".coin-mcp-news-list"));
