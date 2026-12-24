@@ -812,6 +812,6 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - The token buckets are process-local and shared by all visitors; no IP or forwarded header is trusted. HTTP 429 responses include `Retry-After`.
 - Forced hourly regeneration requires `APP_ACCESS_MODE=private` (the existing Basic-auth middleware then authenticates the request). Metrics at `GET /api/v1/operations/request-budget` are hidden in public mode and protected by Basic auth in private mode.
 - Read-only Top 10,000 status and cache-only snapshot GET are excluded; explicit refresh is budgeted.
-- Exact-head CI is pending. Do not merge until CI passes and all changed files are reviewed.
+- First backend CI run failed (8 failed, 198 passed); the root causes and corrections are recorded in `docs/PROJECT_STEP_RECORD.md`. Exact-head CI is pending again. Do not merge until CI passes and all changed files are reviewed.
 - No production deployment or Render changes. No paid resources or secrets.
 - Next: verify CI, audit route classifications and middleware ordering, then merge and record the exact final commit/test evidence. Per-client limits remain deferred until trusted proxy identity is verified.
