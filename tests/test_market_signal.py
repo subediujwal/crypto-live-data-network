@@ -30,6 +30,7 @@ def _report(direction="bullish", *, missing=None, stale_trade=False, fallback=Fa
             "timeframe": interval, "exchange": "binance", "symbol": "BTCUSDT",
             "source": "Binance Spot OHLCV", "source_url": "https://data-api.binance.vision/api/v3/klines",
             "source_timestamp": _iso(now - timedelta(minutes=1)), "received_at": _iso(now),
+            "completion_time_reference": "exchange_server_time",
             "completed_candles_only": True,
             "analysis": _analysis(
                 "bullish" if bullish else "bearish", 60.0 if bullish else 40.0,
@@ -175,3 +176,12 @@ def test_scenario_is_withheld_when_entry_range_would_cross_zero():
     report = build_market_signal_report("BTCUSDT", source)
     assert report["signal"] == "HOLD"
     assert report["scenarios"]["bullish"] is None
+
+
+def test_local_clock_candle_completion_reference_returns_hold():
+    source = _report("bullish")
+    source["timeframes"][0]["completion_time_reference"] = "local_receipt_time"
+    report = build_market_signal_report("BTCUSDT", source)
+    assert report["signal"] == "HOLD"
+    assert report["scenarios"] == {"bullish": None, "bearish": None}
+    assert any("Binance server time" in reason for reason in report["data_quality"]["reasons"])
