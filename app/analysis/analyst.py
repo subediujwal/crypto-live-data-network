@@ -46,7 +46,7 @@ def _confidence(direction, timeframe_rows, verified_prices, venue_spread_pct):
     momentum = sum(momentum_votes) / len(momentum_votes) if momentum_votes else 0.0
     structure = sum(structure_votes) / len(structure_votes) if structure_votes else 0.0
     if len(verified_prices) >= 2:
-        exchange = 1.0 if venue_spread_pct is not None and venue_spread_pct <= 0.5 else 0.5
+        exchange = 1.0 if venue_spread_pct is not None and venue_spread_pct <= 0.5 else 0.5 if venue_spread_pct is not None else 0.25
     elif len(verified_prices) == 1:
         exchange = 0.4
     else:
@@ -121,11 +121,17 @@ def build_analyst_report(symbol, timeframe_rows, exchange_observations, *, gener
     preferred = sorted(verified, key=lambda row: (row.get("exchange") != "binance", row.get("exchange") != "coinbase"))
     current = preferred[0] if preferred else None
     current_price = _number(current.get("price")) if current else None
-    verified_values = [_number(row.get("price")) for row in verified]
+    quote_groups = {}
+    for row in verified:
+        quote = row.get("quote_currency")
+        if isinstance(quote, str) and quote:
+            quote_groups.setdefault(quote, []).append(_number(row.get("price")))
+    comparable_prices = max(quote_groups.values(), key=len) if quote_groups else []
+    comparable_prices = [price for price in comparable_prices if price is not None]
     spread = None
-    if len(verified_values) >= 2:
-        midpoint = (max(verified_values) + min(verified_values)) / 2
-        spread = (max(verified_values) - min(verified_values)) / midpoint * 100 if midpoint > 0 else None
+    if len(comparable_prices) >= 2:
+        midpoint = (max(comparable_prices) + min(comparable_prices)) / 2
+        spread = (max(comparable_prices) - min(comparable_prices)) / midpoint * 100 if midpoint > 0 else None
 
     by_interval = {row.get("timeframe"): row for row in successful}
     four_hour = by_interval.get("4h", {}).get("analysis", {})
@@ -136,7 +142,7 @@ def build_analyst_report(symbol, timeframe_rows, exchange_observations, *, gener
     support = _number(supports[0]) if supports else None
     resistance = _number(resistances[0]) if resistances else None
 
-    if len(successful) == len(TIMEFRAMES) and len(verified) >= 2 and (spread is not None and spread <= 1.0):
+    if len(successful) == len(TIMEFRAMES) and len(verified) >= 1:
         quality_status = "verified"
     elif len(successful) >= 3 and len(verified) >= 1:
         quality_status = "partial"
@@ -226,6 +232,7 @@ def build_analyst_report(symbol, timeframe_rows, exchange_observations, *, gener
             "successful_timeframes": len(successful),
             "required_timeframes": list(TIMEFRAMES),
             "verified_recent_trade_venues": len(verified),
+            "comparable_verified_venues": len(comparable_prices),
             "venue_spread_pct": round(spread, 4) if spread is not None else None,
             "reasons": reasons,
             "source_identity_preserved": True,
