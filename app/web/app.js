@@ -430,6 +430,24 @@ function researchValue(object,keys){
  for(const key of keys){if(object&&object[key]!==undefined&&object[key]!==null&&object[key]!=="")return object[key];}
  return null;
 }
+function researchFlattenFields(value,prefix="",depth=0,rows=[]){
+ if(Array.isArray(value)){if(prefix)rows.push([prefix,JSON.stringify(value).slice(0,600)]);return rows;}
+ if(value&&typeof value==="object"){
+  for(const [key,item] of Object.entries(value)){
+   const label=prefix?prefix+" · "+key:key;
+   if(item&&typeof item==="object"&&!Array.isArray(item)&&depth<2)researchFlattenFields(item,label,depth+1,rows);
+   else if(Array.isArray(item))rows.push([label,JSON.stringify(item).slice(0,600)]);
+   else rows.push([label,item]);
+  }
+ }else if(prefix)rows.push([prefix,value]);
+ return rows;
+}
+function researchFieldMarkup(value){
+ if(value===null||value===undefined)return "—";
+ const textValue=String(value);
+ if(typeof value==="string"&&/^https?:\\/\\//i.test(value))return '<a href="'+safe(value)+'" target="_blank" rel="noopener noreferrer">'+safe(value)+'</a>';
+ return safe(textValue);
+}
 function researchMetric(label,value,detail="",valueId=""){
  return '<div class="coin-research-metric"><span>'+safe(label)+'</span><strong'+(valueId?' id="'+safe(valueId)+'"':"")+'>'+safe(value===null||value===undefined?"—":value)+'</strong><small>'+safe(detail)+'</small></div>';
 }
@@ -451,8 +469,8 @@ function renderCoinResearchSection(name,section){
  }
  const raw=section.raw??section.data;
  const object=researchObject(section);
- const entries=Object.entries(object).filter(([,value])=>value===null||["string","number","boolean"].includes(typeof value)).slice(0,24);
- const fields=entries.length?'<dl class="coin-research-fields">'+entries.map(([key,value])=>'<dt>'+safe(key.replace(/_/g," "))+'</dt><dd>'+safe(value===null?"—":value)+'</dd>').join("")+'</dl>':'<p class="research-unavailable">Structured fields are available in the raw provider response below.</p>';
+ const entries=researchFlattenFields(object).slice(0,40);
+ const fields=entries.length?'<dl class="coin-research-fields">'+entries.map(([key,value])=>'<dt>'+safe(key.replace(/_/g," "))+'</dt><dd>'+researchFieldMarkup(value)+'</dd>').join("")+'</dl>':'<p class="research-unavailable">Structured fields are available in the raw provider response below.</p>';
  const arrayPreview=researchArrayPreview(section.data);
  const json=safe(JSON.stringify(raw,null,2));
  const timestamp='Provider: '+(section.source_timestamp||"not supplied")+' · Received: '+(section.received_at||"not recorded")+' · '+(section.cache_status==="cached"?"cached "+Number(section.cache_age_seconds||0).toFixed(0)+"s":"fresh response");
