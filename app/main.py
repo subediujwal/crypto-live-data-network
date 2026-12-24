@@ -319,7 +319,7 @@ def get_signal_archive_health() -> dict:
 @app.get("/api/v1/signals/history", tags=["four-hour research signals"])
 def get_signal_history(
     days: int = Query(default=30, ge=1, le=365),
-    limit: int = Query(default=50, ge=1, le=100),
+    limit: int = Query(default=30, ge=1, le=365),
     symbol: str | None = Query(default=None, min_length=3, max_length=20),
     status: str | None = Query(default=None),
 ) -> dict:
@@ -359,7 +359,7 @@ def get_signal_performance() -> dict:
 @app.get("/api/v1/signals/runs", tags=["four-hour research signals"])
 def get_signal_runs(
     days: int = Query(default=30, ge=1, le=365),
-    limit: int = Query(default=30, ge=1, le=100),
+    limit: int = Query(default=30, ge=1, le=365),
 ) -> dict:
     try:
         result = _signal_archive().list_runs(days=days, limit=limit)
