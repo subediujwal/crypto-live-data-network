@@ -471,3 +471,6 @@ Important: this review note may predate the current README and implementation. D
 - Strict directional rule: BUY RESEARCH requires all three timeframes bullish, MACD above signal, and RSI 50–70; SELL RESEARCH requires all three bearish, MACD below signal, and RSI 30–50. Any incomplete timeframe/indicator yields NO QUALIFIED SIGNAL; complete but non-aligned data yields HOLD.
 - Panel shows generated/receipt context and explicitly states candles are historical, not live-verified. No trade execution, paid data, new credentials, or new provider calls were added.
 - Changes are on `feat/top-gainers-losers-dashboard`; exact-head CI and review still required. No production deployment triggered.
+
+
+- Follow-up correction after merge: removed a redundant closing wrapper in the homepage signal panel and added a regression assertion. This is a markup-only correction; it does not change signal logic or data sources.
