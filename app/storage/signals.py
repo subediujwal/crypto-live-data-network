@@ -163,7 +163,7 @@ class SignalStore:
             "status": "available",
             "storage": "sqlite",
             "storage_mode": self.storage_mode,
-            "durable": self.storage_mode == "persistent",
+            "durable": False,
             "signal_count": signal_count,
             "scan_run_count": run_count,
             "warning": "SQLite is local-file storage and may be lost on Render restart/redeploy; the private GitHub archive branch is the durable source of truth.",
