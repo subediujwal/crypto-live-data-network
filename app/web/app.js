@@ -123,7 +123,7 @@ async function loadTop1000(){
   top1000Page=1;
   renderTop1000();
   const cache=data.cache_status==="cached"?" · cached "+Number(data.cache_age_seconds||0).toFixed(0)+"s":" · refreshed";
-  $("top-1000-updated").textContent="CoinMarketCap · "+(data.received_at?new Date(data.received_at).toLocaleString():"receipt time unavailable")+cache;
+  $("top-1000-updated").textContent="CoinLore · "+(data.received_at?new Date(data.received_at).toLocaleString():"receipt time unavailable")+cache;
   $("top-1000-source").textContent=data.source+" · top 1,000 by reported USD market capitalization · aggregated, not exchange-specific · live_verified=false · dashboard refreshes every 20 minutes.";
  }catch(e){
   top1000Data=[];top1000Filtered=[];
@@ -213,7 +213,7 @@ $("analyze").addEventListener("click",()=>loadAnalysis());
 loadHealth();loadPrices();loadTopCoins();loadTop1000();loadGlobalCoins();loadExchangeSnapshots();
 setInterval(()=>{if(!document.hidden)loadPrices();},30000);
 setInterval(()=>{if(!document.hidden)loadTopCoins();},300000);
-setInterval(()=>{if(!document.hidden)loadTop1000();},1200000);
+setInterval(()=>{if(!document.hidden)loadTop1000();},300000);
 setInterval(()=>{if(!document.hidden&&!chartLoading)loadChart();},30000);
 
 let chartLoading=false;
