@@ -110,7 +110,7 @@ test("hourly research dashboard loads persisted hourly reports and labels freshn
   assert.ok(source.includes('const HOURLY_HISTORY_URL="/api/v1/research/hourly/history";'));
   assert.match(source, /loadHourlyResearch\(\)/);
   assert.match(source, /if\(id==="hourly-research"\)loadHourlyResearch\(\);/);
-  assert.match(source, /id==="research-refresh".*loadHourlyResearch\(true\)/);
+  assert.match(source, /if\(\$\("research-refresh"\)\)\$\("research-refresh"\)\.addEventListener\("click",\(\)=>loadHourlyResearch\(true\)\)/);
   assert.match(source, /recent_trade_live_verified===true/);
   assert.match(source, /Candle data is historical/);
   assert.match(html, /id="hourly-research"/);
