@@ -1,0 +1,118 @@
+# Project Step Record and Claude Handoff
+
+Last updated: 2026-12-24
+
+This file is the durable handoff and chronological work log for ChatGPT, Claude, and human contributors. Append new dated entries; do not erase earlier decisions or turn unverified claims into facts.
+
+## Project objective
+
+Build a source-aware cryptocurrency market-data, analytics, research, and decision-support platform for people and AI research agents. Prioritize trustworthy data, explicit provenance, freshness, reproducibility, and honest failure states.
+
+## Repository
+
+- GitHub repository: https://github.com/subediujwal/crypto-live-data-network
+- Default branch observed: `main`
+- Repository visibility observed by connected GitHub integration: private
+- Production API/dashboard URL recorded in README: https://crypto-live-data-network-api.onrender.com
+- Render service is documented as Free plan; re-check current limits and service state before relying on them.
+
+## Non-negotiable project constraints
+
+1. No automatic trading, order placement, or execution.
+2. Never expose, request, commit, or log exchange API secret keys.
+3. No spending, paid plans, subscriptions, paid databases, or recurring costs without explicit owner authorization. Prefer free resources and disclose their quotas, sleep behaviour, persistence, and reliability limits.
+4. Preserve separate exchange/venue provenance. Do not blend Binance, Coinbase, or other venue values without explicit labelling.
+5. Never label stale, cached, estimated, fallback, or unavailable data as verified live data.
+6. Prefer accuracy and reliability over returning a market opinion. If data is incomplete or stale, say so and withhold conclusions that depend on it.
+7. Keep records of tests, changes, deployment checks, and unresolved issues. Do not claim checks that were not actually performed.
+
+## Repository baseline observed on 2026-12-24
+
+The following was read from the repository's current `README.md` through the connected GitHub integration. It is a README-level inventory, not an independent source-code or production verification.
+
+Documented capabilities:
+- FastAPI service and responsive dashboard.
+- Binance Spot ticker and OHLCV candles.
+- Coinbase public OHLCV candles.
+- Separate recent-trade endpoints for Binance and Coinbase with event-time freshness checks.
+- Health and data-quality endpoints.
+- Technical analysis including RSI, MACD, EMA, Bollinger Bands, ATR, VWAP, momentum, realized volatility, pivot support/resistance, breakout, and market-structure labels.
+- AI-friendly research summary and multi-timeframe analysis endpoints with provenance and partial-failure states.
+- OpenAPI documentation.
+
+README-documented limitations (must be rechecked against code and live service):
+- Binance ticker response has no source event timestamp.
+- Candle timestamps represent candle buckets, not latest trades.
+- Coinbase candles are limited to 350 buckets per request.
+- Historical persistence, continuous collection, WebSocket streaming, order books, and additional exchanges are not implemented.
+- README says `live_verified=false` for ticker/candle data where latest-trade freshness is not established.
+- Render Free plan limitations apply; no database, paid add-on, paid plan, or external credential is documented.
+
+## Prior external engineering review note — status UNVERIFIED
+
+A review shared in the conversation on 2026-12-24 reported:
+- Live pages and API schema loaded.
+- Repository access from that review session prompted for login, so its source-code audit was not completed.
+- The reviewer said success responses did not have a defined structure and could not reliably communicate exchange source or age.
+- The reviewer did not test live market data, dashboard behaviour, or the cause of Binance 503 responses.
+- The reviewer stated no GitHub or Render changes were made during that review.
+
+Important: this review note may predate the current README and implementation. Do not assume the API still lacks response schemas. Inspect current code, OpenAPI output, tests, and production responses before confirming or closing any finding. The existence of documented newer endpoints means the implementation may have changed since that review.
+
+## Required step-by-step work sequence
+
+### Step 1 — Establish the actual baseline
+- Confirm repository, branch, latest commit, and clean/dirty working tree.
+- Inspect the complete file tree and project instructions.
+- Run the existing test suite before editing; record exact command and result.
+- Identify the deployed commit if available. Do not assume production matches `main`.
+
+### Step 2 — Audit API contracts
+- Enumerate every public API endpoint.
+- Compare actual success and error payloads with OpenAPI schemas and tests.
+- Confirm stable response models and versioning.
+- Check that source venue, symbol, timeframe, event/observation time, retrieval time, freshness, verification, and degraded/error states are explicit where relevant.
+- Check that timestamps have documented units and timezone semantics.
+- Add contract tests for success, validation failure, provider failure, timeout, rate limit, partial data, and stale data.
+
+### Step 3 — Audit provider integrations and freshness
+- Trace Binance and Coinbase independently from request to response.
+- Verify provider-specific symbol formats, interval mappings, limits, timestamp semantics, timeout behaviour, and rate-limit handling.
+- Check whether a response is truly latest-trade data or only a ticker/candle snapshot.
+- Verify freshness using source event timestamps, not retrieval time alone.
+- Never hide a provider outage behind another venue's data. Label fallback source and degraded state explicitly.
+
+### Step 4 — Audit dashboard and consumer behaviour
+- Verify loading, empty, stale, partial, and error states.
+- Confirm that venue and timestamps remain visible and are not mixed.
+- Check that the UI does not imply global market coverage or unsupported statistics.
+- Test responsive behaviour and key navigation flows.
+
+### Step 5 — Review reliability and free-tier operation
+- Investigate observed 503s using application logs, provider responses, and deployment health; do not assume the cause.
+- Review retry/backoff, timeouts, caching, concurrency, and provider cooldown handling.
+- Re-check current free-tier quotas, sleeping, persistence, and limits before depending on them.
+- Do not add paid infrastructure or a database without explicit authorization.
+
+### Step 6 — Fix in small, testable changes
+- Prioritize correctness and contract consistency over new features.
+- Add regression tests before/with fixes.
+- Keep exchange separation and all safety constraints intact.
+- Avoid unrelated refactors.
+
+### Step 7 — Verify and hand off
+- Run focused and full tests; report exact outcomes.
+- Inspect the complete diff and check for secrets.
+- Update this record with date, commit, changed files, test evidence, unresolved risks, and next action.
+- Deployment is a separate verification step. State clearly whether it was deployed and whether production was checked.
+
+## Work log
+
+### 2026-12-24 — Repository handoff established
+- Read repository `README.md` from `subediujwal/crypto-live-data-network`.
+- Confirmed the README documents separate Binance/Coinbase data paths, freshness-aware recent-trade endpoints, research summary, and multi-timeframe analysis.
+- Added this handoff record and root `CLAUDE.md` so Claude can discover the project constraints and required workflow.
+- No application source code, tests, Render configuration, environment variables, secrets, or production deployment were changed as part of this documentation handoff.
+- Tests: not run; documentation-only change.
+- Production: not checked during this handoff.
+- Next: Claude should follow Step 1 and then complete Steps 2–5 before proposing code changes.
