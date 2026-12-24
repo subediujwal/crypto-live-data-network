@@ -147,6 +147,7 @@ test("chart requests cancel superseded work and validate venue, product, timefra
   assert.match(source, /d\.symbol!==venueSymbol/);
   assert.match(source, /d\.timeframe!==expectedTimeframe/);
   assert.match(source, /v\.t<=values\[i-1\]\.t/);
+  assert.match(source, /typeof c\.is_closed!=="boolean"/);
   assert.match(source, /document\.addEventListener\("visibilitychange"/);
 });
 
