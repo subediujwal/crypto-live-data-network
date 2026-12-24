@@ -139,17 +139,21 @@ test("production startup guards the optional refresh button and chart defaults t
 });
 
 
-test("Top 1000 directory loads, filters locally, paginates 50 rows, and refreshes conservatively", () => {
-  assert.match(source, /\/api\/v1\/coins\/top-market-cap-1000/);
+test("Top 10,000 directory polls background refresh, filters locally, and paginates 50 rows", () => {
+  assert.match(source, /\/api\/v1\/coins\/top-market-cap-10000\/status/);
+  assert.match(source, /\/api\/v1\/coins\/top-market-cap-10000\/refresh/);
   assert.match(source, /top1000PageSize=50/);
-  assert.match(source, /exactly 1,000 ranked assets/);
+  assert.match(source, /exactly 10,000 ranked assets/);
+  assert.match(source, /Preparing the Top 10,000 snapshot/);
+  assert.match(source, /setTimeout\(loadTop1000,3000\)/);
   assert.match(source, /loadTop1000\(\)/);
   assert.match(source, /setInterval\(\(\)=>\{if\(!document\.hidden\)loadTop1000\(\);\},300000\)/);
   assert.match(html, /id="top-1000"/);
-  assert.match(html, /Top 1,000 cryptocurrencies/);
+  assert.match(html, /Top 10,000 cryptocurrencies/);
   assert.match(html, /coinlore\.com/);
   assert.match(html, /id="top-1000-search"/);
   assert.match(html, /id="top-1000-rows"/);
+  assert.match(html, /id="top-1000-retry"/);
   assert.match(html, /Data provided by/);
 });
 
