@@ -56,6 +56,7 @@ This roadmap describes the current GitHub `main` implementation, not the older p
 
 ## Phase 6 — AI and scheduled research
 - [x] Versioned JSON research summary and browser-readable assistant market snapshot.
+- [x] On-demand hourly research snapshot with one-hour complete-report cache, shorter partial/unavailable TTLs, history endpoint and a five-minute cooldown for explicit forced regeneration.
 - [x] Manual research archive publisher that writes latest and bounded history JSON files.
 - [ ] Enable and verify a recurring hourly publication schedule. The current `.github/workflows/hourly-research.yml` is manual `workflow_dispatch` only.
 - [ ] Provide a supported public/private report-delivery path. The GitHub repository is private, so anonymous raw-file access is unavailable.
