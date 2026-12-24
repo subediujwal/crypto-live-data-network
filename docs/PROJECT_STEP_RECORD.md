@@ -167,3 +167,18 @@ Important: this review note may predate the current README and implementation. D
 - Production browser and live API payloads remain NOT VERIFIED in this session. There is no two-cycle event timestamp progression proof and no screenshot.
 - Next: if PR #5 final diff and CI are accepted, merge the isolated hotfix to main (do not merge PR #2/#4). Render auto-deploy is OFF, so merging does not deploy. Stop and request explicit owner authorization before triggering the manual Render deploy. After authorization, verify actual production prices/candles and two advancing Coinbase source timestamps, then capture the unmodified screenshot in docs/evidence/.
 - Mission status: IN PROGRESS; production display acceptance gates remain unmet.
+
+
+### 2026-12-24 — CLDN production hotfix PR #5: final exact-head CI
+- Final PR head before this record update: 7fae29bd3b31e37318f626317cd201bfd7b8b2e6.
+- Exact-head GitHub Actions run 51599336706 completed successfully:
+  - JavaScript syntax check passed.
+  - Backend pytest: 72 passed, 1 warning.
+  - Node frontend market-data regressions: 5 passed, 0 failed.
+- The test suite includes: Coinbase BTC/ETH route mapping, fresh trade state, stale trade state, provider failure clearing old values, overlap prevention, missing #refresh guard, static DOM reference audit, Coinbase chart source, and OHLCV volume bar rendering.
+- PR #5 final source includes Coinbase volume bars and candle finality state (forming/closed); candle bucket timestamps remain distinct from latest-trade event timestamps.
+- PR #5 head at this checkpoint is 7fae29bd3b31e37318f626317cd201bfd7b8b2e6, base main, open, ready for review, mergeable. The current PR body records the test results.
+- No production deploy or Render change occurred. Render auto-deploy is OFF.
+- Production browser evidence, live response bodies, two-cycle exchange source timestamp advancement and screenshot remain NOT VERIFIED.
+- Next: merge only this focused PR #5 after final review; do not merge PR #2/#4. Then stop and obtain explicit owner approval before manually deploying to Render. After approval, run live browser/API verification and capture the screenshot only after all acceptance criteria pass.
+- Mission status: IN PROGRESS.
