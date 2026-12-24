@@ -45,7 +45,7 @@ def _evaluate_pending(archive_dir: Path, now: datetime):
         changed = False
         for signal in run.get("signals", []):
             outcome = signal.get("outcome") or {}
-            if signal.get("status") != "active" or outcome.get("status") != "pending":
+            if signal.get("status") != "active" or outcome.get("status") not in ("pending", "awaiting_entry"):
                 continue
             try:
                 start_ms = int(_parse_time(signal["generated_at"]).timestamp() * 1000)
@@ -61,9 +61,11 @@ def _evaluate_pending(archive_dir: Path, now: datetime):
                 if not completed_after_start:
                     continue
                 updated = evaluate_research_signal(signal, completed_after_start, evaluated_at=now.isoformat())
-                if updated.get("outcome", {}).get("status") != "pending":
-                    signal["outcome"] = updated["outcome"]
-                    evaluated_count += 1
+                new_outcome = updated.get("outcome", {})
+                if new_outcome != outcome:
+                    signal["outcome"] = new_outcome
+                    if new_outcome.get("status") not in ("pending", "awaiting_entry"):
+                        evaluated_count += 1
                     changed = True
             except Exception as exc:  # retain pending state when outcome data cannot be fetched
                 errors.append({"signal_id": signal.get("signal_id"), "error": str(exc)})
