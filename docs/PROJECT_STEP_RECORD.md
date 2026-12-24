@@ -515,3 +515,6 @@ Important: this review note may predate the current README and implementation. D
 - Added adapter and API tests for background refresh progress/completion and explicit retry; updated frontend regression to require the asynchronous status flow.
 - Background state/cache remain process-local; Render restarts/sleep can interrupt a refresh and require a full rebuild. No persistent store, paid service, secret, or production deployment was introduced.
 - Exact-head CI is required before merge. Production deployment remains explicitly approval-gated.
+
+
+- Follow-up hardening: refresh-status polling uses `Cache-Control`-independent client `cache: no-store`; expired Top 10,000 data is cleared from the directory and movers while a new snapshot is being built, so old movers are not presented as current. Cache age is measured after acquiring the snapshot lock to avoid negative ages when a synchronous compatibility request waits behind the background refresh. README/API docs now describe the 10,000-row directory and async endpoints.
