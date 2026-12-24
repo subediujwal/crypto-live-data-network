@@ -217,3 +217,11 @@ No money was spent. No paid resource, database, subscription, API credential, ex
 
 - Complete PR #83 exact-head CI and merge only after it executes successfully.
 - Perform permitted read-only live endpoint checks and record HTTP status, source/receipt times and regional/provider limitations. Never bypass a 403/451 or other regional restriction.
+
+
+## 2026-12-25 follow-up — Global Search provider-ID coverage
+
+- Official CoinLore v2 API documentation states `/search/` supports names, symbols, slugs and token contract addresses with up to 20 results. `/price/` accepts exact IDs, slugs or symbols and returns identity fields plus optional market data. Source: https://dev.coinlore.com/cryptocurrency-data-api.
+- Found a coverage gap: the adapter sent numeric provider-ID queries to `/search/`, although the documented exact-ID route is `/price/?ids=...`. PR #86 changes numeric queries to exact ID lookup and retains text search for names/tickers/slugs/contracts.
+- PR #86 tests cover name, symbol, slug, exact numeric provider ID, ambiguous ticker matches and zero-result text/ID queries, plus the public `/api/v1/coins?search=90` route.
+- Workflow run `51685826741` failed before runner allocation (`runner_id=0`, empty steps, no logs). This is an infrastructure failure; no test execution occurred. PR #86 remains open and unmerged. Direct API retrieval from the web environment was unavailable, so no live-response validation is claimed.
