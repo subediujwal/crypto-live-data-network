@@ -922,3 +922,15 @@ Important: this review note may predate the current README and implementation. D
 - Final PR head CI run `51672493822` and merged-main CI run `51672590694` both passed: 181 backend tests / 1 existing warning, frontend syntax and frontend market-data regressions.
 - Access-control middleware is now in current `main`. Its default remains public; private mode is opt-in and requires owner-managed Render environment variables. No Render environment variables, password, secrets or IP allowlist were changed.
 - The current hosted service remains publicly reachable. No production deployment occurred.
+
+
+## 2026-12-25 — Top 10,000 failed-refresh retry cooldown merged
+
+- PR #47 merged as `46e4b155fe50fccbae0d824cb782392e007ff123`.
+- CoinLore adapter now enforces a 5-minute process-local cooldown after a failed Top 10,000 refresh retry, extended when the provider's own Retry-After cooldown is longer.
+- Retry requests during cooldown return HTTP 429 with a `Retry-After` header and structured retry metadata.
+- The existing ready-cache behaviour is preserved: `force=True` does not bypass a valid cache. This change only throttles failed/idle retries.
+- Added 3 regression tests covering cooldown, longer provider Retry-After and valid ready-cache semantics, plus API 429 metadata.
+- PR CI run `51673240040` and merged-main CI run `51673327505` passed: 185 backend tests / 1 existing warning; frontend syntax and frontend market-data regressions passed.
+- Remaining request-budget tasks: status GET still starts refresh when idle; direct Top 10,000 GET can fetch 100 pages synchronously on a cold cache; hourly force bypass, route caches, global budgets, rate limits and metrics remain open.
+- No Render configuration, secret, paid resource, provider, recurring schedule, trading action or production deployment changed.
