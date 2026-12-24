@@ -324,7 +324,7 @@ class CoinLoreMCPAdapter:
                     None,
                 )
             section = {
-                "status": "available",
+                "status": "partial" if unavailable_tools else "available",
                 "data": data,
                 "raw": raw,
                 "source": self.source,
