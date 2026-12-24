@@ -266,12 +266,13 @@ def test_signal_archive_api_reports_ephemeral_fallback_without_github_token(monk
 def test_signal_archive_api_reads_private_github_archive_when_configured(monkeypatch):
     from app import main
     today = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).date()
-    path = f"data/signals/{today:%Y/%m/%d}/run.json"
+    path = f"data/signals/{today:%Y/%m/%d}/runs.json"
     run = {"run_id":"run-test","signals":[{"signal_id":"signal-test","symbol":"BTCUSDT","status":"active"}]}
+    day_archive = {"date":today.isoformat(),"runs":[run]}
     monkeypatch.setenv("GITHUB_ARCHIVE_TOKEN","test-read-token")
     monkeypatch.setattr(main.GitHubSignalArchive,"_json_request",lambda self,url:
         {"tree":[{"path":path}],"truncated":False} if "/git/trees/" in url else
-        {"encoding":"base64","content":__import__("base64").b64encode(__import__("json").dumps(run).encode()).decode()}
+        {"encoding":"base64","content":__import__("base64").b64encode(__import__("json").dumps(day_archive).encode()).decode()}
     )
     response=client.get("/api/v1/signals/history?symbol=BTCUSDT")
     assert response.status_code == 200
