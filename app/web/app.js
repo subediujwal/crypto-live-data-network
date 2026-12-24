@@ -428,7 +428,7 @@ function researchMetric(label,value,detail=""){
  return '<div class="coin-research-metric"><span>'+safe(label)+'</span><strong>'+safe(value===null||value===undefined?"—":value)+'</strong><small>'+safe(detail)+'</small></div>';
 }
 function renderCoinResearchSection(name,section){
- const labels={quote:"Market quote",profile:"Project profile",markets:"Trading markets",liquidity:"Liquidity & market quality",social:"Social statistics",history:"Daily price history · OHLCV",technicals:"Technical indicators",performance:"Historical performance",forecast:"Provider forecast"};
+ const labels={quote:"Market quote",profile:"Project profile",markets:"Trading markets",liquidity:"Liquidity & market quality",social:"Social statistics",history:"Daily price history · OHLCV",intraday:"24-hour intraday price history",sparklines:"Multi-period price sparklines",technicals:"Technical indicators",performance:"Historical performance",forecast:"Provider forecast"};
  const title=labels[name]||name;
  if(!section||section.status!=="available"){
   const reason=section?.error||section?.reason||(section?.status==="not_requested"?"Not requested because provider rate limits were reached.":"No data returned by provider.");
@@ -476,7 +476,7 @@ async function loadCoinResearch(assetId,rank=0){
   const supply=researchValue(quote,["csupply","circulating_supply"]);
   $("coin-research-title").textContent=name+(symbol?" · "+symbol:"");
   const count=(data.available_sections||[]).length;
-  $("coin-research-status").textContent=count+" of 9 research sections available · "+(data.data_status||"unknown").toUpperCase();
+  $("coin-research-status").textContent=count+" of 11 research sections available · "+(data.data_status||"unknown").toUpperCase();
   $("coin-research-overview").innerHTML=
    researchMetric("USD price",price===null?"—":fmt(price),"CoinLore aggregated quote")+
    researchMetric("Market capitalization",marketCap===null?"—":compactUsd(marketCap),"USD · provider quote")+
@@ -484,11 +484,11 @@ async function loadCoinResearch(assetId,rank=0){
    researchMetric("24-hour change",change===null?"—":(Number(change)>0?"+":"")+Number(change).toFixed(2)+"%","provider-reported change")+
    researchMetric("Circulating supply",supply===null?"—":numFmt(supply),symbol||"provider-reported")+
    researchMetric("Provider rank",researchValue(quote,["rank","market_cap_rank"])??(coinResearchRank||"—"),"Rank in the CoinLore directory")+
-   researchMetric("Research coverage",count+"/9","Sections with a provider response")+
+   researchMetric("Research coverage",count+"/11","Sections with a provider response")+
    researchMetric("Verification","NOT LIVE-VERIFIED","Aggregated source; not an exchange trade");
   $("coin-research-sections").innerHTML=Object.entries(sections).map(([key,value])=>renderCoinResearchSection(key,value)).join("");
   if(data.limitations?.length)$("coin-research-sections").insertAdjacentHTML("beforeend",'<article class="coin-research-card"><h3>Source limitations</h3><ul>'+data.limitations.map(item=>'<li class="research-unavailable">'+safe(item)+'</li>').join("")+'</ul></article>');
-  $("coin-research-status").textContent=count+" of 9 sections available · Source receipt "+(data.received_at||"not supplied");
+  $("coin-research-status").textContent=count+" of 11 sections available · Source receipt "+(data.received_at||"not supplied");
  }catch(error){
   $("coin-research-status").textContent="Coin research unavailable";
   $("coin-research-overview").innerHTML='<div class="empty">Unable to load this coin profile: '+safe(error.message)+'</div>';
