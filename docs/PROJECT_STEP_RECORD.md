@@ -595,3 +595,5 @@ Important: this review note may predate the current README and implementation. D
 - The profile now preserves full daily/weekly pivot and Fibonacci levels, confluence zones, extended moving averages and oscillators, 13-day and long-term forecast scenarios, model backtest metrics, benchmark correlations and news links. Every subtool has its own status, source timestamp, raw JSON-RPC response and explicit unavailable state.
 - Tool calls are sequential and paced at approximately one per second. HTTP 429/503 stops remaining MCP calls and labels them not_requested; partial reports use a shorter 120-second cache, full reports 900 seconds.
 - Added UI detail panels and tool coverage status; the MCP report remains optional and does not block the eleven REST sections.
+
+- Memory safety for sequential rank browsing: both REST profile-section cache and MCP composite-report cache are bounded to 200 assets per process using LRU eviction. MCP full reports cache for 900 seconds; partial reports for 120 seconds. This prevents a user traversing all 10,000 ranks from retaining every raw report in Render memory.
