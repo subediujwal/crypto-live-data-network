@@ -1,6 +1,7 @@
 """Read-only CoinLore MCP research client using Streamable HTTP."""
 from __future__ import annotations
 
+from collections import OrderedDict
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 import json
@@ -24,6 +25,7 @@ class CoinLoreMCPAdapter:
     source = "CoinLore MCP research"
     protocol_version = "2026-07-28"
     cache_ttl_seconds = 900
+    max_cached_assets = 200
 
     def __init__(self, http_post=None, timeout_seconds: float = 20.0, sleeper=None):
         self._http_post = http_post or self._default_http_post
@@ -33,7 +35,7 @@ class CoinLoreMCPAdapter:
         self._cache_lock = threading.Lock()
         self._last_request_started = 0.0
         self._cooldown_until = 0.0
-        self._cache: dict[str, tuple[float, dict]] = {}
+        self._cache: OrderedDict[str, tuple[float, dict]] = OrderedDict()
 
     @staticmethod
     def _default_http_post(url: str, payload: dict, headers: dict, timeout: float):
@@ -210,6 +212,7 @@ class CoinLoreMCPAdapter:
             if cached:
                 cached_ttl = cached[1].get("cache_ttl_seconds", self.cache_ttl_seconds)
                 if now - cached[0] < cached_ttl:
+                    self._cache.move_to_end(coin_id)
                     return {
                         **cached[1],
                         "cache_status": "cached",
@@ -337,5 +340,8 @@ class CoinLoreMCPAdapter:
                 "warnings": warnings,
                 "tool_status": data["tool_status"],
             }
+            if coin_id not in self._cache and len(self._cache) >= self.max_cached_assets:
+                self._cache.popitem(last=False)
             self._cache[coin_id] = (time.monotonic(), section)
+            self._cache.move_to_end(coin_id)
             return section
