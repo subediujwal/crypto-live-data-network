@@ -179,6 +179,7 @@ const top1000PageSize=50;
 let coinResearchRank=0;
 let coinResearchAssetId="";
 let coinResearchLoading=false;
+let coinResearchPending=null;
 function renderTop1000(){
  const body=$("top-1000-rows");
  const pages=Math.max(1,Math.ceil(top1000Filtered.length/top1000PageSize));
@@ -452,7 +453,7 @@ function syncCoinResearchNavigation(){
  $("coin-research-next").disabled=!(top1000Data.length===10000&&coinResearchRank>0&&coinResearchRank<10000);
 }
 async function loadCoinResearch(assetId,rank=0){
- if(coinResearchLoading)return;
+ if(coinResearchLoading){coinResearchPending={assetId:String(assetId),rank:Number(rank)||0};return;}
  coinResearchLoading=true;
  coinResearchAssetId=String(assetId);
  coinResearchRank=Number(rank)||coinResearchRank||0;
@@ -491,7 +492,10 @@ async function loadCoinResearch(assetId,rank=0){
  }catch(error){
   $("coin-research-status").textContent="Coin research unavailable";
   $("coin-research-overview").innerHTML='<div class="empty">Unable to load this coin profile: '+safe(error.message)+'</div>';
- }finally{coinResearchLoading=false;syncCoinResearchNavigation();}
+ }finally{
+  coinResearchLoading=false;syncCoinResearchNavigation();
+  if(coinResearchPending){const pending=coinResearchPending;coinResearchPending=null;loadCoinResearch(pending.assetId,pending.rank);}
+ }
 }
 function moveCoinResearch(delta){
  const target=coinResearchRank+delta;
