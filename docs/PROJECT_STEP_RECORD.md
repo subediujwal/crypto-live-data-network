@@ -130,3 +130,19 @@ Important: this review note may predate the current README and implementation. D
 - Commit SHA: pending final documentation commit and branch/PR review.
 - Remaining limitations: application code, real-time chart rendering, signal scanner, and the five requested candle intervals have not been changed or verified by this documentation task.
 - Next: inspect source tree and latest CI/PR state; reproduce chart invisibility and the five known data defects; implement chart/data fixes first; then design and test the background research scanner within free-tier constraints.
+
+
+### 2026-12-24 — Initial implementation audit after mandate
+- Task: AUDIT-CHART-001.
+- Reviewed the current `fix/missing-market-values-display` branch frontend, chart API route, Binance candle adapter, analysis code, frontend documentation, roadmap, and the latest PR #2 workflow runs.
+- Evidence: frontend includes a canvas-based OHLCV renderer in `app/web/app.js`, chart panel sizing/visibility rules in `app/web/styles.css`, and calls `loadChart()` on initial page load. It requests the Binance/Coinbase candle endpoints and refreshes the latest REST chart snapshot every 30 seconds while the page is visible. The chart is explicitly labelled candle-bucket data and not latest-trade verified.
+- Evidence: Binance candle adapter returns OHLCV plus `is_closed`, `received_at`, `data_status=timestamped_candles`, and `live_verified=false`. Indicator code filters out candles that are not explicitly closed when the finality flag exists.
+- CI evidence: PR #2 head commit `a60cbf58372a993ca55b77c3022397ae4f2b2735` has completed successful GitHub Actions runs for “Frontend regression tests” and “Tests” at inspection time.
+- Production check: direct production homepage and candle endpoint could not be opened by the available web inspection tool; no production rendering or live-feed verification is claimed.
+- Decision: do not make a speculative chart-code change without a reproducible runtime failure. Next investigation must obtain browser/production evidence (canvas dimensions, console/network response, API candle count and response) and reproduce the blank chart. Add a robust regression test for the proven root cause before changing renderer code.
+- Files changed in this audit: none.
+- Tests: no new tests run; existing PR #2 CI evidence recorded above.
+- Documentation branch: `docs/continuous-ai-engineering-mandate`; PR #3: https://github.com/subediujwal/crypto-live-data-network/pull/3.
+- Mandate documentation commit: `fd8e350eb7d2819386cb63565b8d54564ee4bc9b` (latest documentation branch commit at audit time).
+- Remaining limitations: no browser visual verification, no confirmed root cause for the user's invisible chart, no true WebSocket stream, and no verified continuously running scheduled scan on the free hosting plan.
+- Next action: inspect GitHub Actions and signal workflow implementation/configuration; verify whether the scheduled scanner can run within free limits; reproduce and fix the chart display issue before claiming it solved.
