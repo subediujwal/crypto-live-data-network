@@ -116,3 +116,21 @@ def test_top_100_keeps_named_assets_with_non_finite_market_caps_unranked_last():
     assert result["coins"][-1]["name"] == "Coin 1"
     assert result["coins"][-1]["market_cap_usd"] is None
     assert result["coins"][-1]["missing_fields"] == ["market_cap"]
+
+
+def test_top_100_normalizes_invalid_optional_metrics_and_unusable_timestamps():
+    payload = [_ticker(i, (101 - i) * 1000) for i in range(1, 101)]
+    payload[0]["quotes"]["USD"]["volume_24h"] = float("nan")
+    payload[0]["quotes"]["USD"]["percent_change_24h"] = "not-a-number"
+    payload[0]["last_updated"] = 10 ** 100
+
+    result = CoinPaprikaAdapter(
+        http_get=lambda url, timeout: json.dumps(payload).encode()
+    ).get_top_market_cap()
+
+    first = result["coins"][0]
+    assert first["volume_24h_usd"] is None
+    assert first["change_24h_pct"] is None
+    assert first["source_timestamp"] is None
+    assert first["data_status"] == "partial_market_data"
+    assert {"volume_24h", "change_24h"} <= set(first["missing_fields"])
