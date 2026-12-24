@@ -1183,3 +1183,10 @@ Created `docs/WEBSITE_COMPLETION_CHECKLIST.md` as the single durable source of t
 - Added tests for server-time and candle HTTP restrictions, no alternate-provider fallback, Futures HTTP 451, malformed Futures JSON/shape and shared cooldown. Exact PR-head CI run `51685040168`: 261 backend tests / 1 existing warning; frontend syntax passed; 22 frontend regressions passed.
 - PR #83 adds a focused malformed Binance Spot candle/mixed-venue HOLD API regression. Its first two Actions attempts failed before a runner was allocated (runner_id 0; no steps/logs); no test execution occurred. It remains open and unmerged pending a successful exact-head CI run.
 - No regional restriction was bypassed, and no deployment/provider access/paid resource/secret/trading behavior changed.
+
+
+## 2026-12-25 — Global Search provider-ID support (pending CI)
+
+- Official CoinLore v2 reference distinguishes text `/search/` (name, symbol, slug, contract address; up to 20) from exact `/price/?ids=...` resolution for numeric IDs.
+- PR #86 implements numeric ID search and tests name, ticker, slug, numeric provider ID, ambiguous ticker and zero-result behavior.
+- Exact-head workflow `51685826741` failed before runner allocation (`runner_id=0`, no steps/logs); no test execution occurred. PR #86 remains open and unmerged pending a successful CI run.
