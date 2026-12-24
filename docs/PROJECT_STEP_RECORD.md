@@ -463,3 +463,11 @@ Important: this review note may predate the current README and implementation. D
 - Rows retain reported market-cap rank, asset logo/name/ticker, USD price, percentage change, provider timestamp and service receipt timestamp. They are explicitly labelled aggregated and not live-verified; no exchange-native trade data is implied.
 - No new endpoint, provider, credential, paid service, or trading function was added. The lists refresh whenever the existing Top 1,000 snapshot refreshes (five-minute dashboard cadence).
 - Feature branch: `feat/top-gainers-losers-dashboard`. CI, review, PR and merge remain pending. Production deployment remains separately approval-gated; Render auto-deploy is disabled.
+
+
+## 2026-12-24 — Homepage three-dot menu and BUY/SELL research panel
+- Removed the large resource-card grid from the homepage and moved all resource shortcuts into a left-side three-dot slide-out menu. The shared resource index drives both menu and search results.
+- Added a default BTCUSDT homepage research panel with a pair input and refresh action. It consumes the existing `/api/v1/analysis/multi-timeframe/{symbol}` endpoint (Binance Spot 1h, 4h and 1d completed-candle analysis).
+- Strict directional rule: BUY RESEARCH requires all three timeframes bullish, MACD above signal, and RSI 50–70; SELL RESEARCH requires all three bearish, MACD below signal, and RSI 30–50. Any incomplete timeframe/indicator yields NO QUALIFIED SIGNAL; complete but non-aligned data yields HOLD.
+- Panel shows generated/receipt context and explicitly states candles are historical, not live-verified. No trade execution, paid data, new credentials, or new provider calls were added.
+- Changes are on `feat/top-gainers-losers-dashboard`; exact-head CI and review still required. No production deployment triggered.
