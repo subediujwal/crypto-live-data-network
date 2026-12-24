@@ -550,7 +550,7 @@ function renderFuturesResearch(report){
  const status=$("futures-research-status"),features=$("futures-research-features"),sections=$("futures-research-sections");
  if(!status||!features||!sections)return;
  const coverage=report.coverage||{};
- status.textContent="Research "+String(report.research_status||"unknown").toUpperCase()+" · "+(coverage.available??0)+" available · "+(coverage.stale??0)+" stale · "+(coverage.unavailable??0)+" unavailable of "+(coverage.total??0)+" sections · "+(report.cache_status||"fresh")+" cache · received "+(report.received_at?new Date(report.received_at).toLocaleString():"time unavailable")+" · NOT LIVE-VERIFIED";
+ status.textContent="Research "+String(report.research_status||"unknown").toUpperCase()+" · "+(coverage.available??0)+" available · "+(coverage.stale??0)+" stale · "+(coverage.unavailable??0)+" unavailable of "+(coverage.total??0)+" sections · "+(report.cache_status||"fresh")+" cache ("+(report.cache_age_seconds===undefined?"0":Math.round(report.cache_age_seconds))+"s old) · received "+(report.received_at?new Date(report.received_at).toLocaleString():"time unavailable")+" · NOT LIVE-VERIFIED";
  const featureEntries=Object.entries(report.derived_features||{});
  features.innerHTML=featureEntries.length?featureEntries.map(([key,value])=>'<div class="indicator"><span>'+safe(FUTURES_RESEARCH_FEATURE_LABELS[key]||key)+'</span><b>'+safe(futuresResearchValue(key,value))+'</b></div>').join(""):'<div class="empty">No descriptive features could be calculated from the available sections.</div>';
  const entries=Object.entries(report.sections||{});
@@ -562,9 +562,10 @@ function renderFuturesResearch(report){
   const freshness=section.freshness||{};
   const age=freshness.age_ms===null||freshness.age_ms===undefined?"age unavailable":Math.max(0,Math.round(freshness.age_ms/1000))+"s old";
   const sourceTime=section.source_timestamp||"source timestamp unavailable";
+  const finality=section.finality_reference?"Candle finality: "+section.finality_reference:"";
   const sourceUrl=String(section.source_url||"");
   const sourceLink=sourceUrl.startsWith("https://fapi.binance.com/")?'<a href="'+safe(sourceUrl)+'" target="_blank" rel="noopener noreferrer">Source endpoint ↗</a>':"";
-  const error=section.error?'<p class="futures-error">'+safe(section.error.message||JSON.stringify(section.error))+'</p>':"";
+  const error=section.error?'<p class="futures-error">'+safe(section.error.message||JSON.stringify(section.error))+(section.error.upstream_status?' · HTTP '+safe(section.error.upstream_status):"")+(section.error.retry_after?' · Retry after '+safe(section.error.retry_after)+'s':"")+'</p>':"";
   return '<details class="futures-data-card"><summary><span>'+safe(key.replaceAll("_"," "))+(recordCount===null?"":" · "+recordCount+" records")+'</span><span class="tag">'+safe(section.status||"unknown")+'</span></summary><div class="futures-data-meta"><span>'+safe(sourceTime)+'</span><span>'+safe(age)+'</span><span>Received '+safe(section.received_at||"unavailable")+'</span>'+sourceLink+'</div>'+error+'<pre>'+safe(String(raw).slice(0,5000))+'</pre></details>';
  }).join("")||'<div class="empty">No Futures research sections returned.</div>';
 }
