@@ -115,3 +115,13 @@ PR #49's Top 10,000 retry UI follow-up was audited and preserved during the bran
 - Limitation: one visitor can exhaust the route budget for everyone; state resets on process restart/sleep and is not shared across workers/instances. These budgets are not durable provider quotas or Basic-auth brute-force protection.
 
 - PR #61 merged as a63da10131946aa80dc4ed5e12a7550db1df1429. Exact PR-head run 51676064927 and merged-main run 51676188223 passed: 205 backend tests / 1 existing warning, JavaScript syntax and 22 frontend market-data tests.
+
+
+
+## Follow-up — aggregate metrics and force-operation access control (in progress)
+
+- Reuses the merged sliding-window implementation; no duplicate limiter is introduced.
+- Adds low-cardinality aggregate admitted/rejected counters, requests-in-window and remaining allowance per named budget group.
+- Exposes metrics only at `GET /api/v1/operations/request-budget` when `APP_ACCESS_MODE=private`; existing Basic authentication protects the route. Public mode returns 404.
+- Forced hourly regeneration (`force=true`) is now private-mode-only. The existing five-minute cooldown remains, and ordinary cached/latest/history requests are unchanged. The frontend refresh button does not use `force=true`.
+- Tests and exact-head CI pending.
