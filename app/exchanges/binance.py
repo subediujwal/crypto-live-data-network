@@ -123,6 +123,10 @@ class BinanceSpotAdapter:
 
     def get_server_time_ms(self, timeout_seconds: float | None = None) -> int:
         """Return Binance server time in milliseconds, cached briefly to bound requests."""
+        if timeout_seconds is not None and (
+            isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)) or timeout_seconds <= 0
+        ):
+            raise ValueError("timeout_seconds must be positive when provided.")
         with self._server_time_cache_lock:
             now = time.monotonic()
             if self._server_time_cache_ms is not None and now - self._server_time_cache_at < 5:
