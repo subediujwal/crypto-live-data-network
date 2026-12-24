@@ -562,6 +562,7 @@ function renderFuturesResearch(report){
   const freshness=section.freshness||{};
   const age=freshness.age_ms===null||freshness.age_ms===undefined?"age unavailable":Math.max(0,Math.round(freshness.age_ms/1000))+"s old";
   const sourceTime=section.source_timestamp||"source timestamp unavailable";
+  const finality=section.finality_reference?"Candle finality: "+section.finality_reference:"";
   const sourceUrl=String(section.source_url||"");
   const sourceLink=sourceUrl.startsWith("https://fapi.binance.com/")?'<a href="'+safe(sourceUrl)+'" target="_blank" rel="noopener noreferrer">Source endpoint ↗</a>':"";
   const error=section.error?'<p class="futures-error">'+safe(section.error.message||JSON.stringify(section.error))+'</p>':"";
