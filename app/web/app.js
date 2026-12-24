@@ -176,175 +176,12 @@ $("top-coins-prev").addEventListener("click",()=>{if(topCoinsPage>1){topCoinsPag
 $("top-coins-next").addEventListener("click",()=>{if(topCoinsPage<Math.ceil(topCoinsData.length/topCoinsPageSize)){topCoinsPage++;renderTopCoins();}});
 
 
-let top1000Loading=false;
-let top1000Data=[];
-let top1000Filtered=[];
-let top1000Page=1;
-const top1000PageSize=50;
 let coinResearchRank=0;
 let coinResearchAssetId="";
 let coinResearchLoading=false;
 let coinResearchPending=null;
 let coinResearchHistoryRows=[];
 let coinResearchHistorySection=null;
-function renderTop1000(){
- const body=$("top-1000-rows");
- const pages=Math.max(1,Math.ceil(top1000Filtered.length/top1000PageSize));
- top1000Page=Math.min(Math.max(1,top1000Page),pages);
- const start=(top1000Page-1)*top1000PageSize;
- const visible=top1000Filtered.slice(start,start+top1000PageSize);
- if(!visible.length){body.innerHTML='<tr><td colspan="6" class="empty">No assets match this search.</td></tr>';}
- else body.innerHTML=visible.map(coin=>{
-  const change=coin.change_24h_pct===null||coin.change_24h_pct===undefined||coin.change_24h_pct===""?NaN:Number(coin.change_24h_pct);
-  const changeText=Number.isFinite(change)?(change>0?"+":"")+change.toFixed(2)+"%":"—";
-  const updated=coin.source_timestamp?new Date(coin.source_timestamp).toLocaleString():"provider timestamp unavailable";
-  const received=coin.received_at?new Date(coin.received_at).toLocaleString():"receipt time unavailable";
-  const assetId=String(coin.id||"");
-  const assetName=/^\d{1,20}$/.test(assetId)?'<a class="coin-research-link" href="/asset/'+encodeURIComponent(assetId)+'?rank='+encodeURIComponent(coin.market_cap_rank)+'" target="_blank" rel="noopener noreferrer">'+safe(coin.name)+'</a>':safe(coin.name);
-  return '<tr><td class="pair">#'+safe(coin.market_cap_rank)+'</td><td class="asset">'+coinLogo(coin)+'<span class="coin-name">'+assetName+'</span> <span class="pair">'+safe(coin.symbol)+'</span></td><td>'+fmt(coin.price_usd)+'</td><td>'+compactUsd(coin.market_cap_usd)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+changeText+'</td><td><span class="tag">AGGREGATED · NOT LIVE-VERIFIED</span><small class="coin-time">Provider: '+safe(updated)+'<br>Received: '+safe(received)+'</small></td></tr>';
- }).join("");
- $("top-1000-page-label").textContent="Page "+top1000Page+" of "+pages+" · showing "+(top1000Filtered.length?start+1:0)+"–"+(start+visible.length)+" of "+top1000Filtered.length;
- $("top-1000-prev").disabled=top1000Page<=1;
- $("top-1000-next").disabled=top1000Page>=pages;
- $("top-1000-prev-bottom").disabled=top1000Page<=1;$("top-1000-next-bottom").disabled=top1000Page>=pages;
- $("top-1000-page-label-bottom").textContent="Page "+top1000Page+" of "+pages+" · 50 rows/page";
-}
-async function startTop1000Refresh(){
- const response=await fetch("/api/v1/coins/top-market-cap-10000/refresh",{method:"POST",headers:{Accept:"application/json"}});
- const state=await response.json();
- if(!response.ok){
-  const retryAfter=Number(state.detail?.retry_after_seconds||response.headers.get("Retry-After")||0);
-  const message=state.detail?.message||state.detail?.error||"Unable to start CoinLore refresh.";
-  const error=new Error(retryAfter>0?message+" Try again in "+retryAfter+" seconds.":message);
-  error.retryAfterSeconds=retryAfter;
-  throw error;
- }
- return state;
-}
-async function loadTop1000(){
- if(top1000Loading)return;
- top1000Loading=true;
- const body=$("top-1000-rows");
- try{
-  let state=await get("/api/v1/coins/top-market-cap-10000/status");
-  if(state.status==="idle"){
-   state=await startTop1000Refresh();
-   if(state.status==="ready")state=await get("/api/v1/coins/top-market-cap-10000/status");
-  }
-  if(state.status!=="ready"||!state.snapshot){
-   const partial=state.partial_snapshot;
-   if(partial&&Array.isArray(partial.coins)&&partial.coins.length){
-    top1000Data=partial.coins;
-    const term=$("top-1000-search").value.trim().toLowerCase();
-    top1000Filtered=term?top1000Data.filter(c=>[c.name,c.symbol,String(c.id)].some(v=>String(v||"").toLowerCase().includes(term))):top1000Data.slice();
-    top1000Page=1;
-    renderTopMovers();
-    renderTop1000();
-    const pages=Number(state.pages_completed||partial.pages_completed||0);
-    const total=Number(partial.partial_count||partial.coins.length);
-    const shown=partial.coins.length;
-    const failed=state.status==="failed";
-    $("top-1000-updated").textContent="CoinLore · "+(failed?"REFRESH FAILED":"REFRESHING")+" · "+pages+"/100 pages";
-    $("top-1000-source").textContent="Partial ranked directory: "+shown+" names displayed from "+total+" validated assets; "+pages+"/100 provider pages completed. Values not yet received remain unavailable. "+(failed?("Last refresh error: "+(state.error||"unknown error")+". Retry to resume collection."):"Remaining pages are loading; rankings are not yet complete.");
-    $("top-1000-retry").hidden=!failed;
-    if(!failed&&["top-1000","top-gainers","top-losers"].includes(document.body.dataset.view)){
-     setTimeout(()=>{if(!document.hidden&&["top-1000","top-gainers","top-losers"].includes(document.body.dataset.view))loadTop1000();},5000);
-    }
-    return;
-   }
-   if(state.status==="failed")throw new Error(state.error||"CoinLore refresh failed.");
-   top1000Data=[];top1000Filtered=[];
-   renderTopMovers();
-   const pages=Number(state.pages_completed||0);
-   body.innerHTML='<tr><td colspan="6" class="empty">Preparing the Top 10,000 snapshot: '+pages+'/100 pages completed. The first ranked names will appear as soon as the first page is validated.</td></tr>';
-   $("top-1000-updated").textContent="CoinLore · REFRESHING · "+pages+"/100 pages";
-   $("top-1000-page-label").textContent="Preparing market rankings…";
-   $("top-1000-source").textContent="CoinLore aggregated market data is being collected sequentially, respecting its request pacing.";
-   if(["top-1000","top-gainers","top-losers"].includes(document.body.dataset.view)){
-    setTimeout(()=>{if(!document.hidden&&["top-1000","top-gainers","top-losers"].includes(document.body.dataset.view))loadTop1000();},5000);
-   }
-   return;
-  }
-  const data=state.snapshot;
-  if(!Array.isArray(data.coins)||data.coins.length!==10000)throw new Error("Provider did not return a complete 10,000-asset ranking.");
-  top1000Data=data.coins;
-  $("top-1000-retry").hidden=true;
-  renderTopMovers();
-  const term=$("top-1000-search").value.trim().toLowerCase();
-  top1000Filtered=term?top1000Data.filter(c=>[c.name,c.symbol,String(c.id)].some(v=>String(v||"").toLowerCase().includes(term))):top1000Data.slice();
-  top1000Page=1;
-  renderTop1000();
-  syncCoinResearchNavigation();
-  const cache=data.cache_status==="cached"?" · cached "+Number(data.cache_age_seconds||0).toFixed(0)+"s":" · refreshed";
-  $("top-1000-updated").textContent="CoinLore · "+(data.received_at?new Date(data.received_at).toLocaleString():"receipt time unavailable")+cache;
-  $("top-1000-source").textContent=data.source+" · top 10,000 by reported USD market capitalization · aggregated, not exchange-specific · live_verified=false · dashboard refreshes every five minutes.";
- }catch(e){
-  top1000Data=[];top1000Filtered=[];
-  renderTopMovers();
-  body.innerHTML='<tr><td colspan="6" class="empty">Top-10,000 market data unavailable. '+safe(e.message)+(e.setup?"<br>"+safe(e.setup):"")+'</td></tr>';
-  $("top-1000-updated").textContent="Rankings unavailable";
-  $("top-1000-page-label").textContent="Rankings unavailable";
-  $("top-1000-prev").disabled=true;$("top-1000-next").disabled=true;
-  $("top-1000-source").textContent=e.message+(e.setup?" "+e.setup:"")+" · No stale or incomplete rankings are presented as current.";
-  $("top-1000-retry").hidden=false;
- }finally{top1000Loading=false;}
-}
-document.addEventListener("visibilitychange",()=>{
- if(!document.hidden&&top1000Data.length!==10000&&["top-1000","top-gainers","top-losers"].includes(document.body.dataset.view))loadTop1000();
-});
-$("top-1000-retry").addEventListener("click",async()=>{
- const button=$("top-1000-retry");
- button.disabled=true;
- button.textContent="Restarting…";
- try{
-  await startTop1000Refresh();
-  button.hidden=true;
-  button.disabled=false;
-  button.textContent="Retry refresh";
-  loadTop1000();
- }catch(error){
-  $("top-1000-source").textContent="Refresh retry failed: "+error.message;
-  const retryAfter=Math.max(0,Number(error.retryAfterSeconds||0));
-  if(retryAfter>0){
-   button.disabled=true;
-   button.textContent="Retry available in "+retryAfter+"s";
-   setTimeout(()=>{button.disabled=false;button.textContent="Retry refresh";},retryAfter*1000);
-  }else{
-   button.disabled=false;
-   button.textContent="Retry refresh";
-  }
- }
-});
-
-function renderTopMovers(){
- const specs=[
-  {id:"top-gainers",filter:coin=>coin.change_24h_pct>0,sort:(a,b)=>b.change_24h_pct-a.change_24h_pct,empty:"No positive 24-hour changes in the available snapshot."},
-  {id:"top-losers",filter:coin=>coin.change_24h_pct<0,sort:(a,b)=>a.change_24h_pct-b.change_24h_pct,empty:"No negative 24-hour changes in the available snapshot."}
- ];
- specs.forEach(spec=>{
-  const rows=$(spec.id+"-rows");
-  const movers=top1000Data.map(coin=>({...coin,change_24h_pct:coin.change_24h_pct===null||coin.change_24h_pct===undefined||coin.change_24h_pct===""?NaN:Number(coin.change_24h_pct)})).filter(coin=>Number.isFinite(coin.change_24h_pct)&&spec.filter(coin)).sort(spec.sort).slice(0,20);
-  rows.innerHTML=movers.length?movers.map((coin,index)=>{
-   const change=(coin.change_24h_pct>0?"+":"")+coin.change_24h_pct.toFixed(2)+"%";
-   const updated=coin.source_timestamp?new Date(coin.source_timestamp).toLocaleString():"provider timestamp unavailable";
-   const received=coin.received_at?new Date(coin.received_at).toLocaleString():"receipt time unavailable";
-   const assetId=String(coin.id||"");
-   const assetName=/^\d{1,20}$/.test(assetId)?'<a class="coin-research-link" href="/asset/'+encodeURIComponent(assetId)+'?rank='+encodeURIComponent(coin.market_cap_rank)+'" target="_blank" rel="noopener noreferrer">'+safe(coin.name)+'</a>':safe(coin.name);
-   return '<tr><td class="pair">#'+(index+1)+'</td><td class="asset">'+coinLogo(coin)+'<span class="coin-name">'+assetName+'</span> <span class="pair">'+safe(coin.symbol)+'</span></td><td>'+fmt(coin.price_usd)+'</td><td class="'+(coin.change_24h_pct>0?"positive":"negative")+'">'+change+'</td><td><span class="tag">AGGREGATED · NOT LIVE-VERIFIED</span><small class="coin-time">Provider: '+safe(updated)+'<br>Received: '+safe(received)+'</small></td></tr>';
-  }).join(""):'<tr><td colspan="5" class="empty">'+(top1000Data.length?spec.empty:"Top 10,000 snapshot unavailable or refreshing.")+'</td></tr>';
-  $(spec.id+"-updated").textContent="CoinLore · "+(top1000Data.length?"Top 10,000 snapshot · refreshed with market directory":"Snapshot unavailable");
- });
-}
-function searchTop1000(){
- const term=$("top-1000-search").value.trim().toLowerCase();
- top1000Filtered=term?top1000Data.filter(c=>[c.name,c.symbol,String(c.id)].some(v=>String(v||"").toLowerCase().includes(term))):top1000Data.slice();
- top1000Page=1;renderTop1000();
-}
-$("top-1000-search").addEventListener("input",searchTop1000);
-$("top-1000-prev").addEventListener("click",()=>{if(top1000Page>1){top1000Page--;renderTop1000();}});
-$("top-1000-next").addEventListener("click",()=>{if(top1000Page<Math.ceil(top1000Filtered.length/top1000PageSize)){top1000Page++;renderTop1000();}});
-$("top-1000-prev-bottom").addEventListener("click",()=>{if(top1000Page>1){top1000Page--;renderTop1000();}});
-$("top-1000-next-bottom").addEventListener("click",()=>{if(top1000Page<Math.ceil(top1000Filtered.length/top1000PageSize)){top1000Page++;renderTop1000();}});
 
 let coinPage=1;
 let coinPages=1;
@@ -510,14 +347,10 @@ function renderCoinLoreMcpSection(section){
 }
 function syncCoinResearchNavigation(){
  if(document.body.dataset.view!=="coin-research")return;
- if(top1000Data.length===10000&&coinResearchAssetId){
-  const found=top1000Data.findIndex(coin=>String(coin.id)===coinResearchAssetId);
-  if(found>=0)coinResearchRank=found+1;
- }
- $("coin-research-rank").textContent=coinResearchRank?"Rank #"+coinResearchRank+" of 10,000":"Rank not resolved";
- const directoryRankValue=$("coin-research-directory-rank-value");if(directoryRankValue)directoryRankValue.textContent=coinResearchRank||"—";
- $("coin-research-prev").disabled=!(top1000Data.length===10000&&coinResearchRank>1);
- $("coin-research-next").disabled=!(top1000Data.length===10000&&coinResearchRank>0&&coinResearchRank<10000);
+ const label=$("coin-research-rank");
+ if(label)label.textContent=coinResearchRank?"Provider search rank #"+coinResearchRank:"Provider rank unavailable";
+ const rankValue=$("coin-research-directory-rank-value");
+ if(rankValue)rankValue.textContent=coinResearchRank||"—";
 }
 function drawCoinResearchCandles(section){
  coinResearchHistorySection=section;
@@ -607,7 +440,7 @@ async function loadCoinResearch(assetId,rank=0){
    researchMetric("Maximum supply",researchValue(quote,["max_supply","msupply"])===null?"—":numFmt(researchValue(quote,["max_supply","msupply"])),symbol||"provider-reported")+
    researchMetric("1-hour change",researchValue(quote,["percent_change_1h","change_1h"])===null?"—":String(researchValue(quote,["percent_change_1h","change_1h"]))+"%","provider-reported")+
    researchMetric("7-day change",researchValue(quote,["percent_change_7d","change_7d"])===null?"—":String(researchValue(quote,["percent_change_7d","change_7d"]))+"%","provider-reported")+
-   researchMetric("Directory market-cap rank",coinResearchRank||"—","Position in the validated Top 10,000 snapshot","coin-research-directory-rank-value")+
+   researchMetric("Provider search rank",coinResearchRank||"—","Provider rank supplied with the global catalogue result","coin-research-directory-rank-value")+
    researchMetric("Provider-reported rank",researchValue(quote,["rank","market_cap_rank"])??"—","Raw CoinLore ticker field; may be null")+
    researchMetric("Research coverage",count+"/12","Sections with a provider response")+
    researchMetric("Verification","NOT LIVE-VERIFIED","Aggregated source; not an exchange trade");
@@ -623,25 +456,15 @@ async function loadCoinResearch(assetId,rank=0){
   if(coinResearchPending){const pending=coinResearchPending;coinResearchPending=null;loadCoinResearch(pending.assetId,pending.rank);}
  }
 }
-function moveCoinResearch(delta){
- const target=coinResearchRank+delta;
- if(top1000Data.length!==10000||target<1||target>10000)return;
- const coin=top1000Data[target-1];
- if(coin)openAssetResearchInNewTab(coin.id,target);
-}
-$("coin-research-back").addEventListener("click",()=>{window.history.pushState({},"","/");openResource("top-1000");});
-$("coin-research-prev").addEventListener("click",()=>moveCoinResearch(-1));
-$("coin-research-next").addEventListener("click",()=>moveCoinResearch(1));
+$("coin-research-back").addEventListener("click",()=>{window.history.pushState({},"","/");openResource("markets");});
 $("coin-research-chart-range").addEventListener("change",()=>drawCoinResearchCandles(coinResearchHistorySection||{status:"unavailable"}));
 window.addEventListener("resize",()=>{if(document.body.dataset.view==="coin-research"&&coinResearchHistoryRows.length>1)drawCoinResearchCandles(coinResearchHistorySection||{status:"unavailable"});});
 
 const RESOURCE_ITEMS=[
  {id:"hourly-research",title:"Hourly Research",description:"Scheduled BTC, ETH, BNB, XRP and SOL reports",icon:"◷",keywords:"hourly background research report"},
  {id:"futures-research",title:"Binance Futures Research",description:"Funding, open interest, taker flow and order-book evidence",icon:"⌁",keywords:"binance futures funding open interest taker flow derivatives research"},
- {id:"top-gainers",title:"Top Gainers",description:"Strongest positive 24-hour price changes",icon:"↗",keywords:"gainers winners positive movers"},
- {id:"top-losers",title:"Top Losers",description:"Largest negative 24-hour price changes",icon:"↘",keywords:"losers decliners negative movers"},
  {id:"overview",title:"Market Overview",description:"Bitcoin, Ethereum and platform status",icon:"◫",keywords:"overview price snapshot status"},
- {id:"top-1000",title:"Top 10,000 Coins",description:"Rankings, USD prices and market caps",icon:"▤",keywords:"markets rankings coin directory"},
+ {id:"market-signals",title:"Market Research & Signals",description:"Three-timeframe conditional BUY / SELL scenarios",icon:"◈",keywords:"buy sell signals market research technical analysis"},
  {id:"top-coins",title:"Top 100 Coins",description:"Leading assets by market capitalization",icon:"★",keywords:"top assets market cap"},
  {id:"markets",title:"Global Coin Search",description:"Search the global asset catalogue",icon:"⌕",keywords:"search catalogue crypto tokens"},
  {id:"chart",title:"Price Charts",description:"Coinbase candles and timeframes",icon:"▥",keywords:"chart candles price graph"},
@@ -765,6 +588,69 @@ async function loadFuturesResearch(){
   if(button){button.disabled=false;button.textContent="Load Futures research ↗";}
  }
 }
+function signalPrice(value,quote){
+ const number=Number(value);
+ if(value===null||value===undefined||value===""||!Number.isFinite(number))return "Unavailable";
+ return new Intl.NumberFormat("en-US",{maximumFractionDigits:number<1?8:4}).format(number)+(quote?" "+quote:"");
+}
+function renderSignalScenario(label,scenario,quote){
+ if(!scenario)return '<article class="signal-scenario unavailable"><h3>'+safe(label)+' scenario</h3><p>No eligible conditional setup. Trend, momentum, structure or source-quality requirements were not met.</p></article>';
+ const range=scenario.entry_reference_range||{},targets=Array.isArray(scenario.targets)?scenario.targets:[];
+ return '<article class="signal-scenario '+(label==="BUY"?"buy":"sell")+'"><div class="signal-scenario-head"><h3>'+label+' scenario</h3><span class="tag">'+safe(scenario.status||"conditional")+'</span></div>'+
+  '<p class="fine-print">Conditional only · no order is placed</p><div class="signal-level-grid">'+
+  '<div><span>ENTRY REFERENCE RANGE</span><b>'+signalPrice(range.low,quote)+' – '+signalPrice(range.high,quote)+'</b></div>'+
+  '<div><span>TRIGGER</span><b>'+signalPrice(range.trigger,quote)+'</b></div>'+
+  '<div><span>INVALIDATION</span><b>'+signalPrice(scenario.invalidation_level,quote)+'</b></div>'+
+  '<div><span>TARGET 1</span><b>'+signalPrice(targets[0],quote)+'</b></div>'+
+  '<div><span>TARGET 2</span><b>'+signalPrice(targets[1],quote)+'</b></div>'+
+  '<div><span>EVIDENCE SCORE</span><b>'+safe(scenario.confidence?.score??"—")+'/100 · '+safe(scenario.confidence?.label||"unrated")+'</b></div></div>'+
+  '<p class="signal-activation">'+safe(scenario.activation_condition||"Activation condition unavailable.")+'</p>'+
+  '<p class="fine-print">Illustrative risk/reward: '+safe(scenario.risk_reward?.target_1??"—")+'R / '+safe(scenario.risk_reward?.target_2??"—")+'R. Evidence score is not a probability.</p></article>';
+}
+function renderMarketSignalReport(report){
+ const quality=report.data_quality||{},market=report.current_market||{},quote=market.quote_currency||"";
+ const signal=String(report.signal||"HOLD").toUpperCase();
+ $("market-signal-status").textContent=String(report.research_status||"unknown").replaceAll("_"," ").toUpperCase()+" · generated "+(report.generated_at?new Date(report.generated_at).toLocaleString():"time unavailable");
+ $("market-signal-summary").innerHTML='<div class="signal-summary-grid">'+
+  '<article><span>RESEARCH STATE</span><b class="signal-pill '+signal.toLowerCase()+'">'+safe(signal)+'</b><small>'+safe(report.signal_direction||"No aligned direction")+'</small></article>'+
+  '<article><span>REFERENCE PRICE</span><b>'+signalPrice(market.price,quote)+'</b><small>'+safe(market.source||"No verified trade")+' · '+(market.live_verified===true?"event-time verified":"not verified")+'</small></article>'+
+  '<article><span>TIMEFRAME COVERAGE</span><b>'+safe(quality.candle_coverage||"unknown")+'</b><small>1h · 4h · 1d completed candles</small></article>'+
+  '<article><span>TRADE REFERENCE</span><b>'+safe(quality.trade_reference||"unknown")+'</b><small>'+safe(market.source_timestamp?new Date(market.source_timestamp).toLocaleString():"Event time unavailable")+'</small></article></div>';
+ const scenarios=report.scenarios||{};
+ $("market-signal-scenarios").innerHTML=renderSignalScenario("BUY",scenarios.bullish,quote)+renderSignalScenario("SELL",scenarios.bearish,quote);
+ const rows=Array.isArray(report.timeframes)?report.timeframes:[];
+ $("market-signal-timeframes").innerHTML=rows.length?'<div class="table-wrap signal-table-wrap"><table><thead><tr><th>TIMEFRAME</th><th>STATUS</th><th>TREND</th><th>RSI 14</th><th>MACD HISTOGRAM</th><th>BREAKOUT</th><th>COMPLETED CANDLES</th><th>LAST CANDLE CLOSE</th></tr></thead><tbody>'+
+  rows.map(row=>'<tr><td>'+safe(row.timeframe)+'</td><td>'+safe(row.data_status||"unavailable")+'</td><td>'+safe(row.analysis?.trend||"unknown")+'</td><td>'+signalPrice(row.analysis?.rsi_14,"")+'</td><td>'+signalPrice(row.analysis?.macd_histogram,"")+'</td><td>'+safe(row.analysis?.breakout||"unknown")+'</td><td>'+safe(row.sample_size??0)+'</td><td>'+safe(row.source_timestamp?new Date(row.source_timestamp).toLocaleString():"Unavailable")+'</td></tr>').join("")+
+  '</tbody></table></div>':'<div class="empty">No timeframe evidence returned.</div>';
+ const reasons=Array.isArray(quality.reasons)?quality.reasons:[];
+ $("market-signal-quality").textContent="Data quality: "+String(quality.candle_coverage||"unknown")+" · "+String(quality.trade_reference||"unknown")+". "+(reasons.length?reasons.join(" "):"All required source checks passed.")+" Source: "+String(quality.source||"not specified")+".";
+}
+async function loadMarketSignal(){
+ const input=$("market-signal-symbol"),button=$("market-signal-run"),status=$("market-signal-status");
+ const symbol=String(input?.value||"").trim().toUpperCase();
+ if(!/^[A-Z0-9]{5,30}$/.test(symbol)){status.textContent="Enter a valid Binance Spot pair, for example BTCUSDT.";return;}
+ button.disabled=true;button.textContent="Researching 1h · 4h · 1d…";
+ status.textContent="Checking completed candles and a fresh event-time trade from the same Binance Spot market.";
+ $("market-signal-summary").innerHTML='<div class="empty">Loading three-timeframe market research…</div>';
+ $("market-signal-scenarios").innerHTML="";
+ $("market-signal-timeframes").textContent="Loading timeframe evidence…";
+ $("market-signal-quality").textContent="";
+ try{
+  const report=await get("/api/v1/analysis/signal/"+encodeURIComponent(symbol),{timeoutMs:90000});
+  if(report.report_type!=="three_timeframe_conditional_market_signal"||report.symbol!==symbol)throw new Error("The API returned an unsupported report or a different symbol.");
+  renderMarketSignalReport(report);
+ }catch(error){
+  const message=error?.status===429?"Shared signal research limit reached. Wait for Retry-After before requesting again.":"Market research unavailable: "+String(error?.message||error);
+  status.textContent=message;
+  $("market-signal-summary").innerHTML='<div class="empty">'+safe(message)+'</div>';
+  $("market-signal-scenarios").innerHTML="";
+  $("market-signal-timeframes").textContent="Unavailable.";
+  $("market-signal-quality").textContent="No signal is inferred from missing or restricted data.";
+ }finally{button.disabled=false;button.textContent="Run market research ↗";}
+}
+if($("market-signal-run"))$("market-signal-run").addEventListener("click",loadMarketSignal);
+if($("market-signal-symbol"))$("market-signal-symbol").addEventListener("keydown",event=>{if(event.key==="Enter")loadMarketSignal();});
+
 function openResource(id){
  if(id==="api-docs"){window.open("/docs","_blank","noopener");closeResourceMenu();return;}
  if(!RESOURCE_ITEMS.some(item=>item.id===id))return;
@@ -775,7 +661,7 @@ function openResource(id){
  window.scrollTo({top:0,behavior:"smooth"});
  if(id==="hourly-research")loadHourlyResearch();
  if(id==="futures-research"){$("futures-research-status").textContent="Ready. Press Load Futures research to request a fresh snapshot; no data is fetched automatically.";}
- if(id==="top-1000"||id==="top-gainers"||id==="top-losers"){if(top1000Data.length!==10000)loadTop1000();else if(id==="top-1000")renderTop1000();}
+ if(id==="market-signals")$("market-signal-status").textContent="Ready. Enter a Binance Spot pair and request a source-verified three-timeframe report.";
  if(id==="markets")loadGlobalCoins();
  if(id==="top-coins")loadTopCoins();
  if(id==="overview"){loadHealth();loadPrices();}
@@ -794,21 +680,37 @@ function goHome(){
 document.addEventListener("click",event=>{const button=event.target.closest("[data-open-view]");if(button)openResource(button.dataset.openView);});
 document.querySelectorAll("[data-home]").forEach(button=>button.addEventListener("click",event=>{event.preventDefault();goHome();}));
 const globalSearch=$("global-search"),globalResults=$("global-search-results"),globalClear=$("global-search-clear");
-function searchResultsMarkup(term){
+function searchResultsMarkup(term,assets=[]){
  const q=term.toLowerCase();
  const resources=RESOURCE_ITEMS.filter(item=>(item.title+" "+item.description+" "+item.keywords).toLowerCase().includes(q)).slice(0,5);
- const assets=Array.isArray(top1000Data)?top1000Data.filter(coin=>(String(coin.name)+" "+String(coin.symbol)+" "+String(coin.id)).toLowerCase().includes(q)).slice(0,6):[];
  const rows=[];
  resources.forEach(item=>rows.push('<button class="search-result" type="button" role="option" data-search-resource="'+item.id+'"><span class="search-result-icon">'+item.icon+'</span><span><b>'+safe(item.title)+'</b><small>'+safe(item.description)+'</small></span></button>'));
- assets.forEach(coin=>rows.push('<button class="search-result" type="button" role="option" data-search-coin-id="'+safe(coin.id)+'" data-search-rank="'+safe(coin.market_cap_rank)+'"><span class="search-result-icon">'+safe(String(coin.symbol||"?").slice(0,3).toUpperCase())+'</span><span><b>'+safe(coin.name)+' · '+safe(coin.symbol)+'</b><small>CoinLore Top 10,000 · rank #'+safe(coin.market_cap_rank)+'</small></span></button>'));
- if(!rows.length)rows.push('<div class="search-empty">No matching resources or loaded Top 10,000 assets. Try Global Coin Search for the full catalogue.</div>');
+ assets.forEach(coin=>rows.push('<button class="search-result" type="button" role="option" data-search-coin-id="'+safe(coin.id)+'" data-search-rank="'+safe(coin.market_cap_rank??coin.provider_rank??"")+'"><span class="search-result-icon">'+safe(String(coin.symbol||"?").slice(0,3).toUpperCase())+'</span><span><b>'+safe(coin.name)+' · '+safe(coin.symbol)+'</b><small>Global catalogue · provider rank '+safe(coin.market_cap_rank??coin.provider_rank??"unranked")+'</small></span></button>'));
+ if(!rows.length)rows.push('<div class="search-empty">No matching workspace or coin. Press Enter to search the global asset catalogue.</div>');
  return rows.join("");
+}
+let globalSearchTimer=null;
+let globalSearchRequest=0;
+async function loadGlobalSearchSuggestions(term,requestId){
+ if(term.length<2)return;
+ try{
+  const params=new URLSearchParams({search:term,page:"1",limit:"20"});
+  const data=await get("/api/v1/coins?"+params.toString());
+  if(requestId!==globalSearchRequest||globalSearch.value.trim()!==term)return;
+  globalResults.innerHTML=searchResultsMarkup(term,Array.isArray(data.coins)?data.coins.slice(0,6):[]);
+ }catch(error){
+  if(requestId!==globalSearchRequest)return;
+  globalResults.innerHTML=searchResultsMarkup(term,[])+ '<div class="search-empty">Coin search: '+safe(error.message)+'</div>';
+ }
 }
 if(globalSearch){
  globalSearch.addEventListener("input",()=>{
   const term=globalSearch.value.trim();globalClear.style.display=term?"block":"none";
+  if(globalSearchTimer)clearTimeout(globalSearchTimer);
+  const requestId=++globalSearchRequest;
   if(!term){globalResults.hidden=true;globalResults.innerHTML="";return;}
   globalResults.innerHTML=searchResultsMarkup(term);globalResults.hidden=false;
+  globalSearchTimer=setTimeout(()=>loadGlobalSearchSuggestions(term,requestId),350);
  });
  globalSearch.addEventListener("focus",()=>{if(globalSearch.value.trim())globalResults.hidden=false;});
  globalSearch.addEventListener("keydown",event=>{
