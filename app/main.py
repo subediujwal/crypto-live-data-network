@@ -36,6 +36,25 @@ app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 _ANALYST_CACHE: dict[str, tuple[float, dict]] = {}
 _ANALYST_CACHE_LOCK = threading.Lock()
 
+def _cached_analyst_report_is_fresh(report: dict, *, now: datetime | None = None) -> bool:
+    """Do not reuse a cached verified trade after its source-event freshness expires."""
+    current = report.get("current_market") or {}
+    if current.get("live_verified") is not True:
+        return True
+    timestamp = current.get("source_timestamp")
+    if not isinstance(timestamp, str) or not timestamp:
+        return False
+    try:
+        event_time = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
+    except ValueError:
+        return False
+    if event_time.tzinfo is None or event_time.utcoffset() is None:
+        return False
+    reference_time = now or datetime.now(timezone.utc)
+    age_seconds = (reference_time - event_time).total_seconds()
+    return -5 <= age_seconds <= 30
+
+
 SIGNAL_DB_PATH = os.getenv("SIGNAL_DB_PATH", "/tmp/crypto-live-data-network-signals.sqlite3")
 SIGNAL_STORAGE_MODE = os.getenv("SIGNAL_STORAGE_MODE", "ephemeral")
 signal_store = SignalStore(SIGNAL_DB_PATH, storage_mode=SIGNAL_STORAGE_MODE)
@@ -354,7 +373,7 @@ def get_ai_analyst_report(symbol: str) -> dict:
 
     with _ANALYST_CACHE_LOCK:
         cached = _ANALYST_CACHE.get(normalized)
-        if cached and time.monotonic() - cached[0] < 30:
+        if cached and time.monotonic() - cached[0] < 30 and _cached_analyst_report_is_fresh(cached[1]):
             return {**cached[1], "cache_status": "cached", "cache_age_seconds": round(time.monotonic() - cached[0], 3)}
 
     timeframe_rows = []
