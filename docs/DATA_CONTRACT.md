@@ -83,7 +83,7 @@ This bridge is intended to test whether browser-based AI clients can retrieve th
 
 
 ## Top 10,000 by market capitalization
-- `GET /api/v1/coins/top-market-cap-10000` returns exactly 10,000 CoinLore listings sorted by provider `rank` with USD quotes, fetched as 100 sequential 100-row pages. The legacy `/api/v1/coins/top-market-cap-1000` path remains as a compatibility alias and now returns the same 10,000-row snapshot.
+- `GET /api/v1/coins/top-market-cap-10000` returns exactly 10,000 CoinLore listings in the provider's documented market-cap order, fetched as 100 sequential 100-row pages. `market_cap_rank` is the one-based position in that ordered result; the raw nullable provider `rank` is preserved separately as `provider_rank`. The legacy `/api/v1/coins/top-market-cap-1000` path remains as a compatibility alias and now returns the same 10,000-row snapshot.
 - Each row contains provider ID, name, symbol, rank, USD price, USD market cap, 24-hour volume/change, provider quote timestamp, and service receipt timestamp.
 - The response is aggregated and always `live_verified=false`; it is not a venue-native trade, executable liquidity, or a Binance/Coinbase/Bybit/Kraken listing assertion.
 - The adapter uses CoinLore's keyless `/api/v2/tickers/` API; no credentials are required. It preserves provider `meta.synced_at` per row and service receipt time, validates continuous ranks 1–10,000 and descending market-cap values, and caches for five minutes.
