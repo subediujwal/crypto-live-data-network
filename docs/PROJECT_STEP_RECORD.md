@@ -607,8 +607,8 @@ Important: this review note may predate the current README and implementation. D
 - Made market overview, Top 100, Top 10,000, gainers/losers, global search, charts, exchange comparisons and technical-analysis data lazy-loaded on workspace entry.
 - Removed browser polling timers for prices (30s), hourly report (5m), Top 100 (5m), Top 10,000 (5m), multi-timeframe signal (5m), and charts (30s). Top 10,000 refresh status is checked every 15 seconds only while its directory/mover workspace is open.
 - Retained CoinLore pacing, per-asset research caching and explicit source timestamps/availability states. No bulk research crawl or paid resources added.
-- Keyless global directory/search was merged in PR #26 (46987403f75f7a26bc665ee9f5a1807d91af6023); this follow-up remains on fix/research-first-low-load-dashboard until exact-head CI and review pass.
-- No production deployment has been made for this follow-up. Render auto-deploy is disabled; deploy only after the follow-up PR is merged and build verified.
+- Keyless global directory/search was merged in PR #26 (46987403f75f7a26bc665ee9f5a1807d91af6023). The research-first low-load follow-up was subsequently merged in PR #28 at `b59541ace443f72e92504773c18f96427c7bc421` after exact-head CI passed.
+- No production deployment has been made for PR #28. Render auto-deploy is disabled; deployment is a separate authorization gate.
 
 
 ## 2026-12-24 — Binance Futures classical / quantum-inspired research framework
@@ -616,3 +616,10 @@ Important: this review note may predate the current README and implementation. D
 - Reframed user-provided metrics (14-day Sharpe, DSR, drawdown and leverage examples) as unverified research hypotheses; none is a validated strategy or accepted live-trading gate.
 - Corrected key technical overstatements and documented the assumptions/limitations of Kelly, QAOA vs quantum annealing, amplitude estimation, and linear-impact execution schedules.
 - No futures adapter, alpha, risk-sizing engine, optimizer, QPU or order functionality is claimed as implemented. Read-only research only; free sources only.
+
+
+## 2026-12-24 — PR #28 merged and verified
+- Merged PR #28, `Make the website research-first and reduce idle data load`, to `main` at `b59541ace443f72e92504773c18f96427c7bc421`.
+- Exact-head CI run `51636667109` passed for `3d27daf1a72189d06558525f90e429c7aa780002`, including backend tests, JavaScript syntax validation and frontend market-data regressions.
+- Production Render service remains Free with auto-deploy disabled. No deployment was triggered for this merge.
+- PR #28 also includes the Binance Futures hybrid classical/quantum-inspired strategy research specification. The specification is not an implemented strategy and contains explicit corrections/limitations for Kelly, CVaR, QAOA, QMC and execution impact assumptions.
