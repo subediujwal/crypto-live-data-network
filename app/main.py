@@ -46,6 +46,7 @@ ANALYST_MAX_EVENT_SKEW_SECONDS = 5
 ANALYSIS_CANDLE_CACHE_TTL_SECONDS = 15
 _BINANCE_ANALYSIS_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=256)
 _MULTI_TIMEFRAME_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=128)
+MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS = 12.0
 _RESEARCH_SUMMARY_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=256)
 WEB_DIR = Path(__file__).parent / "web"
 app.add_middleware(GlobalRequestBudgetMiddleware)
@@ -564,45 +565,101 @@ def get_multi_timeframe_analysis(
     """Compare separate Binance timeframes, caching candles but refreshing the trade."""
     def load_candle_bundle():
         results = []
+        deadline = (
+            time.monotonic() + MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS
+            if require_server_time else None
+        )
         server_time_ms = None
         server_time_error = None
         if require_server_time:
-            try:
-                server_time_ms = binance_adapter.get_server_time_ms()
-            except ExchangeDataError as exc:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
                 server_time_error = {
-                    "source": "binance", "error": str(exc),
-                    "upstream_status": exc.status_code, "retry_after": exc.retry_after,
+                    "source": "binance", "error": "The multi-timeframe candle bundle deadline expired before server time was fetched.",
+                    "upstream_status": None, "retry_after": None,
                 }
+            else:
+                try:
+                    server_time_ms = binance_adapter.get_server_time_ms(
+                        timeout_seconds=min(binance_adapter.timeout_seconds, remaining)
+                    )
+                except ExchangeDataError as exc:
+                    server_time_error = {
+                        "source": "binance", "error": str(exc),
+                        "upstream_status": exc.status_code, "retry_after": exc.retry_after,
+                    }
+
+        def append_deadline_row(interval: str, message: str | None = None):
+            results.append({
+                "timeframe": interval, "exchange": "binance",
+                "data_status": "unavailable", "live_verified": False,
+                "error": message or (
+                    f"Multi-timeframe candle bundle exceeded its "
+                    f"{MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS:g}-second deadline."
+                ),
+                "deadline_exceeded": True,
+                "fallback": {
+                    "used": False, "from": None, "primary_error": None,
+                    "primary_upstream_status": None,
+                },
+            })
+
         for interval in ("1h", "4h", "1d"):
             primary_error = None
+            if deadline is not None and deadline - time.monotonic() <= 0:
+                append_deadline_row(interval)
+                continue
             try:
                 if require_server_time:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        append_deadline_row(interval)
+                        continue
                     market = binance_adapter.get_klines(
-                        symbol, interval, limit, server_time_ms=server_time_ms
+                        symbol, interval, limit, server_time_ms=server_time_ms,
+                        timeout_seconds=min(binance_adapter.timeout_seconds, remaining),
                     )
                 else:
                     market = binance_adapter.get_klines(symbol, interval, limit)
+                if deadline is not None and time.monotonic() >= deadline:
+                    append_deadline_row(interval)
+                    continue
             except ValueError as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
             except ExchangeDataError as exc:
                 primary_error = exc
+                remaining = deadline - time.monotonic() if deadline is not None else None
+                if deadline is not None and remaining <= 0:
+                    append_deadline_row(interval, str(exc))
+                    continue
                 try:
-                    market = bybit_adapter.get_klines(symbol, interval, limit, category="spot")
+                    if deadline is not None:
+                        market = bybit_adapter.get_klines(
+                            symbol, interval, limit, category="spot",
+                            timeout_seconds=min(bybit_adapter.timeout_seconds, remaining),
+                        )
+                    else:
+                        market = bybit_adapter.get_klines(symbol, interval, limit, category="spot")
+                    if deadline is not None and time.monotonic() >= deadline:
+                        append_deadline_row(interval)
+                        continue
                 except ValueError as fallback_value_error:
                     raise HTTPException(status_code=422, detail=str(fallback_value_error)) from fallback_value_error
                 except ExchangeDataError as fallback_error:
-                    results.append({
-                        "timeframe": interval, "exchange": "bybit",
-                        "data_status": "unavailable", "live_verified": False,
-                        "error": str(fallback_error), "upstream_status": fallback_error.status_code,
-                        "retry_after": fallback_error.retry_after,
-                        "fallback": {
-                            "used": False, "from": "binance",
-                            "primary_error": str(primary_error),
-                            "primary_upstream_status": primary_error.status_code,
-                        },
-                    })
+                    if deadline is not None and time.monotonic() >= deadline:
+                        append_deadline_row(interval, str(fallback_error))
+                    else:
+                        results.append({
+                            "timeframe": interval, "exchange": "bybit",
+                            "data_status": "unavailable", "live_verified": False,
+                            "error": str(fallback_error), "upstream_status": fallback_error.status_code,
+                            "retry_after": fallback_error.retry_after,
+                            "fallback": {
+                                "used": False, "from": "binance",
+                                "primary_error": str(primary_error),
+                                "primary_upstream_status": primary_error.status_code,
+                            },
+                        })
                     continue
             try:
                 analysis = analyze_candles(market["candles"])
@@ -633,8 +690,9 @@ def get_multi_timeframe_analysis(
         successful = [item for item in results if "analysis" in item]
         if not successful:
             raise HTTPException(status_code=503, detail={
-                "error": "No timeframe data could be retrieved from Binance or Bybit.",
+                "error": "No timeframe data could be retrieved from Binance or Bybit before the bundle deadline.",
                 "results": results,
+                "deadline_seconds": MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS if require_server_time else None,
             })
         exchanges = sorted({item["exchange"] for item in successful})
         return {
@@ -642,6 +700,7 @@ def get_multi_timeframe_analysis(
             "exchanges": exchanges,
             "fallback_used": any(item.get("fallback", {}).get("used") for item in successful),
             "server_time_error": server_time_error,
+            "deadline_exceeded": any(item.get("deadline_exceeded") is True for item in results),
         }
 
     bundle, cache_status, cache_age = _MULTI_TIMEFRAME_CANDLE_CACHE.get_or_create(
@@ -684,6 +743,10 @@ def get_multi_timeframe_analysis(
             "exchange_server_time" if require_server_time and bundle.get("server_time_error") is None
             else "local_receipt_time" if require_server_time else "not_required"
         ),
+        "candle_bundle_deadline_seconds": (
+            MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS if require_server_time else None
+        ),
+        "candle_bundle_deadline_exceeded": bundle.get("deadline_exceeded", False),
         "live_verified": trade_verified,
         "timeframes": results,
         "limitations": [
@@ -694,6 +757,7 @@ def get_multi_timeframe_analysis(
             "No candle series is blended across exchanges. Mixed-venue timeframes must not be treated as one synchronized signal.",
             "A directional homepage signal requires a fresh, event-time-verified trade observation from the same exchange as all three candle windows.",
             "The conditional signal route requires Binance server time to verify Spot candle completion; local-clock fallback is not signal-eligible.",
+            "Signal candle collection is bounded by one 12-second aggregate deadline; per-provider calls receive only the remaining time.",
             "Candle data is historical context and is never marked live-verified.",
         ],
     }

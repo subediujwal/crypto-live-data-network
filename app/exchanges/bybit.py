@@ -142,7 +142,7 @@ class BybitAdapter:
             "category": category,
         }
 
-    def get_klines(self, symbol: str, interval: str, limit: int = 100, category: str = "spot") -> dict:
+    def get_klines(self, symbol: str, interval: str, limit: int = 100, category: str = "spot", *, timeout_seconds: float | None = None) -> dict:
         """Fetch Bybit V5 OHLCV candles without blending them with another venue."""
         normalized = symbol.strip().upper()
         if not normalized.isalnum() or not 5 <= len(normalized) <= 30:
@@ -160,11 +160,15 @@ class BybitAdapter:
             raise ValueError("Unsupported Bybit candle interval.")
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 1000:
             raise ValueError("limit must be an integer between 1 and 1000.")
+        if timeout_seconds is not None and (
+            isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)) or timeout_seconds <= 0
+        ):
+            raise ValueError("timeout_seconds must be positive when provided.")
 
         provider_interval, interval_seconds = intervals[interval]
         url = f"{self.base_url}/v5/market/kline?{urlencode({'category': category, 'symbol': normalized, 'interval': provider_interval, 'limit': limit})}"
         try:
-            payload = json.loads(self._http_get(url, self.timeout_seconds).decode("utf-8"))
+            payload = json.loads(self._http_get(url, self.timeout_seconds if timeout_seconds is None else timeout_seconds).decode("utf-8"))
         except ExchangeDataError:
             raise
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
