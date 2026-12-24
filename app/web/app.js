@@ -105,6 +105,7 @@ loadHealth();loadPrices();loadGlobalCoins();loadExchangeSnapshots();
 setInterval(()=>{if(!document.hidden)loadPrices();},30000);
 
 let chartLimit=80;
+let chartZoomTimer=null;
 async function loadChart(){
  const interval=$("chart-interval").value;
  const symbol=$("chart-symbol").value.trim().toUpperCase();
@@ -193,6 +194,6 @@ chartCanvas.addEventListener("pointerleave",()=>{
 });
 chartCanvas.addEventListener("wheel",event=>{
  if(!chartCanvas.__chartState)return;
- event.preventDefault();chartLimit=Math.max(20,Math.min(500,chartLimit+(event.deltaY>0?20:-20)));loadChart();
+ event.preventDefault();chartLimit=Math.max(20,Math.min(500,chartLimit+(event.deltaY>0?20:-20)));clearTimeout(chartZoomTimer);chartZoomTimer=setTimeout(loadChart,180);
 },{passive:false});
 const coinMatch=window.location.pathname.match(/^\/coin\/([A-Z0-9]{5,20})$/i);if(coinMatch)$("chart-symbol").value=coinMatch[1].toUpperCase();function updateCoinPageLink(){const symbol=$("chart-symbol").value.trim().toUpperCase();$("coin-page-link").href="/coin/"+encodeURIComponent(symbol);}updateCoinPageLink();$("chart-symbol").addEventListener("input",updateCoinPageLink);$("chart-interval").addEventListener("change",()=>{loadChart();loadAnalysis();});$("symbol-apply").addEventListener("click",()=>{loadChart();loadAnalysis();});$("chart-symbol").addEventListener("keydown",event=>{if(event.key==="Enter"){loadChart();loadAnalysis();}});window.addEventListener("resize",()=>{if($("chart-interval"))loadChart();});loadChart();if(coinMatch)loadAnalysis();
