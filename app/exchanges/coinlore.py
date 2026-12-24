@@ -179,7 +179,8 @@ class CoinLoreAdapter:
         }
         requested_at = datetime.now(timezone.utc).isoformat()
         sections = {}
-        rate_limited = False
+        stop_remaining = False
+        stop_reason = None
         with self._research_lock:
             cache = self._research_cache.setdefault(coin_id, {})
             for name, (path, parameter, ttl) in specs.items():
@@ -191,10 +192,10 @@ class CoinLoreAdapter:
                         "cache_age_seconds": round(now - cached[0], 2),
                     }
                     continue
-                if rate_limited:
+                if stop_remaining:
                     sections[name] = {
                         "status": "not_requested",
-                        "reason": "A previous CoinLore endpoint returned HTTP 429; remaining calls were stopped to respect provider limits.",
+                        "reason": stop_reason or "Remaining requests were stopped because the provider was unavailable.",
                         "source_timestamp": None, "received_at": None,
                     }
                     continue
@@ -214,15 +215,21 @@ class CoinLoreAdapter:
                         "source_timestamp": None,
                         "received_at": datetime.now(timezone.utc).isoformat(),
                     }
-                    if exc.status_code == 429:
-                        rate_limited = True
+                    if exc.status_code in (429, 503):
+                        stop_remaining = True
+                        stop_reason = f"A previous CoinLore endpoint returned HTTP {exc.status_code}; remaining calls were stopped to respect provider limits and availability."
                     continue
                 meta = payload.get("meta", {}) if isinstance(payload, dict) else {}
+                source_timestamp = None
+                if isinstance(meta, dict):
+                    source_timestamp = meta.get("synced_at")
+                if not source_timestamp and isinstance(payload, dict):
+                    source_timestamp = payload.get("updated_at") or payload.get("generated_at")
                 section = {
                     "status": "available",
                     "data": payload.get("data", payload) if isinstance(payload, dict) else payload,
                     "raw": payload,
-                    "source_timestamp": meta.get("synced_at") if isinstance(meta, dict) else None,
+                    "source_timestamp": source_timestamp,
                     "received_at": datetime.now(timezone.utc).isoformat(),
                     "cache_status": "fresh",
                     "cache_age_seconds": 0,
