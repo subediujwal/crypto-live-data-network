@@ -165,7 +165,7 @@ def _generate_hourly_research_snapshot() -> dict:
 
 
 @app.get("/api/v1/research/hourly/{report_name}", tags=["AI research"])
-def get_hourly_research_report(report_name: str) -> dict:
+def get_hourly_research_report(report_name: str, force: bool = Query(default=False)) -> dict:
     """Return an on-demand, one-hour-cached report without requiring a private GitHub token."""
     if report_name not in {"latest", "history"}:
         raise HTTPException(status_code=404, detail="Unknown research report.")
@@ -185,7 +185,7 @@ def get_hourly_research_report(report_name: str) -> dict:
         if cached_report is not None:
             age = max(0.0, now - cached_at)
             ttl = int(cached_report.get("cache_ttl_seconds", 3600))
-            if age < ttl:
+            if age < ttl and not force:
                 return {
                     **cached_report, "cache_status": "cached",
                     "cache_age_seconds": round(age, 2),
