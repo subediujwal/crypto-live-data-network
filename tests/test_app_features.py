@@ -91,9 +91,9 @@ def test_data_quality_reports_two_exchange_sources_and_global_catalogue():
     response = client.get("/api/v1/data-quality")
     assert response.status_code == 200
     body = response.json()
-    assert body["sources_configured"] == 7
+    assert body["sources_configured"] == 6
     assert {item["exchange"] for item in body["sources"] if "exchange" in item} == {"binance", "binance_futures", "coinbase", "bybit", "kraken"}
-    assert {item.get("provider") for item in body["sources"] if "provider" in item} == {"coinpaprika", "coinlore"}
+    assert {item.get("provider") for item in body["sources"] if "provider" in item} == {"coinlore"}
     assert body["live_verified"] is False
 
 
@@ -128,9 +128,9 @@ def test_top_market_cap_route_returns_exactly_100_aggregated_assets(monkeypatch)
         "received_at": "2026-12-24T00:00:01+00:00",
         "data_status": "aggregated_market_data", "live_verified": False,
     } for i in range(1, 101)]
-    monkeypatch.setattr(main.coinpaprika_adapter, "get_top_market_cap", lambda **kwargs: {
-        "schema_version": "1.0", "source": "CoinPaprika Free API",
-        "sort": "market_cap_desc", "limit": 100,
+    monkeypatch.setattr(main.coinlore_adapter, "get_top_market_cap", lambda **kwargs: {
+        "schema_version": "1.0", "source": "CoinLore API (aggregated market data)",
+        "sort": "market_cap_desc", "limit": 100, "snapshot_scope": "top_100_preview",
         "data_status": "aggregated_not_exchange_specific",
         "live_verified": False, "coins": rows,
     })
