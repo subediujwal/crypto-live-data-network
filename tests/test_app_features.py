@@ -170,3 +170,17 @@ def test_24h_stats_route_preserves_unverified_rolling_window_status(monkeypatch)
     assert response.status_code == 200
     assert response.json()["live_verified"] is False
     assert response.json()["quote_volume"] == "1000000"
+
+
+def test_data_quality_does_not_claim_exchange_connectivity_without_probes():
+    response = client.get("/api/v1/data-quality")
+    body = response.json()
+    assert body["status"] == "configured_not_checked"
+    assert all(source["status"] == "configured_not_checked" for source in body["sources"])
+
+
+def test_dashboard_requests_stats_independently_and_has_periodic_refresh():
+    script = client.get("/static/app.js").text
+    assert "Promise.allSettled" in script
+    assert 'setInterval(()=>{if(!document.hidden)loadPrices();},30000)' in script
+    assert "nextPriceRefreshAt" in script
