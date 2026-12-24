@@ -640,3 +640,10 @@ Important: this review note may predate the current README and implementation. D
 - Tests added for endpoint contract, feature calculations, cache, closed candles, rate-limit cooldown, route behavior and data-quality inventory. Initial CI failures were limited to stale source-count/order expectations and an invalid route fixture; fixes are in the branch and exact-head CI must pass before PR merge.
 - Strategy doc and API data contract now distinguish implemented public data ingestion from still-unimplemented risk, alpha, execution and quantum-inspired optimization stages.
 - No API keys, account endpoints, orders, paid resources or trading permissions added. This branch is not deployed.
+
+
+## 2026-12-24 — Binance Futures research workspace
+- Added a dedicated Binance Futures Research workspace to the research-first site with symbol, interval and candle-count controls, descriptive feature cards, per-section freshness/status and expandable JSON previews.
+- Workspace opening is idle; only the explicit Load button calls the read-only API. No new browser polling timer was introduced.
+- Added frontend regressions for the endpoint, UI controls, user-triggered fetch behavior and absence of periodic polling.
+- The new Futures adapter remains on `feat/binance-futures-readonly-research`; exact-head CI and PR review are required before merge. Production is not updated with this new feature.
