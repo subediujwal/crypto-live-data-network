@@ -210,6 +210,8 @@ def test_dashboard_requests_stats_independently_and_has_periodic_refresh():
     assert "Promise.allSettled" in script
     assert 'setInterval(()=>{if(!document.hidden)loadPrices();},30000)' in script
     assert "nextPriceRefreshAt" in script
+    assert 'if(delays.length)nextPriceRefreshAt=Date.now()+Math.max(...delays)*1000;' in script
+    assert 'else{$(ticker.toLowerCase()+"-price").textContent="—";$(ticker.toLowerCase()+"-meta").textContent="Exchange feed unavailable";}' in script
     assert "loadGlobalCoins" in script
     assert '$("chart-interval").addEventListener("change",()=>{loadChart();loadAnalysis();});' in script
 
