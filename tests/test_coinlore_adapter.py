@@ -671,11 +671,12 @@ def test_cache_only_top_10000_read_never_waits_for_long_refresh_lock():
     from concurrent.futures import ThreadPoolExecutor
 
     adapter = CoinLoreAdapter(http_get=lambda _url, _timeout: b"{}")
+    pool = ThreadPoolExecutor(max_workers=1)
     adapter._lock.acquire()
+    future = pool.submit(adapter.get_top_market_cap, allow_refresh=False)
     try:
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            future = pool.submit(adapter.get_top_market_cap, allow_refresh=False)
-            with pytest.raises(CoinLoreDataError):
-                future.result(timeout=1)
+        with pytest.raises(CoinLoreDataError):
+            future.result(timeout=1)
     finally:
         adapter._lock.release()
+        pool.shutdown(wait=True)
