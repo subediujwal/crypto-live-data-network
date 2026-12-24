@@ -11,6 +11,13 @@ def test_dashboard_and_static_assets_are_served():
     css = client.get("/static/styles.css")
     assert css.status_code == 200
     assert "color-scheme:dark" in css.text
+    script = client.get("/static/app.js")
+    assert script.status_code == 200
+    assert "Loading Binance candlestick data" in script.text
+    assert "canvas.getBoundingClientRect()" in script.text
+    assert 'href="#chart">Charts</a>' in page.text
+    assert page.text.index('id="chart"') < page.text.index('id="overview"')
+    assert 'id="price-chart"' in page.text
 
 
 def test_data_quality_reports_two_independent_sources():
