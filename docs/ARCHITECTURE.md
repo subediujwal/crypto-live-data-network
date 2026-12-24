@@ -43,3 +43,7 @@ No managed market-data database, persistent market-data collector, WebSocket con
 
 ## Derivatives market-data adapter
 `app/exchanges/binance_futures.py` extends the existing Binance HTTP/error-handling adapter for public USDⓈ-M futures market data. It provides mark/index price, funding history, current and 30-day open-interest history, and perpetual basis. It is separate from the Spot adapter and preserves futures venue identity, quote/units, source timestamps and freshness. No signed/private endpoint is used.
+
+
+## Market scanners
+`app/analysis/scanners.py` reuses the common indicator engine to produce completed-candle volatility and breakout classifications. API routes in `app/main.py` scan a bounded high-volume Binance Spot USDT universe and cache results for 60 seconds. Per-symbol failures remain explicit and do not suppress successful rows.
