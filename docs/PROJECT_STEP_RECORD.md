@@ -654,4 +654,12 @@ Important: this review note may predate the current README and implementation. D
 - Added a dedicated Binance Futures Research workspace to the research-first site with symbol, interval and candle-count controls, descriptive feature cards, per-section freshness/status and expandable JSON previews.
 - Workspace opening is idle; only the explicit Load button calls the read-only API. No new browser polling timer was introduced.
 - Added frontend regressions for the endpoint, UI controls, user-triggered fetch behavior and absence of periodic polling.
-- The new Futures adapter remains on `feat/binance-futures-readonly-research-rebased`; exact-head CI and PR review are required before merge. Production is not updated with this new feature.
+- The new Futures adapter was subsequently merged to `main` in PR #34 at `4e7c9cb5dd4631429df5b60c22bb3a4261becd74`; production is not updated with this new feature.
+
+
+## 2026-12-24 — Binance USD-M Futures research PR #34 merged
+- PR #34 merged at `4e7c9cb5dd4631429df5b60c22bb3a4261becd74`; exact-head CI run `51638946589` and post-merge main CI run `51639077049` passed.
+- Added the public read-only Futures adapter, on-demand API route and user-triggered research workspace. The UI does not fetch on open and adds no polling timer.
+- The API preserves source timestamps/freshness and only uses completed candles. Cache is 60 seconds, bounded to 128 entries, same-key concurrent requests are deduplicated, and 418/429/5xx cooldowns stop request bursts.
+- Descriptive features are not trading signals. Kelly/CVaR, alpha, execution-cost optimization and quantum-inspired optimizers are not implemented. No keys, paid resources, account endpoints or order execution added.
+- Production remains on deploy `dep-dcmlj7flot8c73a79us0` / commit `b59541ace443f72e92504773c18f96427c7bc421`. Render auto-deploy is disabled; PR #34 is merged but not deployed.
