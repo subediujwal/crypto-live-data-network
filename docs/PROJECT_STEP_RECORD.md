@@ -853,3 +853,19 @@ Important: this review note may predate the current README and implementation. D
 - Found documentation drift: `docs/ROADMAP.md` still described CoinGecko as the Top 10 source and marked existing coin research pages as pending; `docs/ARCHITECTURE.md` described an hourly scheduled workflow although `.github/workflows/hourly-research.yml` is manual `workflow_dispatch` only; `docs/FRONTEND_AND_ANALYSIS.md` did not describe the current coin research profile accurately.
 - No application code, Render configuration, repository visibility, secrets, provider, or production deployment was changed during this audit.
 - Next: align the roadmap/architecture/frontend docs and add the owner's foundation-first engineering requirement to shared project instructions; then re-audit the old signal/scanner proposal as a separate foundation task before porting anything.
+
+
+## 2026-12-25 — Analyst/signal proposal foundation audit
+
+- Reviewed the historical PR #2/#4 analyst, scanner, signal, storage, archive, workflow and UI changes against current `main`; no proposal code was merged.
+- Reused-foundation audit: current main already contains Binance/Coinbase recent-trade event checks, Bybit/Kraken read-only adapters, deterministic indicators, 1h/4h/1d analysis, on-demand research summaries, and a separate Binance Futures research adapter. The coin profile, separate-tab directory navigation and CoinLore daily chart are also already implemented.
+- Found a critical proposed quote-mismatch path: for a USDT pair, the analyst prefers Coinbase USD over Bybit USDT when Binance is unavailable, then uses that reference price with support/resistance and ATR derived from Binance USDT candles. Scenarios must use a fresh reference trade with the same quote currency as the candles or be withheld.
+- Found missing event-time alignment in cross-venue spread calculation. Each venue may individually pass freshness while observations are too far apart to compare; spread must require a documented maximum event-time skew.
+- Found ambiguous top-level `data_quality.status="verified"`: the proposal sets it when five historical candle analyses and one fresh recent trade exist, while the candle rows are explicitly not live-verified. Separate candle coverage from recent-trade freshness and scenario eligibility.
+- Found timeframe-duplication risk: successful row count can include duplicates while per-interval lookup overwrites them, allowing completeness/confidence to be inflated. Validate unique required intervals and bound scores to 0–100.
+- Found missing-indicator handling that counts absent RSI/MACD as negative votes and absent structure as a fallback vote. Missing evidence must remain unknown and should not be converted into a directional vote.
+- Confirmed useful conservative design elements: completed-candle analysis, 4h close activation, ambiguous intrabar collision state, non-probabilistic evidence-score disclosure, ephemeral SQLite warning, private GitHub archive, and a schedule variable gate.
+- Operational blockers: current Render service is publicly reachable; private/public preference remains unresolved; current main has no general authentication/rate limiting; archive reader requires a server-side read-only token not configured; recurring workflow remains disabled; old proposal contains a separate futures adapter that duplicates current-main research capability.
+- Full findings and required sequence are recorded in `docs/research/ANALYST_SIGNAL_FOUNDATION_REVIEW.md`.
+- No application code, Render settings, secrets, provider, paid resource, repository visibility or production deployment was changed during this audit.
+- Next: implement the pure analyst contract and regression tests on a fresh branch from current main. Do not port the old UI or expose expensive API routes until quote alignment, quality semantics, request bounds and access controls are addressed.
