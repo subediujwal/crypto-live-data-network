@@ -1034,3 +1034,11 @@ Important: this review note may predate the current README and implementation. D
 - Added tests for aggregate counter reporting, private-only authenticated metrics, public force denial, and existing force-refresh success/cooldown under valid private credentials.
 - Exact-head CI pending; do not merge until all backend/frontend checks pass and the diff is audited.
 - No Render settings, environment variables, secrets, provider credentials, paid resources, schedules or production deployment changed.
+
+
+## 2026-12-25 — Render website architecture correction
+
+- Corrected F-01/F-02 after inspecting `subediujwal/New-research` branch `website`, its README, `src/App.tsx`, `render.yaml`, and Render static deploy history.
+- The `new-research-market-dashboard` static site is an intentional, separate React + TypeScript Binance USDⓈ-M Futures dashboard. It calls Binance public Futures REST endpoints directly; it does not currently call `crypto-live-data-network-api`.
+- Latest static site deploy is live at `6c5b9a6ea078222364de2eab1d83816f6f79ce21`. The previous suggestion that the separate repository was a source mismatch is withdrawn.
+- The `crypto-live-data-network-api` service is behind its own GitHub `main` branch, but its integration role with the static dashboard is unconfirmed. Do not repoint services or deploy until the intended integration is established.
