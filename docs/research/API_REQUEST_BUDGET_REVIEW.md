@@ -14,7 +14,7 @@ Do not add the analyst/scanner API until request costs and access controls are b
 
 | Source/feature | Existing control | Remaining concern |
 |---|---|---|
-| CoinLore Top 10,000 | 100 pages; one-second request pacing; process-local cache for 300 seconds; single-flight background refresh; failed retries are cooled down for 300 seconds or longer provider Retry-After | Status GET can start refresh; direct cold-cache GET can fetch all pages synchronously |
+| CoinLore Top 10,000 | 100 pages; one-second request pacing; process-local cache for 300 seconds; single-flight background refresh; failed retries are cooled down for 300 seconds or longer provider Retry-After | Status GET is read-only and refresh requires explicit POST; direct cold-cache GET can still fetch all pages synchronously |
 | CoinLore directory | Full catalogue cache 24 hours; search cache 60 seconds; quote cache 60 seconds; page limit up to 100 | Cache is process-local; no endpoint-level caller quota |
 | CoinLore coin research | Up to 11 provider sections plus MCP research; sequential request lock and one-second pacing; section TTLs from 60 seconds to 24 hours; MCP composite cache 15 minutes | A first uncached asset can take many upstream calls; the global lock serializes all asset research |
 | CoinPaprika Top 100 | Process-local cache 300 seconds; limit 10–100 | Cache miss can consume a provider request; provider free quota is per IP |
@@ -45,7 +45,7 @@ Do not add the analyst/scanner API until request costs and access controls are b
 ## Recommended implementation sequence
 
 1. [x] Add a five-minute cooldown to repeated Top 10,000 refresh retries after failure; honour longer provider Retry-After values, preserve single-flight behaviour, and return HTTP 429 with a Retry-After header. The endpoint still returns a valid ready cache rather than forcing a new refresh.
-2. Separate status inspection from refresh initiation where the frontend can be safely updated. A read-only status endpoint should not unexpectedly start a 100-page job. Also make the direct Top 10,000 GET's cold-cache behaviour explicit because it can fetch all 100 pages synchronously.
+2. [x] Separate status inspection from refresh initiation: the status GET is read-only and the frontend uses an explicit POST control to start collection. [ ] Redesign the direct Top 10,000 GET cold-cache path, which can still fetch all 100 pages synchronously.
 3. [x] Add 15-second per-symbol caches for single-timeframe analysis, multi-timeframe analysis and research summary, keyed by normalized symbol and query parameters; include source/cache-age metadata and refresh live trade observations on every request.
 4. Add an in-process endpoint request budget for high-cost routes, with HTTP 429 and `Retry-After`; keep the limits conservative and documented.
 5. Protect force-refresh and force-regeneration operations behind private-mode authentication or a separate server-side admin token. Never accept an admin token in query parameters.
