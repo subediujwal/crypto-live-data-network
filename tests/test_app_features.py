@@ -1,0 +1,59 @@
+from fastapi.testclient import TestClient
+from app.main import app
+
+client = TestClient(app)
+
+
+def test_dashboard_and_static_assets_are_served():
+    page = client.get("/")
+    assert page.status_code == 200
+    assert "Crypto Live Data Network" in page.text
+    css = client.get("/static/styles.css")
+    assert css.status_code == 200
+    assert "color-scheme:dark" in css.text
+
+
+def test_data_quality_reports_two_independent_sources():
+    response = client.get("/api/v1/data-quality")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["sources_configured"] == 2
+    assert {item["exchange"] for item in body["sources"]} == {"binance", "coinbase"}
+    assert body["live_verified"] is False
+
+
+def test_coinbase_candle_endpoint_preserves_venue(monkeypatch):
+    from app import main
+    monkeypatch.setattr(main.coinbase_adapter, "get_candles", lambda product, granularity, start, end: {
+        "exchange":"coinbase", "symbol":product, "timeframe":granularity,
+        "live_verified":False, "candles":[]
+    })
+    response = client.get("/api/v1/candles/coinbase/BTC-USD?granularity=ONE_MINUTE&start=100&end=160")
+    assert response.status_code == 200
+    assert response.json()["exchange"] == "coinbase"
+
+
+def test_coinbase_candle_endpoint_rejects_bad_granularity():
+    response = client.get("/api/v1/candles/coinbase/BTC-USD?granularity=INVALID")
+    assert response.status_code == 422
+
+
+def test_analysis_endpoint_returns_source_aware_indicators(monkeypatch):
+    from app import main
+    candles=[]
+    for i in range(60):
+        close=100+i
+        candles.append({"open":str(close-0.5),"high":str(close+1),"low":str(close-1),
+                        "close":str(close),"volume":"10","open_time":str(i),"close_time":str(i+1)})
+    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit: {
+        "exchange":"binance","symbol":symbol,"timeframe":interval,
+        "source":"test","source_url":"https://example.invalid","received_at":"2026-01-01T00:00:00+00:00",
+        "data_status":"timestamped_candles","live_verified":False,"candles":candles[:limit]
+    })
+    response=client.get("/api/v1/analysis/binance/BTCUSDT?interval=1h&limit=60")
+    assert response.status_code == 200
+    body=response.json()
+    assert body["exchange"] == "binance"
+    assert body["live_verified"] is False
+    assert body["analysis"]["rsi_14"] == 100
+    assert body["analysis"]["trend"] == "bullish"
