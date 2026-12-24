@@ -105,7 +105,7 @@ test("top-100 section loads paginated aggregated market-cap rankings and labels 
 });
 
 
-test("hourly research dashboard loads persisted hourly reports and labels freshness", () => {
+test("hourly research dashboard loads tokenless cached snapshots and labels actual venues", () => {
   assert.ok(source.includes('const HOURLY_RESEARCH_URL="/api/v1/research/hourly/latest";'));
   assert.ok(source.includes('const HOURLY_HISTORY_URL="/api/v1/research/hourly/history";'));
   assert.match(source, /loadHourlyResearch\(\)/);
@@ -118,6 +118,13 @@ test("hourly research dashboard loads persisted hourly reports and labels freshn
   assert.match(html, /id="research-results"/);
   assert.match(html, /BTC · ETH · BNB · XRP · SOL/);
   assert.ok(cssForTest.includes(".research-grid"));
+  assert.match(source, /on_demand_hourly_cache/);
+  assert.match(source, /cache_ttl_seconds/);
+  assert.match(source, /marketExchange/);
+  assert.match(source, /venues\.length>1/);
+  assert.match(source, /CROSS-VENUE · DEGRADED/);
+  assert.match(source, /Bybit fallback/);
+  assert.match(html, /Next refresh eligible/);
 });
 
 test("production startup guards the optional refresh button and chart defaults to Coinbase", () => {
