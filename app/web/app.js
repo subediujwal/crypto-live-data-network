@@ -202,6 +202,7 @@ async function loadTop1000(){
   const data=await get("/api/v1/coins/top-market-cap-1000");
   if(!Array.isArray(data.coins)||data.coins.length!==1000)throw new Error("Provider did not return exactly 1,000 ranked assets.");
   top1000Data=data.coins;
+  renderTopMovers();
   const term=$("top-1000-search").value.trim().toLowerCase();
   top1000Filtered=term?top1000Data.filter(c=>[c.name,c.symbol,String(c.id)].some(v=>String(v||"").toLowerCase().includes(term))):top1000Data.slice();
   top1000Page=1;
@@ -211,12 +212,30 @@ async function loadTop1000(){
   $("top-1000-source").textContent=data.source+" · top 1,000 by reported USD market capitalization · aggregated, not exchange-specific · live_verified=false · dashboard refreshes every five minutes.";
  }catch(e){
   top1000Data=[];top1000Filtered=[];
+  renderTopMovers();
   body.innerHTML='<tr><td colspan="6" class="empty">Top-1,000 market data unavailable. '+safe(e.message)+(e.setup?"<br>"+safe(e.setup):"")+'</td></tr>';
   $("top-1000-updated").textContent="Rankings unavailable";
   $("top-1000-page-label").textContent="Rankings unavailable";
   $("top-1000-prev").disabled=true;$("top-1000-next").disabled=true;
   $("top-1000-source").textContent=e.message+(e.setup?" "+e.setup:"")+" · No stale or incomplete rankings are presented as current.";
  }finally{top1000Loading=false;}
+}
+function renderTopMovers(){
+ const specs=[
+  {id:"top-gainers",filter:coin=>coin.change_24h_pct>0,sort:(a,b)=>b.change_24h_pct-a.change_24h_pct,empty:"No positive 24-hour changes in the available snapshot."},
+  {id:"top-losers",filter:coin=>coin.change_24h_pct<0,sort:(a,b)=>a.change_24h_pct-b.change_24h_pct,empty:"No negative 24-hour changes in the available snapshot."}
+ ];
+ specs.forEach(spec=>{
+  const rows=$(spec.id+"-rows");
+  const movers=top1000Data.map(coin=>({...coin,change_24h_pct:Number(coin.change_24h_pct)})).filter(coin=>Number.isFinite(coin.change_24h_pct)&&spec.filter(coin)).sort(spec.sort).slice(0,20);
+  rows.innerHTML=movers.length?movers.map((coin,index)=>{
+   const change=(coin.change_24h_pct>0?"+":"")+coin.change_24h_pct.toFixed(2)+"%";
+   const updated=coin.source_timestamp?new Date(coin.source_timestamp).toLocaleString():"provider timestamp unavailable";
+   const received=coin.received_at?new Date(coin.received_at).toLocaleString():"receipt time unavailable";
+   return '<tr><td class="pair">#'+(index+1)+'</td><td class="asset">'+coinLogo(coin)+'<span class="coin-name">'+safe(coin.name)+'</span> <span class="pair">'+safe(coin.symbol)+'</span></td><td>'+fmt(coin.price_usd)+'</td><td class="'+(coin.change_24h_pct>0?"positive":"negative")+'">'+change+'</td><td><span class="tag">AGGREGATED · NOT LIVE-VERIFIED</span><small class="coin-time">Provider: '+safe(updated)+'<br>Received: '+safe(received)+'</small></td></tr>';
+  }).join(""):'<tr><td colspan="5" class="empty">'+spec.empty+'</td></tr>';
+  $(spec.id+"-updated").textContent="CoinLore · "+(top1000Data.length?"Top 1,000 snapshot · refreshed with market directory":"Snapshot unavailable");
+ });
 }
 function searchTop1000(){
  const term=$("top-1000-search").value.trim().toLowerCase();
