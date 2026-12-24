@@ -2,7 +2,7 @@ name: Frontend regression tests
 
 on:
   push:
-    branches: [main, fix/missing-market-values-display]
+    branches: ["**"]
   pull_request:
     branches: [main, fix/missing-market-values-display]
 
