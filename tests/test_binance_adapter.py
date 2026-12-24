@@ -112,6 +112,30 @@ def test_get_klines_normalizes_ohlcv_and_candle_boundary_timestamps():
         ("BTCUSDT", "1m", 501),
     ],
 )
+@pytest.mark.parametrize(("server_time_ms", "expected_closed"), [(1500, False), (2500, True)])
+def test_get_klines_uses_binance_server_time_for_candle_finality(server_time_ms, expected_closed):
+    def http_get(url, timeout):
+        if url.endswith("/api/v3/time"):
+            return json.dumps({"serverTime": server_time_ms}).encode("utf-8")
+        return json.dumps([sample_kline(open_ms=1000, close_ms=1999)]).encode("utf-8")
+
+    adapter = BinanceSpotAdapter(http_get=http_get)
+    result = adapter.get_klines("BTCUSDT", "1m", 10)
+
+    assert result["finality_reference"] == "binance_server_time"
+    assert result["server_time_ms"] == server_time_ms
+    assert result["candles"][0]["is_closed"] is expected_closed
+
+
+def test_get_klines_labels_local_clock_fallback_when_server_time_unavailable():
+    adapter = BinanceSpotAdapter(http_get=fake_response([sample_kline()]))
+    result = adapter.get_klines("BTCUSDT", "1m", 10)
+
+    assert result["finality_reference"] == "local_receipt_time_fallback"
+    assert result["server_time_ms"] is None
+    assert result["finality_time_error"]
+
+
 def test_get_klines_rejects_invalid_parameters(symbol, interval, limit):
     def should_not_run(url, timeout):
         raise AssertionError("Network must not be called for invalid parameters")
