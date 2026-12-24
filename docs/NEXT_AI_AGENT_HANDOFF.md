@@ -106,3 +106,11 @@ Do not leave the next agent with only a chat message. The repository is the dura
 - PR #4 code/test head: `c40a0a769bb26f4b89e31d29250b3874393b08db`; backend and frontend Actions completed successfully for this SHA. PR #4 remains open/stacked on PR #2; inspect fresh state before merge.
 - Live provider connectivity, production candle response, browser Network/Console, CORS, cold-start timing and chart rendering remain NOT VERIFIED. No production deployment or Render configuration change.
 - Next: inspect PR #2 diff; integrate in dependency order; obtain explicit deployment authorization separately; then perform the end-to-end Binance 1h verification and append exact evidence to `docs/PROJECT_STEP_RECORD.md`.
+
+
+## New owner request — OKX source (2026-12-24)
+- Owner requested adding OKX as an additional market-data source.
+- Read `docs/OKX_INTEGRATION_RESEARCH.md` before implementing.
+- Research is based on official OKX API v5 documentation. Public market-data endpoints need no authentication. Key implementation details: API-level `code == "0"` validation, native instrument IDs such as `BTC-USDT`, candle rows `[ts,o,h,l,c,vol,volCcy,volCcyQuote,confirm]`, milliseconds timestamps, and `confirm=1` for closed candles.
+- Use UTC-aligned candle bars (including `6Hutc` where needed) for cross-venue comparability; do not mix OKX UTC+8 bars with UTC bars without explicit labeling.
+- Integration is NOT implemented or live-verified. Next: inspect existing adapter abstractions/tests, implement isolated public OKX adapter, add mocked contract tests, then expose it in data-quality/API/UI without mixing venue data. Do not add secrets, paid services, or production changes.
