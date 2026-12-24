@@ -176,7 +176,8 @@ async function loadChart(){
   const received=d.received_at?new Date(d.received_at):null;
   const receivedLabel=received&&!Number.isNaN(received.getTime())?received.toLocaleString():"unavailable";
   $("chart-title").textContent=product+" · "+interval+" · COINBASE";
-  $("chart-meta").textContent=candles.length+" candles · "+firstTime.toLocaleString()+" — "+lastTime.toLocaleString()+" · last bucket "+lastCandle.open_time+" to "+lastCandle.close_time+" · service received "+receivedLabel+" · candle bucket, not latest trade";
+  const candleState=lastCandle.is_closed===false?"last candle forming":"last candle closed";
+  $("chart-meta").textContent=candles.length+" candles · "+firstTime.toLocaleString()+" — "+lastTime.toLocaleString()+" · last bucket "+lastCandle.open_time+" to "+lastCandle.close_time+" · "+candleState+" · service received "+receivedLabel+" · candle bucket, not latest trade";
   empty.classList.add("hidden");
  }catch(e){
   if(requestId!==chartRequestId)return;
