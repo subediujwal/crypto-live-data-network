@@ -179,16 +179,16 @@ def test_coin_research_returns_nine_sections_and_caches_each_endpoint():
     result = adapter.get_coin_research("90")
     assert result["asset_id"] == "90"
     assert result["data_status"] == "complete"
-    assert len(result["available_sections"]) == 9
+    assert len(result["available_sections"]) == 11
     assert set(result["sections"]) == {
         "quote", "profile", "markets", "liquidity", "social",
-        "history", "technicals", "performance", "forecast",
+        "history", "intraday", "sparklines", "technicals", "performance", "forecast",
     }
-    assert len(calls) == 9
+    assert len(calls) == 11
     assert result["sections"]["profile"]["source_timestamp"] == "2026-12-24T20:00:00Z"
 
     cached = adapter.get_coin_research("90")
-    assert len(calls) == 9
+    assert len(calls) == 11
     assert cached["sections"]["quote"]["cache_status"] == "cached"
 
 
