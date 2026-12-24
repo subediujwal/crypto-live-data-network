@@ -1,16 +1,15 @@
 # Next AI Agent Handoff — Crypto Live Data Network
 
-**Current status — 2026-12-25 (supersedes the older handoff sections below)**
+**Current status — 2026-12-25 (supersedes older status sections below)**
 
-- Active task: strengthen source provenance and directory data contracts before touching the production website.
-- Active draft PR #39: https://github.com/subediujwal/crypto-live-data-network/pull/39
-- Active branch: `foundation/source-provenance-audit`. Review the current branch head and exact-head GitHub Actions result before merging.
-- User confirms the project is for personal research for now. Provisional provider roles: CoinPaprika Top 100 primary with clearly labelled CoinLore fallback; CoinLore Top 10,000 and global directory; venue-native exchange feeds remain separate.
-- PR #39 adds page-level CoinLore timestamp consistency, safer CoinPaprika and Binance timestamp/numeric parsing, persistent provider attribution, and CoinLore directory/search finite-number and timestamp normalization. Missing optional metrics remain null and are listed in `missing_fields`.
-- Latest exact-head CI passed on commit `0bc30df8c944181c062deaba330d639e896e2da5`: backend 157 passed / 1 warning, frontend JavaScript syntax passed, and Node frontend market-data regression tests passed. Earlier failed runs exposed and helped correct the all-null quote status contract.
-- No provider replacement, paid service, production merge, Render configuration change, or deployment has been made. Production deployment remains subject to explicit owner approval.
-- Read `docs/research/SOURCE_PROVIDER_AUDIT.md` for provider terms and source-role decisions. Historical sections below are retained as project chronology and may describe older branches/PRs.
-
+- Authoritative remaining-work tracker: `docs/WEBSITE_COMPLETION_CHECKLIST.md`. Always start with its first unchecked task; inspect the current repository and exact-head CI before editing.
+- PR #75 was merged into `main` at `0e824bc1812378bb3fa7cc7d148483065f5a7151`. The merged website keeps Global Coin Search and individual profiles, removes the redundant Top 10,000 directory and dependent mover pages, and includes conditional three-timeframe BUY/SELL/HOLD research.
+- Active follow-up branch: `feat/signal-hardening-followup`, based directly on main commit `114cd6e41735571da47e3386f5bf551af798af03`. It is a clean one-commit follow-up containing 20 changed files; it supersedes the historical `feat/global-search-market-signals` branch.
+- Follow-up hardening corrects BUY/SELL invalidation pivots relative to the verified live price and uses Binance server time to determine candle finality. Local-clock-only candle finality is explicitly marked and cannot authorize a directional scenario.
+- Exact-head CI passed on the preceding feature snapshot `a4030c59fbe61ed09eaac63aeeb7e25296dcb1dc`, run 51683336561: backend 254 passed / 1 warning, frontend syntax passed, frontend regression 22 passed / 0 failed. Re-run and record CI on the clean follow-up branch before creating/merging its PR.
+- Source licensing is a P0 public-release gate. CoinLore API usage requires visible attribution; Binance API Market Data Terms v1.0 (2026-12-04) apply CC BY-NC-SA 4.0, restrict commercial use, derivative feed hosting and compensated third-party signal distribution. Do not monetize or distribute paid/compensated signals using Binance-derived data; obtain written clarification for public website display or switch to a source whose license clearly permits it.
+- No paid services, exchange secrets, automatic orders or production deployment are authorized by this code branch. Do not change Render configuration or deploy until access, licensing and smoke-test gates are resolved.
+- Historical sections below are retained for chronology only; their branch/PR references may be obsolete.
 
 Last updated: 2026-12-24
 
