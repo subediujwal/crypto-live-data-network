@@ -69,3 +69,10 @@ No rate limiter, provider adapter, environment variable, Render configuration, s
 PR #47 was merged as `46e4b155fe50fccbae0d824cb782392e007ff123`. A failed background refresh now records its failure time; an explicit retry is blocked for at least five minutes, or longer if CoinLore's provider cooldown requires it. The API returns HTTP 429 and `Retry-After`. The ready-cache behaviour is unchanged: `force=True` does not bypass a valid cache. PR CI run `51673240040` and merged-main run `51673327505` passed 185 backend tests / 1 existing warning, frontend syntax and frontend market-data regressions.
 
 Still pending: read-only status separation, cold-cache direct GET behaviour, route-level per-symbol caches, general request budgets/rate limits, trusted client identity and metrics.
+
+
+## Frontend cooldown feedback follow-up — 2026-12-25
+
+- Backend cooldown and HTTP 429 retry metadata are already merged and CI-verified in main commit `46e4b155fe50fccbae0d824cb782392e007ff123`.
+- The frontend retry handler previously read `detail.error`, while the API sends `detail.message`; it also ignored `retry_after_seconds` / `Retry-After`. This made the wait unclear and allowed repeated button clicks during cooldown.
+- Frontend follow-up displays the server message and wait, disables the retry button for the returned cooldown, and re-enables it afterward. A frontend regression test covers this behaviour.
