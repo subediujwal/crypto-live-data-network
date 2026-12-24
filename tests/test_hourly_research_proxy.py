@@ -28,6 +28,7 @@ def _summary(symbol, exchange="bybit", fallback=True):
 def _reset_cache(monkeypatch):
     monkeypatch.setattr(main, "_hourly_research_cache", {"cached_at": 0.0, "report": None})
     monkeypatch.setattr(main, "_hourly_research_history", [])
+    monkeypatch.setattr(main, "_hourly_force_refresh_last_started_at", {})
 
 
 def test_hourly_research_latest_works_without_private_github_token(monkeypatch):
@@ -117,4 +118,45 @@ def test_hourly_research_force_refresh_bypasses_fresh_process_cache(monkeypatch)
     assert first.status_code == forced.status_code == 200
     assert first.json()["cache_status"] == "fresh"
     assert forced.json()["cache_status"] == "fresh"
+    assert len(calls) == 10
+
+
+def test_hourly_force_refresh_has_five_minute_cooldown(monkeypatch):
+    _reset_cache(monkeypatch)
+    calls = []
+
+    def fake_summary(symbol, interval, limit):
+        calls.append(symbol)
+        return _summary(symbol)
+
+    monkeypatch.setattr(main, "get_research_summary", fake_summary)
+    initial = client.get("/api/v1/research/hourly/latest")
+    forced = client.get("/api/v1/research/hourly/latest?force=true")
+    cached = client.get("/api/v1/research/hourly/latest")
+    blocked = client.get("/api/v1/research/hourly/latest?force=true")
+
+    assert initial.status_code == forced.status_code == cached.status_code == 200
+    assert cached.json()["cache_status"] == "cached"
+    assert blocked.status_code == 429
+    assert blocked.headers["retry-after"] == "300"
+    assert blocked.json()["detail"]["retry_after_seconds"] == 300
+    assert len(calls) == 10
+
+
+def test_hourly_force_refresh_is_allowed_after_cooldown(monkeypatch):
+    _reset_cache(monkeypatch)
+    calls = []
+
+    def fake_summary(symbol, interval, limit):
+        calls.append(symbol)
+        return _summary(symbol)
+
+    monkeypatch.setattr(main, "get_research_summary", fake_summary)
+    first = client.get("/api/v1/research/hourly/latest?force=true")
+    main._hourly_force_refresh_last_started_at["latest"] = (
+        main.time.monotonic() - main._hourly_force_refresh_cooldown_seconds - 1
+    )
+    second = client.get("/api/v1/research/hourly/latest?force=true")
+
+    assert first.status_code == second.status_code == 200
     assert len(calls) == 10

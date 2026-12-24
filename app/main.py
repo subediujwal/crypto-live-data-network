@@ -100,6 +100,8 @@ HOURLY_RESEARCH_CANDLES = 100
 _hourly_research_lock = threading.Lock()
 _hourly_research_cache: dict = {"cached_at": 0.0, "report": None}
 _hourly_research_history: list[dict] = []
+_hourly_force_refresh_cooldown_seconds = 300
+_hourly_force_refresh_last_started_at: dict[str, float] = {}
 
 
 def _hourly_research_history_entry(report: dict) -> dict:
@@ -175,7 +177,7 @@ def _generate_hourly_research_snapshot() -> dict:
 
 @app.get("/api/v1/research/hourly/{report_name}", tags=["AI research"])
 def get_hourly_research_report(report_name: str, force: bool = Query(default=False)) -> dict:
-    """Return an on-demand, one-hour-cached report without requiring a private GitHub token."""
+    """Return an on-demand cached report; forced regeneration is limited to one per five minutes."""
     if report_name not in {"latest", "history"}:
         raise HTTPException(status_code=404, detail="Unknown research report.")
     if report_name == "history":
@@ -199,6 +201,23 @@ def get_hourly_research_report(report_name: str, force: bool = Query(default=Fal
                     **cached_report, "cache_status": "cached",
                     "cache_age_seconds": round(age, 2),
                 }
+
+        if force:
+            last_forced_at = _hourly_force_refresh_last_started_at.get(report_name)
+            if last_forced_at is not None:
+                remaining = _hourly_force_refresh_cooldown_seconds - (now - last_forced_at)
+                if remaining > 0:
+                    retry_after = max(1, int(remaining + 0.999))
+                    raise HTTPException(
+                        status_code=429,
+                        detail={
+                            "error": "Forced hourly research refresh is cooling down.",
+                            "retry_after_seconds": retry_after,
+                            "cooldown_seconds": _hourly_force_refresh_cooldown_seconds,
+                        },
+                        headers={"Retry-After": str(retry_after)},
+                    )
+            _hourly_force_refresh_last_started_at[report_name] = now
 
         report = _generate_hourly_research_snapshot()
         _hourly_research_cache["report"] = report
