@@ -116,3 +116,17 @@ Important: this review note may predate the current README and implementation. D
 - Tests: not run; documentation-only change.
 - Production: not checked during this handoff.
 - Next: Claude should follow Step 1 and then complete Steps 2–5 before proposing code changes.
+
+
+### 2026-12-24 — Shared continuous AI engineering mandate added
+- Task: DOCS-AI-MANDATE-001.
+- Owner request: improve the website layout and real-time data display, add background market analysis with evidence-based buy/sell research signals, fix defects, make the interface attractive and accurate, and provide a shared repository instruction for Claude and other AI contributors.
+- Baseline: read `CLAUDE.md`, this record, README, architecture, and data-contract documentation on the current default branch. Repository currently documents FastAPI, Binance/Coinbase public data, chart/analysis APIs, and known limits: no persistent collector, no WebSocket consumer, no durable database, and candle/ticker verification limitations. These are README/documentation claims pending source and runtime verification.
+- Open PR observed: #2, `fix/missing-market-values-display`, remains open and unmerged at inspection. Do not overwrite its branch; review its CI and diff separately.
+- Decision: add an append-only shared mandate on a dedicated documentation branch; keep the project free-only, prohibit trading execution and secret handling, and require explicit deployment authorization. Background scanning must be honest about free-host sleep/restart and persistence constraints; no false promise of uninterrupted execution.
+- Files changed: `docs/AI_AGENT_MANDATE.md` (new); `CLAUDE.md` (link to shared mandate).
+- Tests: not run; documentation-only changes.
+- Production: not checked; no deployment or infrastructure changes.
+- Commit SHA: pending final documentation commit and branch/PR review.
+- Remaining limitations: application code, real-time chart rendering, signal scanner, and the five requested candle intervals have not been changed or verified by this documentation task.
+- Next: inspect source tree and latest CI/PR state; reproduce chart invisibility and the five known data defects; implement chart/data fixes first; then design and test the background research scanner within free-tier constraints.
