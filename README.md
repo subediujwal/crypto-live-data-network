@@ -11,7 +11,7 @@ A source-aware cryptocurrency market-data, analytics, research, and decision-sup
 - Features are complete only after tests and operational verification.
 
 ## Current implementation
-The FastAPI service provides a responsive dashboard, a CoinPaprika-ranked top-100 table, a CoinLore-ranked top-10,000 market-cap directory, a keyless CoinLore global asset catalogue and search, Binance Spot and Bybit Spot OHLCV candles, Coinbase public OHLCV candles, and deterministic technical analysis. Binance remains the primary candle source for multi-timeframe research; failed intervals may use Bybit as a separately labelled fallback. Exchange venues remain independent. Ticker/candle timestamps are interpreted according to the source contract; the API deliberately keeps `live_verified=false` because the implemented endpoints do not establish latest-trade freshness.
+The FastAPI service provides a responsive dashboard, a CoinPaprika-ranked top-100 table, a CoinLore-ranked top-10,000 market-cap directory, a keyless CoinLore global asset catalogue and search, Binance Spot and Bybit Spot OHLCV candles, Coinbase public OHLCV candles, and deterministic technical analysis. Binance remains the primary candle source for multi-timeframe research; failed intervals may use Bybit as a separately labelled fallback. Exchange venues remain independent. Ticker/candle timestamps are interpreted according to the source contract. Candle windows remain `live_verified=false`; only a same-venue recent trade with a fresh exchange event timestamp can pass the `live_verified` check.
 
 ## Run locally
 Requirements: Python 3.11+.
@@ -48,7 +48,7 @@ Recent-trade endpoints mark an observation verified only when the exchange event
 - `GET /api/v1/analysis/binance/BTCUSDT?interval=1h&limit=100` — RSI, MACD, EMA, Bollinger Bands, ATR, VWAP, momentum, realized volatility, pivot support/resistance, breakout and market-structure labels.
 - `GET /assistant/market/BTCUSDT?interval=15m&limit=100` — uncached, browser-readable HTML rendering of the same AI research snapshot, for clients that cannot expose JSON responses.
 - `GET /api/v1/research/summary/BTCUSDT?interval=1h&limit=100` — versioned AI-friendly snapshot with latest trade only when it belongs to the candle venue; Binance candles are primary and Bybit Spot is a separately labelled fallback.
-- `GET /api/v1/analysis/multi-timeframe/BTCUSDT?limit=100` — Binance-primary 1h, 4h and 1d analysis with a Bybit Spot fallback for failed intervals. Each timeframe retains its actual venue, source URL and receipt time; mixed-venue frames are explicitly marked and the homepage refuses to issue a cross-venue directional signal.
+- `GET /api/v1/analysis/multi-timeframe/BTCUSDT?limit=100` — Binance-primary 1h, 4h and 1d analysis with a Bybit Spot fallback for failed intervals. Each timeframe retains its actual venue, source URL and receipt time; mixed-venue frames are explicitly marked and the homepage refuses to issue a cross-venue directional signal. A BUY/SELL research signal also requires a fresh, event-time-verified trade from the same venue as all three candle windows; otherwise it shows NO QUALIFIED SIGNAL.
 - `GET /docs` and `GET /openapi.json` — interactive and machine-readable API contracts.
 
 ## Deployment
