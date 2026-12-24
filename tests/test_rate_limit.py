@@ -1,6 +1,3 @@
-import asyncio
-import json
-
 from starlette.responses import JSONResponse
 from starlette.testclient import TestClient
 from starlette.applications import Starlette
@@ -49,7 +46,7 @@ def test_unconfigured_paths_and_methods_are_not_limited():
     rule = RateLimitRule("test", "/limited/", 1, 60, methods=("POST",))
     application.add_middleware(EndpointRateLimitMiddleware, rules=(rule,))
     with TestClient(application) as client:
-        assert client.get("/limited/item").status_code == 404
+        assert client.get("/limited/item").status_code == 200
         assert client.get("/ordinary").status_code == 200
 
 
@@ -81,4 +78,5 @@ def test_default_rules_cover_expensive_routes_and_not_health():
     }
     assert ("coin-research", "/api/v1/coin-research/", ("GET",)) in paths
     assert ("top-10000-refresh-trigger", "/api/v1/coins/top-market-cap-10000/refresh", ("POST",)) in paths
+    assert ("top-10000-legacy-alias", "/api/v1/coins/top-market-cap-1000", ("GET",)) in paths
     assert all(not rule.matches("/api/v1/health", "GET") for rule in DEFAULT_RATE_LIMIT_RULES)
