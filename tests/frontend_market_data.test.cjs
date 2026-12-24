@@ -167,3 +167,18 @@ test("cryptocurrency logos appear in all directories with resilient fallbacks", 
   assert.match(html, /Cryptocurrency logos are visual references only/);
   assert.ok(cssForTest.includes(".coin-logo-image"));
 });
+
+
+test("Top 10,000 assets link to ranked research profiles with source-aware detail sections", () => {
+  assert.match(source, /\/api\/v1\/coin-research\//);
+  assert.match(source, /function openAssetResearch/);
+  assert.match(source, /function loadCoinResearch/);
+  assert.match(source, /data-search-coin-id/);
+  assert.match(source, /href="\/asset\//);
+  assert.match(source, /coinResearchRank\+delta/);
+  assert.match(html, /id="coin-research"/);
+  assert.match(html, /id="coin-research-prev"/);
+  assert.match(html, /id="coin-research-next"/);
+  assert.match(html, /View complete provider response/);
+  assert.ok(cssForTest.includes('body[data-view="coin-research"] #coin-research'));
+});
