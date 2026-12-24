@@ -500,3 +500,5 @@ Important: this review note may predate the current README and implementation. D
 - Follow-up validation hardening: provider asset IDs must be present and unique across the full snapshot; added a regression test for duplicate IDs. Corrected the 100-page cache test expectation (100 upstream calls on cold fill, no additional calls on cache hit).
 - Updated API tests to expect 10,000 rows on the canonical endpoint and test the canonical provider-unavailable response. Updated the source inventory and Top Gainers/Losers labels to say Top 10,000.
 - An earlier CI run completed 93 tests successfully and failed only because the cache test still expected 10 requests; this mismatch is corrected in the current branch. New exact-head CI is pending. Do not merge or deploy until it passes.
+
+- CoinLore's current v2 reference explicitly allows `rank: null` and documents `/tickers/` as market-cap ordered. The adapter now derives the directory's one-based rank from the provider's ordered page position, preserves nullable source `rank` as `provider_rank`, and adds a regression test. It still validates descending market-cap values and full 1–10,000 coverage.
