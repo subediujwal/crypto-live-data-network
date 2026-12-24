@@ -73,6 +73,12 @@ The summary is not persisted. A verified recent trade does not make the historic
 ## Multi-timeframe analysis
 `GET /api/v1/analysis/multi-timeframe/{symbol}?limit=100` independently fetches and analyzes Binance 1h, 4h and 1d candles. Each timeframe has its own source, receipt timestamp, candle count and verification status. A failed timeframe is reported as unavailable while successful timeframes are retained; if all fail, the endpoint returns 503 with per-timeframe errors. This is not a synchronized cross-timeframe snapshot.
 
+## Global Coin Search and provider identity
+
+The browser's Global Coin Search uses CoinLore v2. Text queries are sent to `/search/?q=...`, which supports names, symbols, slugs and token contract addresses and returns up to 20 provider-ranked matches. Numeric CoinLore provider IDs are not treated as ordinary text search: they resolve through `/price/?ids={id}&include=market_cap,volume_24h,change_24h`, whose response preserves the exact ID, name, symbol, slug and optional USD market fields. Unknown IDs and zero-result text queries return an empty result set; the UI must not fabricate a match or map an ambiguous ticker to a single asset.
+
+Official provider reference: https://dev.coinlore.com/cryptocurrency-data-api (Search and Simple prices sections). Provider text-search and exact-ID behavior are distinct and must remain separately tested.
+
 ## Conditional Binance Spot market signal
 
 `GET /api/v1/analysis/signal/{symbol}` returns an on-demand, conditional BUY/SELL/HOLD research report. It has a shared process-local budget of 6 requests per 60 seconds. Candle analysis is cached for 15 seconds; the recent Binance trade is fetched on every request.
