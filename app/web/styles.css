@@ -59,7 +59,7 @@ html{scroll-padding-top:92px}
 body:not([data-view]) main>.hero,body:not([data-view]) main>.section{display:none}
 body[data-view] #app-home{display:none}
 body[data-view] main>.hero,body[data-view] main>.section{display:none}
-body[data-view="hourly-research"] #hourly-research,body[data-view="overview"] #overview,body[data-view="top-gainers"] #top-gainers,body[data-view="top-losers"] #top-losers,body[data-view="top-1000"] #top-1000,body[data-view="coin-research"] #coin-research,body[data-view="top-coins"] #top-coins,body[data-view="markets"] #markets,body[data-view="chart"] #chart,body[data-view="exchange-comparison"] #exchange-comparison,body[data-view="analysis"] #analysis,body[data-view="data-contract"] #data-contract{display:block}
+body[data-view="hourly-research"] #hourly-research,body[data-view="market-research"] #market-research,body[data-view="overview"] #overview,body[data-view="coin-research"] #coin-research,body[data-view="top-coins"] #top-coins,body[data-view="markets"] #markets,body[data-view="chart"] #chart,body[data-view="exchange-comparison"] #exchange-comparison,body[data-view="analysis"] #analysis,body[data-view="data-contract"] #data-contract{display:block}
 .app-home{padding:38px 0 46px;min-height:calc(100vh - 150px)}
 .home-welcome{padding:10px 0 30px}
 .home-welcome h1{font:760 clamp(29px,5vw,43px)/1.12 system-ui;letter-spacing:-1.5px;margin:0;color:#111827}
@@ -172,3 +172,24 @@ body[data-view="coin-research"] #coin-research{display:block}
 
 /* Provider credits meet the CoinPaprika minimum 10pt attribution size and remain visually distinct. */
 .provider-attribution{font-size:13.333px!important;font-weight:700;color:var(--blue)!important;text-decoration:underline;text-underline-offset:3px;}
+
+.analyst-controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:14px 0}
+.analyst-controls label{display:grid;gap:6px;color:#64748b;font:700 10px system-ui;letter-spacing:.3px;min-width:220px}
+.analyst-controls input{border:1px solid #d1d5db;border-radius:7px;padding:10px 12px;font:12px system-ui;color:#111827;text-transform:uppercase}
+.analyst-summary{margin:14px 0}.analyst-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.analyst-summary-grid article,.analyst-scenario,.analyst-subpanel{border:1px solid var(--line);border-radius:9px;background:#fff;padding:14px}
+.analyst-summary-grid article span,.analyst-summary-grid article b,.analyst-summary-grid article small{display:block}
+.analyst-summary-grid article span,.analyst-level-grid span{font:700 9px system-ui;color:#64748b;letter-spacing:.45px}
+.analyst-summary-grid article b{font:700 17px system-ui;margin:7px 0;color:#111827}.analyst-summary-grid article small{font-size:10px;color:#64748b;line-height:1.5}
+.analyst-scenario-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.analyst-scenario{border-top:3px solid #64748b}.analyst-scenario.buy{border-top-color:#16a34a}.analyst-scenario.sell{border-top-color:#dc2626}.analyst-scenario.unavailable{background:#f8fafc}
+.analyst-scenario-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.analyst-scenario h3{font:750 14px system-ui;margin:0;color:#111827}
+.analyst-scenario-note{font-size:10px;color:#64748b;margin:8px 0 12px}
+.analyst-level-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.analyst-level-grid>div{background:#f8fafc;border:1px solid #eef0f3;border-radius:7px;padding:10px;min-width:0}
+.analyst-level-grid span,.analyst-level-grid b{display:block}.analyst-level-grid b{font:650 12px system-ui;color:#111827;margin-top:6px;overflow-wrap:anywhere}
+.analyst-activation{font-size:11px;line-height:1.55;color:#334155;background:#f8fafc;border-radius:7px;padding:10px;margin:11px 0}
+.analyst-subpanel{margin-top:12px}.analyst-subpanel .section-head{margin-bottom:10px}.analyst-subpanel h3{font:700 14px system-ui;margin:0}.analyst-subpanel .section-head p{margin:4px 0 0}
+.analyst-table-wrap{margin:0}.analyst-table-wrap table{min-width:850px}#analyst-quality{margin-top:12px}
+@media(max-width:850px){.analyst-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.analyst-scenario-grid{grid-template-columns:1fr}}
+@media(max-width:480px){.analyst-summary-grid{grid-template-columns:1fr 1fr}.analyst-controls label{width:100%}.analyst-controls .primary{width:100%;justify-content:center}.analyst-scenario{padding:12px}.analyst-level-grid{gap:7px}}
