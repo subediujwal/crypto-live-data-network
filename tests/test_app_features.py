@@ -57,3 +57,14 @@ def test_analysis_endpoint_returns_source_aware_indicators(monkeypatch):
     assert body["live_verified"] is False
     assert body["analysis"]["rsi_14"] == 100
     assert body["analysis"]["trend"] == "bullish"
+
+def test_recent_trade_routes_keep_exchange_identity(monkeypatch):
+    from app import main
+    monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol, age: {
+        "exchange":"binance","symbol":symbol,"live_verified":True,"data_status":"verified_recent_trade"
+    })
+    monkeypatch.setattr(main.coinbase_adapter, "get_recent_trade", lambda product, age: {
+        "exchange":"coinbase","symbol":product,"live_verified":True,"data_status":"verified_recent_trade"
+    })
+    assert client.get("/api/v1/last-trade/binance/BTCUSDT").json()["exchange"] == "binance"
+    assert client.get("/api/v1/last-trade/coinbase/BTC-USD").json()["exchange"] == "coinbase"
