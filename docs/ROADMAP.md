@@ -70,3 +70,6 @@
 
 - [x] Implement Binance Spot completed-candle volatility and breakout scanners with source metadata, caching, partial failure handling and dashboard workspaces.
 - [ ] DEX/DeFi provider integration remains BLOCKED pending explicit public redistribution rights or a suitable open-data licence; see `docs/PROVIDER_LICENSE_REVIEW.md`.
+
+- [x] Add exchange-local stablecoin/USDT deviation monitor without claiming global supply or direct USD peg data.
+- [ ] Global stablecoin supply/market-cap coverage remains blocked pending a provider licence permitting public redistribution.
