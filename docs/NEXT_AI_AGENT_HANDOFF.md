@@ -438,7 +438,7 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 - Removed browser timers for prices, hourly research, Top 100, Top 10,000, multi-timeframe signal and chart. Top 10,000 background-refresh progress is polled every 15 seconds only while its directory/mover workspace is active.
 - Coin profiles remain the primary research feature and are fetched only for the selected asset. Existing REST/MCP pacing and caches remain in place; no bulk prefetch.
 - CoinLore directory quote normalization accepts both USD field names and price / market_cap / volume_24h variants; numeric IDs are normalized to strings.
-- Tests passed at exact head `3d27daf1a72189d06558525f90e429c7aa780002`; PR #28 was reviewed and merged as `b59541ace443f72e92504773c18f96427c7bc421`. Production deployment remains separate and Render auto-deploy is disabled.
+- Tests passed at exact head `3d27daf1a72189d06558525f90e429c7aa780002`; PR #28 was merged as `b59541ace443f72e92504773c18f96427c7bc421`. Production deployment `dep-dcmlj7flot8c73a79us0` is now `live` on Render Free. Homepage and health-check requests returned HTTP 200.
 - Preserve the no-cost rule. Do not add a database, paid plan, subscriptions or API secrets.
 
 
@@ -456,3 +456,12 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 - Render service remains Free, branch `main`, auto-deploy disabled. No production deploy was triggered for PR #28. Keep the deployed site/version distinct from merged `main` until a separately authorized deployment is made.
 - Known independent production issue: hourly research latest/history proxy returns 503 when `GITHUB_RESEARCH_READ_TOKEN` is absent. Do not request/store secrets or claim the report is live. Multi-timeframe analysis 503 also remains a separate investigation item.
 - Binance Futures hybrid strategy is a documented research specification only; no Futures data adapter, sizing/risk engine, optimizer or execution capability has been implemented.
+
+
+## Production verification — 2026-12-24
+- Current deployed commit: `b59541ace443f72e92504773c18f96427c7bc421`.
+- Render deploy: `dep-dcmlj7flot8c73a79us0`; build: `bld-dcmlj7flot8c73a79usg`; status: `live`.
+- New instance started successfully. Production logs confirmed `GET /` 200 and `GET /api/v1/health` 200.
+- Research-first landing page is idle; data loads only when a workspace is opened. No recurring browser polling remains.
+- The Top 10,000 first-time snapshot still needs about 100 sequential CoinLore page requests; it is now user-triggered only, not an idle/background browser task. Status polling is 15 seconds while the directory is active and visible.
+- Render auto-deploy remains off; no paid resources, secrets or subscriptions were created.
