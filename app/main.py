@@ -132,6 +132,53 @@ def get_coinbase_candles(
         raise _upstream_http_error(exc, "coinbase") from exc
 
 
+
+@app.get("/api/v1/research/summary/{symbol}", tags=["AI research"])
+def get_research_summary(
+    symbol: str,
+    interval: str = Query(default="1h"),
+    limit: int = Query(default=100, ge=50, le=500),
+) -> dict:
+    """Return a reproducible, provenance-rich research snapshot for AI clients."""
+    try:
+        trade = binance_adapter.get_recent_trade(symbol)
+        market = binance_adapter.get_klines(symbol, interval, limit)
+        analysis = analyze_candles(market["candles"])
+        generated_at = datetime.now(timezone.utc).isoformat()
+        return {
+            "schema_version": "1.0",
+            "report_type": "market_research_summary",
+            "generated_at": generated_at,
+            "request": {"exchange": "binance", "symbol": market["symbol"], "timeframe": interval, "requested_candles": limit},
+            "market_observation": trade,
+            "candle_window": {
+                "exchange": market["exchange"], "symbol": market["symbol"],
+                "timeframe": market["timeframe"], "source": market["source"],
+                "source_url": market["source_url"], "received_at": market["received_at"],
+                "candle_count": len(market["candles"]),
+                "first_candle_open": market["candles"][0]["open_time"],
+                "last_candle_open": market["candles"][-1]["open_time"],
+                "timestamp_semantics": market["timestamp_semantics"],
+                "data_status": market["data_status"], "live_verified": False,
+            },
+            "technical_analysis": analysis,
+            "data_quality": {
+                "recent_trade_live_verified": trade["live_verified"],
+                "candle_live_verified": False,
+                "status": "recent_trade_verified_candles_unverified" if trade["live_verified"] else "market_event_not_freshly_verified",
+            },
+            "limitations": [
+                "The candle window is historical OHLCV context; candle boundaries do not prove latest-trade freshness.",
+                "Technical indicators are descriptive and are not predictions or trading instructions.",
+                "This report is an on-demand snapshot and is not persisted as a research record.",
+            ],
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ExchangeDataError as exc:
+        raise _upstream_http_error(exc, "binance") from exc
+
+
 @app.get("/api/v1/analysis/binance/{symbol}", tags=["analysis"])
 def get_binance_analysis(
     symbol: str,
