@@ -369,3 +369,5 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 - The CoinLore request gate honors both numeric Retry-After seconds and HTTP-date Retry-After values; tests cover the HTTP-date cooldown. Research array sections render a readable first-page preview (24 rows, up to 10 columns) while preserving the complete raw provider response for inspection. Quote overview now includes circulating/total/max supply and 1h/24h/7d percentage changes when supplied.
 
 - Readability refinement: array-valued source sections now render a compact scrollable table (up to 24 rows and 10 columns) while retaining every provider row in the expandable raw response. The quote overview now includes total/maximum supply and 1h/7d change where supplied. CSS table colors use existing theme tokens.
+
+- Rank provenance correction: profile overview displays validated Top 10,000 directory position separately from raw CoinLore provider rank; a null provider rank remains unavailable rather than being replaced with a derived rank.
