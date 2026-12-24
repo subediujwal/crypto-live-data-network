@@ -9,3 +9,8 @@ The analysis endpoint calculates RSI(14), MACD(12,26,9), EMA(20), Bollinger Band
 Coinbase candle integration uses venue-native product IDs and Coinbase granularity values. Coinbase candle `start` is a bucket-opening timestamp; the close boundary is calculated from the requested granularity. This is not a latest-trade timestamp, so `live_verified` remains false.
 
 The chart and analysis workspace accepts a venue-native Binance pair symbol (for example, BTCUSDT or ETHUSDT). The user-selected pair is validated by the API adapter before a public request is made. The overview cards show recent BTC and ETH trades from Binance and Coinbase separately; they are not combined into an artificial USD/USDT aggregate.
+
+
+
+## Candle finality in technical analysis
+Binance candle adapters expose `is_closed` based on the exchange candle close boundary compared with service receipt time. When this field is present, all indicator calculations exclude candles where `is_closed` is not explicitly true. The analysis sample size and latest close therefore refer only to completed candles. If fewer than 30 completed candles remain, analysis returns a validation error rather than calculating on an unfinished candle. Sources that do not provide a finality flag must document their own finality semantics and must not silently be treated as Binance-finalized candles.
