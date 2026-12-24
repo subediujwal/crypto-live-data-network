@@ -1147,3 +1147,13 @@ Created `docs/WEBSITE_COMPLETION_CHECKLIST.md` as the single durable source of t
 - PR #75 head ab6cdd50b33f59cbdbc42180a67851bf98f4dfbe passed CI runs 51682557174 and 51682551765 (backend tests, frontend syntax, frontend market-data regressions).
 - Top 10,000 directory UI is removed; Global Coin Search and individual profiles remain. Conditional 1h/4h/1d BUY/SELL/HOLD research workspace is added with shared 6/60s request budget and Binance source attribution/license links.
 - Source PR is ready for merge after review. Production deployment remains separately gated by public/private access decision and CoinPaprika Free redistribution review.
+
+
+## 2026-12-25 — Signal quality, server-clock finality and licensing audit
+
+- Step 1 exact-head CI passed on commit `a4030c59fbe61ed09eaac63aeeb7e25296dcb1dc`, run 51683336561: backend 254 passed / 1 warning, frontend syntax passed, frontend regressions 22 passed / 0 failed.
+- Corrected scenario pivot selection so BUY invalidation uses a support below live price and SELL invalidation uses resistance above live price. Added bullish/bearish regression tests with deliberately misleading pivot arrays.
+- Added Binance `/api/v3/time` lookup and short monotonic-clock cache. Candle finality uses exchange server time; local-clock fallback is explicit and cannot authorize a directional scenario. Added adapter and signal rejection tests.
+- Added explicit market-signal shared request-budget test (6 per 60 seconds process-wide).
+- PR #75 merged to main at `0e824bc1812378bb3fa7cc7d148483065f5a7151`; follow-up hardening on the feature branch still needs a new PR after reconciling main's newer commits.
+- Official source-terms review: CoinLore API supports commercial use with visible attribution; Binance API Market Data Terms v1.0 (2026-12-04) are CC BY-NC-SA 4.0/non-commercial, restrict derivative-feed hosting and compensated third-party signal distribution. Written clarification or a separately licensed source is required before public release.
