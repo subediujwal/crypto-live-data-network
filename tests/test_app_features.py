@@ -282,12 +282,18 @@ def test_multi_timeframe_analysis_keeps_each_timeframe_separate(monkeypatch):
         "source_url":"https://example.invalid","received_at":"2026-01-01T00:00:01+00:00",
         "data_status":"timestamped_candles","live_verified":False,"candles":candles[:limit]
     })
+    monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol: {
+        "exchange": "binance", "symbol": symbol, "price": "160", "live_verified": True,
+        "source_timestamp": "2026-01-01T00:00:02+00:00",
+    })
     response=client.get("/api/v1/analysis/multi-timeframe/BTCUSDT?limit=60")
     assert response.status_code == 200
     body=response.json()
     assert [item["timeframe"] for item in body["timeframes"]] == ["1h","4h","1d"]
     assert all(item["live_verified"] is False for item in body["timeframes"])
     assert all("analysis" in item for item in body["timeframes"])
+    assert body["market_observation"]["live_verified"] is True
+    assert body["live_verified"] is True
 
 def test_shareable_coin_page_accepts_valid_binance_pair():
     response=client.get("/coin/BTCUSDT")
@@ -545,3 +551,31 @@ def test_bybit_candle_api_route_keeps_venue_and_historical_status(monkeypatch):
     assert body["category"] == "spot"
     assert body["data_status"] == "timestamped_candles"
     assert body["live_verified"] is False
+
+
+def test_multi_timeframe_candles_alone_never_claim_fresh_trade_verification(monkeypatch):
+    from app import main
+
+    candles = []
+    for i in range(60):
+        close = 100 + i
+        candles.append({
+            "open": str(close - 0.5), "high": str(close + 1), "low": str(close - 1),
+            "close": str(close), "volume": "10", "open_time": str(i), "close_time": str(i + 1),
+        })
+    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit: {
+        "exchange": "binance", "symbol": symbol, "timeframe": interval,
+        "source": "Binance test", "source_url": "https://example.invalid",
+        "received_at": "2026-01-01T00:00:01+00:00",
+        "data_status": "timestamped_candles", "live_verified": False,
+        "candles": candles[:limit],
+    })
+    monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol: {
+        "exchange": "binance", "symbol": symbol, "price": "160", "live_verified": False,
+        "data_status": "stale", "source_timestamp": "2025-12-31T23:00:00+00:00",
+    })
+    response = client.get("/api/v1/analysis/multi-timeframe/BTCUSDT?limit=60")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["live_verified"] is False
+    assert body["market_observation"]["live_verified"] is False
