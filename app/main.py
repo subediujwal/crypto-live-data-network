@@ -171,9 +171,10 @@ def get_top_market_cap_coins() -> dict:
         }) from exc
 
 
+@app.get("/api/v1/coins/top-market-cap-10000", tags=["global asset directory"])
 @app.get("/api/v1/coins/top-market-cap-1000", tags=["global asset directory"], include_in_schema=False)
-def get_top_1000_market_cap_coins() -> dict:
-    """Return the top 1,000 CoinLore-ranked USD assets with provenance."""
+def get_top_10000_market_cap_coins() -> dict:
+    """Return the top 10,000 CoinLore-ranked USD assets with provenance."""
     try:
         return coinlore_adapter.get_top_market_cap()
     except CoinLoreDataError as exc:
@@ -181,7 +182,7 @@ def get_top_1000_market_cap_coins() -> dict:
         raise HTTPException(status_code=status, detail={
             "source": "coinlore", "error": str(exc),
             "upstream_status": exc.status_code, "data_status": "unavailable",
-            "message": "CoinLore rankings are temporarily unavailable. No stale or incomplete rankings are shown.",
+            "message": "CoinLore Top 10,000 rankings are temporarily unavailable. No stale or incomplete rankings are shown.",
         }) from exc
 
 
