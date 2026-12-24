@@ -326,3 +326,12 @@ Important: this review note may predate the current README and implementation. D
 - Failed attempt: GitHub Actions Tests run #190 for commit `fc47bab8afc4ad60b3a6fcc36ad6e3ee54a0d879` reported 87 passed and 1 failed. The stale test expected the old timeframe change listener; historical navigation correctly changed it to reset `chartEndTimeMs` before reloading chart and indicators.
 - Correction: updated the assertion to match the new handler. Commit: `9bde1758074d9d1f042c91101bb6627d350e9547`.
 - Next action: verify current CI before marking historical navigation TESTED.
+
+
+### 2026-12-24 — CLDN-012 implementation refinement: prevent out-of-order chart responses
+- Status: IMPLEMENTED; CI verification pending.
+- Review finding: drag/zoom/Older/Latest can issue overlapping requests. Without request identity, a slower earlier response could arrive last and overwrite the currently selected history window.
+- Chosen fix: added a monotonically increasing `chartRequestId`; each load captures its requested end-time and ignores both successful and failed responses if a newer chart request has superseded it.
+- Files changed: `app/web/app.js`, `tests/test_app_features.py`, `docs/FRONTEND_AND_ANALYSIS.md`.
+- Commits: `3e626ed2cc02740490b7f9ce2e464a3f82179359`, `94a3c20f787f7545cfa60b186841ac6533f59bf9`, `d137664ae32f2b706b834e2d44927520ae20558d`.
+- Next action: verify all historical navigation and request-race regression tests in CI.
