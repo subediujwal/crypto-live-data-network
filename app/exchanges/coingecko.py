@@ -32,6 +32,7 @@ class CoinGeckoAdapter:
         self._lock = threading.Lock()
         self._catalogue = None
         self._catalogue_cached_at = 0.0
+        self._catalogue_received_at: str | None = None
         self._price_cache: dict[str, tuple[float, dict]] = {}
 
     def _default_http_get(self, url: str, timeout: float) -> bytes:
@@ -90,6 +91,7 @@ class CoinGeckoAdapter:
             catalogue.sort(key=lambda item: (item["name"].casefold(), item["id"]))
             self._catalogue = catalogue
             self._catalogue_cached_at = time.monotonic()
+            self._catalogue_received_at = datetime.now(timezone.utc).isoformat()
             return catalogue
 
     def get_directory(self, *, search: str = "", page: int = 1, limit: int = 50) -> dict:
@@ -197,7 +199,8 @@ class CoinGeckoAdapter:
             "source": self.source,
             "source_url": f"{self.base_url}/coins/markets",
             "catalogue_source_url": f"{self.base_url}/coins/list",
-            "catalogue_received_at": datetime.now(timezone.utc).isoformat(),
+            "catalogue_received_at": self._catalogue_received_at,
+            "catalogue_cache_age_seconds": round(time.monotonic() - self._catalogue_cached_at, 3),
             "catalogue_count": len(catalogue),
             "search": search,
             "page": page,
