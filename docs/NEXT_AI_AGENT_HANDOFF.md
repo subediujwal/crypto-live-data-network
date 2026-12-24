@@ -857,3 +857,12 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Audit: `docs/research/HOURLY_FORCE_REFRESH_ACCESS_AUDIT.md`.
 - Next: audit remaining expensive/forced POST operations, confirm provider licensing and access model, and continue validating live website data without changing production configuration. Per-client limits remain deferred until trusted proxy verification.
 - No production deployment.
+
+
+## 2026-12-25 — Render architecture correction and security/metrics verification
+
+- Corrected `docs/research/CONTINUATION_AUDIT_2026-12-25.md`: `new-research-market-dashboard` is an intentional separate React/TypeScript Binance Futures site from `subediujwal/New-research` branch `website`; its frontend calls Binance public Futures REST directly and does not currently depend on `crypto-live-data-network-api`. The earlier source-mismatch finding is withdrawn.
+- The `crypto-live-data-network-api` Render service remains behind its own GitHub main branch, but its integration role with the static dashboard is unconfirmed. Do not redeploy or repoint it without a concrete integration requirement.
+- Current main contains the private-only forced hourly refresh guard (PR #67 / commit `4f680236b7ba7463177fd88c4384b9f923444158`) and private-only aggregate request-budget diagnostics at `GET /api/v1/ops/request-budgets` (commit `2c6e327669f27d53cd5746bd91542058ae38e1d8`). Public force requests return 403; public metrics requests return 404; private mode is protected by existing HTTP Basic middleware.
+- Exact-head CI run `51677494187` passed on `4f680236b7ba7463177fd88c4384b9f923444158`: 212 backend tests / 1 existing Starlette deprecation warning, frontend JavaScript syntax and 22 frontend market-data regressions.
+- Next: audit the Top 10,000 refresh POST and other expensive operations; continue bounded analyst API integration, durable history, accessible OHLCV, scheduled research publication and live dashboard verification. Production deployment remains gated by access model, provider licensing and explicit approval.
