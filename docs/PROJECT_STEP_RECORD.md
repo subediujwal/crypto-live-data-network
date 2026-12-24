@@ -1026,3 +1026,12 @@ Important: this review note may predate the current README and implementation. D
   - Add an autouse test fixture resetting process-local budget counters between tests.
   - Update forced-hourly tests to use valid Basic authentication and correct the private-metrics test setup.
 - Re-run exact-head CI and inspect the complete diff before any merge. The first CI failure is documented here; it is not being hidden or treated as a pass.
+
+
+### 2026-12-25 — Shared request-budget foundation exact-head verification
+
+- Corrected implementation head: `bf5d701a45896c1a68806e6dc0fd96bb9b1f6c13`.
+- Exact-head push CI run `51676022665` passed: 207 backend tests / 1 existing warning; frontend JavaScript syntax passed; 21 frontend market-data regressions passed.
+- The first run's 8 failures / 198 passes are retained above with root causes and corrections; the passing run verifies the corrected implementation.
+- Dedicated audit report: `docs/research/SHARED_REQUEST_BUDGET_AUDIT_REPORT.md`.
+- PR #59 remains open for merge review. No production deployment or Render change.
