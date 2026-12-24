@@ -78,9 +78,10 @@ def _install_analyst_fakes(monkeypatch, *, missing_timeframe=None, missing_same_
             "symbol": symbol,
             "timeframe": interval,
             "source": "Binance Spot OHLCV",
-            "source_url": "https://api.binance.com/api/v3/klines",
+            "source_url": "https://data-api.binance.vision/api/v3/klines",
             "received_at": received_at,
             "data_status": "historical_ohlcv",
+            "candles": [{"is_closed": True, "close_time": 1766667599999}],
         }
         return {"market": market, "analysis": _analysis()}, "fresh", 0.0
 
@@ -136,12 +137,15 @@ def test_analyst_api_requires_basic_auth_and_returns_five_timeframe_report(monke
     assert report["data_quality"]["venue_spread_status"] == "event_time_aligned"
     assert report["current_market"]["quote_currency"] == "USDT"
     assert report["current_market"]["source"] == "binance"
+    assert report["timeframes"][0]["source_url"] == "https://data-api.binance.vision/api/v3/klines"
+    assert report["timeframes"][0]["latest_completed_candle_close_time"] == 1766667599999
+    assert report["timeframes"][0]["completed_candles_only"] is True
     assert report["execution_enabled"] is False
     assert report["api_contract"]["candle_limit"] == 250
-    assert report["api_contract"]["trade_observations"] == ["binance", "bybit", "coinbase"]
+    assert report["api_contract"]["trade_observations"] == ["binance", "bybit"]
     assert len(candle_calls) == 5
     assert all(item[2] == 250 for item in candle_calls)
-    assert sorted(trade_calls) == ["binance", "bybit", "coinbase"]
+    assert sorted(trade_calls) == ["binance", "bybit"]
 
 
 def test_analyst_api_preserves_partial_timeframe_coverage(monkeypatch):
@@ -205,10 +209,13 @@ def test_analyst_api_reuses_fifteen_second_candle_cache_but_fetches_trades_fresh
             "symbol": symbol,
             "timeframe": interval,
             "source": "Binance Spot OHLCV",
-            "source_url": "https://api.binance.com/api/v3/klines",
+            "source_url": "https://data-api.binance.vision/api/v3/klines",
             "received_at": received_at,
             "data_status": "historical_ohlcv",
-            "candles": candles,
+            "candles": [
+                {**candle, "close_time": 1766667599999 + index}
+                for index, candle in enumerate(candles)
+            ],
         }
 
     def fake_binance(symbol, max_age_seconds=30):
@@ -234,4 +241,15 @@ def test_analyst_api_reuses_fifteen_second_candle_cache_but_fetches_trades_fresh
     assert first.status_code == 200
     assert second.status_code == 200
     assert len(candle_calls) == 5
-    assert len(trade_calls) == 6
+    assert len(trade_calls) == 4
+
+
+def test_analyst_api_queries_coinbase_only_for_usd_quote(monkeypatch):
+    headers = _private_headers(monkeypatch)
+    _, trade_calls = _install_analyst_fakes(monkeypatch)
+
+    response = client.get("/api/v1/analysis/analyst/BTCUSD", headers=headers)
+
+    assert response.status_code == 200
+    assert sorted(trade_calls) == ["binance", "bybit", "coinbase"]
+    assert response.json()["api_contract"]["trade_observations"] == ["binance", "bybit", "coinbase"]

@@ -120,3 +120,6 @@ The research-first / reduced-idle-load changes were merged in PR #28 at `b59541a
 Hourly market research is now generated on demand by the API and cached for one hour on complete results (shorter retry windows for partial/unavailable results). Binance Spot candles are primary; Bybit Spot candles are a separately attributed fallback. The report never combines a Binance trade observation with Bybit candles. The scheduled GitHub Actions publisher has been disabled; optional archival is manual only. Bybit candle finality uses the exchange response timestamp, and incomplete candles are excluded from indicators.
 
 The five-timeframe analyst endpoint is private-only and is not currently consumed by the separate public New Research static dashboard. Do not make it public or wire it to the public site until the owner decides the access model and provider/licensing review is complete.
+
+
+The private analyst API response preserves per-timeframe source URLs, latest completed candle close times, receipt times, completed-candle status and candle-cache age. Coinbase is queried only when the requested pair is USD-quoted; unsupported quote venues are not called just to discard their data.

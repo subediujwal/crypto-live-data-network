@@ -880,11 +880,24 @@ def _load_analyst_timeframe(symbol: str, interval: str) -> dict:
         )
         market = payload["market"]
         analysis = payload["analysis"]
+        candles = market.get("candles") if isinstance(market.get("candles"), list) else []
+        completed = [
+            candle for candle in candles
+            if isinstance(candle, dict) and candle.get("is_closed") is True
+        ]
+        latest_completed = completed[-1] if completed else None
+        latest_close_time = latest_completed.get("close_time") if latest_completed else None
         return {
             "timeframe": interval,
+            "exchange": market.get("exchange", "binance"),
+            "symbol": market.get("symbol", symbol),
             "data_status": market["data_status"],
             "source": market["source"],
-            "source_url": market["source_url"],
+            "source_url": market.get("source_url"),
+            "source_timestamp": latest_close_time,
+            "source_timestamp_semantics": "last_completed_candle_close_time_ms",
+            "latest_completed_candle_close_time": latest_close_time,
+            "completed_candles_only": bool(analysis.get("completed_candles_only", False)),
             "received_at": market["received_at"],
             "analysis_candle_count": analysis.get("sample_size", 0),
             "analysis": analysis,
@@ -894,8 +907,15 @@ def _load_analyst_timeframe(symbol: str, interval: str) -> dict:
     except (ValueError, ExchangeDataError) as exc:
         return {
             "timeframe": interval,
+            "exchange": "binance",
+            "symbol": symbol,
             "data_status": "unavailable",
             "source": "Binance Spot OHLCV",
+            "source_url": None,
+            "source_timestamp": None,
+            "source_timestamp_semantics": "last_completed_candle_close_time_ms",
+            "latest_completed_candle_close_time": None,
+            "completed_candles_only": False,
             "received_at": datetime.now(timezone.utc).isoformat(),
             "analysis_candle_count": 0,
             "analysis": None,
@@ -941,11 +961,11 @@ def get_five_timeframe_analyst_report(symbol: str) -> dict:
             detail="The analyst API requires a supported quote suffix: USDT, USDC, BUSD, FDUSD or USD.",
         )
 
-    coinbase_product = f"{base_asset}-USD"
     candle_futures = {
         interval: _ANALYST_FETCH_EXECUTOR.submit(_load_analyst_timeframe, normalized, interval)
         for interval in TIMEFRAMES
     }
+    trade_symbols = {"binance": normalized, "bybit": normalized}
     trade_futures = {
         "binance": _ANALYST_FETCH_EXECUTOR.submit(
             _load_analyst_trade, "binance", normalized, quote_currency, binance_adapter, normalized
@@ -953,10 +973,15 @@ def get_five_timeframe_analyst_report(symbol: str) -> dict:
         "bybit": _ANALYST_FETCH_EXECUTOR.submit(
             _load_analyst_trade, "bybit", normalized, quote_currency, bybit_adapter, normalized
         ),
-        "coinbase": _ANALYST_FETCH_EXECUTOR.submit(
-            _load_analyst_trade, "coinbase", coinbase_product, "USD", coinbase_adapter, coinbase_product
-        ),
     }
+    # Coinbase's public product uses USD/USDC quotes; do not spend a request on
+    # an incompatible USD product when the requested candle pair is USDT/BUSD/etc.
+    if quote_currency == "USD":
+        coinbase_product = f"{base_asset}-USD"
+        trade_symbols["coinbase"] = coinbase_product
+        trade_futures["coinbase"] = _ANALYST_FETCH_EXECUTOR.submit(
+            _load_analyst_trade, "coinbase", coinbase_product, "USD", coinbase_adapter, coinbase_product
+        )
 
     timeframe_rows = []
     for interval in TIMEFRAMES:
@@ -964,8 +989,11 @@ def get_five_timeframe_analyst_report(symbol: str) -> dict:
             timeframe_rows.append(candle_futures[interval].result(timeout=8))
         except FutureTimeoutError:
             timeframe_rows.append({
-                "timeframe": interval, "data_status": "unavailable",
-                "source": "Binance Spot OHLCV",
+                "timeframe": interval, "exchange": "binance", "symbol": normalized,
+                "data_status": "unavailable", "source": "Binance Spot OHLCV",
+                "source_url": None, "source_timestamp": None,
+                "source_timestamp_semantics": "last_completed_candle_close_time_ms",
+                "latest_completed_candle_close_time": None, "completed_candles_only": False,
                 "received_at": datetime.now(timezone.utc).isoformat(),
                 "analysis_candle_count": 0, "analysis": None,
                 "error": "Timed out while loading the bounded candle window.",
@@ -978,8 +1006,8 @@ def get_five_timeframe_analyst_report(symbol: str) -> dict:
         except FutureTimeoutError:
             observations.append({
                 "exchange": exchange,
-                "symbol": coinbase_product if exchange == "coinbase" else normalized,
-                "quote_currency": "USD" if exchange == "coinbase" else quote_currency,
+                "symbol": trade_symbols[exchange],
+                "quote_currency": quote_currency,
                 "data_status": "unavailable",
                 "live_verified": False,
                 "source_timestamp": None,
@@ -1002,9 +1030,10 @@ def get_five_timeframe_analyst_report(symbol: str) -> dict:
         "access": "private_mode_only",
         "timeframes": list(TIMEFRAMES),
         "candle_source": "Binance Spot OHLCV",
+        "product_type": "spot",
         "candle_limit": ANALYST_CANDLE_LIMIT,
         "candle_cache_ttl_seconds": ANALYSIS_CANDLE_CACHE_TTL_SECONDS,
-        "trade_observations": ["binance", "bybit", "coinbase"],
+        "trade_observations": list(trade_futures),
         "max_trade_age_seconds": ANALYST_MAX_TRADE_AGE_SECONDS,
         "max_event_skew_seconds": ANALYST_MAX_EVENT_SKEW_SECONDS,
         "execution_enabled": False,

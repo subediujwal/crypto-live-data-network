@@ -83,3 +83,12 @@ The separate public website `subediujwal/New-research` currently calls Binance F
 3. Decide whether the website/API should be private or public before wiring this route into the separate static site.
 4. Add a selected-coin analyst panel only after the access model is settled; keep the public UI from calling a private-only route.
 5. Keep scanners, lifecycle evaluation, archival and scheduled collection as separate future tasks with their own request-cost, access and persistence audits.
+
+
+## Follow-up review — per-timeframe provenance and quote-aware provider budget
+
+- The report now preserves each candle window's exchange, source label, source URL, source timestamp semantics, latest completed candle close time, receipt time, completed-candle flag and 15-second cache status/age.
+- Provenance coverage is reported explicitly rather than hardcoded true.
+- Coinbase trade requests are now made only for USD-quoted symbols. USDT/BUSD/FDUSD requests no longer spend a provider call on an incompatible USD product.
+- The API contract explicitly labels the candle product as spot, so consumers do not mistake this endpoint for the separate Futures dashboard.
+- Added pure-contract and API regression tests for source timestamp preservation, partial provenance and quote-aware provider selection.
