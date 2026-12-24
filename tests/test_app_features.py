@@ -12,6 +12,11 @@ def test_dashboard_and_static_assets_are_served():
     assert 'id="global-coin-rows"' in page.text
     assert "<th>MARKET CAP</th>" in page.text
     assert "<th>24H VOLUME</th>" in page.text
+    assert 'id="global-market-cap"' in page.text
+    assert 'id="btc-dominance"' in page.text
+    assert 'id="eth-dominance"' in page.text
+    assert 'id="fear-greed"' in page.text
+    assert "loadGlobalMarket" in script.text
     css = client.get("/static/styles.css")
     assert css.status_code == 200
     assert ".directory-tools" in css.text
@@ -223,6 +228,15 @@ def test_data_quality_does_not_claim_exchange_connectivity_without_probes():
     body = response.json()
     assert body["status"] == "configured_not_checked"
     assert all(source["status"] == "configured_not_checked" for source in body["sources"])
+
+
+def test_global_market_route_returns_provider_snapshot(monkeypatch):
+    from app import main
+    payload = {"market_cap_usd": 1000, "btc_dominance_pct": 50.0, "live_verified": False}
+    monkeypatch.setattr(main.coingecko_adapter, "get_global_market", lambda: payload)
+    response = client.get("/api/v1/market/global")
+    assert response.status_code == 200
+    assert response.json()["btc_dominance_pct"] == 50.0
 
 
 def test_candles_route_accepts_historical_end_time(monkeypatch):
