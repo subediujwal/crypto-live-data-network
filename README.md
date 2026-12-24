@@ -11,7 +11,7 @@ A source-aware cryptocurrency market-data, analytics, research, and decision-sup
 - Features are complete only after tests and operational verification.
 
 ## Current implementation
-The FastAPI service provides a responsive dashboard, a CoinPaprika-ranked top-100 table, a CoinLore-ranked top-10,000 market-cap directory, a keyless CoinLore global asset catalogue and search, Binance Spot and Bybit Spot OHLCV candles, Coinbase public OHLCV candles, and deterministic technical analysis. Binance remains the primary candle source for multi-timeframe research; failed intervals may use Bybit as a separately labelled fallback. Both venues remain independent. Ticker/candle timestamps are interpreted according to the source contract; the API deliberately keeps `live_verified=false` because the implemented endpoints do not establish latest-trade freshness.
+The FastAPI service provides a responsive dashboard, a CoinPaprika-ranked top-100 table, a CoinLore-ranked top-10,000 market-cap directory, a keyless CoinLore global asset catalogue and search, Binance Spot and Bybit Spot OHLCV candles, Coinbase public OHLCV candles, and deterministic technical analysis. Binance remains the primary candle source for multi-timeframe research; failed intervals may use Bybit as a separately labelled fallback. Exchange venues remain independent. Ticker/candle timestamps are interpreted according to the source contract; the API deliberately keeps `live_verified=false` because the implemented endpoints do not establish latest-trade freshness.
 
 ## Run locally
 Requirements: Python 3.11+.
