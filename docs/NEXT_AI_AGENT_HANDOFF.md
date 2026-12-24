@@ -764,3 +764,12 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Frontend previously ignored the API's `detail.message` and `retry_after_seconds`. A follow-up now displays the reason/wait, disables the retry button for the cooldown, and restores the button after the timer or an accepted retry. Regression test added.
 - Follow-up branch: `fix/top-10000-refresh-retry-cooldown`. Verify exact-head CI and audit the diff before merging.
 - Next after this UI follow-up: make status inspection read-only and move refresh initiation to an explicit action, preserving progressive loading. Then address direct cold-cache GET and per-symbol caches/global request budgets. Per-client limits remain deferred until trusted proxy identity is verified.
+
+
+## 2026-12-25 handoff — retry cooldown UI follow-up merged
+
+- PR #49 merged as `2af4cdafcf3b389d4f51734fa044ff45b69d4bf4`.
+- PR-head run `51673708520` and merged-main run `51673800794` both passed: 185 backend tests / 1 existing warning, frontend syntax, and 20 frontend market-data tests.
+- The Top 10,000 retry button now reads API `detail.message`, `retry_after_seconds` and the `Retry-After` header; it displays the wait, disables premature retry attempts and re-enables itself afterward. Backend cooldown logic remains the existing merged implementation.
+- Next foundation task: make status inspection read-only and move refresh initiation to an explicit action without breaking progressive loading. Then address direct cold-cache Top 10,000 GET, per-symbol research caches and a shared/global request budget. Per-client limits remain deferred until trusted proxy identity is verified.
+- Production is not deployed; Render auto-deploy remains disabled and explicit deployment approval is still required.
