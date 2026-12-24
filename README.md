@@ -90,3 +90,10 @@ The four-hour workflow is disabled by default and only runs on schedule after th
 - `GET /api/v1/futures/{symbol}` — Binance USDⓈ-M mark/index price, funding history, current/historical open interest and perpetual basis. See [Futures API documentation](docs/FUTURES_API.md).
 - Public market-data endpoints only; no exchange key is required.
 - Long/short account ratios and comprehensive liquidation history are deliberately excluded because of API-key requirements and unavailable/discontinued public REST coverage.
+
+
+## Market scanners
+- `GET /api/v1/scanners/volatility?timeframe=1h&limit=10` — cross-sectional ATR and realized-volatility ranking.
+- `GET /api/v1/scanners/breakouts?timeframe=4h&limit=10` — completed-candle range-break and confirmation scan.
+- Supported timeframes: 1h, 4h, 1d. See [scanner methodology](docs/SCANNERS.md).
+- DEX/DeFi integrations are not enabled until redistribution rights are confirmed; see [provider licensing review](docs/PROVIDER_LICENSE_REVIEW.md).
