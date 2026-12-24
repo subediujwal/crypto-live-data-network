@@ -115,3 +115,8 @@ The three-timeframe conditional BUY/SELL/HOLD engine and Market Research & Signa
 - BUY/SELL scenario invalidation pivots are now checked against the live trade, and Binance server time is used to exclude forming candles. Local-clock fallback is not signal-eligible.
 - Exact-head CI passed at a4030c59 (run 51683336561): 254 backend tests passed with one warning, frontend syntax passed, 22 frontend regressions passed.
 - Public release is blocked pending Binance market-data redistribution/licensing clarification and final access/security review.
+
+
+## 2026-12-25 — Follow-up branch management
+
+PR #75 is merged. The next hardening work is isolated in `feat/signal-hardening-followup`, created from the latest main commit with a clean one-commit delta. Use `docs/WEBSITE_COMPLETION_CHECKLIST.md` as the authoritative task order and `docs/NEXT_AI_AGENT_HANDOFF.md` for current state. Do not continue on the historical feature branch.
