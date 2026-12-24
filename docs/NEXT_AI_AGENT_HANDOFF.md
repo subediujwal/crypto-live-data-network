@@ -465,3 +465,10 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 - Research-first landing page is idle; data loads only when a workspace is opened. No recurring browser polling remains.
 - The Top 10,000 first-time snapshot still needs about 100 sequential CoinLore page requests; it is now user-triggered only, not an idle/background browser task. Status polling is 15 seconds while the directory is active and visible.
 - Render auto-deploy remains off; no paid resources, secrets or subscriptions were created.
+
+
+## Expanded CoinLore MCP follow-up (2026-12-24)
+- Current clean branch: `feat/coinlore-mcp-expanded-details-clean`, based on latest main after PR #28 and documentation-only main updates. It supersedes dirty/stale PR #27 and PR #30 branches; close those old PRs after the clean PR is merged.
+- Composite MCP research uses six sequential read-only calls: `research_coin`; daily and weekly `get_support_resistance`; `get_technical_analysis`; `get_price_forecast`; `get_coin_news` (limit 25). The UI renders full details and per-tool status/timestamps/errors; partial MCP reports are rendered rather than hidden.
+- Complete MCP reports cache 900s, partial 120s, rate-limited results are not cached; max 200 coin IDs LRU. REST research cache is max 200 coin IDs LRU. REST transport/server errors stop remaining REST calls to avoid wasting requests, but the independent MCP report is still attempted.
+- README, data contract, styles, adapter and frontend/backend tests are updated. Exact-head CI and PR creation remain pending. No production deployment; no secret or paid resource involved.
