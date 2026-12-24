@@ -81,8 +81,11 @@
 - Update the project record and handoff only after verification.
 
 
-## Five-timeframe analyst API (feature branch)
+## Five-timeframe analyst API (merged to main)
 
-The research-only `GET /api/v1/analysis/analyst/{symbol}` endpoint is implemented on `feat/analyst-api-integration`, not yet merged into main. It composes five Binance Spot completed-candle analyses (15m, 1h, 4h, 6h, 1d) with fresh Binance, Bybit Spot and Coinbase recent-trade observations. The existing 15-second candle cache is reused; recent trades are not cached with historical candles.
+The research-only `GET /api/v1/analysis/analyst/{symbol}` endpoint was merged to main in PR #73 at 646d1f40bf55ab0708b415e46ee076a74f4ae024. It composes five Binance Spot completed-candle analyses (15m, 1h, 4h, 6h, 1d) with fresh Binance, Bybit Spot and Coinbase recent-trade observations. The existing 15-second candle cache is reused; recent trades are not cached with historical candles.
 
 The route is private-mode-only, protected by HTTP Basic authentication, and has a separate 3-per-60-second process-local shared request budget. It preserves venue, quote currency, event timestamps and missing-data states. Evidence scores are not probabilities; the endpoint cannot place orders and does not use account credentials. The public New Research static site does not currently call this API. Public integration remains blocked pending access-model and provider/licensing review.
+
+
+Post-merge CI 51679469581 passed (224 backend tests, frontend syntax and 22 frontend regressions). Render auto-deploy is disabled, so the source merge did not deploy the API service. The public static website remains disconnected from this private-only route.

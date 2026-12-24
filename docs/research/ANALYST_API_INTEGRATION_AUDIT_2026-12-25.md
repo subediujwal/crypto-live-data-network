@@ -74,12 +74,20 @@ The separate public website `subediujwal/New-research` currently calls Binance F
 - No production deployment was triggered.
 - No paid services, API subscriptions or paid infrastructure were added.
 - No exchange credentials, private account endpoints, trading orders or automated execution were added.
-- The feature branch has not yet been merged at the time of this audit.
+- PR #73 has now been squash-merged to main at 646d1f40bf55ab0708b415e46ee076a74f4ae024; the endpoint is merged but not deployed.
 
 ## Remaining work
 
-1. Review the complete branch diff and open a PR against current `main`.
-2. Verify PR-head CI and merge source changes only after review; do not trigger a Render deployment.
-3. Decide whether the website/API should be private or public before wiring this route into the separate static site.
-4. Add a selected-coin analyst panel only after the access model is settled; keep the public UI from calling a private-only route.
-5. Keep scanners, lifecycle evaluation, archival and scheduled collection as separate future tasks with their own request-cost, access and persistence audits.
+1. Decide whether the website/API should be private or public before wiring this route into the separate static site.
+2. Add a selected-coin analyst panel only after the access model is settled; never put Basic-auth credentials in browser code or call a private-only route from a public page.
+3. Keep scanners, lifecycle evaluation, archival and scheduled collection as separate future tasks with their own request-cost, access and persistence audits.
+4. Production deployment remains separately gated by explicit owner approval.
+
+
+## Post-merge verification
+
+- PR #73 head c1a8f50a17e88572132cda924bbfd2a3903e39c1: PR workflow 51679366438 passed.
+- Squash merge: 646d1f40bf55ab0708b415e46ee076a74f4ae024.
+- Post-merge main workflow 51679469581 passed: 224 backend tests, frontend JavaScript syntax, 22 frontend market-data regression tests (one existing Starlette/httpx deprecation warning).
+- Render service configuration was rechecked: auto-deploy is disabled (autoDeploy=no, autoDeployTrigger=off). No deploy was triggered.
+- The analyst route is now in main but remains private-mode-only and is not integrated into the public static website.

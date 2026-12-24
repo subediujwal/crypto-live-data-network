@@ -903,5 +903,18 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Exact-head CI run `51679083015` passed on `e8d77b0b6f5dd36d633c4f27c8b0c1f9a3e3c38e`: 224 backend tests passed (1 existing Starlette warning), frontend JavaScript syntax passed, and 22 frontend market-data regressions passed.
 - Earlier intermediate CI failures were investigated and corrected: missing `os` import for private-only budget evaluation, stale route assertions, and a mismatched expected budget path. The exact final-head run above is the passing verification.
 - Important integration boundary: the separate public New Research static website still calls Binance Futures directly and does not call this API. The analyst endpoint is private-only, so it is not yet a public website feature. Do not expose it publicly or repoint the static site until the user decides the website access model and the service's provider/licensing gates are resolved.
-- PR and final source review are still pending. Render auto-deploy remains disabled; no Render settings, secrets, paid resources, production deployments, exchange credentials or trading actions were changed.
-- Next: perform a complete branch diff/security review, open a PR against current main, verify PR-head CI, then merge only the source code if review passes. Production deployment and public website integration remain separate explicit gates.
+- PR #73 has been squash-merged to main at 646d1f40bf55ab0708b415e46ee076a74f4ae024 after source review and successful PR-head CI. The post-merge main CI run 51679469581 also passed: 224 backend tests, frontend syntax and 22 frontend market-data regressions.
+- Render service crypto-live-data-network-api was rechecked after merge: autoDeploy=no, autoDeployTrigger=off, branch main, Free plan. No production deploy occurred. No Render settings, secrets, paid resources, exchange credentials or trading actions were changed.
+- The endpoint remains private-only and the public New Research static site still does not call it. Public integration remains blocked pending an explicit access-model decision and provider/licensing review.
+
+
+## 2026-12-25 — analyst API PR #73 merged and main verified
+
+- PR #73: https://github.com/subediujwal/crypto-live-data-network/pull/73 — squash-merged.
+- Main merge commit: 646d1f40bf55ab0708b415e46ee076a74f4ae024.
+- PR-head CI: 51679366438 passed on c1a8f50a17e88572132cda924bbfd2a3903e39c1.
+- Post-merge main CI: 51679469581 passed on the merge commit: 224 backend tests, frontend JavaScript syntax, 22 frontend market-data regressions (one existing warning).
+- Rechecked Render service configuration after merge: autoDeploy=no, autoDeployTrigger=off, Free plan, branch main. No production deployment was triggered.
+- Current main now includes the private-mode-only five-timeframe analyst route and event-time-verified Bybit Spot recent-trade adapter.
+- The route is not connected to subediujwal/New-research; that public site remains a separate frontend. Do not expose the route or wire it into the public frontend until access mode and provider/licensing requirements are resolved.
+- Next: decide the website access model; then design selected-coin UI integration without leaking Basic-auth credentials into browser code. Continue to defer scanner lifecycle, durable archive and scheduled publication until separately audited.

@@ -116,7 +116,7 @@ The pure contract is merged into current `main` at `3438b0282223c2a5f1571db6b6ca
 
 ## Implementation status — private analyst API integration (2026-12-25)
 
-A feature-branch implementation now wires the existing pure contract into `GET /api/v1/analysis/analyst/{symbol}`:
+The implementation merged to main in PR #73 wires the existing pure contract into `GET /api/v1/analysis/analyst/{symbol}`:
 
 - Five Binance Spot timeframe analyses: 15m, 1h, 4h, 6h and 1d, 250 candles each.
 - Reuses the existing 15-second single-timeframe candle cache and refreshes Binance, Bybit Spot and Coinbase recent trades for each report.
@@ -125,6 +125,6 @@ A feature-branch implementation now wires the existing pure contract into `GET /
 - Candle and trade failures/timeouts remain unavailable rather than being filled with estimates. The pure analyst contract enforces quote/base matching and event-time alignment.
 - The report explicitly marks itself as research-only: no trading signal and no execution. Confidence remains a non-probabilistic evidence score.
 - Exact-head CI run `51679083015` passed: 224 backend tests, frontend JavaScript syntax, and 22 frontend market-data regressions (one existing Starlette warning).
-- This is a feature branch, not yet merged or deployed. The separate public static website does not call this API, and a private-only endpoint must not be exposed to that public frontend without an explicit access-model decision.
+- PR #73 is merged to main at 646d1f40bf55ab0708b415e46ee076a74f4ae024. PR-head CI 51679366438 and post-merge main CI 51679469581 passed (224 backend tests, frontend syntax and 22 frontend regressions; one existing warning). The route is merged but not deployed. The separate public static website does not call this API, and a private-only endpoint must not be exposed to that public frontend without an explicit access-model decision.
 
-Remaining: PR review/merge, selected-coin UI integration after access decision, scanner/signal lifecycle/archive, and production verification. No deployment is part of this step.
+Remaining: decide the website access model, then integrate a selected-coin UI without exposing Basic-auth credentials; scanner/signal lifecycle/archive and production verification remain separate tasks.

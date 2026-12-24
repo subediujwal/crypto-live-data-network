@@ -82,3 +82,8 @@ The `force=true` query on `GET /api/v1/research/hourly/latest` requires `APP_ACC
 `GET /api/v1/analysis/analyst/{symbol}` is restricted to `APP_ACCESS_MODE=private`. In public mode the handler returns HTTP 403 before starting upstream fetches. In private mode the existing HTTP Basic middleware authenticates the request. A dedicated `analyst-report` budget is active only in private mode and permits 3 requests per 60 seconds across all visitors on the process. The budget is process-local and resets on restart/sleep; it is not a per-user or distributed quota.
 
 The route fetches five Binance Spot candle windows plus recent trades from Binance, Bybit Spot and Coinbase. The existing 15-second candle cache is reused, but recent trades are fetched for each report. Keep this route private until the public website access model, provider terms and shared API integration are explicitly resolved.
+
+
+## Merge status
+
+The private five-timeframe analyst endpoint is merged to main in PR #73 (646d1f40bf55ab0708b415e46ee076a74f4ae024). It remains private-mode-only and is not exposed through the public New Research website. Render auto-deploy is disabled; merging did not deploy the service.

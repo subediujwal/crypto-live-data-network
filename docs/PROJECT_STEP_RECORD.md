@@ -1101,3 +1101,13 @@ Important: this review note may predate the current README and implementation. D
 - Added regression coverage for public denial, authentication, all five intervals, partial coverage, quote compatibility, cache reuse/fresh trade refresh, and Bybit trade validation.
 - Exact-head CI `51679083015` passed: 224 backend tests, JavaScript syntax, and 22 frontend regressions (one existing warning).
 - No deployment, Render configuration, secrets, paid resources or trading functionality changed. The static public website remains disconnected from this private-only endpoint.
+
+
+## 2026-12-25 — Analyst API merge and post-merge verification
+
+- Completed source review and merged PR #73 to main via squash commit 646d1f40bf55ab0708b415e46ee076a74f4ae024.
+- PR-head CI 51679366438 passed on c1a8f50a17e88572132cda924bbfd2a3903e39c1.
+- Post-merge main CI 51679469581 passed: 224 backend tests, frontend JavaScript syntax, and 22 frontend market-data regressions (one existing warning).
+- Rechecked Render service configuration: Free plan, autoDeploy=no, autoDeployTrigger=off, branch main. No deployment occurred.
+- The private-only endpoint is now in main; it is not yet connected to the separate public static website. Do not expose private Basic-auth credentials in browser code.
+- No paid resources, secrets, exchange credentials, account endpoints or trading actions were added.
