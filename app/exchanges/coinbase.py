@@ -136,7 +136,7 @@ class CoinbaseAdapter:
 
         received = datetime.now(timezone.utc)
         candles = []
-        previous = None
+        seen_starts = set()
         for row in rows:
             if not isinstance(row, dict):
                 raise ExchangeDataError("Coinbase returned a malformed candle.")
@@ -144,9 +144,9 @@ class CoinbaseAdapter:
                 opened = int(row["start"])
             except (KeyError, TypeError, ValueError) as exc:
                 raise ExchangeDataError("Coinbase returned an invalid candle start timestamp.") from exc
-            if opened < 0 or (previous is not None and opened <= previous):
-                raise ExchangeDataError("Coinbase candle timestamps are invalid or not chronological.")
-            previous = opened
+            if opened < 0 or opened in seen_starts:
+                raise ExchangeDataError("Coinbase candle timestamps are invalid or duplicated.")
+            seen_starts.add(opened)
             candles.append({
                 "open_time": datetime.fromtimestamp(opened, timezone.utc).isoformat(),
                 "close_time": datetime.fromtimestamp(opened + seconds, timezone.utc).isoformat(),
@@ -158,6 +158,7 @@ class CoinbaseAdapter:
                 "is_closed": opened + seconds <= int(received.timestamp()),
             })
 
+        candles.sort(key=lambda candle: candle["open_time"])
         return {
             "exchange": self.exchange, "symbol": product, "timeframe": granularity,
             "source": self.source, "source_url": url,
