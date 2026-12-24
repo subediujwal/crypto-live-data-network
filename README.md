@@ -110,3 +110,6 @@ The on-demand coin profile now includes an additional read-only CoinLore MCP res
 
 ## Binance Futures classical and quantum-inspired research
 A research-only framework for Binance USD-M Futures is documented in [docs/QUANTUM_INSPIRED_STRATEGY.md](docs/QUANTUM_INSPIRED_STRATEGY.md). It covers causal derivatives features, fractional-Kelly comparisons, VaR/CVaR, execution-cost modelling, alpha hypotheses, QUBO/QAOA and quantum-inspired scenario research. It is a specification, not an implemented or validated trading strategy. No order execution, trading credentials, paid quantum hardware or live account control is included.
+
+
+The research-first / reduced-idle-load changes were merged in PR #28 at `b59541ace443f72e92504773c18f96427c7bc421`. Production has not been updated: Render auto-deploy is disabled, and deployment remains a separate authorization gate.
