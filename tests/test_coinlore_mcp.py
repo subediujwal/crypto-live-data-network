@@ -112,7 +112,7 @@ def test_coinlore_mcp_partial_report_is_labelled_and_short_cached():
 
     adapter = CoinLoreMCPAdapter(http_post=http_post, sleeper=lambda _delay: None)
     section = adapter.get_research("90")
-    assert section["status"] == "available"
+    assert section["status"] == "partial"
     assert section["cache_ttl_seconds"] == 120
     assert section["data"]["unavailable_tools"][0] == "support_resistance_daily"
     assert section["data"]["tool_status"]["support_resistance_weekly"]["status"] == "not_requested"
