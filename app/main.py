@@ -17,6 +17,7 @@ from app.exchanges.bybit import BybitAdapter
 from app.exchanges.kraken import KrakenAdapter
 from app.exchanges.coingecko import CoinGeckoAdapter, CoinGeckoDataError
 from app.exchanges.coinpaprika import CoinPaprikaAdapter, CoinPaprikaDataError
+from app.exchanges.coinmarketcap import CoinMarketCapAdapter, CoinMarketCapDataError
 
 app = FastAPI(
     title="Crypto Live Data Network API",
@@ -29,6 +30,7 @@ bybit_adapter = BybitAdapter()
 kraken_adapter = KrakenAdapter()
 coingecko_adapter = CoinGeckoAdapter()
 coinpaprika_adapter = CoinPaprikaAdapter()
+coinmarketcap_adapter = CoinMarketCapAdapter()
 WEB_DIR = Path(__file__).parent / "web"
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
@@ -119,6 +121,22 @@ def get_top_market_cap_coins() -> dict:
             "upstream_status": exc.status_code, "data_status": "unavailable",
             "message": "The keyless CoinPaprika free public endpoint is temporarily unavailable. No stale rankings are shown.",
         }) from exc
+
+
+@app.get("/api/v1/coins/top-market-cap-1000", tags=["global asset directory"])
+def get_top_1000_market_cap_coins() -> dict:
+    """Return the top 1,000 CoinMarketCap-ranked USD assets with provenance."""
+    try:
+        return coinmarketcap_adapter.get_top_market_cap()
+    except CoinMarketCapDataError as exc:
+        status = 429 if exc.status_code == 429 else 503
+        detail = {
+            "source": "coinmarketcap", "error": str(exc),
+            "upstream_status": exc.status_code, "data_status": "unavailable",
+        }
+        if exc.setup:
+            detail["setup"] = exc.setup
+        raise HTTPException(status_code=status, detail=detail) from exc
 
 
 @app.get("/api/v1/coins", tags=["global asset directory"])
