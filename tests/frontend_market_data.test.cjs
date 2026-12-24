@@ -160,6 +160,13 @@ test("Binance Futures research is a user-triggered read-only workspace with no a
   assert.match(html, /id="futures-run"/);
   assert.match(source, /id:"futures-research"/);
   assert.match(html, /Read-only Binance USD-M Futures public data/);
+  assert.match(html, /12 requests per 60 seconds shared across visitors/);
+  assert.match(html, /not a buy\/sell signal/);
+  assert.match(source, /section\.source_url/);
+  assert.match(source, /section\.received_at/);
+  assert.match(source, /section\.finality_reference/);
+  assert.match(source, /section\.error\.upstream_status/);
+  assert.match(source, /cache_age_seconds/);
   const openResource = source.match(/function openResource\(id\)\{([\s\S]*?)\n\}/)?.[1] || "";
   assert.doesNotMatch(openResource, /loadFuturesResearch\(/);
   assert.doesNotMatch(source, /setInterval\(/);
