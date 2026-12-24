@@ -13,3 +13,5 @@
 .coin-logo-fallback[hidden]{display:none}#markets .table-wrap table{min-width:920px}
 
 #price-chart{cursor:grab;touch-action:pan-y}#price-chart.dragging{cursor:grabbing}.chart-history-controls{display:flex;gap:7px;align-items:center}.chart-history-controls .outline{padding:8px 10px;font-size:10px}
+
+.global-market-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:14px}.global-market-grid .metric{min-width:0}.global-market-grid .metric strong{font-size:clamp(17px,2vw,24px)}@media(max-width:1050px){.global-market-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:650px){.global-market-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
