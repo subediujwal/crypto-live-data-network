@@ -14,3 +14,7 @@ The chart and analysis workspace accepts a venue-native Binance pair symbol (for
 
 ## Candle finality in technical analysis
 Binance candle adapters expose `is_closed` based on the exchange candle close boundary compared with service receipt time. When this field is present, all indicator calculations exclude candles where `is_closed` is not explicitly true. The analysis sample size and latest close therefore refer only to completed candles. If fewer than 30 completed candles remain, analysis returns a validation error rather than calculating on an unfinished candle. Sources that do not provide a finality flag must document their own finality semantics and must not silently be treated as Binance-finalized candles.
+
+
+## Candlestick chart interactions
+The dashboard draws exchange OHLC candles and volume bars from the same Binance Spot candle response. Hovering the chart shows the selected candle's timestamp, OHLC and volume with a crosshair overlay. Mouse-wheel zoom adjusts the requested candle window between 20 and 500 candles and debounces requests to avoid issuing a burst of provider calls. Chart data remains historical OHLCV and is not labelled as latest-trade verified. Drag-to-pan and explicit historical start/end navigation are not implemented yet.
