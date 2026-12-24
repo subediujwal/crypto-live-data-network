@@ -90,7 +90,7 @@ class BinanceSpotAdapter:
         except TimeoutError as exc:
             raise ExchangeDataError("Binance request timed out.") from exc
 
-    def _get_json(self, url: str):
+    def _get_json(self, url: str, timeout_seconds: float | None = None):
         # Serialize Binance REST calls per process and enforce one adapter-wide
         # cooldown, so a 429/418 on one endpoint pauses every endpoint.
         with self._request_lock:
@@ -104,7 +104,7 @@ class BinanceSpotAdapter:
                     retry_after=retry_after,
                 )
             try:
-                raw = self._http_get(url, self.timeout_seconds)
+                raw = self._http_get(url, self.timeout_seconds if timeout_seconds is None else timeout_seconds)
             except ExchangeDataError as exc:
                 if exc.status_code in (418, 429):
                     delay = self._retry_delay(exc.retry_after, exc.status_code)
@@ -121,14 +121,14 @@ class BinanceSpotAdapter:
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ExchangeDataError("Binance returned malformed JSON.") from exc
 
-    def get_server_time_ms(self) -> int:
+    def get_server_time_ms(self, timeout_seconds: float | None = None) -> int:
         """Return Binance server time in milliseconds, cached briefly to bound requests."""
         with self._server_time_cache_lock:
             now = time.monotonic()
             if self._server_time_cache_ms is not None and now - self._server_time_cache_at < 5:
                 return self._server_time_cache_ms
             url = f"{self.base_url}/api/v3/time"
-            payload = self._get_json(url)
+            payload = self._get_json(url, timeout_seconds=timeout_seconds)
             if not isinstance(payload, dict) or isinstance(payload.get("serverTime"), bool):
                 raise ExchangeDataError("Binance returned an invalid server-time response.")
             try:
@@ -278,7 +278,7 @@ class BinanceSpotAdapter:
             "fallback": None,
         }
 
-    def get_klines(self, symbol: str, interval: str, limit: int = 100, *, server_time_ms: int | None = None) -> dict:
+    def get_klines(self, symbol: str, interval: str, limit: int = 100, *, server_time_ms: int | None = None, timeout_seconds: float | None = None) -> dict:
         normalized = self._validate_symbol(symbol)
         if interval not in self.intervals:
             raise ValueError(f"Unsupported Binance kline interval: {interval}")
@@ -288,10 +288,14 @@ class BinanceSpotAdapter:
             isinstance(server_time_ms, bool) or not isinstance(server_time_ms, int) or server_time_ms <= 0
         ):
             raise ValueError("server_time_ms must be a positive integer when provided.")
+        if timeout_seconds is not None and (
+            isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)) or timeout_seconds <= 0
+        ):
+            raise ValueError("timeout_seconds must be positive when provided.")
 
         params = urlencode({"symbol": normalized, "interval": interval, "limit": limit})
         url = f"{self.base_url}/api/v3/klines?{params}"
-        payload = self._get_json(url)
+        payload = self._get_json(url, timeout_seconds=timeout_seconds)
         if not isinstance(payload, list) or not payload:
             raise ExchangeDataError("Binance returned no kline records.")
         
