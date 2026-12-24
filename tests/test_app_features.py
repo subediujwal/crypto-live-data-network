@@ -44,27 +44,29 @@ def test_data_quality_reports_two_exchange_sources_and_global_catalogue():
     response = client.get("/api/v1/data-quality")
     assert response.status_code == 200
     body = response.json()
-    assert body["sources_configured"] == 7
+    assert body["sources_configured"] == 6
     assert {item["exchange"] for item in body["sources"] if "exchange" in item} == {"binance", "coinbase", "bybit", "kraken"}
-    assert {item.get("provider") for item in body["sources"] if "provider" in item} == {"coingecko", "coinpaprika", "coinlore"}
+    assert {item.get("provider") for item in body["sources"] if "provider" in item} == {"coinpaprika", "coinlore"}
     assert body["live_verified"] is False
 
 
-def test_global_coin_directory_route_returns_paginated_asset_catalogue(monkeypatch):
+def test_global_coin_directory_route_uses_keyless_coinlore_search(monkeypatch):
     from app import main
-    monkeypatch.setattr(main.coingecko_adapter, "get_directory", lambda **kwargs: {
-        "schema_version": "1.0", "catalogue_count": 12345, "total": 1,
-        "page": kwargs["page"], "limit": kwargs["limit"], "pages": 1,
-        "source": "CoinGecko Demo API", "live_verified": False,
-        "coins": [{"id": "bitcoin", "name": "Bitcoin", "symbol": "BTC",
-                   "price_usd": 67000, "change_24h_pct": 1.0,
+    monkeypatch.setattr(main.coinlore_adapter, "get_directory", lambda **kwargs: {
+        "schema_version": "1.0", "catalogue_count": None, "total": 1,
+        "page": 1, "limit": 20, "pages": 1, "search_limited": True,
+        "source": "CoinLore API v2 (keyless global catalogue)",
+        "price_data_status": "aggregated_not_exchange_specific", "live_verified": False,
+        "coins": [{"id": "90", "name": "Bitcoin", "symbol": "BTC",
+                   "price_usd": "67000", "change_24h_pct": "1.0",
                    "data_status": "aggregated_price", "live_verified": False}],
     })
     response = client.get("/api/v1/coins?search=btc&page=1&limit=50")
     assert response.status_code == 200
     body = response.json()
-    assert body["catalogue_count"] == 12345
-    assert body["coins"][0]["id"] == "bitcoin"
+    assert body["search_limited"] is True
+    assert body["coins"][0]["id"] == "90"
+    assert body["source"].startswith("CoinLore")
     assert body["live_verified"] is False
 
 
