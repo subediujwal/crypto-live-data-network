@@ -14,6 +14,7 @@ from app.exchanges.coinbase import CoinbaseAdapter
 from app.exchanges.bybit import BybitAdapter
 from app.exchanges.kraken import KrakenAdapter
 from app.exchanges.coingecko import CoinGeckoAdapter, CoinGeckoDataError
+from app.exchanges.coinpaprika import CoinPaprikaAdapter, CoinPaprikaDataError
 
 app = FastAPI(
     title="Crypto Live Data Network API",
@@ -25,6 +26,7 @@ coinbase_adapter = CoinbaseAdapter()
 bybit_adapter = BybitAdapter()
 kraken_adapter = KrakenAdapter()
 coingecko_adapter = CoinGeckoAdapter()
+coinpaprika_adapter = CoinPaprikaAdapter()
 WEB_DIR = Path(__file__).parent / "web"
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
@@ -75,7 +77,7 @@ def health() -> dict:
 @app.get("/api/v1/data-quality", tags=["data"])
 def data_quality() -> dict:
     return {
-        "status": "configured_not_checked", "live_verified": False, "sources_configured": 5,
+        "status": "configured_not_checked", "live_verified": False, "sources_configured": 6,
         "sources": [
             {"exchange": "binance", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["ticker_price", "recent_trade", "rolling_24h_statistics", "ohlcv_klines"],
@@ -83,6 +85,9 @@ def data_quality() -> dict:
             {"exchange": "coinbase", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["recent_trade", "ohlcv_candles"],
              "limitations": ["Recent trade is live_verified only when event age is within the requested threshold.", "Candle start is a bucket boundary, not a latest-trade timestamp.", "Public candle endpoint is window-limited to 350 records."]},
+            {"provider": "coinpaprika", "status": "configured_not_checked", "live_verified": False,
+             "available_data": ["top_market_cap_tickers", "aggregated_usd_prices"],
+             "limitations": ["Free endpoint requires no API key; 20,000 requests/month per IP and up to 2,000 assets.", "Free data refreshes on average every five minutes; personal use and attribution required.", "Aggregated prices are not exchange-specific trades."]},
             {"provider": "coingecko", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["global_asset_catalogue", "aggregated_usd_prices"],
              "limitations": ["Requires a free CoinGecko Demo API key.", "Catalogue assets are not necessarily active tradable markets.", "Aggregated prices are not exchange-specific trades."]},
@@ -93,24 +98,24 @@ def data_quality() -> dict:
              "available_data": ["spot_tickers", "best_bid_ask", "24h_volume"],
              "limitations": ["Ticker snapshots do not include a latest-trade event timestamp; live_verified remains false.", "Kraken uses venue-native pair identifiers such as XBTUSD."]},
         ],
-        "message": "Four exchange adapters and one global asset-data provider are configured. This endpoint does not probe upstream connectivity.",
+        "message": "Four exchange adapters and two aggregated global asset-data providers are configured. This endpoint does not probe upstream connectivity.",
         "checked_at": datetime.now(timezone.utc).isoformat(),
     }
 
 
 @app.get("/api/v1/coins/top-market-cap", tags=["global asset directory"])
 def get_top_market_cap_coins() -> dict:
-    """Return the top ten crypto assets by aggregated USD market capitalization."""
+    """Return ten aggregated USD assets ranked by reported market capitalization."""
     try:
-        return coingecko_adapter.get_top_market_cap(limit=10)
+        return coinpaprika_adapter.get_top_market_cap(limit=10)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except CoinGeckoDataError as exc:
+    except CoinPaprikaDataError as exc:
         status = 429 if exc.status_code == 429 else 503
         raise HTTPException(status_code=status, detail={
-            "source": "coingecko", "error": str(exc),
+            "source": "coinpaprika", "error": str(exc),
             "upstream_status": exc.status_code, "data_status": "unavailable",
-            "setup": "A free CoinGecko Demo API key must be configured as COINGECKO_DEMO_API_KEY in Render Environment. Never place the key in frontend code or GitHub.",
+            "message": "The keyless CoinPaprika free public endpoint is temporarily unavailable. No stale rankings are shown.",
         }) from exc
 
 

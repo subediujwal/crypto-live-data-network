@@ -1,0 +1,94 @@
+import json
+
+import pytest
+
+from app.exchanges.coinpaprika import CoinPaprikaAdapter, CoinPaprikaDataError
+
+
+def _ticker(index, market_cap):
+    return {
+        "id": f"coin-{index}",
+        "name": f"Coin {index}",
+        "symbol": f"c{index}",
+        "rank": index,
+        "last_updated": 1798118400,
+        "quotes": {"USD": {
+            "price": 10 + index,
+            "market_cap": market_cap,
+            "volume_24h": 1000 + index,
+            "percent_change_24h": 1.25,
+        }},
+    }
+
+
+def test_top_ten_is_sorted_by_market_cap_and_normalized_without_api_key():
+    calls = []
+    payload = [_ticker(i, (11 - i) * 1000) for i in range(1, 11)]
+
+    def fake_http_get(url, timeout):
+        calls.append(url)
+        assert url.startswith("https://api.coinpaprika.com/v1/tickers")
+        assert "quotes=USD" in url
+        return json.dumps(payload).encode()
+
+    adapter = CoinPaprikaAdapter(http_get=fake_http_get)
+    result = adapter.get_top_market_cap()
+
+    assert len(calls) == 1
+    assert len(result["coins"]) == 10
+    assert [coin["market_cap_usd"] for coin in result["coins"]] == sorted(
+        [coin["market_cap_usd"] for coin in result["coins"]], reverse=True
+    )
+    assert result["coins"][0]["name"] == "Coin 1"
+    assert result["coins"][0]["symbol"] == "C1"
+    assert result["coins"][0]["market_cap_rank"] == 1
+    assert result["coins"][0]["source_timestamp"].endswith("+00:00")
+    assert result["live_verified"] is False
+    assert "personal use" in " ".join(result["limitations"])
+
+
+def test_top_ten_cache_avoids_repeated_provider_calls():
+    calls = []
+    payload = [_ticker(i, (11 - i) * 1000) for i in range(1, 11)]
+
+    def fake_http_get(url, timeout):
+        calls.append(url)
+        return json.dumps(payload).encode()
+
+    adapter = CoinPaprikaAdapter(http_get=fake_http_get)
+    first = adapter.get_top_market_cap()
+    second = adapter.get_top_market_cap()
+
+    assert len(calls) == 1
+    assert first["cache_status"] == "fresh"
+    assert second["cache_status"] == "cached"
+    assert second["cache_age_seconds"] >= 0
+
+
+def test_top_ten_rejects_incomplete_provider_payload():
+    adapter = CoinPaprikaAdapter(
+        http_get=lambda url, timeout: json.dumps([_ticker(1, 100)]).encode()
+    )
+    with pytest.raises(CoinPaprikaDataError, match="fewer than ten"):
+        adapter.get_top_market_cap()
+
+
+def test_top_ten_rejects_malformed_payload():
+    adapter = CoinPaprikaAdapter(http_get=lambda url, timeout: b"not-json")
+    with pytest.raises(CoinPaprikaDataError, match="malformed JSON"):
+        adapter.get_top_market_cap()
+
+
+def test_top_ten_limit_is_fixed_at_ten():
+    adapter = CoinPaprikaAdapter(http_get=lambda url, timeout: b"[]")
+    with pytest.raises(ValueError, match="exactly 10"):
+        adapter.get_top_market_cap(limit=5)
+
+def test_top_ten_filters_non_finite_market_caps():
+    payload = [_ticker(i, (11 - i) * 1000) for i in range(1, 11)]
+    payload[0]["quotes"]["USD"]["market_cap"] = float("nan")
+    adapter = CoinPaprikaAdapter(
+        http_get=lambda url, timeout: json.dumps(payload).encode()
+    )
+    with pytest.raises(CoinPaprikaDataError, match="fewer than ten"):
+        adapter.get_top_market_cap()

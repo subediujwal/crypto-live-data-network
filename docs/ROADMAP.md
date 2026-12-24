@@ -53,3 +53,12 @@
 - [ ] Monitor source quality, rate limits and service reliability.
 - [ ] Evaluate persistence and retention against genuinely free options.
 - [ ] Add coverage only after adapter tests and source semantics are verified.
+
+
+## Top 10 market-cap display
+- [x] Add keyless CoinPaprika free-tier adapter for aggregated USD market-cap rankings.
+- [x] Normalize provider and receipt timestamps; label aggregated data as not exchange-specific and not live-verified.
+- [x] Cache and poll on the free provider's average five-minute refresh cadence.
+- [x] Add required CoinPaprika attribution and disclose free-tier usage/personal-use limits.
+- [x] Improve Top 10 table fit on mobile.
+- [ ] Verify the deployed endpoint returns ten rows and confirm the table visually on desktop and mobile.

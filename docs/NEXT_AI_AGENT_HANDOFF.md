@@ -124,3 +124,15 @@ No spending, subscriptions, paid services, secret access, exchange keys, automat
 - Web inspection could open the production root page but could not retrieve JSON endpoints `/api/v1/coins/top-market-cap` or `/api/v1/health`. Its extracted root-page text did not show the Top 10 table. Do not claim ten names are visibly rendering yet.
 - Next: verify whether free `COINGECKO_DEMO_API_KEY` is set directly or via linked env group. If missing, guide owner to add it securely in Render Dashboard; never request the value in chat. Then test the top-market-cap endpoint and actual browser-rendered table for ten ranked rows, descending market cap, USD prices, 24h changes and timestamps. Record API/browser evidence and any failures.
 - Status: DEPLOYMENT LIVE; API AND UI DATA ACCEPTANCE PENDING.
+
+
+## 2026-12-24 — PR #7: keyless Top 10 and mobile layout
+- User screenshot confirmed Top 10 was blocked by missing `COINGECKO_DEMO_API_KEY`, and its six-column table did not fit the iPhone viewport.
+- PR #7: https://github.com/subediujwal/crypto-live-data-network/pull/7, branch `fix/top-ten-keyless-mobile`, initial head `07725cb5211353da7ec5412838fbbc60af1ebe56`.
+- New `app/exchanges/coinpaprika.py` calls keyless `https://api.coinpaprika.com/v1/tickers?quotes=USD`, filters invalid rows, sorts market cap descending, returns ten normalized records, converts `last_updated` to UTC, preserves receipt time and `live_verified=false`, caches 300 seconds, and never presents expired cache as current.
+- Top-ten API route now uses CoinPaprika. Existing CoinGecko global catalogue/search route is unchanged and still needs its Demo key.
+- UI includes required “Powered by CoinPaprika” attribution and personal-use limitation. Provider free plan: 20,000 requests/month/IP, max 2,000 assets, average 5-minute updates; personal use only. Source: https://coinpaprika.com/api.
+- Top 10 polling interval changed to 5 minutes. Mobile table hides verbose 24h-change/status columns and fits rank, asset, price and market cap.
+- New adapter tests plus API/data-quality test updates are in PR #7. CI run 51605190739 was queued at last observation; verify exact PR head and run result before merge.
+- No paid services, keys, secrets, Render settings or production deploy changes.
+- After green CI, merge and deploy; owner has authorized code changes/merges and separately approved deployment in this conversation. Verify endpoint payload has exactly ten assets and confirm mobile rendered names before reporting success.

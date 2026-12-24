@@ -7,3 +7,21 @@
 .positive{color:var(--cyan)}.negative{color:#ef8c91}
 #chart{scroll-margin-top:110px}.chart-panel{min-height:360px}#price-chart{height:310px;min-height:260px}.chart-empty{z-index:1;background:linear-gradient(180deg,transparent,#0b1827aa);padding:12px;text-align:center}.chart-empty.hidden{display:none}.chart-controls{max-width:100%}@media(max-width:760px){.chart-panel{min-height:290px;padding:12px}#price-chart{height:240px;min-height:220px}.chart-controls{width:100%}.chart-select{flex-wrap:wrap}}
 .directory-tools{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px}.directory-search{display:flex;gap:9px;flex:1}.directory-search input{width:100%;max-width:560px;background:#0b1827;color:var(--text);border:1px solid #36506b;padding:12px 14px;border-radius:7px;font:12px 'DM Sans'}.directory-pages{display:flex;align-items:center;gap:9px;font:10px 'DM Mono';color:var(--muted)}.directory-pages .outline{padding:10px 12px}.directory-pages button:disabled{opacity:.35;cursor:not-allowed}.coin-time{display:block;color:var(--muted);font:9px 'DM Mono';margin-top:7px;white-space:normal}.directory-tools+.notice{margin-bottom:12px}@media(max-width:760px){.directory-tools{align-items:stretch;flex-direction:column}.directory-search input{max-width:none;min-width:0}.directory-pages{justify-content:space-between}.directory-pages .outline{padding:9px}.table-wrap table{min-width:760px}}
+
+.top-coins-table table{min-width:760px}
+#top-coins-source a{color:var(--cyan);text-decoration:underline;text-underline-offset:3px}
+@media(max-width:760px){
+ .top-coins-table{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
+ .top-coins-table table{min-width:0;width:100%;table-layout:fixed}
+ .top-coins-table th,.top-coins-table td{padding:12px 7px;font-size:10px;overflow-wrap:anywhere}
+ .top-coins-table th{font-size:8px;letter-spacing:.35px}
+ .top-coins-table th:nth-child(5),.top-coins-table td:nth-child(5),
+ .top-coins-table th:nth-child(6),.top-coins-table td:nth-child(6){display:none}
+ .top-coins-table th:nth-child(1),.top-coins-table td:nth-child(1){width:12%}
+ .top-coins-table th:nth-child(2),.top-coins-table td:nth-child(2){width:32%}
+ .top-coins-table th:nth-child(3),.top-coins-table td:nth-child(3){width:27%}
+ .top-coins-table th:nth-child(4),.top-coins-table td:nth-child(4){width:29%}
+ .top-coins-table .empty{font-size:11px;line-height:1.5;padding:18px 8px;overflow-wrap:anywhere}
+ .top-coins-table .asset{font-size:10px}
+ .top-coins-table .pair{font-size:9px}
+}

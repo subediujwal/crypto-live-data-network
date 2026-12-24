@@ -54,7 +54,7 @@ The existing Render Web Service is on the Free plan. Free-tier sleep behavior, q
 ## Data limitations
 - Binance ticker response contains no source event timestamp.
 - Binance and Coinbase candle timestamps identify candle buckets, not latest trades.
-- Top-ten market-cap rankings are CoinGecko aggregated observations, not exchange-specific prices or executable liquidity; a 60-second in-process cache reduces Demo API calls.
+- Top-ten market-cap rankings use CoinPaprika aggregated USD ticker observations, not exchange-specific prices or executable liquidity. The free public endpoint needs no key, returns up to 2,000 assets, allows 20,000 requests/month per IP, and updates on average about every five minutes. The adapter caches for five minutes and the dashboard polls at the same cadence. Free API terms are personal-use only and require visible CoinPaprika attribution.
 - The dashboard does not invent global market totals, gainers/losers, or unsupported statistics.
 - The Coinbase candle endpoint is limited to 350 buckets per request.
 - Historical persistence, continuous collection, WebSocket streaming, order books, and additional exchanges are not yet implemented.
