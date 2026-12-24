@@ -477,7 +477,7 @@ function renderCoinResearchSection(name,section){
  return '<article class="coin-research-card"><h3>'+safe(title)+'</h3><p class="coin-research-meta">'+safe(timestamp)+'</p>'+fields+arrayPreview+'<details><summary>View complete provider response</summary><pre>'+json+'</pre></details></article>';
 }
 function renderCoinLoreMcpSection(section){
- if(!section||section.status!=="available")return renderCoinResearchSection("mcp_research",section);
+ if(!section||!["available","partial"].includes(section.status))return renderCoinResearchSection("mcp_research",section);
  const data=researchObject(section);
  const summary=typeof data.summary==="string"?data.summary:(data.summary?JSON.stringify(data.summary):"");
  const factsRaw=data.facts;
