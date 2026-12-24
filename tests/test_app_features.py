@@ -18,6 +18,8 @@ def test_dashboard_and_static_assets_are_served():
     script = client.get("/static/app.js")
     assert script.status_code == 200
     assert "coin-logo-fallback" in script.text
+    assert "API cache" in script.text
+    assert "catalogue_cache_age_seconds" in script.text
     assert "Loading Binance candlestick data" in script.text
     assert "canvas.getBoundingClientRect()" in script.text
     assert "maxVolume" in script.text
