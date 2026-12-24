@@ -47,6 +47,9 @@ class BinanceSpotAdapter:
         self._request_lock = threading.Lock()
         self._cooldown_until = 0.0
         self._cooldown_status = 429
+        self._server_time_cache_lock = threading.Lock()
+        self._server_time_cache_ms = None
+        self._server_time_cache_at = 0.0
 
     @staticmethod
     def _retry_delay(value: str | None, status_code: int) -> float:
@@ -117,6 +120,26 @@ class BinanceSpotAdapter:
             return json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ExchangeDataError("Binance returned malformed JSON.") from exc
+
+    def get_server_time_ms(self) -> int:
+        """Return Binance server time in milliseconds, cached briefly to bound requests."""
+        with self._server_time_cache_lock:
+            now = time.monotonic()
+            if self._server_time_cache_ms is not None and now - self._server_time_cache_at < 5:
+                return self._server_time_cache_ms
+            url = f"{self.base_url}/api/v3/time"
+            payload = self._get_json(url)
+            if not isinstance(payload, dict) or isinstance(payload.get("serverTime"), bool):
+                raise ExchangeDataError("Binance returned an invalid server-time response.")
+            try:
+                server_time_ms = int(payload["serverTime"])
+            except (KeyError, TypeError, ValueError, OverflowError) as exc:
+                raise ExchangeDataError("Binance returned an invalid server-time value.") from exc
+            if server_time_ms <= 0:
+                raise ExchangeDataError("Binance returned a non-positive server-time value.")
+            self._server_time_cache_ms = server_time_ms
+            self._server_time_cache_at = time.monotonic()
+            return server_time_ms
 
     @staticmethod
     def _validate_symbol(symbol: str) -> str:
@@ -255,12 +278,16 @@ class BinanceSpotAdapter:
             "fallback": None,
         }
 
-    def get_klines(self, symbol: str, interval: str, limit: int = 100) -> dict:
+    def get_klines(self, symbol: str, interval: str, limit: int = 100, *, server_time_ms: int | None = None) -> dict:
         normalized = self._validate_symbol(symbol)
         if interval not in self.intervals:
             raise ValueError(f"Unsupported Binance kline interval: {interval}")
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 500:
             raise ValueError("limit must be an integer between 1 and 500")
+        if server_time_ms is not None and (
+            isinstance(server_time_ms, bool) or not isinstance(server_time_ms, int) or server_time_ms <= 0
+        ):
+            raise ValueError("server_time_ms must be a positive integer when provided.")
 
         params = urlencode({"symbol": normalized, "interval": interval, "limit": limit})
         url = f"{self.base_url}/api/v3/klines?{params}"
@@ -269,6 +296,8 @@ class BinanceSpotAdapter:
             raise ExchangeDataError("Binance returned no kline records.")
         
         received_at = datetime.now(timezone.utc)
+        completion_time_ms = server_time_ms if server_time_ms is not None else int(received_at.timestamp() * 1000)
+        completion_time_reference = "exchange_server_time" if server_time_ms is not None else "local_receipt_time"
         candles = []
         previous_open = None
         for row in payload:
@@ -293,7 +322,7 @@ class BinanceSpotAdapter:
                 "trade_count": int(row[8]),
                 "taker_buy_base_volume": self._decimal(row[9], "taker buy base volume"),
                 "taker_buy_quote_volume": self._decimal(row[10], "taker buy quote volume"),
-                "is_closed": close_ms < int(received_at.timestamp() * 1000),
+                "is_closed": close_ms < completion_time_ms,
             })
 
         return {
@@ -303,6 +332,10 @@ class BinanceSpotAdapter:
             "source": self.source,
             "source_url": url,
             "received_at": received_at.isoformat(),
+            "completion_time_reference": completion_time_reference,
+            "completion_time_timestamp": (
+                datetime.fromtimestamp(completion_time_ms / 1000, timezone.utc).isoformat()
+            ),
             "timestamp_semantics": "open_time and close_time are candle boundaries in Unix milliseconds converted to UTC; they are not latest-trade event timestamps",
             "data_status": "timestamped_candles",
             "live_verified": False,
