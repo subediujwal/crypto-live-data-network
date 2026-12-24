@@ -27,6 +27,9 @@ def test_dashboard_and_static_assets_are_served():
     assert 'id="refresh-signals"' in page.text
     assert 'id="signal-archive-table"' in page.text
     assert 'id="futures-analytics"' in page.text
+    assert 'id="market-scanners"' in page.text
+    assert 'id="load-volatility"' in page.text
+    assert 'id="load-breakouts"' in page.text
     assert 'id="load-futures"' in page.text
     css = client.get("/static/styles.css")
     assert css.status_code == 200
@@ -38,6 +41,9 @@ def test_dashboard_and_static_assets_are_served():
     assert "loadAnalyst" in script.text
     assert "loadSignalArchive" in script.text
     assert "loadFutures" in script.text
+    assert "loadVolatilityScanner" in script.text
+    assert "loadBreakoutScanner" in script.text
+    assert "/api/v1/scanners/volatility" in script.text
     assert "/api/v1/futures/" in script.text
     assert "/api/v1/signals/history" in script.text
     assert "/api/v1/analyst/" in script.text
