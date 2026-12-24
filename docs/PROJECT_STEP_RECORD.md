@@ -551,3 +551,11 @@ Important: this review note may predate the current README and implementation. D
 - CoinLore documents daily OHLCV as open/high/low/close/volume in USD, up to 365 days, newest first, with daily completed UTC days. Intraday series are separate data and must not be conflated with this daily candlestick chart.
 
 - Candlestick axis and latest-price labels use significant-digit formatting rather than a fixed decimal-place cap, so very low-priced assets do not misleadingly round to zero.
+
+
+## 2026-12-24 — Ranked coin research profiles merged and deployed
+- PR #22 merged to main as commit 2c1e6e081a18ae898649549959c6e58fded29bca. Exact-head GitHub Actions push run 51632196296 passed frontend JavaScript syntax, all backend tests and frontend market-data regressions.
+- Render deploy dep-dcml617lot8c73a635ug deployed commit 2c1e6e081a18ae898649549959c6e58fded29bca and reached status live. Build succeeded; Uvicorn startup completed; Render logs confirmed GET / HTTP 200 and GET /api/v1/health HTTP 200. Existing Free service, one instance, no paid resources, no subscription or secret changes.
+- The live homepage now has a direct Top 10,000 directory shortcut. Directory rows, mover rows and global-search selections open ranked coin profiles in new tabs. Profiles have previous/next rank navigation from #1 to #10,000, 11 CoinLore REST sections, complete raw provider payloads, readable arrays and a daily OHLCV candlestick chart with 30/90/180/365-day ranges.
+- Profile requests are on demand (not bulk-prefetched) and all CoinLore calls share process-local ~1 request/second pacing, per-section caches and Retry-After handling. Source fields can be absent; unavailable sections remain explicit. CoinLore aggregated values remain non-exchange-specific and not live-verified.
+- Deployment is confirmed, but a full 10,000-row CoinLore runtime snapshot and a real per-coin profile response have not yet been independently read back from this execution environment: outbound probes to the Render JSON API were blocked. On browser load the dashboard starts the background 100-page directory refresh and shows progress until the validated 10,000-row snapshot is ready.
