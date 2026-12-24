@@ -64,6 +64,7 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - [ ] Add a clear path from a selected coin profile to the matching venue-native Spot pair research; never guess pair symbols.
 - [ ] Document the supported asset universe and provider coverage. Do not claim all 10,000+ coins are covered unless the global provider actually returns them.
 - [ ] Verify provider attribution and licence/redistribution terms for every displayed field before public exposure.
+  - Blocker found: CoinPaprika Free is personal-use only and public redistribution/customer-facing display requires Enterprise; CoinLore API docs say free with attribution, but its Terms of Use prohibit copying/redistribution/commercial use without express written consent. No paid plan is authorized. Obtain written permission or replace with a clearly licensed source before public exposure.
 
 ### Step 4 — Build out source-verified market research (P1)
 - [ ] Inventory free/public source options and document endpoint, owner, terms, attribution, quotas, CORS/server access, coverage and reliability before integration.
@@ -201,3 +202,10 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 
 - Official CoinLore v2 docs show `/search/` is for names, symbols, slugs and contract addresses (up to 20 matches); `/price/` accepts exact IDs, slugs and symbols and returns provider identity fields.
 - PR #86 implements numeric ID resolution via `/price/` and adds deterministic adapter/API tests. Exact-head workflow `51685826741` did not execute: GitHub Actions failed before runner allocation (`runner_id=0`, no steps/logs). The work remains unmerged and unverified.
+
+
+### 2026-12-25 — Provider licensing review
+
+- CoinPaprika Free is personal-use only; its pricing page states public/customer-facing redistribution requires Enterprise. Attribution is required on all plans.
+- CoinLore API docs say free with attribution, but Terms of Use prohibit copying, redistribution or commercial use without express written consent. This conflict requires written clarification for the website's public display.
+- No paid plan or spend authorized. Keep the licensing checkbox open and treat this as a release blocker until written permission or a clearly licensed replacement is documented.
