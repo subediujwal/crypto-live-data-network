@@ -575,4 +575,6 @@ def test_chart_has_binance_and_coinbase_venue_selector_with_source_labels():
     assert '"4h":"FOUR_HOUR"' in script
     assert '"6h":"SIX_HOUR"' in script
     assert 'Math.min(chartLimit,349)' in script
+    assert 'venueSymbol=product' in script
+    assert 'USD quote; not the selected USDT venue pair' in script
     assert '$("chart-exchange").addEventListener("change"' in script
