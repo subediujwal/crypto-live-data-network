@@ -229,6 +229,25 @@ def test_ai_research_summary_keeps_candle_analysis_when_trade_feed_is_limited(mo
     assert body["data_quality"]["recent_trade_error"]["upstream_status"] == 429
     assert body["technical_analysis"]["sample_size"] == 60
 
+
+def test_assistant_html_snapshot_is_uncached_and_contains_readable_json(monkeypatch):
+    from app import main
+    monkeypatch.setattr(main, "get_research_summary", lambda symbol, interval, limit: {
+        "schema_version": "1.0", "generated_at": "2026-12-24T12:00:00+00:00",
+        "request": {"symbol": symbol, "timeframe": interval, "requested_candles": limit},
+        "market_observation": {"price": "90000", "live_verified": True},
+        "technical_analysis": {"trend": "bullish"},
+    })
+    response = client.get("/assistant/market/BTCUSDT?interval=15m&limit=100")
+    assert response.status_code == 200
+    assert response.headers["cache-control"].startswith("no-store")
+    assert 'id="market-snapshot-readable"' in response.text
+    assert 'id="market-snapshot-json"' in response.text
+    assert "BTCUSDT" in response.text
+    assert "90000" in response.text
+    assert "live_verified" in response.text
+
+
 def test_multi_timeframe_analysis_keeps_each_timeframe_separate(monkeypatch):
     from app import main
     candles=[]
