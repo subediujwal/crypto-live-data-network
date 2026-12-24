@@ -997,7 +997,7 @@ Important: this review note may predate the current README and implementation. D
 - Impact: cold coin research, forced hourly report regeneration, Top 10,000 refresh, analysis and direct market-data requests could collectively overuse free provider capacity or serialize visitors behind expensive work.
 - Implemented on branch `feat/shared-request-budget`:
   - Added `app/request_budget.py` with thread-safe process-local token buckets and fixed route-group labels. Limits are shared across all visitors on the running process; no client IP, forwarded header, symbol, or query value is stored in metrics.
-  - Added conservative budgets: coin research 6/min; hourly latest 2/min and force 1/5min; Top 10,000 refresh 1/5min; multi-timeframe 20/min; research summary 30/min; Futures research 20/min; single-timeframe analysis 30/min; direct market routes 90/min; global directory 30/min; Top 100 12/min.
+  - Added conservative budgets: coin research 6/min; cold hourly latest generation 2/min (cached reads are free); multi-timeframe 20/min; research summary 30/min; Futures research 20/min; single-timeframe analysis 30/min; direct market routes 90/min; global directory 30/min; Top 100 12/min. Forced hourly generation is private-mode-only and retains its existing process-global five-minute cooldown. Top 10,000 refresh relies on existing adapter single-flight and provider-aware cooldown rather than a second middleware limiter.
   - Budget exhaustion returns HTTP 429 with `Retry-After`, route-group name and explicit shared-process scope.
   - Added `GET /api/v1/operations/request-budget`, exposing only aggregate counts/token availability when `APP_ACCESS_MODE=private`; existing Basic auth middleware protects it. Public mode receives 404.
   - Forced hourly report regeneration now requires private mode; the existing five-minute cooldown remains in place.
@@ -1008,3 +1008,21 @@ Important: this review note may predate the current README and implementation. D
 - No Render settings, environment variables, secrets, paid services, provider credentials, schedules, repository visibility, production deployment, or trading functionality changed.
 - Process-local limitation: token buckets/counters reset on restart/sleep and are not shared across multiple instances. Visitors share the same group capacity. Per-client limiting remains deferred until proxy trust is established.
 - Next: wait for exact-head CI, inspect all changed files and tests, fix any failures, then merge only after CI passes. Production remains undeployed and requires separate explicit approval.
+
+
+### 2026-12-25 — Request-budget CI failure and corrective audit
+
+- First exact-head backend CI run `51675729743` failed: 8 failed, 198 passed, 1 warning. The frontend syntax step passed; frontend regression step was skipped because backend pytest failed.
+- Root causes:
+  1. Middleware charged every hourly latest GET, including cached reads. This broke the documented cache contract and existing tests expecting a second cached read to remain available.
+  2. Middleware charged the Top 10,000 explicit refresh before the adapter could return its provider-specific `Retry-After`; the application returned 300 seconds instead of the adapter's 75 seconds in the regression test.
+  3. Global token state persisted between independent tests, making outcomes order-dependent.
+  4. The private-metrics test expected 401 before configuring a valid private password; the existing fail-closed middleware correctly returned 503 for missing credentials.
+  5. Existing forced-hourly tests had not been updated to authenticate after the new private-mode gate.
+- Corrective changes on the same branch:
+  - Move the hourly-latest budget into the route handler and charge only cold/expired generation; cached reads do not consume tokens.
+  - Keep forced hourly regeneration private-mode-only and rely on its existing process-global five-minute cooldown rather than a duplicate limiter.
+  - Exclude Top 10,000 refresh from the generic limiter because its adapter already provides single-flight and provider-aware retry cooldown; preserve its exact Retry-After response.
+  - Add an autouse test fixture resetting process-local budget counters between tests.
+  - Update forced-hourly tests to use valid Basic authentication and correct the private-metrics test setup.
+- Re-run exact-head CI and inspect the complete diff before any merge. The first CI failure is documented here; it is not being hidden or treated as a pass.
