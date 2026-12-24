@@ -571,3 +571,13 @@ Important: this review note may predate the current README and implementation. D
 - Initial CI runs #281–#283 exposed two signal-cycle lifecycle assertions (a target/expiry outcome was not updated as expected). The failures were in existing signal-cycle regression tests, not in the new futures adapter. The signal-cycle handling and test path were subsequently corrected; run #286 passed, followed by run #287 with the complete futures API/UI changes.
 - Final evidence: Tests run #287 **140 passed, 1 warning**; Frontend regression tests run #131 **2 passed, 0 failed**. The warning remains the non-failing Starlette/httpx TestClient deprecation.
 - Production remains untouched and unverified.
+
+
+### 2026-12-24 — CLDN-027: CI verification after close-confirmed signal lifecycle correction
+- Status: VERIFIED for signal and market-data source changes at commit `9ede088a1f24b3900805e1e3cb26a3c90537df4a`.
+- GitHub Actions Tests run #284 passed: **137 Python tests passed, 1 non-failing warning**.
+- GitHub Actions Frontend regression run #128 passed: **2 passed, 0 failed**.
+- This run verifies the close-confirmed 4h entry activation, separate later-candle outcome evaluation, awaiting-entry re-evaluation, stale analyst-cache guard, signal archive/store APIs and existing market-data regressions.
+- Scope boundary: the Binance Futures adapter and UI were added after this CI checkpoint. Their tests are present in the branch, but no passing CI result for the later futures commits had been observed at the time of this entry.
+- Production: not deployed or checked.
+- Next action: obtain passing CI for the latest branch including Futures; then continue on remaining DEX/DeFi, exchange comparison, chart selector/date range and production verification tasks. The scheduled signal workflow and private archive remain blocked pending default-branch merge, GitHub billing review, and Render read-only token configuration.
