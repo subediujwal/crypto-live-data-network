@@ -236,3 +236,8 @@ A market-first visual refresh is in progress on `feat/coinmarketcap-inspired-int
 ### Merge status — 2026-12-24
 
 PR #12 was squash-merged to `main` as `7bd777d5ee11b1be4bb35969d806b09aeac97637`. Final CI run `51616466072` passed: JS syntax, 88 backend tests, and 7 frontend regression tests. The redesign is merged but has NOT been deployed to Render. Auto-deploy remains disabled; production deployment requires explicit authorization and post-deploy verification.
+
+
+## Production interface deployment — 2026-12-24
+
+The CoinMarketCap-inspired interface is deployed on Render. Deploy `dep-dcmjpgbrjlhs73c4muv0` for commit `2f2f5f8e3b78e006e44d1c0bae6c6f8842a1ae40` reached `live`; build and startup succeeded, health and homepage returned HTTP 200. Top 100 and Top 1,000 API endpoints returned HTTP 200. Auto-deploy remains off. One separate global catalogue endpoint `/api/v1/coins` returned 503 because its CoinGecko Demo adapter requires `COINGECKO_DEMO_API_KEY`; service-level env-var key listing was empty (no values accessed). Do not add a paid dependency or ask for a key by default; investigate replacing this catalogue with a keyless source or reusing CoinLore Top 1,000. Browser visual review is still pending; see `docs/PROJECT_STEP_RECORD.md` for details.
