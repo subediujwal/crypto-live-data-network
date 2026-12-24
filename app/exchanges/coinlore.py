@@ -148,8 +148,8 @@ class CoinLoreAdapter:
         return number
 
     def get_top_market_cap(self) -> dict:
-        now = time.monotonic()
         with self._lock:
+            now = time.monotonic()
             if self._cache is not None and now - self._cache[0] < self.cache_ttl_seconds:
                 cached = self._cache[1]
                 return {**cached, "cache_status": "cached",
