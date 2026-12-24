@@ -134,7 +134,9 @@ test("production startup guards the optional refresh button and chart defaults t
   assert.match(html, /ETHEREUM \/ USD · COINBASE/);
   assert.match(html, /Loading Coinbase candlestick data/);
   const referencedIds = [...source.matchAll(/\$\("([^"]+)"\)/g)].map(match => match[1]);
-  const missingIds = [...new Set(referencedIds)].filter(id => !html.includes('id="' + id + '"'));
+  const dynamicIds = ["coin-research-directory-rank-value"];
+  const missingIds = [...new Set(referencedIds)].filter(id => !html.includes('id="' + id + '"') && !dynamicIds.includes(id));
+  assert.ok(source.includes(dynamicIds[0]), "rank metric ID must be rendered dynamically by the research view");
   assert.deepEqual(missingIds, ["refresh"]);
 });
 
@@ -166,4 +168,56 @@ test("cryptocurrency logos appear in all directories with resilient fallbacks", 
   assert.match(html, /metric-coin-logo/);
   assert.match(html, /Cryptocurrency logos are visual references only/);
   assert.ok(cssForTest.includes(".coin-logo-image"));
+});
+
+
+test("Top 10,000 assets link to ranked research profiles with source-aware detail sections", () => {
+  assert.match(source, /\/api\/v1\/coin-research\//);
+  assert.match(source, /function openAssetResearch/);
+  assert.match(source, /function loadCoinResearch/);
+  assert.match(source, /data-search-coin-id/);
+  assert.match(source, /href="\/asset\//);
+  assert.match(source, /coinResearchRank\+delta/);
+  assert.match(html, /id="coin-research"/);
+  assert.match(html, /id="coin-research-prev"/);
+  assert.match(html, /id="coin-research-next"/);
+  assert.match(html, /Browse Top 10,000 Coins/);
+  assert.match(html, /data-open-view="top-1000"/);
+  assert.match(source, /View complete provider response/);
+  assert.ok(cssForTest.includes('body[data-view="coin-research"] #coin-research'));
+});
+
+
+test("coin research renders provider arrays and extended supply metrics", () => {
+  assert.match(source, /function researchArrayPreview/);
+  assert.match(source, /coin-research-data-table/);
+  assert.match(source, /Total supply/);
+  assert.match(source, /Maximum supply/);
+  assert.match(source, /1-hour change/);
+  assert.match(source, /7-day change/);
+  assert.match(source, /Directory market-cap rank/);
+  assert.match(source, /Provider-reported rank/);
+  assert.match(source, /coin-research-directory-rank-value/);
+});
+
+
+test("coin directory opens profiles in a new tab and profiles render daily OHLCV candlesticks", () => {
+  assert.match(source, /target="_blank" rel="noopener noreferrer"/);
+  assert.match(html, /id="coin-research-candles"/);
+  assert.match(html, /id="coin-research-chart-range"/);
+  assert.match(source, /function drawCoinResearchCandles/);
+  assert.match(source, /coinResearchHistorySection/);
+  assert.match(source, /daily candles/);
+  assert.match(source, /source timestamp/);
+  assert.match(source, /maximumSignificantDigits:7/);
+  assert.match(source, /coin-research-chart-range.*addEventListener\("change"/);
+  assert.ok(cssForTest.includes(".coin-research-chart-wrap canvas"));
+});
+
+
+test("coin profile selections from directory and global search open a separate tab", () => {
+  assert.match(source, /function openAssetResearchInNewTab/);
+  assert.match(source, /window\.open\(href,"_blank","noopener,noreferrer"\)/);
+  assert.match(source, /openAssetResearchInNewTab\(coin\.id,target\)/);
+  assert.match(source, /openAssetResearchInNewTab\(coin\.dataset\.searchCoinId/);
 });

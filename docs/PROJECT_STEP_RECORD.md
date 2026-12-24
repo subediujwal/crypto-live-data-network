@@ -521,3 +521,33 @@ Important: this review note may predate the current README and implementation. D
 
 
 - Cache-expiry regression found during final review: adapter state could remain `ready` after its 300-second cache expired, preventing a new background refresh from starting. Expired cache plus prior `ready` state now resolves to `idle`, and a regression test verifies refresh restarts after expiry.
+
+
+## 2026-12-24 — Top 10,000 deployment and ranked coin research profiles
+- PR #21 was merged to main as squash commit b388ea9cfafe86b8f79762d4fe99e510f44b7fcc after exact-head GitHub Actions success.
+- Render service crypto-live-data-network-api deployed that commit. Deploy dep-dcmku061egvs73eq6c10 reached status live; Render logs confirmed successful build, service-live event, homepage HTTP 200 and health HTTP 200. The service remains on its existing Free plan with auto-deploy off.
+- A direct external HTTP probe from the current execution container was blocked by DNS/network restrictions, so the complete 10,000-row runtime response has not been independently read back from this session. The website starts the background refresh when loaded and reports progress until all 100 provider pages pass validation.
+- Started feature branch feat/top-10000-coin-research-profiles. Added CoinLore detail retrieval for nine sections per asset: ticker quote, project info, top markets, liquidity, social statistics, daily OHLCV, technical indicators, performance and forecast. Responses preserve raw provider data, per-section source timestamp if supplied, service receipt time, cache status and explicit availability.
+- All CoinLore adapter requests now share a serialized ~1 request/second request gate; research sections have per-field in-process TTLs and HTTP 429 stops subsequent calls while preserving Retry-After. Profile pages are on-demand rather than bulk-prefetched, to avoid a 90,000-call crawl and respect provider fair use.
+- Added /api/v1/coin-research/{coin_id}, shareable /asset/{coin_id}?rank={rank} pages, clickable Top 10,000 directory entries, previous/next rank navigation and full raw-response panels. Added adapter, API and frontend regression tests; exact-head CI still required before merge/deploy.
+
+- Research scope expanded after reviewing the full CoinLore API reference: added the 24-hour intraday history endpoint and multi-period 1y sparklines endpoint. Profiles now request eleven sections in total; UI coverage count, README and data contract were updated. Both use the shared request gate and per-section cache.
+
+- Final provider-throttling hardening: preserve source `updated_at`/`generated_at` when `meta.synced_at` is absent; stop a profile fetch after HTTP 429 or 503; enforce numeric or HTTP-date Retry-After as a shared process-local cooldown for later CoinLore requests; display the retry hint on the profile. Regression test verifies a 5-second cooldown.
+- Added a homepage shortcut directly to the Top 10,000 directory so the new directory is discoverable immediately on landing; research profiles are opened from ranked asset links.
+
+- The CoinLore request gate honors both numeric Retry-After seconds and HTTP-date Retry-After values; tests cover the HTTP-date cooldown. Research array sections render a readable first-page preview (24 rows, up to 10 columns) while preserving the complete raw provider response for inspection. Quote overview now includes circulating/total/max supply and 1h/24h/7d percentage changes when supplied.
+
+- Readability refinement: array-valued source sections now render a compact scrollable table (up to 24 rows and 10 columns) while retaining every provider row in the expandable raw response. The quote overview now includes total/maximum supply and 1h/7d change where supplied. CSS table colors use existing theme tokens.
+
+- Rank provenance correction: profile overview now shows validated Top 10,000 directory position separately from the raw CoinLore provider-reported rank. If CoinLore's rank field is null, the provider rank remains unavailable; the derived directory rank is not substituted into that source field.
+
+- Rank provenance correction: profile overview now shows validated Top 10,000 directory position separately from the raw CoinLore provider-reported rank. If CoinLore's rank field is null, the provider rank remains unavailable; the derived directory rank is not substituted into that source field.
+
+
+## Coin profile navigation and candlestick chart
+- Selecting a coin from the Top 10,000 directory or global coin search opens its shareable `/asset/{coin_id}` profile in a separate browser tab, preserving the directory/search tab.
+- Each profile includes a responsive daily candlestick chart drawn from the same on-demand CoinLore `/coin/ohlcv/` response already requested for research. The chart offers 30/90/180/365-day views and only plots validated provider OHLCV rows; it retains source timestamp and service receipt provenance and explicitly labels the feed as aggregated USD daily candles, not exchange-specific live trades.
+- CoinLore documents daily OHLCV as open/high/low/close/volume in USD, up to 365 days, newest first, with daily completed UTC days. Intraday series are separate data and must not be conflated with this daily candlestick chart.
+
+- Candlestick axis and latest-price labels use significant-digit formatting rather than a fixed decimal-place cap, so very low-priced assets do not misleadingly round to zero.

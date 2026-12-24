@@ -1,6 +1,8 @@
 import json
 import threading
 import time
+from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
 
 import pytest
 
@@ -68,7 +70,7 @@ def test_top_10000_rejects_non_descending_market_cap():
         return json.dumps(page).encode()
 
     with pytest.raises(CoinLoreDataError, match="did not descend"):
-        CoinLoreAdapter(http_get=http_get).get_top_market_cap()
+        CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None).get_top_market_cap()
 
 
 def test_top_10000_rejects_pagination_gap():
@@ -163,3 +165,90 @@ def test_expired_cache_restarts_background_refresh(monkeypatch):
     assert status["status"] in {"refreshing", "ready"}
     assert completed.wait(timeout=1)
     assert adapter.refresh_status()["status"] == "ready"
+
+
+def test_coin_research_returns_eleven_sections_and_caches_each_endpoint():
+    calls = []
+    def http_get(url, timeout):
+        calls.append(url)
+        endpoint = url.split("/api/v2", 1)[1].split("?", 1)[0]
+        payload = {
+            "data": [{"id": "90", "name": "Bitcoin", "symbol": "BTC", "endpoint": endpoint}],
+            "meta": {"synced_at": "2026-12-24T20:00:00Z"},
+        }
+        if endpoint == "/coin/technicals/":
+            payload["meta"] = {}
+            payload["updated_at"] = "2026-12-24T19:00:00Z"
+        return json.dumps(payload).encode()
+
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None)
+    result = adapter.get_coin_research("90")
+    assert result["asset_id"] == "90"
+    assert result["data_status"] == "complete"
+    assert len(result["available_sections"]) == 11
+    assert set(result["sections"]) == {
+        "quote", "profile", "markets", "liquidity", "social",
+        "history", "intraday", "sparklines", "technicals", "performance", "forecast",
+    }
+    assert len(calls) == 11
+    assert result["sections"]["profile"]["source_timestamp"] == "2026-12-24T20:00:00Z"
+    assert result["sections"]["technicals"]["source_timestamp"] == "2026-12-24T19:00:00Z"
+
+    cached = adapter.get_coin_research("90")
+    assert len(calls) == 11
+    assert cached["sections"]["quote"]["cache_status"] == "cached"
+
+
+def test_coin_research_stops_after_provider_rate_limit_and_honors_retry_after():
+    calls = []
+    delays = []
+    def http_get(url, timeout):
+        calls.append(url)
+        if "/coin/info/" in url:
+            raise CoinLoreDataError("CoinLore rate limited", status_code=429, retry_after="5")
+        return json.dumps({"data": [{"id": "90"}], "meta": {}}).encode()
+
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda delay: delays.append(delay))
+    result = adapter.get_coin_research("90")
+    assert len(calls) == 2
+    assert result["sections"]["quote"]["status"] == "available"
+    assert result["sections"]["profile"]["upstream_status"] == 429
+    assert result["sections"]["markets"]["status"] == "not_requested"
+    assert result["data_status"] == "partial"
+
+    adapter.get_coin_research("91")
+    assert len(calls) == 4
+    assert max(delays) >= 4.9
+
+
+def test_coin_research_rejects_non_numeric_provider_ids():
+    adapter = CoinLoreAdapter(http_get=lambda _url, _timeout: b"{}")
+    with pytest.raises(CoinLoreDataError, match="numeric provider ID"):
+        adapter.get_coin_research("../90")
+
+
+def test_coinlore_retry_after_http_date_sets_shared_cooldown():
+    future = datetime.now(timezone.utc) + timedelta(seconds=8)
+    retry_after = format_datetime(future, usegmt=True)
+    delays = []
+
+    def http_get(url, timeout):
+        if url.endswith("/ticker/?id=90"):
+            raise CoinLoreDataError("rate limited", status_code=429, retry_after=retry_after)
+        return json.dumps({"data": [{"id": "90"}], "meta": {}}).encode()
+
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda delay: delays.append(delay))
+    with pytest.raises(CoinLoreDataError):
+        adapter._request_json("https://api.coinlore.net/api/v2/ticker/?id=90")
+    adapter._request_json("https://api.coinlore.net/api/v2/ticker/?id=91")
+    assert delays and delays[0] >= 5
+
+
+def test_top_10000_rejects_non_numeric_profile_ids():
+    def http_get(url, timeout):
+        page = payload_for(0)
+        page["data"][0]["id"] = "bitcoin"
+        return json.dumps(page).encode()
+
+    with pytest.raises(CoinLoreDataError, match="incomplete asset identity"):
+        CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None).get_top_market_cap()

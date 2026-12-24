@@ -101,3 +101,22 @@ A report's generation timestamp is not an exchange event timestamp. Recent trade
 ## Publication availability caveat
 
 The hourly JSON files are currently written into a private GitHub repository. Public website visitors cannot read these files through the raw-content URL. The proposed frontend reader remains draft-only until a safe public report destination is configured with owner approval. This does not change the underlying research API's existing provenance contract.
+
+
+## Top 10,000 coin research profiles
+- GET /api/v1/coin-research/{coin_id} returns the available CoinLore profile for one numeric provider asset ID. The website links each ranked Top 10,000 row to a shareable /asset/{coin_id}?rank={rank} page and provides previous/next navigation by market-cap rank from 1 through 10,000.
+- Eleven independently reported sections are requested: ticker quote, project profile, trading markets, liquidity, social statistics, daily OHLCV history (up to the provider's 365-day endpoint limit), 24-hour intraday history, multi-period sparklines, technical indicators, historical performance, and model forecast.
+- Each section preserves the provider's raw response, service receipt timestamp, provider timestamp when supplied, cache state, and explicit available/unavailable/not-requested status. Missing fields are not inferred. HTTP 429 or 503 stops further calls in that profile request; Retry-After is preserved and honored for subsequent requests, including both seconds and HTTP-date forms.
+- All CoinLore calls share a serialized process-local request gate with approximately one request per second pacing. Per-asset sections are cached in process with field-specific TTLs (60 seconds to 24 hours). Render restarts/sleep clear this cache.
+- Profiles are loaded on demand when a user opens an asset, not bulk-prefetched for all 10,000 assets. This respects provider pacing and avoids an unbounded 90,000-request crawl. Every ranked asset has a profile route; source coverage varies by coin and must not be represented as complete when provider sections are absent.
+- Aggregated quote/market data is not exchange-specific latest-trade data and remains live_verified=false. Technical analysis is a provider daily snapshot; forecast values are model outputs, not guaranteed future prices.
+
+- The CoinLore request gate honors both numeric Retry-After seconds and HTTP-date Retry-After values; tests cover the HTTP-date cooldown. Research array sections render a readable first-page preview (24 rows, up to 10 columns) while preserving the complete raw provider response for inspection. Quote overview now includes circulating/total/max supply and 1h/24h/7d percentage changes when supplied.
+
+
+## Coin profile navigation and candlestick chart
+- Selecting a coin from the Top 10,000 directory or global coin search opens its shareable `/asset/{coin_id}` profile in a separate browser tab, preserving the directory/search tab.
+- Each profile includes a responsive daily candlestick chart drawn from the same on-demand CoinLore `/coin/ohlcv/` response already requested for research. The chart offers 30/90/180/365-day views and only plots validated provider OHLCV rows; it retains source timestamp and service receipt provenance and explicitly labels the feed as aggregated USD daily candles, not exchange-specific live trades.
+- CoinLore documents daily OHLCV as open/high/low/close/volume in USD, up to 365 days, newest first, with daily completed UTC days. Intraday series are separate data and must not be conflated with this daily candlestick chart.
+
+- Candlestick axis and latest-price labels use significant-digit formatting rather than a fixed decimal-place cap, so very low-priced assets do not misleadingly round to zero.

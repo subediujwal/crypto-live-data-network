@@ -11,15 +11,17 @@ import json
 import math
 import threading
 import time
+from email.utils import parsedate_to_datetime
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 
 class CoinLoreDataError(RuntimeError):
-    def __init__(self, message: str, *, status_code: int | None = None):
+    def __init__(self, message: str, *, status_code: int | None = None, retry_after: str | None = None):
         super().__init__(message)
         self.status_code = status_code
+        self.retry_after = retry_after
 
 
 class CoinLoreAdapter:
@@ -35,7 +37,12 @@ class CoinLoreAdapter:
         self._sleep = sleeper or time.sleep
         self.timeout_seconds = timeout_seconds
         self._lock = threading.Lock()
+        self._request_lock = threading.Lock()
+        self._last_request_started = 0.0
+        self._cooldown_until = 0.0
         self._cache: tuple[float, dict] | None = None
+        self._research_lock = threading.Lock()
+        self._research_cache: dict[str, dict[str, tuple[float, dict]]] = {}
         self._refresh_state_lock = threading.Lock()
         self._refresh_thread: threading.Thread | None = None
         self._refresh_status = "idle"
@@ -132,9 +139,147 @@ class CoinLoreAdapter:
             raise CoinLoreDataError(
                 f"CoinLore returned HTTP {exc.code}.",
                 status_code=exc.code,
+                retry_after=exc.headers.get("Retry-After"),
             ) from exc
         except (URLError, TimeoutError) as exc:
             raise CoinLoreDataError("Unable to reach the CoinLore API.") from exc
+
+    def _request_json(self, url: str):
+        """Serialize all CoinLore calls and observe its approximately 1 req/sec fair-use guidance."""
+        with self._request_lock:
+            now = time.monotonic()
+            elapsed = now - self._last_request_started
+            pacing_wait = max(0.0, 1.0 - elapsed) if self._last_request_started else 0.0
+            cooldown_wait = max(0.0, self._cooldown_until - now)
+            wait = max(pacing_wait, cooldown_wait)
+            if wait:
+                self._sleep(wait)
+            self._last_request_started = time.monotonic()
+            try:
+                raw = self._http_get(url, self.timeout_seconds)
+            except CoinLoreDataError as exc:
+                if exc.status_code in (429, 503):
+                    try:
+                        cooldown = max(1.0, float(exc.retry_after or 1.0))
+                    except (TypeError, ValueError):
+                        try:
+                            retry_at = parsedate_to_datetime(exc.retry_after)
+                            if retry_at.tzinfo is None:
+                                retry_at = retry_at.replace(tzinfo=timezone.utc)
+                            cooldown = max(1.0, retry_at.timestamp() - time.time())
+                        except (TypeError, ValueError, OverflowError):
+                            cooldown = 1.0
+                    self._cooldown_until = max(self._cooldown_until, time.monotonic() + cooldown)
+                raise
+        try:
+            payload = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise CoinLoreDataError("CoinLore returned malformed JSON.") from exc
+        if not isinstance(payload, (dict, list)):
+            raise CoinLoreDataError("CoinLore returned an unexpected response shape.")
+        return payload
+
+    def get_coin_research(self, coin_id: str) -> dict:
+        """Return available profile, market, social, historical and analysis fields for one CoinLore asset."""
+        if not isinstance(coin_id, str) or not coin_id.isdigit() or len(coin_id) > 20:
+            raise CoinLoreDataError("CoinLore asset ID must be a numeric provider ID.")
+
+        specs = {
+            "quote": ("/ticker/", "id", 60),
+            "profile": ("/coin/info/", "id", 86400),
+            "markets": ("/coin/markets/", "id", 300),
+            "liquidity": ("/coin/liquidity/", "id", 300),
+            "social": ("/coin/social_stats/", "id", 3600),
+            "history": ("/coin/ohlcv/", "coin", 900),
+            "intraday": ("/coin/history/", "id", 300),
+            "sparklines": ("/sparklines/", "ids", 900),
+            "technicals": ("/coin/technicals/", "id", 3600),
+            "performance": ("/performance/", "id", 3600),
+            "forecast": ("/coin/forecast/", "id", 3600),
+        }
+        requested_at = datetime.now(timezone.utc).isoformat()
+        sections = {}
+        stop_remaining = False
+        stop_reason = None
+        with self._research_lock:
+            cache = self._research_cache.setdefault(coin_id, {})
+            for name, (path, parameter, ttl) in specs.items():
+                now = time.monotonic()
+                cached = cache.get(name)
+                if cached and now - cached[0] < ttl:
+                    sections[name] = {
+                        **cached[1], "cache_status": "cached",
+                        "cache_age_seconds": round(now - cached[0], 2),
+                    }
+                    continue
+                if stop_remaining:
+                    sections[name] = {
+                        "status": "not_requested",
+                        "reason": stop_reason or "Remaining requests were stopped because the provider was unavailable.",
+                        "source_timestamp": None, "received_at": None,
+                    }
+                    continue
+                extras = {"limit": 365} if name == "history" else (
+                    {"interval": "1h", "limit": 24} if name == "intraday" else (
+                        {"period": "1y"} if name == "sparklines" else {}
+                    )
+                )
+                query = urlencode({parameter: coin_id, **extras})
+                url = f"{self.base_url}{path}?{query}"
+                try:
+                    payload = self._request_json(url)
+                except CoinLoreDataError as exc:
+                    sections[name] = {
+                        "status": "unavailable", "error": str(exc),
+                        "upstream_status": exc.status_code, "retry_after": exc.retry_after,
+                        "source_timestamp": None,
+                        "received_at": datetime.now(timezone.utc).isoformat(),
+                    }
+                    if exc.status_code in (429, 503):
+                        stop_remaining = True
+                        stop_reason = f"A previous CoinLore endpoint returned HTTP {exc.status_code}; remaining calls were stopped to respect provider limits and availability."
+                    continue
+                meta = payload.get("meta", {}) if isinstance(payload, dict) else {}
+                source_timestamp = None
+                if isinstance(meta, dict):
+                    source_timestamp = meta.get("synced_at")
+                if not source_timestamp and isinstance(payload, dict):
+                    source_timestamp = payload.get("updated_at") or payload.get("generated_at")
+                section = {
+                    "status": "available",
+                    "data": payload.get("data", payload) if isinstance(payload, dict) else payload,
+                    "raw": payload,
+                    "source_timestamp": source_timestamp,
+                    "received_at": datetime.now(timezone.utc).isoformat(),
+                    "cache_status": "fresh",
+                    "cache_age_seconds": 0,
+                }
+                cache[name] = (time.monotonic(), section)
+                sections[name] = section
+
+        available = [name for name, value in sections.items() if value.get("status") == "available"]
+        unavailable = [name for name, value in sections.items() if value.get("status") != "available"]
+        received_at = datetime.now(timezone.utc).isoformat()
+        return {
+            "schema_version": "1.0",
+            "asset_id": coin_id,
+            "source": self.source,
+            "source_url": f"{self.base_url}/coin/info/?id={coin_id}",
+            "requested_at": requested_at,
+            "received_at": received_at,
+            "data_status": "complete" if not unavailable else ("partial" if available else "unavailable"),
+            "live_verified": False,
+            "available_sections": available,
+            "unavailable_sections": unavailable,
+            "sections": sections,
+            "limitations": [
+                "CoinLore fields are aggregated provider observations, not exchange-specific trade data.",
+                "Fields absent from a provider response are not inferred or fabricated.",
+                "Technical indicators are provider daily snapshots; forecasts are model outputs, not guaranteed future prices.",
+                "Historical OHLCV coverage is limited to the provider endpoint's available window.",
+                "Each provider section retains its own source timestamp when supplied and its service receipt timestamp.",
+            ],
+        }
 
     @staticmethod
     def _number(value, field: str, *, required: bool = True):
@@ -159,19 +304,12 @@ class CoinLoreAdapter:
             normalized = []
             provider_timestamps = []
             for start in range(0, self.limit, self.page_size):
-                if start:
-                    self._sleep(1.0)
                 query = urlencode({"start": start, "limit": self.page_size, "currency": "USD"})
                 url = f"{self.base_url}{self.endpoint}?{query}"
                 with self._refresh_state_lock:
                     if self._refresh_status == "refreshing":
                         self._refresh_pages_completed = start // self.page_size
-                try:
-                    payload = json.loads(self._http_get(url, self.timeout_seconds).decode("utf-8"))
-                except CoinLoreDataError:
-                    raise
-                except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-                    raise CoinLoreDataError("CoinLore returned malformed JSON.") from exc
+                payload = self._request_json(url)
                 rows = payload.get("data") if isinstance(payload, dict) else None
                 meta = payload.get("meta") if isinstance(payload, dict) else None
                 if not isinstance(rows, list) or len(rows) != self.page_size:
@@ -199,7 +337,7 @@ class CoinLoreAdapter:
                     directory_rank = start + row_index + 1
                     asset_id = item.get("id")
                     name, symbol = item.get("name"), item.get("symbol")
-                    if (asset_id is None or not str(asset_id).strip()
+                    if (asset_id is None or not str(asset_id).isdigit() or len(str(asset_id)) > 20
                             or not isinstance(name, str) or not name.strip()
                             or not isinstance(symbol, str) or not symbol.strip()):
                         raise CoinLoreDataError("CoinLore returned incomplete asset identity.")

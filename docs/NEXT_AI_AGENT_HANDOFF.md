@@ -352,3 +352,30 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 
 
 - Cache-expiry edge case fixed: when the 300-second cache expires, the previous `ready` state is treated as `idle` so GET /status starts a new background refresh. Regression test covers the restart. Confirm this test on exact PR head.
+
+
+## 2026-12-24 — Top 10,000 deployment and coin research profiles
+- PR #21 is merged; main commit b388ea9cfafe86b8f79762d4fe99e510f44b7fcc is deployed to Render service srv-dcme15bl550s738dak50 via deploy dep-dcmku061egvs73eq6c10 (status live). Render confirmed successful build and homepage/health HTTP 200. Auto-deploy remains off.
+- Do not claim the 10,000 live snapshot has been fully verified from this environment: container DNS/network and web-open access to the Render JSON API were unavailable. On first website visit the browser starts `/api/v1/coins/top-market-cap-10000/status`, polls every 3 seconds, and displays the full directory only after 10,000 assets pass validation.
+- Current follow-up branch: feat/top-10000-coin-research-profiles. Main code additions: CoinLoreAdapter.get_coin_research(coin_id), `/api/v1/coin-research/{coin_id}`, `/asset/{coin_id}` shareable page, links from every Top 10,000 table row, profile detail cards with raw provider JSON and previous/next rank navigation.
+- Nine provider endpoints are queried on demand: `/ticker/`, `/coin/info/`, `/coin/markets/`, `/coin/liquidity/`, `/coin/social_stats/`, `/coin/ohlcv/`, `/coin/technicals/`, `/performance/`, `/coin/forecast/`. CoinLore official API docs describe these fields and no-key API; source may omit data for an asset.
+- All CoinLore requests now share a serialized approximate 1 request/second gate. Per-section process-local caches use TTLs; HTTP 429 stops remaining requests and retains Retry-After. Render restarts/sleep clear caches. Do not bulk-prefetch 10,000 profiles (would mean up to 90,000 API calls); on-demand detail pages support every ranked asset and expose missing coverage honestly.
+- Tests added in tests/test_coinlore_adapter.py, tests/test_app_features.py, tests/frontend_market_data.test.cjs. Run exact-head CI; fix failures, then merge only if green. Do not deploy profile branch until tests pass. Production deploy of the Top 10,000 directory already completed under the user's explicit instruction.
+
+- The profile API now has eleven sections (not nine): ticker, profile, markets, liquidity, social stats, 365-day daily OHLCV, 24-hour intraday history, 1-year sparklines, technicals, performance, and forecast. CoinLore history uses `/coin/history/?id=...&interval=1h&limit=24`; sparklines uses `/sparklines/?ids=...&period=1y`. Tests and coverage labels were updated.
+
+- Request-gate hardening: CoinLore HTTP 429/503 now stops the current profile fetch, and numeric or HTTP-date Retry-After is enforced as a shared process-local cooldown before any later CoinLore call. The UI displays Retry-After on unavailable sections; a regression test verifies a 5-second cooldown.
+
+- The CoinLore request gate honors both numeric Retry-After seconds and HTTP-date Retry-After values; tests cover the HTTP-date cooldown. Research array sections render a readable first-page preview (24 rows, up to 10 columns) while preserving the complete raw provider response for inspection. Quote overview now includes circulating/total/max supply and 1h/24h/7d percentage changes when supplied.
+
+- Readability refinement: array-valued source sections now render a compact scrollable table (up to 24 rows and 10 columns) while retaining every provider row in the expandable raw response. The quote overview now includes total/maximum supply and 1h/7d change where supplied. CSS table colors use existing theme tokens.
+
+- Rank provenance correction: profile overview displays validated Top 10,000 directory position separately from raw CoinLore provider rank; a null provider rank remains unavailable rather than being replaced with a derived rank.
+
+
+## Coin profile navigation and candlestick chart
+- Selecting a coin from the Top 10,000 directory or global coin search opens its shareable `/asset/{coin_id}` profile in a separate browser tab, preserving the directory/search tab.
+- Each profile includes a responsive daily candlestick chart drawn from the same on-demand CoinLore `/coin/ohlcv/` response already requested for research. The chart offers 30/90/180/365-day views and only plots validated provider OHLCV rows; it retains source timestamp and service receipt provenance and explicitly labels the feed as aggregated USD daily candles, not exchange-specific live trades.
+- CoinLore documents daily OHLCV as open/high/low/close/volume in USD, up to 365 days, newest first, with daily completed UTC days. Intraday series are separate data and must not be conflated with this daily candlestick chart.
+
+- Candle chart formatting uses significant digits for price-axis labels to avoid rounding very small token prices to zero; a frontend regression asserts this.
