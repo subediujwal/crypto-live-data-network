@@ -7,7 +7,7 @@ function fmt(value, quote="USD") {
  const rendered=new Intl.NumberFormat("en-US",{maximumFractionDigits:n<1?8:2}).format(n);
  return quote==="USDT" ? rendered+" USDT" : new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:n<1?8:2}).format(n);
 }
-const numFmt = (value) => Number(value).toLocaleString("en-US",{maximumFractionDigits:4});
+const numFmt = (value) => value===null||value===undefined||value===""||!Number.isFinite(Number(value)) ? "—" : Number(value).toLocaleString("en-US",{maximumFractionDigits:4});
 const safe = (value) => String(value ?? "").replace(/[<>&"]/g, c=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c]));
 async function get(path){const r=await fetch(API+path,{headers:{Accept:"application/json"}});let body={};try{body=await r.json();}catch{}if(!r.ok){const detail=body.detail;const error=new Error(detail?.error||detail?.message||detail||"Request failed (HTTP "+r.status+")");error.status=r.status;error.retryAfter=Number(r.headers.get("Retry-After")||detail?.retry_after||0);error.setup=detail?.setup;throw error;}return body;}
 async function loadHealth(){try{const [health,quality]=await Promise.all([get("/api/v1/health"),get("/api/v1/data-quality")]);$("api-health").textContent=health.status.toUpperCase();$("venue-count").textContent=quality.sources_configured;$("network-status").textContent="API online";$("status-copy").textContent=quality.message||"Source status loaded. Review each feed's limitations.";}catch(e){$("network-status").textContent="API unavailable";$("api-health").textContent="Unavailable";$("status-copy").textContent=e.message;}}
@@ -44,7 +44,7 @@ async function loadGlobalCoins(){
  if(coinsLoading)return;
  coinsLoading=true;
  const body=$("global-coin-rows");
- body.innerHTML='<tr><td colspan="6" class="empty">Loading asset catalogue and USD prices…</td></tr>';
+ body.innerHTML='<tr><td colspan="8" class="empty">Loading asset catalogue and USD market data…</td></tr>';
  $("coin-source-status").textContent="Connecting to CoinGecko global asset catalogue…";
  try{
   const params=new URLSearchParams({page:String(coinPage),limit:"50"});
@@ -55,20 +55,27 @@ async function loadGlobalCoins(){
   $("coin-page-label").textContent="Page "+coinPage+" of "+coinPages;
   $("coin-prev").disabled=coinPage<=1;
   $("coin-next").disabled=coinPage>=coinPages;
-  $("coin-source-status").textContent=data.source+" · "+data.price_data_status+" · catalogue refreshed/cached by API";
-  if(!data.coins.length){body.innerHTML='<tr><td colspan="6" class="empty">No assets match this search.</td></tr>';return;}
+  $("coin-source-status").textContent=data.source+" · "+data.price_data_status+" · aggregated market data, not exchange-specific trades";
+  if(!data.coins.length){body.innerHTML='<tr><td colspan="8" class="empty">No assets match this search.</td></tr>';return;}
   body.innerHTML=data.coins.map(coin=>{
-   const change=Number(coin.change_24h_pct);
-   const changeText=Number.isFinite(change)?(change>0?"+":"")+change.toFixed(2)+"%":"—";
+   const rawChange=coin.change_24h_pct;
+   const change=Number(rawChange);
+   const hasChange=rawChange!==null&&rawChange!==undefined&&rawChange!==""&&Number.isFinite(change);
+   const changeText=hasChange?(change>0?"+":"")+change.toFixed(2)+"%":"—";
    const status=coin.price_usd!==null&&coin.price_usd!==undefined?"AGGREGATED · NOT LIVE-VERIFIED":"PRICE UNAVAILABLE";
    const timestamp=coin.source_timestamp?" · "+new Date(coin.source_timestamp).toLocaleString():"";
-   return '<tr><td class="asset">'+safe(coin.name)+'</td><td class="pair">'+safe(coin.symbol)+'</td><td>'+fmt(coin.price_usd)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+changeText+'</td><td class="pair">'+safe(coin.id)+'</td><td><span class="tag">'+status+'</span><small class="coin-time">'+safe(timestamp)+'</small></td></tr>';
+   const fallback=safe((coin.symbol||coin.name||"?").slice(0,2).toUpperCase());
+   const logo=coin.image_url
+    ? '<span class="coin-logo-wrap"><img class="coin-logo" src="'+safe(coin.image_url)+'" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="coin-logo-fallback" hidden>'+fallback+'</span></span>'
+    : '<span class="coin-logo-wrap"><span class="coin-logo-fallback">'+fallback+'</span></span>';
+   return '<tr><td class="asset"><span class="asset-identity">'+logo+'<span>'+safe(coin.name)+'</span></span></td><td class="pair">'+safe(coin.symbol)+'</td><td>'+fmt(coin.price_usd)+'</td><td class="'+(hasChange&&change>0?"positive":hasChange&&change<0?"negative":"")+'">'+changeText+'</td><td>'+fmt(coin.market_cap_usd)+'</td><td>'+fmt(coin.volume_24h_usd)+'</td><td class="pair">'+safe(coin.id)+'</td><td><span class="tag">'+status+'</span><small class="coin-time">'+safe(timestamp)+'</small></td></tr>';
   }).join("");
+  body.querySelectorAll("img.coin-logo").forEach(img=>img.addEventListener("error",()=>{img.hidden=true;if(img.nextElementSibling)img.nextElementSibling.hidden=false;},{once:true}));
  }catch(e){
   $("coin-count").textContent="Catalogue unavailable";
   $("coin-page-label").textContent="Page "+coinPage;
   $("coin-source-status").textContent=e.message+(e.setup?" "+e.setup:"");
-  body.innerHTML='<tr><td colspan="6" class="empty">Global coin directory unavailable. '+safe(e.message)+(e.setup?"<br>"+safe(e.setup):"")+'</td></tr>';
+  body.innerHTML='<tr><td colspan="8" class="empty">Global coin directory unavailable. '+safe(e.message)+(e.setup?"<br>"+safe(e.setup):"")+'</td></tr>';
   $("coin-prev").disabled=true;$("coin-next").disabled=true;
  }finally{coinsLoading=false;}
 }
