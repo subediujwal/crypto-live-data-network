@@ -120,3 +120,5 @@ The hourly JSON files are currently written into a private GitHub repository. Pu
 - CoinLore documents daily OHLCV as open/high/low/close/volume in USD, up to 365 days, newest first, with daily completed UTC days. Intraday series are separate data and must not be conflated with this daily candlestick chart.
 
 - Candlestick axis and latest-price labels use significant-digit formatting rather than a fixed decimal-place cap, so very low-priced assets do not misleadingly round to zero.
+
+- Follow-up PR #24 merged as `cb1cf9f0a20e2d4e43ea100b202f4e47a44bff4e`: coin profile cards now flatten nested project/contract metadata into readable fields and render valid provider HTTP(S) URLs as safe external links; full raw JSON remains available. The exact-head GitHub Actions push and pull-request checks passed before merge.
