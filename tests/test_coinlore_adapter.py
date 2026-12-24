@@ -669,3 +669,126 @@ def test_get_cached_top_market_cap_does_not_wait_for_full_fetch_lock():
         assert adapter.get_cached_top_market_cap()["coins"] == [{"id": "90"}]
     finally:
         adapter._lock.release()
+
+
+@pytest.mark.parametrize("query", ["Bitcoin", "BTC", "bitcoin"])
+def test_global_coin_search_passes_name_symbol_and_slug_queries_to_coinlore(query):
+    from urllib.parse import parse_qs, urlparse
+
+    calls = []
+
+    def http_get(url, timeout):
+        calls.append(url)
+        parsed = urlparse(url)
+        params = parse_qs(parsed.query)
+        assert parsed.path.endswith("/search/")
+        assert params["q"] == [query]
+        return json.dumps({
+            "data": [{
+                "id": "90", "name": "Bitcoin", "symbol": "BTC",
+                "nameid": "bitcoin", "rank": 1, "price_usd": "67000",
+            }],
+            "meta": {"synced_at": "2026-12-25T00:00:00Z"},
+        }).encode()
+
+    result = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None).get_directory(search=query)
+
+    assert len(calls) == 1
+    assert result["search"] == query
+    assert result["coins"][0]["id"] == "90"
+    assert result["coins"][0]["symbol"] == "BTC"
+
+
+def test_global_coin_search_resolves_numeric_provider_id_with_price_endpoint():
+    from urllib.parse import parse_qs, urlparse
+
+    calls = []
+
+    def http_get(url, timeout):
+        calls.append(url)
+        parsed = urlparse(url)
+        params = parse_qs(parsed.query)
+        assert parsed.path.endswith("/price/")
+        assert params["ids"] == ["90"]
+        assert params["include"] == ["market_cap,volume_24h,change_24h"]
+        return json.dumps({
+            "data": {
+                "90": {
+                    "id": "90", "name": "Bitcoin", "symbol": "BTC", "nameid": "bitcoin",
+                    "prices": {"USD": "67000"}, "market_cap": "1300000000000",
+                    "volume_24h": "25000000000", "percent_change_24h": "1.25",
+                }
+            },
+            "meta": {"synced_at": "2026-12-25T00:00:00Z", "not_found": []},
+        }).encode()
+
+    result = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None).get_directory(search="90")
+
+    assert len(calls) == 1
+    assert result["total"] == 1
+    assert result["coins"][0]["id"] == "90"
+    assert result["coins"][0]["name"] == "Bitcoin"
+    assert result["coins"][0]["price_usd"] == 67000.0
+    assert result["coins"][0]["market_cap_usd"] == 1300000000000.0
+    assert result["coins"][0]["volume_24h_usd"] == 25000000000.0
+    assert result["coins"][0]["change_24h_pct"] == 1.25
+
+
+def test_global_coin_search_preserves_ambiguous_ticker_matches_in_provider_order():
+    def http_get(url, timeout):
+        return json.dumps({
+            "data": [
+                {"id": "100", "name": "One Protocol", "symbol": "ONE", "rank": 40},
+                {"id": "200", "name": "Harmony", "symbol": "ONE", "rank": 150},
+            ],
+            "meta": {"synced_at": "2026-12-25T00:00:00Z"},
+        }).encode()
+
+    result = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None).get_directory(search="ONE")
+
+    assert result["total"] == 2
+    assert [coin["id"] for coin in result["coins"]] == ["100", "200"]
+    assert [coin["name"] for coin in result["coins"]] == ["One Protocol", "Harmony"]
+
+
+def test_global_coin_search_returns_empty_for_zero_text_matches():
+    def http_get(url, timeout):
+        return json.dumps({"data": [], "meta": {"synced_at": "2026-12-25T00:00:00Z"}}).encode()
+
+    result = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None).get_directory(search="no-such-asset")
+
+    assert result["total"] == 0
+    assert result["coins"] == []
+    assert result["price_data_status"] == "price_unavailable"
+    assert result["live_verified"] is False
+
+
+def test_global_coin_search_returns_empty_for_unknown_numeric_provider_id():
+    def http_get(url, timeout):
+        return json.dumps({
+            "data": {}, "meta": {"synced_at": "2026-12-25T00:00:00Z", "not_found": ["99999999"]},
+        }).encode()
+
+    result = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None).get_directory(search="99999999")
+
+    assert result["total"] == 0
+    assert result["coins"] == []
+    assert result["search"] == "99999999"
+
+
+def test_global_coin_search_rejects_numeric_id_payload_with_mismatched_id():
+    def http_get(url, timeout):
+        return json.dumps({
+            "data": {
+                "90": {
+                    "id": "91", "name": "Not Bitcoin", "symbol": "NO",
+                    "prices": {"USD": "1"},
+                }
+            },
+            "meta": {"synced_at": "2026-12-25T00:00:00Z"},
+        }).encode()
+
+    result = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None).get_directory(search="90")
+
+    assert result["total"] == 0
+    assert result["coins"] == []

@@ -264,12 +264,26 @@ class CoinLoreAdapter:
                 if cached and now - cached[0] < 60:
                     return {**cached[1], "cache_status": "cached",
                             "cache_age_seconds": round(now - cached[0], 2)}
-                query = urlencode({"q": term, "include": "market"})
-                url = f"{self.base_url}/search/?{query}"
-                payload = self._request_json(url)
-                rows = payload.get("data") if isinstance(payload, dict) else None
-                if not isinstance(rows, list):
-                    raise CoinLoreDataError("CoinLore search returned an invalid result list.")
+                id_search = term.isdigit()
+                if id_search:
+                    query = urlencode({
+                        "ids": term,
+                        "include": "market_cap,volume_24h,change_24h",
+                    })
+                    url = f"{self.base_url}/price/?{query}"
+                    payload = self._request_json(url)
+                    data = payload.get("data") if isinstance(payload, dict) else None
+                    if not isinstance(data, dict):
+                        raise CoinLoreDataError("CoinLore ID lookup returned an invalid result object.")
+                    matched = data.get(term)
+                    rows = [matched] if isinstance(matched, dict) and str(matched.get("id", "")) == term else []
+                else:
+                    query = urlencode({"q": term, "include": "market"})
+                    url = f"{self.base_url}/search/?{query}"
+                    payload = self._request_json(url)
+                    rows = payload.get("data") if isinstance(payload, dict) else None
+                    if not isinstance(rows, list):
+                        raise CoinLoreDataError("CoinLore search returned an invalid result list.")
                 meta = payload.get("meta", {}) if isinstance(payload, dict) else {}
                 source_timestamp = meta.get("synced_at") if isinstance(meta, dict) else None
                 response_received_at = datetime.now(timezone.utc).isoformat()
@@ -285,10 +299,15 @@ class CoinLoreAdapter:
                     if not all(isinstance(value, str) and value.strip()
                                for value in (coin_id, name, symbol)):
                         continue
-                    provider_rank = item.get("rank")
+                    provider_rank = item.get("rank", item.get("market_cap_rank"))
                     if not isinstance(provider_rank, int) or isinstance(provider_rank, bool) or provider_rank < 1:
                         provider_rank = None
-                    price = self._optional_number(item.get("price_usd", item.get("price")), "USD price")
+                    prices = item.get("prices")
+                    price_value = (
+                        prices.get("USD") if isinstance(prices, dict)
+                        else item.get("price_usd", item.get("price"))
+                    )
+                    price = self._optional_number(price_value, "USD price")
                     market_cap = self._optional_number(item.get("market_cap_usd", item.get("market_cap")), "USD market cap")
                     volume = self._optional_number(item.get("volume_24h_usd", item.get("volume_24h")), "24-hour volume")
                     change = self._optional_number(item.get("percent_change_24h", item.get("change_24h_pct")), "24-hour change")
@@ -323,7 +342,11 @@ class CoinLoreAdapter:
                     "live_verified": False, "coins": coins,
                     "cache_status": "fresh", "cache_age_seconds": 0,
                     "limitations": [
-                        "CoinLore search returns up to 20 matching assets per query.",
+                        (
+                            "Numeric queries resolve as exact CoinLore provider IDs via /price/."
+                            if id_search else
+                            "Text search supports names, symbols, slugs and token contract addresses; up to 20 matches are returned."
+                        ),
                         "USD prices are aggregated provider observations, not exchange-specific latest trades.",
                         "A missing price or timestamp remains unavailable; it is never filled with zero or the current time.",
                     ],

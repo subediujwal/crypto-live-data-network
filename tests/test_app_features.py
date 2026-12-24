@@ -208,6 +208,34 @@ def test_coingecko_top_market_cap_adapter_rejects_incomplete_provider_batch():
 
 
 
+def test_global_coin_directory_route_preserves_numeric_provider_id_search(monkeypatch):
+    from app import main
+    captured = {}
+
+    def fake_directory(**kwargs):
+        captured.update(kwargs)
+        return {
+            "schema_version": "1.0", "source": "CoinLore API v2",
+            "search": kwargs["search"], "page": 1, "limit": 20,
+            "total": 1, "pages": 1, "search_limited": True,
+            "price_data_status": "aggregated_not_exchange_specific",
+            "live_verified": False,
+            "coins": [{
+                "id": "90", "name": "Bitcoin", "symbol": "BTC",
+                "price_usd": 67000.0, "data_status": "aggregated_market_data",
+                "live_verified": False,
+            }],
+        }
+
+    monkeypatch.setattr(main.coinlore_adapter, "get_directory", fake_directory)
+    response = client.get("/api/v1/coins?search=90")
+
+    assert response.status_code == 200
+    assert captured["search"] == "90"
+    assert response.json()["coins"][0]["id"] == "90"
+    assert response.json()["coins"][0]["name"] == "Bitcoin"
+
+
 def test_global_coin_directory_validates_pagination():
     response = client.get("/api/v1/coins?page=0")
     assert response.status_code == 422
