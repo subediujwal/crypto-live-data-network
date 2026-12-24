@@ -1101,3 +1101,12 @@ Important: this review note may predate the current README and implementation. D
 - Added regression coverage for public denial, authentication, all five intervals, partial coverage, quote compatibility, cache reuse/fresh trade refresh, and Bybit trade validation.
 - Exact-head CI `51679083015` passed: 224 backend tests, JavaScript syntax, and 22 frontend regressions (one existing warning).
 - No deployment, Render configuration, secrets, paid resources or trading functionality changed. The static public website remains disconnected from this private-only endpoint.
+
+
+## 2026-12-25 — five-timeframe analyst API provenance completion
+
+- Added a private-only `GET /api/v1/analysis/analyst/{symbol}` route for 15m, 1h, 4h, 6h and 1d Binance Spot candle analysis, with Binance/Bybit event-time trade observations and USD-only Coinbase observations.
+- The response preserves per-timeframe exchange, source URL, last completed candle close time, receipt time, completed-candle flag and cache age; provenance coverage is reported explicitly.
+- The route uses the 15-second candle cache and a private-only shared 3 requests/60 seconds budget; it returns research-only data and never places orders.
+- Exact-head commit `6d33be590cd4d83bd93bd920df91d15a2be42ed8`; CI run `51679695059` passed: 227 backend tests, one existing warning, frontend syntax and 22 frontend regressions.
+- PR #73 is open against main. No Render configuration, environment variables, paid resources, exchange credentials or production deployment changed.

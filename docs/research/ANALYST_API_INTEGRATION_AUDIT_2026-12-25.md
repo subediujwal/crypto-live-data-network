@@ -53,9 +53,9 @@ Added event-time-verified Bybit Spot support using the official public endpoint:
 
 ## Validation
 
-Exact-head GitHub Actions run: https://github.com/subediujwal/crypto-live-data-network/actions/runs/51679083015
+Exact-head GitHub Actions run for commit 6d33be590cd4d83bd93bd920df91d15a2be42ed8: https://github.com/subediujwal/crypto-live-data-network/actions/runs/51679695059
 
-- 224 backend tests passed.
+- 227 backend tests passed.
 - One existing Starlette/httpx deprecation warning.
 - Frontend JavaScript syntax check passed.
 - 22 frontend market-data regression tests passed.
@@ -92,3 +92,11 @@ The separate public website `subediujwal/New-research` currently calls Binance F
 - Coinbase trade requests are now made only for USD-quoted symbols. USDT/BUSD/FDUSD requests no longer spend a provider call on an incompatible USD product.
 - The API contract explicitly labels the candle product as spot, so consumers do not mistake this endpoint for the separate Futures dashboard.
 - Added pure-contract and API regression tests for source timestamp preservation, partial provenance and quote-aware provider selection.
+
+
+## Exact-head follow-up verification
+
+- Branch head: `6d33be590cd4d83bd93bd920df91d15a2be42ed8`.
+- GitHub Actions run `51679695059` passed: 227 backend tests, one existing Starlette/httpx deprecation warning, frontend JavaScript syntax check, and 22 frontend market-data regression tests.
+- The follow-up adds per-timeframe exchange/source URL/latest completed candle close time/receipt time/cache age, explicit source timestamp coverage, and skips Coinbase requests for non-USD quote pairs. Regression tests cover these cases.
+- PR #73 remains a source-only change; Render API auto-deploy is disabled and no production deployment was triggered.

@@ -905,3 +905,12 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Important integration boundary: the separate public New Research static website still calls Binance Futures directly and does not call this API. The analyst endpoint is private-only, so it is not yet a public website feature. Do not expose it publicly or repoint the static site until the user decides the website access model and the service's provider/licensing gates are resolved.
 - PR and final source review are still pending. Render auto-deploy remains disabled; no Render settings, secrets, paid resources, production deployments, exchange credentials or trading actions were changed.
 - Next: perform a complete branch diff/security review, open a PR against current main, verify PR-head CI, then merge only the source code if review passes. Production deployment and public website integration remain separate explicit gates.
+
+
+## 2026-12-25 — analyst API source provenance follow-up
+
+- The private five-timeframe analyst route is implemented on branch `feat/analyst-api-integration` and PR #73 is open against main.
+- Per-timeframe output now preserves exchange, source URL, latest completed candle close time, timestamp semantics, receipt time, completed-candle status and cache age. Source timestamp coverage is explicit.
+- Coinbase is queried only for USD-quoted pairs; USDT/BUSD/FDUSD requests do not spend a call on an incompatible USD product.
+- Exact-head commit `6d33be590cd4d83bd93bd920df91d15a2be42ed8`; CI run `51679695059` passed: 227 backend tests / 1 existing warning, frontend syntax and 22 frontend regressions.
+- The endpoint remains private-mode-only with HTTP Basic and a shared 3-per-60-second budget. It is not connected to the separate public New Research website. Render auto-deploy remains disabled; do not expose or deploy it publicly without an access/licensing review.
