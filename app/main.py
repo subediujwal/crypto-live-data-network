@@ -45,6 +45,7 @@ def _upstream_http_error(exc: ExchangeDataError, source: str) -> HTTPException:
             "source": source, "error": str(exc),
             "upstream_status": exc.status_code,
             "retry_after": exc.retry_after, "data_status": "unavailable",
+            "retry_policy": "Do not retry before Retry-After; Binance cooldown is shared across this service process.",
         },
         headers=headers,
     )
@@ -57,23 +58,27 @@ def health() -> dict:
         "status": "ok", "service": "crypto-live-data-network-api",
         "environment": os.getenv("APP_ENV", "development"),
         "timestamp": datetime.now(timezone.utc).isoformat(),
-        "market_data": {"status": "partially_configured", "sources_configured": 2, "live_verified": False},
+        "market_data": {
+            "status": "not_checked",
+            "message": "Health verifies the application process only; use /api/v1/data-quality for configured sources and market endpoints for live connectivity.",
+            "live_verified": False,
+        },
     }
 
 
 @app.get("/api/v1/data-quality", tags=["data"])
 def data_quality() -> dict:
     return {
-        "status": "partially_configured", "live_verified": False, "sources_configured": 2,
+        "status": "configured_not_checked", "live_verified": False, "sources_configured": 2,
         "sources": [
-            {"exchange": "binance", "status": "configured", "live_verified": False,
+            {"exchange": "binance", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["ticker_price", "recent_trade", "rolling_24h_statistics", "ohlcv_klines"],
              "limitations": ["Ticker endpoint has no source event timestamp; use recent_trade for event-time freshness.", "Recent trade is live_verified only when event age is within the requested threshold.", "Kline timestamps are candle boundaries, not latest-trade timestamps."]},
-            {"exchange": "coinbase", "status": "configured", "live_verified": False,
+            {"exchange": "coinbase", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["recent_trade", "ohlcv_candles"],
              "limitations": ["Recent trade is live_verified only when event age is within the requested threshold.", "Candle start is a bucket boundary, not a latest-trade timestamp.", "Public candle endpoint is window-limited to 350 records."]},
         ],
-        "message": "Two public exchange adapters are configured. Ticker and candle data are timestamped with source semantics preserved; live freshness verification is not claimed.",
+        "message": "Two public exchange adapters are configured. This endpoint does not probe exchange connectivity; request each market-data endpoint to establish current availability and freshness.",
         "checked_at": datetime.now(timezone.utc).isoformat(),
     }
 
