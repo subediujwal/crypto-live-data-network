@@ -337,7 +337,7 @@ class CoinLoreAdapter:
                     directory_rank = start + row_index + 1
                     asset_id = item.get("id")
                     name, symbol = item.get("name"), item.get("symbol")
-                    if (asset_id is None or not str(asset_id).strip()
+                    if (asset_id is None or not str(asset_id).isdigit() or len(str(asset_id)) > 20
                             or not isinstance(name, str) or not name.strip()
                             or not isinstance(symbol, str) or not symbol.strip()):
                         raise CoinLoreDataError("CoinLore returned incomplete asset identity.")
