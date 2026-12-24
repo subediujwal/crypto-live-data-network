@@ -1,4 +1,5 @@
 import json
+import http.client
 
 import pytest
 
@@ -110,6 +111,19 @@ def test_get_klines_rejects_malformed_rows():
     adapter = BinanceSpotAdapter(http_get=fake_response([[1, "bad"]]))
     with pytest.raises(ExchangeDataError):
         adapter.get_klines("BTCUSDT", "1m", 10)
+
+def test_interrupted_binance_response_is_normalized():
+    def interrupted(url, timeout):
+        raise http.client.IncompleteRead(b'{"symbol":"BTCUSDT"', 10)
+    with pytest.raises(ExchangeDataError, match="interrupted"):
+        BinanceSpotAdapter(http_get=interrupted).get_price("BTCUSDT")
+
+
+def test_get_klines_rejects_invalid_trade_count_metadata():
+    row = sample_kline()
+    row[8] = "not-an-integer"
+    with pytest.raises(ExchangeDataError, match="trade-count metadata"):
+        BinanceSpotAdapter(http_get=fake_response([row])).get_klines("BTCUSDT", "1m", 10)
 
 
 def test_get_klines_rejects_non_chronological_rows():
