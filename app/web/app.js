@@ -3,6 +3,23 @@ const $ = (id) => document.getElementById(id);
 const fmt = (value, quote="USD") => { if(value===null||value===undefined||value==="") return "—"; const n = Number(value); if(!Number.isFinite(n)) return "—"; const rendered=new Intl.NumberFormat("en-US",{maximumFractionDigits:n<1?8:2}).format(n); return quote==="USDT" ? rendered+" USDT" : new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:n<1?8:2}).format(n); };
 const numFmt = (value) => Number(value).toLocaleString("en-US",{maximumFractionDigits:4});
 const safe = (value) => String(value ?? "").replace(/[<>&"]/g, c=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c]));
+const logoKey = (value) => String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 20);
+function coinLogo(coin){
+ const symbol=logoKey(coin.symbol);
+ const label=safe(String(coin.symbol||coin.name||"?").slice(0,3).toUpperCase());
+ if(!symbol)return '<span class="coin-logo" aria-label="'+safe(coin.name||"Cryptocurrency")+' logo"><span class="coin-logo-fallback">'+label+'</span></span>';
+ const fallback="https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/128/color/"+symbol+".png";
+ const generic="https://cdn.jsdelivr.net/npm/cryptocurrency-icons@0.18.1/128/color/generic.png";
+ return '<span class="coin-logo" role="img" aria-label="'+safe(coin.name||coin.symbol||"Cryptocurrency")+' logo"><span class="coin-logo-fallback">'+label+'</span><img class="coin-logo-image" src="https://assets.coincap.io/assets/icons/'+symbol+'@2x.png" data-fallback="'+fallback+'" data-generic="'+generic+'" alt="" loading="lazy" decoding="async"></span>';
+}
+document.addEventListener("error",event=>{
+ const img=event.target;
+ if(!img?.classList?.contains("coin-logo-image"))return;
+ if(img.dataset.fallback && img.dataset.fallbackTried!=="1"){img.dataset.fallbackTried="1";img.src=img.dataset.fallback;return;}
+ if(img.dataset.generic && img.dataset.genericTried!=="1"){img.dataset.genericTried="1";img.src=img.dataset.generic;return;}
+ img.remove();
+},true);
+
 async function get(path){const r=await fetch(API+path,{headers:{Accept:"application/json"}});let body={};try{body=await r.json();}catch{}if(!r.ok){const detail=body.detail;const error=new Error(detail?.error||detail?.message||detail||"Request failed (HTTP "+r.status+")");error.status=r.status;error.retryAfter=Number(r.headers.get("Retry-After")||detail?.retry_after||0);error.setup=detail?.setup;throw error;}return body;}
 async function loadHealth(){try{const [health,quality]=await Promise.all([get("/api/v1/health"),get("/api/v1/data-quality")]);$("api-health").textContent=health.status.toUpperCase();$("venue-count").textContent=quality.sources_configured;$("network-status").textContent="API online";$("status-copy").textContent=quality.message||"Source status loaded. Review each feed's limitations.";}catch(e){$("network-status").textContent="API unavailable";$("api-health").textContent="Unavailable";$("status-copy").textContent=e.message;}}
 let pricesLoading=false;
@@ -54,7 +71,7 @@ function renderTopCoins(){
   const changeText=Number.isFinite(change)?(change>0?"+":"")+change.toFixed(2)+"%":"—";
   const updated=coin.source_timestamp?new Date(coin.source_timestamp).toLocaleString():"provider timestamp unavailable";
   const received=coin.received_at?new Date(coin.received_at).toLocaleString():"receipt time unavailable";
-  return '<tr><td class="pair">#'+safe(coin.market_cap_rank)+'</td><td class="asset">'+safe(coin.name)+' <span class="pair">'+safe(coin.symbol)+'</span></td><td>'+fmt(coin.price_usd)+'</td><td>'+compactUsd(coin.market_cap_usd)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+changeText+'</td><td><span class="tag">AGGREGATED · NOT LIVE-VERIFIED</span><small class="coin-time">Provider: '+safe(updated)+'<br>Received: '+safe(received)+'</small></td></tr>';
+  return '<tr><td class="pair">#'+safe(coin.market_cap_rank)+'</td><td class="asset">'+coinLogo(coin)+'<span class="coin-name">'+safe(coin.name)+'</span> <span class="pair">'+safe(coin.symbol)+'</span></td><td>'+fmt(coin.price_usd)+'</td><td>'+compactUsd(coin.market_cap_usd)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+changeText+'</td><td><span class="tag">AGGREGATED · NOT LIVE-VERIFIED</span><small class="coin-time">Provider: '+safe(updated)+'<br>Received: '+safe(received)+'</small></td></tr>';
  }).join("");
  $("top-coins-page-label").textContent="Page "+topCoinsPage+" of "+pages+" · showing "+(start+1)+"–"+(start+visible.length)+" of "+topCoinsData.length;
  $("top-coins-prev").disabled=topCoinsPage<=1;
@@ -102,7 +119,7 @@ function renderTop1000(){
   const changeText=Number.isFinite(change)?(change>0?"+":"")+change.toFixed(2)+"%":"—";
   const updated=coin.source_timestamp?new Date(coin.source_timestamp).toLocaleString():"provider timestamp unavailable";
   const received=coin.received_at?new Date(coin.received_at).toLocaleString():"receipt time unavailable";
-  return '<tr><td class="pair">#'+safe(coin.market_cap_rank)+'</td><td class="asset">'+safe(coin.name)+' <span class="pair">'+safe(coin.symbol)+'</span></td><td>'+fmt(coin.price_usd)+'</td><td>'+compactUsd(coin.market_cap_usd)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+changeText+'</td><td><span class="tag">AGGREGATED · NOT LIVE-VERIFIED</span><small class="coin-time">Provider: '+safe(updated)+'<br>Received: '+safe(received)+'</small></td></tr>';
+  return '<tr><td class="pair">#'+safe(coin.market_cap_rank)+'</td><td class="asset">'+coinLogo(coin)+'<span class="coin-name">'+safe(coin.name)+'</span> <span class="pair">'+safe(coin.symbol)+'</span></td><td>'+fmt(coin.price_usd)+'</td><td>'+compactUsd(coin.market_cap_usd)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+changeText+'</td><td><span class="tag">AGGREGATED · NOT LIVE-VERIFIED</span><small class="coin-time">Provider: '+safe(updated)+'<br>Received: '+safe(received)+'</small></td></tr>';
  }).join("");
  $("top-1000-page-label").textContent="Page "+top1000Page+" of "+pages+" · showing "+(top1000Filtered.length?start+1:0)+"–"+(start+visible.length)+" of "+top1000Filtered.length;
  $("top-1000-prev").disabled=top1000Page<=1;
@@ -171,7 +188,7 @@ async function loadGlobalCoins(){
    const changeText=Number.isFinite(change)?(change>0?"+":"")+change.toFixed(2)+"%":"—";
    const status=coin.price_usd!==null&&coin.price_usd!==undefined?"AGGREGATED · NOT LIVE-VERIFIED":"PRICE UNAVAILABLE";
    const timestamp=coin.source_timestamp?" · "+new Date(coin.source_timestamp).toLocaleString():"";
-   return '<tr><td class="asset">'+safe(coin.name)+'</td><td class="pair">'+safe(coin.symbol)+'</td><td>'+fmt(coin.price_usd)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+changeText+'</td><td class="pair">'+safe(coin.id)+'</td><td><span class="tag">'+status+'</span><small class="coin-time">'+safe(timestamp)+'</small></td></tr>';
+   return '<tr><td class="asset">'+coinLogo(coin)+'<span class="coin-name">'+safe(coin.name)+'</span></td><td class="pair">'+safe(coin.symbol)+'</td><td>'+fmt(coin.price_usd)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+changeText+'</td><td class="pair">'+safe(coin.id)+'</td><td><span class="tag">'+status+'</span><small class="coin-time">'+safe(timestamp)+'</small></td></tr>';
   }).join("");
  }catch(e){
   $("coin-count").textContent="Catalogue unavailable";
