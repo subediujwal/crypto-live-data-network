@@ -579,6 +579,7 @@ window.addEventListener("resize",()=>{if(document.body.dataset.view==="coin-rese
 
 const RESOURCE_ITEMS=[
  {id:"hourly-research",title:"Hourly Research",description:"Scheduled BTC, ETH, BNB, XRP and SOL reports",icon:"◷",keywords:"hourly background research report"},
+ {id:"futures-research",title:"Binance Futures Research",description:"Funding, open interest, taker flow and order-book evidence",icon:"⌁",keywords:"binance futures funding open interest taker flow derivatives research"},
  {id:"top-gainers",title:"Top Gainers",description:"Strongest positive 24-hour price changes",icon:"↗",keywords:"gainers winners positive movers"},
  {id:"top-losers",title:"Top Losers",description:"Largest negative 24-hour price changes",icon:"↘",keywords:"losers decliners negative movers"},
  {id:"overview",title:"Market Overview",description:"Bitcoin, Ethereum and platform status",icon:"◫",keywords:"overview price snapshot status"},
@@ -636,6 +637,76 @@ function openAssetResearch(assetId,rank=0,push=true){
  loadCoinResearch(id,coinResearchRank);
  syncCoinResearchNavigation();
 }
+const FUTURES_RESEARCH_FEATURE_LABELS={
+ mark_index_basis_pct:"Mark / index basis",
+ latest_funding_rate:"Latest funding rate",
+ next_funding_time:"Next funding time",
+ funding_history_mean:"Funding history mean",
+ funding_history_observations:"Funding observations",
+ funding_zscore:"Funding z-score",
+ open_interest_value_change_pct:"Open-interest value change",
+ taker_flow_imbalance:"Taker-flow imbalance",
+ taker_buy_sell_ratio:"Taker buy / sell ratio",
+ global_longShortRatio:"Global account long / short ratio",
+ global_longAccount:"Global long-account share",
+ global_shortAccount:"Global short-account share",
+ spread_bps:"Best-book spread (bps)",
+ top_depth_imbalance:"Top-20 depth imbalance",
+ realized_volatility_pct_per_candle:"Realized volatility per candle",
+ return_observations:"Return observations"
+};
+function futuresResearchValue(key,value){
+ if(value===null||value===undefined||value==="")return "Unavailable";
+ if(key==="next_funding_time")return new Date(value).toLocaleString();
+ const number=Number(value);
+ if(!Number.isFinite(number))return String(value);
+ if(key==="latest_funding_rate"||key==="funding_history_mean")return (number*100).toFixed(5)+"%";
+ if(key.endsWith("_pct"))return number.toFixed(4)+"%";
+ if(key==="spread_bps")return number.toFixed(2)+" bps";
+ return number.toLocaleString("en-US",{maximumFractionDigits:6});
+}
+function renderFuturesResearch(report){
+ const status=$("futures-research-status"),features=$("futures-research-features"),sections=$("futures-research-sections");
+ if(!status||!features||!sections)return;
+ const coverage=report.coverage||{};
+ status.textContent="Research "+String(report.research_status||"unknown").toUpperCase()+" · "+(coverage.available??0)+" available · "+(coverage.stale??0)+" stale · "+(coverage.unavailable??0)+" unavailable of "+(coverage.total??0)+" sections · "+(report.cache_status||"fresh")+" cache · received "+(report.received_at?new Date(report.received_at).toLocaleString():"time unavailable")+" · NOT LIVE-VERIFIED";
+ const featureEntries=Object.entries(report.derived_features||{});
+ features.innerHTML=featureEntries.length?featureEntries.map(([key,value])=>'<div class="indicator"><span>'+safe(FUTURES_RESEARCH_FEATURE_LABELS[key]||key)+'</span><b>'+safe(futuresResearchValue(key,value))+'</b></div>').join(""):'<div class="empty">No descriptive features could be calculated from the available sections.</div>';
+ const entries=Object.entries(report.sections||{});
+ sections.innerHTML=entries.map(([key,section])=>{
+  const data=section.data;
+  const recordCount=Array.isArray(data)?data.length:null;
+  const preview=Array.isArray(data)?data.slice(0,3):data&&typeof data==="object"?Object.fromEntries(Object.entries(data).slice(0,14)):data;
+  const raw=preview===null||preview===undefined?"No data returned":JSON.stringify(preview,null,2);
+  const freshness=section.freshness||{};
+  const age=freshness.age_ms===null||freshness.age_ms===undefined?"age unavailable":Math.max(0,Math.round(freshness.age_ms/1000))+"s old";
+  const sourceTime=section.source_timestamp||"source timestamp unavailable";
+  const sourceUrl=String(section.source_url||"");
+  const sourceLink=sourceUrl.startsWith("https://fapi.binance.com/")?'<a href="'+safe(sourceUrl)+'" target="_blank" rel="noopener noreferrer">Source endpoint ↗</a>':"";
+  const error=section.error?'<p class="futures-error">'+safe(section.error.message||JSON.stringify(section.error))+'</p>':"";
+  return '<details class="futures-data-card"><summary><span>'+safe(key.replaceAll("_"," "))+(recordCount===null?"":" · "+recordCount+" records")+'</span><span class="tag">'+safe(section.status||"unknown")+'</span></summary><div class="futures-data-meta"><span>'+safe(sourceTime)+'</span><span>'+safe(age)+'</span><span>Received '+safe(section.received_at||"unavailable")+'</span>'+sourceLink+'</div>'+error+'<pre>'+safe(String(raw).slice(0,5000))+'</pre></details>';
+ }).join("")||'<div class="empty">No Futures research sections returned.</div>';
+}
+async function loadFuturesResearch(){
+ const button=$("futures-run"),status=$("futures-research-status");
+ const symbol=$("futures-symbol")?.value.trim().toUpperCase()||"";
+ const interval=$("futures-interval")?.value||"1h";
+ const limit=Number($("futures-limit")?.value||100);
+ if(!/^[A-Z0-9]{5,20}$/.test(symbol)){status.textContent="Enter a valid venue-native Futures symbol such as BTCUSDT.";return;}
+ if(button){button.disabled=true;button.textContent="Loading research…";}
+ status.textContent="Requesting Binance USD-M Futures public data. No account or order endpoint is used.";
+ try{
+  const params=new URLSearchParams({interval,limit:String(limit)});
+  const report=await get("/api/v1/research/binance-futures/"+encodeURIComponent(symbol)+"?"+params.toString());
+  renderFuturesResearch(report);
+ }catch(error){
+  status.textContent="Futures research unavailable: "+String(error.message||error);
+  $("futures-research-features").innerHTML='<div class="empty">No features shown because the request failed.</div>';
+  $("futures-research-sections").innerHTML="";
+ }finally{
+  if(button){button.disabled=false;button.textContent="Load Futures research ↗";}
+ }
+}
 function openResource(id){
  if(id==="api-docs"){window.open("/docs","_blank","noopener");closeResourceMenu();return;}
  if(!RESOURCE_ITEMS.some(item=>item.id===id))return;
@@ -645,6 +716,7 @@ function openResource(id){
  const results=$("global-search-results");if(results)results.hidden=true;
  window.scrollTo({top:0,behavior:"smooth"});
  if(id==="hourly-research")loadHourlyResearch();
+ if(id==="futures-research"){$("futures-research-status").textContent="Ready. Press Load Futures research to request a fresh snapshot; no data is fetched automatically.";}
  if(id==="top-1000"||id==="top-gainers"||id==="top-losers"){if(top1000Data.length!==10000)loadTop1000();else if(id==="top-1000")renderTop1000();}
  if(id==="markets")loadGlobalCoins();
  if(id==="top-coins")loadTopCoins();
@@ -652,6 +724,8 @@ function openResource(id){
  if(id==="exchange-comparison")loadExchangeSnapshots();
  if(id==="chart"&&!chartLoading)loadChart();
 }
+if($("futures-run"))$("futures-run").addEventListener("click",loadFuturesResearch);
+if($("futures-symbol"))$("futures-symbol").addEventListener("keydown",event=>{if(event.key==="Enter")loadFuturesResearch();});
 function goHome(){
  closeResourceMenu();
  delete document.body.dataset.view;
