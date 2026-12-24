@@ -77,3 +77,7 @@ The directory response also returns `catalogue_cache_age_seconds` and per-coin `
 
 ## Technical-analysis moving averages and volume
 The shared analysis result includes `ema_9`, `ema_20`, `ema_50`, `ema_200`, `sma_20`, `sma_50`, `sma_200`, `volume_20_avg` and `volume_ratio_20`. 200-period averages remain null unless at least 200 completed candles are available. Single-timeframe and five-timeframe analysis endpoints default to 250 fetched candles (subject to the 500 maximum), and the response distinguishes fetched candles from completed candles used for calculations. All moving averages use completed candles only when the source provides `is_closed`.
+
+
+## AI analyst research report
+`GET /api/v1/analyst/{symbol}` returns a deterministic report documented in [AI_API.md](AI_API.md). The endpoint requires five independent Binance candle windows and available verified recent-trade data from Binance or Coinbase to produce conditional scenarios. If fewer than three windows succeed, no fresh verified reference price exists, or ATR is unavailable, scenarios are null and no-opportunity reasons are returned. Exchange comparisons retain venue and quote currency; spread is calculated only within matching quote currencies. Confidence scores are evidence weights, not probabilities. `is_trading_signal` and `execution_enabled` are always false.
