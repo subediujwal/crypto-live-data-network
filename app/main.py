@@ -217,8 +217,8 @@ def data_quality() -> dict:
              "available_data": ["top_10000_market_cap_rankings", "aggregated_usd_prices"],
              "limitations": ["Keyless API; CoinLore documents free personal and commercial use with visible attribution.", "No monthly quota; fair-use guidance recommends about one request per second and caching.", "Market snapshots refresh every few minutes; dashboard refreshes every five minutes.", "Aggregated prices are not exchange-specific trades."]},
             {"exchange": "bybit", "status": "configured_not_checked", "live_verified": False,
-             "available_data": ["spot_tickers", "linear_derivatives_tickers", "inverse_derivatives_tickers"],
-             "limitations": ["Ticker snapshots do not include a latest-trade event timestamp; live_verified remains false.", "Only markets listed on Bybit are available."]},
+             "available_data": ["spot_tickers", "linear_derivatives_tickers", "inverse_derivatives_tickers", "spot_ohlcv_klines"],
+             "limitations": ["Ticker snapshots do not include a latest-trade event timestamp; live_verified remains false.", "Kline timestamps are candle bucket boundaries, not latest-trade timestamps.", "Bybit Spot candles are used only as a separately attributed fallback when Binance candles fail.", "Only markets listed on Bybit are available."]},
             {"exchange": "kraken", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["spot_tickers", "best_bid_ask", "24h_volume"],
              "limitations": ["Ticker snapshots do not include a latest-trade event timestamp; live_verified remains false.", "Kraken uses venue-native pair identifiers such as XBTUSD."]},
@@ -407,6 +407,22 @@ def get_coinbase_candles(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ExchangeDataError as exc:
         raise _upstream_http_error(exc, "coinbase") from exc
+
+
+@app.get("/api/v1/candles/bybit/{symbol}", tags=["market data"])
+def get_bybit_candles(
+    symbol: str,
+    interval: str = Query(default="1h"),
+    limit: int = Query(default=100, ge=1, le=1000),
+    category: str = Query(default="spot"),
+) -> dict:
+    """Return Bybit venue-native OHLCV candles with explicit source timestamps."""
+    try:
+        return bybit_adapter.get_klines(symbol, interval, limit, category=category)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ExchangeDataError as exc:
+        raise _upstream_http_error(exc, "bybit") from exc
 
 
 @app.get("/api/v1/analysis/multi-timeframe/{symbol}", tags=["analysis"])
