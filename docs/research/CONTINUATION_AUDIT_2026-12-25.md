@@ -91,3 +91,13 @@ No money was spent. No paid resource, database, subscription, API credential, ex
 - Based on the F-03 finding, branch `feat/hourly-force-private-guard` now denies `force=true` in public mode and relies on existing Basic auth in private mode. The five-minute cooldown remains.
 - Verified the dashboard refresh button does not send `force=true`, so normal public latest/history refresh remains unchanged.
 - Added public-denial and authenticated private-mode force regression tests. Exact-head CI is pending; merge only after it passes.
+
+
+
+## F-03 closure — forced hourly refresh access guard merged
+
+- PR #67 merged to main as `4f680236b7ba7463177fd88c4384b9f923444158`.
+- Exact-head CI run `51677397278` passed: 212 backend tests / 1 warning, frontend syntax and 22 frontend regressions.
+- Forced hourly latest regeneration now requires private-mode Basic authentication; five-minute cooldown remains.
+- The frontend refresh button does not send `force=true`, so normal refresh is unchanged.
+- Detailed audit: `docs/research/HOURLY_FORCE_REFRESH_ACCESS_AUDIT.md`.
