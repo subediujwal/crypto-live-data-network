@@ -95,4 +95,4 @@ The frontend regression suite checks user-triggered loading, no polling, source 
 
 ## Verification status
 
-The new provenance/freshness regression cases have been added on the active `feat/signal-hardening-release` branch. Exact-head CI is pending; update this audit and the master checklist with the final run ID and result before merging or deploying.
+Exact-head CI run `51684610716` passed on commit `9fc3793df13801c2148550616dbddeec7e35f439`: 259 backend tests passed (one existing warning), frontend JavaScript syntax passed, and 22 frontend regressions passed. This run includes the receipt-time, exact error URL, cache freshness, finality fallback and stale-fallback regression cases. Later Spot-signal hardening changes are separate and remain unverified while GitHub Actions runners are unavailable.
