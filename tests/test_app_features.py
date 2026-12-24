@@ -68,3 +68,29 @@ def test_recent_trade_routes_keep_exchange_identity(monkeypatch):
     })
     assert client.get("/api/v1/last-trade/binance/BTCUSDT").json()["exchange"] == "binance"
     assert client.get("/api/v1/last-trade/coinbase/BTC-USD").json()["exchange"] == "coinbase"
+
+def test_ai_research_summary_contains_reproducible_provenance(monkeypatch):
+    from app import main
+    candles=[]
+    for i in range(60):
+        close=100+i
+        candles.append({"open":str(close-0.5),"high":str(close+1),"low":str(close-1),
+                        "close":str(close),"volume":"10","open_time":str(i),"close_time":str(i+1)})
+    monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol: {
+        "exchange":"binance","symbol":symbol,"price":"159","live_verified":True,
+        "data_status":"verified_recent_trade","source_timestamp":"2026-01-01T00:00:00+00:00",
+        "received_at":"2026-01-01T00:00:01+00:00","freshness":{"age_ms":1000}
+    })
+    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit: {
+        "exchange":"binance","symbol":symbol,"timeframe":interval,"source":"test",
+        "source_url":"https://example.invalid","received_at":"2026-01-01T00:00:01+00:00",
+        "timestamp_semantics":"test candle boundary","data_status":"timestamped_candles",
+        "live_verified":False,"candles":candles[:limit]
+    })
+    response=client.get("/api/v1/research/summary/BTCUSDT?interval=1h&limit=60")
+    assert response.status_code == 200
+    body=response.json()
+    assert body["schema_version"] == "1.0"
+    assert body["market_observation"]["live_verified"] is True
+    assert body["candle_window"]["live_verified"] is False
+    assert body["technical_analysis"]["trend"] == "bullish"
