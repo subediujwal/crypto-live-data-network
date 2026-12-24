@@ -251,3 +251,11 @@ The CoinMarketCap-inspired interface is deployed on Render. Deploy `dep-dcmjpgbr
 - Added visible disclosure that third-party artwork may be unavailable and the fallback is a ticker badge. Documented logo-source limitations in README.
 - Added frontend regression assertions for directory render paths and fallback chain. Exact-head CI and code review remain pending.
 - No paid resources, API keys, secrets, Render settings, or production deployment changes. Render auto-deploy remains disabled; do not deploy until the owner explicitly approves a manual production deploy.
+
+
+### PR #13 merge and CI result — 2026-12-24
+- PR #13: https://github.com/subediujwal/crypto-live-data-network/pull/13 was squash-merged to `main` as `2d25d339a0bb014a785cb7e2033c4eaca5e60de4`.
+- Exact final PR head `6388bc9e1d342ad938a7c7a4d939153fb903a07b` passed GitHub Actions run `51617695516`: JavaScript syntax, backend pytest, and frontend market-data regression suite all passed.
+- Logo rendering is now merged into Top 100, Top 1,000 and global catalogue rows, plus BTC/ETH overview cards. Primary icon URLs use the verified CC0 cryptocurrency-icons jsDelivr collection; CoinCap's public icon CDN is the secondary fallback; generic CC0 artwork and then ticker badge are final fallbacks. Lazy loading, alt labels and sanitized ticker paths are implemented.
+- No market-data/API contracts or freshness semantics changed. Third-party logo image availability has not yet been verified in the production browser.
+- Production deployment NOT performed. Render auto-deploy remains OFF. Owner must explicitly authorize a manual production deploy; do not deploy on the basis of merge alone.
