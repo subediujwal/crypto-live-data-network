@@ -1,4 +1,5 @@
-from datetime import datetime
+from datetime import datetime, timezone
+import json
 
 from app.exchanges.bybit import BybitAdapter
 from app.exchanges.kraken import KrakenAdapter
@@ -99,3 +100,82 @@ def test_bybit_klines_reject_unsuccessful_or_inconsistent_provider_data():
         assert "invalid or inconsistent" in str(exc)
     else:
         raise AssertionError("Expected inconsistent OHLC data to be rejected")
+
+
+
+def test_bybit_recent_trade_preserves_execution_time_and_verifies_freshness():
+    event_ms = int(datetime.now(timezone.utc).timestamp() * 1000) - 1000
+    payload = json.dumps({
+        "retCode": 0,
+        "result": {"list": [{
+            "execId": "bybit-trade-1", "symbol": "BTCUSDT",
+            "price": "65000.25", "size": "0.01", "side": "Buy",
+            "time": str(event_ms),
+        }]},
+    }).encode()
+    requested = []
+    adapter = BybitAdapter(http_get=lambda url, timeout: requested.append(url) or payload)
+
+    result = adapter.get_recent_trade("btcusdt", max_age_seconds=30)
+
+    assert result["exchange"] == "bybit"
+    assert result["symbol"] == "BTCUSDT"
+    assert result["price"] == "65000.25"
+    assert result["size"] == "0.01"
+    assert result["trade_id"] == "bybit-trade-1"
+    assert result["side"] == "Buy"
+    assert result["data_status"] == "verified_recent_trade"
+    assert result["live_verified"] is True
+    assert result["source_timestamp"]
+    assert result["received_at"]
+    assert "recent-trade" in requested[0]
+    assert "category=spot" in requested[0]
+
+
+def test_bybit_recent_trade_marks_old_execution_event_stale():
+    event_ms = int(datetime.now(timezone.utc).timestamp() * 1000) - 60_000
+    payload = json.dumps({
+        "retCode": 0,
+        "result": {"list": [{
+            "execId": "old-trade", "symbol": "BTCUSDT",
+            "price": "65000", "size": "0.01", "side": "Sell",
+            "time": str(event_ms),
+        }]},
+    }).encode()
+
+    result = BybitAdapter(http_get=lambda url, timeout: payload).get_recent_trade("BTCUSDT", 30)
+
+    assert result["data_status"] == "stale_recent_trade"
+    assert result["live_verified"] is False
+
+
+def test_bybit_recent_trade_rejects_invalid_or_mismatched_records():
+    from app.exchanges.binance import ExchangeDataError
+
+    wrong_symbol = json.dumps({
+        "retCode": 0,
+        "result": {"list": [{
+            "execId": "trade-1", "symbol": "ETHUSDT",
+            "price": "65000", "size": "0.01", "time": "1700000000000",
+        }]},
+    }).encode()
+    try:
+        BybitAdapter(http_get=lambda url, timeout: wrong_symbol).get_recent_trade("BTCUSDT")
+    except ExchangeDataError as exc:
+        assert "did not match" in str(exc)
+    else:
+        raise AssertionError("Expected mismatched Bybit trade symbol to be rejected")
+
+    invalid_values = json.dumps({
+        "retCode": 0,
+        "result": {"list": [{
+            "execId": "trade-2", "symbol": "BTCUSDT",
+            "price": "NaN", "size": "0.01", "time": "1700000000000",
+        }]},
+    }).encode()
+    try:
+        BybitAdapter(http_get=lambda url, timeout: invalid_values).get_recent_trade("BTCUSDT")
+    except ExchangeDataError as exc:
+        assert "invalid recent-trade values" in str(exc)
+    else:
+        raise AssertionError("Expected invalid Bybit trade values to be rejected")
