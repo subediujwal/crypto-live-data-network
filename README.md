@@ -27,6 +27,7 @@ Tests: `pytest -q`
 
 ## API
 - `GET /` — responsive research dashboard.
+- `GET /coin/BTCUSDT` — shareable Binance pair detail page with chart and analysis workspace.
 - `GET /api/v1/health` — process health, separate from feed verification.
 - `GET /api/v1/data-quality` — configured venues and limitations.
 - `GET /api/v1/prices/BTCUSDT` — Binance price ticker (unverified; source event timestamp absent).
