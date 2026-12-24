@@ -553,3 +553,15 @@ Important: this review note may predate the current README and implementation. D
 - Correction: updated scanner fixtures so one completed 4h candle confirms entry and a later completed candle reaches the target. The awaiting-entry test now checks a wick-only candle, a separate close-confirmation candle, and a later target candle.
 - Commit: `9ede088a1f24b3900805e1e3cb26a3c90537df4a`.
 - Frontend workflow #123 passed **2/2**; backend regression suite requires a fresh run after this correction.
+
+
+### 2026-12-24 — CLDN-026: Binance USDⓈ-M futures analytics
+- Status: IMPLEMENTED; CI verification pending.
+- Research: official Binance USDⓈ-M market-data docs confirm public endpoints for mark/index price (`/fapi/v1/premiumIndex`), funding history (`/fapi/v1/fundingRate`), current open interest (`/fapi/v1/openInterest`), OI history (`/futures/data/openInterestHist`) and basis (`/futures/data/basis`). OI history is limited to the latest month and gaps are possible. Funding history limits are capped at 200 per request in this adapter to stay within the documented shared rate-limit band.
+- Chosen implementation: separate `BinanceUsdMFuturesAdapter` using the existing HTTP/cooldown/error-handling base; API `GET /api/v1/futures/{symbol}`; dashboard Futures Analytics workspace. Each metric retains source, timestamp and freshness. Mark price and current OI are verified only within 30 seconds; historical observations are not labelled live.
+- Explicit exclusions: top-trader long/short ratios require an API key; legacy all-market liquidation REST history is discontinued and the remaining force-order endpoint is account-specific. No exchange secrets or private endpoints are used; no complete liquidation coverage is claimed.
+- Files changed: new `app/exchanges/binance_futures.py`, `tests/test_binance_futures_adapter.py`, `docs/FUTURES_API.md`; `app/main.py`, `tests/test_app_features.py`, `app/web/index.html`, `app/web/app.js`, `app/web/styles.css`, README and architecture/data/frontend/roadmap documentation.
+- Commits: `4aaf3cb45ae67de709fd565f4aed972d16979e3c` (adapter), `950c0e1917e3069854bbd3d5bd17d7c549613e8a` (adapter tests), `835091e293c62f39086b2ff1e9f2b3b30408a633` (API), `8047ac4307d0ed733168641b738269bb3b3db47a` and `7735b2270a3694d3210ea76a0320f2c092025030` (API tests), `f1889b6ca953dede51e4e5f8cecb88dd107487ab`, `146a75cb0dc6a1c905cc7548bd924950b88186f5`, `ca87252a5faec1aa2e7ca1a79525372133479170`, `48951b7027ab11bf7842a8747d81f633652134d8` (dashboard workspace), `9768ce35181df9b7457839eada622eac48ed49db` (API documentation).
+- Tests: adapter tests cover fresh/stale mark price, funding history, current/historical OI, basis, invalid symbols/limits and malformed JSON. API tests cover successful response, partial upstream failure and invalid symbol. CI pending.
+- Production: not deployed or verified.
+- Next action: verify CI, then assess public DEX/DeFi feeds and add volatility/breakout research screens.
