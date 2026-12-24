@@ -1,4 +1,5 @@
 import json
+import http.client
 import pytest
 
 from app.exchanges.binance import ExchangeDataError
@@ -75,3 +76,11 @@ def test_coinbase_candles_are_normalized_to_chronological_order():
     adapter=CoinbaseAdapter(http_get=response({"candles":[newer,older]}))
     result=adapter.get_candles("BTC-USD","ONE_MINUTE",1700000000,1700000120)
     assert result["candles"][0]["open_time"] < result["candles"][1]["open_time"]
+
+
+def test_interrupted_coinbase_response_is_normalized():
+    def interrupted(url, timeout):
+        raise http.client.IncompleteRead(b'{"candles":[', 10)
+    adapter = CoinbaseAdapter(http_get=interrupted)
+    with pytest.raises(ExchangeDataError, match="interrupted"):
+        adapter.get_candles("BTC-USD", "ONE_MINUTE", 1700000000, 1700000600)

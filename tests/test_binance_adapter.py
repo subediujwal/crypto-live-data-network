@@ -1,4 +1,5 @@
 import json
+import http.client
 
 import pytest
 
@@ -106,10 +107,48 @@ def test_get_klines_rejects_invalid_parameters(symbol, interval, limit):
         adapter.get_klines(symbol, interval, limit)
 
 
+def test_get_klines_accepts_historical_start_and_end_window():
+    urls = []
+    def http_get(url, timeout):
+        urls.append(url)
+        return json.dumps([sample_kline()]).encode()
+    BinanceSpotAdapter(http_get=http_get).get_klines(
+        "BTCUSDT", "1h", 80, start_time_ms=1700000000000, end_time_ms=1701000000000
+    )
+    assert "startTime=1700000000000" in urls[0]
+    assert "endTime=1701000000000" in urls[0]
+
+
+@pytest.mark.parametrize(
+    "start_time_ms,end_time_ms",
+    [(-1, None), (None, -1), (1700000000000, 1700000000000), (1700000000001, 1700000000000)],
+)
+def test_get_klines_rejects_invalid_historical_window(start_time_ms, end_time_ms):
+    def should_not_run(url, timeout):
+        raise AssertionError("Network must not be called for invalid historical windows")
+    with pytest.raises(ValueError):
+        BinanceSpotAdapter(http_get=should_not_run).get_klines(
+            "BTCUSDT", "1h", 80, start_time_ms=start_time_ms, end_time_ms=end_time_ms
+        )
+
+
 def test_get_klines_rejects_malformed_rows():
     adapter = BinanceSpotAdapter(http_get=fake_response([[1, "bad"]]))
     with pytest.raises(ExchangeDataError):
         adapter.get_klines("BTCUSDT", "1m", 10)
+
+def test_interrupted_binance_response_is_normalized():
+    def interrupted(url, timeout):
+        raise http.client.IncompleteRead(b'{"symbol":"BTCUSDT"', 10)
+    with pytest.raises(ExchangeDataError, match="interrupted"):
+        BinanceSpotAdapter(http_get=interrupted).get_price("BTCUSDT")
+
+
+def test_get_klines_rejects_invalid_trade_count_metadata():
+    row = sample_kline()
+    row[8] = "not-an-integer"
+    with pytest.raises(ExchangeDataError, match="trade-count metadata"):
+        BinanceSpotAdapter(http_get=fake_response([row])).get_klines("BTCUSDT", "1m", 10)
 
 
 def test_get_klines_rejects_non_chronological_rows():
@@ -201,3 +240,59 @@ def test_rate_limit_without_retry_after_uses_conservative_cooldown():
         adapter.get_klines("BTCUSDT", "1m", 10)
     assert second.value.status_code == 418
     assert len(calls) == 1
+
+
+def test_top_usdt_scan_universe_ranks_volume_and_excludes_stablecoins_and_leveraged_tokens():
+    payload = [
+        {"symbol":"BTCUSDT","quoteVolume":"1000"},
+        {"symbol":"ETHUSDT","quoteVolume":"800"},
+        {"symbol":"DOGEUSDT","quoteVolume":"100"},
+        {"symbol":"USDCUSDT","quoteVolume":"9999"},
+        {"symbol":"BTCUPUSDT","quoteVolume":"9000"},
+        {"symbol":"BTCUSD","quoteVolume":"5000"},
+        {"symbol":"BADUSDT","quoteVolume":"NaN"},
+    ]
+    urls=[]
+    def http_get(url, timeout):
+        urls.append(url)
+        return json.dumps(payload).encode()
+    result=BinanceSpotAdapter(http_get=http_get).get_top_usdt_symbols(limit=2)
+    assert result["symbols"] == ["BTCUSDT", "ETHUSDT"]
+    assert result["limit"] == 2
+    assert "ticker/24hr" in urls[0]
+
+
+def test_top_usdt_scan_limit_is_bounded():
+    with pytest.raises(ValueError):
+        BinanceSpotAdapter(http_get=lambda url, timeout: b"[]").get_top_usdt_symbols(limit=51)
+
+
+def test_stablecoin_monitor_reports_exchange_local_deviation_vs_usdt():
+    from datetime import datetime, timezone
+    now=int(datetime.now(timezone.utc).timestamp()*1000)
+    payload=[
+        {"symbol":"USDCUSDT","lastPrice":"0.999","quoteVolume":"1000000","closeTime":now,
+         "priceChangePercent":"-0.1","highPrice":"1.001","lowPrice":"0.998"},
+        {"symbol":"FDUSDUSDT","lastPrice":"1.012","quoteVolume":"500000","closeTime":now,
+         "priceChangePercent":"1.2","highPrice":"1.02","lowPrice":"0.999"},
+        {"symbol":"BTCUSDT","lastPrice":"90000","quoteVolume":"9999999","closeTime":now},
+    ]
+    adapter=BinanceSpotAdapter(http_get=lambda url,timeout:json.dumps(payload).encode())
+    result=adapter.get_stablecoin_monitor()
+    assert result["record_count"] == 2
+    assert result["records"][0]["symbol"] == "FDUSDUSDT"
+    assert result["records"][0]["status"] == "large_deviation_over_100bps"
+    assert result["records"][1]["peg_deviation_bps_vs_usdt"] == pytest.approx(-10.0)
+    assert result["records"][1]["live_verified"] is True
+    assert result["global_supply_included"] is False
+    assert "not a direct USD oracle" in result["reference_semantics"]
+
+
+def test_stablecoin_monitor_does_not_mark_old_ticker_as_live():
+    from datetime import datetime, timezone, timedelta
+    old=int((datetime.now(timezone.utc)-timedelta(minutes=5)).timestamp()*1000)
+    payload=[{"symbol":"USDCUSDT","lastPrice":"1.001","quoteVolume":"100","closeTime":old}]
+    adapter=BinanceSpotAdapter(http_get=lambda url,timeout:json.dumps(payload).encode())
+    result=adapter.get_stablecoin_monitor()
+    assert result["records"][0]["live_verified"] is False
+    assert result["records"][0]["data_status"] == "stale_24h_ticker"

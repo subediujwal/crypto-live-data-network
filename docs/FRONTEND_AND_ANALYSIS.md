@@ -8,4 +8,55 @@ The analysis endpoint calculates RSI(14), MACD(12,26,9), EMA(20), Bollinger Band
 
 Coinbase candle integration uses venue-native product IDs and Coinbase granularity values. Coinbase candle `start` is a bucket-opening timestamp; the close boundary is calculated from the requested granularity. This is not a latest-trade timestamp, so `live_verified` remains false.
 
-The chart and analysis workspace accepts a venue-native Binance pair symbol (for example, BTCUSDT or ETHUSDT). The user-selected pair is validated by the API adapter before a public request is made. The overview cards show recent BTC and ETH trades from Binance and Coinbase separately; they are not combined into an artificial USD/USDT aggregate.
+The chart accepts a Binance Spot pair symbol (for example, BTCUSDT or ETHUSDT) and offers a venue selector for Binance Spot or Coinbase. Coinbase candles use the venue-native USD product (for example, a BTCUSDT chart selection is mapped to BTC-USD); the chart title and source note show the actual Coinbase product and explicitly warn that USD and USDT quote markets are not identical. The analysis workspace remains Binance Spot-based. Symbols and products are validated by the API adapter before public requests are made. The overview cards show recent BTC and ETH trades from Binance; Coinbase is currently selectable for chart candles only. The two venues are never combined into an artificial USD/USDT aggregate.
+
+
+
+## Candle finality in technical analysis
+Binance candle adapters expose `is_closed` based on the exchange candle close boundary compared with service receipt time. When this field is present, all indicator calculations exclude candles where `is_closed` is not explicitly true. The analysis sample size and latest close therefore refer only to completed candles. If fewer than 30 completed candles remain, analysis returns a validation error rather than calculating on an unfinished candle. Sources that do not provide a finality flag must document their own finality semantics and must not silently be treated as Binance-finalized candles.
+
+
+## Candlestick chart interactions
+The dashboard draws exchange OHLC candles and volume bars from either Binance Spot or Coinbase USD candles. Hovering the chart shows the selected candle's timestamp, OHLC and volume with a crosshair overlay. Mouse-wheel zoom adjusts the requested candle window between 20 and 500 candles for Binance and up to Coinbase's 349-bucket request window, and debounces requests to avoid bursts. Chart data remains historical OHLCV and is not labelled as latest-trade verified. Drag-to-pan and explicit Older/Latest navigation use venue-specific end-time queries. The chart can move backward through available history and return to the latest window. Chart requests carry a monotonically increasing request ID so slower responses from an earlier navigation action cannot overwrite the currently selected window. An explicit date/time picker and start-time selection are not implemented yet.
+
+
+## Global coin directory
+The dashboard provides a paginated search over the CoinGecko active-asset catalogue, matching name, symbol or provider ID. Each page shows provider-supplied logo (with a text fallback), aggregated USD price, 24-hour percentage change, market capitalization, 24-hour volume, asset ID and data status. Aggregated market data is never described as a venue-specific latest trade or live-verified exchange price. Null price/change/cap/volume values render as unavailable rather than zero.
+
+
+## Global market overview
+The overview calls the versioned `/api/v1/market/global` endpoint and displays aggregated market capitalization, 24-hour volume, BTC dominance, ETH dominance and the optional fear-and-greed snapshot. The UI includes the provider event timestamp and process-cache age, and labels the data aggregated and not live-verified. A failed or unconfigured provider leaves the cards unavailable instead of filling them with zero.
+
+
+## Market rankings
+The dashboard displays 24-hour gainers, losers and volume leaders derived from the top 100 assets by CoinGecko market-cap order. The coverage label is visible next to the panel, the endpoint cache age is shown, and rankings refresh periodically. This is a limited-universe market-mover view, not an all-market ranking or an exchange-specific signal.
+
+Analysis requests also carry a request ID. If users change symbol/timeframe or request a newer analysis before an earlier response returns, the earlier response is discarded and cannot overwrite the current indicator view. The panel labels the requested interval and completed-candle count.
+
+
+## Expanded technical indicators
+The indicator panel includes EMA 9/20/50/200, SMA 20/50/200, RSI 14, MACD and signal/histogram, Bollinger Bands, ATR 14, VWAP, 5/20-candle momentum, per-candle realized volatility, local-pivot support/resistance, breakout/market structure and a 20-candle average-volume ratio. The analysis UI requests 250 candles by default; 200-period averages remain unavailable (null) if the completed-candle sample is shorter than 200.
+
+
+## AI analyst workspace
+The dashboard exposes a dedicated analyst workspace backed by `GET /api/v1/analyst/{symbol}`. It displays the five timeframe trends, current verified trade reference, data-quality status, Binance/Coinbase verified trade observations and unverified Bybit/Kraken ticker snapshots, plus conditional bullish/bearish reference scenarios, invalidation, targets, risk/reward and evidence-score components. A JSON link is available for ChatGPT and Claude. This is deterministic analysis, not a paid LLM integration or an execution signal.
+
+
+## Signal archive workspace
+The dashboard shows archived four-hour research records, expiry, confidence, outcome and aggregate performance. It labels whether the source is the durable private GitHub archive or the ephemeral local fallback. The workflow scans five high-volume Binance USDT pairs per run; it is guarded by the `SIGNALS_SCHEDULE_ENABLED` repository variable and does not execute automatically until explicitly enabled. The archive reader requires a read-only GitHub token in Render.
+
+
+## Futures analytics workspace
+The dashboard exposes Binance USDⓈ-M mark/index price, last funding rate and next funding time, current open interest, funding history, hourly OI history and perpetual basis. Every component retains its own status and timestamp. The workspace explicitly notes that long/short ratios and complete liquidation history are not provided.
+
+
+## Volatility and breakout workspaces
+The dashboard provides on-demand cross-sectional volatility and breakout scans. It shows relative ATR regimes, per-candle realized volatility, breakout state, level, distance, volume ratio and RSI. Results are based on completed Binance Spot candles and show partial provider failures rather than hiding them.
+
+
+## Stablecoin market monitor
+An on-demand table shows Binance Spot stablecoin/USDT pair price deviations, 24-hour change and volume, status thresholds and source freshness. It is explicitly described as relative-to-USDT exchange data, not global supply or a USD oracle.
+
+
+## Primary coin workflow and screen order
+The primary user flow begins with a coin-name/ticker search immediately below the header. Selecting a result updates the selected asset label, exchange pair, candlestick chart, technical-indicator workspace and AI analyst. The chart and analysis are the first major workspace; market overview, rankings, scanners, futures, signal history and the full directory follow below. The chart panel reserves a stable visible area on desktop and mobile and shows explicit loading or error status if candles are unavailable.

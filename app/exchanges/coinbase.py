@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import http.client
 from decimal import Decimal, InvalidOperation
 import json
 import re
@@ -39,14 +40,16 @@ class CoinbaseAdapter:
                 f"Coinbase returned HTTP {exc.code}.",
                 status_code=exc.code, retry_after=retry_after,
             ) from exc
-        except (URLError, TimeoutError) as exc:
-            raise ExchangeDataError("Unable to reach Coinbase public market-data host.") from exc
+        except (http.client.HTTPException, OSError) as exc:
+            raise ExchangeDataError("Coinbase response was interrupted or the network request failed.") from exc
 
     def _json(self, url: str):
         try:
             return json.loads(self._http_get(url, self.timeout_seconds).decode("utf-8"))
         except ExchangeDataError:
             raise
+        except (http.client.HTTPException, OSError) as exc:
+            raise ExchangeDataError("Coinbase response was interrupted before a complete payload was received.") from exc
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ExchangeDataError("Coinbase returned malformed JSON.") from exc
 

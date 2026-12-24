@@ -1,0 +1,64 @@
+name: Four-hour research signal archive
+
+on:
+  schedule:
+    - cron: "7 */4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: four-hour-signal-archive
+  cancel-in-progress: false
+
+jobs:
+  generate-and-archive:
+    # Scheduled runs stay disabled until the repository variable is explicitly enabled.
+    # Manual workflow_dispatch is available for a one-off validation run.
+    if: ${{ vars.SIGNALS_SCHEDULE_ENABLED == 'true' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out project code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install project dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Prepare private archive branch worktree
+        shell: bash
+        run: |
+          if git ls-remote --exit-code --heads origin signals/archive >/dev/null 2>&1; then
+            git fetch origin +refs/heads/signals/archive:refs/remotes/origin/signals/archive
+            git worktree add -B signals/archive ../signals-archive origin/signals/archive
+          else
+            git worktree add --detach ../signals-archive
+            git -C ../signals-archive checkout --orphan signals/archive
+            git -C ../signals-archive rm -rf . >/dev/null 2>&1 || true
+          fi
+
+      - name: Scan markets, evaluate prior outcomes and write archive
+        run: python scripts/run_signal_cycle.py --archive-dir ../signals-archive/data/signals --scan-limit 5
+
+      - name: Commit versioned signal archive
+        shell: bash
+        run: |
+          git -C ../signals-archive config user.name "github-actions[bot]"
+          git -C ../signals-archive config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C ../signals-archive add data/signals
+          if git -C ../signals-archive diff --cached --quiet; then
+            echo "No signal archive changes to commit."
+            exit 0
+          fi
+          git -C ../signals-archive commit -m "signals: archive four-hour research cycle"
+          git -C ../signals-archive push origin signals/archive

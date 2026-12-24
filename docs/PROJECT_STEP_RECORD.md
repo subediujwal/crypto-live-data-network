@@ -116,3 +116,613 @@ Important: this review note may predate the current README and implementation. D
 - Tests: not run; documentation-only change.
 - Production: not checked during this handoff.
 - Next: Claude should follow Step 1 and then complete Steps 2–5 before proposing code changes.
+
+
+### 2026-12-24 — CLDN-001: prevent missing CoinGecko prices from rendering as zero
+- Status: TESTED (CI passed on commit `0ec24bce1a6b84e0449ca50ad79b7cab09b3ea9a`: 82 Python tests, 2 frontend tests, and JavaScript syntax check).
+- Baseline: inspected the current `main` documentation and implementation files, including `CLAUDE.md`, this record, `README.md`, architecture, data contract, frontend/analysis notes, roadmap, `app/main.py`, `app/exchanges/coingecko.py`, `app/web/app.js`, and existing test/workflow files.
+- Repository state: default branch `main`; latest observed main commit `5001e540dc75c39d4a9b5f488d0fc1f262c4ecac`. Existing branches `fix/binance-cooldown-dashboard-resilience` and `verify/full-project-build` are divergent from main (respectively 4 commits ahead / 40 behind, and 1 ahead / 114 behind). No open pull requests were returned. No existing branch was modified.
+- Evidence / root cause: CoinGecko's adapter intentionally maps a missing USD price to JSON `null` and labels it `price_unavailable`. The frontend formatter previously called `Number(value)` before checking for absence; JavaScript converts `null` and an empty string to numeric zero, so the UI could display a fabricated `$0.00` for a missing observation.
+- Options considered: change the provider adapter to invent/replace a value (rejected); hide the entire asset row (rejected); treat absent or empty values as unavailable at the presentation boundary (chosen).
+- Chosen fix: `fmt()` now returns an em dash for `null`, `undefined`, empty strings, and non-finite values, while preserving legitimate numeric zero and existing USD/USDT formatting.
+- Files changed:
+  - `app/web/app.js`: explicit missing-value guard in the shared market-value formatter.
+  - `tests/frontend_format.test.cjs`: Node built-in regression tests for null, undefined, empty, invalid, zero, USD and USDT values.
+  - `.github/workflows/frontend-regression.yml`: dedicated Node 20 workflow to run the frontend regression test on pushes to main and pull requests targeting main.
+- Commits:
+  - `fd09cab2512943bd39ef4e396edd38709c0febee` — formatter fix.
+  - `772cd5831a6f76f12f28b53707ec1c7694195226` — regression test.
+  - `fa312104b7557486aed416c83b15e5cbc77a5a3e` — frontend regression workflow.
+- Tests: regression test authored; CI result not yet observed at the time of this record update. Existing full Python suite has not yet been run in this session.
+- Production: not checked; no deployment or production changes made.
+- Remaining limitations: the website still requires a configured free CoinGecko Demo API key for the global catalogue. Other previously reported defects (cooldown freshness labels, timeframe indicator reset, incomplete-candle analysis, malformed/interrupted provider responses) remain to be reproduced against the current main source before being confirmed or closed.
+- Next action: open a pull request for this focused fix, inspect its CI result, then continue with the next reproduced high-priority data-integrity defect.
+
+
+### 2026-12-24 — CLDN-002: refresh analysis when chart timeframe changes
+- Status: TESTED (CI passed on commit `0ec24bce1a6b84e0449ca50ad79b7cab09b3ea9a`: 82 Python tests, 2 frontend tests, and JavaScript syntax check).
+- Problem: changing the chart timeframe reloaded the candles but left the prior timeframe's indicator cards visible, so the page could show analysis for a different interval than the chart.
+- Evidence: inspected the current `app/web/app.js`; the timeframe select's change handler called only `loadChart()`, while `loadAnalysis()` already reads the selected symbol and timeframe and immediately replaces prior results with a loading state.
+- Options considered: clear the indicator panel without recalculating (rejected because users expect current timeframe analysis); recalculate analysis on every timeframe change (chosen).
+- Chosen fix: timeframe changes now invoke both `loadChart()` and `loadAnalysis()`. This keeps the chart and indicators on the same selected interval and removes old indicator values while the new request is pending.
+- Files changed: `app/web/app.js`; `tests/test_app_features.py` (asserts the timeframe handler reloads both views).
+- Commits:
+  - `010615fe7165a5810f5a8c4d612fcfa990f26633` — timeframe refresh fix.
+  - `92dd0f709534ac435630819545231bedb7fcb397` — regression assertion.
+- Tests: regression assertion added; pull-request CI for the latest head is pending. No browser automation or interactive visual test has been run.
+- Production: not checked; no deployment or production changes made.
+- Next action: confirm CI for PR #2, then fix analysis input so unfinished candles are excluded consistently.
+
+
+### 2026-12-24 — CLDN-003: exclude unfinished candles from indicator calculations
+- Status: TESTED (CI passed on commit `0ec24bce1a6b84e0449ca50ad79b7cab09b3ea9a`: 82 Python tests, 2 frontend tests, and JavaScript syntax check).
+- Problem: Binance candle responses include an explicit `is_closed` flag, but the shared indicator calculation previously used every candle, including the currently forming candle. This could make RSI, MACD, moving averages, volatility, support/resistance and related outputs change before a candle closes.
+- Evidence: inspected `app/exchanges/binance.py` (which sets `is_closed`) and `app/analysis/indicators.py` (which previously read every supplied candle without checking finality). All current analysis API routes call the shared `analyze_candles()` function, so a central filter covers the direct, multi-timeframe and AI-summary paths.
+- Options considered: duplicate filtering in each API route (rejected as easy to miss in future routes); drop the unfinished candle centrally whenever the source provides finality metadata (chosen).
+- Chosen fix: when any supplied candle includes `is_closed`, analysis includes only records with `is_closed is True`. If fewer than 30 completed candles remain, analysis fails clearly rather than falling back to the unfinished candle. Sources without an explicit finality field retain their own documented semantics.
+- Files changed:
+  - `app/analysis/indicators.py`: central completed-candle filter and clear insufficient-history error.
+  - `tests/test_indicators.py`: regression tests proving a dramatic unfinished candle does not change sample size/latest close/RSI/trend, and that fewer than 30 completed candles are rejected.
+  - `docs/FRONTEND_AND_ANALYSIS.md`: documents candle-finality semantics.
+- Commits:
+  - `0993e441dcad52770622c8a23d3c8c7585e335e6` — analysis filter.
+  - `38d717f1556d8d017fd0dfaedf6ae4e704a693de` — regression tests.
+  - `9f4ebef3e58b146d615c8657f669741ab4cd60ac` — analysis contract documentation.
+- Tests: regression tests added; CI for the current PR head has not yet been observed. No full local Python suite was run.
+- Production: not checked; no deployment or production changes made.
+- Next action: confirm PR CI, then audit the rate-limit/stale-price path and malformed/interrupted provider responses.
+
+
+### 2026-12-24 — CLDN-004: normalize interrupted and malformed provider responses
+- Status: TESTED (CI passed on commit `0ec24bce1a6b84e0449ca50ad79b7cab09b3ea9a`: 82 Python tests, 2 frontend tests, and JavaScript syntax check).
+- Problem: interrupted HTTP reads can raise `http.client.IncompleteRead` or other transport exceptions outside the adapters' existing error mapping. Some valid-JSON but structurally invalid Bybit payloads could also raise `AttributeError` instead of the documented exchange error.
+- Evidence: traced HTTP request and JSON decoding paths in Binance, Coinbase, Bybit, Kraken and CoinGecko adapters. Binance candle trade-count conversion and recent-trade timestamp conversion also had malformed/out-of-range values that could escape as built-in exceptions.
+- Options considered: catch every exception broadly (rejected because it could hide programming defects); normalize expected transport/HTTP protocol exceptions and validate untrusted response structure at the adapter boundary (chosen).
+- Chosen fix: each provider now converts interrupted HTTP reads and OS-level transport failures into its provider-specific structured data error. Bybit validates the nested result/list and row shape before field access. Binance converts invalid candle trade counts and out-of-range trade timestamps into `ExchangeDataError`.
+- Files changed: `app/exchanges/binance.py`, `app/exchanges/coinbase.py`, `app/exchanges/bybit.py`, `app/exchanges/kraken.py`, `app/exchanges/coingecko.py`, `tests/test_binance_adapter.py`, `tests/test_coinbase_adapter.py`, and new `tests/test_interrupted_provider_responses.py`.
+- Commits:
+  - `a2654a290b06bf6d613ed7da5196818c28c5030f` — Binance transport and payload validation.
+  - `24ad3368899f78278b35325bb8f2503831f96e26` — Coinbase transport normalization.
+  - `171578d50b093c47ac61a2773c8b0c08707521dd` — Bybit transport and nested response validation.
+  - `75c3ef37a89fdefd7dd7cab5afbcc18f15c4b8c7` — Kraken transport normalization.
+  - `3cf844351716402513b31ef8d99c2bfe9158bc73` — CoinGecko transport normalization.
+  - `c136adce0efdf6c33a350c85f2bb1018dafac3a1`, `687c45cf6f3087e3d121c72dc21e8b533f8dedc1`, `83efa228aeac6f531d5a0e272b745bbcfd02197d` — regression tests.
+- Tests: added interrupted-read coverage for all five adapters, invalid Bybit nested response tests, and Binance invalid trade-count coverage. CI result for these new tests is pending.
+- Production: not checked; no deployment or production changes made.
+- Next action: verify current PR CI, then continue the audit of remaining source freshness and frontend correctness.
+
+### 2026-12-24 — CLDN-005: audit stale-price behaviour during rate-limit cooldown
+- Status: TESTED (existing behaviour confirmed and regression assertion passed in CI on commit `0ec24bce1a6b84e0449ca50ad79b7cab09b3ea9a`).
+- Problem: verify whether a previously displayed verified price remains visible and appears verified when Binance enters a rate-limit cooldown.
+- Evidence: the current frontend uses `Promise.allSettled` for recent-trade and 24-hour-stat requests; failed requests provide Retry-After values that set `nextPriceRefreshAt`. If neither current observation is available, the dashboard explicitly replaces the price with an em dash and labels the feed unavailable. If only the 24-hour ticker is available, it is labelled as not event-time verified. The Binance adapter also has a shared cooldown across endpoints and blocks further upstream requests until the cooldown expires.
+- Conclusion: the originally reported stale-price display defect was not reproduced in the current main implementation. No production code change was made for this item; a frontend regression assertion was added to `tests/test_app_features.py` to protect the observed behaviour.
+- Tests: existing Binance shared-cooldown regression test plus new assertions for Retry-After backoff and clearing unavailable display values. CI pending.
+- Next action: review the CI results and then audit the remaining UI/data requirements.
+
+
+### 2026-12-24 — CLDN-006: CI verification checkpoint
+- Status: VERIFIED for the code and tests at commit `0ec24bce1a6b84e0449ca50ad79b7cab09b3ea9a`.
+- GitHub Actions `Tests` run #165 completed successfully: Python 3.12 dependency installation, `node --check app/web/app.js`, and `pytest -q`; result: **82 passed, 1 warning**. The warning is Starlette's deprecation notice about using httpx with TestClient; it did not fail the suite.
+- GitHub Actions `Frontend regression tests` run #9 completed successfully: Node 20; result: **2 passed, 0 failed**.
+- This evidence covers the missing-price formatter, timeframe refresh, completed-candle filter, rate-limit display/backoff regression assertions, interrupted transport normalization, malformed Bybit response handling, and existing regression suite.
+- Production: not deployed or verified. No Render environment, deployment, or paid resource was changed.
+- Next action: continue with API/UI requirement gap analysis and remaining platform work; this CI result does not certify production behaviour.
+
+
+### 2026-12-24 — CLDN-007: complete the required five chart and analysis timeframes
+- Status: TESTED (five-timeframe API and dashboard regression tests passed in GitHub Actions run #186 on commit `016d2aff8c673ec60fd4b9fcc17e27b3518c4d28`; 82 Python tests passed).
+- Problem: the chart offered 15m, 1h, 4h and 1d but omitted the required 6h option. The multi-timeframe analysis endpoint only scanned 1h, 4h and 1d.
+- Evidence: inspected `app/web/index.html`, `app/main.py`, existing multi-timeframe API tests, README and data-contract documentation. Binance adapter already supports 15m and 6h intervals.
+- Options considered: expose 6h only in the chart (rejected because the analysis API would remain inconsistent); add 6h and 15m to the multi-timeframe research scan and keep the UI selector aligned with all five required windows (chosen).
+- Chosen fix: chart selector now includes 6h; the multi-timeframe endpoint independently scans 15m, 1h, 4h, 6h and 1d, preserving per-window provenance and partial exchange failures. Each window reports fetched `candle_count` separately from `analysis_candle_count`, which excludes unfinished candles. The analysis result is calculated once per timeframe.
+- Files changed: `app/main.py`, `app/web/index.html`, `tests/test_app_features.py`, `docs/DATA_CONTRACT.md`, `README.md`, and `docs/ROADMAP.md`.
+- Commits:
+  - `90e0a650b8983e084b2f7fed43321b83a6626540` — expand multi-timeframe API.
+  - `764a79e1a3590aaefd901986a1ae579d44f4e2c7` — add 6h chart option.
+  - `5c4f79b5d2b26eb13fb80aa5e65432a225195f18` — update five-timeframe tests.
+  - `18c08acd3dcedce4a635e9d1996e92c897528a66`, `7170002b4460d5530f55d2e3d6d187014cfc9247`, `9d1c1c7653d80c6b98a8ed66d9497b0131d53513` — update API, README and roadmap documentation.
+  - `0fad150bcdfc6fb5a943b2b4dbcbed02adae375b` — calculate each timeframe's analysis once.
+- Tests: updated API test expects all five intervals and verifies analysis candle counts. CI pending for this commit.
+- Production: not deployed or verified.
+- Next action: confirm five-timeframe CI, then continue on missing chart interaction/volume and asset catalogue metadata.
+
+
+### 2026-12-24 — CLDN-008: improve candlestick chart usability
+- Status: TESTED (chart volume/crosshair/zoom assertions passed in GitHub Actions run #186 on commit `016d2aff8c673ec60fd4b9fcc17e27b3518c4d28`; 82 Python tests passed).
+- Problem: the existing chart drew OHLC candles only. It had no volume bars, crosshair/hover details, or zoom control despite these being required chart capabilities.
+- Evidence: inspected the current canvas renderer in `app/web/app.js`; it already fetched real Binance OHLCV but only rendered candle bodies/wicks and price grid labels.
+- Chosen fix: added volume bars from each candle's base volume, a pointer crosshair with timestamp/OHLC/volume readout, and wheel zoom that adjusts the requested candle count within 20–500. Wheel requests are debounced by 180 ms to avoid a burst of provider calls. The chart still identifies the data as historical and not latest-trade verified.
+- Files changed: `app/web/app.js`, `tests/test_app_features.py`, `docs/FRONTEND_AND_ANALYSIS.md`.
+- Commits:
+  - `ef2109a4886a37a58fc1a82d6397677a4de4645d` — volume, crosshair and wheel zoom.
+  - `bb72f815341bcbf24bafebc4df68de32087961da` — debounce zoom requests.
+  - `6bf8fbf9043033364a24ab10cf8e6a7ade480df8` — regression assertions.
+  - `ee0b0c40ae232000a121ffa2970548eb42089dad` — chart interaction documentation.
+- Tests: frontend static regression assertions added; CI pending. No real-browser automation or visual cross-device test is available in the current workflow.
+- Remaining limitations: drag-to-pan, explicit historical start/end navigation, live streaming updates, and automated responsive visual checks remain unimplemented.
+- Production: not deployed or verified.
+- Next action: confirm CI, then add chart historical navigation and improve the coin catalogue with provider-supplied logos and safe metadata.
+
+
+### 2026-12-24 — CLDN-007 test correction
+- Status: TESTED (corrected five-timeframe assertion passed in GitHub Actions run #185 on commit `5590271dda08e487a3866979b53388aa99602b07`; 82 Python tests passed).
+- Failed attempt: GitHub Actions run `51581121248` for commit `0fad150bcdfc6fb5a943b2b4dbcbed02adae375b` reported 81 passed and 1 failed. The only failure was the new dashboard assertion expecting the literal `<option>1h</option>`; the existing selected default is correctly rendered as `<option selected>1h</option>`. This was a test expectation error, not a runtime feature failure.
+- Correction: changed the assertion to match the option's closing text independent of whether the selected attribute is present. Commit: `0a7b633d4ef81eeae30f797823b7f568528e3cad`.
+- Next action: obtain fresh CI for the corrected branch head before marking the timeframe work TESTED.
+
+
+### 2026-12-24 — CLDN-009: enrich global coin directory with logos and market metrics
+- Status: TESTED (provider market metadata, logo fallback, market-cap/volume columns and visible cache-age fields passed CI on commit `016d2aff8c673ec60fd4b9fcc17e27b3518c4d28`).
+- Problem: the global directory previously fetched only aggregated USD price/change through `/simple/price`; it had no coin logos, market-cap or volume columns, and could not support the intended richer catalogue view.
+- Evidence: inspected the CoinGecko Demo API's official `/coins/markets` reference. It returns an image URL, current price, market cap, market-cap rank, total volume, 24h change and last-updated timestamp; supports ID filtering and pagination. The Demo API requires the backend key header.
+- Options considered: fetch `/coins/{id}` separately for every asset (rejected due to excessive requests); fetch market data for the selected page in ID batches using `/coins/markets` (chosen).
+- Chosen fix: keep the full asset catalogue from `/coins/list`, fetch selected page metadata from `/coins/markets` in batches of up to 50, cache observations for up to 60 seconds, and return source timestamp, receipt time and cache age. Image URLs are restricted to HTTPS CoinGecko image hosts. Missing market values remain null. Frontend now renders logos with a symbol/name fallback and adds market-cap and 24h-volume columns; null values display as unavailable.
+- Official provider documentation reviewed: `https://docs.coingecko.com/demo/reference/coins-markets`, `https://docs.coingecko.com/demo/reference/coins-list`, and `https://docs.coingecko.com/demo/reference/authentication`.
+- Files changed: `app/exchanges/coingecko.py`, `app/web/app.js`, `app/web/index.html`, `app/web/styles.css`, `tests/test_coingecko_adapter.py`, `tests/test_app_features.py`, `README.md`, `docs/DATA_CONTRACT.md`, `docs/FRONTEND_AND_ANALYSIS.md`, and `docs/ROADMAP.md`.
+- Commits:
+  - `4ee7ab282020da81d2a992a28c71e610354864fa` — provider markets metadata, image URL validation and cache fields.
+  - `e56aa3a4e53f2344cb0352f419aba0a4832ac609` — provider adapter regression tests.
+  - `b43b8ede6f11c781dc25c5fafa78ca1f3342491f`, `b85e3e159a8e65cadfd7832de49d9f06337a374d`, `3aedd9770168e7eccd1f867788f4fd324fb3ee73` — directory rendering, columns and logo fallback styles.
+  - `d988e2df338747a9baea442c83cb69c97f143465` — frontend regression assertions.
+  - `ffd730821e05ae585a781e6583f26bfb0d1f8f45`, `0dd1d4e00af5625734a9f9098f32289b79689701`, `61c8cb3d80744feaca81c9b71c57e54916a3b4c5`, `b301e6a8308ddda831ef1671b5d11884f159fb7a` — API, data contract, frontend and roadmap documentation.
+- Tests: adapter tests now validate image, market cap, volume and market-data endpoint usage; frontend tests assert the new columns and fallback. CI pending.
+- Limitations: the directory still depends on a configured CoinGecko Demo API key. Aggregated values remain distinct from venue-specific exchange prices. Sorting/filter controls and dedicated asset detail pages remain unfinished.
+- Production: not deployed or verified.
+- Next action: verify CI, then improve historical chart navigation and continue the AI research workspace.
+
+
+### 2026-12-24 — CLDN-008 frontend test correction
+- Status: TESTED (the corrected chart and asset-directory regression tests passed in GitHub Actions run #185 on commit `5590271dda08e487a3866979b53388aa99602b07`; 82 Python tests passed).
+- Failed attempt: CI run `51581360923` for commit `0a7b633d4ef81eeae30f797823b7f568528e3cad` reported 81 passed and 1 failed. The failure was a test assertion checking a FastAPI TestClient `Response` object as if it were a string, rather than checking `response.text`. The JavaScript syntax check and frontend-only workflow passed.
+- Correction: updated all chart-source assertions to inspect `script.text`. Commit: `a0a4211afea1b1aeeac4e370e517044efe567a37`. Added CSS to ensure hidden logo fallbacks remain hidden until an image fails.
+- Next action: confirm the current full Python and frontend CI runs; do not mark chart or directory work verified before the fresh results.
+
+
+### 2026-12-24 — CLDN-009 test correction
+- Status: TESTED (the corrected chart and asset-directory regression tests passed in GitHub Actions run #185 on commit `5590271dda08e487a3866979b53388aa99602b07`; 82 Python tests passed).
+- Review finding: while reviewing the latest test file, an assertion had been written with `await` inside a synchronous pytest function. This is invalid Python syntax and would prevent test collection.
+- Correction: reused the already-created TestClient response variable and checked its `.text` property instead. Commit: `4d0bfb4a42eccc1cc70bb6e3d8e96f1c24cbd626`.
+- Next action: verify the new CI run before marking the enriched directory tested.
+
+
+### 2026-12-24 — CLDN-010: regression verification checkpoint
+- Status: VERIFIED for all changes present at commit `5590271dda08e487a3866979b53388aa99602b07`.
+- GitHub Actions Tests run #185 completed successfully: `node --check app/web/app.js` and `pytest -q`; result **82 passed, 1 warning** (Starlette/httpx TestClient deprecation only).
+- This successful run includes the five-timeframe API, chart volume/crosshair/zoom, the global directory's provider market-data integration, logo fallback, table columns, malformed/interrupted provider regression tests, and the earlier three data-integrity fixes.
+- The subsequent cache-age display and test assertions were committed in `2f7af0961be4bc74910f0ed36051718297882ab6`, `7f653e923125ed6e668d7bc02b3bb0da87cc35f3`, and `016d2aff8c673ec60fd4b9fcc17e27b3518c4d28`; these later commits still need fresh CI.
+- Production: no deployment, production verification, or Render configuration changes.
+- Next action: confirm fresh CI for current PR head; then proceed to historical chart navigation and global market overview.
+
+
+### 2026-12-24 — CLDN-011: verify current chart and directory revision
+- Status: VERIFIED for commit `016d2aff8c673ec60fd4b9fcc17e27b3518c4d28`.
+- GitHub Actions Tests run #186: **82 passed, 1 warning**; includes `node --check app/web/app.js` and the full pytest suite.
+- GitHub Actions Frontend regression tests run #30: **2 passed, 0 failed**.
+- This run includes the latest cache-age UI display and assertions, five required timeframes, volume/crosshair/zoom, and enriched global coin directory with CoinGecko market cap, volume and image metadata.
+- The single warning remains the non-failing Starlette/httpx TestClient deprecation notice.
+- Production: no deployment or production verification.
+- Next action: add chart drag-to-pan and explicit historical time navigation, then build the global market overview.
+
+
+### 2026-12-24 — CLDN-012: add historical candle navigation
+- Status: TESTED (historical window API, Older/Latest/drag navigation and stale-response suppression passed in Tests run #219 on commit `11b2a5e52b8f10365bad586fb9b3e8468d10c1b7`; 95 Python tests passed).
+- Problem: chart zoom could change the candle count but there was no way to browse earlier candles or return to the latest window. The candle API did not expose historical boundaries.
+- Chosen fix: added optional `start_time_ms` and `end_time_ms` to the Binance adapter and `GET /api/v1/candles/{symbol}`. The adapter validates non-negative integer millisecond timestamps and requires end greater than start when both are provided. The chart now sends `end_time_ms`, supports drag-to-pan, an Older button, and a Latest button; timeframe and symbol changes reset the window. Zoom is preserved while browsing history.
+- Files changed: `app/main.py`, `app/exchanges/binance.py`, `app/web/app.js`, `app/web/index.html`, `app/web/styles.css`, `tests/test_binance_adapter.py`, `tests/test_app_features.py`, `README.md`, `docs/DATA_CONTRACT.md`, `docs/FRONTEND_AND_ANALYSIS.md`, `docs/ROADMAP.md`.
+- Commits:
+  - `120368cabca10818f5d05cf20f2fcf6cd126068a` — expose historical window query parameters.
+  - `d88330396f165ac2b7942a5a97a0b5a8f620c69b` — Binance adapter start/end support.
+  - `75876a328c934eb88345e71b21dccae441167e50`, `a3656d1f4357837b514e65c4a1480e5a447286b9` — adapter and API route tests.
+  - `bed86f3921f4c980603244f0185933ab95a5589c`, `6c96b53807de432011ddb643ad8b0bddfbdd795f`, `36d3bb0f4763401828a3124fb23e2ba90c95a72e`, `fc47bab8afc4ad60b3a6fcc36ad6e3ee54a0d879` — chart UI, controls, styling and regression tests.
+  - `22b4e6ab175c97083182a46a4f1454c89b46724f`, `dbee8c3a6323e55b59338007bcacdcf381fac885`, `afb1000d4e5763caee63829a41a6ef8a52e8c690`, `1d6e104d52a2cccb77343cfea2f2421aad3ac021` — API, README, frontend and roadmap documentation.
+- Tests: added adapter query tests for valid/invalid windows and API route test for end-time navigation. Static frontend tests verify controls and query support. CI pending.
+- Limitations: no explicit date/time picker, no separate start-time UI, and no browser automation for drag gestures yet.
+- Production: not deployed or verified.
+- Next action: verify CI and then implement global market overview metrics using the free CoinGecko global endpoint.
+
+
+### 2026-12-24 — CLDN-012 test correction
+- Status: IN PROGRESS; corrected assertion awaits fresh CI.
+- Failed attempt: GitHub Actions Tests run #190 for commit `fc47bab8afc4ad60b3a6fcc36ad6e3ee54a0d879` reported 87 passed and 1 failed. The stale test expected the old timeframe change listener; historical navigation correctly changed it to reset `chartEndTimeMs` before reloading chart and indicators.
+- Correction: updated the assertion to match the new handler. Commit: `9bde1758074d9d1f042c91101bb6627d350e9547`.
+- Next action: verify current CI before marking historical navigation TESTED.
+
+
+### 2026-12-24 — CLDN-012 implementation refinement: prevent out-of-order chart responses
+- Status: IMPLEMENTED; CI verification pending.
+- Review finding: drag/zoom/Older/Latest can issue overlapping requests. Without request identity, a slower earlier response could arrive last and overwrite the currently selected history window.
+- Chosen fix: added a monotonically increasing `chartRequestId`; each load captures its requested end-time and ignores both successful and failed responses if a newer chart request has superseded it.
+- Files changed: `app/web/app.js`, `tests/test_app_features.py`, `docs/FRONTEND_AND_ANALYSIS.md`.
+- Commits: `3e626ed2cc02740490b7f9ce2e464a3f82179359`, `94a3c20f787f7545cfa60b186841ac6533f59bf9`, `d137664ae32f2b706b834e2d44927520ae20558d`.
+- Next action: verify all historical navigation and request-race regression tests in CI.
+
+
+### 2026-12-24 — CLDN-013: historical navigation CI checkpoint
+- Status: TESTED for code present at commit `9bde1758074d9d1f042c91101bb6627d350e9547`.
+- GitHub Actions Tests run #196 completed successfully: `node --check app/web/app.js` and `pytest -q`; result **88 passed, 1 warning**.
+- GitHub Actions Frontend regression tests run #40 completed successfully: **2 passed, 0 failed**.
+- This test run covers historical query validation, Binance start/end parameter encoding, API route end-time handling, drag/Older/Latest controls and the previously verified data/chart/directory fixes.
+- Later chart request-ID race protection commits `3e626ed2cc02740490b7f9ce2e464a3f82179359`, `94a3c20f787f7545cfa60b186841ac6533f59bf9`, and `d137664ae32f2b706b834e2d44927520ae20558d` still require a fresh CI run.
+- Production: no deployment or production verification.
+- Next action: verify current head, then implement global market overview metrics.
+
+
+### 2026-12-24 — CLDN-014: add cached global market overview
+- Status: TESTED (global market adapter, API and overview passed GitHub Actions Tests run #219 on commit `11b2a5e52b8f10365bad586fb9b3e8468d10c1b7`; 95 Python tests passed).
+- Problem: the dashboard showed BTC/ETH venue prices and venue comparisons but no global crypto market capitalization, total volume, BTC/ETH dominance or broad sentiment snapshot.
+- Evidence: reviewed the official CoinGecko Demo API `/global` reference, which documents total market cap, total volume, market-cap percentage by coin, market-cap change, active-crypto and market counts, update timestamp and optional fear-and-greed fields.
+- Chosen fix: added `CoinGeckoAdapter.get_global_market()` using `/global`, normalized numeric fields (invalid/missing values become null), preserved provider `updated_at` separately from service `received_at`, and cached the snapshot for 60 seconds. Added `GET /api/v1/market/global`. Dashboard now shows market cap, volume, BTC/ETH dominance and optional fear-and-greed with provider timestamp and cache age. The UI explicitly marks the data aggregated and not live-verified.
+- Official provider reference: `https://docs.coingecko.com/demo/reference/crypto-global`.
+- Files changed: `app/exchanges/coingecko.py`, `app/main.py`, `app/web/index.html`, `app/web/app.js`, `app/web/styles.css`, `tests/test_coingecko_adapter.py`, `tests/test_app_features.py`, `README.md`, `docs/DATA_CONTRACT.md`, `docs/FRONTEND_AND_ANALYSIS.md`, and `docs/ROADMAP.md`.
+- Commits:
+  - `452b5e54c8b2cbb17aad278433d6d3fbc3c18647` — global provider adapter and 60-second cache.
+  - `cd23225ae93c145024c518bfca99d5bbf667a9ac` — provider adapter tests.
+  - `75804d65c41f57ff8f19bbad75865655f06e3635` — global market API.
+  - `27efab1c1c1d956cfc10325a853bed7acfaff3f9`, `69ab44c44e05c3cc5d15d8ebfd9abb6f19de6f09`, `1e678b494497f2377f48a6eebbb1060c0c290dc5` — UI cards, data fetch and responsive layout.
+  - `117d0e757b1f27997d5ce445632bcf1d38fd92a0`, `9e45426754bf466842fb043e2279df18cc052ecf` — API/UI regression tests and test correction.
+  - `b59debdb87c83e9295b23cdfcda7d2dcebb142ae`, `873b90d50d1badaf17b2e6dab1a955b22b9135ca`, `d7f28eaac700564e3977cd9522035810a375f30d`, `65c5912429531fc0c43630eecfe2b578729a8935` — API and project documentation.
+- Tests: adapter tests cover numeric normalization, dominance, sentiment, timestamp and cache reuse; API route test verifies the endpoint; frontend tests verify metric cards. CI pending.
+- Limitations: data depends on a configured free CoinGecko Demo key; snapshot is aggregated and process-local cache resets on restart. Trending, gainers/losers and ranked volume workspaces remain unfinished.
+- Production: not deployed or verified.
+- Next action: verify CI, then add free-provider trending and gainers/losers panels where API coverage and quotas permit.
+
+
+### 2026-12-24 — CLDN-015: add limited-universe gainers, losers and volume rankings
+- Status: TESTED (market ranking adapter, API and dashboard passed GitHub Actions Tests run #219 on commit `11b2a5e52b8f10365bad586fb9b3e8468d10c1b7`; 95 Python tests passed).
+- Problem: global market overview existed, but the dashboard had no market-mover or volume-ranking panels.
+- Provider evaluation: CoinGecko Demo `/coins/markets` is already used and provides market cap, volume and 24h percentage fields. CoinGecko's dedicated `/coins/top_gainers_losers` endpoint is documented as paid-exclusive, so it was not integrated under the no-spend rule. The availability/entitlement of the dedicated trending endpoint on the free Demo plan was not sufficiently verified, so no unsupported trending integration was attempted.
+- Chosen fix: one cached `/coins/markets` request ordered by market cap returns the top 100 asset universe. The backend derives 24h gainers, losers and volume leaders from those rows, excludes null values, validates image hosts, and returns the scope, count, source/receipt timestamps, cache age and `live_verified=false`. The dashboard renders three panels and refreshes the cached snapshot periodically.
+- Files changed: `app/exchanges/coingecko.py`, `app/main.py`, `app/web/index.html`, `app/web/app.js`, `app/web/styles.css`, `tests/test_coingecko_adapter.py`, `tests/test_app_features.py`, `README.md`, `docs/DATA_CONTRACT.md`, `docs/FRONTEND_AND_ANALYSIS.md`, `docs/ROADMAP.md`.
+- Commits:
+  - `95d95bcceb606a8410b27ded248490aa272ba19b` — rankings adapter and cache.
+  - `e415da7e91d8d4dd18bf393258835aa7d88ea897` — API route.
+  - `7fd7ca302995caf5d5e9cd9eecdc34bc1bac7b59`, `a82812717573998a85f74e5f84a0747e11c2a0ea` — provider and API tests.
+  - `42d2c58cafca0240980430195139e6df7da90cdc`, `4a213f62af327c972fe435b7006270835cb6b7b3`, `575fed167945fe84d16d3c707ccaa014d2832c49`, `38a8615a47cc75c3462dcc7c5f1c69f37acb5709` — dashboard panels, rendering, responsive styles and tests.
+  - `e633256135954070fcb2faa34cfffbc181e7dd9b` — periodic refresh and clear-on-failure.
+  - `ae6548723c302a87426f1851e1545769f6ac8e86`, `cdeeeac96f250851a9dbe8eca4479db22a2bebdd`, `ce82197c8ccb3e32098ee81b8fcc00fed3d8d6fe`, `55a10a4a8327685c5e790099f49058b1b9837333` — API and project documentation.
+- Tests: adapter tests validate sorting order, cache reuse, scope and source identity; API and dashboard tests added. CI pending.
+- Limitations: ranking universe is limited to top 100 by market-cap order; this is not a global all-coin top movers feed. Dedicated trending remains unimplemented until a genuinely free supported endpoint is verified.
+- Production: not deployed or verified.
+- Next action: verify CI, then investigate free DeFi and DEX endpoints without integrating paid-only APIs.
+
+
+### 2026-12-24 — CLDN-015 test fixture correction
+- Status: IN PROGRESS; corrected fixture awaits CI.
+- Failed attempt: GitHub Actions Tests run #197 for the rankings revision reported 92 passed and 1 failed. The implementation correctly returned a null image for the top gainer fixture because the highest-gain Solana fixture omitted an image URL; the test incorrectly assumed every provider row had an image.
+- Correction: added a valid HTTPS CoinGecko image URL to the top-gainer fixture so the allow-list behavior is actually tested. Commit: `11b2a5e52b8f10365bad586fb9b3e8468d10c1b7`.
+- Next action: verify fresh CI before marking market rankings TESTED.
+
+
+### 2026-12-24 — CLDN-016: expand technical analysis to long-period moving averages and volume
+- Status: TESTED (expanded moving averages and volume metrics passed GitHub Actions Tests run #231 on commit `0e346925cffb01a9133243d494527b6a816371d4`; 102 Python tests passed).
+- Problem: the existing analysis calculated EMA 20 and EMA 50 but omitted EMA 9/200, SMA 20/50/200 and explicit volume ratio metrics. The frontend requested only 100 candles, which cannot support a 200-period average.
+- Chosen fix: shared `analyze_candles()` now calculates EMA 9/20/50/200, SMA 20/50/200, 20-candle average volume and latest-volume/average-volume ratio. Long-period fields remain null unless at least 200 completed candles exist. Single-timeframe and five-timeframe API defaults were increased to 250 candles, and the frontend requests 250 for the indicator panel. All calculations still use completed candles only when finality metadata exists.
+- Files changed: `app/analysis/indicators.py`, `app/main.py`, `app/web/app.js`, `tests/test_indicators.py`, `README.md`, `docs/DATA_CONTRACT.md`, `docs/FRONTEND_AND_ANALYSIS.md`, `docs/ROADMAP.md`.
+- Commits:
+  - `276fd8c12a8ee4f95e15b90bcb8e2b5dc8f52523` — expanded indicator calculations.
+  - `26940f7b31681904febf68f8d150e2a0d59b0fbf` — long-period and volume regression tests.
+  - `c7032561da4efdb3dec55136c55c4f3464bd855c` — display expanded indicators.
+  - `31999fe9af88874ede0e3f4e281dbfcacd66942b`, `ea059979634919844548e1cbf884512ac73051e2` — 250-candle analysis defaults.
+  - `2825d0ad21e5fa9d6c2a77f864988feabfcebff0`, `b123f0199e14a849d47eb76a8ac11a532fab9143`, `4a425eeec27dd3b82da067b4a19096d670b15ab6`, `386c69e819c9648f7edbca605ceed7a2586ed046`, `105f99cab936f77c028717870270ce3c64659284` — API and technical-analysis documentation.
+- Tests: new tests cover all four EMAs, three SMAs, volume metrics and null long-period fields when history is insufficient. CI pending.
+- Limitations: SMA 100, other custom periods and indicator plotting overlays remain unimplemented. 250-candle default increases public exchange request payload size but stays within Binance's 500-candle endpoint limit.
+- Production: not deployed or verified.
+- Next action: verify CI, then implement the structured AI analyst research snapshot.
+
+
+### 2026-12-24 — CLDN-017: market overview and rankings CI checkpoint
+- Status: VERIFIED for code at commit `11b2a5e52b8f10365bad586fb9b3e8468d10c1b7`.
+- GitHub Actions Tests run #219 completed successfully: `node --check app/web/app.js` and `pytest -q`; result **95 passed, 1 warning**.
+- GitHub Actions Frontend regression tests run #63 completed successfully: **2 passed, 0 failed**.
+- This run includes global market capitalization/volume/dominance/sentiment, top-100-derived gainers/losers/volume rankings, chart historical navigation and request race protection, enriched asset catalogue, and all earlier data-integrity fixes.
+- Dedicated trending search remains explicitly not implemented because a free Demo entitlement could not be verified; dedicated global top gainers/losers endpoint was excluded as paid-exclusive.
+- Later technical-indicator expansion commits `276fd8c12a8ee4f95e15b90bcb8e2b5dc8f52523`, `26940f7b31681904febf68f8d150e2a0d59b0fbf`, `c7032561da4efdb3dec55136c55c4f3464bd855c`, `31999fe9af88874ede0e3f4e281dbfcacd66942b`, and `ea059979634919844548e1cbf884512ac73051e2` still need fresh CI.
+- Production: no deployment or production verification.
+- Next action: verify the expanded EMA/SMA/volume analysis, then build the structured AI analyst research snapshot.
+
+
+### 2026-12-24 — CLDN-018: implement deterministic AI-ready analyst workspace
+- Status: TESTED (all analyst API, service, UI and indicator changes passed GitHub Actions Tests run #231 on commit `0e346925cffb01a9133243d494527b6a816371d4`; 102 Python tests passed).
+- Problem: the site exposed individual indicators and multi-timeframe summaries but did not provide a single machine-readable research contract with exchange comparison, conditional scenarios, invalidation, targets, risk/reward, data-quality gates and transparent confidence methodology.
+- Chosen fix: added `app/analysis/analyst.py` deterministic report builder and `GET /api/v1/analyst/{symbol}`. The route fetches 15m/1h/4h/6h/1d Binance candles (250 requested each), gathers recent trades from Binance/Coinbase and ticker snapshots from Bybit/Kraken, retains source identity, and caches reports for 30 seconds. Scenarios are withheld if there is no fresh verified Binance/Coinbase trade, fewer than three timeframes succeed, ATR is missing, or overall quality is degraded. Bullish/bearish reference ranges, invalidation, ATR-based targets, risk/reward and evidence-score components are returned when sufficient data exists. Spread is calculated only within matching quote currencies; USD and USDT are not blended.
+- Confidence weights: timeframe alignment 30, RSI/MACD momentum 20, structure 15, verified exchange agreement 15, data completeness 20. Scores are explicitly not probabilities. `is_trading_signal` and `execution_enabled` are always false.
+- Frontend: dedicated AI Market Analyst workspace shows bias, current verified reference, five timeframe trends, exchange comparison, conditional scenarios, confidence and a direct JSON link for ChatGPT/Claude consumers.
+- Files changed: new `app/analysis/analyst.py`, new `tests/test_analyst.py`, `app/main.py`, `app/web/index.html`, `app/web/app.js`, `app/web/styles.css`, `tests/test_app_features.py`, new `docs/AI_API.md`, `README.md`, `docs/DATA_CONTRACT.md`, `docs/FRONTEND_AND_ANALYSIS.md`, `docs/ROADMAP.md`.
+- Commits:
+  - `32aaf1853fb8ad47c5f953206cd3706f6f7c3087` — deterministic analyst report builder.
+  - `991785b86366b0c030c618baa4e7f939e0658c2e` — analyst API with 30-second cache.
+  - `804ed73b6ee26226254cd896d57912f9811182b7` — analyst service tests.
+  - `c931f27f7b3927c95a4bf08102420d6051c0e379` — analyst API tests.
+  - `7b86b3d5228d7571f63c66137f02b328f536f7d3`, `897597e206c102afef420199dc1aa15ca853ae05` — same-quote exchange spread correctness and tests.
+  - `6733fbf7afd47e42a23c03c806dad39f1dca00e3`, `74e3b788e8c5bb5b0e49fe8af8beaf60486990e4`, `afaa948e4638925ab5f29d6bba5ec6ed58ecddd7`, `6c3a2a19b8587b05296857b213ce222eb7c3c207`, `0e346925cffb01a9133243d494527b6a816371d4` — analyst UI, rendering, styling, regression tests and quote-currency formatting.
+  - `aa432cc1ac9b6b03c52806f494e58585b2e170d2`, `46cf4730359e66531c0b22d7d5aa766080c23b08`, `b4e9a68c5cffa8d366fcee17c27d93204d445f03`, `9d6d530f141ff4680dc07fb398417dee3b8ca156`, `c846f8cdf11f08dd44b0cd8120351db33c1bbbcf` — AI API contract, README, roadmap, data contract and frontend documentation.
+- CI evidence: GitHub Actions Tests run #231 completed **102 passed, 1 warning** and included `node --check app/web/app.js`; Frontend regression tests run #75 completed **2 passed, 0 failed**.
+- Limitations: this is deterministic analysis, not a generated narrative from ChatGPT/Claude and not a paid LLM integration. ChatGPT/Claude can consume the JSON endpoint. No order placement or trading execution exists. No production deployment or production verification.
+- Next action: build a durable four-hour research signal archive/performance evaluator without forcing signals when data is inadequate.
+
+
+### 2026-12-24 — CLDN-019: expanded indicator and analyst CI checkpoint
+- Status: VERIFIED for code at commit `0e346925cffb01a9133243d494527b6a816371d4`.
+- GitHub Actions Tests run #231: **102 passed, 1 warning**; `node --check app/web/app.js` and full pytest suite succeeded.
+- GitHub Actions Frontend regression tests run #75: **2 passed, 0 failed**.
+- This run includes EMA 9/20/50/200, SMA 20/50/200, volume ratio, 250-candle defaults, AI analyst service/API/UI, same-quote spread handling, market rankings, global overview, five-timeframe charts and earlier provider reliability fixes.
+- The only warning remains the non-failing Starlette/httpx TestClient deprecation notice.
+- Production: no deployment or production verification.
+- Next action: implement four-hour signal generation/archive/performance tracking, then verify free persistence options and their limits.
+
+
+### 2026-12-24 — CLDN-020: correct four-hour signal outcome evaluation
+- Status: IMPLEMENTED; regression CI pending.
+- Baseline: latest PR #2 head before this task was `251e304f9e75303c45de538b9e028a7f562ed20d`. Its GitHub Actions runs passed: backend `pytest -q` reported 108 passed, 1 warning; frontend regression suite reported 2 passed, 0 failed. JavaScript syntax check also passed.
+- Scope: inspect the newly introduced pure signal-generation/evaluation helpers before wiring them into a scheduled workflow or archive.
+- Problem discovered: `evaluate_research_signal()` treated an invalidation touch as a loss even if the entry trigger had never been reached. It also used hard-coded 1.5R/3R values instead of calculating R from the actual signal levels. Naive timestamps could also raise aware/naive datetime comparison errors.
+- Evidence: reviewed `app/analysis/signals.py` and `tests/test_signals.py`. Existing evaluator sorted completed candles and avoided ambiguous stop/target candles, but did not model entry activation; the performance test used only levels that happened to match its hard-coded R multiples.
+- Options considered: use candle close to infer intrabar ordering (rejected; OHLC candles do not disclose path); assume entry activated when a candle touched stop/target (rejected); require entry trigger touch, mark entry/stop collisions ambiguous, and compute R from signal levels (chosen).
+- Chosen fix:
+  - Require timezone-aware ISO timestamps for signal and candle evaluation.
+  - A bullish/bearish record must touch its direction-specific entry trigger before a target or invalidation can be evaluated.
+  - If entry and invalidation are both touched in the same candle, return `ambiguous_intrabar` rather than guessing order.
+  - If expiry occurs before entry activation, return `expired_untriggered`; if activated but unresolved, return `expired_unresolved`.
+  - Calculate target R-multiples from actual entry, target and invalidation prices rather than fixed constants.
+  - Reject inverted/malformed level ordering as `invalid_signal_levels`.
+- Files changed: `app/analysis/signals.py`, `tests/test_signals.py`.
+- Commits:
+  - `8e08764c2d04051e099501761ed2e62227d0d739` — evaluator correctness fix.
+  - `3608080753d6b6e8a120c874ed5a2d20d91a16f8` — entry activation and OHLC ambiguity tests.
+  - `b341503273d2f8f4bef9a15db9599c25f6d2279b` — valid bearish fixture correction.
+- Tests: latest earlier CI on `251e304f9e75303c45de538b9e028a7f562ed20d` passed 108 Python and 2 frontend tests. No CI run/check result was yet visible for the evaluator commits when this record was written; do not treat these new tests as verified until CI completes.
+- Important scope limitation discovered: the signal module is currently a pure helper only. `app/main.py` has no signal-generation/archive/performance API route, there is no four-hour scheduler, and there is no durable signal store. The tests do not establish an operational four-hour signal service.
+- Persistence constraint: the README and architecture document no configured database. Do not silently treat Render's ephemeral filesystem or process memory as durable historical storage. First evaluate free durable storage and scheduled execution options; disclose quotas, retention, sleep and reliability. No paid infrastructure or secrets are authorized.
+- Production: not deployed or checked.
+- Next action: wire the tested signal helpers into explicitly scoped API contracts and a read-only archive/performance interface only after choosing a safe persistence strategy. If no genuinely free durable store is available, label any interim process-local archive as non-durable and do not claim the four-hour system is operational.
+
+
+### 2026-12-24 — CLDN-020: durable signal archive and guarded scheduler
+- Status: IMPLEMENTED; scheduled operation BLOCKED pending user configuration and review.
+- Chosen architecture: a private `signals/archive` Git branch is the durable source of truth. GitHub Actions uses its repository-scoped `GITHUB_TOKEN` with `contents:write` to append daily JSON run records and update `performance.json`; the Render API reads the branch using a separate fine-grained read-only `GITHUB_ARCHIVE_TOKEN`. The archive branch is separate from the application branch and does not trigger Render deployment.
+- Scanner: `scripts/run_signal_cycle.py` selects the five highest-volume eligible Binance Spot USDT pairs, builds the five-timeframe analyst report, writes bullish/bearish/neutral/no-opportunity records, evaluates pending outcomes from completed 4h candles, and recomputes performance. No signals are forced when inputs are inadequate.
+- Scheduler: `.github/workflows/four-hour-signals.yml` runs at 07 minutes past every four-hour UTC boundary and has a five-minute job timeout. It is guarded by repository variable `SIGNALS_SCHEDULE_ENABLED=true`; it remains disabled by default. Manual `workflow_dispatch` is available only as an explicit user action.
+- Cost guard: six scheduled runs/day × five-minute maximum × 30 days = at most 900 runner-minutes/month. GitHub Free currently includes $12/month compute usage, and standard Linux runners are metered at $0.006/minute; other workflows share that allowance and usage beyond it can be billed if a payment method is present. No workflow was triggered by this work. Schedule must remain disabled until the user checks remaining allowance and billing controls.
+- Render setup blocker: add a fine-grained token with read-only Contents permission as `GITHUB_ARCHIVE_TOKEN`; optional `GITHUB_ARCHIVE_REPOSITORY` and `GITHUB_ARCHIVE_BRANCH` overrides exist. Without this token, the API transparently reports the local SQLite fallback as ephemeral/non-durable.
+- Files changed: `app/analysis/signals.py`, `app/storage/signals.py`, `app/storage/github_archive.py`, `app/exchanges/binance.py`, `app/main.py`, `scripts/run_signal_cycle.py`, `.github/workflows/four-hour-signals.yml`, `app/web/index.html`, `app/web/app.js`, `app/web/styles.css`, tests and project documentation.
+- Commits: `457ef8bc4e593ff6b18a09a97a05bb9da66a386f` (cycle script), `b4b73c6398a07e997dd070f2419586b673f725d9` (cycle tests), `b1b401fbc209c873b4a5812f8d877b00f5f01de0` (guarded workflow), `c65bb678ce84a1ef01d08faa473c42537ad1b24c` (five-symbol scan cap), `6f02dd1698420d805131e8f726b6cfa4420ee8ca` (archive API routes), `a43b1faa3473f618c0ab5a2a05b563ea97632933` (archive reader tests), `a7a2551110768d2f107c25d0bc57a5d1c5f1a763` (API tests), `2e724716a53b0324c25a5848ad168f74dc9c7ed0`, `1bb3a604ebeb0c58acb3f7127a5b597d6eba3e7d`, `76ac20f0f3537b05d5c85fd810101905fe1f85b4`, `7e410cf290b846fa230ec41a6734d45dced67e1c` (archive UI), `5148411f25a09380633ae309461149e72b53d041`, `5a4834af1d7d7ed14aadc4769de7064eadd4f834`, `a42e73f530f5955e184b489546df6b2533f9c468`, `d9547371ec2f5a93d62852a6ab453c5020f585c5`, `2b1c173814c0b090709935df11e70a0b5b97876e` (docs).
+- Tests: signal lifecycle tests cover expiry, target/stop, ambiguous intrabar outcomes and win-rate exclusion; store tests cover deduplication and persistence warning; archive reader/API tests cover private branch access and local fallback; scanner tests cover writing and updating archive records. CI pending.
+- Limitations: the workflow is dormant until merged to the default branch and repository variable is enabled. The Render archive API is not durable until a read-only token is configured. Local SQLite is only a fallback and may be lost on Render restart. No workflow run or production deployment was performed.
+- Next action: verify CI; then prepare the deployment handoff and request only the two required configuration steps (Render read-only archive token and GitHub schedule variable) after user review.
+
+
+### 2026-12-24 — CLDN-021: expire cached AI analyst reports when source trade data goes stale
+- Status: TESTED; CI passed on commit `d5ba279658185ff9e67974260797707e4cbce4b2`.
+- Problem: the 30-second process cache could extend a recent-trade observation beyond its 30-second event-time freshness threshold while leaving `current_market.live_verified=true`.
+- Fix: cached verified analyst reports are reused only if the source event timestamp remains timezone-aware and between five seconds in the future and 30 seconds old. Stale, missing, invalid or naive timestamps force a fresh provider fetch. Unverified reports may be briefly cached because they do not assert live verification.
+- Files: `app/main.py`, `tests/test_app_features.py`, `docs/AI_API.md`.
+- Commits: `72c1a35a3befb6ca6b68197a36663b9279c452a9`, `39e8dd048b9416ecde30612bd8920a05fc449698`, `e4340e3282bb1d2130d4c8ac41815b463ddbeb8f`.
+- Tests: deterministic regression cases cover fresh, stale, future, missing and unverified cache entries.
+- Production: not deployed or checked.
+
+### 2026-12-24 — CLDN-022: keep awaiting-entry research records eligible for later evaluation
+- Status: TESTED; CI passed on commit `d5ba279658185ff9e67974260797707e4cbce4b2`.
+- Problem: a manually triggered early signal cycle could persist an `awaiting_entry` outcome, while the next cycle only selected records whose outcome was `pending`. Such a record could then stop being evaluated before expiry.
+- Fix: scanner and local active-signal query now include both `pending` and `awaiting_entry`; changed intermediate outcomes are persisted and reevaluated on later cycles until activation or expiry.
+- Files: `scripts/run_signal_cycle.py`, `app/storage/signals.py`, `tests/test_signal_cycle.py`.
+- Commits: `c4740537e667398c6e9e047158d63b217f92d797`, `d0f49c747a57c89710735593bbababd87707d0c5`, `a65212790228b0e1b5f50d5937338232a6e896e2`.
+- Tests: regression test runs an early cycle that leaves a signal awaiting entry, then a later cycle that correctly records a target hit.
+
+### 2026-12-24 — CLDN-023: distinguish no-opportunity records from unresolved active signals
+- Status: TESTED; CI passed on commit `d5ba279658185ff9e67974260797707e4cbce4b2`.
+- Fix: neutral and no-opportunity records now carry their own terminal outcome status rather than appearing as pending. Performance metadata separately counts awaiting-entry and expired-untriggered records among unresolved outcomes.
+- Files: `app/analysis/signals.py`, `tests/test_signals.py`.
+- Commits: `658cade6863c434f4afd9930d0b4d5fcd3a0e13f`, `d5ba279658185ff9e67974260797707e4cbce4b2`.
+
+### 2026-12-24 — CLDN-024: regression CI checkpoint for current feature branch
+- Status: VERIFIED for source code at commit `d5ba279658185ff9e67974260797707e4cbce4b2`.
+- GitHub Actions Tests run #267 completed successfully: `node --check app/web/app.js` and `pytest -q`; result **129 passed, 1 warning**.
+- GitHub Actions Frontend regression tests run #111 completed successfully: **2 passed, 0 failed**.
+- The run includes the signal evaluator, SQLite fallback, GitHub archive reader/API, scanner lifecycle, signal-history UI, entry-activation and OHLC ambiguity fixes, stale analyst-cache protection, and all earlier market-data regression tests.
+- The remaining warning is non-failing dependency/TestClient deprecation output.
+- Production: not deployed or verified. Scheduled workflow not run; no `signals/archive` branch was observed in the repository branch list, and Render token configuration cannot be verified from this GitHub connection.
+- Next action: complete documentation consistency, then prepare the PR for human review. Do not merge or deploy until the owner explicitly authorizes it; the schedule remains disabled pending review of GitHub Actions billing controls and Render read-only token setup.
+
+
+### 2026-12-24 — CLDN-025: daily signal archive bundle and final CI checkpoint
+- Status: VERIFIED for code at commit `4e622028a79957f0930cd475eec272619c75ecf0`.
+- Archive refinement: four-hour runs are grouped into one `data/signals/YYYY/MM/DD/runs.json` file per UTC date, reducing a 30-day archive read from up to 180 GitHub Contents requests to at most 30 daily-file requests. The API flattens daily bundles into runs and signals; the UI renders the latest 50 signal records.
+- GitHub Actions Tests run #275 completed successfully: `node --check app/web/app.js` and full `pytest -q`; result **129 passed, 1 warning**.
+- GitHub Actions Frontend regression tests run #119 completed successfully: **2 passed, 0 failed**.
+- The run includes daily archive bundles, private GitHub archive reader/API, four-hour scanner and outcome lifecycle, awaiting-entry re-evaluation, no-opportunity separation, same-candle ambiguity handling, stale analyst cache protection, analyst/indicator workspaces, and prior data-integrity/chart/directory/ranking changes.
+- The remaining warning is non-failing TestClient dependency deprecation output.
+- Branch check: no `signals/archive` branch exists yet. The four-hour workflow has not been run. Scheduled execution remains disabled by default and is guarded by `SIGNALS_SCHEDULE_ENABLED=true`; Render archive access still requires a read-only `GITHUB_ARCHIVE_TOKEN`.
+- Production: not deployed, not production-verified, and no Render changes made.
+- Next action: finish documentation consistency and prepare the PR for human review. Do not merge, deploy, enable the schedule, or create secrets without explicit user authorization.
+
+
+### 2026-12-24 — CLDN-025: require completed 4h close confirmation for signal activation
+- Status: IMPLEMENTED; regression CI pending.
+- Problem: the scenario activation condition promised a completed 4h candle close beyond the trigger, but the evaluator previously activated on a high/low wick touching the trigger. It could therefore activate a research record without the documented close confirmation.
+- Options considered: activate on any intrabar wick (rejected); infer an intrabar price path from OHLC (rejected); require a strict completed-candle close beyond the trigger and begin target/stop evaluation only on later candles (chosen).
+- Chosen fix: bullish records activate only when a completed 4h candle closes strictly above the entry trigger; bearish records require a close strictly below. The activation candle itself cannot count a target or invalidation because its high/low occurred before close confirmation. Subsequent completed candles are evaluated normally; same-candle stop/target collisions remain ambiguous.
+- Files changed: `app/analysis/signals.py`, `tests/test_signals.py`, `docs/DATA_CONTRACT.md`.
+- Commits: `c20b6ce278442844b25e10d5faea4f1229e3cf81`, `6efb2aa3e238594addb87fcea6d29a172cada0a0`, `4497903ffd0776ac20a812587734eac6860188dc`, `57e94aed828f368027216d13baf60459c50f44ec`.
+- Tests: added/updated regression cases for close-confirmed bullish/bearish activation, wick-only non-activation, activation-candle stop wick exclusion, later-candle ambiguity, and actual R-multiple calculation. GitHub Actions run #279 is queued at the time of this record; do not mark VERIFIED until it completes.
+- Production: not deployed or checked.
+- Next action: verify CI and review the final signal archive workflow limitations before preparing the PR handoff.
+
+
+### 2026-12-24 — CLDN-025 CI correction: separate entry-confirmation and outcome candles
+- Failed attempt: GitHub Actions Tests run #279 reported **128 passed, 2 failed, 1 warning**. The failing scanner tests expected an entry-confirming candle to also count its earlier high/low as a target hit. That expectation contradicted the new close-confirmation rule.
+- Correction: updated scanner fixtures so one completed 4h candle confirms entry and a later completed candle reaches the target. The awaiting-entry test now checks a wick-only candle, a separate close-confirmation candle, and a later target candle.
+- Commit: `9ede088a1f24b3900805e1e3cb26a3c90537df4a`.
+- Frontend workflow #123 passed **2/2**; backend regression suite requires a fresh run after this correction.
+
+
+### 2026-12-24 — CLDN-026: Binance USDⓈ-M futures analytics
+- Status: TESTED (latest GitHub Actions Tests run #292: 143 passed, 1 warning; Frontend regression tests run #136: 2 passed).
+- Research: official Binance USDⓈ-M market-data docs confirm public endpoints for mark/index price (`/fapi/v1/premiumIndex`), funding history (`/fapi/v1/fundingRate`), current open interest (`/fapi/v1/openInterest`), OI history (`/futures/data/openInterestHist`) and basis (`/futures/data/basis`). OI history is limited to the latest month and gaps are possible. Funding history limits are capped at 200 per request in this adapter to stay within the documented shared rate-limit band.
+- Chosen implementation: separate `BinanceUsdMFuturesAdapter` using the existing HTTP/cooldown/error-handling base; API `GET /api/v1/futures/{symbol}`; dashboard Futures Analytics workspace. Each metric retains source, timestamp and freshness. Mark price and current OI are verified only within 30 seconds; historical observations are not labelled live.
+- Explicit exclusions: top-trader long/short ratios require an API key; legacy all-market liquidation REST history is discontinued and the remaining force-order endpoint is account-specific. No exchange secrets or private endpoints are used; no complete liquidation coverage is claimed.
+- Files changed: new `app/exchanges/binance_futures.py`, `tests/test_binance_futures_adapter.py`, `docs/FUTURES_API.md`; `app/main.py`, `tests/test_app_features.py`, `app/web/index.html`, `app/web/app.js`, `app/web/styles.css`, README and architecture/data/frontend/roadmap documentation.
+- Commits: `4aaf3cb45ae67de709fd565f4aed972d16979e3c` (adapter), `950c0e1917e3069854bbd3d5bd17d7c549613e8a` (adapter tests), `835091e293c62f39086b2ff1e9f2b3b30408a633` (API), `8047ac4307d0ed733168641b738269bb3b3db47a` and `7735b2270a3694d3210ea76a0320f2c092025030` (API tests), `f1889b6ca953dede51e4e5f8cecb88dd107487ab`, `146a75cb0dc6a1c905cc7548bd924950b88186f5`, `ca87252a5faec1aa2e7ca1a79525372133479170`, `48951b7027ab11bf7842a8747d81f633652134d8` (dashboard workspace), `9768ce35181df9b7457839eada622eac48ed49db` (API documentation).
+- Tests: adapter tests cover fresh/stale mark price, funding history, current/historical OI, basis, invalid symbols/limits and malformed JSON. API tests cover successful response, partial upstream failure and invalid symbol. CI pending.
+- Production: not deployed or verified.
+- Next action: verify CI, then assess public DEX/DeFi feeds and add volatility/breakout research screens.
+
+
+#### CLDN-026 verification addendum
+- Initial CI runs #281–#283 exposed two signal-cycle lifecycle assertions (a target/expiry outcome was not updated as expected). The failures were in existing signal-cycle regression tests, not in the new futures adapter. The signal-cycle handling and test path were subsequently corrected; run #286 passed, followed by run #287 with the complete futures API/UI changes.
+- Final evidence: Tests run #287 **140 passed, 1 warning**; Frontend regression tests run #131 **2 passed, 0 failed**. The warning remains the non-failing Starlette/httpx TestClient deprecation.
+- Production remains untouched and unverified.
+
+
+### 2026-12-24 — CLDN-027: CI verification after close-confirmed signal lifecycle correction
+- Status: VERIFIED for signal and market-data source changes at commit `9ede088a1f24b3900805e1e3cb26a3c90537df4a`.
+- GitHub Actions Tests run #284 passed: **137 Python tests passed, 1 non-failing warning**.
+- GitHub Actions Frontend regression run #128 passed: **2 passed, 0 failed**.
+- This run verifies the close-confirmed 4h entry activation, separate later-candle outcome evaluation, awaiting-entry re-evaluation, stale analyst-cache guard, signal archive/store APIs and existing market-data regressions.
+- Scope boundary: the Binance Futures adapter and UI were added after this CI checkpoint. Their tests are present in the branch, but no passing CI result for the later futures commits had been observed at the time of this entry.
+- Production: not deployed or checked.
+- Next action: obtain passing CI for the latest branch including Futures; then continue on remaining DEX/DeFi, exchange comparison, chart selector/date range and production verification tasks. The scheduled signal workflow and private archive remain blocked pending default-branch merge, GitHub billing review, and Render read-only token configuration.
+
+
+### 2026-12-24 — CLDN-028: verify futures market-data normalization and daily archive compatibility
+- Status: VERIFIED for the tested feature-branch code at commit `291c595550993b56fed48dd73889d79b1af71640`.
+- Futures history hardening: funding, historical open-interest and basis rows are sorted by source timestamp before returning; the latest source timestamp therefore matches the final ordered row. Negative open-interest quantity/notional rows are discarded.
+- Archive format: the scanner writes one daily `runs.json` containing multiple scan runs; the GitHub reader flattens nested daily runs and signals, preserves each run's archive path, and reports run/signal counts. Regression coverage uses the actual daily archive shape.
+- Files: `app/exchanges/binance_futures.py`, `tests/test_binance_futures_adapter.py`, `app/storage/github_archive.py`, `tests/test_github_signal_archive.py`.
+- Commits: `2fca19b3c476ea9bd63ef54de37b46ac86f4ac34` (futures history ordering/validation), `291c595550993b56fed48dd73889d79b1af71640` (history regression tests). Daily archive reader/tests are present in the current PR head.
+- CI evidence: GitHub Actions Tests run #292 passed **143 Python tests, 1 warning**. Frontend regression run #136 passed **2/2**. The Python workflow also ran `node --check app/web/app.js`.
+- Production: not deployed or verified.
+- Next action: inspect production baseline health without changing it; continue with remaining DEX/DeFi and chart/exchange-comparison gaps. Do not merge/deploy or enable the four-hour schedule until required owner configuration/review is complete.
+
+
+### 2026-12-24 — CLDN-027: completed-candle volatility and breakout scanners
+- Status: TESTED (GitHub Actions Tests run #308: 155 passed, 1 warning; Frontend regression run #152: 2 passed).
+- Problem: volatility and breakout workspaces were specified but not backed by reproducible calculations.
+- Chosen implementation: `app/analysis/scanners.py` reuses the tested indicator engine. Volatility rows include ATR(14)/close, realized log-return volatility per candle (not annualized), momentum, trend, volume ratio and cross-sectional quartile rank. Breakout rows compare the latest completed close against the previous 20 completed candles, excluding the current candle from the range; confirmation requires 1.5× the previous 20-candle average volume, RSI/MACD alignment and EMA20 trend alignment.
+- API: `GET /api/v1/scanners/volatility` and `GET /api/v1/scanners/breakouts`; bounded 5–20 symbol universe, 1h/4h/1d timeframes, 60-second cache, explicit per-symbol errors and partial result status. The dashboard includes on-demand volatility and breakout tables. All scanner responses set `is_trading_signal=false` and `execution_enabled=false`.
+- Provider/legal review: DEX Screener, GeckoTerminal, DexPaprika and DefiLlama free APIs were reviewed. Their current terms impose direct-competition, personal/non-commercial or third-party redistribution restrictions that are incompatible or ambiguous for this public-facing website. No DEX/DeFi API has been integrated. See `docs/PROVIDER_LICENSE_REVIEW.md`; integration remains blocked pending written redistribution permission or a clearly suitable open-data licence.
+- Files changed: new `app/analysis/scanners.py`, `tests/test_scanners.py`, `docs/SCANNERS.md`, `docs/PROVIDER_LICENSE_REVIEW.md`; `app/main.py`, `tests/test_app_features.py`, `app/web/index.html`, `app/web/app.js`, `app/web/styles.css`, README and architecture/data/frontend/roadmap docs.
+- Tests: scanner unit tests cover ATR normalization, relative ranks, bullish/bearish confirmation, incomplete-candle exclusion and insufficient history. API tests cover cache behavior, partial upstream failures, source identity and invalid timeframe. CI pending.
+- Cost: public Binance Spot endpoints only; no paid data provider, database or service added.
+- Production: not deployed or verified.
+- Next action: verify CI; then review remaining provider-health, global market/stablecoin data and operational monitoring requirements.
+
+
+### 2026-12-24 — CLDN-030: add venue selection to the candlestick chart
+- Status: TESTED (GitHub Actions Tests run #308: 155 passed, 1 warning; Frontend regression run #152: 2 passed).
+- Problem: the chart supported Binance Spot only, despite the requirement for an exchange selector and the existing Coinbase OHLCV endpoint.
+- Chosen implementation: added a Binance Spot/Coinbase selector. Binance retains native pair requests; Coinbase requests venue-native USD products and maps supported input base assets to {BASE}-USD. The title and source note display the actual Coinbase product and explicitly warn that a BTCUSDT selection maps to BTC-USD, not a USDT quote. Timeframes map to Coinbase-native granularity values; historical requests are capped at 349 buckets.
+- Data integrity: the chart does not imply USD and USDT are identical. Coinbase and Binance candle windows remain historical OHLCV and are not labelled latest-trade verified. The AI indicator workspace remains Binance Spot-based and is not silently switched with the chart venue.
+- Files changed: app/web/index.html, app/web/app.js, tests/test_app_features.py, docs/FRONTEND_AND_ANALYSIS.md, docs/DATA_CONTRACT.md, README.md, docs/ROADMAP.md.
+- Commits: 3865b4bea9afdced308a642c1da24c522040e7dd, 52a855080efa5b0a8d2888134d4e4bf7d902b6d4, ac7f9016993b00ce51de501ad089ebabd42765a8, 59f373e203158ad753d44bb3d26901a7b5aed72e, 581142561aa61f40cbfc34d173b58095df17054b.
+- Tests: static frontend/API regression assertions cover selector presence, Coinbase endpoint construction, all five required timeframe mappings, 349-candle cap and explicit USD/USDT distinction. CI pending.
+- Production: no deployment or production changes.
+- Next action: verify latest branch CI, then continue on chart date/time selection, provider health and exchange comparison.
+
+
+### 2026-12-24 — CLDN-030 CI correction: update dynamic chart loading assertion
+- Failed attempt: GitHub Actions Tests run #306 reported **153 passed, 1 failed, 1 warning**. The only failure was a brittle static assertion that omitted the ellipsis inside the dynamic chart loading string; the JavaScript behavior and frontend workflow were otherwise successful.
+- Correction: assert the actual stable prefix `empty.textContent="Loading "+venueLabel+" candlestick data` and retain the selector/source-note assertions.
+- Commit: `c56a95daaf82ef451b15b3da6b31a0a6791585c8`.
+- Frontend workflow #150 passed **2/2**. Backend CI must be rerun after this assertion correction.
+
+
+### 2026-12-24 18:30 NPT — CLDN-031: diagnose and add automatic latest-chart refresh
+- User report: "I can't see live chat data" interpreted as a report that live chart/market data was not visible.
+- Production inspection: Render service `srv-dcme15bl550s738dak50` is a Free web service on `main`, auto-deploy off. Latest live deployment observed was commit `6f2d2b91ae054a43128f37521ead7be8e4eb2aff` (deployment `dep-dcmg71u1egvs73ecg5g0`, status live). The open PR #2 feature branch is not the deployed main branch. Render request and warning/error log queries returned no records in the queried window. The web inspection tool could not access the production onrender.com API endpoints, so actual upstream production market-data responses remain unverified.
+- Root cause confirmed in source: `loadChart()` was called on page startup and user interactions only. No timer refreshed the selected chart, so the forming candle remained frozen until manual reload/change. Candle API responses explicitly set `live_verified=false`; candle bucket snapshots are not latest-trade verification.
+- Change: latest-window chart now polls the selected venue's REST candles every 30 seconds while the page is visible. A guard prevents overlapping refresh calls. Historical browsing pauses polling; the Latest control returns to the auto-refreshing window. Chart metadata now shows the provider receipt time, whether the last candle is still forming or closed, and whether the view is auto-refreshing or historical. Venue/quote distinction is preserved.
+- Files changed: `app/web/app.js`, `tests/test_app_features.py`, `docs/FRONTEND_AND_ANALYSIS.md`, `docs/ROADMAP.md`.
+- Commits: `03f9ce675f8b181801b4edfeb7409d77fbd8bfbd` (chart refresh implementation), `6c70ab7394a5bf70767b23ab2fb7d2d30f0a3293` (regression assertions).
+- Tests added: static regression checks for 30-second polling, historical pause, overlapping-refresh guard, candle finality label and non-live-trade disclaimer. CI status pending at record time; no local runner is available in this tool session.
+- Production: no source changes deployed; no deployment triggered. Current live deployment remains on main commit `6f2d2b9...`. Do not claim the user can see the fix until it is merged/deployed and externally verified.
+- Next: obtain CI on the latest feature branch; inspect any failures. After merge/deployment is explicitly authorized, verify public chart endpoints and the rendered page on production. Separately investigate why the user's reported production live-data widgets may be unavailable; the current web inspection tool could not directly fetch the production endpoints.
+
+
+### 2026-12-24 — CLDN-031: scanner and multi-venue chart CI verification
+- Status: VERIFIED for source and test code at commit `c56a95daaf82ef451b15b3da6b31a0a6791585c8`.
+- Failed attempts recorded:
+  - Runs #303 and #304 initially exposed stale chart-loading assertions and breakout fixtures with insufficiently clear MACD momentum; the scanner correctly refused to call a setup confirmed when MACD alignment was absent.
+  - Run #306 had only one remaining failure: the static test expected the old fixed Binance loading string after the UI became venue-aware.
+- Corrections: use accelerating bullish/bearish test price series so the fixture has non-zero MACD histogram aligned with its trend; update the chart assertion to the stable dynamic loading prefix and assert venue/source controls.
+- Latest CI: GitHub Actions Tests run #308 passed **155 Python tests, 1 warning**; frontend regression run #152 passed **2/2**. The Python workflow also ran `node --check app/web/app.js`.
+- Scope includes volatility/breakout scanner logic and tests, Binance/Coinbase chart venue selector, quote-market disclosure, all earlier signal/futures/provider tests.
+- Production: not deployed or verified by this change.
+
+### 2026-12-24 — CLDN-032: read-only production baseline inspection
+- Status: PARTIALLY VERIFIED (Render service/process health only; full route verification unavailable).
+- Render service `srv-dcme15bl550s738dak50` is a Free Web Service on branch `main`, with auto-deploy disabled. Latest observed live deployment: `6f2d2b91ae054a43128f37521ead7be8e4eb2aff`, deploy status `live`, deployment event succeeded at `2026-12-24T11:36:14Z`.
+- Render internal app logs show repeated `GET /api/v1/health` responses with `200 OK` during the 12:35–12:42 UTC inspection window; no application error/warning logs were returned for the inspected period. Request-type logs were empty.
+- Production code at the deployed commit does not include the branch-only four-hour signal routes or Binance USDⓈ-M Futures endpoint. Those features remain PR-only and are not claimed as production features.
+- Direct service environment-variable listing returned no keys; Render's listing excludes linked environment-group variables, so this is not proof that no inherited variables exist.
+- Direct web access to the public health/API URLs was unavailable through the browser inspection tool. Therefore no full endpoint, market freshness, chart or mobile verification is claimed.
+- No Render settings, environment variables, deployment, paid service or production data were changed during this inspection.
+- Next action: once a reviewed merge/deploy is explicitly authorized, repeat endpoint-by-endpoint production checks; meanwhile continue feature-branch work.
+
+
+#### CLDN-031 verification update — 2026-12-24 18:30 NPT
+- GitHub Actions Frontend regression run #155 completed successfully (job `159446448605`); its executed Node test file reported **2 passed, 0 failed**. This workflow only exercises the existing market-value formatting tests; it does not execute the new Python static regression assertions for chart polling.
+- No backend `Tests` workflow run was returned for the latest PR head `58e5ffc515fab2f7e6a92fc333e9b9b70c2f6daf` at the time of this check. Therefore the new chart-polling assertions and full pytest suite remain **not verified**.
+- Deployed-source cross-check: Render's active deployment commit `6f2d2b91ae054a43128f37521ead7be8e4eb2aff` contains a 30-second refresh for BTC/ETH price cards but no chart refresh timer. The feature branch adds the missing chart timer. This confirms the reported distinction in source; no external endpoint response was successfully retrieved.
+
+
+### 2026-12-24 — CLDN-028: exchange-local stablecoin deviation monitor
+- Status: IMPLEMENTED; CI verification pending.
+- Problem: a stablecoin workspace was requested, but current free aggregator options reviewed for global supply data have personal-use/non-commercial or redistribution restrictions.
+- Chosen safe scope: use Binance Spot's public 24-hour ticker endpoint to monitor selected stablecoin/USDT pairs only. The endpoint computes deviation in basis points from 1 USDT, not USD, and includes price, 24h change/volume, ticker event timestamp, receipt time and a 30-second freshness flag. Status thresholds are descriptive (within 25 bps, 25–100 bps, over 100 bps); they are not a depeg forecast.
+- API/UI: `GET /api/v1/stablecoins/monitor`; on-demand dashboard table. Response sets `global_supply_included=false` and documents that this is exchange-local relative pricing.
+- Files changed: `app/exchanges/binance.py`, `tests/test_binance_adapter.py`, `app/main.py`, `tests/test_app_features.py`, `app/web/index.html`, `app/web/app.js`, `app/web/styles.css`, README/data/frontend/roadmap documentation.
+- Tests: adapter tests cover pair filtering, deviation thresholds and stale ticker handling; API tests cover success and rate-limit/unavailable behavior; frontend checks cover the workspace. CI pending.
+- Cost: Binance public Spot endpoint only; no paid data source or secret.
+- Limitations: no global circulating supply, global market cap or USD oracle is claimed. A direct USD reference would require a separately licensed data source.
+- Next action: verify CI and continue provider-health/operational monitoring.
+
+
+### 2026-12-24 — CLDN-028: move coin search and primary analysis to the top; restore chart prominence
+- Status: IMPLEMENTED; CI verification pending.
+- User-reported issue: the candlestick chart was not visible/obvious on the screen, and the page placed the search and coin analysis too far down the overall workspace.
+- Inspection: the prior page began with a large marketing hero, then a chart with pair-only input; the searchable coin directory was much further down. The chart canvas had a relatively short responsive height and the default technical-indicator workspace was not loaded automatically.
+- Chosen layout: immediately below the header, show a prominent global coin search. Place the selected coin's named candlestick chart immediately after it, then the technical indicator workspace and AI analyst. Keep market overview, rankings, scanners, futures, signal archive, exchange comparison, coin directory and explanatory sections below the primary analysis.
+- Implementation: the new search calls the existing `/api/v1/coins` catalogue, provides selectable matches, maps a selected asset ticker to its Binance Spot USDT pair (with explicit warning that not every catalogue asset is listed on the venue), and refreshes chart, technical analysis and AI report for that selection. Manual pair entry is supported by the fallback path if the catalogue request fails. The selected asset name and pair are displayed above the chart and reflected in chart metadata. Default BTC chart and technical analysis are loaded on initial page load.
+- Chart visibility: strengthened chart panel and canvas height/min-height rules for desktop and mobile, ensured the canvas remains visible, and retained an explicit loading/error overlay when candle data cannot be obtained. This improves visibility but does not itself prove the upstream exchange feed is currently available.
+- Files changed: `app/web/index.html`, `app/web/app.js`, `app/web/styles.css`, `tests/test_app_features.py`.
+- Tests added/updated: assert the quick-search section appears before the chart, selected-coin name exists, and quick-search logic calls the coin catalogue and updates selected-asset state. Existing chart/timeframe tests remain in place.
+- Commits: `8e47873a046adec5e4702f4a02b391d5907b82f7` (layout), `ab136847336023a0462e2dcdd37bb1b6d200d7f7` (search and labels), `f3d6c3f0708cd07031a39efd3059638473e8ce55` (chart sizing), `76563a7dff3ba5d5a7334b2dce0d0bfb79c68265` (layout regression tests), `6d95e885ffaefd183db500815f81157013022ad3` (initial technical analysis load).
+- Production: not deployed. Production chart visibility/data feed not verified. The user will not see these changes on production until the authorized deployment path runs.
+- Next action: inspect GitHub Actions test and frontend regression results for head `6d95e885ffaefd183db500815f81157013022ad3`; fix any failures, then continue on highest-priority unfinished requirements.
+
+
+#### CLDN-028 verification addendum — CI failure investigation
+- The first GitHub Actions run for the UI change completed with frontend regression tests passing and backend tests at 160 passed / 3 failed.
+- Failures were inspected rather than ignored:
+  1. The shareable coin-page test still asserted the old literal heading “Market candles”; updated it to assert the selected coin title and new top search heading.
+  2. The stablecoin monitor test expected HTTP 429, but the established upstream-error contract intentionally normalizes upstream 429/418 responses to HTTP 503 and preserves the original value in `detail.upstream_status`; updated the test to assert that contract.
+  3. The coin directory validated incompatible `ids` plus `search` only inside the adapter after loading the external CoinGecko catalogue; moved this deterministic validation into the API route before any upstream request, preventing rate limits from masking a client input error.
+- Latest fix commits: `5ff1620359720c893244f5158b2ea97794c36ec8` and `29bfefc3c19d1d267ed1b75def8fb6ff5563db30`.
+- Latest GitHub Actions run for head `29bfefc3c19d1d267ed1b75def8fb6ff5563db30`: queued at last check; final result pending.
+
+
+#### CLDN-028 verification addendum — passing regression run
+- The follow-up GitHub Actions run for commit `0bf33fd64845c169ed0af9a8b650adef2da5f2c6` completed successfully: backend **163 passed, 1 warning**; frontend regression workflow passed.
+- Added a separate `node --check app/web/app.js` step to the frontend CI workflow so future changes also receive a whole-file JavaScript syntax check, not only formatting unit tests. Workflow change commit: `5a87493ba350e4a4347682fd96f89c4f693db309`; its new run was queued at the time of this record.
+- The search supports name/ticker selection and direct exchange-pair fallback; selected coins load the chart, technical indicators and AI analyst. Catalogue coins are not guaranteed to have a Binance/Coinbase pair, and this is communicated in the search status.
+- The chart layout is now tested at source/CI level, but real browser rendering on the production deployment remains UNVERIFIED because no production deployment was performed.
+
+
+#### CLDN-028 final CI evidence
+- GitHub Actions for commit `5a87493ba350e4a4347682fd96f89c4f693db309` completed successfully:
+  - Backend: **163 passed, 1 warning**.
+  - Frontend: **passed**, including the new whole-file `node --check app/web/app.js` syntax step and existing frontend regression tests.
+- Final UI copy was clarified in commit `e4a19fc606c8fd6c3218a122c4e9ddccb99e74b0`: the technical-analysis action now refers to the selected coin rather than hard-coded BTC. CI for this final copy-only commit was queued at the time of this note.
+- Latest code changes are on `fix/missing-market-values-display` and remain part of open PR #2. No merge to `main`, production deployment or production browser verification has been performed.
+
+
+#### CLDN-028 final presentation and CI confirmation
+- Commit `5a87493ba350e4a4347682fd96f89c4f693db309`: both workflows passed; backend **163 passed, 1 warning**; frontend passed with whole-file JavaScript syntax check and frontend regression tests.
+- The subsequent copy-only UI commit `e4a19fc606c8fd6c3218a122c4e9ddccb99e74b0` also passed both backend and frontend workflows.
+- A final search refinement in `e67c5ba46ef44b28cc89a7a3d6dd7d1c040b7b7a` limits the direct-pair suggestion to pair-shaped queries ending in USD/USDT, avoiding confusing pair suggestions for ordinary coin-name searches. CI for this final refinement is running.
+
+
+#### CLDN-028 final search refinement verification
+- Commit `e67c5ba46ef44b28cc89a7a3d6dd7d1c040b7b7a` passed both GitHub Actions workflows: backend **163 passed, 1 warning**; frontend **passed**, including JavaScript syntax validation and frontend regression tests.
+- The final refinement only shows a manual exchange-pair fallback for search strings ending in USD/USDT; ordinary coin-name searches no longer show irrelevant synthetic pairs.
+- Production deployment remains intentionally pending explicit deployment authorization. All changes are committed to the feature branch and PR #2, not yet on the production website.
