@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 import json
+import http.client
 import re
 import threading
 import time
@@ -82,10 +83,8 @@ class BinanceSpotAdapter:
             raise ExchangeDataError(
                 f"Binance returned HTTP {exc.code}.", status_code=exc.code
             ) from exc
-        except URLError as exc:
-            raise ExchangeDataError("Unable to reach Binance public market-data host.") from exc
-        except TimeoutError as exc:
-            raise ExchangeDataError("Binance request timed out.") from exc
+        except (http.client.HTTPException, OSError) as exc:
+            raise ExchangeDataError("Binance response was interrupted or the network request failed.") from exc
 
     def _get_json(self, url: str):
         # Serialize Binance REST calls per process and enforce one adapter-wide
@@ -102,6 +101,8 @@ class BinanceSpotAdapter:
                 )
             try:
                 raw = self._http_get(url, self.timeout_seconds)
+            except (http.client.HTTPException, OSError) as exc:
+                raise ExchangeDataError("Binance response was interrupted before a complete payload was received.") from exc
             except ExchangeDataError as exc:
                 if exc.status_code in (418, 429):
                     delay = self._retry_delay(exc.retry_after, exc.status_code)
@@ -158,7 +159,10 @@ class BinanceSpotAdapter:
         if event_ms <= 0 or trade_id < 0:
             raise ExchangeDataError("Binance returned invalid trade metadata.")
         received = datetime.now(timezone.utc)
-        event_time = datetime.fromtimestamp(event_ms / 1000, timezone.utc)
+        try:
+            event_time = datetime.fromtimestamp(event_ms / 1000, timezone.utc)
+        except (OverflowError, OSError, ValueError) as exc:
+            raise ExchangeDataError("Binance returned an out-of-range trade timestamp.") from exc
         age_ms = int((received - event_time).total_seconds() * 1000)
         verified = -5000 <= age_ms <= max_age_seconds * 1000
         return {
@@ -275,17 +279,25 @@ class BinanceSpotAdapter:
                 raise ExchangeDataError("Binance returned invalid kline timestamps.") from exc
             if open_ms < 0 or close_ms < open_ms or (previous_open is not None and open_ms <= previous_open):
                 raise ExchangeDataError("Binance kline timestamps are invalid or not chronological.")
+            try:
+                open_time = datetime.fromtimestamp(open_ms / 1000, timezone.utc).isoformat()
+                close_time = datetime.fromtimestamp(close_ms / 1000, timezone.utc).isoformat()
+                trade_count = int(row[8])
+            except (OverflowError, OSError, TypeError, ValueError) as exc:
+                raise ExchangeDataError("Binance returned invalid candle timestamp or trade-count metadata.") from exc
+            if trade_count < 0:
+                raise ExchangeDataError("Binance returned an invalid candle trade count.")
             previous_open = open_ms
             candles.append({
-                "open_time": datetime.fromtimestamp(open_ms / 1000, timezone.utc).isoformat(),
-                "close_time": datetime.fromtimestamp(close_ms / 1000, timezone.utc).isoformat(),
+                "open_time": open_time,
+                "close_time": close_time,
                 "open": self._decimal(row[1], "open", positive=True),
                 "high": self._decimal(row[2], "high", positive=True),
                 "low": self._decimal(row[3], "low", positive=True),
                 "close": self._decimal(row[4], "close", positive=True),
                 "volume": self._decimal(row[5], "base volume"),
                 "quote_volume": self._decimal(row[7], "quote volume"),
-                "trade_count": int(row[8]),
+                "trade_count": trade_count,
                 "taker_buy_base_volume": self._decimal(row[9], "taker buy base volume"),
                 "taker_buy_quote_volume": self._decimal(row[10], "taker buy quote volume"),
                 "is_closed": close_ms < int(received_at.timestamp() * 1000),
