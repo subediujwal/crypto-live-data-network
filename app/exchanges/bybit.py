@@ -83,7 +83,7 @@ class BybitAdapter:
             "15m": ("15", 900), "30m": ("30", 1800),
             "1h": ("60", 3600), "2h": ("120", 7200), "4h": ("240", 14400),
             "6h": ("360", 21600), "12h": ("720", 43200),
-            "1d": ("D", 86400), "1w": ("W", 604800), "1M": ("M", 2592000),
+            "1d": ("D", 86400), "1w": ("W", 604800),
         }
         if interval not in intervals:
             raise ValueError("Unsupported Bybit candle interval.")
