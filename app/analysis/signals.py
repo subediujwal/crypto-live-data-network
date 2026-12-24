@@ -165,7 +165,7 @@ def evaluate_research_signal(signal, candles, *, evaluated_at=None):
                 continue
             # The analyst activation condition is a completed 4h close beyond
             # the trigger. High/low wicks alone do not activate the reference.
-            entry_confirmed = close >= entry if direction == "bullish" else close <= entry
+            entry_confirmed = close > entry if direction == "bullish" else close < entry
             if not entry_confirmed:
                 continue
             # Entry is considered only after this candle has closed. Its earlier
