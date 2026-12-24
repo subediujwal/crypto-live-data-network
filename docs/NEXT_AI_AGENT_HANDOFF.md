@@ -801,7 +801,7 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - GET /api/v1/coins/top-market-cap-10000/status is read-only. The frontend explicitly POSTs /refresh after the status reports idle.
 - Direct Top 10,000 snapshot GET is cache-only and returns HTTP 202 with refresh state/instructions when no complete fresh snapshot is available. It no longer performs a synchronous 100-page provider fetch.
 - A non-blocking cache-only accessor avoids waiting on the adapter's full-fetch lock. Existing partial progress, retry cooldown and ready-cache semantics are preserved.
-- Next: add a conservative process-local global request budget for high-cost routes, test/document process-local reset behaviour, protect force operations with an approved private-mode/admin mechanism, and add lightweight metrics. Per-client rate limits remain deferred until trusted Render proxy identity is verified.
+- Next: extend budgets to remaining provider-heavy routes if justified, test/document process-local reset behaviour, protect force operations with an approved private-mode/admin mechanism, and add lightweight metrics. Per-client rate limits remain deferred until trusted Render proxy identity is verified.
 - Production remains undeployed; Render auto-deploy is disabled and explicit deployment approval is required.
 
 
@@ -812,4 +812,4 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Limits: coin research 6/min; Binance Futures research 12/min; analysis candle family (single/multi-timeframe, research summary, assistant market) 30/min shared; CoinLore directory search 60/min; CoinPaprika Top 100 12/min.
 - HTTP 429 includes Retry-After and RateLimit headers. Health, Top 10,000 status/cache-only GET and endpoints with their own cooldowns are excluded.
 - Limits are process-local and reset on restart/sleep; they are shared across all visitors and are not durable or per-user quotas. A single visitor can exhaust a budget for everyone.
-- Verify exact-head CI and review all default route mappings before merge. Do not introduce IP-based limits until Render trusted-proxy identity is verified. No paid resources or production deployment.
+- Merged to main as `a63da10131946aa80dc4ed5e12a7550db1df1429`. CI run `51676188223` passed 205 backend tests / 1 existing warning, frontend syntax and frontend market-data regressions; second run `51676233055` also passed. Default route mappings and AccessControlMiddleware ordering were audited. Do not introduce IP-based limits until Render trusted-proxy identity is verified. No paid resources or production deployment.
