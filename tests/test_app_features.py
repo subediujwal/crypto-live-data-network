@@ -243,6 +243,37 @@ def test_data_quality_does_not_claim_exchange_connectivity_without_probes():
     assert all(source["status"] == "configured_not_checked" for source in body["sources"])
 
 
+def test_signal_archive_api_reports_ephemeral_fallback_without_github_token(monkeypatch):
+    from app import main
+    monkeypatch.delenv("GITHUB_ARCHIVE_TOKEN", raising=False)
+    history = client.get("/api/v1/signals/history")
+    assert history.status_code == 200
+    assert history.json()["data_status"] == "archive_not_configured"
+    assert history.json()["durable"] is False
+    health = client.get("/api/v1/signals/health")
+    assert health.status_code == 200
+    assert health.json()["archive"]["archive_configured"] is False
+    performance = client.get("/api/v1/signals/performance")
+    assert performance.status_code == 200
+    assert performance.json()["data_status"] == "archive_not_configured"
+
+
+def test_signal_archive_api_reads_private_github_archive_when_configured(monkeypatch):
+    from app import main
+    today = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).date()
+    path = f"data/signals/{today:%Y/%m/%d}/run.json"
+    run = {"run_id":"run-test","signals":[{"signal_id":"signal-test","symbol":"BTCUSDT","status":"active"}]}
+    monkeypatch.setenv("GITHUB_ARCHIVE_TOKEN","test-read-token")
+    monkeypatch.setattr(main.GitHubSignalArchive,"_json_request",lambda self,url:
+        {"tree":[{"path":path}],"truncated":False} if "/git/trees/" in url else
+        {"encoding":"base64","content":__import__("base64").b64encode(__import__("json").dumps(run).encode()).decode()}
+    )
+    response=client.get("/api/v1/signals/history?symbol=BTCUSDT")
+    assert response.status_code == 200
+    assert response.json()["durable"] is True
+    assert response.json()["signals"][0]["signal_id"] == "signal-test"
+
+
 def test_ai_analyst_api_returns_machine_readable_multi_timeframe_scenarios(monkeypatch):
     from app import main
     candles = []
