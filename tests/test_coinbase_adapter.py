@@ -68,3 +68,10 @@ def test_recent_trade_marks_old_event_stale():
     payload={"trades":[{"trade_id":"old","product_id":"BTC-USD","price":"100","size":"1","time":"2020-01-01T00:00:00Z"}]}
     result=CoinbaseAdapter(http_get=response(payload)).get_recent_trade("BTC-USD")
     assert result["live_verified"] is False
+
+def test_coinbase_candles_are_normalized_to_chronological_order():
+    newer={"start":"1700000060","low":"90","high":"110","open":"100","close":"105","volume":"12"}
+    older={"start":"1700000000","low":"90","high":"110","open":"100","close":"105","volume":"12"}
+    adapter=CoinbaseAdapter(http_get=response({"candles":[newer,older]}))
+    result=adapter.get_candles("BTC-USD","ONE_MINUTE",1700000000,1700000120)
+    assert result["candles"][0]["open_time"] < result["candles"][1]["open_time"]
