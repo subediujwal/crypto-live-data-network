@@ -73,6 +73,15 @@ The summary is not persisted. A verified recent trade does not make the historic
 ## Multi-timeframe analysis
 `GET /api/v1/analysis/multi-timeframe/{symbol}?limit=100` independently fetches and analyzes Binance 1h, 4h and 1d candles. Each timeframe has its own source, receipt timestamp, candle count and verification status. A failed timeframe is reported as unavailable while successful timeframes are retained; if all fail, the endpoint returns 503 with per-timeframe errors. This is not a synchronized cross-timeframe snapshot.
 
+## Provider licensing and public display gate
+
+Provider API availability and attribution do not by themselves establish permission to redistribute provider data on a public website. The current published terms require review before public exposure:
+
+- CoinPaprika Free is described as personal use only; its pricing page says showing data to customers or redistributing it requires Enterprise. API terms require prominent `Powered by CoinPaprika` attribution. References: https://coinpaprika.com/api/pricing and https://coinpaprika.com/terms-api.
+- CoinLore API v2 docs describe the API as free with attribution, but the published Terms of Use state that copying, redistributing or commercial use of its content is prohibited without express written consent. References: https://api.coinlore.net/api/v2/docs/ and https://dev.coinlore.com/terms-of-use.
+
+Do not infer that attribution alone authorizes public redistribution. No paid provider plan is authorized. Obtain written permission for the actual public-display use case or replace the provider with a source whose licence clearly permits it. Until then, mark the affected public-data sections as a release/licensing blocker; do not claim provider licensing is cleared.
+
 ## Global Coin Search and provider identity
 
 The browser's Global Coin Search currently sends text queries to CoinLore v2 `/search/?q=...`, which supports names, symbols, slugs and token contract addresses and returns up to 20 provider-ranked matches. Numeric CoinLore provider-ID lookup through `/price/?ids={id}&include=market_cap,volume_24h,change_24h` is proposed in PR #86 and is not yet merged into main. When implemented, unknown IDs and zero-result text queries must return an empty result set; the UI must not fabricate a match or map an ambiguous ticker to a single asset.
