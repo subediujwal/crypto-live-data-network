@@ -1090,3 +1090,14 @@ Important: this review note may predate the current README and implementation. D
 - Current architecture still records that `app/analysis/analyst.py` contains a pure five-timeframe contract that is not yet wired into an API route. This is the next implementation priority.
 - Main CI after PR #70: run `51677612274` passed 212 backend tests / 1 warning, frontend syntax and 22 frontend market-data tests.
 - Documentation-only change; no production or Render changes.
+
+
+## 2026-12-25 — Private five-timeframe analyst API
+
+- Implemented `GET /api/v1/analysis/analyst/{symbol}` on `feat/analyst-api-integration` from current main.
+- Reused the pure analyst contract, existing Binance candle cache, Binance recent trades, Bybit Spot recent trades and Coinbase recent trades.
+- Added Bybit execution-time parsing and freshness validation using the official public recent-trade endpoint.
+- Added private-mode-only access, HTTP Basic protection through existing middleware, and a separate shared process-local budget of 3 requests per 60 seconds.
+- Added regression coverage for public denial, authentication, all five intervals, partial coverage, quote compatibility, cache reuse/fresh trade refresh, and Bybit trade validation.
+- Exact-head CI `51679083015` passed: 224 backend tests, JavaScript syntax, and 22 frontend regressions (one existing warning).
+- No deployment, Render configuration, secrets, paid resources or trading functionality changed. The static public website remains disconnected from this private-only endpoint.
