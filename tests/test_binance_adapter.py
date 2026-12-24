@@ -9,13 +9,18 @@ def fake_response(payload):
     return lambda url, timeout: json.dumps(payload).encode("utf-8")
 
 
+def sample_kline(open_ms=1000, close_ms=1999):
+    return [
+        open_ms, "100.0", "110.0", "90.0", "105.0", "12.5",
+        close_ms, "1300.0", 42, "6.0", "630.0", "0",
+    ]
+
+
 def test_get_price_preserves_exchange_source_and_does_not_claim_verified_live():
     adapter = BinanceSpotAdapter(
         http_get=fake_response({"symbol": "BTCUSDT", "price": "67234.12000000"})
     )
-
     result = adapter.get_price("btcusdt")
-
     assert result["exchange"] == "binance"
     assert result["symbol"] == "BTCUSDT"
     assert result["price"] == "67234.12000000"
@@ -29,9 +34,7 @@ def test_get_price_preserves_exchange_source_and_does_not_claim_verified_live():
 def test_invalid_symbol_is_rejected_before_network_request():
     def should_not_run(url, timeout):
         raise AssertionError("Network must not be called for invalid symbols")
-
     adapter = BinanceSpotAdapter(http_get=should_not_run)
-
     with pytest.raises(ValueError):
         adapter.get_price("BTC/USDT")
 
@@ -40,7 +43,6 @@ def test_response_symbol_must_match_request():
     adapter = BinanceSpotAdapter(
         http_get=fake_response({"symbol": "ETHUSDT", "price": "3000"})
     )
-
     with pytest.raises(ExchangeDataError):
         adapter.get_price("BTCUSDT")
 
@@ -50,7 +52,6 @@ def test_invalid_prices_are_rejected(price):
     adapter = BinanceSpotAdapter(
         http_get=fake_response({"symbol": "BTCUSDT", "price": price})
     )
-
     with pytest.raises(ExchangeDataError):
         adapter.get_price("BTCUSDT")
 
@@ -62,11 +63,58 @@ def test_rate_limit_error_is_propagated_without_retry_storm():
             status_code=429,
             retry_after="2",
         )
-
     adapter = BinanceSpotAdapter(http_get=rate_limited)
-
     with pytest.raises(ExchangeDataError) as error:
         adapter.get_price("BTCUSDT")
-
     assert error.value.status_code == 429
     assert error.value.retry_after == "2"
+
+
+def test_get_klines_normalizes_ohlcv_and_candle_boundary_timestamps():
+    adapter = BinanceSpotAdapter(http_get=fake_response([sample_kline()]))
+    result = adapter.get_klines("btcusdt", "1m", 10)
+    candle = result["candles"][0]
+    assert result["exchange"] == "binance"
+    assert result["symbol"] == "BTCUSDT"
+    assert result["timeframe"] == "1m"
+    assert result["live_verified"] is False
+    assert "candle boundaries" in result["timestamp_semantics"]
+    assert candle["open"] == "100.0"
+    assert candle["high"] == "110.0"
+    assert candle["low"] == "90.0"
+    assert candle["close"] == "105.0"
+    assert candle["volume"] == "12.5"
+    assert candle["quote_volume"] == "1300.0"
+    assert candle["trade_count"] == 42
+    assert candle["is_closed"] is True
+
+
+@pytest.mark.parametrize(
+    ("symbol", "interval", "limit"),
+    [
+        ("BTC/USDT", "1m", 10),
+        ("BTCUSDT", "2x", 10),
+        ("BTCUSDT", "1m", 0),
+        ("BTCUSDT", "1m", 501),
+    ],
+)
+def test_get_klines_rejects_invalid_parameters(symbol, interval, limit):
+    def should_not_run(url, timeout):
+        raise AssertionError("Network must not be called for invalid parameters")
+    adapter = BinanceSpotAdapter(http_get=should_not_run)
+    with pytest.raises(ValueError):
+        adapter.get_klines(symbol, interval, limit)
+
+
+def test_get_klines_rejects_malformed_rows():
+    adapter = BinanceSpotAdapter(http_get=fake_response([[1, "bad"]]))
+    with pytest.raises(ExchangeDataError):
+        adapter.get_klines("BTCUSDT", "1m", 10)
+
+
+def test_get_klines_rejects_non_chronological_rows():
+    adapter = BinanceSpotAdapter(
+        http_get=fake_response([sample_kline(2000, 2999), sample_kline(1000, 1999)])
+    )
+    with pytest.raises(ExchangeDataError):
+        adapter.get_klines("BTCUSDT", "1m", 10)
