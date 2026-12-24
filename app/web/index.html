@@ -23,6 +23,13 @@
 <article class="ranking-panel"><h3>TOP 24H LOSERS</h3><div id="top-losers" class="ranking-list">Loading rankings…</div></article>
 <article class="ranking-panel"><h3>VOLUME LEADERS</h3><div id="top-volume" class="ranking-list">Loading rankings…</div></article>
 </div><p id="market-rankings-status" class="notice">Loading market rankings…</p></section>
+<section class="section" id="ai-analyst"><div class="section-head"><div><p class="eyebrow">04 / AI-READY RESEARCH</p><h2>AI Market Analyst</h2><span class="muted">Deterministic research snapshot · no paid LLM service required</span></div><div class="analyst-controls"><button id="run-analyst" class="primary">Analyze current pair</button><a id="analyst-json-link" class="secondary" href="/api/v1/analyst/BTCUSDT" target="_blank" rel="noopener">Open JSON ↗</a></div></div>
+<p id="analyst-status" class="notice">Select a pair in the chart and run an analyst snapshot. ChatGPT and Claude can consume the machine-readable JSON endpoint.</p>
+<div id="analyst-summary" class="analyst-summary"><article class="metric"><span>RESEARCH BIAS</span><strong>—</strong><small>Awaiting analysis</small></article><article class="metric"><span>CURRENT REFERENCE</span><strong>—</strong><small>Fresh verified trade required</small></article><article class="metric"><span>DATA QUALITY</span><strong>—</strong><small>Five independent timeframes</small></article></div>
+<div id="analyst-timeframes" class="analyst-timeframes"></div>
+<div id="analyst-scenarios" class="analyst-scenarios"></div>
+<div id="analyst-exchanges" class="analyst-exchanges"></div>
+</section>
 <section class="section" id="exchange-comparison"><div class="section-head"><div><p class="eyebrow">03 / EXCHANGE CROSS-CHECK</p><h2>Independent exchange snapshots</h2></div><span class="muted">Separate venue feeds · BTC markets</span></div>
 <div class="table-wrap"><table><thead><tr><th>EXCHANGE</th><th>PAIR</th><th>LAST PRICE</th><th>PRICE CHANGE BASIS</th><th>24H VOLUME</th><th>STATUS</th></tr></thead><tbody id="exchange-snapshot-rows"><tr><td colspan="6" class="empty">Loading Bybit and Kraken public market data…</td></tr></tbody></table></div>
 <p class="notice">Bybit BTCUSDT and Kraken XBTUSD are separate venue markets with different quote currencies and liquidity. These ticker snapshots have no latest-trade event timestamp, so they are not marked live-verified. Do not treat cross-venue price differences as executable arbitrage.</p>
