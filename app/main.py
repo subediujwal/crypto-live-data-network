@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from app.analysis.indicators import analyze_candles
 from app.cache import TTLCache
 from app.security import AccessControlMiddleware
+from app.request_budget import REQUEST_BUDGET, RequestBudgetMiddleware
 from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
 from app.exchanges.binance_futures_research import BinanceFuturesResearchAdapter, BinanceFuturesResearchError
 from app.exchanges.coinbase import CoinbaseAdapter
@@ -40,6 +41,9 @@ _BINANCE_ANALYSIS_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS
 _MULTI_TIMEFRAME_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=128)
 _RESEARCH_SUMMARY_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=256)
 WEB_DIR = Path(__file__).parent / "web"
+# Starlette applies the last-added middleware outermost: authenticate first,
+# then consume the shared budget for authenticated/public requests.
+app.add_middleware(RequestBudgetMiddleware)
 app.add_middleware(AccessControlMiddleware)
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
@@ -180,6 +184,8 @@ def get_hourly_research_report(report_name: str, force: bool = Query(default=Fal
     """Return an on-demand cached report; forced regeneration is limited to one per five minutes."""
     if report_name not in {"latest", "history"}:
         raise HTTPException(status_code=404, detail="Unknown research report.")
+    if force and os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
+        raise HTTPException(status_code=403, detail="Forced report regeneration requires private application access.")
     if report_name == "history":
         with _hourly_research_lock:
             return {
@@ -248,6 +254,14 @@ def get_binance_futures_research(
             "upstream_status": exc.status_code, "retry_after": exc.retry_after,
             "data_status": "unavailable",
         }, headers=headers) from exc
+
+
+@app.get("/api/v1/operations/request-budget", tags=["system"])
+def get_request_budget_metrics() -> dict:
+    """Expose aggregate process-local budget metrics only in private mode."""
+    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
+        raise HTTPException(status_code=404, detail="Not found.")
+    return REQUEST_BUDGET.snapshot()
 
 
 @app.get("/api/v1/data-quality", tags=["data"])
