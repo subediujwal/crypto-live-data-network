@@ -127,6 +127,54 @@ class BinanceSpotAdapter:
             "fallback": None,
         }
 
+    def get_24h_stats(self, symbol: str) -> dict:
+        """Fetch Binance rolling 24-hour ticker statistics; no event freshness is claimed."""
+        normalized = self._validate_symbol(symbol)
+        url = f"{self.base_url}/api/v3/ticker/24hr?{urlencode({'symbol': normalized})}"
+        payload = self._get_json(url)
+        if not isinstance(payload, dict) or payload.get("symbol") != normalized:
+            raise ExchangeDataError("Binance 24-hour response did not match the requested symbol.")
+
+        def signed_decimal(value, field):
+            try:
+                number = Decimal(str(value))
+            except (InvalidOperation, ValueError) as exc:
+                raise ExchangeDataError(f"Binance response contains invalid {field}.") from exc
+            if not number.is_finite():
+                raise ExchangeDataError(f"Binance response contains invalid {field}.")
+            return str(number)
+
+        try:
+            window_start = int(payload["openTime"])
+            window_end = int(payload["closeTime"])
+            trade_count = int(payload["count"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ExchangeDataError("Binance returned invalid 24-hour window metadata.") from exc
+        if window_start < 0 or window_end < window_start or trade_count < 0:
+            raise ExchangeDataError("Binance returned invalid 24-hour window metadata.")
+        received = datetime.now(timezone.utc)
+        return {
+            "exchange": self.exchange, "symbol": normalized,
+            "price_change": signed_decimal(payload.get("priceChange"), "price change"),
+            "price_change_percent": signed_decimal(payload.get("priceChangePercent"), "price change percent"),
+            "weighted_average_price": self._decimal(payload.get("weightedAvgPrice"), "weighted average price", positive=True),
+            "open_price": self._decimal(payload.get("openPrice"), "open price", positive=True),
+            "high_price": self._decimal(payload.get("highPrice"), "high price", positive=True),
+            "low_price": self._decimal(payload.get("lowPrice"), "low price", positive=True),
+            "last_price": self._decimal(payload.get("lastPrice"), "last price", positive=True),
+            "base_volume": self._decimal(payload.get("volume"), "base volume"),
+            "quote_volume": self._decimal(payload.get("quoteVolume"), "quote volume"),
+            "trade_count": trade_count,
+            "window_start": datetime.fromtimestamp(window_start / 1000, timezone.utc).isoformat(),
+            "window_end": datetime.fromtimestamp(window_end / 1000, timezone.utc).isoformat(),
+            "source": self.source, "source_url": url,
+            "source_timestamp": None, "received_at": received.isoformat(),
+            "data_status": "rolling_24h_statistics_unverified",
+            "live_verified": False,
+            "freshness": {"age_ms": None, "reason": "The rolling 24-hour ticker has window boundaries but no latest-trade event timestamp."},
+            "fallback": None,
+        }
+
     def get_price(self, symbol: str) -> dict:
         normalized = self._validate_symbol(symbol)
         url = f"{self.base_url}/api/v3/ticker/price?{urlencode({'symbol': normalized})}"
