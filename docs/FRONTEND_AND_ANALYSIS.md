@@ -22,3 +22,7 @@ The dashboard draws exchange OHLC candles and volume bars from the same Binance 
 
 ## Global coin directory
 The dashboard provides a paginated search over the CoinGecko active-asset catalogue, matching name, symbol or provider ID. Each page shows provider-supplied logo (with a text fallback), aggregated USD price, 24-hour percentage change, market capitalization, 24-hour volume, asset ID and data status. Aggregated market data is never described as a venue-specific latest trade or live-verified exchange price. Null price/change/cap/volume values render as unavailable rather than zero.
+
+
+## Global market overview
+The overview calls the versioned `/api/v1/market/global` endpoint and displays aggregated market capitalization, 24-hour volume, BTC dominance, ETH dominance and the optional fear-and-greed snapshot. The UI includes the provider event timestamp and process-cache age, and labels the data aggregated and not live-verified. A failed or unconfigured provider leaves the cards unavailable instead of filling them with zero.
