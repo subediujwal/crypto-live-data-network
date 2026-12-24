@@ -12,6 +12,8 @@ from fastapi.staticfiles import StaticFiles
 
 from app.analysis.indicators import analyze_candles
 from app.analysis.analyst import build_analyst_report
+from app.storage.signals import SignalStore
+from app.storage.github_archive import GitHubSignalArchive, SignalArchiveError, SignalArchiveNotConfigured
 from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
 from app.exchanges.coinbase import CoinbaseAdapter
 from app.exchanges.bybit import BybitAdapter
@@ -33,6 +35,18 @@ app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
 _ANALYST_CACHE: dict[str, tuple[float, dict]] = {}
 _ANALYST_CACHE_LOCK = threading.Lock()
+
+SIGNAL_DB_PATH = os.getenv("SIGNAL_DB_PATH", "/tmp/crypto-live-data-network-signals.sqlite3")
+SIGNAL_STORAGE_MODE = os.getenv("SIGNAL_STORAGE_MODE", "ephemeral")
+signal_store = SignalStore(SIGNAL_DB_PATH, storage_mode=SIGNAL_STORAGE_MODE)
+
+
+def _signal_archive() -> GitHubSignalArchive:
+    return GitHubSignalArchive(
+        os.getenv("GITHUB_ARCHIVE_TOKEN"),
+        os.getenv("GITHUB_ARCHIVE_REPOSITORY", "subediujwal/crypto-live-data-network"),
+        os.getenv("GITHUB_ARCHIVE_BRANCH", "signals/archive"),
+    )
 
 
 @app.get("/", include_in_schema=False)
@@ -259,6 +273,77 @@ def get_coinbase_candles(
         raise _upstream_http_error(exc, "coinbase") from exc
 
 
+
+
+@app.get("/api/v1/signals/health", tags=["four-hour research signals"])
+def get_signal_archive_health() -> dict:
+    archive = _signal_archive().health()
+    return {
+        "schema_version": "1.0",
+        "status": "available" if archive["archive_configured"] else "degraded",
+        "archive": archive,
+        "local_fallback": signal_store.health(),
+        "generation_schedule": "GitHub Actions schedule is guarded by the SIGNALS_SCHEDULE_ENABLED repository variable.",
+    }
+
+
+@app.get("/api/v1/signals/history", tags=["four-hour research signals"])
+def get_signal_history(
+    days: int = Query(default=30, ge=1, le=365),
+    limit: int = Query(default=50, ge=1, le=100),
+    symbol: str | None = Query(default=None, min_length=3, max_length=20),
+    status: str | None = Query(default=None),
+) -> dict:
+    try:
+        result = _signal_archive().list_runs(days=days, limit=limit)
+        signals = result["signals"]
+        if symbol:
+            signals = [signal for signal in signals if signal.get("symbol") == symbol.upper()]
+        if status:
+            signals = [signal for signal in signals if signal.get("status") == status]
+        return {**result, "signals": signals, "signal_count": len(signals)}
+    except SignalArchiveNotConfigured:
+        return {
+            "schema_version": "1.0", "data_status": "archive_not_configured",
+            "storage_mode": "ephemeral_local_fallback", "durable": False,
+            "signals": signal_store.list_signals(symbol=symbol, status=status, limit=min(limit, 500)),
+            "warning": "Configure a read-only GITHUB_ARCHIVE_TOKEN in Render to read the durable private GitHub archive branch.",
+        }
+    except SignalArchiveError as exc:
+        raise HTTPException(status_code=503, detail={"data_status": "archive_unavailable", "error": str(exc)}) from exc
+
+
+@app.get("/api/v1/signals/performance", tags=["four-hour research signals"])
+def get_signal_performance() -> dict:
+    try:
+        return _signal_archive().performance()
+    except SignalArchiveNotConfigured:
+        return {
+            **signal_store.performance_summary(),
+            "data_status": "archive_not_configured",
+            "warning": "Performance shown here is only the local SQLite fallback; configure GITHUB_ARCHIVE_TOKEN for durable archive statistics.",
+        }
+    except SignalArchiveError as exc:
+        raise HTTPException(status_code=503, detail={"data_status": "archive_unavailable", "error": str(exc)}) from exc
+
+
+@app.get("/api/v1/signals/runs", tags=["four-hour research signals"])
+def get_signal_runs(
+    days: int = Query(default=30, ge=1, le=365),
+    limit: int = Query(default=30, ge=1, le=100),
+) -> dict:
+    try:
+        result = _signal_archive().list_runs(days=days, limit=limit)
+        return {key: result[key] for key in ("data_status", "storage_mode", "durable", "repository", "branch", "days", "runs", "run_count")}
+    except SignalArchiveNotConfigured:
+        return {
+            "data_status": "archive_not_configured",
+            "storage_mode": "ephemeral_local_fallback",
+            "durable": False,
+            "runs": signal_store.list_scan_runs(limit=limit),
+        }
+    except SignalArchiveError as exc:
+        raise HTTPException(status_code=503, detail={"data_status": "archive_unavailable", "error": str(exc)}) from exc
 
 @app.get("/api/v1/analyst/{symbol}", tags=["AI analyst"])
 def get_ai_analyst_report(symbol: str) -> dict:
