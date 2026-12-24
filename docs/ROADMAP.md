@@ -148,3 +148,8 @@ The three-timeframe conditional BUY/SELL/HOLD engine and Market Research & Signa
 - CoinLore API v2 docs say free with attribution, but its published Terms of Use state copying, redistribution or commercial use of content is prohibited without express written consent. Attribution alone is not treated as sufficient permission.
 - No paid plan is authorized. Before public exposure, obtain written permission for the exact use case or replace the provider with a source whose licence clearly allows public display. This is a release blocker, not a completed item.
 - Sources: https://coinpaprika.com/api/pricing ; https://coinpaprika.com/terms-api ; https://api.coinlore.net/api/v2/docs/ ; https://dev.coinlore.com/terms-of-use.
+
+
+## Coin Metrics Community alternative (research only)
+
+Coin Metrics Community API is a possible non-commercial source for selected asset/network/reference-rate metrics. Its API documentation describes Community data as free for non-commercial use under a Creative Commons licence, and its public data archive identifies CC BY-NC 4.0. Coverage is metric/asset-specific, rate-limited, and not a drop-in replacement for broad market-cap rankings or live exchange candles. Do not switch providers until the website's non-commercial status and the exact metrics' Community availability are confirmed. References: https://github.com/coinmetrics/product-docs/blob/master/docs/access-our-data/api/README.md ; https://github.com/coinmetrics/data/blob/master/LICENSE.
