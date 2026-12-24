@@ -119,3 +119,22 @@ def test_ai_research_summary_keeps_candle_analysis_when_trade_feed_is_limited(mo
     assert body["data_quality"]["recent_trade_live_verified"] is False
     assert body["data_quality"]["recent_trade_error"]["upstream_status"] == 429
     assert body["technical_analysis"]["sample_size"] == 60
+
+def test_multi_timeframe_analysis_keeps_each_timeframe_separate(monkeypatch):
+    from app import main
+    candles=[]
+    for i in range(60):
+        close=100+i
+        candles.append({"open":str(close-0.5),"high":str(close+1),"low":str(close-1),
+                        "close":str(close),"volume":"10","open_time":str(i),"close_time":str(i+1)})
+    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit: {
+        "exchange":"binance","symbol":symbol,"timeframe":interval,"source":"test",
+        "source_url":"https://example.invalid","received_at":"2026-01-01T00:00:01+00:00",
+        "data_status":"timestamped_candles","live_verified":False,"candles":candles[:limit]
+    })
+    response=client.get("/api/v1/analysis/multi-timeframe/BTCUSDT?limit=60")
+    assert response.status_code == 200
+    body=response.json()
+    assert [item["timeframe"] for item in body["timeframes"]] == ["1h","4h","1d"]
+    assert all(item["live_verified"] is False for item in body["timeframes"])
+    assert all("analysis" in item for item in body["timeframes"])
