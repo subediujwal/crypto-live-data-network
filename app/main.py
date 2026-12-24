@@ -783,7 +783,7 @@ def get_multi_timeframe_analysis(
             "Each timeframe is fetched independently and can have a different receipt time.",
             "Candle analysis may be served from a 15-second process-local cache; original source and receipt timestamps are preserved.",
             "The latest-trade observation is fetched on every request and is never cached with historical candles.",
-            "A failed Binance interval may be retried on Bybit Spot; the actual exchange and source are recorded separately for every timeframe.",
+            "Eligible transient Binance interval failures may be retried on Bybit Spot; HTTP 403/418/429/451 access or rate restrictions are never bypassed through fallback.",
             "No candle series is blended across exchanges. Mixed-venue timeframes must not be treated as one synchronized signal.",
             "A directional homepage signal requires a fresh, event-time-verified trade observation from the same exchange as all three candle windows.",
             "The conditional signal route requires Binance server time to verify Spot candle completion; local-clock fallback is not signal-eligible.",
