@@ -729,3 +729,22 @@ Important: this review note may predate the current README and implementation. D
 
 - After the PR #38 merge and two documentation commits, GitHub `main` is 39 commits ahead of the last observed Render production commit `b59541ace443f72e92504773c18f96427c7bc421` (compare result: ahead 39, behind 0). Production remains unchanged and auto-deploy is disabled.
 - Both directory repairs are merged and CI-verified, but remain unavailable on the public site until deployment. Deploying current `main` would release all 39 commits, not just these fixes. Obtain explicit user approval before triggering it.
+
+
+## 2026-12-25 — Foundation audit: aggregated source provenance
+
+- Re-audited the current `main` implementation rather than relying on older handoff assumptions. Confirmed Top 100 uses CoinPaprika as primary and a labelled CoinLore catalogue fallback; the architecture/data-contract docs still described obsolete CoinGecko or CoinPaprika-only behavior.
+- Confirmed Top 10,000 is assembled from 100 sequential CoinLore pages. Each row already retained its own `meta.synced_at`, but the top-level `provider_timestamp` exposed only the first page timestamp without explicitly stating its scope. Since provider data can update during the roughly 100-request collection, this was an important provenance ambiguity.
+- Opened draft PR #39: https://github.com/subediujwal/crypto-live-data-network/pull/39. Branch: `foundation/source-provenance-audit`; code commit: `00945fb51454ef932f969a773fb34af15b0d80b2`.
+- PR #39 adds `collection_started_at`, `collection_finished_at`, a per-page timestamp/receipt manifest, and `provider_timestamp_consistency` (`consistent_provider_snapshot`, `mixed_provider_snapshots`, or `incomplete_provider_timestamps`). The legacy top-level `provider_timestamp` remains for compatibility and is documented as the first page timestamp only.
+- Updated architecture and data-contract descriptions to match the actual Top 100 fallback and Top 10,000 collection behavior. Added a regression test for mixed page timestamps.
+- CI passed on code commit `00945fb51454ef932f969a773fb34af15b0d80b2`; a subsequent docs-only commit is queued for CI. Verify the latest branch-head run before merge.
+- No production code was deployed, no Render configuration was changed, and no paid resource or provider subscription was created.
+
+## 2026-12-25 — Provider terms research
+
+- Reviewed official CoinLore, CoinPaprika and CoinGecko API pricing/documentation pages. Full source comparison and links are recorded in `docs/research/SOURCE_PROVIDER_AUDIT.md`.
+- Current CoinLore docs describe keyless access, no monthly quota, approximately one request/second fair-use pacing, caching and attribution; provider says personal and commercial use are permitted with attribution.
+- Current CoinPaprika pricing says Free is 20,000 calls/month/IP, up to 2,000 assets, updates within 10 minutes and personal-use only; customer redistribution requires Enterprise. This is a licensing review item before customer-facing/commercial use. Older repository text saying average five-minute refresh is stale; use response `last_updated` instead.
+- CoinGecko Demo currently advertises 10,000 calls/month and 100 calls/minute. The existing adapter file is not proof of active integration; `app/main.py` does not register it.
+- Decision: no provider replacement yet. Keep exchange-native and aggregated sources separate, improve provenance/contract tests, and validate intended licence fit before public/commercial release. No paid plan is authorized.

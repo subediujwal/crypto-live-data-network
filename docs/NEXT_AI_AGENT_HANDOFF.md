@@ -564,3 +564,13 @@ Production: Render service `srv-dcme15bl550s738dak50` is configured on `main` wi
 
 - GitHub `main` is 39 commits ahead of production commit `b59541ace443f72e92504773c18f96427c7bc421` after merging PR #38 and recording the project handoff. Render remains on the older commit; auto-deploy is off.
 - PR #37 and PR #38 are merged and CI-verified, but the public site is not yet fixed. Deploying current `main` would release 39 commits beyond production. Ask for explicit user approval before any production deploy.
+
+
+### Foundation audit continuation — 2026-12-25
+
+- Current source audit confirmed Top 100 is CoinPaprika-primary with labelled CoinLore catalogue fallback; older documentation was inconsistent with that implementation.
+- Current Top 10,000 collection is a 100-page sequential fetch. PR #39 adds page-level source timestamp provenance and explicit timestamp consistency so the first page's provider timestamp cannot be mistaken for a unified timestamp across the full snapshot.
+- Draft PR: https://github.com/subediujwal/crypto-live-data-network/pull/39
+- Source terms review is documented in `docs/research/SOURCE_PROVIDER_AUDIT.md`: CoinPaprika Free is personal-use only under current published terms, while CoinLore describes free commercial use with attribution and about one request/second fair-use pacing. No paid option is proposed.
+- Code commit `00945fb51454ef932f969a773fb34af15b0d80b2` passed CI. Latest docs-only commit needs its own completed CI result.
+- Production remains untouched. Do not deploy or change Render service configuration without the user's explicit approval.
