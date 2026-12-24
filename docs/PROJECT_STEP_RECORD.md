@@ -116,3 +116,24 @@ Important: this review note may predate the current README and implementation. D
 - Tests: not run; documentation-only change.
 - Production: not checked during this handoff.
 - Next: Claude should follow Step 1 and then complete Steps 2–5 before proposing code changes.
+
+
+### 2026-12-24 — CLDN-001: prevent missing CoinGecko prices from rendering as zero
+- Status: IMPLEMENTED; automated regression verification pending CI.
+- Baseline: inspected the current `main` documentation and implementation files, including `CLAUDE.md`, this record, `README.md`, architecture, data contract, frontend/analysis notes, roadmap, `app/main.py`, `app/exchanges/coingecko.py`, `app/web/app.js`, and existing test/workflow files.
+- Repository state: default branch `main`; latest observed main commit `5001e540dc75c39d4a9b5f488d0fc1f262c4ecac`. Existing branches `fix/binance-cooldown-dashboard-resilience` and `verify/full-project-build` are divergent from main (respectively 4 commits ahead / 40 behind, and 1 ahead / 114 behind). No open pull requests were returned. No existing branch was modified.
+- Evidence / root cause: CoinGecko's adapter intentionally maps a missing USD price to JSON `null` and labels it `price_unavailable`. The frontend formatter previously called `Number(value)` before checking for absence; JavaScript converts `null` and an empty string to numeric zero, so the UI could display a fabricated `$0.00` for a missing observation.
+- Options considered: change the provider adapter to invent/replace a value (rejected); hide the entire asset row (rejected); treat absent or empty values as unavailable at the presentation boundary (chosen).
+- Chosen fix: `fmt()` now returns an em dash for `null`, `undefined`, empty strings, and non-finite values, while preserving legitimate numeric zero and existing USD/USDT formatting.
+- Files changed:
+  - `app/web/app.js`: explicit missing-value guard in the shared market-value formatter.
+  - `tests/frontend_format.test.cjs`: Node built-in regression tests for null, undefined, empty, invalid, zero, USD and USDT values.
+  - `.github/workflows/frontend-regression.yml`: dedicated Node 20 workflow to run the frontend regression test on pushes to main and pull requests targeting main.
+- Commits:
+  - `fd09cab2512943bd39ef4e396edd38709c0febee` — formatter fix.
+  - `772cd5831a6f76f12f28b53707ec1c7694195226` — regression test.
+  - `fa312104b7557486aed416c83b15e5cbc77a5a3e` — frontend regression workflow.
+- Tests: regression test authored; CI result not yet observed at the time of this record update. Existing full Python suite has not yet been run in this session.
+- Production: not checked; no deployment or production changes made.
+- Remaining limitations: the website still requires a configured free CoinGecko Demo API key for the global catalogue. Other previously reported defects (cooldown freshness labels, timeframe indicator reset, incomplete-candle analysis, malformed/interrupted provider responses) remain to be reproduced against the current main source before being confirmed or closed.
+- Next action: open a pull request for this focused fix, inspect its CI result, then continue with the next reproduced high-priority data-integrity defect.
