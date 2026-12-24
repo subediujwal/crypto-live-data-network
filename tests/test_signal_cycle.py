@@ -57,3 +57,37 @@ def test_signal_cycle_updates_prior_pending_outcome_before_new_scan(tmp_path, mo
     assert updated["outcome"]["status"] == "target_1_hit"
     assert result["run"]["summary"]["outcomes_evaluated"] == 1
     assert result["performance"]["wins"] == 1
+
+
+def test_signal_cycle_rechecks_awaiting_entry_until_trigger_or_expiry(tmp_path, monkeypatch):
+    old_signal = build_research_signal(
+        _analyst_report(), generated_at="2026-12-24T00:00:00+00:00"
+    )
+    run = {"run_id": "old-awaiting", "generated_at": "2026-12-24T00:00:00+00:00",
+           "signals": [old_signal]}
+    old_path = tmp_path / "2026" / "12" / "24" / "old-awaiting.json"
+    old_path.parent.mkdir(parents=True)
+    old_path.write_text(json.dumps(run))
+    candles = [
+        {"high": "104", "low": "96", "close": "101", "is_closed": True,
+         "close_time": "2026-12-24T01:00:00+00:00"},
+        {"high": "121", "low": "104", "close": "115", "is_closed": True,
+         "close_time": "2026-12-24T02:00:00+00:00"},
+    ]
+    monkeypatch.setattr(run_signal_cycle.binance_adapter, "get_klines", lambda *args, **kwargs: {
+        "candles": candles
+    })
+    monkeypatch.setattr(run_signal_cycle.binance_adapter, "get_top_usdt_symbols",
+                        lambda limit: {"symbols": [], "universe_count": 0, "source": "test"})
+
+    run_signal_cycle.run_cycle(
+        tmp_path, scan_limit=1, now=datetime(2026, 12, 24, 1, 0, tzinfo=timezone.utc)
+    )
+    first = json.loads(old_path.read_text())["signals"][0]
+    assert first["outcome"]["status"] == "awaiting_entry"
+
+    run_signal_cycle.run_cycle(
+        tmp_path, scan_limit=1, now=datetime(2026, 12, 24, 2, 0, tzinfo=timezone.utc)
+    )
+    second = json.loads(old_path.read_text())["signals"][0]
+    assert second["outcome"]["status"] == "target_1_hit"
