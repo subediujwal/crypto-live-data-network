@@ -644,3 +644,28 @@ def test_failed_refresh_retry_respects_longer_provider_retry_after():
 
     assert status["status"] == "cooldown"
     assert status["retry_after_seconds"] >= 600
+
+
+def test_get_cached_top_market_cap_never_fetches_and_rejects_expired_snapshot():
+    adapter = CoinLoreAdapter(http_get=lambda _url, _timeout: (_ for _ in ()).throw(AssertionError("unexpected provider call")))
+    assert adapter.get_cached_top_market_cap() is None
+
+    payload = {"received_at": "2026-12-25T00:00:00Z", "coins": [{"id": "90"}]}
+    adapter._cache = (time.monotonic(), payload)
+    cached = adapter.get_cached_top_market_cap()
+    assert cached["coins"] == payload["coins"]
+    assert cached["cache_status"] == "cached"
+    assert cached["cache_age_seconds"] >= 0
+
+    adapter._cache = (time.monotonic() - adapter.cache_ttl_seconds - 1, payload)
+    assert adapter.get_cached_top_market_cap() is None
+
+
+def test_get_cached_top_market_cap_does_not_wait_for_full_fetch_lock():
+    adapter = CoinLoreAdapter(http_get=lambda _url, _timeout: b"{}")
+    adapter._cache = (time.monotonic(), {"coins": [{"id": "90"}]})
+    adapter._lock.acquire()
+    try:
+        assert adapter.get_cached_top_market_cap()["coins"] == [{"id": "90"}]
+    finally:
+        adapter._lock.release()
