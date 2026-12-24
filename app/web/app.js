@@ -26,6 +26,7 @@ async function loadHealth(){try{const [health,quality]=await Promise.all([get("/
 const HOURLY_RESEARCH_URL="/api/v1/research/hourly/latest";
 const HOURLY_HISTORY_URL="/api/v1/research/hourly/history";
 let hourlyResearchLoading=false;
+let hourlyResearchLoaded=false;
 function researchDate(value){
  const date=value?new Date(value):null;
  return date&&!Number.isNaN(date.getTime())?date.toLocaleString():"Timestamp unavailable";
@@ -65,8 +66,8 @@ function renderHourlyResearch(report){
  }
  $("research-provenance").textContent="Generated "+researchDate(report.generated_at)+" · Source: Binance Spot public REST API · 1h OHLCV · "+(report.requested_candles||100)+" candles per pair · "+(report.reports||[]).length+" successful / "+errors.length+" unavailable. Candle data is historical and never marked live-verified. "+(report.limitations||[]).join(" ");
 }
-async function loadHourlyResearch(){
- if(hourlyResearchLoading)return;
+async function loadHourlyResearch(force=false){
+ if(hourlyResearchLoading||(!force&&hourlyResearchLoaded))return;
  hourlyResearchLoading=true;
  try{
   const stamp=Date.now();
@@ -83,6 +84,7 @@ async function loadHourlyResearch(){
    const runs=Array.isArray(history.reports)?history.reports.slice(-6).reverse():[];
    $("research-history").innerHTML=runs.length?runs.map(run=>'<div class="research-history-row"><span>'+safe(researchDate(run.generated_at))+'</span><b class="'+(run.status==="completed"?"positive":run.status==="partial"?"warn":"negative")+'">'+safe(String(run.status||"unknown").toUpperCase())+'</b><small>'+safe(run.symbols_completed)+' completed · '+safe(run.symbols_failed)+' unavailable</small></div>').join(""):'<span class="muted">No completed research runs recorded yet.</span>';
   }
+  hourlyResearchLoaded=true;
  }catch(error){
   $("research-status").textContent="REPORT UNAVAILABLE";
   $("research-message").textContent="Hourly research report unavailable: "+error.message+" The scheduled workflow may not have completed its first run.";
@@ -219,7 +221,9 @@ async function loadTop1000(){
    $("top-1000-updated").textContent="CoinLore · REFRESHING · "+pages+"/100 pages";
    $("top-1000-page-label").textContent="Preparing market rankings…";
    $("top-1000-source").textContent="CoinLore aggregated market data is being collected in the background. The directory will appear only after all 10,000 ranked assets pass validation.";
-   setTimeout(loadTop1000,3000);
+   if(["top-1000","top-gainers","top-losers"].includes(document.body.dataset.view)){
+    setTimeout(()=>{if(["top-1000","top-gainers","top-losers"].includes(document.body.dataset.view))loadTop1000();},15000);
+   }
    return;
   }
   const data=state.snapshot;
@@ -695,6 +699,12 @@ function openResource(id){
  document.querySelectorAll(".mobile-bottom-nav button").forEach(button=>button.classList.toggle("bottom-nav-active",button.dataset.openView===id));
  const results=$("global-search-results");if(results)results.hidden=true;
  window.scrollTo({top:0,behavior:"smooth"});
+ if(id==="hourly-research")loadHourlyResearch();
+ if(id==="top-1000"||id==="top-gainers"||id==="top-losers"){if(top1000Data.length!==10000)loadTop1000();else if(id==="top-1000")renderTop1000();}
+ if(id==="markets")loadGlobalCoins();
+ if(id==="top-coins")loadTopCoins();
+ if(id==="overview"){loadHealth();loadPrices();}
+ if(id==="exchange-comparison")loadExchangeSnapshots();
  if(id==="chart"&&!chartLoading)loadChart();
 }
 function goHome(){
@@ -740,18 +750,11 @@ if(globalSearch){
  document.addEventListener("click",event=>{if(!event.target.closest(".global-search-wrap"))globalResults.hidden=true;});
 }
 
-loadHealth();loadHourlyResearch();loadPrices();loadTopCoins();loadTop1000();loadGlobalCoins();loadExchangeSnapshots();loadHomeSignal();
 const assetMatch=window.location.pathname.match(/^\/asset\/(\d{1,20})$/);
 if(assetMatch){document.body.dataset.view="coin-research";const initialRank=Number(new URLSearchParams(window.location.search).get("rank")||0);loadCoinResearch(assetMatch[1],initialRank);}
 window.addEventListener("popstate",()=>{const match=window.location.pathname.match(/^\/asset\/(\d{1,20})$/);if(match){document.body.dataset.view="coin-research";loadCoinResearch(match[1],Number(new URLSearchParams(window.location.search).get("rank")||0));}else goHome();});
-setInterval(()=>{if(!document.hidden)loadPrices();},30000);
-setInterval(()=>{if(!document.hidden)loadHourlyResearch();},300000);
-setInterval(()=>{if(!document.hidden)loadTopCoins();},300000);
-setInterval(()=>{if(!document.hidden)loadTop1000();},300000);
-setInterval(()=>{if(!document.hidden)loadHomeSignal();},300000);
-$("home-signal-run").addEventListener("click",loadHomeSignal);$("home-signal-refresh").addEventListener("click",loadHomeSignal);
-$("home-signal-symbol").addEventListener("keydown",event=>{if(event.key==="Enter")loadHomeSignal();});
-setInterval(()=>{if(!document.hidden&&!chartLoading)loadChart();},30000);
+if($("research-refresh"))$("research-refresh").addEventListener("click",()=>loadHourlyResearch(true));
+/* Market data is loaded only after the user opens its research workspace. */
 
 let chartLoading=false;
 let chartReloadRequested=false;
@@ -845,4 +848,4 @@ async function loadChart(){
   if(chartReloadRequested){chartReloadRequested=false;loadChart();}
  }
 }
-const coinMatch=window.location.pathname.match(/^\/coin\/([A-Z0-9]{5,20})$/i);if(coinMatch)$("chart-symbol").value=coinMatch[1].toUpperCase();function updateCoinPageLink(){const symbol=$("chart-symbol").value.trim().toUpperCase();$("coin-page-link").href="/coin/"+encodeURIComponent(symbol);}updateCoinPageLink();$("chart-symbol").addEventListener("input",updateCoinPageLink);$("chart-interval").addEventListener("change",loadChart);$("symbol-apply").addEventListener("click",()=>{loadChart();loadAnalysis();$("home-signal-symbol").value=$("chart-symbol").value;loadHomeSignal();});$("chart-symbol").addEventListener("keydown",event=>{if(event.key==="Enter"){loadChart();loadAnalysis();$("home-signal-symbol").value=$("chart-symbol").value;loadHomeSignal();}});window.addEventListener("resize",()=>{if($("chart-interval"))loadChart();});loadChart();if(coinMatch)loadAnalysis();
+const coinMatch=window.location.pathname.match(/^\/coin\/([A-Z0-9]{5,20})$/i);if(coinMatch)$("chart-symbol").value=coinMatch[1].toUpperCase();function updateCoinPageLink(){const symbol=$("chart-symbol").value.trim().toUpperCase();$("coin-page-link").href="/coin/"+encodeURIComponent(symbol);}updateCoinPageLink();$("chart-symbol").addEventListener("input",updateCoinPageLink);$("chart-interval").addEventListener("change",loadChart);$("symbol-apply").addEventListener("click",()=>{loadChart();loadAnalysis();$("home-signal-symbol").value=$("chart-symbol").value;loadHomeSignal();});$("chart-symbol").addEventListener("keydown",event=>{if(event.key==="Enter"){loadChart();loadAnalysis();$("home-signal-symbol").value=$("chart-symbol").value;loadHomeSignal();}});window.addEventListener("resize",()=>{if(document.body.dataset.view==="chart"&&$("chart-interval"))loadChart();});if(coinMatch&&document.body.dataset.view==="chart")loadChart();if(coinMatch&&document.body.dataset.view==="analysis")loadAnalysis();
