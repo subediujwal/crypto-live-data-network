@@ -131,7 +131,7 @@ const refreshButton=$("refresh");if(refreshButton)refreshButton.addEventListener
 $("analyze").addEventListener("click",()=>loadAnalysis());
 loadHealth();loadPrices();loadTopCoins();loadGlobalCoins();loadExchangeSnapshots();
 setInterval(()=>{if(!document.hidden)loadPrices();},30000);
-setInterval(()=>{if(!document.hidden)loadTopCoins();},60000);
+setInterval(()=>{if(!document.hidden)loadTopCoins();},300000);
 setInterval(()=>{if(!document.hidden&&!chartLoading)loadChart();},30000);
 
 let chartLoading=false;
