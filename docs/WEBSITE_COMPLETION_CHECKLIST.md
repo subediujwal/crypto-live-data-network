@@ -50,9 +50,9 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - [x] Bound the conditional signal's server-time plus three-timeframe candle bundle with one aggregate deadline and pass only remaining time to each provider request.
 - [x] Treat Binance HTTP 403/418/429/451 as access/rate restrictions: stop further requests, never use Bybit fallback to bypass them, and return explicit HOLD diagnostics.
 - [x] Add malformed Futures JSON/response-shape tests, Futures HTTP 451 coverage, and shared access-restriction cooldown tests.
-- [ ] Verify HOLD/no-opportunity output for missing candles, stale trade, quote mismatch, insufficient sample, malformed source data and restricted upstream access.
+- [ ] Verify HOLD/no-opportunity output for missing candles, stale trade, quote mismatch, insufficient sample, malformed source data and restricted upstream access. Unit and handler-level tests have been added for malformed timestamps, non-finite indicators, malformed trade price, insufficient samples, stale trades and restricted Binance HTTP 451; see `docs/research/MARKET_SIGNAL_ELIGIBILITY_AUDIT_2026-12-25.md`. Keep open until exact-head CI passes.
 - [x] Verify confidence/evidence score is not represented as probability or win rate.
-- [ ] Add/retain deterministic unit and API tests for every eligibility and rejection condition.
+- [ ] Add/retain deterministic unit and API tests for every eligibility and rejection condition. Coverage has been expanded, but exact-head CI is still blocked by GitHub Actions runner allocation (`runner_id=0`, no steps/logs).
 - [ ] Exercise read-only live public endpoints from the permitted environment; document HTTP status, source, receipt time and any regional/provider restrictions. Never bypass 451/region blocks.
 
 ### Step 3 — Make research discovery and coin coverage dependable (P1)
@@ -209,3 +209,15 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - CoinPaprika Free is personal-use only; its pricing page states public/customer-facing redistribution requires Enterprise. Attribution is required on all plans.
 - CoinLore API docs say free with attribution, but Terms of Use prohibit copying, redistribution or commercial use without express written consent. This conflict requires written clarification for the website's public display.
 - No paid plan or spend authorized. Keep the licensing checkbox open and treat this as a release blocker until written permission or a clearly licensed replacement is documented.
+
+
+### 2026-12-25 — Main-branch research audit and test expansion
+
+- Updated `docs/FRONTEND_AND_ANALYSIS.md` to reflect the current main-branch UI: Global Coin Search, Top 100, Market Research & BUY/SELL Scenarios, and separate descriptive Futures research. Removed the stale claim that no signal UI exists.
+- Added `docs/research/BINANCE_FUTURES_RESEARCH_PROVENANCE_AUDIT_2026-12-25.md` and `docs/research/MARKET_SIGNAL_ELIGIBILITY_AUDIT_2026-12-25.md`.
+- Hardened Futures cache freshness: cache hits recompute source ages/status/coverage; stale premiumIndex timestamps are not used for candle finality; the UI displays cache age and finality reference; error source URLs retain query parameters.
+- Expanded signal unit tests for malformed source timestamps, non-finite momentum, malformed trade price and insufficient candle sample; added handler-level HOLD tests for malformed provenance and stale trade.
+- Existing main-branch code already fails closed on Binance 403/418/429/451 and does not use Bybit fallback to bypass restrictions; aggregate candle-bundle deadline is bounded.
+- GitHub Actions currently fails before runner assignment (`runner_id=0`, empty steps/logs). The latest additions are not yet CI-verified; do not mark Step 2 tests complete until an exact-head run executes.
+- Render API service is still on older commit `b59541ace443f72e92504773c18f96427c7bc421`, with auto-deploy disabled. No production deployment occurred. Live endpoint inspection from this environment was unavailable.
+- Provider licensing remains a P0 release gate: CoinPaprika Free and CoinLore redistribution rights are not cleared; Binance-derived public feeds/signals need written licensing clarification. No paid plan is authorized.
