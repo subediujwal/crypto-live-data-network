@@ -95,6 +95,7 @@ class BinanceUsdMFuturesAdapter(BinanceSpotAdapter):
                 "mark_price": self._finite(row.get("markPrice")),
                 "rate_type": row.get("rateType"),
             })
+        records.sort(key=lambda row: row["funding_time"])
         return {
             "exchange": self.exchange, "symbol": symbol, "source": self.source,
             "source_url": f"{self.base_url}/fapi/v1/fundingRate",
@@ -144,13 +145,14 @@ class BinanceUsdMFuturesAdapter(BinanceSpotAdapter):
             quantity = self._finite(row.get("sumOpenInterest"))
             value = self._finite(row.get("sumOpenInterestValue"))
             timestamp = self._timestamp(row.get("timestamp"))
-            if quantity is None or value is None or timestamp is None:
+            if quantity is None or value is None or timestamp is None or quantity < 0 or value < 0:
                 continue
             records.append({
                 "sum_open_interest": quantity,
                 "sum_open_interest_value": value,
                 "timestamp": timestamp,
             })
+        records.sort(key=lambda row: row["timestamp"])
         return {
             "exchange": self.exchange, "symbol": symbol, "source": self.source,
             "source_url": f"{self.base_url}/futures/data/openInterestHist",
@@ -188,6 +190,7 @@ class BinanceUsdMFuturesAdapter(BinanceSpotAdapter):
                 "index_price": self._finite(row.get("indexPrice")),
                 "timestamp": timestamp,
             })
+        records.sort(key=lambda row: row["timestamp"])
         return {
             "exchange": self.exchange, "symbol": symbol, "source": self.source,
             "source_url": f"{self.base_url}/futures/data/basis",
