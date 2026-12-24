@@ -276,3 +276,10 @@ Important: this review note may predate the current README and implementation. D
 - Failed attempt: CI run `51581360923` for commit `0a7b633d4ef81eeae30f797823b7f568528e3cad` reported 81 passed and 1 failed. The failure was a test assertion checking a FastAPI TestClient `Response` object as if it were a string, rather than checking `response.text`. The JavaScript syntax check and frontend-only workflow passed.
 - Correction: updated all chart-source assertions to inspect `script.text`. Commit: `a0a4211afea1b1aeeac4e370e517044efe567a37`. Added CSS to ensure hidden logo fallbacks remain hidden until an image fails.
 - Next action: confirm the current full Python and frontend CI runs; do not mark chart or directory work verified before the fresh results.
+
+
+### 2026-12-24 — CLDN-009 test correction
+- Status: IN PROGRESS; corrected test awaits fresh CI.
+- Review finding: while reviewing the latest test file, an assertion had been written with `await` inside a synchronous pytest function. This is invalid Python syntax and would prevent test collection.
+- Correction: reused the already-created TestClient response variable and checked its `.text` property instead. Commit: `4d0bfb4a42eccc1cc70bb6e3d8e96f1c24cbd626`.
+- Next action: verify the new CI run before marking the enriched directory tested.
