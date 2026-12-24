@@ -51,7 +51,7 @@ def test_dashboard_and_static_assets_are_served():
     assert "coin-logo-fallback" in script.text
     assert "API cache" in script.text
     assert "catalogue_cache_age_seconds" in script.text
-    assert 'venueLabel+" candlestick data"' in script.text
+    assert 'empty.textContent="Loading "+venueLabel+" candlestick data' in script.text
     assert 'id="chart-exchange"' in page.text
     assert 'id="chart-source-note"' in page.text
     assert "canvas.getBoundingClientRect()" in script.text
