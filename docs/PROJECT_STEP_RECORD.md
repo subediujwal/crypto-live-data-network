@@ -152,3 +152,22 @@ Important: this review note may predate the current README and implementation. D
 - Tests: regression assertion added; pull-request CI for the latest head is pending. No browser automation or interactive visual test has been run.
 - Production: not checked; no deployment or production changes made.
 - Next action: confirm CI for PR #2, then fix analysis input so unfinished candles are excluded consistently.
+
+
+### 2026-12-24 — CLDN-003: exclude unfinished candles from indicator calculations
+- Status: IMPLEMENTED; automated regression verification pending CI.
+- Problem: Binance candle responses include an explicit `is_closed` flag, but the shared indicator calculation previously used every candle, including the currently forming candle. This could make RSI, MACD, moving averages, volatility, support/resistance and related outputs change before a candle closes.
+- Evidence: inspected `app/exchanges/binance.py` (which sets `is_closed`) and `app/analysis/indicators.py` (which previously read every supplied candle without checking finality). All current analysis API routes call the shared `analyze_candles()` function, so a central filter covers the direct, multi-timeframe and AI-summary paths.
+- Options considered: duplicate filtering in each API route (rejected as easy to miss in future routes); drop the unfinished candle centrally whenever the source provides finality metadata (chosen).
+- Chosen fix: when any supplied candle includes `is_closed`, analysis includes only records with `is_closed is True`. If fewer than 30 completed candles remain, analysis fails clearly rather than falling back to the unfinished candle. Sources without an explicit finality field retain their own documented semantics.
+- Files changed:
+  - `app/analysis/indicators.py`: central completed-candle filter and clear insufficient-history error.
+  - `tests/test_indicators.py`: regression tests proving a dramatic unfinished candle does not change sample size/latest close/RSI/trend, and that fewer than 30 completed candles are rejected.
+  - `docs/FRONTEND_AND_ANALYSIS.md`: documents candle-finality semantics.
+- Commits:
+  - `0993e441dcad52770622c8a23d3c8c7585e335e6` — analysis filter.
+  - `38d717f1556d8d017fd0dfaedf6ae4e704a693de` — regression tests.
+  - `9f4ebef3e58b146d615c8657f669741ab4cd60ac` — analysis contract documentation.
+- Tests: regression tests added; CI for the current PR head has not yet been observed. No full local Python suite was run.
+- Production: not checked; no deployment or production changes made.
+- Next action: confirm PR CI, then audit the rate-limit/stale-price path and malformed/interrupted provider responses.
