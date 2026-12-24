@@ -391,3 +391,20 @@ Important: this review note may predate the current README and implementation. D
 - Failed attempt: GitHub Actions Tests run #197 for the rankings revision reported 92 passed and 1 failed. The implementation correctly returned a null image for the top gainer fixture because the highest-gain Solana fixture omitted an image URL; the test incorrectly assumed every provider row had an image.
 - Correction: added a valid HTTPS CoinGecko image URL to the top-gainer fixture so the allow-list behavior is actually tested. Commit: `11b2a5e52b8f10365bad586fb9b3e8468d10c1b7`.
 - Next action: verify fresh CI before marking market rankings TESTED.
+
+
+### 2026-12-24 — CLDN-016: expand technical analysis to long-period moving averages and volume
+- Status: IMPLEMENTED; CI verification pending.
+- Problem: the existing analysis calculated EMA 20 and EMA 50 but omitted EMA 9/200, SMA 20/50/200 and explicit volume ratio metrics. The frontend requested only 100 candles, which cannot support a 200-period average.
+- Chosen fix: shared `analyze_candles()` now calculates EMA 9/20/50/200, SMA 20/50/200, 20-candle average volume and latest-volume/average-volume ratio. Long-period fields remain null unless at least 200 completed candles exist. Single-timeframe and five-timeframe API defaults were increased to 250 candles, and the frontend requests 250 for the indicator panel. All calculations still use completed candles only when finality metadata exists.
+- Files changed: `app/analysis/indicators.py`, `app/main.py`, `app/web/app.js`, `tests/test_indicators.py`, `README.md`, `docs/DATA_CONTRACT.md`, `docs/FRONTEND_AND_ANALYSIS.md`, `docs/ROADMAP.md`.
+- Commits:
+  - `276fd8c12a8ee4f95e15b90bcb8e2b5dc8f52523` — expanded indicator calculations.
+  - `26940f7b31681904febf68f8d150e2a0d59b0fbf` — long-period and volume regression tests.
+  - `c7032561da4efdb3dec55136c55c4f3464bd855c` — display expanded indicators.
+  - `31999fe9af88874ede0e3f4e281dbfcacd66942b`, `ea059979634919844548e1cbf884512ac73051e2` — 250-candle analysis defaults.
+  - `2825d0ad21e5fa9d6c2a77f864988feabfcebff0`, `b123f0199e14a849d47eb76a8ac11a532fab9143`, `4a425eeec27dd3b82da067b4a19096d670b15ab6`, `386c69e819c9648f7edbca605ceed7a2586ed046`, `105f99cab936f77c028717870270ce3c64659284` — API and technical-analysis documentation.
+- Tests: new tests cover all four EMAs, three SMAs, volume metrics and null long-period fields when history is insufficient. CI pending.
+- Limitations: SMA 100, other custom periods and indicator plotting overlays remain unimplemented. 250-candle default increases public exchange request payload size but stays within Binance's 500-candle endpoint limit.
+- Production: not deployed or verified.
+- Next action: verify CI, then implement the structured AI analyst research snapshot.
