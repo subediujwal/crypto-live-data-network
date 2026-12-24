@@ -240,3 +240,28 @@ def test_rate_limit_without_retry_after_uses_conservative_cooldown():
         adapter.get_klines("BTCUSDT", "1m", 10)
     assert second.value.status_code == 418
     assert len(calls) == 1
+
+
+def test_top_usdt_scan_universe_ranks_volume_and_excludes_stablecoins_and_leveraged_tokens():
+    payload = [
+        {"symbol":"BTCUSDT","quoteVolume":"1000"},
+        {"symbol":"ETHUSDT","quoteVolume":"800"},
+        {"symbol":"DOGEUSDT","quoteVolume":"100"},
+        {"symbol":"USDCUSDT","quoteVolume":"9999"},
+        {"symbol":"BTCUPUSDT","quoteVolume":"9000"},
+        {"symbol":"BTCUSD","quoteVolume":"5000"},
+        {"symbol":"BADUSDT","quoteVolume":"NaN"},
+    ]
+    urls=[]
+    def http_get(url, timeout):
+        urls.append(url)
+        return json.dumps(payload).encode()
+    result=BinanceSpotAdapter(http_get=http_get).get_top_usdt_symbols(limit=2)
+    assert result["symbols"] == ["BTCUSDT", "ETHUSDT"]
+    assert result["limit"] == 2
+    assert "ticker/24hr" in urls[0]
+
+
+def test_top_usdt_scan_limit_is_bounded():
+    with pytest.raises(ValueError):
+        BinanceSpotAdapter(http_get=lambda url, timeout: b"[]").get_top_usdt_symbols(limit=51)
