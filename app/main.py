@@ -77,7 +77,7 @@ def health() -> dict:
 @app.get("/api/v1/data-quality", tags=["data"])
 def data_quality() -> dict:
     return {
-        "status": "configured_not_checked", "live_verified": False, "sources_configured": 5,
+        "status": "configured_not_checked", "live_verified": False, "sources_configured": 6,
         "sources": [
             {"exchange": "binance", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["ticker_price", "recent_trade", "rolling_24h_statistics", "ohlcv_klines"],
@@ -98,7 +98,7 @@ def data_quality() -> dict:
              "available_data": ["spot_tickers", "best_bid_ask", "24h_volume"],
              "limitations": ["Ticker snapshots do not include a latest-trade event timestamp; live_verified remains false.", "Kraken uses venue-native pair identifiers such as XBTUSD."]},
         ],
-        "message": "Four exchange adapters and one global asset-data provider are configured. This endpoint does not probe upstream connectivity.",
+        "message": "Four exchange adapters and two aggregated global asset-data providers are configured. This endpoint does not probe upstream connectivity.",
         "checked_at": datetime.now(timezone.utc).isoformat(),
     }
 
