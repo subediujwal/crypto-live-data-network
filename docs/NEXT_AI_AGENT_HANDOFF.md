@@ -455,7 +455,7 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 - Exact-head GitHub Actions run `51636667109` for commit `3d27daf1a72189d06558525f90e429c7aa780002` completed successfully; backend tests and frontend regressions passed.
 - Render service remains Free, branch `main`, auto-deploy disabled. No production deploy was triggered for PR #28. Keep the deployed site/version distinct from merged `main` until a separately authorized deployment is made.
 - Known independent production issue: hourly research latest/history proxy returns 503 when `GITHUB_RESEARCH_READ_TOKEN` is absent. Do not request/store secrets or claim the report is live. Multi-timeframe analysis 503 also remains a separate investigation item.
-- Binance Futures hybrid strategy is a documented research specification only; no Futures data adapter, sizing/risk engine, optimizer or execution capability has been implemented.
+- Binance Futures strategy documentation is a research specification; the initial read-only data adapter, API route and manually triggered workspace are now in `feat/binance-futures-readonly-research` (not merged/deployed). Risk sizing, alpha, optimizer and execution capabilities remain unimplemented.
 
 
 ## Production verification — 2026-12-24
@@ -476,3 +476,5 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 - Top-trader ratio endpoints are omitted because current Binance docs require an API key. Liquidation event streams are not implemented. No liquidation score, alpha, Kelly sizing, CVaR engine, execution optimizer, QUBO/QAOA or trade function is claimed implemented.
 - Deterministic adapter tests and route/source-inventory tests have been added. Recent CI failures identified and corrected: route invalid-symbol fixture used a slash (route mismatch), health source count/order assertions were not updated. Await latest exact-head CI before opening/merging PR.
 - Do not deploy this adapter until exact-head CI passes and the change is reviewed/merged. Render auto-deploy is disabled; no paid resource, subscription or secret is allowed.
+
+- The Futures workspace is user-triggered: no data request occurs on opening the view; the Load button calls the API. Browser polling is not added.
