@@ -26,3 +26,7 @@ The dashboard provides a paginated search over the CoinGecko active-asset catalo
 
 ## Global market overview
 The overview calls the versioned `/api/v1/market/global` endpoint and displays aggregated market capitalization, 24-hour volume, BTC dominance, ETH dominance and the optional fear-and-greed snapshot. The UI includes the provider event timestamp and process-cache age, and labels the data aggregated and not live-verified. A failed or unconfigured provider leaves the cards unavailable instead of filling them with zero.
+
+
+## Market rankings
+The dashboard displays 24-hour gainers, losers and volume leaders derived from the top 100 assets by CoinGecko market-cap order. The coverage label is visible next to the panel, the endpoint cache age is shown, and rankings refresh periodically. This is a limited-universe market-mover view, not an all-market ranking or an exchange-specific signal.
