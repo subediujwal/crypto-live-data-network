@@ -538,7 +538,7 @@ async function loadCoinResearch(assetId,rank=0){
  $("coin-research-sections").innerHTML="";
  syncCoinResearchNavigation();
  try{
-  const data=await get("/api/v1/coin-research/"+encodeURIComponent(coinResearchAssetId));
+  const data=await get("/api/v1/coin-research/"+encodeURIComponent(coinResearchAssetId),{timeoutMs:60000});
   if(data.asset_id!==coinResearchAssetId)return;
   const sections=data.sections||{};
   const quote=researchObject(sections.quote),profile=researchObject(sections.profile);
