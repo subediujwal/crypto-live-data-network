@@ -173,10 +173,16 @@ def get_global_coin_directory(
     search: str = Query(default="", max_length=100),
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=50, ge=1, le=100),
+    ids: str | None = Query(default=None, max_length=5000),
 ) -> dict:
-    """Search and paginate the global asset catalogue with batched aggregated USD prices."""
+    """Search/paginate the asset catalogue or fetch a bounded ID set for a local watchlist."""
     try:
-        return coingecko_adapter.get_directory(search=search, page=page, limit=limit)
+        requested_ids = None
+        if ids is not None:
+            requested_ids = [item.strip() for item in ids.split(",") if item.strip()]
+            if not 1 <= len(requested_ids) <= 50:
+                raise ValueError("ids must contain between 1 and 50 comma-separated CoinGecko IDs.")
+        return coingecko_adapter.get_directory(search=search, page=page, limit=limit, ids=requested_ids)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except CoinGeckoDataError as exc:
