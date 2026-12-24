@@ -103,15 +103,6 @@ def test_get_klines_normalizes_ohlcv_and_candle_boundary_timestamps():
     assert candle["is_closed"] is True
 
 
-@pytest.mark.parametrize(
-    ("symbol", "interval", "limit"),
-    [
-        ("BTC/USDT", "1m", 10),
-        ("BTCUSDT", "2x", 10),
-        ("BTCUSDT", "1m", 0),
-        ("BTCUSDT", "1m", 501),
-    ],
-)
 @pytest.mark.parametrize(("server_time_ms", "expected_closed"), [(1500, False), (2500, True)])
 def test_get_klines_uses_binance_server_time_for_candle_finality(server_time_ms, expected_closed):
     def http_get(url, timeout):
@@ -136,6 +127,15 @@ def test_get_klines_labels_local_clock_fallback_when_server_time_unavailable():
     assert result["finality_time_error"]
 
 
+@pytest.mark.parametrize(
+    ("symbol", "interval", "limit"),
+    [
+        ("BTC/USDT", "1m", 10),
+        ("BTCUSDT", "2x", 10),
+        ("BTCUSDT", "1m", 0),
+        ("BTCUSDT", "1m", 501),
+    ],
+)
 def test_get_klines_rejects_invalid_parameters(symbol, interval, limit):
     def should_not_run(url, timeout):
         raise AssertionError("Network must not be called for invalid parameters")
