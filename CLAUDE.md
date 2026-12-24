@@ -38,3 +38,7 @@ Use these labels accurately: VERIFIED, NOT VERIFIED, BLOCKED, DEGRADED, and NOT 
 
 ## Safety boundaries
 No automatic trading or order execution. No handling of exchange secrets. No paid services or costs without explicit owner approval. Do not weaken freshness checks, provenance, rate-limit handling, or failure reporting merely to make the dashboard appear healthy.
+
+
+## Shared owner mandate
+Read and follow [`docs/AI_AGENT_MANDATE.md`](docs/AI_AGENT_MANDATE.md) for the owner-authorized continuous engineering scope, required dashboard hierarchy, real-time chart requirements, background research-signal system, verification gates, and AI-agent collaboration rules. In any conflict, preserve the stricter safety boundary: no spending, no secrets, no automated trading, and no production deployment without explicit deployment authorization.
