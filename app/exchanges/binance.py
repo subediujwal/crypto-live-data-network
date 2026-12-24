@@ -88,6 +88,45 @@ class BinanceSpotAdapter:
             raise ExchangeDataError(f"Binance response contains an invalid {field}.")
         return str(number)
 
+    def get_recent_trade(self, symbol: str, max_age_seconds: int = 30) -> dict:
+        """Fetch the latest public trade and verify freshness against its event time."""
+        normalized = self._validate_symbol(symbol)
+        if not isinstance(max_age_seconds, int) or not 1 <= max_age_seconds <= 300:
+            raise ValueError("max_age_seconds must be between 1 and 300")
+        params = urlencode({"symbol": normalized, "limit": 1})
+        url = f"{self.base_url}/api/v3/trades?{params}"
+        payload = self._get_json(url)
+        if not isinstance(payload, list) or not payload:
+            raise ExchangeDataError("Binance returned no recent trade records.")
+        trade = payload[-1]
+        if not isinstance(trade, dict):
+            raise ExchangeDataError("Binance returned a malformed trade record.")
+        if trade.get("symbol") not in (None, normalized):
+            raise ExchangeDataError("Binance trade response did not match the requested symbol.")
+        try:
+            event_ms = int(trade["time"])
+            trade_id = int(trade["id"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ExchangeDataError("Binance returned invalid trade metadata.") from exc
+        if event_ms <= 0 or trade_id < 0:
+            raise ExchangeDataError("Binance returned invalid trade metadata.")
+        received = datetime.now(timezone.utc)
+        event_time = datetime.fromtimestamp(event_ms / 1000, timezone.utc)
+        age_ms = int((received - event_time).total_seconds() * 1000)
+        verified = -5000 <= age_ms <= max_age_seconds * 1000
+        return {
+            "exchange": self.exchange, "symbol": normalized,
+            "price": self._decimal(trade.get("price"), "trade price", positive=True),
+            "size": self._decimal(trade.get("qty"), "trade quantity", positive=True),
+            "trade_id": trade_id, "source": self.source, "source_url": url,
+            "source_timestamp": event_time.isoformat(), "received_at": received.isoformat(),
+            "data_status": "verified_recent_trade" if verified else "stale_trade",
+            "live_verified": verified,
+            "freshness": {"age_ms": age_ms, "max_age_ms": max_age_seconds * 1000,
+                          "reason": "Latest public trade event timestamp compared with service receipt time."},
+            "fallback": None,
+        }
+
     def get_price(self, symbol: str) -> dict:
         normalized = self._validate_symbol(symbol)
         url = f"{self.base_url}/api/v3/ticker/price?{urlencode({'symbol': normalized})}"
