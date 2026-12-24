@@ -185,7 +185,7 @@ def test_expired_cache_restarts_background_refresh(monkeypatch):
     assert adapter.refresh_status()["status"] == "ready"
 
 
-def test_coin_research_returns_eleven_sections_and_caches_each_endpoint():
+def test_coin_research_returns_twelve_sections_and_caches_each_endpoint():
     calls = []
     def http_get(url, timeout):
         calls.append(url)
@@ -199,7 +199,8 @@ def test_coin_research_returns_eleven_sections_and_caches_each_endpoint():
             payload["updated_at"] = "2026-12-24T19:00:00Z"
         return json.dumps(payload).encode()
 
-    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None)
+    mcp = FakeMCPResearch()
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None, mcp_adapter=mcp)
     result = adapter.get_coin_research("90")
     assert result["asset_id"] == "90"
     assert result["data_status"] == "complete"
