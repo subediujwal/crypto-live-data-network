@@ -329,3 +329,11 @@ Important: this review note may predate the current README and implementation. D
 - Full diff review confirmed Top 100 route remains unchanged, Top 1,000 feed is hidden from public OpenAPI schema and only used by the dashboard, missing key produces a clear unavailable/setup state, no expired cache fallback is used, and attribution/quota/terms are documented.
 - Production deployment NOT performed. Render auto-deploy remains OFF. No `CMC_PRO_API_KEY` has been configured, no CMC account or terms acceptance has been performed on the owner's behalf, and no paid resource or plan upgrade has occurred.
 - Next: owner registers the website with CoinMarketCap, reviews and accepts current terms (one product, personal/non-commercial end users, attribution, no standalone data-feed redistribution), and securely adds a free Basic API key in Render as `CMC_PRO_API_KEY`. Then owner must explicitly authorize manual production deployment. Never ask the owner to paste the key into chat.
+
+
+## 2026-12-24 — Top 1,000 provider migration to CoinLore
+- Replaced the CoinMarketCap key-gated source with CoinLore's no-key v2 paginated ticker API after the owner asked for independent source selection.
+- Source documentation states free commercial and personal use with attribution, no account/key, no monthly quota, ~1 request/second fair-use guidance and data refresh every few minutes. Official docs: https://www.coinlore.com/cryptocurrency-data-api ; OpenAPI: https://api.coinlore.net/api/v2/openapi/openapi.json.
+- Adapter fetches ten 100-row pages sequentially, validates rank sequence and descending market cap, preserves each page's provider sync timestamp and server receipt timestamp, and caches five minutes. Dashboard polls five minutes and links visible CoinLore attribution.
+- Existing Top 100 path unchanged; Top 1,000 stays aggregated and explicitly not live-verified.
+- Automated tests added for pagination, completeness, sorting, cache and unavailable/malformed states. CI and live endpoint verification pending at this checkpoint.
