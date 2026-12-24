@@ -22,8 +22,15 @@ def _timeframes(*, trend="bullish", missing_indicators=False):
         }
         rows.append({
             "timeframe": timeframe,
+            "exchange": "binance",
+            "symbol": "BTCUSDT",
             "data_status": "historical_ohlcv",
             "source": "Binance Spot OHLCV",
+            "source_url": "https://data-api.binance.vision/api/v3/klines",
+            "source_timestamp": 1766667599999,
+            "source_timestamp_semantics": "last_completed_candle_close_time_ms",
+            "latest_completed_candle_close_time": 1766667599999,
+            "completed_candles_only": True,
             "received_at": GENERATED,
             "analysis_candle_count": 250,
             "analysis": analysis,
@@ -225,3 +232,35 @@ def test_future_dated_trade_event_is_not_eligible():
     )
     assert report["current_market"]["price"] is None
     assert report["data_quality"]["reference_trade_status"] == "unavailable"
+
+
+def test_timeframe_summary_preserves_candle_source_and_event_receipt_timestamps():
+    report = build_analyst_report(
+        "BTCUSDT", _timeframes(),
+        [_trade("binance", "USDT", 100)],
+        generated_at=GENERATED,
+    )
+    row = report["timeframes"][0]
+    assert row["exchange"] == "binance"
+    assert row["source"] == "Binance Spot OHLCV"
+    assert row["source_url"] == "https://data-api.binance.vision/api/v3/klines"
+    assert row["source_timestamp"] == 1766667599999
+    assert row["latest_completed_candle_close_time"] == 1766667599999
+    assert row["source_timestamp_semantics"] == "last_completed_candle_close_time_ms"
+    assert row["received_at"] == GENERATED
+    assert row["completed_candles_only"] is True
+    assert report["data_quality"]["source_identity_preserved"] is True
+    assert report["data_quality"]["source_timestamp_coverage"] == "complete"
+
+
+def test_missing_candle_source_timestamp_is_reported_as_partial_provenance():
+    rows = _timeframes()
+    rows[0]["source_timestamp"] = None
+    rows[0]["latest_completed_candle_close_time"] = None
+    report = build_analyst_report(
+        "BTCUSDT", rows,
+        [_trade("binance", "USDT", 100)],
+        generated_at=GENERATED,
+    )
+    assert report["data_quality"]["source_timestamp_coverage"] == "partial"
+    assert report["data_quality"]["source_timestamped_timeframes"] == 4

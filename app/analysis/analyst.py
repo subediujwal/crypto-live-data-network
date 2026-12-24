@@ -398,9 +398,20 @@ def build_analyst_report(
         analysis = row.get("analysis") if isinstance(row.get("analysis"), dict) else {}
         timeframe_summary.append({
             "timeframe": row["timeframe"],
+            "exchange": row.get("exchange"),
+            "symbol": row.get("symbol"),
             "data_status": row.get("data_status", "unavailable"),
             "source": row.get("source", "binance"),
+            "source_url": row.get("source_url"),
+            "source_timestamp": row.get("source_timestamp"),
+            "source_timestamp_semantics": row.get("source_timestamp_semantics"),
+            "latest_completed_candle_close_time": row.get("latest_completed_candle_close_time"),
+            "completed_candles_only": bool(
+                row.get("completed_candles_only", analysis.get("completed_candles_only", False))
+            ),
             "received_at": row.get("received_at"),
+            "candle_cache_status": row.get("candle_cache_status"),
+            "candle_cache_age_seconds": row.get("candle_cache_age_seconds"),
             "completed_candles": row.get("analysis_candle_count", 0),
             "trend": analysis.get("trend"),
             "rsi_14": _number(analysis.get("rsi_14")),
@@ -457,7 +468,17 @@ def build_analyst_report(
             "venue_spread_pct": round(spread, 4) if spread is not None else None,
             "venue_spread_status": spread_status,
             "max_event_skew_seconds": max_skew,
-            "source_identity_preserved": True,
+            "source_identity_preserved": bool(successful) and all(
+                bool(row.get("source")) and bool(row.get("exchange")) for row in successful
+            ),
+            "source_timestamped_timeframes": sum(
+                row.get("source_timestamp") is not None for row in successful
+            ),
+            "source_timestamp_coverage": (
+                "complete" if successful and all(row.get("source_timestamp") is not None for row in successful)
+                else "partial" if any(row.get("source_timestamp") is not None for row in successful)
+                else "unavailable"
+            ),
             "scenario_eligible": not reasons,
             "reasons": reasons,
             "warnings": timeframe_warnings + observation_warnings,

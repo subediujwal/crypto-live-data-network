@@ -918,3 +918,11 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Current main now includes the private-mode-only five-timeframe analyst route and event-time-verified Bybit Spot recent-trade adapter.
 - The route is not connected to subediujwal/New-research; that public site remains a separate frontend. Do not expose the route or wire it into the public frontend until access mode and provider/licensing requirements are resolved.
 - Next: decide the website access model; then design selected-coin UI integration without leaking Basic-auth credentials into browser code. Continue to defer scanner lifecycle, durable archive and scheduled publication until separately audited.
+
+
+## 2026-12-25 — analyst API provenance follow-up
+
+- Per-timeframe response rows preserve exchange, source URL, latest completed candle close time, timestamp semantics, receipt time, completed-candle status and cache age.
+- Provenance coverage is explicit; missing candle timestamps are not silently reported as complete.
+- Coinbase is called only for USD-quoted symbols, avoiding a wasted incompatible USD request for USDT/BUSD/FDUSD pairs.
+- The API contract labels the candle product as spot. The route remains private-only and is not connected to the separate public New Research website.
