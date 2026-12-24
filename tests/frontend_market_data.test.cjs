@@ -111,6 +111,8 @@ test("hourly research dashboard loads tokenless cached snapshots and labels actu
   assert.match(source, /loadHourlyResearch\(\)/);
   assert.match(source, /setInterval\(\(\)=>\{if\(!document\.hidden\)loadHourlyResearch\(\);\},300000\)/);
   assert.match(source, /recent_trade_live_verified===true/);
+  assert.match(source, /freshness unverified/);
+  assert.match(source, /Fresh \+tradeExchange\+" trade observation"/);
   assert.match(source, /Candle data is historical/);
   assert.match(html, /id="hourly-research"/);
   assert.match(html, /id="research-generated-at"/);
