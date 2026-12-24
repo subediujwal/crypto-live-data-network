@@ -137,6 +137,8 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
             "receipt_age_ms": round(receipt_age_ms) if receipt_age_ms is not None else None,
             "event_to_receipt_ms": round(event_to_receipt_ms) if event_to_receipt_ms is not None else None,
             "error": None if valid else (row.get("error") if isinstance(row, dict) else None),
+            "upstream_status": row.get("upstream_status") if isinstance(row, dict) else None,
+            "retry_after": row.get("retry_after") if isinstance(row, dict) else None,
         })
 
     trade = market_report.get("market_observation") if isinstance(market_report, dict) else None
@@ -218,6 +220,9 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
             "live_verified": trade_valid, "freshness_age_ms": round(trade_age_ms) if trade_age_ms is not None else None,
             "receipt_age_ms": round(trade_receipt_age_ms) if trade_receipt_age_ms is not None else None,
             "event_to_receipt_ms": round(trade_event_to_receipt_ms) if trade_event_to_receipt_ms is not None else None,
+            "error": trade_error.get("error") if isinstance(trade_error, dict) else None,
+            "upstream_status": trade_error.get("upstream_status") if isinstance(trade_error, dict) else None,
+            "retry_after": trade_error.get("retry_after") if isinstance(trade_error, dict) else None,
         },
         "timeframes": normalized_rows, "evidence": evidence, "scenarios": scenarios,
         "data_quality": {
@@ -225,6 +230,7 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
             "trade_reference": "fresh_verified" if trade_valid else "unavailable_or_stale",
             "reasons": reasons,
             "fallback_used": market_report.get("fallback_used") is True if isinstance(market_report, dict) else False,
+            "market_observation_error": trade_error,
             "source": "Binance Spot OHLCV plus a separate fresh Binance public trade event.",
         },
         "is_trading_signal": False, "execution_enabled": False,
