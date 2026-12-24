@@ -68,7 +68,12 @@ def build_snapshot(results: list[dict], errors: list[dict], generated_at: str, s
         "started_at": started_at or generated_at,
         "generated_at": generated_at,
         "scheduled_interval_hours": 1,
-        "source": "Binance Spot public REST API via the existing Crypto Live Data Network research API",
+        "source": "Binance Spot primary with Bybit Spot fallback via the existing Crypto Live Data Network research API; each report preserves its actual venue.",
+        "sources": sorted({
+            str(item.get("candle_window", {}).get("exchange", "unknown"))
+            for item in results
+        }),
+        "fallback_used": any(item.get("request", {}).get("fallback_used") is True for item in results),
         "coverage": list(SYMBOLS),
         "timeframe": TIMEFRAME,
         "requested_candles": CANDLE_LIMIT,
@@ -79,6 +84,7 @@ def build_snapshot(results: list[dict], errors: list[dict], generated_at: str, s
             "Indicators describe historical OHLCV candles and are not predictions or trading instructions.",
             "Candle data is not latest-trade verification. A recent trade is labelled verified only when its exchange event time passes the API freshness check.",
             "The hourly GitHub Actions schedule can be delayed or skipped; the displayed next time is an estimate, not a guarantee.",
+            "When Binance candles are unavailable, Bybit Spot may be used as a separately attributed fallback; the actual venue is preserved in each report and candle series are never blended.",
         ],
     }
 
@@ -92,6 +98,7 @@ def _history_entry(snapshot: dict) -> dict:
         "symbols": [
             {
                 "symbol": item.get("request", {}).get("symbol"),
+                "exchange": item.get("request", {}).get("exchange"),
                 "latest_close": item.get("technical_analysis", {}).get("latest_close"),
                 "trend": item.get("technical_analysis", {}).get("trend"),
                 "rsi_14": item.get("technical_analysis", {}).get("rsi_14"),
