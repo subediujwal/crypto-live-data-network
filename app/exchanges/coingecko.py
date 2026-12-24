@@ -37,6 +37,8 @@ class CoinGeckoAdapter:
         self._price_cache: dict[str, tuple[float, dict]] = {}
         self._global_lock = threading.Lock()
         self._global_cache: tuple[float, dict] | None = None
+        self._rankings_lock = threading.Lock()
+        self._rankings_cache: tuple[float, dict] | None = None
 
     def _default_http_get(self, url: str, timeout: float) -> bytes:
         request = Request(url, headers={
@@ -275,4 +277,97 @@ class CoinGeckoAdapter:
                 "limitations": ["CoinGecko global statistics are aggregated provider snapshots, not exchange-specific trade data."],
             }
             self._global_cache = (time.monotonic(), result)
+            return result
+
+
+    def get_market_rankings(self) -> dict:
+        with self._rankings_lock:
+            now = time.monotonic()
+            if self._rankings_cache and now - self._rankings_cache[0] < 60:
+                cached = self._rankings_cache[1]
+                return {**cached, "cache_age_seconds": round(now - self._rankings_cache[0], 3)}
+            payload = self._json("/coins/markets", {
+                "vs_currency": "usd",
+                "order": "market_cap_desc",
+                "per_page": 100,
+                "page": 1,
+                "sparkline": "false",
+                "price_change_percentage": "24h",
+            })
+            if not isinstance(payload, list):
+                raise CoinGeckoDataError("CoinGecko returned invalid market ranking data.")
+
+            def number(value):
+                if value is None or isinstance(value, bool):
+                    return None
+                try:
+                    result = float(value)
+                except (TypeError, ValueError, OverflowError):
+                    return None
+                return result if math.isfinite(result) and result >= 0 else None
+
+            rows = []
+            for item in payload:
+                if not isinstance(item, dict) or not isinstance(item.get("id"), str):
+                    continue
+                image_url = item.get("image")
+                parsed = urlparse(image_url) if isinstance(image_url, str) else None
+                if not parsed or parsed.scheme != "https" or parsed.hostname not in {
+                    "coin-images.coingecko.com", "assets.coingecko.com"
+                }:
+                    image_url = None
+                change = item.get("price_change_percentage_24h")
+                try:
+                    change = float(change) if change is not None and not isinstance(change, bool) else None
+                except (TypeError, ValueError, OverflowError):
+                    change = None
+                if change is not None and not math.isfinite(change):
+                    change = None
+                rows.append({
+                    "id": item["id"],
+                    "name": item.get("name") if isinstance(item.get("name"), str) else item["id"],
+                    "symbol": item.get("symbol") if isinstance(item.get("symbol"), str) else "",
+                    "image_url": image_url,
+                    "price_usd": number(item.get("current_price")),
+                    "change_24h_pct": change,
+                    "market_cap_usd": number(item.get("market_cap")),
+                    "volume_24h_usd": number(item.get("total_volume")),
+                    "market_cap_rank": item.get("market_cap_rank") if isinstance(item.get("market_cap_rank"), int) and not isinstance(item.get("market_cap_rank"), bool) else None,
+                    "source_timestamp": item.get("last_updated") if isinstance(item.get("last_updated"), str) else None,
+                })
+            received_at = datetime.now(timezone.utc).isoformat()
+            source_times = [row["source_timestamp"] for row in rows if row["source_timestamp"]]
+            top_volume = sorted(
+                (row for row in rows if row["volume_24h_usd"] is not None),
+                key=lambda row: row["volume_24h_usd"], reverse=True
+            )[:10]
+            top_gainers = sorted(
+                (row for row in rows if row["change_24h_pct"] is not None and row["change_24h_pct"] > 0),
+                key=lambda row: row["change_24h_pct"], reverse=True
+            )[:10]
+            top_losers = sorted(
+                (row for row in rows if row["change_24h_pct"] is not None and row["change_24h_pct"] < 0),
+                key=lambda row: row["change_24h_pct"]
+            )[:10]
+            result = {
+                "schema_version": "1.0",
+                "source": self.source,
+                "source_url": f"{self.base_url}/coins/markets",
+                "received_at": received_at,
+                "source_timestamp": max(source_times) if source_times else None,
+                "cache_age_seconds": 0.0,
+                "universe_scope": "Top 100 assets by CoinGecko market-cap order; not the complete asset universe.",
+                "universe_count": len(rows),
+                "top_volume": top_volume,
+                "top_gainers": top_gainers,
+                "top_losers": top_losers,
+                "data_status": "aggregated_market_rankings",
+                "live_verified": False,
+                "limitations": [
+                    "Rankings cover only the first 100 assets returned by market-cap order.",
+                    "Gainers and losers are sorted from the 24-hour percentage field in that limited universe, not the provider's global top-movers endpoint.",
+                    "All values are aggregated CoinGecko market data, not exchange-specific trades.",
+                ],
+            }
+            self._rankings_cache = (time.monotonic(), result)
             return result
