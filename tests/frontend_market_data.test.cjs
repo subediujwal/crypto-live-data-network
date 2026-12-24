@@ -181,6 +181,9 @@ test("slow research requests use bounded per-request timeouts without adding pol
 test("Top 10,000 directory displays validated partial pages while remaining pages load", () => {
   assert.match(source, /\/api\/v1\/coins\/top-market-cap-10000\/status/);
   assert.match(source, /\/api\/v1\/coins\/top-market-cap-10000\/refresh/);
+  assert.match(source, /let state=await get\("\/api\/v1\/coins\/top-market-cap-10000\/status"\)/);
+  assert.match(source, /if\(state\.status==="idle"\)/);
+  assert.match(source, /method:"POST"/);
   assert.match(source, /top1000PageSize=50/);
   assert.match(source, /partial_snapshot/);
   assert.match(source, /partial_count/);
