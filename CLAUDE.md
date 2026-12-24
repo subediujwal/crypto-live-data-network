@@ -23,6 +23,10 @@ You are working in the Crypto Live Data Network repository.
 - Run relevant tests and report exact results. Do not claim a test, live-feed check, or deployment verification that was not performed.
 - Do not deploy or alter production infrastructure unless the owner explicitly asks for that operation.
 
+## Foundation-first requirement
+
+Before implementing any feature, bug fix, or structural change, audit whether the current architecture, data contracts, dependencies, security model, storage, observability, and tests can safely support it. If the foundation is missing or weak, strengthen that foundation first and verify it before layering the requested change on top. Do not add duplicate modules or repeat work already present on the current target branch. Re-check current source and merged history rather than trusting stale PRs or handoff notes.
+
 ## Required workflow for every task
 1. **Record baseline:** inspect git status, current branch, latest commit, relevant files, and existing tests.
 2. **Define scope:** state the problem, expected behaviour, affected files, and acceptance checks.
