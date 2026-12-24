@@ -639,3 +639,19 @@ Important: this review note may predate the current README and implementation. D
 - The composite report retains daily/weekly pivot, Fibonacci and confluence levels; extended moving averages and oscillators; 13-day and long-term forecast scenarios; 90-day benchmark correlations; model backtest metrics; news links; per-tool status, source timestamp, receipt time, errors and Retry-After details. Partial results remain visible if any tool fails.
 - MCP complete reports cache for 900 seconds, partial reports for 120 seconds, and rate-limited reports are not cached. MCP cache is bounded to 200 assets with LRU eviction. REST per-asset research cache is also bounded to 200 assets; REST requests stop after transport/server errors while the MCP fallback is still attempted.
 - Updated profile renderer, styles, README, data contract and regression tests. Exact-head CI pending. This is not merged or deployed; no paid service, API key, secret or production action was used.
+
+
+## 2026-12-24 — Initial Binance USD-M Futures read-only research data layer
+- Created feature branch `feat/binance-futures-readonly-research-rebased` from current `main`.
+- Added `BinanceFuturesResearchAdapter`, an on-demand route `GET /api/v1/research/binance-futures/{symbol}`, and source inventory entry. It fetches nine public endpoints sequentially and caches by symbol/interval/limit for 60 seconds.
+- The response keeps endpoint-level source, source timestamp, receipt time, freshness, availability, raw data and errors. It filters incomplete klines using Binance server time and computes descriptive funding, OI, taker-flow, positioning, book and volatility features. No signal is generated.
+- Tests added for endpoint contract, feature calculations, cache, closed candles, rate-limit cooldown, route behavior and data-quality inventory. Initial CI failures were limited to stale source-count/order expectations and an invalid route fixture; fixes are in the branch and exact-head CI must pass before PR merge.
+- Strategy doc and API data contract now distinguish implemented public data ingestion from still-unimplemented risk, alpha, execution and quantum-inspired optimization stages.
+- No API keys, account endpoints, orders, paid resources or trading permissions added. This branch is not deployed.
+
+
+## 2026-12-24 — Binance Futures research workspace
+- Added a dedicated Binance Futures Research workspace to the research-first site with symbol, interval and candle-count controls, descriptive feature cards, per-section freshness/status and expandable JSON previews.
+- Workspace opening is idle; only the explicit Load button calls the read-only API. No new browser polling timer was introduced.
+- Added frontend regressions for the endpoint, UI controls, user-triggered fetch behavior and absence of periodic polling.
+- The new Futures adapter remains on `feat/binance-futures-readonly-research-rebased`; exact-head CI and PR review are required before merge. Production is not updated with this new feature.

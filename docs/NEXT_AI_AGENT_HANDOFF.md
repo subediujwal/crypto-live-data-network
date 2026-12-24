@@ -455,7 +455,7 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 - Exact-head GitHub Actions run `51636667109` for commit `3d27daf1a72189d06558525f90e429c7aa780002` completed successfully; backend tests and frontend regressions passed.
 - Render service remains Free, branch `main`, auto-deploy disabled. No production deploy was triggered for PR #28. Keep the deployed site/version distinct from merged `main` until a separately authorized deployment is made.
 - Known independent production issue: hourly research latest/history proxy returns 503 when `GITHUB_RESEARCH_READ_TOKEN` is absent. Do not request/store secrets or claim the report is live. Multi-timeframe analysis 503 also remains a separate investigation item.
-- Binance Futures hybrid strategy is a documented research specification only; no Futures data adapter, sizing/risk engine, optimizer or execution capability has been implemented.
+- Binance Futures strategy documentation is a research specification; the initial read-only data adapter, API route and manually triggered workspace are in `feat/binance-futures-readonly-research-rebased` (not merged/deployed). Risk sizing, alpha, optimizer and execution capabilities remain unimplemented.
 
 
 ## Production verification — 2026-12-24
@@ -472,3 +472,18 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 - Composite MCP research uses six sequential read-only calls: `research_coin`; daily and weekly `get_support_resistance`; `get_technical_analysis`; `get_price_forecast`; `get_coin_news` (limit 25). The UI renders full details and per-tool status/timestamps/errors; partial MCP reports are rendered rather than hidden.
 - Complete MCP reports cache 900s, partial 120s, rate-limited results are not cached; max 200 coin IDs LRU. REST research cache is max 200 coin IDs LRU. REST transport/server errors stop remaining REST calls to avoid wasting requests, but the independent MCP report is still attempted.
 - README, data contract, styles, adapter and frontend/backend tests are updated. Exact-head CI and PR creation remain pending. No production deployment; no secret or paid resource involved.
+
+
+## Binance USD-M Futures research adapter — 2026-12-24
+- Feature branch: `feat/binance-futures-readonly-research-rebased` (not merged or deployed).
+- Added `app/exchanges/binance_futures_research.py` and `GET /api/v1/research/binance-futures/{symbol}?interval=1h&limit=100`.
+- Public endpoints only: server time, premium index, funding history, current/historical open interest, taker buy/sell ratio, global long/short account ratio, order-book depth and klines. No API key, account endpoints or order functions.
+- Snapshot requests are sequential and cached 60 seconds per symbol/interval/limit. Sections carry source URL, timestamps, freshness, availability and error state. Klines are filtered against Binance server time so only completed candles are used. Combined result is never marked live-verified.
+- Derived features are descriptive only: mark/index basis, funding z-score, OI value change, taker imbalance, global long/short ratio, spread/depth imbalance and realized volatility from closed candles.
+- Top-trader ratio endpoints are omitted because current Binance docs require an API key. Liquidation event streams are not implemented. No liquidation score, alpha, Kelly sizing, CVaR engine, execution optimizer, QUBO/QAOA or trade function is claimed implemented.
+- Deterministic adapter, route/source-inventory and frontend tests pass on exact head `954a1b04f787363b84e3919fc43752bf37c3eef` before rebasing; the rebased branch is rerunning CI after porting changes onto current main.
+- Do not deploy this adapter until exact-head CI passes and the change is reviewed/merged. Render auto-deploy is disabled; no paid resource, subscription or secret is allowed.
+
+- The Futures workspace is user-triggered: no data request occurs on opening the view; the Load button calls the API. Browser polling is not added.
+
+- The Futures workspace is user-triggered: no data request occurs on opening the view; the Load button calls the API. Browser polling is not added.
