@@ -89,3 +89,24 @@ Signal records use `signal_type=four_hour_research_signal`, a stable `signal_id`
 The cycle evaluates active records against completed Binance 4h candles. If a candle touches both invalidation and a target, the result is `ambiguous_intrabar`; the system does not guess which occurred first. Outcomes are target_1_hit, target_2_hit, invalidated, ambiguous_intrabar, pending or expired_unresolved. Win rate includes only decisive target/stop outcomes; ambiguous and unresolved records are excluded. Confidence is an evidence score, not a win probability.
 
 Durable records are versioned JSON files on the private `signals/archive` Git branch, with an aggregated `performance.json`. The website reads this branch using a read-only `GITHUB_ARCHIVE_TOKEN` secret. The scheduled workflow writes using GitHub Actions' repository-scoped `GITHUB_TOKEN`; it does not need an exchange key or database. If the token is not configured in Render, API history/performance fall back to local SQLite and explicitly report `durable=false`.
+
+
+## Four-hour research signals
+
+The signal pipeline is research-only. It never places orders and always sets `is_trading_signal=false` and `execution_enabled=false`.
+
+### API endpoints
+- `GET /api/v1/signals/health` reports archive reachability, local fallback status and schedule configuration. A configured token alone is not proof of archive reachability.
+- `GET /api/v1/signals/history?days=30&limit=50&symbol=BTCUSDT&status=active` returns recent scan runs and flattened signal records from the private archive. If the GitHub token is absent, it returns the local SQLite fallback with `durable=false` and `data_status=archive_not_configured`.
+- `GET /api/v1/signals/runs?days=30&limit=30` returns scan-run summaries.
+- `GET /api/v1/signals/performance` returns outcome counts, decisive win rate and average R-multiple. A win/loss is counted only for target hits or invalidation; ambiguous OHLC outcomes and unresolved records are excluded.
+
+### Generation and evaluation
+The GitHub Actions workflow scans five high-volume eligible Binance Spot USDT pairs nominally every four hours. Each report uses the five analyst timeframes (15m, 1h, 4h, 6h and 1d), fresh verified Binance/Coinbase recent-trade references where available, and explicit no-opportunity states. The scan universe is limited to the selected Binance Spot USDT pairs; it is not a global market scan.
+
+A directional record is research-only and expires after four hours. Evaluation uses completed 4h candles. The evaluator requires entry-trigger activation before a target or invalidation can count; if entry and stop or stop and target are touched in the same OHLC candle, the result is `ambiguous_intrabar` because OHLC data cannot establish intrabar order. R-multiples are calculated from the actual entry, target and invalidation levels.
+
+### Archive and operational status
+The scheduled workflow writes versioned JSON runs and a performance summary to the separate private `signals/archive` Git branch using the workflow's repository-scoped token. The Render API reads it with a fine-grained token having read-only Contents permission (`GITHUB_ARCHIVE_TOKEN`). Local SQLite is a fallback only and is always reported as non-durable.
+
+Scheduled runs are disabled by default. The workflow must first be present on the default branch; only then can the repository variable `SIGNALS_SCHEDULE_ENABLED=true` enable scheduled execution. The Render read-only token must also be configured before the API can read the private archive. A configured workflow file or token is not proof that a scheduled scan has run; verify workflow-run history and archive reachability separately.
