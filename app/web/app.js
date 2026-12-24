@@ -565,7 +565,7 @@ function renderFuturesResearch(report){
   const finality=section.finality_reference?"Candle finality: "+section.finality_reference:"";
   const sourceUrl=String(section.source_url||"");
   const sourceLink=sourceUrl.startsWith("https://fapi.binance.com/")?'<a href="'+safe(sourceUrl)+'" target="_blank" rel="noopener noreferrer">Source endpoint ↗</a>':"";
-  const error=section.error?'<p class="futures-error">'+safe(section.error.message||JSON.stringify(section.error))+'</p>':"";
+  const error=section.error?'<p class="futures-error">'+safe(section.error.message||JSON.stringify(section.error))+(section.error.upstream_status?' · HTTP '+safe(section.error.upstream_status):"")+(section.error.retry_after?' · Retry after '+safe(section.error.retry_after)+'s':"")+'</p>':"";
   return '<details class="futures-data-card"><summary><span>'+safe(key.replaceAll("_"," "))+(recordCount===null?"":" · "+recordCount+" records")+'</span><span class="tag">'+safe(section.status||"unknown")+'</span></summary><div class="futures-data-meta"><span>'+safe(sourceTime)+'</span><span>'+safe(age)+'</span><span>Received '+safe(section.received_at||"unavailable")+'</span>'+sourceLink+'</div>'+error+'<pre>'+safe(String(raw).slice(0,5000))+'</pre></details>';
  }).join("")||'<div class="empty">No Futures research sections returned.</div>';
 }
