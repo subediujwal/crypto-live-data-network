@@ -26,6 +26,7 @@ def test_dashboard_and_static_assets_are_served():
     assert ' </section>\n </div>\n <div class="home-footnote">' not in page.text
     assert '/api/v1/analysis/multi-timeframe/' in script.text
     assert "function loadHomeSignal()" in script.text
+    assert 'value!==null&&value!==undefined&&value!==""' in script.text
     assert 'id="global-search"' in page.text
     assert 'data-open-view="hourly-research"' in page.text
     assert 'id:"top-gainers"' in script.text
