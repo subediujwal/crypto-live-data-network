@@ -92,3 +92,18 @@ def test_top_10000_rejects_duplicate_provider_asset_ids():
 
     with pytest.raises(CoinLoreDataError, match="duplicate asset IDs"):
         CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None).get_top_market_cap()
+
+
+
+def test_top_10000_uses_ordered_position_when_provider_rank_is_null():
+    def http_get(url, timeout):
+        start = int(url.split("start=")[1].split("&")[0])
+        page = payload_for(start)
+        if start == 0:
+            page["data"][0]["rank"] = None
+        return json.dumps(page).encode()
+
+    result = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None).get_top_market_cap()
+    assert result["coins"][0]["market_cap_rank"] == 1
+    assert result["coins"][0]["provider_rank"] is None
+    assert result["coins"][1]["market_cap_rank"] == 2
