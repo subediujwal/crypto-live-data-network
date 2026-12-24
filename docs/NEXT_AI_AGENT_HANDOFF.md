@@ -439,3 +439,8 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 - Live Bybit fallback from Render is not yet independently verified. If Bybit is unavailable, preserve explicit per-venue errors and do not relabel data as Binance. Manual production deployment remains gated by the active handoff; do not trigger it without the required owner authorization.
 
 - Accuracy gate: directional homepage signals require a fresh, event-time-verified recent trade from the same exchange as all three candle windows. Historical candles alone never qualify. Mixed Binance/Bybit frames, Bybit-only fallback without an event-time trade feed, stale trades or missing trade observations must show NO QUALIFIED SIGNAL. Never weaken this gate to make a signal appear.
+
+
+## Merge status correction — keyless directory PR #26
+- PR #26 merged to `main` as `46987403f75f7a26bc665ee9f5a1807d91af6023`; PR head `5ca23a7af3cfb865ca116ac11d91b88bf094d8a5` passed exact-head CI and the merge commit's main CI passed.
+- This repair is not yet deployed. Production remains on Render deployment `dep-dcmlacui0phs738tgvlg` / commit `36edd2bd7eebb83bcccdc2f852d58b8f09245e58`. Auto-deploy is disabled; do not manually deploy without the explicit owner authorization required by the active project handoff. Verify live API and browser behavior after an authorized deploy.
