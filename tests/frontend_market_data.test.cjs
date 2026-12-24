@@ -98,7 +98,7 @@ test("top-100 section loads paginated aggregated market-cap rankings and labels 
   assert.match(html, /id="top-coins"/);
   assert.match(html, /Top 100 cryptocurrencies/);
   assert.match(source, /topCoinsPageSize=20/);
-  assert.match(source, /exactly 100 ranked assets/);
+  assert.match(source, /data\.coins\.length<1\|\|data\.coins\.length>100/);
   assert.match(html, /id="top-coins-next"/);
   assert.match(html, /id="top-coin-rows"/);
   assert.match(html, /MARKET CAP · USD/);
@@ -173,13 +173,16 @@ test("slow research requests use bounded per-request timeouts without adding pol
 });
 
 
-test("Top 10,000 directory polls background refresh, filters locally, and paginates 50 rows", () => {
+test("Top 10,000 directory displays validated partial pages while remaining pages load", () => {
   assert.match(source, /\/api\/v1\/coins\/top-market-cap-10000\/status/);
   assert.match(source, /\/api\/v1\/coins\/top-market-cap-10000\/refresh/);
   assert.match(source, /top1000PageSize=50/);
-  assert.match(source, /exactly 10,000 ranked assets/);
+  assert.match(source, /partial_snapshot/);
+  assert.match(source, /partial_count/);
+  assert.match(source, /Partial ranked directory/);
+  assert.match(source, /data\.coins\.length<1\|\|data\.coins\.length>10000/);
   assert.match(source, /Preparing the Top 10,000 snapshot/);
-  assert.match(source, /setTimeout\(\(\)=>\{if\(!document\.hidden&&\["top-1000","top-gainers","top-losers"\]\.includes\(document\.body\.dataset\.view\)\)loadTop1000\(\);\},15000\)/);
+  assert.match(source, /setTimeout\(\(\)=>\{if\(!document\.hidden&&\["top-1000","top-gainers","top-losers"\]\.includes\(document\.body\.dataset\.view\)\)loadTop1000\(\);\},5000\)/);
   assert.match(source, /loadTop1000\(\)/);
   assert.match(source, /document\.addEventListener\("visibilitychange"/);
   assert.match(html, /id="top-1000"/);
