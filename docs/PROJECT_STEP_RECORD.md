@@ -263,3 +263,16 @@ Important: this review note may predate the current README and implementation. D
 - No paid resource, API key, secret, Render setting, or production deployment changed.
 - Next: wait for exact-head CI; inspect any failures and correct. After CI passes, merge the focused PR (user has authorized website code changes/merges). Then deploy to Render (user explicitly authorized production deployment in the immediately preceding exchange) and verify `/api/v1/coins/top-market-cap` returns ten records and actual mobile screenshot shows coin names. Recheck the provider's personal-use terms for the intended site use.
 - Status: IMPLEMENTED ON BRANCH; CI AND PRODUCTION DEPLOYMENT PENDING.
+
+
+### 2026-12-24 — PR #7 merged and deployed: keyless Top 10 provider and mobile table
+- PR #7: https://github.com/subediujwal/crypto-live-data-network/pull/7.
+- Final exact-head CI run 51605545612 on `692783c668c23592f0d55019d9f71f2357137921` succeeded: JavaScript syntax check passed; backend pytest 81 passed / 1 warning; Node frontend tests 6 passed / 0 failed.
+- Earlier CI runs caught and corrected: stale configured-source-count assertion (five to six) and frontend test expectation for 60-second polling (updated to five minutes). Final exact-head run passed after both corrections.
+- PR #7 merged to main via squash. Merge commit: `996b23e561b59192f7574760009962985e9c6d14`.
+- Render manual deployment `dep-dcmiqgdckfvc73f92pvg` for service `srv-dcme15bl550s738dak50` completed with status `live` at `2026-12-24T14:34:19.304158Z`. Build successful; new Uvicorn instance started and Render emitted “Your service is live”.
+- Deployment commit is the PR #7 merge commit above. Service remains Free plan; auto-deploy remains OFF. No paid resource, API key, secret, or Render environment setting was added.
+- Source contract: CoinPaprika free public tickers endpoint, no key, 2,000 asset coverage, 20,000 requests/month/IP, average five-minute updates, personal-use-only and attribution requirements. The UI adds “Powered by CoinPaprika”. Do not use the free plan for commercial redistribution; re-check terms before commercial use.
+- Exact API endpoint probe could not be completed through the available web fetcher; `/api/v1/coins/top-market-cap` returned inaccessible to that tool. Production root HTML extraction returned stale-looking pre-feature content even though GitHub file at deployed commit contains Top 10 markup and CoinPaprika attribution. Treat actual production endpoint payload and rendered browser table as NOT YET VERIFIED; do not state that ten coin names are confirmed visible until a real browser/device check or a successful API response is observed.
+- Next: user should fully refresh/reopen the production page and inspect Top 10. If names still do not appear, capture the current page and check Render app logs for `GET /api/v1/coins/top-market-cap` status and upstream error. Then verify ten rows, descending market cap, provider and receipt timestamps, and mobile layout. Capture a genuine screenshot only after confirming.
+- Status: MERGED AND RENDER REPORTS LIVE; AUTOMATED TESTS GREEN; PRODUCTION API RESPONSE AND USER-VISIBLE TEN-ROW TABLE STILL REQUIRE END-TO-END CONFIRMATION.
