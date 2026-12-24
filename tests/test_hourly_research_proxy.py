@@ -1,3 +1,4 @@
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from app import main
@@ -5,45 +6,115 @@ from app import main
 client = TestClient(main.app)
 
 
-def test_hourly_research_proxy_requires_server_side_token(monkeypatch):
+def _summary(symbol, exchange="bybit", fallback=True):
+    return {
+        "report_type": "market_research_summary",
+        "request": {
+            "symbol": symbol, "exchange": exchange, "timeframe": "1h",
+            "requested_candles": 100, "fallback_used": fallback,
+        },
+        "candle_window": {
+            "exchange": exchange, "received_at": "2026-12-24T00:00:00+00:00",
+            "source": exchange + " public candles",
+        },
+        "technical_analysis": {
+            "latest_close": "100", "trend": "bullish", "rsi_14": 55.0,
+        },
+        "data_quality": {"recent_trade_live_verified": False},
+        "market_observation": None,
+    }
+
+
+def _reset_cache(monkeypatch):
+    monkeypatch.setattr(main, "_hourly_research_cache", {"cached_at": 0.0, "report": None})
+    monkeypatch.setattr(main, "_hourly_research_history", [])
+
+
+def test_hourly_research_latest_works_without_private_github_token(monkeypatch):
+    _reset_cache(monkeypatch)
     monkeypatch.delenv("GITHUB_RESEARCH_READ_TOKEN", raising=False)
+    calls = []
+
+    def fake_summary(symbol, interval, limit):
+        calls.append((symbol, interval, limit))
+        return _summary(symbol)
+
+    monkeypatch.setattr(main, "get_research_summary", fake_summary)
     response = client.get("/api/v1/research/hourly/latest")
-    assert response.status_code == 503
-    assert response.json()["detail"]["data_status"] == "unavailable"
+    assert response.status_code == 200
+    body = response.json()
+    assert body["report_type"] == "hourly_market_research"
+    assert body["generation_mode"] == "on_demand_hourly_cache"
+    assert body["status"] == "completed"
+    assert body["sources"] == ["bybit"]
+    assert body["fallback_used"] is True
+    assert body["cache_status"] == "fresh"
+    assert len(body["reports"]) == 5
+    assert len(calls) == 5
+    assert "GITHUB_RESEARCH_READ_TOKEN" not in response.text
 
 
-def test_hourly_research_proxy_only_reads_allowlisted_report(monkeypatch):
-    monkeypatch.setenv("GITHUB_RESEARCH_READ_TOKEN", "test-read-only-token")
+def test_hourly_research_latest_is_cached_and_history_is_process_local(monkeypatch):
+    _reset_cache(monkeypatch)
+    calls = []
+
+    def fake_summary(symbol, interval, limit):
+        calls.append(symbol)
+        return _summary(symbol)
+
+    monkeypatch.setattr(main, "get_research_summary", fake_summary)
+    first = client.get("/api/v1/research/hourly/latest")
+    second = client.get("/api/v1/research/hourly/latest")
+    assert first.status_code == second.status_code == 200
+    assert second.json()["cache_status"] == "cached"
+    assert len(calls) == 5
+
+    history = client.get("/api/v1/research/hourly/history")
+    assert history.status_code == 200
+    body = history.json()
+    assert body["storage"] == "process_local"
+    assert len(body["reports"]) == 1
+    assert body["reports"][0]["symbols_completed"] == 5
+
+
+def test_hourly_research_partial_results_retry_sooner(monkeypatch):
+    _reset_cache(monkeypatch)
+
+    def fake_summary(symbol, interval, limit):
+        if symbol == "ETHUSDT":
+            raise HTTPException(status_code=503, detail={
+                "error": "Binance and Bybit unavailable", "data_status": "unavailable",
+            })
+        return _summary(symbol)
+
+    monkeypatch.setattr(main, "get_research_summary", fake_summary)
+    response = client.get("/api/v1/research/hourly/latest")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "partial"
+    assert body["cache_ttl_seconds"] == 300
+    assert len(body["reports"]) == 4
+    assert body["errors"][0]["symbol"] == "ETHUSDT"
+    assert body["errors"][0]["error"] == "Binance and Bybit unavailable"
+
+
+def test_hourly_research_rejects_unknown_report_name():
     response = client.get("/api/v1/research/hourly/unknown")
     assert response.status_code == 404
 
 
-def test_hourly_research_proxy_keeps_token_server_side(monkeypatch):
-    monkeypatch.setenv("GITHUB_RESEARCH_READ_TOKEN", "test-read-only-token")
-    observed = {}
+def test_hourly_research_force_refresh_bypasses_fresh_process_cache(monkeypatch):
+    _reset_cache(monkeypatch)
+    calls = []
 
-    class FakeResponse:
-        def __enter__(self):
-            return self
+    def fake_summary(symbol, interval, limit):
+        calls.append(symbol)
+        return _summary(symbol)
 
-        def __exit__(self, *_args):
-            return False
-
-        def read(self):
-            return b'{"report_type":"hourly_market_research","reports":[]}'
-
-    def fake_urlopen(request, timeout):
-        observed["url"] = request.full_url
-        observed["authorization"] = request.get_header("Authorization")
-        observed["timeout"] = timeout
-        return FakeResponse()
-
-    monkeypatch.setattr(main.urllib.request, "urlopen", fake_urlopen)
-    response = client.get("/api/v1/research/hourly/latest")
-    assert response.status_code == 200
-    assert response.json()["report_type"] == "hourly_market_research"
-    assert observed["authorization"] == "Bearer test-read-only-token"
-    assert observed["url"].endswith("/contents/docs/research/latest.json")
-    assert observed["timeout"] == 12
-    assert "test-read-only-token" not in response.text
-    assert response.headers["cache-control"].startswith("public, max-age=60")
+    monkeypatch.setattr(main, "get_research_summary", fake_summary)
+    first = client.get("/api/v1/research/hourly/latest")
+    forced = client.get("/api/v1/research/hourly/latest?force=true")
+    assert first.status_code == forced.status_code == 200
+    assert first.json()["cache_status"] == "fresh"
+    assert forced.json()["cache_status"] == "fresh"
+    assert len(calls) == 10
