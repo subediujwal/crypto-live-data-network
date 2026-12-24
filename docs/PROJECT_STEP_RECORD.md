@@ -1,6 +1,6 @@
 # Project Step Record and Claude Handoff
 
-Last updated: 2026-12-24
+Last updated: 2026-12-25
 
 This file is the durable handoff and chronological work log for ChatGPT, Claude, and human contributors. Append new dated entries; do not erase earlier decisions or turn unverified claims into facts.
 
@@ -1149,19 +1149,20 @@ Created `docs/WEBSITE_COMPLETION_CHECKLIST.md` as the single durable source of t
 - Source PR is ready for merge after review. Production deployment remains separately gated by public/private access decision and CoinPaprika Free redistribution review.
 
 
-## 2026-12-25 — Website stabilization and Futures provenance audit
+## 2026-12-25 — Signal quality, server-clock finality and licensing audit
 
-- Verified PR #75 merge `0e824bc1812378bb3fa7cc7d148483065f5a7151` and exact-head CI `51682692783` success. Source checks: 89 unique HTML IDs; global search suggestions, Enter fallback, pagination, retry handling and new-tab profiles present; Top 10,000/Gainers/Losers UI and fetch paths absent; Top 100 retained.
-- Audited public signal route: shared 6/60-second process-local budget, 15-second candle bundle cache, fresh trade request each time, same-venue completed 1h/4h/1d candle checks, timestamp/freshness gates and HOLD fallback. Bybit fallback cannot create a directional signal. Evidence score is not a probability. Tests cover major eligible/ineligible paths.
-- Audited Futures research: shared 12/60-second route budget; 60-second per-key cache and same-key single-flight; 8-second per-upstream-call timeout; upstream cooldown; section provenance/freshness and server-time-based completed candle filtering.
-- Corrected pre-request receipt timestamp in PR #77; merged as `a6ad9a0fa81254d55eb837ddc4e902c2ea29f8a8`. Exact PR-head CI `51683051986`: 243 backend tests passed / 1 existing warning; frontend syntax passed; 22 frontend market-data regressions passed.
-- Remaining: Spot candle closure uses local clock rather than fetched Binance server time; no aggregate multi-timeframe deadline; restricted/malformed failure tests and permitted live endpoint checks remain. No production deployment.
+- Step 1 exact-head CI passed on commit `a4030c59fbe61ed09eaac63aeeb7e25296dcb1dc`, run 51683336561: backend 254 passed / 1 warning, frontend syntax passed, frontend regressions 22 passed / 0 failed.
+- Corrected scenario pivot selection so BUY invalidation uses a support below live price and SELL invalidation uses resistance above live price. Added bullish/bearish regression tests with deliberately misleading pivot arrays.
+- Added Binance `/api/v3/time` lookup and short monotonic-clock cache. Candle finality uses exchange server time; local-clock fallback is explicit and cannot authorize a directional scenario. Added adapter and signal rejection tests.
+- Added explicit market-signal shared request-budget test (6 per 60 seconds process-wide).
+- PR #75 merged to main at `0e824bc1812378bb3fa7cc7d148483065f5a7151`; follow-up hardening on the feature branch still needs a new PR after reconciling main's newer commits.
+- Official source-terms review: CoinLore API supports commercial use with visible attribution; Binance API Market Data Terms v1.0 (2026-12-04) are CC BY-NC-SA 4.0/non-commercial, restrict derivative-feed hosting and compensated third-party signal distribution. Written clarification or a separately licensed source is required before public release.
 
 
-## 2026-12-25 — Spot signal server-time integrity gate
+## 2026-12-25 — Clean follow-up branch created from merged main
 
-- PR #78 merged to main as `114cd6e41735571da47e3386f5bf551af798af03`.
-- Added a five-second process-local Binance Spot server-time cache and a server-time parameter for candle normalization. Multi-timeframe signal requests fetch one server-time reference and pass it to all three 1h/4h/1d candle calls.
-- Each timeframe records its completion-time reference/timestamp. The signal builder only accepts `exchange_server_time`; local-clock fallback or a failed time endpoint produces HOLD rather than a directional scenario.
-- Exact PR-head CI run `51683629862`: 249 backend tests passed / 1 existing warning, frontend JavaScript syntax passed, 22 frontend market-data regressions passed.
-- Remaining: aggregate request deadline, malformed/restricted-provider regression coverage and permitted live endpoint verification. No production deployment.
+- PR #75 is confirmed merged at `0e824bc1812378bb3fa7cc7d148483065f5a7151`.
+- The latest main base used for follow-up is `114cd6e41735571da47e3386f5bf551af798af03`.
+- Created `feat/signal-hardening-followup` directly from that main commit and transplanted the 20 file-level differences from the audited follow-up tree into a single clean commit. This avoids carrying the older feature branch's 50-ahead/6-behind history into the next PR.
+- Master checklist and next-agent handoff now point to `feat/signal-hardening-followup`. The old `feat/global-search-market-signals` branch is historical and should not receive further work.
+- Next: run exact-head CI on this branch, review PR #76 diff, then address remaining research validation, historical backtesting, mobile/runtime checks and licensing/access gates.

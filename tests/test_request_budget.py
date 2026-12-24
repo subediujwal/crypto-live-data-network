@@ -169,6 +169,14 @@ def test_private_only_budget_rule_is_not_consumed_in_public_mode(monkeypatch):
 
 
 
+def test_public_market_signal_budget_is_six_requests_per_minute():
+    rule = next(rule for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS if rule.name == "market-signal")
+    assert rule.path == "/api/v1/analysis/signal/"
+    assert rule.limit == 6
+    assert rule.window_seconds == 60
+    assert rule.private_only is False
+
+
 def test_analyst_report_budget_is_private_only_and_bounded():
     rule = next(rule for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS if rule.name == "analyst-report")
     assert rule.path == "/api/v1/analysis/analyst/"

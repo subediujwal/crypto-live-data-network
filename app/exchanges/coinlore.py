@@ -47,6 +47,7 @@ class CoinLoreAdapter:
         self._last_request_started = 0.0
         self._cooldown_until = 0.0
         self._cache: tuple[float, dict] | None = None
+        self._top100_cache: tuple[float, dict] | None = None
         self._directory_lock = threading.Lock()
         self._directory_assets_cache: tuple[float, list[dict], str] | None = None
         self._directory_price_cache: dict[str, tuple[float, dict]] = {}
@@ -652,19 +653,24 @@ class CoinLoreAdapter:
             "cache_age_seconds": round(age, 2),
         }
 
-    def get_top_market_cap(self) -> dict:
+    def get_top_market_cap(self, *, limit: int | None = None) -> dict:
+        target_limit = self.limit if limit is None else limit
+        if (not isinstance(target_limit, int) or isinstance(target_limit, bool)
+                or target_limit not in (100, self.limit)):
+            raise ValueError("limit must be 100 or the full configured Top 10,000 snapshot size")
         with self._lock:
             now = time.monotonic()
-            if self._cache is not None and now - self._cache[0] < self.cache_ttl_seconds:
-                cached = self._cache[1]
+            cache = self._cache if target_limit == self.limit else self._top100_cache
+            if cache is not None and now - cache[0] < self.cache_ttl_seconds:
+                cached = cache[1]
                 return {**cached, "cache_status": "cached",
-                        "cache_age_seconds": round(now - self._cache[0], 2)}
+                        "cache_age_seconds": round(now - cache[0], 2)}
 
             normalized = []
             provider_timestamps = []
             provider_page_timestamps = []
             collection_started_at = datetime.now(timezone.utc).isoformat()
-            for start in range(0, self.limit, self.page_size):
+            for start in range(0, target_limit, self.page_size):
                 query = urlencode({"start": start, "limit": self.page_size, "currency": "USD"})
                 url = f"{self.base_url}{self.endpoint}?{query}"
                 payload = self._request_json(url)
@@ -689,9 +695,9 @@ class CoinLoreAdapter:
                             "CoinLore page returned an invalid synced_at timestamp."
                         ) from exc
                     provider_timestamps.append(page_source_timestamp)
-                if start < self.limit - self.page_size and meta.get("next_start") != start + self.page_size:
+                if start < target_limit - self.page_size and meta.get("next_start") != start + self.page_size:
                     raise CoinLoreDataError("CoinLore pagination sequence was incomplete.")
-                if start == self.limit - self.page_size and meta.get("next_start") not in (None, self.limit):
+                if start == target_limit - self.page_size and meta.get("next_start") not in (None, target_limit):
                     raise CoinLoreDataError("CoinLore final page returned an unexpected next offset.")
 
                 page_coins = []
@@ -756,16 +762,17 @@ class CoinLoreAdapter:
                 })
                 for row in page_coins:
                     row["received_at"] = page_received_at
-                with self._refresh_state_lock:
-                    if self._refresh_status == "refreshing":
-                        self._refresh_partial_coins.extend(page_coins)
-                        self._refresh_partial_received_at = page_received_at
-                        self._refresh_pages_completed = start // self.page_size + 1
+                if target_limit == self.limit:
+                    with self._refresh_state_lock:
+                        if self._refresh_status == "refreshing":
+                            self._refresh_partial_coins.extend(page_coins)
+                            self._refresh_partial_received_at = page_received_at
+                            self._refresh_pages_completed = start // self.page_size + 1
 
             normalized.sort(key=lambda row: row["market_cap_rank"])
-            if len({row["id"] for row in normalized}) != self.limit:
+            if len({row["id"] for row in normalized}) != target_limit:
                 raise CoinLoreDataError("CoinLore returned duplicate asset IDs in the Top 10,000 snapshot.")
-            if len(normalized) != self.limit or [row["market_cap_rank"] for row in normalized] != list(range(1, self.limit + 1)):
+            if len(normalized) != target_limit or [row["market_cap_rank"] for row in normalized] != list(range(1, target_limit + 1)):
                 raise CoinLoreDataError("CoinLore rankings were incomplete, duplicated, or not ranked 1–10,000.")
             known_market_caps = [
                 row["market_cap_usd"] for row in normalized
@@ -775,9 +782,10 @@ class CoinLoreAdapter:
                    for i in range(len(known_market_caps) - 1)):
                 raise CoinLoreDataError("CoinLore market-cap values did not descend with the reported ranks.")
 
-            with self._refresh_state_lock:
-                if self._refresh_status == "refreshing":
-                    self._refresh_pages_completed = self.limit // self.page_size
+            if target_limit == self.limit:
+                with self._refresh_state_lock:
+                    if self._refresh_status == "refreshing":
+                        self._refresh_pages_completed = target_limit // self.page_size
             received_at = datetime.now(timezone.utc).isoformat()
             collection_finished_at = received_at
             for row in normalized:
@@ -785,7 +793,7 @@ class CoinLoreAdapter:
             distinct_provider_timestamps = set(provider_timestamps)
             if len(distinct_provider_timestamps) > 1:
                 provider_timestamp_consistency = "mixed_provider_snapshots"
-            elif len(provider_timestamps) != self.limit // self.page_size:
+            elif len(provider_timestamps) != target_limit // self.page_size:
                 provider_timestamp_consistency = "incomplete_provider_timestamps"
             else:
                 provider_timestamp_consistency = "consistent_provider_snapshot"
@@ -795,7 +803,9 @@ class CoinLoreAdapter:
                 "source_url": f"{self.base_url}{self.endpoint}",
                 "sort": "market_cap_desc",
                 "quote_currency": "USD",
-                "limit": self.limit,
+                "limit": target_limit,
+                "pages_total": target_limit // self.page_size,
+                "snapshot_scope": "top_100_preview" if target_limit == 100 else "complete_top_10000",
                 "received_at": received_at,
                 "collection_started_at": collection_started_at,
                 "collection_finished_at": collection_finished_at,
@@ -815,5 +825,9 @@ class CoinLoreAdapter:
                     "All rows remain live_verified=false because aggregated quotes are not venue-native latest trades.",
                 ],
             }
-            self._cache = (time.monotonic(), result)
+            cache_entry = (time.monotonic(), result)
+            if target_limit == self.limit:
+                self._cache = cache_entry
+            else:
+                self._top100_cache = cache_entry
             return result

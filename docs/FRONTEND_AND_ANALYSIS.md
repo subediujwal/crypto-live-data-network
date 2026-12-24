@@ -1,32 +1,28 @@
 # Frontend and analysis
 
 ## Dashboard
+The responsive dashboard is served by FastAPI at `/`; static assets are mounted at `/static`. It uses browser-native HTML, CSS and JavaScript with no frontend build dependency.
 
-The responsive FastAPI-served dashboard uses browser-native HTML, CSS and JavaScript. The landing page is deliberately idle and offers Global Coin Search and Market Research & Signals as the primary entry points.
-
-Current browser sections include:
-- Global Coin Search backed by the CoinLore global asset catalogue/search API. Selecting a result opens its individual research profile in a separate tab.
-- Top 100 market-cap overview, kept distinct from the retired Top 10,000 browser directory.
-- On-demand Binance Spot Market Research & Signals with conditional BUY/SELL/HOLD scenarios. Directional scenarios require completed 1h/4h/1d Spot candles checked against Binance server time and a fresh same-pair trade. If the server-time reference or any required evidence is unavailable, the UI receives HOLD/no opportunity.
-- A separate on-demand Binance USD-M Futures research workspace for descriptive derivatives metrics; it is not a Spot signal and does not use account or order endpoints.
-- Venue-specific charts, exchange comparisons, technical-analysis and saved hourly research views.
-
-The legacy Top 10,000 snapshot API/cache remains available in the backend for optional research use, but the browser no longer requests it. Top Gainers/Top Losers navigation and UI are retired. Do not reintroduce the heavy directory without a demonstrated need.
+The home page links to hourly research, Binance Futures research and the global market directory. Secondary sections include market overview, Top Gainers/Losers, Top 10,000, Top 100, global search, exchange-specific charts, venue comparison, technical analysis and data-quality/API documentation.
 
 ## Asset directory and coin research
+- The CoinLore Top 10,000 directory displays rank, asset identity, USD price, market cap, 24-hour change and explicit data status. It supports filtering, pagination, progress/partial states and retry.
+- Selecting an asset opens its `/asset/{coin_id}?rank={rank}` research profile in a separate browser tab; the directory remains open.
+- The profile loads provider sections on demand, including quote, project profile, markets, liquidity, social statistics, daily history, intraday history, sparklines, technicals, performance, forecast and CoinLore MCP research.
+- Section availability and timestamps are independent. Partial provider coverage is not presented as a complete profile.
+- The profile daily candlestick chart uses CoinLore aggregated USD OHLCV, not exchange-native trade data. It remains not live-verified.
 
-- Global Coin Search is the primary asset-discovery workflow; provider search returns up to 20 ranked matches and does not imply exhaustive coverage.
-- Search results preserve provider identity and open `/asset/{coin_id}` in a new browser tab.
-- Individual profiles load CoinLore research sections on demand and display daily aggregated USD OHLCV candles where available. The chart is not an exchange-specific live feed.
-- Missing provider fields remain unavailable rather than inferred; each section preserves its own source, receipt time and availability.
-- The Top 100 overview is an aggregated market-cap snapshot and remains separate from venue-native exchange data.
+## Top 100 and global search
+The Top 100 table uses CoinPaprika aggregated USD market-cap rankings with a labelled CoinLore fallback. The table paginates 100 assets in groups of 20. It displays source attribution, provider timestamps and service receipt time. Aggregated values are not exchange-specific trades or executable liquidity. The CoinPaprika attribution has a dedicated bold, distinct-color style.
 
-## Analysis and research
+Global asset catalogue/search uses CoinLore metadata and batched quote retrieval. If quote data is missing or unavailable, the asset identity remains visible and the price remains unavailable rather than being coerced to zero.
 
-- Binance Spot technical indicators and multi-timeframe candle analysis are descriptive; candle bucket boundaries are not latest-trade timestamps.
-- The public signal route is bounded at 6 requests per 60 seconds and only emits a directional conditional scenario after same-symbol Binance Spot candle and fresh-trade checks. Binance server time is required to classify candle completion for this route.
-- Binance Futures derivatives research is separate from Spot market research and is descriptive only. Funding, open interest, taker flow, ratios, order-book data and completed candles retain their own source/freshness states.
-- No UI feature places orders or enables automated trading.
+## Exchange chart and analysis workspace
+- The pair chart uses venue-native Coinbase USD products for the mapped BTC/ETH overview/chart path; the visible chart title identifies the actual product and quote currency.
+- Candle bucket times are not latest-trade timestamps. The chart keeps source and service receipt metadata visible and does not claim that historical candles are live-verified.
+- The separate Binance analysis workspace calculates RSI, MACD, EMA, Bollinger Bands, ATR, VWAP, momentum, realized volatility, support/resistance, breakout and market-structure fields from Binance Spot candles.
+- The API also exposes independent 1h, 4h and 1d Binance multi-timeframe analysis with partial-failure reporting.
+- Binance Futures research is a separate read-only workspace and must not be conflated with Spot data.
 
 ## Scheduled research status
 The dashboard includes an hourly-research presentation and reads saved JSON report files. The publisher script can create a latest report and bounded 24-run history, but the current GitHub Actions workflow is manual `workflow_dispatch` only. It is not an active hourly schedule. The source repository is private, so anonymous raw-file delivery is not available. Do not describe the research feed as running hourly or publicly available until schedule and publication path are verified.
