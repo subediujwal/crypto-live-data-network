@@ -39,12 +39,15 @@ def test_dashboard_and_static_assets_are_served():
     assert 'class="resource-grid"' not in page.text
     assert 'id="global-search"' in page.text
     assert 'data-open-view="hourly-research"' in page.text
-    assert 'id:"top-gainers"' in script.text
-    assert 'id:"top-losers"' in script.text
-    assert 'id="top-gainers-rows"' in page.text
-    assert 'id="top-losers-rows"' in page.text
-    assert "function renderTopMovers()" in script.text
-    assert page.text.index('id="overview"') < page.text.index('id="top-1000"') < page.text.index('id="top-coins"') < page.text.index('id="chart"')
+    assert 'id:"top-gainers"' not in script.text
+    assert 'id:"top-losers"' not in script.text
+    assert 'id="top-gainers-rows"' not in page.text
+    assert 'id="top-losers-rows"' not in page.text
+    assert "function renderTopMovers()" not in script.text
+    assert 'id="top-1000"' not in page.text
+    assert 'id="market-research"' in page.text
+    assert 'id="analyst-scenarios"' in page.text
+    assert page.text.index('id="overview"') < page.text.index('id="market-research"') < page.text.index('id="top-coins"') < page.text.index('id="chart"')
     assert 'id="price-chart"' in page.text
     # The landing page is idle. Market providers are queried only after a user
     # opens the relevant research or market workspace; no periodic browser polling.
