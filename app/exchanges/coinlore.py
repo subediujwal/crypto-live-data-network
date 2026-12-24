@@ -1,4 +1,4 @@
-"""Keyless CoinLore adapter for the Top-1,000 aggregated market directory.
+"""Keyless CoinLore adapter for the Top-10,000 aggregated market directory.
 
 CoinLore documents commercial and personal use with visible attribution, no
 API key, no monthly quota, 100 records per page, and market snapshots refreshed
@@ -26,7 +26,7 @@ class CoinLoreAdapter:
     base_url = "https://api.coinlore.net/api/v2"
     endpoint = "/tickers/"
     source = "CoinLore API (aggregated market data)"
-    limit = 1000
+    limit = 10000
     page_size = 100
     cache_ttl_seconds = 300
 
@@ -96,7 +96,7 @@ class CoinLoreAdapter:
                     provider_timestamps.append(meta["synced_at"])
                 if start < self.limit - self.page_size and meta.get("next_start") != start + self.page_size:
                     raise CoinLoreDataError("CoinLore pagination sequence was incomplete.")
-                if start == self.limit - self.page_size and meta.get("next_start") not in (None, 1000):
+                if start == self.limit - self.page_size and meta.get("next_start") not in (None, self.limit):
                     raise CoinLoreDataError("CoinLore final page returned an unexpected next offset.")
 
                 for item in rows:
@@ -128,7 +128,7 @@ class CoinLoreAdapter:
 
             normalized.sort(key=lambda row: row["market_cap_rank"])
             if len(normalized) != self.limit or [row["market_cap_rank"] for row in normalized] != list(range(1, self.limit + 1)):
-                raise CoinLoreDataError("CoinLore rankings were incomplete, duplicated, or not ranked 1–1,000.")
+                raise CoinLoreDataError("CoinLore rankings were incomplete, duplicated, or not ranked 1–10,000.")
             if any(normalized[i]["market_cap_usd"] < normalized[i + 1]["market_cap_usd"] for i in range(len(normalized) - 1)):
                 raise CoinLoreDataError("CoinLore market-cap values did not descend with the reported ranks.")
 
