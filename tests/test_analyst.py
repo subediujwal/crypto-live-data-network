@@ -173,3 +173,29 @@ def test_report_rejects_naive_generated_time_and_invalid_skew_configuration():
         assert "finite positive" in str(exc)
     else:
         raise AssertionError("Infinite event skew must be rejected.")
+
+
+def test_trade_for_a_different_base_asset_is_not_used_as_reference_or_spread():
+    wrong_asset = _trade("bybit", "USDT", 100.1)
+    wrong_asset["symbol"] = "ETHUSDT"
+    report = build_analyst_report(
+        "BTCUSDT", _timeframes(),
+        [_trade("binance", "USDT", 100), wrong_asset],
+        generated_at=GENERATED,
+    )
+    assert report["current_market"]["source"] == "binance"
+    assert report["data_quality"]["quote_compatible_recent_trade_venues"] == 1
+    assert report["data_quality"]["venue_spread_pct"] is None
+
+
+def test_trade_that_was_fresh_at_receipt_but_stale_at_report_time_is_rejected():
+    delayed = _trade(
+        "binance", "USDT", 100,
+        event="2026-12-25T11:59:00+00:00",
+        received="2026-12-25T11:59:01+00:00",
+    )
+    report = build_analyst_report(
+        "BTCUSDT", _timeframes(), [delayed], generated_at=GENERATED
+    )
+    assert report["current_market"]["price"] is None
+    assert report["data_quality"]["reference_trade_status"] == "unavailable"
