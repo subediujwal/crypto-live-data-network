@@ -97,6 +97,7 @@ def test_default_budgets_cover_expensive_routes_not_health_or_status():
         ("analysis-candles", "/api/v1/analysis/multi-timeframe/"),
         ("analysis-candles", "/api/v1/research/summary/"),
         ("analysis-candles", "/assistant/market/"),
+        ("analyst-report", "/api/v1/analysis/analyst/"),
         ("coin-directory-search", "/api/v1/coins"),
         ("coinpaprika-top100", "/api/v1/coins/top-market-cap"),
     }
@@ -154,3 +155,22 @@ def test_rules_sharing_a_budget_must_have_matching_limits():
     )
     with pytest.raises(ValueError):
         GlobalRequestBudgetMiddleware(_app(), rules=rules)
+
+def test_private_only_budget_rule_is_not_consumed_in_public_mode(monkeypatch):
+    rule = GlobalRequestBudgetRule("private-analyst", "/analyst/", 3, 60, private_only=True)
+    middleware = GlobalRequestBudgetMiddleware(_app(), rules=(rule,))
+
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    assert middleware._rule_for("/analyst/BTCUSDT", "GET") is None
+
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    assert middleware._rule_for("/analyst/BTCUSDT", "GET") == rule
+
+
+
+def test_analyst_report_budget_is_private_only_and_bounded():
+    rule = next(rule for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS if rule.name == "analyst-report")
+    assert rule.path == "/api/v1/analysis/analyst/"
+    assert rule.limit == 3
+    assert rule.window_seconds == 60
+    assert rule.private_only is True

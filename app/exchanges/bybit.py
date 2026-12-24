@@ -71,6 +71,77 @@ class BybitAdapter:
             "fallback": None,
         }
 
+    def get_recent_trade(self, symbol: str, max_age_seconds: int = 30, category: str = "spot") -> dict:
+        """Fetch the latest Bybit V5 trade and verify its exchange event timestamp."""
+        normalized = symbol.strip().upper()
+        if not normalized.isalnum() or not 5 <= len(normalized) <= 30:
+            raise ValueError("Use a venue-native Bybit symbol such as BTCUSDT.")
+        if category != "spot":
+            raise ValueError("Recent trade observations are currently restricted to Bybit Spot.")
+        if not isinstance(max_age_seconds, int) or isinstance(max_age_seconds, bool) or not 1 <= max_age_seconds <= 300:
+            raise ValueError("max_age_seconds must be between 1 and 300.")
+
+        url = f"{self.base_url}/v5/market/recent-trade?{urlencode({'category': category, 'symbol': normalized, 'limit': 1})}"
+        try:
+            payload = json.loads(self._http_get(url, self.timeout_seconds).decode("utf-8"))
+        except ExchangeDataError:
+            raise
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ExchangeDataError("Bybit returned malformed recent-trade JSON.") from exc
+        if not isinstance(payload, dict) or payload.get("retCode") != 0:
+            message = payload.get("retMsg") if isinstance(payload, dict) else None
+            raise ExchangeDataError(
+                f"Bybit returned an unsuccessful recent-trade response{': ' + str(message) if message else ''}."
+            )
+        result = payload.get("result")
+        rows = result.get("list") if isinstance(result, dict) else None
+        if not isinstance(rows, list) or not rows:
+            raise ExchangeDataError("Bybit returned no recent trade records.")
+
+        parsed = []
+        for row in rows:
+            if not isinstance(row, dict) or row.get("symbol") not in (None, normalized):
+                raise ExchangeDataError("Bybit recent trade did not match the requested symbol.")
+            if isinstance(row.get("time"), bool):
+                raise ExchangeDataError("Bybit returned an invalid recent-trade timestamp.")
+            try:
+                event_ms = int(row["time"])
+                price = Decimal(str(row["price"]))
+                size = Decimal(str(row["size"]))
+                trade_id = str(row["execId"]).strip()
+            except (KeyError, TypeError, ValueError, InvalidOperation, OverflowError) as exc:
+                raise ExchangeDataError("Bybit returned malformed recent-trade fields.") from exc
+            if (event_ms <= 0 or not price.is_finite() or price <= 0
+                    or not size.is_finite() or size <= 0 or not trade_id):
+                raise ExchangeDataError("Bybit returned invalid recent-trade values.")
+            try:
+                event_time = datetime.fromtimestamp(event_ms / 1000, timezone.utc)
+            except (OverflowError, OSError, ValueError) as exc:
+                raise ExchangeDataError("Bybit returned an out-of-range recent-trade timestamp.") from exc
+            parsed.append((event_time, event_ms, price, size, trade_id, row.get("side")))
+
+        event_time, event_ms, price, size, trade_id, side = max(parsed, key=lambda item: item[1])
+        received = datetime.now(timezone.utc)
+        age_ms = int((received - event_time).total_seconds() * 1000)
+        verified = -5000 <= age_ms <= max_age_seconds * 1000
+        return {
+            "exchange": self.exchange,
+            "symbol": normalized,
+            "price": str(price),
+            "size": str(size),
+            "trade_id": trade_id,
+            "side": side if isinstance(side, str) and side in {"Buy", "Sell"} else None,
+            "source": self.source,
+            "source_url": url,
+            "source_timestamp": event_time.isoformat(),
+            "received_at": received.isoformat(),
+            "source_age_ms": age_ms,
+            "timestamp_semantics": "Bybit recent-trade time is the exchange execution event timestamp in milliseconds.",
+            "data_status": "verified_recent_trade" if verified else "stale_recent_trade",
+            "live_verified": verified,
+            "category": category,
+        }
+
     def get_klines(self, symbol: str, interval: str, limit: int = 100, category: str = "spot") -> dict:
         """Fetch Bybit V5 OHLCV candles without blending them with another venue."""
         normalized = symbol.strip().upper()

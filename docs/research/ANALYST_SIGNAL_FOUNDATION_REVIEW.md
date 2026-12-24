@@ -112,3 +112,19 @@ The branch's GitHub Actions run `51671619703` passed: 170 backend tests, fronten
 ## Final merge verification
 
 The pure contract is merged into current `main` at `3438b0282223c2a5f1571db6b6cabbfe731a11dc`. PR #42 head CI run `51671816234` and post-merge main CI run `51671918147` both succeeded. Final test count: 171 backend tests passed (one existing warning), frontend JavaScript syntax passed, frontend market-data regression tests passed. The pure module remains unconnected to API/UI until access control and request-cost controls are resolved.
+
+
+## Implementation status — private analyst API integration (2026-12-25)
+
+A feature-branch implementation now wires the existing pure contract into `GET /api/v1/analysis/analyst/{symbol}`:
+
+- Five Binance Spot timeframe analyses: 15m, 1h, 4h, 6h and 1d, 250 candles each.
+- Reuses the existing 15-second single-timeframe candle cache and refreshes Binance, Bybit Spot and Coinbase recent trades for each report.
+- Bybit recent-trade support uses the documented public `GET /v5/market/recent-trade` endpoint and validates exchange execution time, freshness, symbol, price, size and execution ID.
+- The route is private-mode-only and protected by existing HTTP Basic authentication. A separate shared process-local private-only budget permits 3 requests per 60 seconds.
+- Candle and trade failures/timeouts remain unavailable rather than being filled with estimates. The pure analyst contract enforces quote/base matching and event-time alignment.
+- The report explicitly marks itself as research-only: no trading signal and no execution. Confidence remains a non-probabilistic evidence score.
+- Exact-head CI run `51679083015` passed: 224 backend tests, frontend JavaScript syntax, and 22 frontend market-data regressions (one existing Starlette warning).
+- This is a feature branch, not yet merged or deployed. The separate public static website does not call this API, and a private-only endpoint must not be exposed to that public frontend without an explicit access-model decision.
+
+Remaining: PR review/merge, selected-coin UI integration after access decision, scanner/signal lifecycle/archive, and production verification. No deployment is part of this step.

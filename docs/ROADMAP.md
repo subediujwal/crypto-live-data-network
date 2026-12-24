@@ -41,7 +41,7 @@ This roadmap describes the current GitHub `main` implementation, not the older p
 - [x] On-demand AI-friendly research summary with candle-window and recent-trade provenance.
 - [x] Read-only Binance Futures research snapshot.
 - [x] Pure five-timeframe analyst report contract (15m, 1h, 4h, 6h, 1d) with quote-safe reference selection, event-time alignment, duplicate-timeframe rejection and bounded non-probabilistic evidence scoring.
-- [ ] Integrate the analyst contract into a bounded, access-controlled API with independently reported candle coverage and recent-trade freshness.
+- [x] Integrate the analyst contract into a bounded, private-mode-only API route with independently reported candle coverage and recent-trade freshness (feature branch; merge and deployment remain gated).
 - [ ] Evidence-gated BUY/SELL/HOLD research scenarios, with no-opportunity states and no execution capability.
 - [ ] Cross-venue and cross-timeframe comparison with explicit quote-currency and time-alignment rules.
 - [ ] Historical signal evaluation and a durable archive with verified retention semantics.
