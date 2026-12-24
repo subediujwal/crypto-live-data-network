@@ -88,6 +88,17 @@ test("price refresh lock prevents overlapping provider requests", async () => {
   assert.equal(h.context.pricesLoading, false);
 });
 
+test("top-ten section loads CoinGecko market-cap rankings and labels aggregated data", () => {
+  assert.match(source, /\/api\/v1\/coins\/top-market-cap/);
+  assert.match(source, /loadTopCoins\(\)/);
+  assert.match(source, /setInterval\(\(\)=>\{if\(!document\.hidden\)loadTopCoins\(\);\},60000\)/);
+  assert.match(source, /AGGREGATED · NOT LIVE-VERIFIED/);
+  assert.match(source, /No stale rankings are presented as current/);
+  assert.match(html, /id="top-coins"/);
+  assert.match(html, /id="top-coin-rows"/);
+  assert.match(html, /MARKET CAP · USD/);
+});
+
 test("production startup guards the optional refresh button and chart defaults to Coinbase", () => {
   assert.match(source, /const refreshButton=\$\("refresh"\);if\(refreshButton\)refreshButton\.addEventListener/);
   assert.match(source, /loadHealth\(\);loadPrices\(\);loadGlobalCoins\(\);loadExchangeSnapshots\(\);/);
