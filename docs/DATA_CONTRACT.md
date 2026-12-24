@@ -83,9 +83,9 @@ This bridge is intended to test whether browser-based AI clients can retrieve th
 
 
 ## Top 1,000 by market capitalization
-- `GET /api/v1/coins/top-market-cap-1000` returns exactly 1,000 CoinMarketCap listings sorted by `cmc_rank` (market-cap rank) with USD quotes.
+- `GET /api/v1/coins/top-market-cap-1000` returns exactly 1,000 CoinLore listings sorted by provider `rank` with USD quotes, fetched as ten sequential 100-row pages.
 - Each row contains provider ID, name, symbol, rank, USD price, USD market cap, 24-hour volume/change, provider quote timestamp, and service receipt timestamp.
 - The response is aggregated and always `live_verified=false`; it is not a venue-native trade, executable liquidity, or a Binance/Coinbase/Bybit/Kraken listing assertion.
-- The adapter requires the server-side `CMC_PRO_API_KEY`. Missing credentials return 503 with setup instructions; the key is never exposed to the browser.
+- The adapter uses CoinLore's keyless `/api/v2/tickers/` API; no credentials are required. It preserves provider `meta.synced_at` per row and service receipt time, validates continuous ranks 1–1,000 and descending market-cap values, and caches for five minutes.
 - Successful results are cached for 1,200 seconds and the dashboard polls every 20 minutes. CMC documents 1 credit per 250 listings returned; 1,000 rows therefore cost 4 credits per upstream refresh. At 20-minute intervals, a 30-day month is approximately 8,640 credits if all polls reach upstream, within the currently listed 15,000-credit Basic allowance before other API usage.
 - CMC's published commercial terms limit the license to one registered product, with end users using the product for personal, non-commercial purposes; data may appear only as part of the product, not as a standalone data feed. Prominent attribution is required. The owner must register/accept the current terms for the website before enabling public data display.
