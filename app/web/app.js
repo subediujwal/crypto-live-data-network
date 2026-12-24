@@ -699,8 +699,81 @@ if(globalSearch){
   }
  });
  globalResults.addEventListener("click",event=>{
-   const resource=event.target.closest("[data-search-resource]");
-   if(resource)openResource(resource.dataset.searchResource);
+  const resource=event.target.closest("[data-search-resource]");
+  if(resource)openResource(resource.dataset.searchResource);
+ });
+ globalClear.addEventListener("click",()=>{globalSearch.value="";globalSearch.focus();globalResults.hidden=true;globalClear.style.display="none";});
+ document.addEventListener("click",event=>{if(!event.target.closest(".global-search-wrap"))globalResults.hidden=true;});
+}
+
+const assetMatch=window.location.pathname.match(/^\/asset\/(\d{1,20})$/);
+if(assetMatch){document.body.dataset.view="coin-research";const initialRank=Number(new URLSearchParams(window.location.search).get("rank")||0);loadCoinResearch(assetMatch[1],initialRank);}
+window.addEventListener("popstate",()=>{const match=window.location.pathname.match(/^\/asset\/(\d{1,20})$/);if(match){document.body.dataset.view="coin-research";loadCoinResearch(match[1],Number(new URLSearchParams(window.location.search).get("rank")||0));}else goHome();});
+if($("research-refresh"))$("research-refresh").addEventListener("click",()=>loadHourlyResearch(true));
+/* Market data is loaded only after the user opens its research workspace. */
+
+let chartLoading=false;
+let chartReloadRequested=false;
+let chartRequestId=0;
+async function loadChart(){
+ if(chartLoading){chartReloadRequested=true;chartRequestId++;return;}
+ chartLoading=true;
+ const requestId=++chartRequestId;
+ const interval=$("chart-interval").value;
+ const symbol=$("chart-symbol").value.trim().toUpperCase();
+ const canvas=$("price-chart");
+ const empty=$("chart-empty");
+ let product="BTC-USD";
+ $("chart-title").textContent=symbol+" · "+interval+" · COINBASE";
+ $("chart-meta").textContent="Requesting 80 Coinbase candles…";
+ empty.textContent="Loading Coinbase candlestick data…";
+ empty.classList.remove("hidden");
+ try{
+  if(!/^[A-Z0-9]{5,20}$/.test(symbol))throw new Error("Enter a valid pair such as BTCUSDT.");
+  const quote=symbol.endsWith("USDT")?"USDT":symbol.endsWith("USD")?"USD":null;
+  if(!quote)throw new Error("Coinbase chart requires a USD- or USDT-quoted pair such as BTCUSDT.");
+  let base=symbol.slice(0,-quote.length);
+  if(base==="XBT")base="BTC";
+  product=base+"-USD";
+  const granularity={"1m":"ONE_MINUTE","5m":"FIVE_MINUTE","15m":"FIFTEEN_MINUTE","1h":"ONE_HOUR","4h":"FOUR_HOUR","1d":"ONE_DAY"}[interval];
+  const seconds={"1m":60,"5m":300,"15m":900,"1h":3600,"4h":14400,"1d":86400}[interval];
+  if(!granularity||!seconds)throw new Error("This timeframe is not supported by Coinbase.");
+  const endSec=Math.floor(Date.now()/1000);
+  const startSec=endSec-seconds*80;
+  const params=new URLSearchParams({granularity,start:String(startSec),end:String(endSec)});
+  const d=await get("/api/v1/candles/coinbase/"+encodeURIComponent(product)+"?"+params.toString());
+  if(requestId!==chartRequestId)return;
+  if(!Array.isArray(d.candles)||d.candles.length<2)throw new Error("Coinbase returned fewer than two candles.");
+  const candles=d.candles;
+  const values=candles.map(c=>({o:Number(c.open),h:Number(c.high),l:Number(c.low),c:Number(c.close)}));
+  if(values.some(v=>![v.o,v.h,v.l,v.c].every(Number.isFinite)))throw new Error("Coinbase returned invalid candle values.");
+  const rect=canvas.getBoundingClientRect();
+  const width=Math.max(320,Math.floor(rect.width||canvas.parentElement.clientWidth-34));
+  const height=Math.max(220,Math.floor(rect.height||310));
+  const ratio=Math.min(window.devicePixelRatio||1,2);
+  canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
+  const ctx=canvas.getContext("2d");
+  if(!ctx)throw new Error("This browser could not create a chart drawing surface.");
+  ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,width,height);
+  const max=Math.max(...values.map(v=>v.h));const min=Math.min(...values.map(v=>v.l));
+  const range=max-min||Math.max(max*.001,1);
+  const pad={top:18,right:76,bottom:28,left:8};const plotW=width-pad.left-pad.right;const plotH=height-pad.top-pad.bottom;
+  const pricePlotH=plotH*.72;const volumeTop=pad.top+pricePlotH+12;const volumePlotH=Math.max(0,plotH-pricePlotH-12);
+  const y=v=>pad.top+(max-v)/range*pricePlotH;
+  ctx.font="11px monospace";ctx.textAlign="left";ctx.lineWidth=1;
+  for(let i=0;i<=4;i++){
+   const value=max-range*i/4,yy=pad.top+pricePlotH*i/4;
+   ctx.strokeStyle="#e2e8f0";ctx.beginPath();ctx.moveTo(pad.left,yy);ctx.lineTo(width-pad.right,yy);ctx.stroke();
+   ctx.fillStyle="#64748b";ctx.fillText(value.toLocaleString("en-US",{maximumFractionDigits:2}),width-pad.right+7,yy+4);
+  }
+  const step=plotW/candles.length;const body=Math.max(2,Math.min(13,step*.62));
+  const maxVolume=Math.max(0,...candles.map(c=>Number(c.volume)||0));
+  ctx.strokeStyle="#e2e8f0";ctx.beginPath();ctx.moveTo(pad.left,volumeTop-6);ctx.lineTo(width-pad.right,volumeTop-6);ctx.stroke();
+  ctx.fillStyle="#64748b";ctx.font="9px monospace";ctx.fillText("VOLUME",pad.left,volumeTop+10);
+  candles.forEach((c,i)=>{
+   const volume=Number(c.volume)||0;const barHeight=maxVolume>0?volume/maxVolume*Math.max(0,volumePlotH-14):0;
+   const x=pad.left+step*(i+.5);ctx.fillStyle=Number(c.close)>=Number(c.open)?"#16a34a":"#dc2626";ctx.globalAlpha=.48;
+   ctx.fillRect(x-body/2,volumeTop+volumePlotH-barHeight,body,barHeight);ctx.globalAlpha=1;
   });
   values.forEach((v,i)=>{
    const x=pad.left+step*(i+.5);const rising=v.c>=v.o;const color=rising?"#16a34a":"#dc2626";
