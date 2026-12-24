@@ -34,7 +34,7 @@ def test_top_10000_fetches_one_hundred_pages_normalizes_and_caches():
     adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None)
     result = adapter.get_top_market_cap()
 
-    assert len(calls) == 1000
+    assert len(calls) == 100
     assert len(result["coins"]) == 10000
     assert [row["market_cap_rank"] for row in result["coins"]] == list(range(1, 10001))
     assert result["coins"][0]["name"] == "Asset 1"
@@ -45,7 +45,7 @@ def test_top_10000_fetches_one_hundred_pages_normalizes_and_caches():
 
     cached = adapter.get_top_market_cap()
     assert cached["cache_status"] == "cached"
-    assert len(calls) == 10
+    assert len(calls) == 100
 
 
 def test_top_10000_rejects_incomplete_page():
