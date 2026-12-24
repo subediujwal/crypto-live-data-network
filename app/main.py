@@ -10,6 +10,7 @@ import threading
 import time
 
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -51,6 +52,18 @@ _RESEARCH_SUMMARY_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_
 WEB_DIR = Path(__file__).parent / "web"
 app.add_middleware(GlobalRequestBudgetMiddleware)
 app.add_middleware(AccessControlMiddleware)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "https://new-research-market-dashboard.onrender.com",
+        "http://localhost:5173",
+    ],
+    allow_methods=["GET", "OPTIONS"],
+    allow_headers=["Accept", "Content-Type"],
+    expose_headers=["Retry-After"],
+    allow_credentials=False,
+    max_age=600,
+)
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
 def _find_request_budget_middleware(app_instance):
