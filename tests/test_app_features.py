@@ -406,3 +406,36 @@ def test_top_10000_refresh_endpoint_allows_explicit_retry(monkeypatch):
     assert response.status_code == 200
     assert response.json()["status"] == "refreshing"
     assert received["force"] is True
+
+
+def test_coin_research_api_returns_source_sections(monkeypatch):
+    from app import main
+    sample = {
+        "schema_version": "1.0", "asset_id": "90",
+        "source": "CoinLore API", "data_status": "partial",
+        "live_verified": False, "available_sections": ["quote"],
+        "unavailable_sections": ["profile"],
+        "sections": {
+            "quote": {"status": "available", "data": [{"name": "Bitcoin"}]},
+            "profile": {"status": "unavailable", "error": "not found"},
+        },
+    }
+    monkeypatch.setattr(main.coinlore_adapter, "get_coin_research", lambda coin_id: sample)
+    response = client.get("/api/v1/coin-research/90")
+    assert response.status_code == 200
+    assert response.json()["asset_id"] == "90"
+    assert response.json()["sections"]["quote"]["status"] == "available"
+    assert response.json()["live_verified"] is False
+
+
+def test_coin_research_api_rejects_invalid_provider_id():
+    response = client.get("/api/v1/coin-research/not-a-provider-id")
+    assert response.status_code == 422
+
+
+def test_asset_research_page_is_shareable():
+    response = client.get("/asset/90?rank=1")
+    assert response.status_code == 200
+    assert "coin-research" in response.text
+    invalid = client.get("/asset/not-an-id")
+    assert invalid.status_code == 404
