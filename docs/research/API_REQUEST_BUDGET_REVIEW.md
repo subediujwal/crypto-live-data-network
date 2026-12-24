@@ -90,3 +90,11 @@ PR #50 merged as `862d4430bbbb24066a143176bc405f8c39654ba1`. A bounded per-key s
 PR #49's Top 10,000 retry UI follow-up was audited and preserved during the branch update: it reads the API's message and Retry-After metadata, disables premature retries and restores the button after the cooldown. It was already merged as `2af4cdafcf3b389d4f51734fa044ff45b69d4bf4` and has a frontend regression test.
 
 Still pending: global application request budgets/rate limits, forced hourly research cooldown, read-only Top 10,000 status, non-blocking cold-cache GET, trusted client identity and operational metrics.
+
+
+## Status-read and cold-cache GET separation — implementation in progress
+
+- The status endpoint is being changed to call only refresh_status() and return a cached snapshot only when one is already ready. It must not start provider work.
+- The frontend explicitly calls POST /api/v1/coins/top-market-cap-10000/refresh after a read-only status response reports idle; the POST remains the only start/retry action.
+- The direct snapshot GET is being changed to return a fresh complete cached snapshot only. If none is available, it returns HTTP 202 with the refresh state and an explicit instruction to use the status/POST flow; it must not synchronously fetch 100 pages.
+- Adapter cache reads intentionally avoid the long-held fetch lock so status and cache-only reads remain responsive while the 100-page collection runs.

@@ -966,3 +966,13 @@ Important: this review note may predate the current README and implementation. D
 - During review, found PR #49 had been merged after the cache branch was created. Audited and preserved its Top 10,000 cooldown retry UI feedback by merging latest main into the cache branch before PR completion; no duplicate UI change was made.
 - No provider, Render setting, secret, paid resource, schedule, trading action or production deployment changed.
 - Remaining request-budget work: global app-level rate limits, forced hourly research cooldown, read-only Top 10,000 status, cold-cache direct GET behaviour, trusted client identity and metrics.
+
+
+## 2026-12-25 — Top 10,000 status and cold-cache GET audit
+
+- Audited all current callers before changing semantics. The frontend polls the status endpoint every five seconds while the directory view is visible; it currently relies on that GET to start a background refresh when the cache is idle.
+- Found two costly GET behaviours: status GET starts the 100-page background refresh, and the direct snapshot GET calls get_top_market_cap(), which can synchronously perform all 100 provider requests on a cold/expired cache.
+- Preserved the bounded single-flight TTL cache for historical analysis candles already present in main; no duplicate cache implementation was added.
+- Planned separation: status GET becomes read-only; frontend checks for idle then explicitly POSTs to start refresh; direct snapshot GET becomes cache-only and returns HTTP 202 with state/instructions when no complete fresh snapshot exists.
+- Add a lock-free cache read helper so status/snapshot reads do not wait on the adapter's long-held 100-page fetch lock.
+- Implementation and regression tests are in progress on fix/top-10000-readonly-status; do not merge until exact-head CI and final diff audit pass.
