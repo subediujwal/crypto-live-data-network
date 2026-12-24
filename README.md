@@ -98,3 +98,8 @@ The four-hour workflow is disabled by default and only runs on schedule after th
 - `GET /api/v1/scanners/breakouts?timeframe=4h&limit=10` — completed-candle range-break and confirmation scan.
 - Supported timeframes: 1h, 4h, 1d. See [scanner methodology](docs/SCANNERS.md).
 - DEX/DeFi integrations are not enabled until redistribution rights are confirmed; see [provider licensing review](docs/PROVIDER_LICENSE_REVIEW.md).
+
+
+## Stablecoin market monitor
+- `GET /api/v1/stablecoins/monitor` — Binance Spot stablecoin/USDT pair prices, 24h changes/volumes and deviation from 1 USDT.
+- This is exchange-local relative pricing only. It is not global stablecoin supply, market capitalization or a direct USD oracle.
