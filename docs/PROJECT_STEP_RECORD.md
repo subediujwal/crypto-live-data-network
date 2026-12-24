@@ -119,7 +119,7 @@ Important: this review note may predate the current README and implementation. D
 
 
 ### 2026-12-24 — CLDN-001: prevent missing CoinGecko prices from rendering as zero
-- Status: TESTED (CI passed on commit `876be3035905fd12a673b6d2c46ba269444bdc3a`; subsequent commits require a fresh run).
+- Status: TESTED (CI passed on commit `0ec24bce1a6b84e0449ca50ad79b7cab09b3ea9a`: 82 Python tests, 2 frontend tests, and JavaScript syntax check).
 - Baseline: inspected the current `main` documentation and implementation files, including `CLAUDE.md`, this record, `README.md`, architecture, data contract, frontend/analysis notes, roadmap, `app/main.py`, `app/exchanges/coingecko.py`, `app/web/app.js`, and existing test/workflow files.
 - Repository state: default branch `main`; latest observed main commit `5001e540dc75c39d4a9b5f488d0fc1f262c4ecac`. Existing branches `fix/binance-cooldown-dashboard-resilience` and `verify/full-project-build` are divergent from main (respectively 4 commits ahead / 40 behind, and 1 ahead / 114 behind). No open pull requests were returned. No existing branch was modified.
 - Evidence / root cause: CoinGecko's adapter intentionally maps a missing USD price to JSON `null` and labels it `price_unavailable`. The frontend formatter previously called `Number(value)` before checking for absence; JavaScript converts `null` and an empty string to numeric zero, so the UI could display a fabricated `$0.00` for a missing observation.
@@ -140,7 +140,7 @@ Important: this review note may predate the current README and implementation. D
 
 
 ### 2026-12-24 — CLDN-002: refresh analysis when chart timeframe changes
-- Status: TESTED (CI passed on commit `876be3035905fd12a673b6d2c46ba269444bdc3a`; subsequent commits require a fresh run).
+- Status: TESTED (CI passed on commit `0ec24bce1a6b84e0449ca50ad79b7cab09b3ea9a`: 82 Python tests, 2 frontend tests, and JavaScript syntax check).
 - Problem: changing the chart timeframe reloaded the candles but left the prior timeframe's indicator cards visible, so the page could show analysis for a different interval than the chart.
 - Evidence: inspected the current `app/web/app.js`; the timeframe select's change handler called only `loadChart()`, while `loadAnalysis()` already reads the selected symbol and timeframe and immediately replaces prior results with a loading state.
 - Options considered: clear the indicator panel without recalculating (rejected because users expect current timeframe analysis); recalculate analysis on every timeframe change (chosen).
@@ -155,7 +155,7 @@ Important: this review note may predate the current README and implementation. D
 
 
 ### 2026-12-24 — CLDN-003: exclude unfinished candles from indicator calculations
-- Status: TESTED (CI passed on commit `876be3035905fd12a673b6d2c46ba269444bdc3a`; subsequent commits require a fresh run).
+- Status: TESTED (CI passed on commit `0ec24bce1a6b84e0449ca50ad79b7cab09b3ea9a`: 82 Python tests, 2 frontend tests, and JavaScript syntax check).
 - Problem: Binance candle responses include an explicit `is_closed` flag, but the shared indicator calculation previously used every candle, including the currently forming candle. This could make RSI, MACD, moving averages, volatility, support/resistance and related outputs change before a candle closes.
 - Evidence: inspected `app/exchanges/binance.py` (which sets `is_closed`) and `app/analysis/indicators.py` (which previously read every supplied candle without checking finality). All current analysis API routes call the shared `analyze_candles()` function, so a central filter covers the direct, multi-timeframe and AI-summary paths.
 - Options considered: duplicate filtering in each API route (rejected as easy to miss in future routes); drop the unfinished candle centrally whenever the source provides finality metadata (chosen).
@@ -174,7 +174,7 @@ Important: this review note may predate the current README and implementation. D
 
 
 ### 2026-12-24 — CLDN-004: normalize interrupted and malformed provider responses
-- Status: IMPLEMENTED; CI verification pending for this change.
+- Status: TESTED (CI passed on commit `0ec24bce1a6b84e0449ca50ad79b7cab09b3ea9a`: 82 Python tests, 2 frontend tests, and JavaScript syntax check).
 - Problem: interrupted HTTP reads can raise `http.client.IncompleteRead` or other transport exceptions outside the adapters' existing error mapping. Some valid-JSON but structurally invalid Bybit payloads could also raise `AttributeError` instead of the documented exchange error.
 - Evidence: traced HTTP request and JSON decoding paths in Binance, Coinbase, Bybit, Kraken and CoinGecko adapters. Binance candle trade-count conversion and recent-trade timestamp conversion also had malformed/out-of-range values that could escape as built-in exceptions.
 - Options considered: catch every exception broadly (rejected because it could hide programming defects); normalize expected transport/HTTP protocol exceptions and validate untrusted response structure at the adapter boundary (chosen).
@@ -192,9 +192,18 @@ Important: this review note may predate the current README and implementation. D
 - Next action: verify current PR CI, then continue the audit of remaining source freshness and frontend correctness.
 
 ### 2026-12-24 — CLDN-005: audit stale-price behaviour during rate-limit cooldown
-- Status: existing behaviour found in current main; regression assertion added, CI pending.
+- Status: TESTED (existing behaviour confirmed and regression assertion passed in CI on commit `0ec24bce1a6b84e0449ca50ad79b7cab09b3ea9a`).
 - Problem: verify whether a previously displayed verified price remains visible and appears verified when Binance enters a rate-limit cooldown.
 - Evidence: the current frontend uses `Promise.allSettled` for recent-trade and 24-hour-stat requests; failed requests provide Retry-After values that set `nextPriceRefreshAt`. If neither current observation is available, the dashboard explicitly replaces the price with an em dash and labels the feed unavailable. If only the 24-hour ticker is available, it is labelled as not event-time verified. The Binance adapter also has a shared cooldown across endpoints and blocks further upstream requests until the cooldown expires.
 - Conclusion: the originally reported stale-price display defect was not reproduced in the current main implementation. No production code change was made for this item; a frontend regression assertion was added to `tests/test_app_features.py` to protect the observed behaviour.
 - Tests: existing Binance shared-cooldown regression test plus new assertions for Retry-After backoff and clearing unavailable display values. CI pending.
 - Next action: review the CI results and then audit the remaining UI/data requirements.
+
+
+### 2026-12-24 — CLDN-006: CI verification checkpoint
+- Status: VERIFIED for the code and tests at commit `0ec24bce1a6b84e0449ca50ad79b7cab09b3ea9a`.
+- GitHub Actions `Tests` run #165 completed successfully: Python 3.12 dependency installation, `node --check app/web/app.js`, and `pytest -q`; result: **82 passed, 1 warning**. The warning is Starlette's deprecation notice about using httpx with TestClient; it did not fail the suite.
+- GitHub Actions `Frontend regression tests` run #9 completed successfully: Node 20; result: **2 passed, 0 failed**.
+- This evidence covers the missing-price formatter, timeframe refresh, completed-candle filter, rate-limit display/backoff regression assertions, interrupted transport normalization, malformed Bybit response handling, and existing regression suite.
+- Production: not deployed or verified. No Render environment, deployment, or paid resource was changed.
+- Next action: continue with API/UI requirement gap analysis and remaining platform work; this CI result does not certify production behaviour.
