@@ -407,7 +407,7 @@ class CoinLoreAdapter:
                             normalized = {
                                 "price_usd": None, "market_cap_usd": None,
                                 "volume_24h_usd": None, "change_24h_pct": None,
-                                "source_timestamp": source_timestamp, "received_at": quote_received_at,
+                                "source_timestamp": self._optional_source_timestamp(source_timestamp), "received_at": quote_received_at,
                             }
                             prices[coin_id] = normalized
                             self._directory_price_cache[coin_id] = (time.monotonic(), normalized)
