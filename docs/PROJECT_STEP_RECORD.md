@@ -305,7 +305,7 @@ Important: this review note may predate the current README and implementation. D
 
 
 ### 2026-12-24 — CLDN-012: add historical candle navigation
-- Status: TESTED for historical window API and Older/Latest/drag navigation on commit `9bde1758074d9d1f042c91101bb6627d350e9547` (88 Python tests passed); subsequent request-race refinement pending CI.
+- Status: TESTED (historical window API, Older/Latest/drag navigation and stale-response suppression passed in Tests run #219 on commit `11b2a5e52b8f10365bad586fb9b3e8468d10c1b7`; 95 Python tests passed).
 - Problem: chart zoom could change the candle count but there was no way to browse earlier candles or return to the latest window. The candle API did not expose historical boundaries.
 - Chosen fix: added optional `start_time_ms` and `end_time_ms` to the Binance adapter and `GET /api/v1/candles/{symbol}`. The adapter validates non-negative integer millisecond timestamps and requires end greater than start when both are provided. The chart now sends `end_time_ms`, supports drag-to-pan, an Older button, and a Latest button; timeframe and symbol changes reset the window. Zoom is preserved while browsing history.
 - Files changed: `app/main.py`, `app/exchanges/binance.py`, `app/web/app.js`, `app/web/index.html`, `app/web/styles.css`, `tests/test_binance_adapter.py`, `tests/test_app_features.py`, `README.md`, `docs/DATA_CONTRACT.md`, `docs/FRONTEND_AND_ANALYSIS.md`, `docs/ROADMAP.md`.
@@ -348,7 +348,7 @@ Important: this review note may predate the current README and implementation. D
 
 
 ### 2026-12-24 — CLDN-014: add cached global market overview
-- Status: IMPLEMENTED; CI verification pending.
+- Status: TESTED (global market adapter, API and overview passed GitHub Actions Tests run #219 on commit `11b2a5e52b8f10365bad586fb9b3e8468d10c1b7`; 95 Python tests passed).
 - Problem: the dashboard showed BTC/ETH venue prices and venue comparisons but no global crypto market capitalization, total volume, BTC/ETH dominance or broad sentiment snapshot.
 - Evidence: reviewed the official CoinGecko Demo API `/global` reference, which documents total market cap, total volume, market-cap percentage by coin, market-cap change, active-crypto and market counts, update timestamp and optional fear-and-greed fields.
 - Chosen fix: added `CoinGeckoAdapter.get_global_market()` using `/global`, normalized numeric fields (invalid/missing values become null), preserved provider `updated_at` separately from service `received_at`, and cached the snapshot for 60 seconds. Added `GET /api/v1/market/global`. Dashboard now shows market cap, volume, BTC/ETH dominance and optional fear-and-greed with provider timestamp and cache age. The UI explicitly marks the data aggregated and not live-verified.
@@ -368,7 +368,7 @@ Important: this review note may predate the current README and implementation. D
 
 
 ### 2026-12-24 — CLDN-015: add limited-universe gainers, losers and volume rankings
-- Status: IMPLEMENTED; CI verification pending.
+- Status: TESTED (market ranking adapter, API and dashboard passed GitHub Actions Tests run #219 on commit `11b2a5e52b8f10365bad586fb9b3e8468d10c1b7`; 95 Python tests passed).
 - Problem: global market overview existed, but the dashboard had no market-mover or volume-ranking panels.
 - Provider evaluation: CoinGecko Demo `/coins/markets` is already used and provides market cap, volume and 24h percentage fields. CoinGecko's dedicated `/coins/top_gainers_losers` endpoint is documented as paid-exclusive, so it was not integrated under the no-spend rule. The availability/entitlement of the dedicated trending endpoint on the free Demo plan was not sufficiently verified, so no unsupported trending integration was attempted.
 - Chosen fix: one cached `/coins/markets` request ordered by market cap returns the top 100 asset universe. The backend derives 24h gainers, losers and volume leaders from those rows, excludes null values, validates image hosts, and returns the scope, count, source/receipt timestamps, cache age and `live_verified=false`. The dashboard renders three panels and refreshes the cached snapshot periodically.
@@ -408,3 +408,14 @@ Important: this review note may predate the current README and implementation. D
 - Limitations: SMA 100, other custom periods and indicator plotting overlays remain unimplemented. 250-candle default increases public exchange request payload size but stays within Binance's 500-candle endpoint limit.
 - Production: not deployed or verified.
 - Next action: verify CI, then implement the structured AI analyst research snapshot.
+
+
+### 2026-12-24 — CLDN-017: market overview and rankings CI checkpoint
+- Status: VERIFIED for code at commit `11b2a5e52b8f10365bad586fb9b3e8468d10c1b7`.
+- GitHub Actions Tests run #219 completed successfully: `node --check app/web/app.js` and `pytest -q`; result **95 passed, 1 warning**.
+- GitHub Actions Frontend regression tests run #63 completed successfully: **2 passed, 0 failed**.
+- This run includes global market capitalization/volume/dominance/sentiment, top-100-derived gainers/losers/volume rankings, chart historical navigation and request race protection, enriched asset catalogue, and all earlier data-integrity fixes.
+- Dedicated trending search remains explicitly not implemented because a free Demo entitlement could not be verified; dedicated global top gainers/losers endpoint was excluded as paid-exclusive.
+- Later technical-indicator expansion commits `276fd8c12a8ee4f95e15b90bcb8e2b5dc8f52523`, `26940f7b31681904febf68f8d150e2a0d59b0fbf`, `c7032561da4efdb3dec55136c55c4f3464bd855c`, `31999fe9af88874ede0e3f4e281dbfcacd66942b`, and `ea059979634919844548e1cbf884512ac73051e2` still need fresh CI.
+- Production: no deployment or production verification.
+- Next action: verify the expanded EMA/SMA/volume analysis, then build the structured AI analyst research snapshot.
