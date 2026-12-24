@@ -218,7 +218,7 @@ def test_signal_route_does_not_fallback_after_binance_access_or_rate_restriction
     monkeypatch.setattr(main.bybit_adapter, "get_klines", should_not_fallback)
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", should_not_fallback)
 
-    report = main.get_public_market_signal(f"RESTRICT{status_code}USDT")
+    report = main.get_public_market_signal(f"RESTRICTKLINE{status_code}USDT")
     assert report["signal"] == "HOLD"
     assert report["data_quality"]["restricted_provider"] is True
     assert calls == ["1h"]
