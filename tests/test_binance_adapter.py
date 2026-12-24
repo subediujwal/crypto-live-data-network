@@ -168,3 +168,36 @@ def test_24h_stats_reject_invalid_window_metadata():
         "closeTime":1000,"count":1}
     with pytest.raises(ExchangeDataError):
         BinanceSpotAdapter(http_get=fake_response(payload)).get_24h_stats("BTCUSDT")
+
+
+def test_rate_limit_cooldown_is_shared_across_all_binance_endpoints():
+    calls = []
+    def rate_limited(url, timeout):
+        calls.append(url)
+        raise ExchangeDataError("rate limited", status_code=429, retry_after="30")
+    adapter = BinanceSpotAdapter(http_get=rate_limited)
+    with pytest.raises(ExchangeDataError) as first:
+        adapter.get_recent_trade("BTCUSDT")
+    assert first.value.status_code == 429
+    assert first.value.retry_after == "30"
+    # A different endpoint must be blocked locally without another upstream hit.
+    with pytest.raises(ExchangeDataError) as second:
+        adapter.get_24h_stats("ETHUSDT")
+    assert second.value.status_code == 429
+    assert int(second.value.retry_after) > 0
+    assert len(calls) == 1
+
+
+def test_rate_limit_without_retry_after_uses_conservative_cooldown():
+    calls = []
+    def rate_limited(url, timeout):
+        calls.append(url)
+        raise ExchangeDataError("IP restricted", status_code=418)
+    adapter = BinanceSpotAdapter(http_get=rate_limited)
+    with pytest.raises(ExchangeDataError) as first:
+        adapter.get_price("BTCUSDT")
+    assert first.value.retry_after == "120"
+    with pytest.raises(ExchangeDataError) as second:
+        adapter.get_klines("BTCUSDT", "1m", 10)
+    assert second.value.status_code == 418
+    assert len(calls) == 1
