@@ -782,7 +782,7 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Cache status and age are exposed; source/receipt timestamps remain original. Multi-timeframe and research-summary routes always fetch the latest trade separately, so live trade observations are not cached with historical candles.
 - PR-head CI `51674122472` passed: 195 backend tests / 1 existing warning, frontend syntax and frontend market-data regressions.
 - PR #49's Top 10,000 cooldown retry UI was audited and preserved. It displays server cooldown metadata and disables premature retries.
-- Next: implement the remaining request-budget controls in small steps: forced hourly research cooldown, read-only Top 10,000 status, safe cold-cache GET behaviour, then global request budgets/rate limits and lightweight metrics. Keep per-client limits blocked until trusted Render proxy identity is verified.
+- Next: protect force operations behind an approved private-mode/admin mechanism, add explicit process-local reset tests and lightweight metrics, and assess durable provider quotas. Per-client limits remain deferred until trusted Render proxy identity is verified.
 
 
 ## 2026-12-25 handoff — read-only Top 10,000 status and cache-only snapshot GET
@@ -805,11 +805,11 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Production remains undeployed; Render auto-deploy is disabled and explicit deployment approval is required.
 
 
-## 2026-12-25 handoff — shared global request budgets
+## 2026-12-25 handoff — shared global request budgets merged
 
-- Branch security/global-request-budgets adds a process-local global sliding-window budget for selected expensive GET route families. It is shared by all visitors and does not rely on client IP or forwarded headers.
-- AccessControlMiddleware is outermost so private-mode unauthenticated requests do not consume budget.
+- PR #61 merged as a63da10131946aa80dc4ed5e12a7550db1df1429.
+- Exact PR-head run 51676064927 and merged-main run 51676188223 both passed: 205 backend tests / 1 existing warning, frontend syntax and 22 frontend market-data tests.
 - Limits: coin research 6/min; Binance Futures research 12/min; analysis candle family (single/multi-timeframe, research summary, assistant market) 30/min shared; CoinLore directory search 60/min; CoinPaprika Top 100 12/min.
-- HTTP 429 includes Retry-After and RateLimit headers. Health, Top 10,000 status/cache-only GET and endpoints with their own cooldowns are excluded.
-- Limits are process-local and reset on restart/sleep; they are shared across all visitors and are not durable or per-user quotas. A single visitor can exhaust a budget for everyone.
-- Verify exact-head CI and review all default route mappings before merge. Do not introduce IP-based limits until Render trusted-proxy identity is verified. No paid resources or production deployment.
+- HTTP 429 includes Retry-After and RateLimit headers; frontend error messages display the retry wait. AccessControlMiddleware is outermost so private-mode unauthenticated requests do not consume budget.
+- Limits are process-local and reset on restart/sleep; they are shared across all visitors and are not durable or per-user quotas. A single visitor can exhaust a budget for everyone. Per-client limits remain deferred until trusted Render proxy identity is verified.
+- Next: protect force operations with an approved private-mode/admin mechanism, add process-local reset tests and lightweight metrics, and assess durable provider quotas. No paid resources or production deployment.
