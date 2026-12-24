@@ -56,6 +56,8 @@ class CoinLoreAdapter:
         self._refresh_thread: threading.Thread | None = None
         self._refresh_status = "idle"
         self._refresh_pages_completed = 0
+        self._refresh_partial_coins: list[dict] = []
+        self._refresh_partial_received_at: str | None = None
         self._refresh_error: str | None = None
         self._refresh_started_at: str | None = None
         self._refresh_finished_at: str | None = None
@@ -69,6 +71,7 @@ class CoinLoreAdapter:
                 "status": "ready", "pages_completed": 100, "pages_total": 100,
                 "progress_pct": 100, "cache_age_seconds": round(now - cached[0], 2),
                 "received_at": cached[1].get("received_at"), "error": None,
+                "partial_snapshot": None,
             }
         with self._refresh_state_lock:
             status = "idle" if self._refresh_status == "ready" else self._refresh_status
@@ -80,6 +83,22 @@ class CoinLoreAdapter:
                 "started_at": self._refresh_started_at,
                 "finished_at": self._refresh_finished_at,
                 "error": self._refresh_error,
+                "partial_snapshot": ({
+                    "schema_version": "1.0",
+                    "source": self.source,
+                    "source_url": f"{self.base_url}{self.endpoint}",
+                    "sort": "market_cap_desc",
+                    "quote_currency": "USD",
+                    "limit": self.limit,
+                    "partial": True,
+                    "pages_completed": self._refresh_pages_completed,
+                    "pages_total": 100,
+                    "partial_count": len(self._refresh_partial_coins),
+                    "received_at": self._refresh_partial_received_at,
+                    "data_status": "partial_rankings",
+                    "live_verified": False,
+                    "coins": [dict(row) for row in self._refresh_partial_coins[:1000]],
+                } if self._refresh_partial_coins else None),
             }
 
     def start_background_refresh(self, *, force: bool = False) -> dict:
@@ -110,6 +129,8 @@ class CoinLoreAdapter:
                 }
             self._refresh_status = "refreshing"
             self._refresh_pages_completed = 0
+            self._refresh_partial_coins = []
+            self._refresh_partial_received_at = None
             self._refresh_error = None
             self._refresh_started_at = datetime.now(timezone.utc).isoformat()
             self._refresh_finished_at = None
@@ -555,9 +576,6 @@ class CoinLoreAdapter:
             for start in range(0, self.limit, self.page_size):
                 query = urlencode({"start": start, "limit": self.page_size, "currency": "USD"})
                 url = f"{self.base_url}{self.endpoint}?{query}"
-                with self._refresh_state_lock:
-                    if self._refresh_status == "refreshing":
-                        self._refresh_pages_completed = start // self.page_size
                 payload = self._request_json(url)
                 rows = payload.get("data") if isinstance(payload, dict) else None
                 meta = payload.get("meta") if isinstance(payload, dict) else None
@@ -572,6 +590,7 @@ class CoinLoreAdapter:
                 if start == self.limit - self.page_size and meta.get("next_start") not in (None, self.limit):
                     raise CoinLoreDataError("CoinLore final page returned an unexpected next offset.")
 
+                page_coins = []
                 for row_index, item in enumerate(rows):
                     if not isinstance(item, dict):
                         raise CoinLoreDataError("CoinLore returned an invalid asset row.")
@@ -602,7 +621,7 @@ class CoinLoreAdapter:
                             ("volume_24h", volume), ("change_24h", change),
                         ) if value is None
                     ]
-                    normalized.append({
+                    coin_row = {
                         "id": str(asset_id),
                         "name": name,
                         "symbol": symbol,
@@ -617,7 +636,21 @@ class CoinLoreAdapter:
                         "data_status": "aggregated_market_data" if not missing_fields else "partial_market_data",
                         "missing_fields": missing_fields,
                         "live_verified": False,
-                    })
+                    }
+                    normalized.append(coin_row)
+                    page_coins.append(coin_row)
+
+                # Publish each fully validated page immediately. The frontend can
+                # display the first 1,000 ranked identities while the remaining
+                # pages load, and retain them if a later page fails.
+                page_received_at = datetime.now(timezone.utc).isoformat()
+                for row in page_coins:
+                    row["received_at"] = page_received_at
+                with self._refresh_state_lock:
+                    if self._refresh_status == "refreshing":
+                        self._refresh_partial_coins.extend(page_coins)
+                        self._refresh_partial_received_at = page_received_at
+                        self._refresh_pages_completed = start // self.page_size + 1
 
             normalized.sort(key=lambda row: row["market_cap_rank"])
             if len({row["id"] for row in normalized}) != self.limit:
