@@ -49,6 +49,9 @@ def test_build_research_signal_returns_neutral_or_no_opportunity_when_thresholds
     assert neutral["direction"] == "neutral"
     assert low_confidence["direction"] == "neutral"
     assert unavailable["direction"] == "no_opportunity"
+    assert neutral["outcome"]["status"] == "neutral"
+    assert low_confidence["outcome"]["status"] == "neutral"
+    assert unavailable["outcome"]["status"] == "no_opportunity"
 
 
 def test_evaluate_signal_records_target_hit_and_r_multiple():
@@ -144,3 +147,14 @@ def test_bearish_signal_requires_downside_entry_activation():
         signal, [_candle(106, 94)], evaluated_at="2026-12-24T02:00:00+00:00"
     )
     assert evaluated["outcome"]["status"] == "ambiguous_intrabar"
+
+
+def test_performance_summary_counts_untriggered_and_awaiting_entry_as_unresolved():
+    summary = summarize_signal_performance([
+        {"outcome": {"status": "awaiting_entry", "r_multiple": None}},
+        {"outcome": {"status": "expired_untriggered", "r_multiple": None}},
+        {"outcome": {"status": "no_opportunity", "r_multiple": None}},
+    ])
+    assert summary["decisive_outcomes"] == 0
+    assert summary["unresolved_excluded_from_win_rate"] == 2
+    assert summary["outcome_counts"]["no_opportunity"] == 1
