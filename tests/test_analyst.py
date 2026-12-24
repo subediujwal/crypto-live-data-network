@@ -199,3 +199,16 @@ def test_trade_that_was_fresh_at_receipt_but_stale_at_report_time_is_rejected():
     )
     assert report["current_market"]["price"] is None
     assert report["data_quality"]["reference_trade_status"] == "unavailable"
+
+
+def test_reference_trade_selection_prefers_newest_compatible_event():
+    report = build_analyst_report(
+        "BTCUSDT", _timeframes(),
+        [
+            _trade("binance", "USDT", 100, event="2026-12-25T11:59:35+00:00"),
+            _trade("bybit", "USDT", 100.2, event="2026-12-25T11:59:58+00:00"),
+        ],
+        generated_at=GENERATED,
+    )
+    assert report["current_market"]["source"] == "bybit"
+    assert report["data_quality"]["venue_spread_status"] == "event_time_skew_exceeded"
