@@ -1,21 +1,34 @@
 # Frontend and analysis
 
-The responsive dashboard is served by the FastAPI application at `/`; static assets are mounted at `/static`. It uses browser-native HTML, CSS, and JavaScript and adds no frontend build dependency.
+## Dashboard
+The responsive dashboard is served by FastAPI at `/`; static assets are mounted at `/static`. It uses browser-native HTML, CSS and JavaScript with no frontend build dependency.
 
-The dashboard fetches API data on demand. It labels ticker responses unverified because the Binance ticker endpoint does not provide an exchange event timestamp. It does not fabricate percentage changes, market capitalization, rankings, or a global market total. BTC and ETH overview cards use Coinbase BTC-USD and ETH-USD recent public trades. They display the provider event timestamp, server receipt timestamp, event age, and explicit LIVE-VERIFIED / STALE / NOT LIVE-VERIFIED / UNAVAILABLE status. A failed request clears the prior price. The freshness threshold is 30 seconds.
+The home page links to hourly research, Binance Futures research and the global market directory. Secondary sections include market overview, Top Gainers/Losers, Top 10,000, Top 100, global search, exchange-specific charts, venue comparison, technical analysis and data-quality/API documentation.
 
-The analysis endpoint calculates RSI(14), MACD(12,26,9), EMA(20), Bollinger Bands(20,2), ATR(14), VWAP over the requested candle window, and a simple close-versus-EMA trend label. Indicators are descriptive calculations over returned candles, not forecasts or trade signals. Wilder smoothing is used for RSI and ATR; the exact methodology is returned in the response.
+## Asset directory and coin research
+- The CoinLore Top 10,000 directory displays rank, asset identity, USD price, market cap, 24-hour change and explicit data status. It supports filtering, pagination, progress/partial states and retry.
+- Selecting an asset opens its `/asset/{coin_id}?rank={rank}` research profile in a separate browser tab; the directory remains open.
+- The profile loads provider sections on demand, including quote, project profile, markets, liquidity, social statistics, daily history, intraday history, sparklines, technicals, performance, forecast and CoinLore MCP research.
+- Section availability and timestamps are independent. Partial provider coverage is not presented as a complete profile.
+- The profile daily candlestick chart uses CoinLore aggregated USD OHLCV, not exchange-native trade data. It remains not live-verified.
 
-Coinbase candle integration uses venue-native product IDs and Coinbase granularity values. Coinbase candle `start` is a bucket-opening timestamp; the close boundary is calculated from the requested granularity. This is not a latest-trade timestamp, so `live_verified` remains false.
+## Top 100 and global search
+The Top 100 table uses CoinPaprika aggregated USD market-cap rankings with a labelled CoinLore fallback. The table paginates 100 assets in groups of 20. It displays source attribution, provider timestamps and service receipt time. Aggregated values are not exchange-specific trades or executable liquidity. The CoinPaprika attribution has a dedicated bold, distinct-color style.
 
-The chart and analysis workspace accepts a venue-native Binance pair symbol (for example, BTCUSDT or ETHUSDT). The user-selected pair is validated by the API adapter before a public request is made. The overview cards show recent BTC and ETH trades from Binance and Coinbase separately; they are not combined into an artificial USD/USDT aggregate.
+Global asset catalogue/search uses CoinLore metadata and batched quote retrieval. If quote data is missing or unavailable, the asset identity remains visible and the price remains unavailable rather than being coerced to zero.
 
+## Exchange chart and analysis workspace
+- The pair chart uses venue-native Coinbase USD products for the mapped BTC/ETH overview/chart path; the visible chart title identifies the actual product and quote currency.
+- Candle bucket times are not latest-trade timestamps. The chart keeps source and service receipt metadata visible and does not claim that historical candles are live-verified.
+- The separate Binance analysis workspace calculates RSI, MACD, EMA, Bollinger Bands, ATR, VWAP, momentum, realized volatility, support/resistance, breakout and market-structure fields from Binance Spot candles.
+- The API also exposes independent 1h, 4h and 1d Binance multi-timeframe analysis with partial-failure reporting.
+- Binance Futures research is a separate read-only workspace and must not be conflated with Spot data.
 
-## Top-ten market-cap table
+## Scheduled research status
+The dashboard includes an hourly-research presentation and reads saved JSON report files. The publisher script can create a latest report and bounded 24-run history, but the current GitHub Actions workflow is manual `workflow_dispatch` only. It is not an active hourly schedule. The source repository is private, so anonymous raw-file delivery is not available. Do not describe the research feed as running hourly or publicly available until schedule and publication path are verified.
 
-The dashboard calls `/api/v1/coins/top-market-cap` and displays the ten CoinGecko assets ordered by reported market capitalization, including rank, USD price, market cap and 24-hour change. The table refreshes every 60 seconds while the page is visible. The API applies a 60-second in-process cache to reduce calls against the free Demo API quota. Each row labels the data `AGGREGATED · NOT LIVE-VERIFIED` and shows provider update time separately from service receipt time. Provider failures clear the table and show an unavailable state; stale rankings are not silently retained as current.
-
-
-## Market-first interface refresh (2026-12-24)
-
-The dashboard uses a clean, light market-terminal visual system inspired by common cryptocurrency market-ranking interfaces. The page opens with the market overview and the 1,000-asset CoinLore directory, followed by the Top 100 table, exchange-native chart, independent exchange snapshots, searchable catalogue, and technical research. Existing DOM IDs and API calls are preserved; this is a presentation and navigation change, not a change to market-data contracts. The chart canvas palette is tuned for the light background. On narrow screens, wide ranking tables remain horizontally scrollable so columns are not silently hidden. All source, venue, timestamp, and not-live-verified disclosures remain visible.
+## Accessibility and limitations
+- The main exchange chart and coin-profile chart are canvas-based. A complete accessible OHLCV table alternative and keyboard chart exploration remain pending.
+- No analyst signal strip or recurring market scanner is integrated into current `main`; the old open PR #4 is based on a stale branch and requires a fresh port/review.
+- No browser-side automated trading or order execution exists.
+- Provider errors, stale responses, partial data and unavailable sections must remain visible. Never retain an old price while labelling it current or verified.
