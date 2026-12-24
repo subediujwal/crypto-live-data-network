@@ -30,6 +30,11 @@
 <div id="analyst-scenarios" class="analyst-scenarios"></div>
 <div id="analyst-exchanges" class="analyst-exchanges"></div>
 </section>
+<section class="section" id="stablecoin-monitor"><div class="section-head"><div><p class="eyebrow">08 / STABLECOIN MONITOR</p><h2>Stablecoin market monitor</h2><span class="muted">Binance Spot stablecoin/USDT pairs · relative to USDT, not a USD oracle</span></div><button id="load-stablecoins" class="outline">Refresh stablecoins</button></div>
+<p id="stablecoin-status" class="notice">Monitor available stablecoin/USDT pairs and their deviation from 1 USDT.</p>
+<div class="table-wrap"><table id="stablecoin-table"><thead><tr><th>PAIR</th><th>PRICE · USDT</th><th>DEVIATION</th><th>24H CHANGE</th><th>24H VOLUME · USDT</th><th>STATUS</th><th>FRESHNESS</th></tr></thead><tbody><tr><td colspan="7">No stablecoin observations loaded.</td></tr></tbody></table></div>
+<p class="muted">This is exchange-local relative pricing only. It does not represent global stablecoin supply, circulating market capitalization or a direct USD peg measurement.</p>
+</section>
 <section class="section" id="market-scanners"><div class="section-head"><div><p class="eyebrow">07 / MARKET SCANNERS</p><h2>Volatility &amp; breakout scans</h2><span class="muted">Binance Spot · completed candles only · research scans, not trading signals</span></div><div class="scanner-controls"><button id="load-volatility" class="outline">Scan volatility · 1h</button><button id="load-breakouts" class="outline">Scan breakouts · 4h</button></div></div>
 <p id="scanner-status" class="notice">Run a volatility or breakout scan across the highest-volume eligible USDT pairs.</p>
 <div class="scanner-grid">
