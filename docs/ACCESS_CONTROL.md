@@ -66,3 +66,8 @@ Important limitations: one visitor can exhaust a route's shared budget for every
 - For public mode, retain the public setting only after provider licensing is resolved. Selected expensive routes now have shared process-local request budgets; durable quotas and per-client limits remain future work.
 - The Basic-auth middleware does not implement login brute-force protection. Shared route budgets protect selected expensive APIs but are not a substitute for authentication throttling or distributed quotas.
 - Production deployment still requires explicit owner approval.
+
+
+## Protected forced hourly refresh
+
+The ordinary cached hourly research read remains available according to the selected app access mode. A request with `force=true` is rejected with HTTP 403 unless `APP_ACCESS_MODE=private`; in private mode, the outer access-control middleware requires valid HTTP Basic credentials before the route can force provider work. The existing five-minute cooldown remains an additional cost guard, not a substitute for authentication.
