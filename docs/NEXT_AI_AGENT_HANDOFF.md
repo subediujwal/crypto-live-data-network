@@ -813,3 +813,10 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - HTTP 429 includes Retry-After and RateLimit headers; frontend error messages display the retry wait. AccessControlMiddleware is outermost so private-mode unauthenticated requests do not consume budget.
 - Limits are process-local and reset on restart/sleep; they are shared across all visitors and are not durable or per-user quotas. A single visitor can exhaust a budget for everyone. Per-client limits remain deferred until trusted Render proxy identity is verified.
 - Next: protect force operations with an approved private-mode/admin mechanism, add process-local reset tests and lightweight metrics, and assess durable provider quotas. No paid resources or production deployment.
+## 2026-12-25 handoff — private request-budget metrics
+
+- Branch `feat/request-budget-metrics` adds cumulative allow/deny counters and current-window usage snapshots to `GlobalRequestBudgetMiddleware`.
+- Authenticated private-mode users can read `GET /api/v1/ops/request-budgets`; public mode returns 404. The route is protected by the existing AccessControlMiddleware and returns `Cache-Control: no-store`. It exposes no client IP.
+- Tests cover current-window counts, cumulative counters, sliding-window pruning, new-instance reset behaviour, public-mode hiding and private-mode authentication.
+- Exact branch-head CI `51676704202` passed 211 backend tests / 1 existing warning, frontend syntax and frontend market-data regressions.
+- Remaining: decide private/public access, then protect force operations behind private-mode auth or an approved admin token; add structured operational logs and assess durable quotas. Per-client limits remain deferred until trusted proxy identity is verified.
