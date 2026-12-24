@@ -65,3 +65,6 @@
 - [x] Add public Binance USDⓈ-M futures mark price, funding, current/historical open interest and basis API plus dashboard workspace.
 - [ ] Add public liquidation-stream snapshots only after a WebSocket implementation can label the snapshot frequency and incomplete event coverage accurately.
 - [ ] Evaluate alternative public liquidation aggregators without implying venue-wide completeness.
+
+- [x] Implement Binance Spot completed-candle volatility and breakout scanners with source metadata, caching, partial failure handling and dashboard workspaces.
+- [ ] DEX/DeFi provider integration remains BLOCKED pending explicit public redistribution rights or a suitable open-data licence; see `docs/PROVIDER_LICENSE_REVIEW.md`.
