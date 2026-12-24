@@ -44,3 +44,7 @@ The dashboard exposes a dedicated analyst workspace backed by `GET /api/v1/analy
 
 ## Signal archive workspace
 The dashboard shows archived four-hour research records, expiry, confidence, outcome and aggregate performance. It labels whether the source is the durable private GitHub archive or the ephemeral local fallback. The workflow scans five high-volume Binance USDT pairs per run; it is guarded by the `SIGNALS_SCHEDULE_ENABLED` repository variable and does not execute automatically until explicitly enabled. The archive reader requires a read-only GitHub token in Render.
+
+
+## Futures analytics workspace
+The dashboard exposes Binance USDⓈ-M mark/index price, last funding rate and next funding time, current open interest, funding history, hourly OI history and perpetual basis. Every component retains its own status and timestamp. The workspace explicitly notes that long/short ratios and complete liquidation history are not provided.
