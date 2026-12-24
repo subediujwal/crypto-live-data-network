@@ -101,7 +101,7 @@ test("top-ten section loads CoinGecko market-cap rankings and labels aggregated 
 
 test("production startup guards the optional refresh button and chart defaults to Coinbase", () => {
   assert.match(source, /const refreshButton=\$\("refresh"\);if\(refreshButton\)refreshButton\.addEventListener/);
-  assert.match(source, /loadHealth\(\);loadPrices\(\);loadGlobalCoins\(\);loadExchangeSnapshots\(\);/);
+  assert.match(source, /loadHealth\(\);loadPrices\(\);loadTopCoins\(\);loadGlobalCoins\(\);loadExchangeSnapshots\(\);/);
   assert.match(source, /setInterval\(\(\)=>\{if\(!document\.hidden&&!chartLoading\)loadChart\(\);\},30000\)/);
   assert.match(source, /chartReloadRequested/);
   assert.match(source, /chartRequestId/);
