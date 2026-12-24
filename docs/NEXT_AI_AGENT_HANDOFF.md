@@ -428,3 +428,5 @@ PR #14 is open as DRAFT. Repository metadata confirms the source repo is private
 - Run exact-head CI and review the composite MCP parser and frontend before merge/deploy. Live production currently has the initial MCP report with research_coin only; expanded six-tool details are not yet deployed.
 
 - Memory safety for sequential rank browsing: both REST profile-section cache and MCP composite-report cache are bounded to 200 assets per process using LRU eviction. MCP full reports cache for 900 seconds; partial reports for 120 seconds. This prevents a user traversing all 10,000 ranks from retaining every raw report in Render memory.
+
+- Retry/cache refinement: partial MCP responses caused by HTTP 429/503 are not cached, so the next profile request can recover after the shared Retry-After cooldown. Other partial responses cache for 120 seconds; complete reports cache for 900 seconds.
