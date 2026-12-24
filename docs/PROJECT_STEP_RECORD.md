@@ -380,3 +380,14 @@ Important: this review note may predate the current README and implementation. D
 - Squash merge commit: `7bd777d5ee11b1be4bb35969d806b09aeac97637`.
 - The merged head passed GitHub Actions run `51616466072` (JavaScript syntax, 88 backend tests, 7 frontend regression tests).
 - Production deployment was NOT performed. Render auto-deploy remains disabled; the redesign is merged in GitHub but is not yet confirmed on the live website.
+
+
+## 2026-12-24 — Market-first interface production deployment
+
+- User explicitly approved deploying the merged interface.
+- Render service `crypto-live-data-network-api` (`srv-dcme15bl550s738dak50`), workspace `tea-dcmdt4e1egvs73e5mtig`, Free plan, Singapore region, auto-deploy still disabled.
+- Triggered manual deploy `dep-dcmjpgbrjlhs73c4muv0` for `main` commit `2f2f5f8e3b78e006e44d1c0bae6c6f8842a1ae40`; status reached `live` at `2026-12-24T15:40:25Z`. Build succeeded, application startup completed, `/api/v1/health` returned HTTP 200, and homepage `/` returned HTTP 200.
+- Render request logs confirmed Top 100 endpoint `/api/v1/coins/top-market-cap` returned 200, Top 1,000 endpoint `/api/v1/coins/top-market-cap-1000` returned 200, and static stylesheet/script were requested.
+- Known limitation found during verification: `/api/v1/coins?page=1&limit=50` returned HTTP 503. Route is the separate CoinGecko Demo catalogue and requires `COINGECKO_DEMO_API_KEY`. Render's service-level environment variable name listing returned no keys; values were not read. No API key was added and no paid plan/service was created. This does not block the CoinLore Top 1,000 directory. Investigate replacing the separate all-assets catalogue with a keyless source (or reuse Top 1,000) rather than requiring a key.
+- Browser visual/mobile inspection remains incomplete because external page retrieval could not read the Render-hosted page in this environment. User should hard-refresh the page and visually review; treat the successful homepage/API requests as deployment verification, not proof of every UI element's rendering.
+- No production settings, auto-deploy configuration, secrets, or billing were changed.
