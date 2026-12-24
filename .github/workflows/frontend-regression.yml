@@ -17,5 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+      - name: Check application JavaScript syntax
+        run: node --check app/web/app.js
       - name: Test frontend market-value formatting
         run: node --test tests/frontend_format.test.cjs
