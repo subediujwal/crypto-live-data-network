@@ -1,4 +1,5 @@
 from fastapi.testclient import TestClient
+import pytest
 from app.main import app
 
 client = TestClient(app)
@@ -41,6 +42,12 @@ def test_dashboard_and_static_assets_are_served():
     assert "loadGlobalMarket" in script.text
     assert "loadMarketRankings" in script.text
     assert "loadAnalyst" in script.text
+    assert "let analystRequestId=0;" in script.text
+    assert "if(requestId!==analystRequestId)return;" in script.text
+    assert 'loadSignalArchive();loadChart();loadAnalysis();loadAnalyst();' in script.text
+    assert 'BUY RESEARCH' in script.text and 'SELL RESEARCH' in script.text
+    assert 'HOLD · NO QUALIFIED SIGNAL' in script.text
+    assert 'No verified recent-trade reference' in script.text
     assert "loadSignalArchive" in script.text
     assert "loadFutures" in script.text
     assert "loadStablecoinMonitor" in script.text
@@ -82,6 +89,10 @@ def test_dashboard_and_static_assets_are_served():
         assert f">{timeframe}</option>" in page.text
     assert 'id="quick-search"' in page.text
     assert page.text.index('id="quick-search"') < page.text.index('id="chart"')
+    assert page.text.index('id="quick-search"') < page.text.index('id="quick-analysis"') < page.text.index('id="chart"')
+    assert 'id="quick-analysis-direction"' in page.text
+    assert 'id="quick-analysis-confidence"' in page.text
+    assert 'id="quick-analysis-quality"' in page.text
     assert 'id="selected-coin-name"' in page.text
     assert 'id="price-chart"' in page.text
 
@@ -216,6 +227,36 @@ def test_ai_research_summary_keeps_candle_analysis_when_trade_feed_is_limited(mo
     assert body["data_quality"]["recent_trade_live_verified"] is False
     assert body["data_quality"]["recent_trade_error"]["upstream_status"] == 429
     assert body["technical_analysis"]["sample_size"] == 60
+
+
+@pytest.mark.parametrize(("upstream_status", "expected_status"), [(429, 503), (451, 502), (503, 502)])
+def test_coinbase_trade_provider_failures_are_explicit_and_rate_limits_keep_retry_after(monkeypatch, upstream_status, expected_status):
+    from app import main
+    from app.exchanges.binance import ExchangeDataError
+    def unavailable(product, max_age):
+        raise ExchangeDataError("Coinbase provider unavailable", status_code=upstream_status,
+                                retry_after="9" if upstream_status == 429 else None)
+    monkeypatch.setattr(main.coinbase_adapter, "get_recent_trade", unavailable)
+    response = client.get("/api/v1/last-trade/coinbase/BTC-USD?max_age_seconds=30")
+    assert response.status_code == expected_status
+    detail = response.json()["detail"]
+    assert detail["source"] == "coinbase"
+    assert detail["upstream_status"] == upstream_status
+    assert detail["data_status"] == "unavailable"
+    if upstream_status == 429:
+        assert response.headers["retry-after"] == "9"
+        assert detail["retry_policy"].startswith("Honor the source Retry-After")
+
+
+def test_coinbase_trade_timeout_is_reported_as_upstream_unavailable(monkeypatch):
+    from app import main
+    from app.exchanges.binance import ExchangeDataError
+    monkeypatch.setattr(main.coinbase_adapter, "get_recent_trade",
+                        lambda *args: (_ for _ in ()).throw(ExchangeDataError("Coinbase request timed out.")))
+    response = client.get("/api/v1/last-trade/coinbase/ETH-USD")
+    assert response.status_code == 502
+    assert response.json()["detail"]["data_status"] == "unavailable"
+    assert "timed out" in response.json()["detail"]["error"]
 
 def test_multi_timeframe_analysis_keeps_each_timeframe_separate(monkeypatch):
     from app import main
@@ -549,13 +590,19 @@ def test_candles_route_accepts_historical_end_time(monkeypatch):
     assert captured["end_time_ms"] == 1701000000000
 
 
-def test_dashboard_requests_stats_independently_and_has_periodic_refresh():
+def test_dashboard_uses_event_time_verified_coinbase_prices_and_periodic_refresh():
     script = client.get("/static/app.js").text
-    assert "Promise.allSettled" in script
+    assert '"/api/v1/last-trade/coinbase/"+asset.product+"?max_age_seconds=30"' in script
+    assert '"BTC-USD"' in script and '"ETH-USD"' in script
     assert 'setInterval(()=>{if(!document.hidden)loadPrices();},30000)' in script
     assert "nextPriceRefreshAt" in script
-    assert 'if(delays.length)nextPriceRefreshAt=Date.now()+Math.max(...delays)*1000;' in script
-    assert 'else{$(ticker.toLowerCase()+"-price").textContent="—";$(ticker.toLowerCase()+"-meta").textContent="Exchange feed unavailable";}' in script
+    assert "retryDelays" in script
+    assert "LIVE-VERIFIED" in script and "STALE" in script and "UNAVAILABLE" in script
+    assert "source_timestamp" in script and "received_at" in script and "freshness?.max_age_ms" in script and "Date.now()-eventMs" in script
+    assert "function updateTradeMeta(key)" in script
+    assert "Object.keys(displayedTrades).forEach(updateTradeMeta)" in script
+    assert 'document.addEventListener("visibilitychange"' in script
+    assert '$(key+"-price").textContent="—";' in script
     assert "loadGlobalCoins" in script
     assert '$("chart-interval").addEventListener("change",()=>{chartEndTimeMs=null;loadChart();loadAnalysis();});' in script
 
@@ -602,8 +649,8 @@ def test_chart_has_binance_and_coinbase_venue_selector_with_source_labels():
     page = client.get("/")
     assert page.status_code == 200
     assert 'id="chart-exchange"' in page.text
-    assert 'value="binance" selected>Binance Spot' in page.text
-    assert 'value="coinbase">Coinbase' in page.text
+    assert 'value="binance">Binance Spot' in page.text
+    assert 'value="coinbase" selected>Coinbase' in page.text
     assert 'id="chart-source-note"' in page.text
     from pathlib import Path
     script = (Path(__file__).parents[1] / "app" / "web" / "app.js").read_text()
@@ -651,3 +698,13 @@ def test_coin_directory_rejects_watchlist_ids_with_search_or_too_many():
     assert client.get("/api/v1/coins?ids=bitcoin&search=btc").status_code == 422
     many=",".join(f"coin-{index}" for index in range(51))
     assert client.get("/api/v1/coins?ids="+many).status_code == 422
+
+
+def test_dashboard_script_guards_optional_refresh_control():
+    page = client.get("/")
+    script = client.get("/static/app.js")
+    assert page.status_code == 200
+    assert 'id="refresh"' not in page.text
+    assert 'const refreshButton=$("refresh");if(refreshButton)refreshButton.addEventListener' in script.text
+    assert 'loadSignalArchive();loadChart();loadAnalysis();loadAnalyst();' in script.text
+    assert 'if(coinMatch)loadAnalysis();' in script.text

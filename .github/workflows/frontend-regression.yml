@@ -2,7 +2,7 @@ name: Frontend regression tests
 
 on:
   push:
-    branches: [main, fix/missing-market-values-display]
+    branches: [main]
   pull_request:
     branches: [main, fix/missing-market-values-display]
 
@@ -19,5 +19,5 @@ jobs:
           node-version: "20"
       - name: Check application JavaScript syntax
         run: node --check app/web/app.js
-      - name: Test frontend market-value formatting
-        run: node --test tests/frontend_format.test.cjs
+      - name: Test frontend market-value formatting and live-data routing
+        run: node --test tests/frontend_format.test.cjs tests/frontend_market_data.test.cjs
