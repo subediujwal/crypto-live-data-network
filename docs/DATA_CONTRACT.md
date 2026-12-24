@@ -19,6 +19,12 @@ The API returns venue-specific records. Planned sources or features are not repr
 - Candles: `GET /api/v1/candles/{symbol}?interval=1m&limit=100`. UTC open/close times are candle boundaries in the exchange payload. They are not latest-trade timestamps.
 - Supported intervals follow Binance Spot klines; limit is 1–500.
 
+## Recent trades and freshness
+- Binance: `GET /api/v1/last-trade/binance/{symbol}` uses the public recent-trades endpoint and its millisecond trade-event timestamp.
+- Coinbase: `GET /api/v1/last-trade/coinbase/{product_id}` uses the public market-trades endpoint and its ISO-8601 trade-event timestamp.
+- Both return the latest trade price, event timestamp, service receipt time, age in milliseconds, and `live_verified` status. The default freshness threshold is 30 seconds; an event more than five seconds in the future is not accepted as verified. Stale events remain available but are labelled stale.
+- A successful HTTP response or recent receipt time alone does not establish freshness; the exchange event timestamp is compared with service receipt time.
+
 ## Coinbase
 - Candles: `GET /api/v1/candles/coinbase/{product_id}?granularity=ONE_MINUTE&start={unix_seconds}&end={unix_seconds}`.
 - Native product example: `BTC-USD`.
