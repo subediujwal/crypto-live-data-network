@@ -215,6 +215,19 @@ async function loadTop1000(){
  const body=$("top-1000-rows");
  try{
   const state=await get("/api/v1/coins/top-market-cap-10000/status");
+  if(state.status==="idle"){
+   top1000Data=[];top1000Filtered=[];
+   renderTopMovers();
+   body.innerHTML='<tr><td colspan="6" class="empty">The Top 10,000 refresh has not started. Press Start refresh to begin the provider collection.</td></tr>';
+   $("top-1000-updated").textContent="CoinLore · REFRESH NOT STARTED";
+   $("top-1000-page-label").textContent="Waiting for refresh";
+   $("top-1000-prev").disabled=true;$("top-1000-next").disabled=true;
+   $("top-1000-prev-bottom").disabled=true;$("top-1000-next-bottom").disabled=true;
+   $("top-1000-source").textContent="Status checks are read-only. The 100-page CoinLore collection starts only after you explicitly press Start refresh.";
+   const retryButton=$("top-1000-retry");
+   retryButton.hidden=false;retryButton.disabled=false;retryButton.textContent="Start refresh";
+   return;
+  }
   if(state.status!=="ready"||!state.snapshot){
    const partial=state.partial_snapshot;
    if(partial&&Array.isArray(partial.coins)&&partial.coins.length){
