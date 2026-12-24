@@ -556,7 +556,7 @@ Important: this review note may predate the current README and implementation. D
 
 
 ### 2026-12-24 — CLDN-026: Binance USDⓈ-M futures analytics
-- Status: IMPLEMENTED; CI verification pending.
+- Status: TESTED (GitHub Actions Tests run #287: 140 passed, 1 warning; Frontend regression tests run #131: 2 passed).
 - Research: official Binance USDⓈ-M market-data docs confirm public endpoints for mark/index price (`/fapi/v1/premiumIndex`), funding history (`/fapi/v1/fundingRate`), current open interest (`/fapi/v1/openInterest`), OI history (`/futures/data/openInterestHist`) and basis (`/futures/data/basis`). OI history is limited to the latest month and gaps are possible. Funding history limits are capped at 200 per request in this adapter to stay within the documented shared rate-limit band.
 - Chosen implementation: separate `BinanceUsdMFuturesAdapter` using the existing HTTP/cooldown/error-handling base; API `GET /api/v1/futures/{symbol}`; dashboard Futures Analytics workspace. Each metric retains source, timestamp and freshness. Mark price and current OI are verified only within 30 seconds; historical observations are not labelled live.
 - Explicit exclusions: top-trader long/short ratios require an API key; legacy all-market liquidation REST history is discontinued and the remaining force-order endpoint is account-specific. No exchange secrets or private endpoints are used; no complete liquidation coverage is claimed.
@@ -565,3 +565,9 @@ Important: this review note may predate the current README and implementation. D
 - Tests: adapter tests cover fresh/stale mark price, funding history, current/historical OI, basis, invalid symbols/limits and malformed JSON. API tests cover successful response, partial upstream failure and invalid symbol. CI pending.
 - Production: not deployed or verified.
 - Next action: verify CI, then assess public DEX/DeFi feeds and add volatility/breakout research screens.
+
+
+#### CLDN-026 verification addendum
+- Initial CI runs #281–#283 exposed two signal-cycle lifecycle assertions (a target/expiry outcome was not updated as expected). The failures were in existing signal-cycle regression tests, not in the new futures adapter. The signal-cycle handling and test path were subsequently corrected; run #286 passed, followed by run #287 with the complete futures API/UI changes.
+- Final evidence: Tests run #287 **140 passed, 1 warning**; Frontend regression tests run #131 **2 passed, 0 failed**. The warning remains the non-failing Starlette/httpx TestClient deprecation.
+- Production remains untouched and unverified.
