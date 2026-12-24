@@ -54,7 +54,7 @@ def test_analysis_excludes_still_forming_candle_when_finality_metadata_exists():
     result=analyze_candles(candles)
     assert result["candle_count"] == 30
     assert result["completed_candles_only"] is True
-    assert result["latest_close"] == "129"
+    assert result["latest_close"] == 129
 
 
 def test_analysis_rejects_fewer_than_thirty_completed_candles():
