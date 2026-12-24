@@ -617,3 +617,10 @@ Important: this review note may predate the current README and implementation. D
 - Tests: static frontend/API regression assertions cover selector presence, Coinbase endpoint construction, all five required timeframe mappings, 349-candle cap and explicit USD/USDT distinction. CI pending.
 - Production: no deployment or production changes.
 - Next action: verify latest branch CI, then continue on chart date/time selection, provider health and exchange comparison.
+
+
+### 2026-12-24 — CLDN-030 CI correction: update dynamic chart loading assertion
+- Failed attempt: GitHub Actions Tests run #306 reported **153 passed, 1 failed, 1 warning**. The only failure was a brittle static assertion that omitted the ellipsis inside the dynamic chart loading string; the JavaScript behavior and frontend workflow were otherwise successful.
+- Correction: assert the actual stable prefix `empty.textContent="Loading "+venueLabel+" candlestick data` and retain the selector/source-note assertions.
+- Commit: `c56a95daaf82ef451b15b3da6b31a0a6791585c8`.
+- Frontend workflow #150 passed **2/2**. Backend CI must be rerun after this assertion correction.
