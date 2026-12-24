@@ -210,7 +210,7 @@ Important: this review note may predate the current README and implementation. D
 
 
 ### 2026-12-24 — CLDN-007: complete the required five chart and analysis timeframes
-- Status: TESTED for core directory implementation on commit `5590271dda08e487a3866979b53388aa99602b07` (82 Python tests passed); cache-age UI additions require the latest CI run.
+- Status: TESTED (the corrected five-timeframe API and dashboard regression tests passed in GitHub Actions run #185 on commit `5590271dda08e487a3866979b53388aa99602b07`; 82 Python tests passed).
 - Problem: the chart offered 15m, 1h, 4h and 1d but omitted the required 6h option. The multi-timeframe analysis endpoint only scanned 1h, 4h and 1d.
 - Evidence: inspected `app/web/index.html`, `app/main.py`, existing multi-timeframe API tests, README and data-contract documentation. Binance adapter already supports 15m and 6h intervals.
 - Options considered: expose 6h only in the chart (rejected because the analysis API would remain inconsistent); add 6h and 15m to the multi-timeframe research scan and keep the UI selector aligned with all five required windows (chosen).
@@ -228,7 +228,7 @@ Important: this review note may predate the current README and implementation. D
 
 
 ### 2026-12-24 — CLDN-008: improve candlestick chart usability
-- Status: IMPLEMENTED; CI verification pending.
+- Status: TESTED (chart volume/crosshair/zoom assertions passed in GitHub Actions run #185 on commit `5590271dda08e487a3866979b53388aa99602b07`; 82 Python tests passed).
 - Problem: the existing chart drew OHLC candles only. It had no volume bars, crosshair/hover details, or zoom control despite these being required chart capabilities.
 - Evidence: inspected the current canvas renderer in `app/web/app.js`; it already fetched real Binance OHLCV but only rendered candle bodies/wicks and price grid labels.
 - Chosen fix: added volume bars from each candle's base volume, a pointer crosshair with timestamp/OHLC/volume readout, and wheel zoom that adjusts the requested candle count within 20–500. Wheel requests are debounced by 180 ms to avoid a burst of provider calls. The chart still identifies the data as historical and not latest-trade verified.
@@ -252,7 +252,7 @@ Important: this review note may predate the current README and implementation. D
 
 
 ### 2026-12-24 — CLDN-009: enrich global coin directory with logos and market metrics
-- Status: IMPLEMENTED; CI verification pending.
+- Status: TESTED for core directory implementation on commit `5590271dda08e487a3866979b53388aa99602b07` (82 Python tests passed); cache-age UI additions require the latest CI run.
 - Problem: the global directory previously fetched only aggregated USD price/change through `/simple/price`; it had no coin logos, market-cap or volume columns, and could not support the intended richer catalogue view.
 - Evidence: inspected the CoinGecko Demo API's official `/coins/markets` reference. It returns an image URL, current price, market cap, market-cap rank, total volume, 24h change and last-updated timestamp; supports ID filtering and pagination. The Demo API requires the backend key header.
 - Options considered: fetch `/coins/{id}` separately for every asset (rejected due to excessive requests); fetch market data for the selected page in ID batches using `/coins/markets` (chosen).
