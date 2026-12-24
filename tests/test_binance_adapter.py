@@ -265,3 +265,34 @@ def test_top_usdt_scan_universe_ranks_volume_and_excludes_stablecoins_and_levera
 def test_top_usdt_scan_limit_is_bounded():
     with pytest.raises(ValueError):
         BinanceSpotAdapter(http_get=lambda url, timeout: b"[]").get_top_usdt_symbols(limit=51)
+
+
+def test_stablecoin_monitor_reports_exchange_local_deviation_vs_usdt():
+    from datetime import datetime, timezone
+    now=int(datetime.now(timezone.utc).timestamp()*1000)
+    payload=[
+        {"symbol":"USDCUSDT","lastPrice":"0.999","quoteVolume":"1000000","closeTime":now,
+         "priceChangePercent":"-0.1","highPrice":"1.001","lowPrice":"0.998"},
+        {"symbol":"FDUSDUSDT","lastPrice":"1.012","quoteVolume":"500000","closeTime":now,
+         "priceChangePercent":"1.2","highPrice":"1.02","lowPrice":"0.999"},
+        {"symbol":"BTCUSDT","lastPrice":"90000","quoteVolume":"9999999","closeTime":now},
+    ]
+    adapter=BinanceSpotAdapter(http_get=lambda url,timeout:json.dumps(payload).encode())
+    result=adapter.get_stablecoin_monitor()
+    assert result["record_count"] == 2
+    assert result["records"][0]["symbol"] == "FDUSDUSDT"
+    assert result["records"][0]["status"] == "large_deviation_over_100bps"
+    assert result["records"][1]["peg_deviation_bps_vs_usdt"] == pytest.approx(-10.0)
+    assert result["records"][1]["live_verified"] is True
+    assert result["global_supply_included"] is False
+    assert "not a direct USD oracle" in result["reference_semantics"]
+
+
+def test_stablecoin_monitor_does_not_mark_old_ticker_as_live():
+    from datetime import datetime, timezone, timedelta
+    old=int((datetime.now(timezone.utc)-timedelta(minutes=5)).timestamp()*1000)
+    payload=[{"symbol":"USDCUSDT","lastPrice":"1.001","quoteVolume":"100","closeTime":old}]
+    adapter=BinanceSpotAdapter(http_get=lambda url,timeout:json.dumps(payload).encode())
+    result=adapter.get_stablecoin_monitor()
+    assert result["records"][0]["live_verified"] is False
+    assert result["records"][0]["data_status"] == "stale_24h_ticker"
