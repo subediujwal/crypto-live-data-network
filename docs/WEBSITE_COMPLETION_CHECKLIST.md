@@ -46,7 +46,7 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - [x] Audit `/api/v1/research/binance-futures/{symbol}`: every section's source URL, source timestamp, receipt timestamp, cache age, stale/partial/unavailable status and rate-limit handling.
 - [x] Verify the Futures panel distinguishes descriptive derivatives metrics from a directional trading signal.
 - [x] Verify signal eligibility requires 1h/4h/1d completed candles and a fresh event-time trade from the same venue; no mixed-venue directional signal.
-- [ ] Verify candle windows exclude still-forming candles and use exchange/server time where available.
+- [x] Verify candle windows exclude still-forming candles and use exchange/server time where available.
 - [ ] Verify HOLD/no-opportunity output for missing candles, stale trade, quote mismatch, insufficient sample, malformed source data and restricted upstream access.
 - [x] Verify confidence/evidence score is not represented as probability or win rate.
 - [ ] Add/retain deterministic unit and API tests for every eligibility and rejection condition.
@@ -163,3 +163,12 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - Binance USD-M Futures route is bounded at 12 requests/60 seconds and the adapter caches per symbol/interval/limit for 60 seconds, serializes same-key refreshes, applies an 8-second per-request timeout and a shared upstream 418/429/5xx cooldown. Its nine sections retain source URLs, timestamps, receipt time and freshness; candle closure uses Binance server time (or mark-price server time fallback) and withholds candles when both are unavailable.
 - Found and corrected a Futures provenance defect: section receipt time was captured before the network call. PR #77 merged as `a6ad9a0fa81254d55eb837ddc4e902c2ea29f8a8`; exact PR-head CI run `51683051986` passed: 243 backend tests / 1 existing warning, frontend syntax, and 22 frontend market-data regressions.
 - Remaining Step 2 gaps: Spot candle completion still uses local receipt time rather than a fetched Binance server-time reference; no aggregate deadline covers all three timeframe requests; malformed/restricted-network rejection cases and permitted-environment live endpoint verification remain to be completed. Production deployment remains unauthorized and must not be triggered.
+
+
+### 2026-12-25 — Spot signal server-time verification completed
+
+- PR #78 merged to main as `114cd6e41735571da47e3386f5bf551af798af03`.
+- Binance Spot adapter now fetches `/api/v3/time` and caches the server timestamp for five seconds. Signal requests obtain one server-time reference for all three candle windows and classify `is_closed` against it. Per-timeframe responses expose `completion_time_reference` and `completion_time_timestamp`.
+- The signal builder requires `completion_time_reference=exchange_server_time`; if the time endpoint fails, local-clock candles are labelled as such and the report fails closed to HOLD. The ordinary chart and multi-timeframe endpoint retain backward-compatible local-clock behavior unless the server-time option is requested.
+- Exact PR-head CI run `51683629862` passed: 249 backend tests / 1 existing warning, frontend syntax, 22 frontend market-data regressions.
+- Remaining Step 2 gaps: no aggregate deadline across the three timeframe requests; add explicit malformed-source and regional HTTP 451/blocked-provider rejection coverage; perform permitted read-only live endpoint verification without bypassing restrictions.
