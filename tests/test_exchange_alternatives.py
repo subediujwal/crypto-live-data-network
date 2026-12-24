@@ -29,7 +29,7 @@ def test_bybit_public_klines_normalize_and_sort_venue_native_candles():
     from app.exchanges.binance import ExchangeDataError
 
     payload = (
-        b'{"retCode":0,"result":{"list":['
+        b'{"retCode":0,"time":1700007200000,"result":{"list":['
         b'["1700003600000","101","103","100","102","12","1200"],'
         b'["1700000000000","100","102","99","101","10","1000"]'
         b']}}'
