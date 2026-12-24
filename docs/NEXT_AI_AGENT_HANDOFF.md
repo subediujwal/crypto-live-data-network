@@ -581,3 +581,11 @@ Production: Render service `srv-dcme15bl550s738dak50` is configured on `main` wi
 - Top 100 attribution was being removed by frontend `textContent` replacement after the API response. PR #39 now retains CoinPaprika attribution for primary results and CoinLore attribution for fallback results, with dynamic content escaped.
 - Removed outdated five-minute CoinPaprika freshness claims; current official Free-tier published update window is within 10 minutes. Use source timestamps, not the local cache interval, to assess actual data age.
 - Latest code commit: `26a06ab933025c3eb804a18e26e14f723e0656b4`. Check the latest Actions run against the branch head before merge.
+
+
+### CoinPaprika adapter hardening — 2026-12-25
+
+- Top 100 optional volume and 24-hour change fields are now finite-number validated. Invalid values remain null and are explicitly included in missing_fields.
+- Malformed/out-of-range provider last_updated values now produce a null source timestamp rather than an unhandled server error.
+- Regression coverage added for NaN, malformed numeric text and extreme timestamps. Commit: 04e62c146ee71ad9ce8659eedbc66dba9cd297c7.
+- Check CI for the latest branch head before merge. Production remains untouched.

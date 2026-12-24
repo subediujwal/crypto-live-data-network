@@ -757,3 +757,13 @@ Important: this review note may predate the current README and implementation. D
 - Corrected stale CoinPaprika “average five minutes” wording in adapter documentation, HTML, README and data contract. Current official Free-tier pricing says updates are within 10 minutes; individual `last_updated`/source timestamps remain authoritative.
 - Added frontend regression assertions for source-specific attribution. Code commit: `26a06ab933025c3eb804a18e26e14f723e0656b4` on draft PR #39.
 - CI for the current branch head must be checked before merge. Production remains unchanged and no deployment has been requested or performed.
+
+
+## 2026-12-25 — CoinPaprika response validation hardening
+
+- Continued adapter-level audit after fixing the UI attribution issue. Found CoinPaprika's optional volume/change fields were passed through without finite-number validation, while malformed last_updated values could raise during datetime.fromtimestamp and fail the whole Top 100 request.
+- Added safe optional numeric normalization for volume and 24-hour change. Invalid, non-finite, or malformed optional values remain null and are listed in missing_fields; row status becomes partial_market_data.
+- Added defensive source timestamp conversion. Unsupported, non-finite, non-positive, or out-of-range timestamps now remain null instead of raising an unhandled exception.
+- Added a regression test combining NaN volume, malformed change, and an out-of-range timestamp.
+- Code commit: 04e62c146ee71ad9ce8659eedbc66dba9cd297c7 on draft PR #39. Await the latest branch-head CI before merging.
+- Production remains unchanged; no deployment, provider change, paid service, or credential change was made.
