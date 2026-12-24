@@ -70,6 +70,27 @@ def test_top_10000_fetches_one_hundred_pages_normalizes_and_caches():
     assert len(calls) == 100
 
 
+def test_top_100_preview_uses_single_ranked_page_and_separate_cache():
+    calls = []
+
+    def http_get(url, timeout):
+        calls.append(url)
+        return json.dumps(payload_for(0)).encode()
+
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None)
+    preview = adapter.get_top_market_cap(limit=100)
+    assert preview["limit"] == 100
+    assert preview["pages_total"] == 1
+    assert preview["snapshot_scope"] == "top_100_preview"
+    assert len(preview["coins"]) == 100
+    assert len(calls) == 1
+
+    cached = adapter.get_top_market_cap(limit=100)
+    assert cached["cache_status"] == "cached"
+    assert len(calls) == 1
+    assert adapter.get_cached_top_market_cap() is None
+
+
 def test_top_10000_keeps_named_assets_when_quote_fields_are_missing():
     def http_get(url, timeout):
         start = int(url.split("start=")[1].split("&")[0])

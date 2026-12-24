@@ -106,3 +106,12 @@ The authoritative, step-by-step remaining-work tracker is [docs/WEBSITE_COMPLETI
 ## 2026-12-25 — Signal workspace verification
 
 The three-timeframe conditional BUY/SELL/HOLD engine and Market Research & Signals UI are implemented in PR #75. Exact-head CI run 51682404051 passed on 3e12cb93f3b007230d82cf46a8d9f91542781ff4 (backend tests, frontend JavaScript syntax and frontend market-data regressions). Binance Spot attribution and official license links are visible in the signal workspace. The Top 10,000 browser directory is removed while Global Coin Search remains. Production deployment remains blocked by the P0 provider redistribution/access review.
+
+
+## 2026-12-25 — Research-first checklist and signal hardening
+
+- The authoritative work sequence is `docs/WEBSITE_COMPLETION_CHECKLIST.md`; follow it in order.
+- Global search remains the asset discovery path; Top 10,000 and dependent mover pages are removed from the browser; Top 100 preview remains.
+- BUY/SELL scenario invalidation pivots are now checked against the live trade, and Binance server time is used to exclude forming candles. Local-clock fallback is not signal-eligible.
+- Exact-head CI passed at a4030c59 (run 51683336561): 254 backend tests passed with one warning, frontend syntax passed, 22 frontend regressions passed.
+- Public release is blocked pending Binance market-data redistribution/licensing clarification and final access/security review.
