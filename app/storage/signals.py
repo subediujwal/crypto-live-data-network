@@ -121,7 +121,7 @@ class SignalStore:
         with self._connect() as connection:
             rows = connection.execute("""
                 SELECT payload_json FROM signals
-                WHERE status='active' AND outcome_status='pending'
+                WHERE status='active' AND outcome_status IN ('pending', 'awaiting_entry')
                 ORDER BY generated_at ASC LIMIT ?
             """, (limit,)).fetchall()
         return [json.loads(row["payload_json"]) for row in rows]
