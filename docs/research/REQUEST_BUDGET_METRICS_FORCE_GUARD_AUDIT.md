@@ -91,3 +91,11 @@ The remaining warning is the existing Starlette/httpx TestClient deprecation war
 **PASS — exact-head CI passed; merge pending.**
 
 The existing shared limiter now has private-only aggregate observability, and the force-refresh path is no longer anonymously callable in public mode. The code is not deployed or merged until the PR review and merge are completed.
+
+
+
+## Final diff-audit refinements — pending CI
+
+- Corrected a stale README statement that said Top 10,000 status GET starts a background refresh; it now correctly documents the read-only status behavior.
+- Added `Cache-Control: no-store` to the private metrics response and a regression assertion.
+- The earlier exact-head run `51676890800` passed before these refinements. A new exact-head CI run is required before merge; do not reuse the earlier run as evidence for the final head.
