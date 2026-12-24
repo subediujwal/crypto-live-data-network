@@ -143,6 +143,8 @@ def test_shareable_coin_page_accepts_valid_binance_pair():
     response=client.get("/coin/BTCUSDT")
     assert response.status_code == 200
     assert "Market candles" in response.text
+    assert 'id="chart-symbol"' in response.text
+    assert 'id="coin-page-link"' in response.text
 
 
 def test_shareable_coin_page_rejects_invalid_pair():
