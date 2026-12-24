@@ -343,27 +343,40 @@ def get_coin_research(coin_id: str) -> dict:
 @app.get("/api/v1/coins/top-market-cap-10000", tags=["global asset directory"])
 @app.get("/api/v1/coins/top-market-cap-1000", tags=["global asset directory"], include_in_schema=False)
 def get_top_10000_market_cap_coins() -> dict:
-    """Return the top 10,000 CoinLore-ranked USD assets with provenance."""
+    """Return only a ready cached Top 10,000 snapshot; never fetch 100 pages inline."""
+    status = coinlore_adapter.refresh_status()
+    if status.get("status") != "ready":
+        headers = {"Retry-After": "5"} if status.get("status") == "refreshing" else None
+        raise HTTPException(status_code=503, detail={
+            "source": "coinlore",
+            "status": status.get("status"),
+            "refresh_status": status,
+            "data_status": "unavailable",
+            "message": "Top 10,000 snapshot is not ready. Use the status endpoint and start the background refresh if it is idle.",
+        }, headers=headers)
     try:
-        return coinlore_adapter.get_top_market_cap()
+        return coinlore_adapter.get_top_market_cap(allow_refresh=False)
     except CoinLoreDataError as exc:
-        status = 429 if exc.status_code == 429 else 503
-        raise HTTPException(status_code=status, detail={
+        latest_status = coinlore_adapter.refresh_status()
+        headers = {"Retry-After": "5"} if latest_status.get("status") == "refreshing" else None
+        raise HTTPException(status_code=503, detail={
             "source": "coinlore", "error": str(exc),
             "upstream_status": exc.status_code, "data_status": "unavailable",
-            "message": "CoinLore Top 10,000 rankings are temporarily unavailable. No stale or incomplete rankings are shown.",
-        }) from exc
+            "refresh_status": latest_status,
+            "message": "CoinLore Top 10,000 cached rankings are not ready. No synchronous cold-cache fetch was started.",
+        }, headers=headers) from exc
 
 
 @app.get("/api/v1/coins/top-market-cap-10000/status", tags=["global asset directory"])
 def get_top_10000_market_cap_refresh_status() -> dict:
-    """Start or inspect the Top 10,000 refresh without holding the request open."""
-    status = coinlore_adapter.start_background_refresh()
+    """Inspect Top 10,000 refresh state without starting provider work."""
+    status = coinlore_adapter.refresh_status()
     if status.get("status") == "ready":
-        return {
-            **status,
-            "snapshot": coinlore_adapter.get_top_market_cap(),
-        }
+        try:
+            snapshot = coinlore_adapter.get_top_market_cap(allow_refresh=False)
+        except CoinLoreDataError:
+            return coinlore_adapter.refresh_status()
+        return {**status, "snapshot": snapshot}
     return status
 
 
