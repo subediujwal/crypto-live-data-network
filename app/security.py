@@ -58,7 +58,11 @@ class AccessControlMiddleware:
         return bool(username_ok & password_ok)
 
     async def __call__(self, scope, receive, send):
-        if scope.get("type") != "http" or scope.get("path") == _HEALTH_PATH:
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+
+        if scope.get("path") == _HEALTH_PATH and scope.get("method") == "GET":
             await self.app(scope, receive, send)
             return
 
@@ -72,7 +76,7 @@ class AccessControlMiddleware:
 
         username = os.getenv("APP_ACCESS_USERNAME", "owner")
         password = os.getenv("APP_ACCESS_PASSWORD", "")
-        if not username or len(password) < 16:
+        if not username or ":" in username or len(password) < 16:
             await self._respond(send, 503, _ACCESS_CONFIG_ERROR)
             return
         if not self._authorized(scope, username, password):
