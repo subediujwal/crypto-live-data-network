@@ -138,3 +138,15 @@ The request-budget middleware now tracks cumulative allowed/rejected counts and 
 - Exact-head CI `51677397278`: 212 backend tests passed / 1 warning; frontend syntax and 22 frontend regressions passed.
 - Forced latest-report regeneration now requires private-mode Basic authentication. The five-minute process-local cooldown remains; normal latest/history reads are unchanged.
 - Audit: `docs/research/HOURLY_FORCE_REFRESH_ACCESS_AUDIT.md`.
+
+
+
+## Expensive operation audit — 2026-12-25
+
+- Only POST route is the explicit Top 10,000 refresh action; it remains public because the dashboard uses it.
+- Adapter protection verified: ready-cache short-circuit, one in-flight worker, five-minute local failed-retry cooldown, longer provider Retry-After cooldown, and serialized provider pacing.
+- Status GET is read-only; snapshot GET is cache-only.
+- Hourly `force=true` is now private-mode-only (PR #67).
+- Existing tests cover the refresh state machine and API Retry-After. No additional limiter or private gate was added to the Top 10,000 POST.
+- Main CI `51677612274` passed 212 backend tests / 1 warning, frontend syntax and 22 frontend regressions.
+- Full audit: `docs/research/EXPENSIVE_OPERATION_ACCESS_AUDIT_2026-12-25.md`.

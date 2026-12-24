@@ -866,3 +866,16 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Current main contains the private-only forced hourly refresh guard (PR #67 / commit `4f680236b7ba7463177fd88c4384b9f923444158`) and private-only aggregate request-budget diagnostics at `GET /api/v1/ops/request-budgets` (commit `2c6e327669f27d53cd5746bd91542058ae38e1d8`). Public force requests return 403; public metrics requests return 404; private mode is protected by existing HTTP Basic middleware.
 - Exact-head CI run `51677494187` passed on `4f680236b7ba7463177fd88c4384b9f923444158`: 212 backend tests / 1 existing Starlette deprecation warning, frontend JavaScript syntax and 22 frontend market-data regressions.
 - Next: audit the Top 10,000 refresh POST and other expensive operations; continue bounded analyst API integration, durable history, accessible OHLCV, scheduled research publication and live dashboard verification. Production deployment remains gated by access model, provider licensing and explicit approval.
+
+
+
+## 2026-12-25 handoff — expensive operation audit complete
+
+- Audited every POST/PUT/PATCH/DELETE route and `force` parameter in current main.
+- Only POST is the public Top 10,000 refresh action. It is protected by adapter single-flight, a five-minute local failed-retry cooldown, longer provider Retry-After cooldown, and serialized ~1 request/second CoinLore pacing. Existing tests cover duplicate in-progress requests and cooldown behaviour.
+- Top 10,000 status GET is read-only; snapshot GET is cache-only.
+- The only force query is hourly latest research, now private-mode-only after PR #67.
+- Do not add a second limiter or gate the Top 10,000 POST behind private mode; that would break the public refresh button without preventing duplicate work.
+- Main CI `51677612274` passed: 212 backend tests / 1 warning, frontend syntax and 22 frontend regressions.
+- Audit: `docs/research/EXPENSIVE_OPERATION_ACCESS_AUDIT_2026-12-25.md`.
+- Next: continue analyst API integration, durable history assessment, accessible OHLCV alternative, and live website verification. Keep deployment gated by provider licensing, access model and explicit owner approval.
