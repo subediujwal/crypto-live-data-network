@@ -2,9 +2,9 @@ name: Tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, fix/missing-market-values-display]
   pull_request:
-    branches: [main]
+    branches: [main, fix/missing-market-values-display]
 
 permissions:
   contents: read
