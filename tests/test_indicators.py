@@ -28,3 +28,16 @@ def test_atr_and_vwap():
 def test_analysis_requires_minimum_candle_history():
     with pytest.raises(ValueError):
         analyze_candles([{"close":"1","high":"1","low":"1","volume":"1"}]*10)
+
+def test_analysis_includes_support_resistance_volatility_and_breakout():
+    candles=[]
+    for i in range(60):
+        close=100 + (i % 8) * 0.5 + i * 0.1
+        candles.append({"open":str(close-0.2),"high":str(close+0.4),"low":str(close-0.4),
+                        "close":str(close),"volume":"5"})
+    result=analyze_candles(candles)
+    assert len(result["support_levels"]) >= 1
+    assert len(result["resistance_levels"]) >= 1
+    assert result["realized_volatility_pct_per_candle"] >= 0
+    assert "5_candles" in result["momentum_pct"]
+    assert result["breakout"] in {"bullish","bearish","none"}
