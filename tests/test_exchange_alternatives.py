@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from app.exchanges.bybit import BybitAdapter
 from app.exchanges.kraken import KrakenAdapter
 
@@ -46,8 +48,37 @@ def test_bybit_public_klines_normalize_and_sort_venue_native_candles():
     assert result["candles"][0]["open"] == "100"
     assert result["candles"][0]["quote_volume"] == "1000"
     assert result["candles"][0]["open_time"] < result["candles"][1]["open_time"]
+    assert result["source_timestamp_ms"] == 1700007200000
+    assert all(candle["is_closed"] for candle in result["candles"])
     assert "interval=60" in requested[0]
     assert "category=spot" in requested[0]
+
+def test_bybit_kline_finality_uses_exchange_server_time_not_local_receipt_time():
+    payload = (
+        b'{"retCode":0,"time":1700005400000,"result":{"list":['
+        b'["1700003600000","101","103","100","102","12","1200"],'
+        b'["1700000000000","100","102","99","101","10","1000"]'
+        b']}}'
+    )
+    result = BybitAdapter(http_get=lambda url, timeout: payload).get_klines("BTCUSDT", "1h")
+    by_start = {candle["open_time_ms"] if "open_time_ms" in candle else int(datetime.fromisoformat(candle["open_time"]).timestamp() * 1000): candle for candle in result["candles"]}
+    assert by_start[1700000000000]["is_closed"] is True
+    assert by_start[1700003600000]["is_closed"] is False
+    assert result["source_age_ms"] >= 0
+
+
+def test_bybit_klines_require_exchange_server_time_for_candle_finality():
+    from app.exchanges.binance import ExchangeDataError
+
+    payload = b'{"retCode":0,"result":{"list":[["1700000000000","100","102","99","101","10","1000"]]}}'
+    adapter = BybitAdapter(http_get=lambda url, timeout: payload)
+    try:
+        adapter.get_klines("BTCUSDT", "1h")
+    except ExchangeDataError as exc:
+        assert "server timestamp" in str(exc)
+    else:
+        raise AssertionError("Expected Bybit candles without server time to be rejected")
+
 
 def test_bybit_klines_reject_unsuccessful_or_inconsistent_provider_data():
     from app.exchanges.binance import ExchangeDataError
