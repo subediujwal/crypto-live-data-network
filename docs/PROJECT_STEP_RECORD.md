@@ -116,3 +116,36 @@ Important: this review note may predate the current README and implementation. D
 - Tests: not run; documentation-only change.
 - Production: not checked during this handoff.
 - Next: Claude should follow Step 1 and then complete Steps 2–5 before proposing code changes.
+
+
+### 2026-12-24 — CLDN production hotfix PR #5: isolate market-data recovery from stacked feature PRs
+- Reason for a separate production hotfix: PR #2 contains 45 files spanning analyst/scanners/signals, exchange adapters, futures, storage, frontend and documentation; PR #4 is stacked on PR #2 and includes selected-coin research and workflow changes. Neither should be merged wholesale solely to repair the production dashboard. The production main branch already contains Coinbase recent-trade and candle API routes, so a focused patch can restore the primary market display without pulling in those unrelated features.
+- Created branch fix/coinbase-live-dashboard from main commit 5001e540dc75c39d4a9b5f488d0fc1f262c4ecac.
+- Production-baseline changes:
+  1. app/web/app.js:
+     - Null-guard optional #refresh listener so startup continues.
+     - Route BTC/ETH overview prices through Coinbase BTC-USD/ETH-USD recent-trade endpoints with max_age_seconds=30.
+     - Display source_timestamp, received_at, freshness.age_ms and LIVE-VERIFIED / STALE / NOT LIVE-VERIFIED / UNAVAILABLE.
+     - Clear prior prices when a provider request fails.
+     - Default candlestick chart data path to Coinbase native USD products; display the actual product and candle bucket vs service receipt timestamps.
+     - Refresh latest chart window every 30 seconds while visible; serialize requests, queue a changed symbol/timeframe after the active request, and reject outdated responses.
+     - Fix formatter so null/empty values remain unavailable rather than being coerced to zero.
+     - app.js commit: 5f6bd543891e96c84abf7d4f4eb176afc1140049.
+  2. app/web/index.html:
+     - Label overview prices as USD/Coinbase; identify Coinbase candle source and timestamp limitations.
+     - commit: 0c2ced04daae0d0e4857dcaa32dd4aa16d1a611e.
+  3. tests/frontend_market_data.test.cjs:
+     - Added Node regression tests for Coinbase routing, verified/stale/error display, old-price clearing, overlap protection, startup guard, Coinbase candle route and refresh scheduling, and static DOM reference audit.
+     - commit: b52eb62440a0b5c02946c258910bcfc3f3d4fc77.
+  4. tests/test_app_features.py:
+     - Replaced outdated Binance dashboard expectations with Coinbase event-time verified routing and both price/chart refresh assertions.
+     - commit: 500551108c91b615d27a3c6f65b19f705c3ec529.
+  5. .github/workflows/tests.yml:
+     - Added Node frontend recovery regression suite after pytest.
+     - commit: 484bb0f57bb55b82188f35dfd43d092619ed3e65.
+- Opened draft PR #5 to main: https://github.com/subediujwal/crypto-live-data-network/pull/5. Initial PR head: 500551108c91b615d27a3c6f65b19f705c3ec529. CI pending; check latest head after documentation updates.
+- Static DOM audit of the production baseline: 82 literal getElementById helper references were checked against main index.html; only absent ID is refresh, and the new listener is null-guarded.
+- No PR #2 or #4 merge, no production deployment, no Render setting or environment-variable change, no secret change, and no paid resource.
+- Live verification is still NOT VERIFIED: direct assistant web access to Render endpoints failed; no live response body, production browser trace, two-cycle advancing source timestamp, or screenshot captured.
+- Next: complete docs updates and inspect exact diff; run PR #5 CI on latest head; if green, PR #5 is the isolated route to main. Because Render auto-deploy is OFF, merging PR #5 will not deploy automatically. Stop and request explicit owner approval before manually triggering a production deploy. Only after that approval can the production browser be checked and an unmodified screenshot be committed under docs/evidence/.
+- Mission status: IN PROGRESS. Do not declare success based on CI alone.
