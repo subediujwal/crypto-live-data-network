@@ -60,11 +60,12 @@ def _scenario(direction, price, atr, analysis, score):
         target_1, target_2 = trigger - 1.5 * atr, trigger - 3.0 * atr
         activation = "A completed 4h candle closes below the reference trigger."
     risk = abs(trigger - invalidation)
-    if risk <= 0 or not all(math.isfinite(v) and v > 0 for v in (trigger, invalidation, target_1, target_2)):
+    entry_low, entry_high = trigger - 0.15 * atr, trigger + 0.15 * atr
+    if risk <= 0 or not all(math.isfinite(v) and v > 0 for v in (trigger, invalidation, target_1, target_2, entry_low, entry_high)):
         return None
     return {
         "direction": direction, "status": "conditional",
-        "entry_reference_range": {"low": trigger - 0.15 * atr, "high": trigger + 0.15 * atr, "trigger": trigger},
+        "entry_reference_range": {"low": entry_low, "high": entry_high, "trigger": trigger},
         "invalidation_level": invalidation, "targets": [target_1, target_2],
         "risk_reward": {"target_1": round(abs(target_1-trigger)/risk, 3), "target_2": round(abs(target_2-trigger)/risk, 3)},
         "activation_condition": activation,
@@ -103,12 +104,16 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
         received_time = _time(row.get("received_at")) if isinstance(row, dict) else None
         sample = _number(analysis.get("sample_size")) if isinstance(analysis, dict) else None
         age_ms = (generated - source_time).total_seconds() * 1000 if source_time else None
+        receipt_age_ms = (generated - received_time).total_seconds() * 1000 if received_time else None
+        event_to_receipt_ms = (received_time - source_time).total_seconds() * 1000 if received_time and source_time else None
         valid = bool(
             isinstance(row, dict) and row.get("exchange") == "binance" and row.get("symbol") == normalized
             and row.get("completed_candles_only") is True and isinstance(analysis, dict)
             and analysis.get("completed_candles_only") is True and sample is not None and sample >= _REQUIRED_CANDLES
             and source_time is not None and received_time is not None and age_ms is not None
             and -5_000 <= age_ms <= _INTERVAL_MS[interval] * 2
+            and receipt_age_ms is not None and -5_000 <= receipt_age_ms <= 30_000
+            and event_to_receipt_ms is not None and -5_000 <= event_to_receipt_ms <= _INTERVAL_MS[interval] * 2
         )
         if not valid:
             all_valid = False
@@ -126,6 +131,8 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
             "analysis": analysis if valid else None,
             "data_status": "available" if valid else "unavailable",
             "candle_age_ms": round(age_ms) if age_ms is not None else None,
+            "receipt_age_ms": round(receipt_age_ms) if receipt_age_ms is not None else None,
+            "event_to_receipt_ms": round(event_to_receipt_ms) if event_to_receipt_ms is not None else None,
             "error": None if valid else (row.get("error") if isinstance(row, dict) else None),
         })
 
@@ -133,6 +140,8 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
     trade = trade if isinstance(trade, dict) else {}
     trade_time, trade_received = _time(trade.get("source_timestamp")), _time(trade.get("received_at"))
     trade_age_ms = (generated - trade_time).total_seconds() * 1000 if trade_time else None
+    trade_receipt_age_ms = (generated - trade_received).total_seconds() * 1000 if trade_received else None
+    trade_event_to_receipt_ms = (trade_received - trade_time).total_seconds() * 1000 if trade_received and trade_time else None
     price = _number(trade.get("price"))
     trade_valid = bool(
         isinstance(market_report, dict) and market_report.get("exchange") == "binance"
@@ -141,9 +150,11 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
         and trade.get("data_status") == "verified_recent_trade" and trade.get("live_verified") is True
         and price is not None and price > 0 and trade_time is not None and trade_received is not None
         and trade_age_ms is not None and -5_000 <= trade_age_ms <= 30_000
+        and trade_receipt_age_ms is not None and -5_000 <= trade_receipt_age_ms <= 30_000
+        and trade_event_to_receipt_ms is not None and -5_000 <= trade_event_to_receipt_ms <= 30_000
     )
     if not trade_valid:
-        reasons.append("A fresh event-time-verified Binance trade for the same pair is required; ticker or candle receipt time is not a substitute.")
+        reasons.append("A fresh event-time-verified Binance trade for the same pair is required, with a recent receipt and consistent event/receipt timestamps; ticker or candle receipt time is not a substitute.")
 
     signal, direction = "HOLD", None
     evidence, scenarios = {}, {"bullish": None, "bearish": None}
@@ -202,6 +213,8 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
             "source_timestamp": trade.get("source_timestamp") if trade_valid else None,
             "received_at": trade.get("received_at") if trade_valid else None,
             "live_verified": trade_valid, "freshness_age_ms": round(trade_age_ms) if trade_age_ms is not None else None,
+            "receipt_age_ms": round(trade_receipt_age_ms) if trade_receipt_age_ms is not None else None,
+            "event_to_receipt_ms": round(trade_event_to_receipt_ms) if trade_event_to_receipt_ms is not None else None,
         },
         "timeframes": normalized_rows, "evidence": evidence, "scenarios": scenarios,
         "data_quality": {

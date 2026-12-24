@@ -117,3 +117,33 @@ def test_incomplete_momentum_or_structure_returns_hold():
     source["timeframes"][2]["analysis"]["breakout"] = "none"
     report = build_market_signal_report("BTCUSDT", source)
     assert report["signal"] == "HOLD"
+
+
+def test_stale_candle_receipt_is_rejected_even_when_source_close_is_recent():
+    source = _report("bullish")
+    old_receipt = datetime.now(timezone.utc) - timedelta(seconds=90)
+    source["timeframes"][0]["received_at"] = _iso(old_receipt)
+    report = build_market_signal_report("BTCUSDT", source)
+    assert report["signal"] == "HOLD"
+    assert report["timeframes"][0]["data_status"] == "unavailable"
+
+
+def test_trade_event_must_be_consistent_with_its_receipt_time():
+    source = _report("bullish")
+    now = datetime.now(timezone.utc)
+    source["market_observation"]["received_at"] = _iso(now - timedelta(seconds=90))
+    report = build_market_signal_report("BTCUSDT", source)
+    assert report["signal"] == "HOLD"
+    assert report["current_market"]["live_verified"] is False
+
+
+def test_scenario_is_withheld_when_entry_range_would_cross_zero():
+    source = _report("bullish")
+    for row in source["timeframes"]:
+        row["analysis"]["resistance_levels"] = [0.2]
+        row["analysis"]["support_levels"] = [0.01]
+        row["analysis"]["atr_14"] = 10
+    source["market_observation"]["price"] = "0.1"
+    report = build_market_signal_report("BTCUSDT", source)
+    assert report["signal"] == "HOLD"
+    assert report["scenarios"]["bullish"] is None
