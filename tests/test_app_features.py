@@ -525,3 +525,23 @@ def test_research_summary_uses_bybit_candles_without_mixing_binance_trade(monkey
     assert body["candle_window"]["fallback"]["used"] is True
     assert body["data_quality"]["recent_trade_live_verified"] is False
     assert body["data_quality"]["status"] == "bybit_candles_unverified"
+
+
+def test_bybit_candle_api_route_keeps_venue_and_historical_status(monkeypatch):
+    from app import main
+
+    monkeypatch.setattr(main.bybit_adapter, "get_klines", lambda symbol, interval, limit, category="spot": {
+        "exchange": "bybit", "symbol": symbol, "category": category, "timeframe": interval,
+        "source": "Bybit test", "source_url": "https://example.invalid/bybit",
+        "received_at": "2026-01-01T00:00:00+00:00",
+        "timestamp_semantics": "Candle bucket opening time",
+        "data_status": "timestamped_candles", "live_verified": False,
+        "candles": [{"open": "100", "high": "101", "low": "99", "close": "100", "volume": "10"}],
+    })
+    response = client.get("/api/v1/candles/bybit/BTCUSDT?interval=1h&limit=50")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["exchange"] == "bybit"
+    assert body["category"] == "spot"
+    assert body["data_status"] == "timestamped_candles"
+    assert body["live_verified"] is False
