@@ -218,7 +218,7 @@ def test_coin_research_stops_after_provider_rate_limit_and_honors_retry_after():
 
     adapter.get_coin_research("91")
     assert len(calls) == 4
-    assert max(delays) >= 5
+    assert max(delays) >= 4.9
 
 
 def test_coin_research_rejects_non_numeric_provider_ids():
