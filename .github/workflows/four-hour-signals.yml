@@ -48,7 +48,7 @@ jobs:
           fi
 
       - name: Scan markets, evaluate prior outcomes and write archive
-        run: python scripts/run_signal_cycle.py --archive-dir ../signals-archive/data/signals --scan-limit 10
+        run: python scripts/run_signal_cycle.py --archive-dir ../signals-archive/data/signals --scan-limit 5
 
       - name: Commit versioned signal archive
         shell: bash
