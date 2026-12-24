@@ -68,6 +68,9 @@ def test_dashboard_and_static_assets_are_served():
     assert 'id="chart-older"' in page.text
     assert 'id="chart-latest"' in page.text
     assert "end_time_ms" in script.text
+    assert "searchQuickCoins" in script.text
+    assert "/api/v1/coins?" in script.text
+    assert "selectedCoinName" in script.text
     assert "chartRequestId" in script.text
     assert "analysisRequestId" in script.text
     assert "if(requestId!==analysisRequestId)return;" in script.text
@@ -77,6 +80,9 @@ def test_dashboard_and_static_assets_are_served():
     assert page.text.index('id="chart"') < page.text.index('id="overview"')
     for timeframe in ("15m", "1h", "4h", "6h", "1d"):
         assert f">{timeframe}</option>" in page.text
+    assert 'id="quick-search"' in page.text
+    assert page.text.index('id="quick-search"') < page.text.index('id="chart"')
+    assert 'id="selected-coin-name"' in page.text
     assert 'id="price-chart"' in page.text
 
 
