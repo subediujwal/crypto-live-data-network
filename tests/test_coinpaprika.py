@@ -85,10 +85,10 @@ def test_top_100_rejects_limit_outside_supported_range():
         adapter.get_top_market_cap(limit=101)
 
 def test_top_100_filters_non_finite_market_caps():
-    payload = [_ticker(i, (11 - i) * 1000) for i in range(1, 11)]
+    payload = [_ticker(i, (101 - i) * 1000) for i in range(1, 101)]
     payload[0]["quotes"]["USD"]["market_cap"] = float("nan")
     adapter = CoinPaprikaAdapter(
         http_get=lambda url, timeout: json.dumps(payload).encode()
     )
-    with pytest.raises(CoinPaprikaDataError, match="fewer than ten"):
+    with pytest.raises(CoinPaprikaDataError, match="fewer than 100"):
         adapter.get_top_market_cap()
