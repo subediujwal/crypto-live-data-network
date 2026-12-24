@@ -51,8 +51,8 @@ function renderHourlyResearch(report){
   const price=trade&&trade.price!=null?trade.price:analysis.latest_close;
   const marketExchange=String(candles.exchange||item.request?.exchange||"unknown").toUpperCase();
   const tradeExchange=String(trade?.exchange||marketExchange).toUpperCase();
-  const priceLabel=trade&&trade.price!=null?"Latest "+tradeExchange+" trade observation":"Last 1h candle close";
   const verified=quality.recent_trade_live_verified===true;
+  const priceLabel=trade&&trade.price!=null?(verified?"Fresh "+tradeExchange+" trade observation":tradeExchange+" trade observation · freshness unverified"):"Last 1h candle close";
   const rsi=Number(analysis.rsi_14), momentum=Number(analysis.momentum_pct?.["20_candles"]);
   const trend=String(analysis.trend||"unknown").replace(/_/g," ");
   const breakout=String(analysis.breakout||"not available").replace(/_/g," ");
