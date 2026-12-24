@@ -164,3 +164,12 @@ The hourly JSON files are currently written into a private GitHub repository. Pu
 - The top-trader account/position ratio endpoints are omitted because current Binance docs require an API key. The liquidation WebSocket stream and historical liquidation archive are not included.
 - Binance USD-M Futures data remains separate from Binance Spot and all other venues. Every feature preserves contract, native symbol, interval, timestamps, freshness, candle-completion and availability metadata.
 - The hybrid classical / quantum-inspired research design is specified in [QUANTUM_INSPIRED_STRATEGY.md](QUANTUM_INSPIRED_STRATEGY.md). Kelly/CVaR, execution-cost models, alpha hypotheses, QUBO/QAOA, QMC and quantum-walk are not implemented as validated strategy logic. No account sizing, orders or live execution are enabled.
+
+
+## On-demand hourly market research
+- `GET /api/v1/research/hourly/latest` generates the five-symbol hourly report on demand without a private GitHub token. Complete snapshots cache for 3600 seconds; partial snapshots for 300 seconds; unavailable snapshots for 60 seconds.
+- `GET /api/v1/research/hourly/history` returns at most 24 process-local run summaries. This history is lost when the Render Free service sleeps or restarts; the optional archival workflow is manual only.
+- Binance Spot candles are primary. If a Binance candle request fails, Bybit Spot candles may be used as a separately attributed fallback. Never combine a Binance trade observation with Bybit candles, and never present mixed-venue timeframes as one synchronized series.
+- Bybit V5 kline responses carry an exchange response timestamp. Candle completion is classified against that timestamp; missing server time is rejected. Candle timestamps are bucket boundaries, not latest-trade timestamps, and `live_verified` remains false.
+- Technical analysis excludes incomplete candles. The current MACD(12,26,9) signal calculation requires at least 34 completed observations; fewer candles are unavailable rather than filled or extrapolated.
+- The hourly GitHub Actions workflow no longer runs on a cron schedule. It is available only through manual workflow dispatch for optional archival.
