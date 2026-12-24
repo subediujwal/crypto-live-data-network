@@ -40,6 +40,8 @@
 - [ ] Add accessible chart tables, explicit date/time range picker and deeper exchange comparison views.
 
 ## Phase 6 — AI integration
+- [ ] Expose four-hour research-signal generation, archive and performance APIs using the deterministic signal helpers; preserve no-opportunity states and no execution capability.
+- [ ] Establish a genuinely free, durable signal-history store and reliable four-hour scheduler; document persistence, retention, sleep and quota limitations before relying on either.
 - [x] Versioned JSON APIs and OpenAPI schema with source provenance and freshness limitations.
 - [x] Add versioned, on-demand AI research summary with reproducible candle-window metadata and separate trade/candle verification states.
 - [ ] Add structured research summaries and reproducible analysis snapshots.
