@@ -988,3 +988,23 @@ Important: this review note may predate the current README and implementation. D
 - Added a cache accessor that does not wait for the adapter's long-held full-fetch lock, plus adapter, API and frontend regression tests.
 - Post-merge audit confirmed only the intended adapter/API/frontend/test/documentation files changed. No provider, Render setting, secret, paid resource, schedule or production deployment changed.
 - Next: continue the request-budget review for per-symbol caching, shared/global request budgets and lightweight metrics. Per-client rate limits remain deferred until trusted Render proxy identity is verified.
+
+
+## 2026-12-25 — Shared request-budget foundation implemented (CI pending)
+
+- Audit baseline: current `main` already has 15-second per-symbol candle caches, CoinLore pacing/caches, Top 10,000 failed-retry cooldown, read-only status and cache-only snapshot GET. No application-wide request budget existed.
+- Root cause: expensive public API route groups could be invoked repeatedly by any visitor; adapter locks/caches limited some duplicate provider work but did not impose an application admission ceiling. Per-client IP limiting is unsafe until the trusted Render proxy chain is verified.
+- Impact: cold coin research, forced hourly report regeneration, Top 10,000 refresh, analysis and direct market-data requests could collectively overuse free provider capacity or serialize visitors behind expensive work.
+- Implemented on branch `feat/shared-request-budget`:
+  - Added `app/request_budget.py` with thread-safe process-local token buckets and fixed route-group labels. Limits are shared across all visitors on the running process; no client IP, forwarded header, symbol, or query value is stored in metrics.
+  - Added conservative budgets: coin research 6/min; hourly latest 2/min and force 1/5min; Top 10,000 refresh 1/5min; multi-timeframe 20/min; research summary 30/min; Futures research 20/min; single-timeframe analysis 30/min; direct market routes 90/min; global directory 30/min; Top 100 12/min.
+  - Budget exhaustion returns HTTP 429 with `Retry-After`, route-group name and explicit shared-process scope.
+  - Added `GET /api/v1/operations/request-budget`, exposing only aggregate counts/token availability when `APP_ACCESS_MODE=private`; existing Basic auth middleware protects it. Public mode receives 404.
+  - Forced hourly report regeneration now requires private mode; the existing five-minute cooldown remains in place.
+  - Read-only Top 10,000 status and cache-only snapshot GET are intentionally not budgeted; the expensive explicit refresh POST is budgeted.
+- Added `tests/test_request_budget.py` for token refill/rejection, fixed route classification, shared budget across different forwarded-IP values, excluded read-only routes, private-only metrics and force guard.
+- Files changed: `app/request_budget.py`, `app/main.py`, `tests/test_request_budget.py`; supporting README, access-control, roadmap, request-budget review, project record and handoff documentation.
+- CI and full test suite: pending on this branch; do not merge or claim verified until exact-head CI completes and the final diff is reviewed.
+- No Render settings, environment variables, secrets, paid services, provider credentials, schedules, repository visibility, production deployment, or trading functionality changed.
+- Process-local limitation: token buckets/counters reset on restart/sleep and are not shared across multiple instances. Visitors share the same group capacity. Per-client limiting remains deferred until proxy trust is established.
+- Next: wait for exact-head CI, inspect all changed files and tests, fix any failures, then merge only after CI passes. Production remains undeployed and requires separate explicit approval.
