@@ -750,9 +750,8 @@ class CoinLoreAdapter:
                     normalized.append(coin_row)
                     page_coins.append(coin_row)
 
-                # Publish each fully validated page immediately. The frontend can
-                # display the first 1,000 ranked identities while the remaining
-                # pages load, and retain them if a later page fails.
+                # Publish each validated page to backend-only refresh status.
+                # Partial rows are never represented as a complete snapshot.
                 page_received_at = datetime.now(timezone.utc).isoformat()
                 provider_page_timestamps.append({
                     "start": start,
@@ -771,9 +770,9 @@ class CoinLoreAdapter:
 
             normalized.sort(key=lambda row: row["market_cap_rank"])
             if len({row["id"] for row in normalized}) != target_limit:
-                raise CoinLoreDataError("CoinLore returned duplicate asset IDs in the Top 10,000 snapshot.")
+                raise CoinLoreDataError("CoinLore returned duplicate asset IDs in the requested snapshot.")
             if len(normalized) != target_limit or [row["market_cap_rank"] for row in normalized] != list(range(1, target_limit + 1)):
-                raise CoinLoreDataError("CoinLore rankings were incomplete, duplicated, or not ranked 1–10,000.")
+                raise CoinLoreDataError(f"CoinLore rankings were incomplete, duplicated, or not ranked 1–{target_limit}.")
             known_market_caps = [
                 row["market_cap_usd"] for row in normalized
                 if row["market_cap_usd"] is not None
