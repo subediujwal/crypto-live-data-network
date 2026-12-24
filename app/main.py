@@ -56,8 +56,7 @@ def _cached_analyst_report_is_fresh(report: dict, *, now: datetime | None = None
 
 
 SIGNAL_DB_PATH = os.getenv("SIGNAL_DB_PATH", "/tmp/crypto-live-data-network-signals.sqlite3")
-SIGNAL_STORAGE_MODE = os.getenv("SIGNAL_STORAGE_MODE", "ephemeral")
-signal_store = SignalStore(SIGNAL_DB_PATH, storage_mode=SIGNAL_STORAGE_MODE)
+signal_store = SignalStore(SIGNAL_DB_PATH)
 
 
 def _signal_archive() -> GitHubSignalArchive:
