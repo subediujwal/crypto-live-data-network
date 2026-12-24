@@ -2,7 +2,7 @@ name: Tests
 
 on:
   push:
-    branches: [main, fix/missing-market-values-display, feat/primary-analysis-signal-strip]
+    branches: [main]
   pull_request:
     branches: [main, fix/missing-market-values-display]
 
