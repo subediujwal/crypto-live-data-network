@@ -440,7 +440,7 @@ function renderCoinResearchSection(name,section){
  const labels={quote:"Market quote",profile:"Project profile",markets:"Trading markets",liquidity:"Liquidity & market quality",social:"Social statistics",history:"Daily price history · OHLCV",intraday:"24-hour intraday price history",sparklines:"Multi-period price sparklines",technicals:"Technical indicators",performance:"Historical performance",forecast:"Provider forecast"};
  const title=labels[name]||name;
  if(!section||section.status!=="available"){
-  const reason=(section?.error||section?.reason||(section?.status==="not_requested"?"Not requested because provider limits or availability stopped further calls.":"No data returned by provider."))+(section?.retry_after?" Retry after "+section.retry_after+" seconds.":"");
+  const reason=(section?.error||section?.reason||(section?.status==="not_requested"?"Not requested because provider limits or availability stopped further calls.":"No data returned by provider."))+(section?.retry_after?" Retry-After: "+section.retry_after+".":"");
   return '<article class="coin-research-card"><h3>'+safe(title)+'</h3><p class="research-unavailable">'+safe(reason)+'</p></article>';
  }
  const raw=section.raw??section.data;
