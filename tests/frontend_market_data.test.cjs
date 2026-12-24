@@ -105,7 +105,7 @@ test("top-100 section loads paginated aggregated market-cap rankings and labels 
 
 test("production startup guards the optional refresh button and chart defaults to Coinbase", () => {
   assert.match(source, /const refreshButton=\$\("refresh"\);if\(refreshButton\)refreshButton\.addEventListener/);
-  assert.match(source, /loadHealth\(\);loadPrices\(\);loadTopCoins\(\);loadGlobalCoins\(\);loadExchangeSnapshots\(\);/);
+  assert.match(source, /loadHealth\(\);loadPrices\(\);loadTopCoins\(\);loadTop1000\(\);loadGlobalCoins\(\);loadExchangeSnapshots\(\);/);
   assert.match(source, /setInterval\(\(\)=>\{if\(!document\.hidden&&!chartLoading\)loadChart\(\);\},30000\)/);
   assert.match(source, /chartReloadRequested/);
   assert.match(source, /chartRequestId/);
