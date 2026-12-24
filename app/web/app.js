@@ -20,7 +20,7 @@ document.addEventListener("error",event=>{
  img.remove();
 },true);
 
-async function get(path){const r=await fetch(API+path,{cache:"no-store",headers:{Accept:"application/json"}});let body={};try{body=await r.json();}catch{}if(!r.ok){const detail=body.detail;const error=new Error(detail?.error||detail?.message||detail||"Request failed (HTTP "+r.status+")");error.status=r.status;error.retryAfter=Number(r.headers.get("Retry-After")||detail?.retry_after||0);error.setup=detail?.setup;throw error;}return body;}
+async function get(path,{timeoutMs=15000}={}){const controller=new AbortController();const duration=Math.max(1000,Number(timeoutMs)||15000);const timer=setTimeout(()=>controller.abort(),duration);try{const r=await fetch(API+path,{cache:"no-store",headers:{Accept:"application/json"},signal:controller.signal});let body={};try{body=await r.json();}catch{}if(!r.ok){const detail=body.detail;const error=new Error(detail?.error||detail?.message||detail||"Request failed (HTTP "+r.status+")");error.status=r.status;error.retryAfter=Number(r.headers.get("Retry-After")||detail?.retry_after||0);error.setup=detail?.setup;throw error;}return body;}catch(error){if(error?.name==="AbortError")throw new Error("Request timed out after "+Math.round(duration/1000)+" seconds.");throw error;}finally{clearTimeout(timer);}}
 async function loadHealth(){try{const [health,quality]=await Promise.all([get("/api/v1/health"),get("/api/v1/data-quality")]);$("api-health").textContent=health.status.toUpperCase();$("venue-count").textContent=quality.sources_configured;$("network-status").textContent="API online";$("status-copy").textContent=quality.message||"Source status loaded. Review each feed's limitations.";}catch(e){$("network-status").textContent="API unavailable";$("api-health").textContent="Unavailable";$("status-copy").textContent=e.message;}}
 
 const HOURLY_RESEARCH_URL="/api/v1/research/hourly/latest";
@@ -71,23 +71,20 @@ async function loadHourlyResearch(force=false){
  hourlyResearchLoading=true;
  try{
   const stamp=Date.now();
-  const [latestResponse,historyResponse]=await Promise.all([
-   fetch(HOURLY_RESEARCH_URL+"?t="+stamp,{cache:"no-store",headers:{Accept:"application/json"}}),
-   fetch(HOURLY_HISTORY_URL+"?t="+stamp,{cache:"no-store",headers:{Accept:"application/json"}})
-  ]);
-  if(!latestResponse.ok)throw new Error("Latest research report is not published yet (HTTP "+latestResponse.status+").");
-  const report=await latestResponse.json();
-  if(report.report_type!=="hourly_market_research"||!Array.isArray(report.reports))throw new Error("Published research report has an unsupported format.");
+  const report=await get(HOURLY_RESEARCH_URL+"?t="+stamp,{timeoutMs:90000});
+  if(report.report_type!=="hourly_market_research"||!Array.isArray(report.reports))throw new Error("Research report has an unsupported format.");
   renderHourlyResearch(report);
-  if(historyResponse.ok){
-   const history=await historyResponse.json();
+  try{
+   const history=await get(HOURLY_HISTORY_URL+"?t="+stamp,{timeoutMs:30000});
    const runs=Array.isArray(history.reports)?history.reports.slice(-6).reverse():[];
    $("research-history").innerHTML=runs.length?runs.map(run=>'<div class="research-history-row"><span>'+safe(researchDate(run.generated_at))+'</span><b class="'+(run.status==="completed"?"positive":run.status==="partial"?"warn":"negative")+'">'+safe(String(run.status||"unknown").toUpperCase())+'</b><small>'+safe(run.symbols_completed)+' completed · '+safe(run.symbols_failed)+' unavailable</small></div>').join(""):'<span class="muted">No completed research runs recorded yet.</span>';
+  }catch(historyError){
+   $("research-history").innerHTML='<span class="muted">Recent history is unavailable in this process.</span>';
   }
   hourlyResearchLoaded=true;
  }catch(error){
   $("research-status").textContent="REPORT UNAVAILABLE";
-  $("research-message").textContent="Hourly research report unavailable: "+error.message+" The scheduled workflow may not have completed its first run.";
+  $("research-message").textContent="On-demand hourly research is unavailable: "+error.message+" Provider errors and missing sections are not replaced with fabricated values.";
  }finally{hourlyResearchLoading=false;}
 }
 
@@ -538,7 +535,7 @@ async function loadCoinResearch(assetId,rank=0){
  $("coin-research-sections").innerHTML="";
  syncCoinResearchNavigation();
  try{
-  const data=await get("/api/v1/coin-research/"+encodeURIComponent(coinResearchAssetId));
+  const data=await get("/api/v1/coin-research/"+encodeURIComponent(coinResearchAssetId),{timeoutMs:60000});
   if(data.asset_id!==coinResearchAssetId)return;
   const sections=data.sections||{};
   const quote=researchObject(sections.quote),profile=researchObject(sections.profile);
@@ -710,7 +707,7 @@ async function loadFuturesResearch(){
  status.textContent="Requesting Binance USD-M Futures public data. No account or order endpoint is used.";
  try{
   const params=new URLSearchParams({interval,limit:String(limit)});
-  const report=await get("/api/v1/research/binance-futures/"+encodeURIComponent(symbol)+"?"+params.toString());
+  const report=await get("/api/v1/research/binance-futures/"+encodeURIComponent(symbol)+"?"+params.toString(),{timeoutMs:90000});
   renderFuturesResearch(report);
  }catch(error){
   status.textContent="Futures research unavailable: "+String(error.message||error);
