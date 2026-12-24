@@ -53,7 +53,7 @@ async function loadGlobalCoins(){
   if(!data.coins.length){body.innerHTML='<tr><td colspan="6" class="empty">No assets match this search.</td></tr>';return;}
   body.innerHTML=data.coins.map(coin=>{
    const change=Number(coin.change_24h_pct);
-   const changeText=Number.isFinite(change)?(change>0?"+":"")+change.toFixed(2)+"%":"—";
+   const changeText=Number.isFinite(change)?(change>0?"+":"")+change.toFixed(2)+"%"+(d.change_basis==="rolling_24h"?" · rolling 24h":" · since UTC daily open"):"—";
    const status=coin.price_usd!==null&&coin.price_usd!==undefined?"AGGREGATED · NOT LIVE-VERIFIED":"PRICE UNAVAILABLE";
    const timestamp=coin.source_timestamp?" · "+new Date(coin.source_timestamp).toLocaleString():"";
    return '<tr><td class="asset">'+safe(coin.name)+'</td><td class="pair">'+safe(coin.symbol)+'</td><td>'+fmt(coin.price_usd)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+changeText+'</td><td class="pair">'+safe(coin.id)+'</td><td><span class="tag">'+status+'</span><small class="coin-time">'+safe(timestamp)+'</small></td></tr>';
@@ -86,7 +86,7 @@ async function loadExchangeSnapshots(){
  body.innerHTML=results.map(item=>{
   if(item.error)return '<tr><td>'+item.name+'</td><td>'+item.pair+'</td><td colspan="3">—</td><td>UNAVAILABLE · '+safe(item.error.message)+'</td></tr>';
   const d=item.data;
-  const change=Number(d.price_24h_pct);
+  const change=Number(d.price_change_pct);
   const changeText=Number.isFinite(change)?(change>0?"+":"")+change.toFixed(2)+"%":"—";
   const volume=d.quote_volume_24h!==undefined?numFmt(d.quote_volume_24h)+" "+item.quote:numFmt(d.base_volume_24h)+" base";
   return '<tr><td class="asset">'+item.name+'</td><td class="pair">'+item.pair+'</td><td>'+fmt(d.last_price,item.quote)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+changeText+'</td><td>'+volume+'</td><td><span class="tag">SNAPSHOT · NOT LIVE-VERIFIED</span><small class="coin-time">'+safe(new Date(d.received_at).toLocaleString())+'</small></td></tr>';
