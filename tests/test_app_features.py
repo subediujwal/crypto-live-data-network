@@ -308,6 +308,7 @@ def test_24h_stats_route_preserves_unverified_rolling_window_status(monkeypatch)
     response=client.get("/api/v1/stats/24h/binance/BTCUSDT")
     assert response.status_code == 200
     assert response.json()["live_verified"] is False
+    assert response.json()["sections"]["mcp_research"]["data"]["summary"] == "Research report"
     assert response.json()["quote_volume"] == "1000000"
 
 
@@ -418,6 +419,7 @@ def test_coin_research_api_returns_source_sections(monkeypatch):
         "sections": {
             "quote": {"status": "available", "data": [{"name": "Bitcoin"}]},
             "profile": {"status": "unavailable", "error": "not found"},
+            "mcp_research": {"status": "available", "data": {"summary": "Research report"}},
         },
     }
     monkeypatch.setattr(main.coinlore_adapter, "get_coin_research", lambda coin_id: sample)
