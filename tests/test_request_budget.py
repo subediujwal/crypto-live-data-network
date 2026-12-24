@@ -36,11 +36,12 @@ def test_token_bucket_rejects_and_refills_with_retry_after():
     assert metrics["rejected_requests"] == 1
 
 
-def test_classifier_uses_fixed_groups_and_only_force_flag():
+def test_classifier_uses_fixed_groups_and_excludes_adapter_managed_routes():
     assert classify_request("/api/v1/coin-research/123") == "coin_research"
-    assert classify_request("/api/v1/research/hourly/latest") == "hourly_latest"
-    assert classify_request("/api/v1/research/hourly/latest", b"force=true") == "hourly_force"
+    assert classify_request("/api/v1/research/hourly/latest") is None
+    assert classify_request("/api/v1/research/hourly/latest", b"force=true") is None
     assert classify_request("/api/v1/coins/top-market-cap-10000/status") is None
+    assert classify_request("/api/v1/coins/top-market-cap-10000/refresh") is None
     assert classify_request("/api/v1/operations/request-budget") is None
     assert classify_request("/api/v1/coin-research/123", b"symbol=secret") == "coin_research"
 
