@@ -8,6 +8,9 @@ function fmt(value, quote="USD") {
  return quote==="USDT" ? rendered+" USDT" : new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:n<1?8:2}).format(n);
 }
 const numFmt = (value) => value===null||value===undefined||value===""||!Number.isFinite(Number(value)) ? "—" : Number(value).toLocaleString("en-US",{maximumFractionDigits:4});
+const compactUsd = value => value===null||value===undefined||value===""||!Number.isFinite(Number(value)) ? "—" : new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",notation:"compact",maximumFractionDigits:2}).format(Number(value));
+const percentFmt = value => value===null||value===undefined||value===""||!Number.isFinite(Number(value)) ? "—" : Number(value).toFixed(2)+"%";
+
 const safe = (value) => String(value ?? "").replace(/[<>&"]/g, c=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c]));
 async function get(path){const r=await fetch(API+path,{headers:{Accept:"application/json"}});let body={};try{body=await r.json();}catch{}if(!r.ok){const detail=body.detail;const error=new Error(detail?.error||detail?.message||detail||"Request failed (HTTP "+r.status+")");error.status=r.status;error.retryAfter=Number(r.headers.get("Retry-After")||detail?.retry_after||0);error.setup=detail?.setup;throw error;}return body;}
 async function loadHealth(){try{const [health,quality]=await Promise.all([get("/api/v1/health"),get("/api/v1/data-quality")]);$("api-health").textContent=health.status.toUpperCase();$("venue-count").textContent=quality.sources_configured;$("network-status").textContent="API online";$("status-copy").textContent=quality.message||"Source status loaded. Review each feed's limitations.";}catch(e){$("network-status").textContent="API unavailable";$("api-health").textContent="Unavailable";$("status-copy").textContent=e.message;}}
@@ -40,6 +43,26 @@ let coinPage=1;
 let coinPages=1;
 let coinSearch="";
 let coinsLoading=false;
+async function loadGlobalMarket(){
+ const status=$("global-market-status");
+ try{
+  const data=await get("/api/v1/market/global");
+  $("global-market-cap").textContent=compactUsd(data.market_cap_usd);
+  $("global-market-volume").textContent=compactUsd(data.volume_24h_usd);
+  $("btc-dominance").textContent=percentFmt(data.btc_dominance_pct);
+  $("eth-dominance").textContent=percentFmt(data.eth_dominance_pct);
+  $("fear-greed").textContent=data.fear_greed_value===null||data.fear_greed_value===undefined?"—":String(data.fear_greed_value)+"/100";
+  $("fear-greed-meta").textContent=data.fear_greed_sentiment||"Sentiment unavailable";
+  const sourceTime=data.source_timestamp?" · source "+new Date(data.source_timestamp).toLocaleString():"";
+  const cacheAge=data.cache_age_seconds!==null&&data.cache_age_seconds!==undefined?" · API cache "+Math.round(Number(data.cache_age_seconds))+"s":"";
+  status.textContent=data.source+" · aggregated global snapshot · not exchange-specific or live-verified"+sourceTime+cacheAge;
+ }catch(e){
+  ["global-market-cap","global-market-volume","btc-dominance","eth-dominance","fear-greed"].forEach(id=>$(id).textContent="—");
+  $("fear-greed-meta").textContent="Sentiment unavailable";
+  status.textContent="Global market snapshot unavailable: "+safe(e.message);
+ }
+}
+
 async function loadGlobalCoins(){
  if(coinsLoading)return;
  coinsLoading=true;
@@ -244,4 +267,4 @@ $("chart-older").addEventListener("click",()=>{
  chartEndTimeMs=Math.max(0,Date.parse(state.candles[0].open_time)-1);loadChart();
 });
 $("chart-latest").addEventListener("click",()=>{chartEndTimeMs=null;loadChart();});
-const coinMatch=window.location.pathname.match(/^\/coin\/([A-Z0-9]{5,20})$/i);if(coinMatch)$("chart-symbol").value=coinMatch[1].toUpperCase();function updateCoinPageLink(){const symbol=$("chart-symbol").value.trim().toUpperCase();$("coin-page-link").href="/coin/"+encodeURIComponent(symbol);}updateCoinPageLink();$("chart-symbol").addEventListener("input",updateCoinPageLink);$("chart-interval").addEventListener("change",()=>{chartEndTimeMs=null;loadChart();loadAnalysis();});$("symbol-apply").addEventListener("click",()=>{chartEndTimeMs=null;loadChart();loadAnalysis();});$("chart-symbol").addEventListener("keydown",event=>{if(event.key==="Enter"){chartEndTimeMs=null;loadChart();loadAnalysis();}});window.addEventListener("resize",()=>{if($("chart-interval"))loadChart();});loadChart();if(coinMatch)loadAnalysis();
+const coinMatch=window.location.pathname.match(/^\/coin\/([A-Z0-9]{5,20})$/i);if(coinMatch)$("chart-symbol").value=coinMatch[1].toUpperCase();function updateCoinPageLink(){const symbol=$("chart-symbol").value.trim().toUpperCase();$("coin-page-link").href="/coin/"+encodeURIComponent(symbol);}updateCoinPageLink();$("chart-symbol").addEventListener("input",updateCoinPageLink);$("chart-interval").addEventListener("change",()=>{chartEndTimeMs=null;loadChart();loadAnalysis();});$("symbol-apply").addEventListener("click",()=>{chartEndTimeMs=null;loadChart();loadAnalysis();});$("chart-symbol").addEventListener("keydown",event=>{if(event.key==="Enter"){chartEndTimeMs=null;loadChart();loadAnalysis();}});window.addEventListener("resize",()=>{if($("chart-interval"))loadChart();});loadChart();loadGlobalMarket();if(coinMatch)loadAnalysis();
