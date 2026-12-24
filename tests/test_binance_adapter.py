@@ -16,6 +16,20 @@ def sample_kline(open_ms=1000, close_ms=1999):
     ]
 
 
+def test_get_server_time_ms_returns_exchange_clock():
+    adapter = BinanceSpotAdapter(http_get=fake_response({"serverTime": 1700000000123}))
+    assert adapter.get_server_time_ms() == 1700000000123
+
+
+@pytest.mark.parametrize("payload", [
+    [], {}, {"serverTime": True}, {"serverTime": 0}, {"serverTime": "not-a-time"},
+])
+def test_get_server_time_ms_rejects_invalid_responses(payload):
+    adapter = BinanceSpotAdapter(http_get=fake_response(payload))
+    with pytest.raises(ExchangeDataError):
+        adapter.get_server_time_ms()
+
+
 def test_get_price_preserves_exchange_source_and_does_not_claim_verified_live():
     adapter = BinanceSpotAdapter(
         http_get=fake_response({"symbol": "BTCUSDT", "price": "67234.12000000"})
@@ -79,7 +93,6 @@ def test_get_klines_normalizes_ohlcv_and_candle_boundary_timestamps():
     assert result["timeframe"] == "1m"
     assert result["live_verified"] is False
     assert "candle boundaries" in result["timestamp_semantics"]
-    assert result["completion_time_reference"] == "local_receipt_time"
     assert candle["open"] == "100.0"
     assert candle["high"] == "110.0"
     assert candle["low"] == "90.0"
@@ -88,6 +101,30 @@ def test_get_klines_normalizes_ohlcv_and_candle_boundary_timestamps():
     assert candle["quote_volume"] == "1300.0"
     assert candle["trade_count"] == 42
     assert candle["is_closed"] is True
+
+
+@pytest.mark.parametrize(("server_time_ms", "expected_closed"), [(1500, False), (2500, True)])
+def test_get_klines_uses_binance_server_time_for_candle_finality(server_time_ms, expected_closed):
+    def http_get(url, timeout):
+        if url.endswith("/api/v3/time"):
+            return json.dumps({"serverTime": server_time_ms}).encode("utf-8")
+        return json.dumps([sample_kline(open_ms=1000, close_ms=1999)]).encode("utf-8")
+
+    adapter = BinanceSpotAdapter(http_get=http_get)
+    result = adapter.get_klines("BTCUSDT", "1m", 10)
+
+    assert result["finality_reference"] == "binance_server_time"
+    assert result["server_time_ms"] == server_time_ms
+    assert result["candles"][0]["is_closed"] is expected_closed
+
+
+def test_get_klines_labels_local_clock_fallback_when_server_time_unavailable():
+    adapter = BinanceSpotAdapter(http_get=fake_response([sample_kline()]))
+    result = adapter.get_klines("BTCUSDT", "1m", 10)
+
+    assert result["finality_reference"] == "local_receipt_time_fallback"
+    assert result["server_time_ms"] is None
+    assert result["finality_time_error"]
 
 
 @pytest.mark.parametrize(
@@ -211,31 +248,3 @@ def test_recent_trade_rejects_boolean_or_out_of_range_event_timestamps(event_tim
     ]))
     with pytest.raises(ExchangeDataError):
         adapter.get_recent_trade("BTCUSDT")
-
-
-def test_get_server_time_ms_is_cached_briefly():
-    calls = []
-
-    def http_get(url, timeout):
-        calls.append(url)
-        return json.dumps({"serverTime": 1_700_000_000_000}).encode("utf-8")
-
-    adapter = BinanceSpotAdapter(http_get=http_get)
-    assert adapter.get_server_time_ms() == 1_700_000_000_000
-    assert adapter.get_server_time_ms() == 1_700_000_000_000
-    assert len(calls) == 1
-    assert calls[0].endswith("/api/v3/time")
-
-
-def test_get_server_time_ms_rejects_invalid_response():
-    adapter = BinanceSpotAdapter(http_get=fake_response({"serverTime": True}))
-    with pytest.raises(ExchangeDataError):
-        adapter.get_server_time_ms()
-
-
-def test_get_klines_uses_exchange_server_time_when_provided():
-    adapter = BinanceSpotAdapter(http_get=fake_response([sample_kline(close_ms=1999)]))
-    result = adapter.get_klines("BTCUSDT", "1m", 10, server_time_ms=1500)
-    assert result["completion_time_reference"] == "exchange_server_time"
-    assert result["completion_time_timestamp"].startswith("1970-01-01T00:00:01")
-    assert result["candles"][0]["is_closed"] is False
