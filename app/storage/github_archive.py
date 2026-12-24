@@ -61,8 +61,8 @@ class GitHubSignalArchive:
             raise SignalArchiveError("GitHub archive file is not valid JSON.") from exc
 
     def list_runs(self, *, days: int = 30, limit: int = 50):
-        if not 1 <= days <= 365 or not 1 <= limit <= 100:
-            raise ValueError("days must be 1–365 and limit must be 1–100")
+        if not 1 <= days <= 365 or not 1 <= limit <= 365:
+            raise ValueError("days and daily-file limit must be 1–365")
         tree_url = f"https://api.github.com/repos/{self.repository}/git/trees/{quote(self.branch, safe='')}?recursive=1"
         payload = self._json_request(tree_url)
         if not isinstance(payload, dict) or not isinstance(payload.get("tree"), list):
@@ -89,10 +89,15 @@ class GitHubSignalArchive:
         paths.sort(reverse=True)
         runs = []
         for path in paths[:limit]:
-            run = self._contents(path)
-            if isinstance(run, dict):
-                run["archive_path"] = path
-                runs.append(run)
+            day_archive = self._contents(path)
+            if not isinstance(day_archive, dict) or not isinstance(day_archive.get("runs"), list):
+                continue
+            for run in day_archive["runs"]:
+                if isinstance(run, dict):
+                    run = dict(run)
+                    run["archive_path"] = path
+                    runs.append(run)
+        runs.sort(key=lambda run: run.get("generated_at", ""), reverse=True)
         signals = [signal for run in runs for signal in (run.get("signals") or []) if isinstance(signal, dict)]
         return {
             "schema_version": "1.0",
