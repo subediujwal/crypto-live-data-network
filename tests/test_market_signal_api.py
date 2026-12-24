@@ -18,6 +18,7 @@ def _market_report():
             "source_url": "https://data-api.binance.vision/api/v3/klines",
             "source_timestamp": (now - timedelta(minutes=1)).isoformat(),
             "received_at": now.isoformat(), "completed_candles_only": True,
+            "finality_reference": "binance_server_time",
             "analysis": {
                 "sample_size": 100, "completed_candles_only": True,
                 "trend": "bullish", "rsi_14": 60, "macd_histogram": 1,
