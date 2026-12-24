@@ -325,16 +325,18 @@ def test_data_quality_does_not_claim_exchange_connectivity_without_probes():
     assert all(source["status"] == "configured_not_checked" for source in body["sources"])
 
 
-def test_dashboard_uses_coinbase_event_time_prices_and_refreshes_periodically():
+def test_dashboard_uses_coinbase_event_time_prices_without_background_polling():
     script = client.get("/static/app.js").text
     assert '"/api/v1/last-trade/coinbase/"+asset.product+"?max_age_seconds=30"' in script
     assert '"BTC-USD"' in script and '"ETH-USD"' in script
-    assert 'setInterval(()=>{if(!document.hidden)loadPrices();},30000)' in script
-    assert 'setInterval(()=>{if(!document.hidden&&!chartLoading)loadChart();},30000)' in script
+    assert "setInterval(" not in script
+    assert 'if(id==="overview"){loadHealth();loadPrices();}' in script
+    assert 'if(id==="chart"&&!chartLoading)loadChart();' in script
     assert "LIVE-VERIFIED" in script and "STALE" in script and "UNAVAILABLE" in script
     assert "source_timestamp" in script and "received_at" in script and "freshness?.age_ms" in script
     assert 'const refreshButton=$("refresh");if(refreshButton)' in script
     assert "loadGlobalCoins" in script
+
 
 def test_bybit_and_kraken_ticker_routes_keep_exchange_identity(monkeypatch):
     from app import main
