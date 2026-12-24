@@ -151,3 +151,5 @@ body[data-view="coin-research"] #coin-research{display:block}
 @media(max-width:480px){.coin-research-card{padding:13px}.coin-research-card .coin-research-fields{grid-template-columns:1fr;gap:4px}.coin-research-card .coin-research-fields dd{margin-bottom:7px}}
 
 .home-quick-links{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.home-quick-links button{cursor:pointer}
+
+.coin-research-table-wrap{max-width:100%;overflow:auto;margin:12px 0;border:1px solid var(--border);border-radius:10px}.coin-research-data-table{width:100%;min-width:560px;border-collapse:collapse;font-size:12px}.coin-research-data-table th,.coin-research-data-table td{padding:8px 10px;border-bottom:1px solid var(--border);text-align:left;white-space:nowrap;max-width:240px;overflow:hidden;text-overflow:ellipsis}.coin-research-data-table th{position:sticky;top:0;background:var(--surface-2);text-transform:uppercase;font-size:10px;letter-spacing:.04em}.coin-research-data-table td{font-variant-numeric:tabular-nums}
