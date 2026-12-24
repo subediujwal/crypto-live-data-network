@@ -513,7 +513,9 @@ def test_multi_timeframe_uses_bybit_only_for_failed_binance_interval(monkeypatch
         return {
             "exchange": "bybit", "symbol": symbol, "timeframe": interval,
             "source": "Bybit test", "source_url": "https://example.invalid/bybit",
-            "received_at": "2026-01-01T00:00:02+00:00", "data_status": "timestamped_candles",
+            "received_at": "2026-01-01T00:00:02+00:00",
+            "source_timestamp": "2026-01-01T00:00:00+00:00", "source_age_ms": 2000,
+            "data_status": "timestamped_candles",
             "live_verified": False, "candles": candles[:limit],
         }
 
@@ -527,6 +529,7 @@ def test_multi_timeframe_uses_bybit_only_for_failed_binance_interval(monkeypatch
     assert [item["exchange"] for item in body["timeframes"]] == ["binance", "bybit", "binance"]
     assert body["timeframes"][1]["fallback"]["used"] is True
     assert body["timeframes"][1]["fallback"]["primary_upstream_status"] == 503
+    assert body["timeframes"][1]["source_timestamp"] == "2026-01-01T00:00:00+00:00"
     assert all(item["live_verified"] is False for item in body["timeframes"])
 
 def test_research_summary_uses_bybit_candles_without_mixing_binance_trade(monkeypatch):
@@ -551,6 +554,7 @@ def test_research_summary_uses_bybit_candles_without_mixing_binance_trade(monkey
         "exchange": "bybit", "symbol": symbol, "timeframe": interval,
         "source": "Bybit test", "source_url": "https://example.invalid/bybit",
         "received_at": "2026-01-01T01:00:00+00:00",
+        "source_timestamp": "2026-01-01T00:59:59+00:00", "source_age_ms": 1000,
         "timestamp_semantics": "Bybit candle bucket time", "data_status": "timestamped_candles",
         "live_verified": False, "candles": candles[:limit],
     })
@@ -562,6 +566,7 @@ def test_research_summary_uses_bybit_candles_without_mixing_binance_trade(monkey
     assert body["market_observation"] is None
     assert body["candle_window"]["exchange"] == "bybit"
     assert body["candle_window"]["fallback"]["used"] is True
+    assert body["candle_window"]["source_timestamp"] == "2026-01-01T00:59:59+00:00"
     assert body["data_quality"]["recent_trade_live_verified"] is False
     assert body["data_quality"]["status"] == "bybit_candles_unverified"
 
@@ -572,6 +577,7 @@ def test_bybit_candle_api_route_keeps_venue_and_historical_status(monkeypatch):
         "exchange": "bybit", "symbol": symbol, "category": category, "timeframe": interval,
         "source": "Bybit test", "source_url": "https://example.invalid/bybit",
         "received_at": "2026-01-01T00:00:00+00:00",
+        "source_timestamp": "2026-01-01T00:00:00+00:00", "source_age_ms": 0,
         "timestamp_semantics": "Candle bucket opening time",
         "data_status": "timestamped_candles", "live_verified": False,
         "candles": [{"open": "100", "high": "101", "low": "99", "close": "100", "volume": "10"}],
@@ -582,6 +588,7 @@ def test_bybit_candle_api_route_keeps_venue_and_historical_status(monkeypatch):
     assert body["exchange"] == "bybit"
     assert body["category"] == "spot"
     assert body["data_status"] == "timestamped_candles"
+    assert body["source_timestamp"] == "2026-01-01T00:00:00+00:00"
     assert body["live_verified"] is False
 
 def test_multi_timeframe_candles_alone_never_claim_fresh_trade_verification(monkeypatch):
