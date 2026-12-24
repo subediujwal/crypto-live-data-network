@@ -19,6 +19,12 @@ def test_dashboard_and_static_assets_are_served():
     assert "canvas.getBoundingClientRect()" in script.text
     assert 'data-open-view="chart"><span>▥</span>Charts</button>' in page.text
     assert 'id="app-home"' in page.text
+    assert 'id="resource-menu-toggle"' in page.text
+    assert 'id="resource-menu-items"' in page.text
+    assert 'class="resource-grid"' not in page.text
+    assert 'id="home-signal-direction"' in page.text
+    assert '/api/v1/analysis/multi-timeframe/' in script.text
+    assert "function loadHomeSignal()" in script.text
     assert 'id="global-search"' in page.text
     assert 'data-open-view="hourly-research"' in page.text
     assert 'data-open-view="top-gainers"' in page.text
