@@ -92,9 +92,10 @@ PR #49's Top 10,000 retry UI follow-up was audited and preserved during the bran
 Still pending: global application request budgets/rate limits, forced hourly research cooldown, read-only Top 10,000 status, non-blocking cold-cache GET, trusted client identity and operational metrics.
 
 
-## Status-read and cold-cache GET separation — implementation in progress
+## Status-read and cold-cache GET separation — merged and verified
 
-- The status endpoint is being changed to call only refresh_status() and return a cached snapshot only when one is already ready. It must not start provider work.
-- The frontend explicitly calls POST /api/v1/coins/top-market-cap-10000/refresh after a read-only status response reports idle; the POST remains the only start/retry action.
-- The direct snapshot GET is being changed to return a fresh complete cached snapshot only. If none is available, it returns HTTP 202 with the refresh state and an explicit instruction to use the status/POST flow; it must not synchronously fetch 100 pages.
+- The status endpoint now calls only refresh_status() and returns a cached snapshot only when one is already ready. It does not start provider work.
+- The frontend explicitly calls POST /api/v1/coins/top-market-cap-10000/refresh after a read-only status response reports idle; the POST is the only start/retry action.
+- The direct snapshot GET returns a fresh complete cached snapshot only. If none is available, it returns HTTP 202 with the refresh state and an explicit instruction to use the status/POST flow; it never synchronously fetches 100 pages.
 - Adapter cache reads intentionally avoid the long-held fetch lock so status and cache-only reads remain responsive while the 100-page collection runs.
+- PR #54 merged as 7214a3b8794b4da4767aa32d3efd592faa8c01b2. Exact PR-head run 51674948094 and merged-main run 51675054999 passed: 200 backend tests / 1 existing warning, JavaScript syntax check, and 21 frontend market-data tests.
