@@ -277,6 +277,8 @@ def test_signal_archive_api_reads_private_github_archive_when_configured(monkeyp
     assert response.status_code == 200
     assert response.json()["durable"] is True
     assert response.json()["signals"][0]["signal_id"] == "signal-test"
+    health = client.get("/api/v1/signals/health")
+    assert health.json()["archive"]["reachable"] is True
 
 
 def test_ai_analyst_api_returns_machine_readable_multi_timeframe_scenarios(monkeypatch):
