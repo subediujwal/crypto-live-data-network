@@ -55,7 +55,8 @@ async function loadGlobalCoins(){
   $("coin-page-label").textContent="Page "+coinPage+" of "+coinPages;
   $("coin-prev").disabled=coinPage<=1;
   $("coin-next").disabled=coinPage>=coinPages;
-  $("coin-source-status").textContent=data.source+" · "+data.price_data_status+" · aggregated market data, not exchange-specific trades";
+  const catalogueAge=Number.isFinite(Number(data.catalogue_cache_age_seconds))?" · catalogue cache "+Math.round(Number(data.catalogue_cache_age_seconds))+"s":"";
+  $("coin-source-status").textContent=data.source+" · "+data.price_data_status+catalogueAge+" · aggregated market data, not exchange-specific trades";
   if(!data.coins.length){body.innerHTML='<tr><td colspan="8" class="empty">No assets match this search.</td></tr>';return;}
   body.innerHTML=data.coins.map(coin=>{
    const rawChange=coin.change_24h_pct;
@@ -63,7 +64,7 @@ async function loadGlobalCoins(){
    const hasChange=rawChange!==null&&rawChange!==undefined&&rawChange!==""&&Number.isFinite(change);
    const changeText=hasChange?(change>0?"+":"")+change.toFixed(2)+"%":"—";
    const status=coin.price_usd!==null&&coin.price_usd!==undefined?"AGGREGATED · NOT LIVE-VERIFIED":"PRICE UNAVAILABLE";
-   const timestamp=coin.source_timestamp?" · "+new Date(coin.source_timestamp).toLocaleString():"";
+   const timestamp=(coin.source_timestamp?" · "+new Date(coin.source_timestamp).toLocaleString():"")+(coin.cache_age_seconds!==null&&coin.cache_age_seconds!==undefined?" · API cache "+Math.round(Number(coin.cache_age_seconds))+"s":"");
    const fallback=safe((coin.symbol||coin.name||"?").slice(0,2).toUpperCase());
    const logo=coin.image_url
     ? '<span class="coin-logo-wrap"><img class="coin-logo" src="'+safe(coin.image_url)+'" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="coin-logo-fallback" hidden>'+fallback+'</span></span>'
