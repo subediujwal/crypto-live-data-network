@@ -343,7 +343,8 @@ async function loadHomeSignal(){
   }
   const ordered=expected.map(tf=>valid.find(item=>item.timeframe===tf));
   const checks=ordered.map(item=>{
-   const a=item.analysis,rsi=Number(a.rsi_14),macd=Number(a.macd),signal=Number(a.macd_signal);
+   const a=item.analysis,hasValue=value=>value!==null&&value!==undefined&&value!==""&&Number.isFinite(Number(value));
+   const rsi=hasValue(a.rsi_14)?Number(a.rsi_14):NaN,macd=hasValue(a.macd)?Number(a.macd):NaN,signal=hasValue(a.macd_signal)?Number(a.macd_signal):NaN;
    return {timeframe:item.timeframe,trend:String(a.trend||"").toLowerCase(),rsi,macd,signal,valid:Number.isFinite(rsi)&&Number.isFinite(macd)&&Number.isFinite(signal)};
   });
   if(checks.some(item=>!item.valid)){
