@@ -326,6 +326,11 @@ class CoinLoreMCPAdapter:
                     (value.get("source_timestamp") for value in available_tools.values() if value.get("source_timestamp")),
                     None,
                 )
+            rate_limited = any(
+                value.get("upstream_status") in (429, 503)
+                for value in tool_results.values()
+            )
+            cache_ttl = 0 if rate_limited else (self.cache_ttl_seconds if not unavailable_tools else 120)
             section = {
                 "status": "partial" if unavailable_tools else "available",
                 "data": data,
@@ -336,12 +341,15 @@ class CoinLoreMCPAdapter:
                 "received_at": datetime.now(timezone.utc).isoformat(),
                 "cache_status": "fresh",
                 "cache_age_seconds": 0,
-                "cache_ttl_seconds": self.cache_ttl_seconds if not unavailable_tools else 120,
+                "cache_ttl_seconds": cache_ttl,
                 "warnings": warnings,
                 "tool_status": data["tool_status"],
             }
-            if coin_id not in self._cache and len(self._cache) >= self.max_cached_assets:
-                self._cache.popitem(last=False)
-            self._cache[coin_id] = (time.monotonic(), section)
-            self._cache.move_to_end(coin_id)
+            if cache_ttl:
+                if coin_id not in self._cache and len(self._cache) >= self.max_cached_assets:
+                    self._cache.popitem(last=False)
+                self._cache[coin_id] = (time.monotonic(), section)
+                self._cache.move_to_end(coin_id)
+            else:
+                self._cache.pop(coin_id, None)
             return section
