@@ -235,3 +235,16 @@ Important: this review note may predate the current README and implementation. D
 - No deployment, paid resource, paid plan, new secret, or Render configuration change was made.
 - Next: user should confirm the free CoinGecko key is already configured directly or through a linked environment group. Then request explicit approval before manually deploying the merged main commit. After approval, verify `/api/v1/coins/top-market-cap` and the rendered dashboard table; if the key is absent, stop and guide the user to add it securely in Render Dashboard first.
 - Status: MERGED; CI VERIFIED; PRODUCTION DEPLOYMENT AND LIVE API VERIFICATION PENDING.
+
+
+### 2026-12-24 — Top-ten feature deployed to Render; live data verification pending
+- Owner explicitly authorized the production deployment in chat on 2026-12-24.
+- Triggered Render deployment `dep-dcmin7942hec73eo12bg` for service `srv-dcme15bl550s738dak50` (`crypto-live-data-network-api`), using `clearCache=false`.
+- Deployment commit: `02b635edc927cb6e57777fd6b6dfd1ae121ea95d` on `main`; Render reported status `live`, finished at `2026-12-24T14:27:22.992284Z`.
+- Build logs show successful package build and installation. Render application logs show the new instance started the configured Uvicorn command; deployment reached `live`.
+- Read-only service configuration still reports Free plan and auto-deploy OFF. No paid resource, plan change, environment-variable mutation, or secret exposure occurred.
+- Render direct environment-variable key-name listing returned an empty list. The tool excludes linked environment-group variables, so the presence of `COINGECKO_DEMO_API_KEY` via a linked group remains unknown. Do not state the key is definitely absent.
+- Production root page is reachable through web inspection, but the web inspection tool could not retrieve JSON API routes (`/api/v1/coins/top-market-cap` and `/api/v1/health`). The root-page extraction also did not expose the new Top 10 section in its extracted text, so this is not proof that the rendered table or ten live coin records are visible.
+- GitHub `main` source inspection confirms `app/web/index.html` includes a `Top 10` navigation anchor to `#top-coins`, and `app/web/app.js` contains the `/api/v1/coins/top-market-cap` integration. This verifies merged source, not successful production data retrieval.
+- Remaining acceptance work: verify the actual production API payload and browser-rendered Top 10 table with ten ranked assets. Check whether `COINGECKO_DEMO_API_KEY` is configured in Render service or linked environment group. If missing, owner must add the free Demo key securely in Render Dashboard; never request it in chat. Then retest endpoint and rendered table, verify rank order and timestamps, and record evidence.
+- Status: DEPLOYED / RENDER REPORTS LIVE; TOP-TEN API RESPONSE AND TEN VISIBLE LIVE ROWS NOT YET VERIFIED.
