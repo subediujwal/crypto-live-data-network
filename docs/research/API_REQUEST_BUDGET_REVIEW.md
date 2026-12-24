@@ -1,7 +1,7 @@
 # API request-budget and rate-limit audit
 
 **Review date:** 2026-12-25  
-**Current-main baseline at latest verification:** `f8eb4df8d6189d2d456661d7185115dd1f8ce839`  
+**Current-main baseline at latest verification:** `6ab789552e98312f4d6ce21f257d67430b28d94c`  
 **Render service:** `srv-dcme15bl550s738dak50` — Free, one instance, public IP allowlist `0.0.0.0/0`, automatic deploy disabled.
 
 ## Summary
@@ -69,9 +69,6 @@ No rate limiter, provider adapter, environment variable, Render configuration, s
 
 PR #47 was merged as `46e4b155fe50fccbae0d824cb782392e007ff123`. A failed background refresh now records its failure time; an explicit retry is blocked for at least five minutes, or longer if CoinLore's provider cooldown requires it. The API returns HTTP 429 and `Retry-After`. The ready-cache behaviour is unchanged: `force=True` does not bypass a valid cache. PR CI run `51673240040` and merged-main run `51673327505` passed 185 backend tests / 1 existing warning, frontend syntax and frontend market-data regressions.
 
-Still pending: in-process global request budgets/rate limits, private-mode protection for force operations, explicit process-local limitation tests, trusted client identity and metrics.
-
-
 ## Frontend cooldown feedback follow-up — 2026-12-25
 
 - Backend cooldown and HTTP 429 retry metadata are already merged and CI-verified in main commit `46e4b155fe50fccbae0d824cb782392e007ff123`.
@@ -89,9 +86,6 @@ PR #49 merged as `2af4cdafcf3b389d4f51734fa044ff45b69d4bf4`. Exact PR-head run `
 PR #50 merged as `862d4430bbbb24066a143176bc405f8c39654ba1`. A bounded per-key single-flight TTL cache now backs single-timeframe Binance analysis, multi-timeframe candle bundles and research-summary candle analysis. TTL is 15 seconds; source/receipt timestamps are preserved and cache status/age are returned. The most recent Binance trade is fetched on every multi-timeframe/research-summary request and is not cached. Final PR-head CI run `51674122472` passed 195 backend tests / 1 existing warning, frontend syntax and frontend market-data regressions.
 
 PR #49's Top 10,000 retry UI follow-up was audited and preserved during the branch update: it reads the API's message and Retry-After metadata, disables premature retries and restores the button after the cooldown. It was already merged as `2af4cdafcf3b389d4f51734fa044ff45b69d4bf4` and has a frontend regression test.
-
-Still pending: global application request budgets/rate limits, private-mode protection for force operations, explicit process-local limitation tests, trusted client identity and operational metrics.
-
 
 ## Status-read and cold-cache GET separation — merged and verified
 
