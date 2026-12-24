@@ -596,7 +596,7 @@ Important: this review note may predate the current README and implementation. D
 - Official CoinLore API v2 documentation confirms a keyless `/assets/` global directory, `/search/` with up to 20 matches and `/ticker/` with up to 100 IDs per request. Sources: https://dev.coinlore.com/cryptocurrency-data-api and https://api.coinlore.net/api/v2/docs/.
 - Isolated branch `fix/keyless-global-coin-directory-final` adds `CoinLoreAdapter.get_directory`: all-assets metadata is cached for 24 hours; visible-page USD quotes are batched and cached per asset for 60 seconds; search uses CoinLore's up-to-20 endpoint and marks the limit as non-exhaustive. If quotes fail, names and symbols remain visible with null prices and explicit `price_error` metadata. All requests reuse the existing serialized request gate and Retry-After cooldown.
 - Updated `GET /api/v1/coins`, data-quality inventory, frontend labels, backend/frontend tests, README and data contract. The global catalogue no longer requires CoinGecko Demo credentials. No paid resource, secret or subscription was created.
-- Verification status: exact-head CI and PR review are still required. This branch has not been merged or deployed. Render auto-deploy is disabled. After CI and diff review, merge, then follow the production deployment gate and verify live search, all-assets pagination and browser rendering.
+- Superseded status: PR #26 merged the keyless directory into main; PR #28 subsequently included it in the production deployment. Render auto-deploy remains disabled.
 - Separate known production failures remain: hourly report endpoints return 503 because the private GitHub report cannot be read without its configured token; multi-timeframe analysis also returned 503. These were not changed by this global-directory branch and must remain explicitly unavailable until independently resolved.
 
 
@@ -608,7 +608,7 @@ Important: this review note may predate the current README and implementation. D
 - Removed browser polling timers for prices (30s), hourly report (5m), Top 100 (5m), Top 10,000 (5m), multi-timeframe signal (5m), and charts (30s). Top 10,000 refresh status is checked every 15 seconds only while its directory/mover workspace is open.
 - Retained CoinLore pacing, per-asset research caching and explicit source timestamps/availability states. No bulk research crawl or paid resources added.
 - Keyless global directory/search was merged in PR #26 (46987403f75f7a26bc665ee9f5a1807d91af6023). The research-first low-load follow-up was subsequently merged in PR #28 at `b59541ace443f72e92504773c18f96427c7bc421` after exact-head CI passed.
-- No production deployment has been made for PR #28. Render auto-deploy is disabled; deployment is a separate authorization gate.
+- Production deployment completed: `dep-dcmlj7flot8c73a79us0` / build `bld-dcmlj7flot8c73a79usg`, status `live`, commit `b59541ace443f72e92504773c18f96427c7bc421`. Render app logs confirm application startup, homepage `GET /` 200, and `/api/v1/health` 200. Auto-deploy remains disabled.
 
 
 ## 2026-12-24 — Binance Futures classical / quantum-inspired research framework
@@ -623,3 +623,20 @@ Important: this review note may predate the current README and implementation. D
 - Exact-head CI run `51636667109` passed for `3d27daf1a72189d06558525f90e429c7aa780002`, including backend tests, JavaScript syntax validation and frontend market-data regressions.
 - Production Render service remains Free with auto-deploy disabled. No deployment was triggered for this merge.
 - PR #28 also includes the Binance Futures hybrid classical/quantum-inspired strategy research specification. The specification is not an implemented strategy and contains explicit corrections/limitations for Kelly, CVaR, QAOA, QMC and execution impact assumptions.
+
+
+## 2026-12-24 — Research-first production deployment verification
+- Render deployment `dep-dcmlj7flot8c73a79us0` built commit `b59541ace443f72e92504773c18f96427c7bc421` and reached `live`; build ID `bld-dcmlj7flot8c73a79usg`.
+- Application startup completed. Production logs show homepage `GET /` returning 200 and `/api/v1/health` returning 200 on the new instance.
+- The new landing page performs no market-data fetch on initial load. Workspace-specific data requests are triggered only when opened; recurring browser polling has been removed.
+- The Top 10,000 cold snapshot still takes roughly 100 sequential provider requests, but is started only after the user opens the directory; its progress checks are limited to the active visible workspace.
+- Render remains on the Free plan with auto-deploy disabled. No paid resource, subscription, database, key or secret was added.
+
+
+## 2026-12-24 — Initial Binance USD-M Futures read-only research data layer
+- Created feature branch `feat/binance-futures-readonly-research` from current `main`.
+- Added `BinanceFuturesResearchAdapter`, an on-demand route `GET /api/v1/research/binance-futures/{symbol}`, and source inventory entry. It fetches nine public endpoints sequentially and caches by symbol/interval/limit for 60 seconds.
+- The response keeps endpoint-level source, source timestamp, receipt time, freshness, availability, raw data and errors. It filters incomplete klines using Binance server time and computes descriptive funding, OI, taker-flow, positioning, book and volatility features. No signal is generated.
+- Tests added for endpoint contract, feature calculations, cache, closed candles, rate-limit cooldown, route behavior and data-quality inventory. Initial CI failures were limited to stale source-count/order expectations and an invalid route fixture; fixes are in the branch and exact-head CI must pass before PR merge.
+- Strategy doc and API data contract now distinguish implemented public data ingestion from still-unimplemented risk, alpha, execution and quantum-inspired optimization stages.
+- No API keys, account endpoints, orders, paid resources or trading permissions added. This branch is not deployed.
