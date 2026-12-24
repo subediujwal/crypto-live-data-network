@@ -222,9 +222,6 @@ class CoinLoreAdapter:
                     })
 
             normalized.sort(key=lambda row: row["market_cap_rank"])
-            with self._refresh_state_lock:
-                if self._refresh_status == "refreshing":
-                    self._refresh_pages_completed = self.limit // self.page_size
             if len({row["id"] for row in normalized}) != self.limit:
                 raise CoinLoreDataError("CoinLore returned duplicate asset IDs in the Top 10,000 snapshot.")
             if len(normalized) != self.limit or [row["market_cap_rank"] for row in normalized] != list(range(1, self.limit + 1)):
@@ -232,6 +229,9 @@ class CoinLoreAdapter:
             if any(normalized[i]["market_cap_usd"] < normalized[i + 1]["market_cap_usd"] for i in range(len(normalized) - 1)):
                 raise CoinLoreDataError("CoinLore market-cap values did not descend with the reported ranks.")
 
+            with self._refresh_state_lock:
+                if self._refresh_status == "refreshing":
+                    self._refresh_pages_completed = self.limit // self.page_size
             received_at = datetime.now(timezone.utc).isoformat()
             for row in normalized:
                 row["received_at"] = received_at
