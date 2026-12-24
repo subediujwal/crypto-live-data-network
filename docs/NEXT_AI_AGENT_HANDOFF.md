@@ -926,3 +926,14 @@ For every task: inspect current code and existing tests first; do not duplicate 
 - Provenance coverage is explicit; missing candle timestamps are not silently reported as complete.
 - Coinbase is called only for USD-quoted symbols, avoiding a wasted incompatible USD request for USDT/BUSD/FDUSD pairs.
 - The API contract labels the candle product as spot. The route remains private-only and is not connected to the separate public New Research website.
+
+
+## 2026-12-25 — current handoff after website deployment and analyst API merge
+
+- Public New Research website: https://new-research-market-dashboard.onrender.com
+- Render static site is live. Feature commit 222706b062007a25b8e2f7d8e933aca6175bf2c0; latest docs/catalogue deploy a7b17e5fd82be40707ac9c63eb519a3b4dab15df. Production workflow 51679316860 passed homepage and four-report manifest smoke checks.
+- The Audit reports workspace exposes four versioned Markdown audits. Report authoring is reviewed GitHub work; automated generation/scheduling is not implemented.
+- Crypto Live Data API analyst endpoint is merged to main through PRs #73 and #74. Main commit 45004ccfdf736ef5076b2f6d09f07d57a0282e13; CI 51680172675 passed 227 backend tests, one existing warning, frontend syntax and 22 frontend regressions.
+- The analyst endpoint is private-mode-only, uses HTTP Basic and a shared 3/60s request budget, and is not connected to the public static website. Render API auto-deploy remains disabled.
+- Provider availability: GitHub Actions runner returned HTTP 451 for Binance Futures; a separate web fetch succeeded. User's Nepal network remains unverified. Do not bypass region restrictions.
+- Next tasks: research free durable history, add accessible OHLCV tables/keyboard chart navigation, design a safe authenticated selected-coin analyst UI, verify actual desktop/iPhone access, and decide whether free recurring report publication is reliable. Do not add paid services or expose credentials.

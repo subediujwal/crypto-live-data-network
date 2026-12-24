@@ -1119,3 +1119,11 @@ Important: this review note may predate the current README and implementation. D
 - Added explicit source timestamp coverage and tests for complete/partial provenance.
 - Avoided Coinbase USD calls for non-USD pairs; added a regression test for USD-quoted Coinbase selection.
 - API remains private-only, request-budgeted, read-only and not deployed to Render.
+
+
+## 2026-12-25 — production website and analyst API follow-up
+
+- New Research static website is live at https://new-research-market-dashboard.onrender.com. The website branch feature release commit is 222706b062007a25b8e2f7d8e933aca6175bf2c0; latest docs/catalogue deploy is a7b17e5fd82be40707ac9c63eb519a3b4dab15df. Production workflow 51679316860 passed homepage and four-report catalogue smoke checks.
+- Crypto Live Data API analyst PR #73 and provenance follow-up PR #74 are merged; main commit 45004ccfdf736ef5076b2f6d09f07d57a0282e13.
+- Exact-head main CI 51680172675 passed 227 backend tests / 1 existing warning, frontend syntax and 22 frontend regressions.
+- Analyst endpoint remains private-only and is not deployed to Render. Public New Research frontend does not call it.

@@ -42,8 +42,8 @@ This roadmap describes the current GitHub `main` implementation, not the older p
 - [x] Read-only Binance Futures research snapshot.
 - [x] Pure five-timeframe analyst report contract (15m, 1h, 4h, 6h, 1d) with quote-safe reference selection, event-time alignment, duplicate-timeframe rejection and bounded non-probabilistic evidence scoring.
 - [x] Integrate the analyst contract into a bounded, private-mode-only API route with independently reported candle coverage and recent-trade freshness (merged in PR #73; public website integration and deployment remain gated).
-- [ ] Evidence-gated BUY/SELL/HOLD research scenarios, with no-opportunity states and no execution capability.
-- [ ] Cross-venue and cross-timeframe comparison with explicit quote-currency and time-alignment rules.
+- [x] Evidence-gated conditional BUY/SELL/HOLD research scenarios, with no-opportunity states and no execution capability (research-only; no orders).
+- [x] Cross-venue and cross-timeframe comparison with explicit quote-currency and event-time alignment rules in the private analyst API.
 - [ ] Historical signal evaluation and a durable archive with verified retention semantics.
 
 ## Phase 5 — Frontend
@@ -89,3 +89,10 @@ This roadmap describes the current GitHub `main` implementation, not the older p
 - Render's current IP allowlist is `0.0.0.0/0`; the hosted site/API is reachable publicly even though the GitHub repository is private.
 - CoinPaprika Free is documented for personal use and public redistribution/licensing is not resolved for an unrestricted hosted site. Do not expose this source publicly as licensed until the access model or provider permission is resolved.
 - The old open PRs #2, #3 and #4 are based on stale/diverged branches. Review and port only still-needed changes; do not merge them wholesale.
+
+
+## Separate public New Research website
+
+- The separate New Research static site is live at https://new-research-market-dashboard.onrender.com, deployed from the New-research repository's `website` branch.
+- It is not wired to the private Crypto Live Data API analyst route. Do not expose the private API or embed HTTP Basic credentials in browser code.
+- The website's Binance Futures availability is egress-dependent; target-device/network verification remains open.

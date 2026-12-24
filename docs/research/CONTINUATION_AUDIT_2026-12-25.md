@@ -35,7 +35,7 @@ Render logs contain repeated successful `GET /api/v1/health` responses (HTTP 200
 
 ### F-02 — Separate website repository and Render static site are intentional
 
-The Render static site `new-research-market-dashboard` is connected to `https://github.com/subediujwal/New-research`, branch `website`. Inspection of that repository's README, `src/App.tsx`, `render.yaml`, and Render deploy history confirms this is a separate React + TypeScript Binance USDⓈ-M Futures market-intelligence dashboard, not an accidental source mismatch. Its frontend calls Binance's public Futures REST API directly at `https://fapi.binance.com/fapi/v1` for exchange metadata, 24-hour tickers, premium-index/funding context, and 1h/4h candles; it does not currently call the Crypto Live Data API service. Render's latest static deploy is live at commit `6c5b9a6ea078222364de2eab1d83816f6f79ce21`.
+The Render static site `new-research-market-dashboard` is connected to `https://github.com/subediujwal/New-research`, branch `website`. Inspection of that repository's README, `src/App.tsx`, `render.yaml`, and Render deploy history confirms this is a separate React + TypeScript Binance USDⓈ-M Futures market-intelligence dashboard, not an accidental source mismatch. Its frontend calls Binance's public Futures REST API directly at `https://fapi.binance.com/fapi/v1` for exchange metadata, 24-hour tickers, premium-index/funding context, and 1h/4h candles; it does not currently call the Crypto Live Data API service. The feature release from PR #1 is live at commit `222706b062007a25b8e2f7d8e933aca6175bf2c0`; the latest documentation/catalogue-smoke follow-up deploy is live at commit `a7b17e5fd82be40707ac9c63eb519a3b4dab15df` (Render deploy `dep-dcmps6eq1p3s73b55ot0`).
 
 **Correction:** The earlier wording that treated this separate static-site repository as a likely mismatch is withdrawn. Do not repoint or merge the two repositories without a concrete integration requirement and explicit review. Next verification should focus on the deployed dashboard's real Binance responses, source freshness, rate-limit/error states, and signal methodology.
 
@@ -67,22 +67,23 @@ Render currently has a public IP allowlist (`0.0.0.0/0`) and the API middleware 
 
 ## Verification limits
 
-- The Render static website could not be opened through the web inspection channel. GitHub source, Render metadata/deploy history and CI were used instead.
-- The deployed New Research workflow run `51639194437` passed the homepage HTTP smoke check, but its Binance Futures probe returned HTTP 451 from the GitHub Actions runner. A separate read-only web fetch retrieved Binance BTCUSDT ticker data and server time. Provider access is therefore egress-dependent; neither result proves access from the user's Nepal device/network. Never bypass regional restrictions.
-- Render API logs show health HTTP 200, but no direct authenticated/unauthenticated end-to-end API route tests were run against production.
-- No claim is made that the live user's browser, deployed coin profiles, charts, or scheduled publishing have been verified end-to-end.
-- Latest main head at follow-up: `c9efbee7164a30816e4ef5ef78b4664c977ed5ed`; exact-head CI run `51678160592` passed. The backend suite reported 212 passed / 1 existing warning; frontend syntax passed and 22 frontend market-data regressions passed.
+- The live New Research static site is verified through Render deploy metadata and GitHub production smoke tests; the web inspection channel could not open the onrender.com page itself.
+- New Research PR #1 merged to production branch `website`. Feature deploy commit `222706b062007a25b8e2f7d8e933aca6175bf2c0` is live; documentation/report-catalogue follow-up commit `a7b17e5fd82be40707ac9c63eb519a3b4dab15df` is the latest live deploy. GitHub run `51679316860` passed npm tests, production build, homepage smoke and validation of the four-report manifest.
+- The production Binance Futures probe returned HTTP 451 from the GitHub Actions runner. A separate read-only web fetch retrieved Binance BTCUSDT ticker data and server time. Provider access is egress-dependent; neither result proves access from the user's Nepal device/network. Never bypass regional restrictions.
+- Crypto Live Data API analyst PR #73 and provenance follow-up PR #74 are merged. Main head `45004ccfdf736ef5076b2f6d09f07d57a0282e13`; exact-head CI run `51680172675` passed 227 backend tests / 1 existing warning, frontend syntax and 22 frontend market-data regressions.
+- The analyst API remains private-mode-only and is not deployed to Render; the API service has auto-deploy disabled. No production API route test has been run against the live service.
+- No claim is made that the user's browser, deployed coin profiles, charts, or scheduled publishing have been verified end-to-end.
 
 ## Next execution order
 
-1. Continue bounded analyst API integration using the pure five-timeframe contract, preserving separate candle-coverage and latest-trade freshness fields.
-2. Implement durable historical storage only if a genuinely free, reliable option is available; document sleep/restart and retention limits before relying on it.
-3. Add the accessible tabular OHLCV alternative and keyboard-operable chart exploration.
-4. Implement a visible selected-coin analyst summary in the primary search-to-chart workflow.
-5. Design and verify recurring research publication and report delivery; the Crypto Live Data API workflow remains manual unless a free schedule is explicitly enabled and verified.
-6. Verify the New Research website's completed-candle calculations, direct-symbol profiles, Audit reports catalogue, stale/error states and actual target-network Binance availability.
-7. Verify the deployed Crypto Live Data API routes and market sources after owner-approved deployment.
-8. Keep production deployment gated by access model, provider licensing and explicit owner approval.
+1. Research durable historical storage options that are genuinely free; compare persistence, sleep/restart, quotas, expiry and data-loss semantics before implementing anything.
+2. Add an accessible tabular OHLCV alternative and keyboard-operable chart exploration to the intended frontend.
+3. Design the selected-coin analyst summary in the primary search-to-chart workflow. The current analyst API is private-only; do not put Basic-auth credentials in browser code or connect it to the public New Research site without a safe authenticated boundary.
+4. Improve cross-venue comparisons only where quote currency and event-time alignment are explicit; keep candle source, receipt time and cache age visible.
+5. Decide whether to enable recurring research publication. The existing workflow is manual; schedule only after proving a free, reliable design and documenting quotas/retention.
+6. Verify the New Research website from the actual target device/network, including iPhone/Safari, direct symbol profiles and all four audit links. If Binance returns 451, do not bypass it; select a compliant source available in the target region.
+7. Verify Crypto Live Data API routes and market sources only after an owner-approved deployment; Render auto-deploy remains disabled.
+8. Keep the Crypto API access model and CoinPaprika licensing as release gates; do not spend money or add paid infrastructure.
 
 ## Safety and cost
 
@@ -134,3 +135,13 @@ No money was spent. No paid resource, database, subscription, API credential, ex
 - Status GET is read-only; snapshot GET is cache-only. Existing tests cover ready-cache short-circuit, in-progress single-flight, failed-retry cooldown, provider Retry-After and API 429 headers. No additional auth gate or duplicate request-budget rule was needed.
 - Detailed evidence: `docs/research/EXPENSIVE_OPERATION_ACCESS_AUDIT_2026-12-25.md`.
 - Main CI after the audit passed: 212 backend tests / 1 warning, frontend syntax and 22 frontend regressions.
+
+
+## 2026-12-25 follow-up — live website and analyst API milestones
+
+- The separate New Research static site is now live at https://new-research-market-dashboard.onrender.com. PR #1 merged to branch `website`; Render feature deploy `dep-dcmprdnb9u1s73d4qd1g` is live, followed by docs/catalogue deploy `dep-dcmps6eq1p3s73b55ot0`. Production workflow `51679316860` verified the homepage and four-report manifest.
+- The website includes source-aware Research insights, completed 1h/4h candle handling, direct symbol profiles and a read-only Audit reports catalogue. It remains a separate frontend and does not call the Crypto Live Data API.
+- Crypto Live Data API PR #73 merged the private five-timeframe analyst route; PR #74 added per-timeframe source URL, latest completed candle close time, receipt time, cache age and explicit provenance coverage, and avoids Coinbase USD calls for non-USD pairs.
+- Main head `45004ccfdf736ef5076b2f6d09f07d57a0282e13`; CI run `51680172675` passed 227 backend tests / 1 existing warning, frontend syntax and 22 frontend regressions.
+- The analyst route remains private-mode-only with HTTP Basic and a shared 3-per-60-second budget. It has not been deployed; Render API auto-deploy is disabled.
+- Binance Futures availability remains unverified from the user's own network; GitHub runner HTTP 451 and a successful separate web fetch show egress-dependent access.
