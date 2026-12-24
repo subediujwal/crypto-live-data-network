@@ -47,7 +47,7 @@ def test_dashboard_and_static_assets_are_served():
     assert 'id="top-1000"' not in page.text
     assert 'id="market-signals"' in page.text
     assert 'id="market-signal-scenarios"' in page.text
-    assert page.text.index('id="overview"') < page.text.index('id="top-coins"') < page.text.index('id="chart"') < page.text.index('id="market-signals"')
+    assert page.text.index('id="overview"') < page.text.index('id="market-signals"') < page.text.index('id="top-coins"') < page.text.index('id="chart"')
     assert 'id="price-chart"' in page.text
     # The landing page is idle. Market providers are queried only after a user
     # opens the relevant research or market workspace; no periodic browser polling.
