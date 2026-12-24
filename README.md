@@ -29,7 +29,8 @@ Tests: `pytest -q`
 - `GET /` — responsive research dashboard.
 - `GET /coin/BTCUSDT` — shareable Binance pair detail page with chart and analysis workspace.
 - `GET /api/v1/health` — process health, separate from feed verification.
-- `GET /api/v1/data-quality` — configured venues and limitations.\n- `GET /api/v1/coins/top-market-cap` — top ten assets ordered by CoinGecko-reported market capitalization, including USD price, market cap, 24h change, provider timestamp and service receipt time. Aggregated and not exchange-specific/live-verified.
+- `GET /api/v1/data-quality` — configured venues and limitations.
+- `GET /api/v1/coins/top-market-cap` — top ten assets ordered by CoinGecko-reported market capitalization, including USD price, market cap, 24h change, provider timestamp and service receipt time. Aggregated and not exchange-specific/live-verified.
 - `GET /api/v1/prices/BTCUSDT` — Binance price ticker (unverified; source event timestamp absent).
 - `GET /api/v1/stats/24h/binance/BTCUSDT` — rolling 24-hour price movement, base/quote volume and trade count (not event-time verified).
 - `GET /api/v1/last-trade/binance/BTCUSDT` — latest public Binance trade with event-time freshness check.
@@ -53,7 +54,8 @@ The existing Render Web Service is on the Free plan. Free-tier sleep behavior, q
 ## Data limitations
 - Binance ticker response contains no source event timestamp.
 - Binance and Coinbase candle timestamps identify candle buckets, not latest trades.
-- Top-ten market-cap rankings are CoinGecko aggregated observations, not exchange-specific prices or executable liquidity; a 60-second in-process cache reduces Demo API calls.\n- The dashboard does not invent global market totals, gainers/losers, or unsupported statistics.
+- Top-ten market-cap rankings are CoinGecko aggregated observations, not exchange-specific prices or executable liquidity; a 60-second in-process cache reduces Demo API calls.
+- The dashboard does not invent global market totals, gainers/losers, or unsupported statistics.
 - The Coinbase candle endpoint is limited to 350 buckets per request.
 - Historical persistence, continuous collection, WebSocket streaming, order books, and additional exchanges are not yet implemented.
 - Technical analysis is descriptive and does not generate trading instructions.
