@@ -283,6 +283,7 @@ def test_futures_market_data_api_returns_source_aware_metrics(monkeypatch):
 
 def test_futures_market_data_api_returns_partial_data_when_one_endpoint_fails(monkeypatch):
     from app import main
+    from app.exchanges.binance import ExchangeDataError
     adapter=main.binance_futures_adapter
     monkeypatch.setattr(adapter,"get_mark_price",lambda symbol:{
         "data_status":"verified_recent_futures_mark_price","live_verified":True,
