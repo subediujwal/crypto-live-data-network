@@ -112,3 +112,10 @@ The branch's GitHub Actions run `51671619703` passed: 170 backend tests, fronten
 ## Final merge verification
 
 The pure contract is merged into current `main` at `3438b0282223c2a5f1571db6b6cabbfe731a11dc`. PR #42 head CI run `51671816234` and post-merge main CI run `51671918147` both succeeded. Final test count: 171 backend tests passed (one existing warning), frontend JavaScript syntax passed, frontend market-data regression tests passed. The pure module remains unconnected to API/UI until access control and request-cost controls are resolved.
+
+
+## Implementation status — private five-timeframe analyst API
+
+The pure contract is now integrated through `GET /api/v1/analysis/analyst/{symbol}` on branch `feat/five-timeframe-analyst-api`. The route is private-mode-only and requires the existing Basic authentication when enabled. It requests five Binance Spot candle windows (15m, 1h, 4h, 6h, 1d; 250 rows each), reuses the 15-second single-timeframe analysis cache, and fetches fresh Binance, Bybit and Coinbase recent-trade observations in a bounded 24-worker executor. Trade freshness is limited to 30 seconds and cross-venue event-time skew to 5 seconds. The private-only global request budget is 3 requests per 60 seconds. Partial candle coverage and no-opportunity states are preserved; no orders or account endpoints exist. Kraken trade observations are omitted until a verified event-time adapter is implemented. The route is not yet connected to the frontend profile/chart UI.
+
+Bybit V5 recent-trade support was added with event timestamp, receipt timestamp, source URL, trade ID, value validation and stale-event handling. Exact branch-head CI run `51678511006` passed 223 backend tests / 1 existing warning, frontend syntax and 22 frontend market-data regressions. No Render settings, secrets, paid services or production deployment changed.
