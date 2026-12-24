@@ -9,3 +9,6 @@
 .chart-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 
 .positive{color:var(--cyan)}.negative{color:#ef8c91}
+
+/* Keep the price chart prominent and readable on touch screens. */
+#chart{scroll-margin-top:110px}.chart-panel{min-height:360px}#price-chart{height:310px;min-height:260px}.chart-empty{z-index:1;background:linear-gradient(180deg,transparent,#0b1827aa);padding:12px;text-align:center}.chart-empty.hidden{display:none}.chart-controls{max-width:100%}@media(max-width:760px){.chart-panel{min-height:290px;padding:12px}#price-chart{height:240px;min-height:220px}.chart-controls{width:100%}.chart-select{flex-wrap:wrap}}
