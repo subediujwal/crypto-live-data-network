@@ -394,3 +394,35 @@ def test_keyless_coin_directory_accepts_integer_ids_and_v2_quote_field_names():
     assert result["coins"][0]["market_cap_usd"] == "1300000000000"
     assert result["coins"][0]["volume_24h_usd"] == "20000000000"
     assert result["coins"][0]["change_24h_pct"] == "1.5"
+
+
+def test_coin_research_stops_after_transport_error_and_keeps_mcp_fallback():
+    calls = []
+    def http_get(url, timeout):
+        calls.append(url)
+        if "/coin/info/" in url:
+            raise CoinLoreDataError("CoinLore connection timed out")
+        return json.dumps({"data": [{"id": "90"}], "meta": {}}).encode()
+
+    mcp = FakeMCPResearch()
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None, mcp_adapter=mcp)
+    result = adapter.get_coin_research("90")
+    assert len(calls) == 2
+    assert result["sections"]["profile"]["status"] == "unavailable"
+    assert result["sections"]["markets"]["status"] == "not_requested"
+    assert result["sections"]["mcp_research"]["status"] == "available"
+    assert mcp.calls == 1
+
+def test_coin_research_cache_evicts_old_assets_at_capacity():
+    def http_get(url, timeout):
+        start = int(url.split("start=")[1].split("&")[0]) if "start=" in url else 0
+        if "/coin/" in url:
+            return json.dumps({"data": [{"id": "90", "value": 1}], "meta": {}}).encode()
+        return json.dumps({"data": [{"id": str(start + 1), "value": 1}], "meta": {}}).encode()
+
+    mcp = FakeMCPResearch()
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None, mcp_adapter=mcp)
+    adapter.max_cached_research_assets = 2
+    for coin_id in ("90", "80", "48543"):
+        adapter.get_coin_research(coin_id)
+    assert list(adapter._research_cache.keys()) == ["80", "48543"]

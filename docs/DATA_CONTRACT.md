@@ -141,9 +141,9 @@ The hourly JSON files are currently written into a private GitHub repository. Pu
 
 
 ## CoinLore MCP research section
-- A twelfth section, `mcp_research`, uses CoinLore's read-only Streamable HTTP server at `https://mcp.coinlore.com/mcp` and the `research_coin` tool. It requests optional recent news and 90-day correlations against bitcoin, ethereum, solana and binance-coin.
-- The report may include nearest daily support/resistance, volatility, benchmark correlations, model forecast backtest accuracy and up to five recent headlines. Missing parts remain unavailable. External publisher headlines are not verified by CoinLore; forecasts and technical levels are not guarantees.
-- MCP responses are cached per coin for 900 seconds in process. The client supports JSON and SSE responses, uses approximately one request per second, and honors HTTP 429/503 Retry-After in seconds or HTTP-date form. The MCP server is documented as unauthenticated and read-only; REST sections remain available if MCP is unavailable.
+- A twelfth section, `mcp_research`, uses CoinLore's read-only Streamable HTTP server at `https://mcp.coinlore.com/mcp` and six sequential tools: `research_coin`, `get_support_resistance` for daily and weekly intervals, `get_technical_analysis`, `get_price_forecast`, and `get_coin_news` (up to 25 headlines). It also requests 90-day correlations against bitcoin, ethereum, solana and binance-coin.
+- The composite report can include daily/weekly support and resistance, pivot points, Fibonacci levels, confluence zones, extended moving averages and oscillators, 13-day and long-term forecast scenarios, benchmark correlations, model backtest metrics and recent headlines. Each tool's status, source timestamp, receipt time and error/retry details are retained; partial results remain visible when one tool fails. External publisher headlines are not verified by CoinLore; forecasts and technical levels are not guarantees.
+- MCP requests are paced at approximately one per second and honor HTTP 429/503 Retry-After in seconds or HTTP-date form. Complete reports are cached for 900 seconds, partial reports for 120 seconds, and rate-limited reports are not cached. The adapter retains at most 200 coin reports using LRU eviction. The MCP server is documented as unauthenticated and read-only; REST sections remain available if MCP is unavailable.
 
 
 ## 2026-12-24 — Research-first, lazy-loading dashboard policy
