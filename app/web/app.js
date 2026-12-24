@@ -107,6 +107,8 @@ function renderTop1000(){
  $("top-1000-page-label").textContent="Page "+top1000Page+" of "+pages+" · showing "+(top1000Filtered.length?start+1:0)+"–"+(start+visible.length)+" of "+top1000Filtered.length;
  $("top-1000-prev").disabled=top1000Page<=1;
  $("top-1000-next").disabled=top1000Page>=pages;
+ $("top-1000-prev-bottom").disabled=top1000Page<=1;$("top-1000-next-bottom").disabled=top1000Page>=pages;
+ $("top-1000-page-label-bottom").textContent="Page "+top1000Page+" of "+pages+" · 50 rows/page";
 }
 async function loadTop1000(){
  if(top1000Loading)return;
@@ -140,6 +142,8 @@ function searchTop1000(){
 $("top-1000-search").addEventListener("input",searchTop1000);
 $("top-1000-prev").addEventListener("click",()=>{if(top1000Page>1){top1000Page--;renderTop1000();}});
 $("top-1000-next").addEventListener("click",()=>{if(top1000Page<Math.ceil(top1000Filtered.length/top1000PageSize)){top1000Page++;renderTop1000();}});
+$("top-1000-prev-bottom").addEventListener("click",()=>{if(top1000Page>1){top1000Page--;renderTop1000();}});
+$("top-1000-next-bottom").addEventListener("click",()=>{if(top1000Page<Math.ceil(top1000Filtered.length/top1000PageSize)){top1000Page++;renderTop1000();}});
 
 let coinPage=1;
 let coinPages=1;
