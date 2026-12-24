@@ -229,7 +229,7 @@ class CoinLoreMCPAdapter:
                 ("news_detail", "get_coin_news", {"coin": coin_id, "limit": 25}),
             ]
             tool_results = {}
-            for key, tool_name, arguments in tool_specs:
+            for index, (key, tool_name, arguments) in enumerate(tool_specs):
                 try:
                     tool_results[key] = self._call_tool(tool_name, arguments)
                 except CoinLoreMCPError as exc:
@@ -240,6 +240,11 @@ class CoinLoreMCPAdapter:
                         "retry_after": exc.retry_after,
                     }
                     if exc.status_code in (429, 503):
+                        for pending_key, _pending_tool, _pending_args in tool_specs[index + 1:]:
+                            tool_results[pending_key] = {
+                                "status": "not_requested",
+                                "reason": f"Stopped after HTTP {exc.status_code} to respect CoinLore MCP limits.",
+                            }
                         break
 
             available_tools = {
@@ -292,6 +297,7 @@ class CoinLoreMCPAdapter:
                     "error": value.get("error"),
                     "upstream_status": value.get("upstream_status"),
                     "retry_after": value.get("retry_after"),
+                    "reason": value.get("reason"),
                     "source_timestamp": value.get("source_timestamp"),
                     "received_at": value.get("received_at"),
                 }
