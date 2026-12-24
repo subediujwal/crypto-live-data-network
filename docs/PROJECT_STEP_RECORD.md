@@ -616,3 +616,11 @@ Important: this review note may predate the current README and implementation. D
 - Reframed user-provided metrics (14-day Sharpe, DSR, drawdown and leverage examples) as unverified research hypotheses; none is a validated strategy or accepted live-trading gate.
 - Corrected key technical overstatements and documented the assumptions/limitations of Kelly, QAOA vs quantum annealing, amplitude estimation, and linear-impact execution schedules.
 - No futures adapter, alpha, risk-sizing engine, optimizer, QPU or order functionality is claimed as implemented. Read-only research only; free sources only.
+
+
+## 2026-12-24 — Expanded CoinLore MCP research detail
+- Rebased the expanded MCP work onto current main after PR #28 and created clean branch `feat/coinlore-mcp-expanded-details-final`; the older PR #27 branch is dirty against the new base and should be closed as superseded after the clean PR is merged.
+- Expanded the per-coin MCP section from one `research_coin` call to six sequential read-only tools: `research_coin`; `get_support_resistance` for daily and weekly; `get_technical_analysis`; `get_price_forecast`; and `get_coin_news` (up to 25 headlines).
+- The composite report retains daily/weekly pivot, Fibonacci and confluence levels; extended moving averages and oscillators; 13-day and long-term forecast scenarios; 90-day benchmark correlations; model backtest metrics; news links; per-tool status, source timestamp, receipt time, errors and Retry-After details. Partial results remain visible if any tool fails.
+- MCP complete reports cache for 900 seconds, partial reports for 120 seconds, and rate-limited reports are not cached. MCP cache is bounded to 200 assets with LRU eviction. REST per-asset research cache is also bounded to 200 assets; REST requests stop after transport/server errors while the MCP fallback is still attempted.
+- Updated profile renderer, styles, README, data contract and regression tests. Exact-head CI is pending. This is not merged or deployed; no paid service, API key, secret or production action was used.
