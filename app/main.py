@@ -98,6 +98,20 @@ def data_quality() -> dict:
     }
 
 
+@app.get("/api/v1/market/global", tags=["market data"])
+def get_global_market_snapshot() -> dict:
+    """Return cached aggregated global market capitalization, volume and dominance."""
+    try:
+        return coingecko_adapter.get_global_market()
+    except CoinGeckoDataError as exc:
+        status = 429 if exc.status_code == 429 else 503
+        raise HTTPException(status_code=status, detail={
+            "source": "coingecko", "error": str(exc),
+            "upstream_status": exc.status_code, "data_status": "unavailable",
+            "setup": "Set COINGECKO_DEMO_API_KEY in Render Environment to enable CoinGecko global market data.",
+        }) from exc
+
+
 @app.get("/api/v1/coins", tags=["global asset directory"])
 def get_global_coin_directory(
     search: str = Query(default="", max_length=100),
