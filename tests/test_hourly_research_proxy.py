@@ -132,9 +132,11 @@ def test_hourly_force_refresh_has_five_minute_cooldown(monkeypatch):
     monkeypatch.setattr(main, "get_research_summary", fake_summary)
     initial = client.get("/api/v1/research/hourly/latest")
     forced = client.get("/api/v1/research/hourly/latest?force=true")
+    cached = client.get("/api/v1/research/hourly/latest")
     blocked = client.get("/api/v1/research/hourly/latest?force=true")
 
-    assert initial.status_code == forced.status_code == 200
+    assert initial.status_code == forced.status_code == cached.status_code == 200
+    assert cached.json()["cache_status"] == "cached"
     assert blocked.status_code == 429
     assert blocked.headers["retry-after"] == "300"
     assert blocked.json()["detail"]["retry_after_seconds"] == 300
