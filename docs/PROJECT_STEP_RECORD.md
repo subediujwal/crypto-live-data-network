@@ -319,3 +319,10 @@ Important: this review note may predate the current README and implementation. D
 - Limitations: no explicit date/time picker, no separate start-time UI, and no browser automation for drag gestures yet.
 - Production: not deployed or verified.
 - Next action: verify CI and then implement global market overview metrics using the free CoinGecko global endpoint.
+
+
+### 2026-12-24 — CLDN-012 test correction
+- Status: IN PROGRESS; corrected assertion awaits fresh CI.
+- Failed attempt: GitHub Actions Tests run #190 for commit `fc47bab8afc4ad60b3a6fcc36ad6e3ee54a0d879` reported 87 passed and 1 failed. The stale test expected the old timeframe change listener; historical navigation correctly changed it to reset `chartEndTimeMs` before reloading chart and indicators.
+- Correction: updated the assertion to match the new handler. Commit: `9bde1758074d9d1f042c91101bb6627d350e9547`.
+- Next action: verify current CI before marking historical navigation TESTED.
