@@ -28,6 +28,7 @@ def test_data_quality_does_not_claim_live_data():
     assert body["sources"][3]["provider"] == "coinpaprika"
     assert body["sources"][4]["provider"] == "coinlore"
     assert body["sources"][5]["exchange"] == "bybit"
+    assert "spot_ohlcv_klines" in body["sources"][5]["available_data"]
     assert body["sources"][6]["exchange"] == "kraken"
     assert "ohlcv_klines" in body["sources"][0]["available_data"]
 
