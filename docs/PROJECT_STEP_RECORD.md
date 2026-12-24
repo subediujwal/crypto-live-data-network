@@ -729,3 +729,79 @@ Important: this review note may predate the current README and implementation. D
 
 - After the PR #38 merge and two documentation commits, GitHub `main` is 39 commits ahead of the last observed Render production commit `b59541ace443f72e92504773c18f96427c7bc421` (compare result: ahead 39, behind 0). Production remains unchanged and auto-deploy is disabled.
 - Both directory repairs are merged and CI-verified, but remain unavailable on the public site until deployment. Deploying current `main` would release all 39 commits, not just these fixes. Obtain explicit user approval before triggering it.
+
+
+## 2026-12-25 — Foundation audit: aggregated source provenance
+
+- Re-audited the current `main` implementation rather than relying on older handoff assumptions. Confirmed Top 100 uses CoinPaprika as primary and a labelled CoinLore catalogue fallback; the architecture/data-contract docs still described obsolete CoinGecko or CoinPaprika-only behavior.
+- Confirmed Top 10,000 is assembled from 100 sequential CoinLore pages. Each row already retained its own `meta.synced_at`, but the top-level `provider_timestamp` exposed only the first page timestamp without explicitly stating its scope. Since provider data can update during the roughly 100-request collection, this was an important provenance ambiguity.
+- Opened draft PR #39: https://github.com/subediujwal/crypto-live-data-network/pull/39. Branch: `foundation/source-provenance-audit`; code commit: `00945fb51454ef932f969a773fb34af15b0d80b2`.
+- PR #39 adds `collection_started_at`, `collection_finished_at`, a per-page timestamp/receipt manifest, and `provider_timestamp_consistency` (`consistent_provider_snapshot`, `mixed_provider_snapshots`, or `incomplete_provider_timestamps`). The legacy top-level `provider_timestamp` remains for compatibility and is documented as the first page timestamp only.
+- Updated architecture and data-contract descriptions to match the actual Top 100 fallback and Top 10,000 collection behavior. Added a regression test for mixed page timestamps.
+- CI passed on code commit `00945fb51454ef932f969a773fb34af15b0d80b2`; a subsequent docs-only commit is queued for CI. Verify the latest branch-head run before merge.
+- No production code was deployed, no Render configuration was changed, and no paid resource or provider subscription was created.
+
+## 2026-12-25 — Provider terms research
+
+- Reviewed official CoinLore, CoinPaprika and CoinGecko API pricing/documentation pages. Full source comparison and links are recorded in `docs/research/SOURCE_PROVIDER_AUDIT.md`.
+- Current CoinLore docs describe keyless access, no monthly quota, approximately one request/second fair-use pacing, caching and attribution; provider says personal and commercial use are permitted with attribution.
+- Current CoinPaprika pricing says Free is 20,000 calls/month/IP, up to 2,000 assets, updates within 10 minutes and personal-use only; customer redistribution requires Enterprise. This is a licensing review item before customer-facing/commercial use. Older repository text saying average five-minute refresh is stale; use response `last_updated` instead.
+- CoinGecko Demo currently advertises 10,000 calls/month and 100 calls/minute. The existing adapter file is not proof of active integration; `app/main.py` does not register it.
+- Decision: no provider replacement yet. Keep exchange-native and aggregated sources separate, improve provenance/contract tests, and validate intended licence fit before public/commercial release. No paid plan is authorized.
+
+
+## 2026-12-25 — Provider attribution and freshness corrections
+
+- Reviewed the live Top 100 dashboard rendering after the source-terms audit. Found that `app/web/index.html` initially displayed CoinPaprika attribution, but `loadTopCoins()` replaced the notice with `textContent`, removing the attribution link after a successful API response. This was a source-compliance defect.
+- Updated Top 100 rendering to retain a provider credit after data load: “Powered by CoinPaprika” for primary responses and “Data provided by CoinLore” when the CoinLore fallback is active. Dynamic provider/error text is HTML-escaped before inserting the link markup.
+- Corrected stale CoinPaprika “average five minutes” wording in adapter documentation, HTML, README and data contract. Current official Free-tier pricing says updates are within 10 minutes; individual `last_updated`/source timestamps remain authoritative.
+- Added frontend regression assertions for source-specific attribution. Code commit: `26a06ab933025c3eb804a18e26e14f723e0656b4` on draft PR #39.
+- CI for the current branch head must be checked before merge. Production remains unchanged and no deployment has been requested or performed.
+
+
+## 2026-12-25 — CoinPaprika response validation hardening
+
+- Continued adapter-level audit after fixing the UI attribution issue. Found CoinPaprika's optional volume/change fields were passed through without finite-number validation, while malformed last_updated values could raise during datetime.fromtimestamp and fail the whole Top 100 request.
+- Added safe optional numeric normalization for volume and 24-hour change. Invalid, non-finite, or malformed optional values remain null and are listed in missing_fields; row status becomes partial_market_data.
+- Added defensive source timestamp conversion. Unsupported, non-finite, non-positive, or out-of-range timestamps now remain null instead of raising an unhandled exception.
+- Added a regression test combining NaN volume, malformed change, and an out-of-range timestamp.
+- Code commit: 04e62c146ee71ad9ce8659eedbc66dba9cd297c7 on draft PR #39. Await the latest branch-head CI before merging.
+- Production remains unchanged; no deployment, provider change, paid service, or credential change was made.
+
+
+## 2026-12-25 — Exchange event-time parser hardening
+
+- Extended the source adapter review beyond aggregators. Binance recent-trade verification converted provider event milliseconds directly with datetime.fromtimestamp; malformed boolean or extreme timestamps could raise an unhandled exception instead of a controlled upstream-data error.
+- Added boolean metadata rejection and out-of-range timestamp handling in the Binance recent-trade adapter. Invalid timestamps now raise the adapter's explicit ExchangeDataError and cannot crash the endpoint unexpectedly.
+- Added regression cases for a boolean event timestamp and an extremely large timestamp integer.
+- Code commit: a48c1b54c1e1482c482798e0e5fdda71e5e81315 on draft PR #39. Check latest CI before merge.
+- No production deployment or provider configuration change.
+
+
+## 2026-12-25 — Personal-use decision and directory contract hardening
+
+- User confirmed the Crypto Live Data Network is for personal research for now. Provider decision: retain CoinPaprika as provisional Top 100 primary with labelled CoinLore fallback; retain CoinLore for Top 10,000 and global catalogue. No provider migration or paid plan is needed for the current personal-use scope, subject to each provider's current terms and attribution.
+- Further review found the ordinary CoinLore catalogue/search paths returned quote fields as unvalidated provider strings and passed malformed source timestamps through. This left a gap between the Top 10,000 adapter's strict numeric normalization and the Top 100 fallback/catalogue path.
+- Hardened CoinLore search and batched directory quotes: finite numeric normalization for price, market cap, volume and 24h change; malformed optional values remain null and are listed in missing_fields; rank must be a positive non-boolean integer; source timestamps must be timezone-aware ISO strings or remain null. CoinLore fallback rows now use the same numeric contract.
+- Updated the CoinPaprika response limitations text to remove the stale five-minute refresh claim and use the current within-10-minutes Free-tier statement; source timestamps remain authoritative.
+- Added regression tests for NaN, Infinity, malformed numeric strings, booleans, malformed timestamps and invalid rank values in CoinLore directory/search responses.
+- Code commits: 1b02aeea45e8ccf2b0f936ce748466f893961f33 and 560519cedfc31e283db1bad764f6935eb0a02ff9 on draft PR #39. The latest branch-head CI must pass before merge.
+- No production deployment, provider migration, paid service, or Render configuration change.
+
+
+## 2026-12-25 — CI feedback and directory status semantics
+
+- The new CoinLore directory normalization tests initially caught an expected-status mismatch and then an implementation-scope issue in the directory renderer. The desired distinction is explicit: when all four quote metrics are absent, report `price_unavailable`; when some metrics exist and others are missing or malformed, report `partial_market_data`; complete finite metrics report `aggregated_market_data`.
+- Corrected the directory status calculation to use the normalized metric map and updated the existing quote-endpoint-unavailable test to expect `price_unavailable`.
+- Updated the active data-contract documentation to distinguish the CoinPaprika provider's current within-10-minute update window from the local five-minute cache/poll interval.
+- Exact-head CI must be rerun and pass before PR #39 is merged. The prior failing CI runs are retained as evidence that the new tests are exercising the error paths; they are not final verification.
+
+
+## 2026-12-25 — Exact-head CI passed for foundation PR #39
+
+- Current branch head at verification: `0bc30df8c944181c062deaba330d639e896e2da5`.
+- GitHub Actions run: https://github.com/subediujwal/crypto-live-data-network/actions/runs/51669032169
+- Result: success. Backend pytest: 157 passed / 1 warning. Frontend JavaScript syntax check passed. Node frontend market-data regression suite passed.
+- The run verifies the exact current branch head including CoinLore catalogue/search numeric normalization, malformed timestamp handling, and the explicit `price_unavailable` vs `partial_market_data` state distinction.
+- Earlier CI failures were not ignored: logs were inspected, the unbound local metric bug was fixed, and the existing unavailable-quote assertion was corrected to match the intended contract. This successful exact-head run supersedes those failed attempts.
+- PR #39 remains a draft pending final review/ready-for-review step. Production is unchanged; Render deployment has not been triggered.

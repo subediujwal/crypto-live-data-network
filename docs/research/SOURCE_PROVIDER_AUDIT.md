@@ -1,0 +1,98 @@
+# Market-data source provider audit
+
+**Reviewed:** 2026-12-25  
+**Scope:** Public market-data sources already used or considered by Crypto Live Data Network.  
+**Policy:** No paid plans, subscriptions, keys, or provider changes are authorized by this review. Re-check provider terms before public/commercial release because terms and quotas can change.
+
+## Executive decision
+
+Do not replace the current providers solely to address the blank-directory incident. That incident was primarily a source-ingestion and frontend-state problem, not proof that CoinLore or CoinPaprika market data is inaccurate.
+
+Keep the source roles separate:
+
+- **Exchange-native market observations and candles:** use the exchange adapter for the venue being analyzed (Binance, Coinbase, Bybit, Kraken). Do not silently blend venues or relabel one venue's quote as another venue's price.
+- **Global asset discovery and broad rankings:** use a market-data aggregator, with explicit source identity, provider timestamps, receipt timestamps, missing-field handling, and a clearly labelled fallback.
+- **Research/profile sections:** retain section-level source, status, timestamp, cache metadata, and provider errors. A partially available profile must not be represented as a complete one.
+
+## Official provider facts checked
+
+### CoinLore
+
+Official references:
+- API v2 reference: https://api.coinlore.com/api/v2/docs/
+- Provider API overview and usage guidance: https://dev.coinlore.com/cryptocurrency-data-api
+- Provider public API information: https://www.coinlore.com/cryptocurrency-data-api
+
+The current public documentation describes a keyless API with more than 15,000 assets. It says quote values are decimal strings, missing values may be null, and quote responses carry `meta.synced_at`. The provider describes no monthly request quota, asks clients to keep steady polling around one request per second and cache reused results, and asks for visible attribution. The provider also describes personal and commercial project use as permitted with attribution.
+
+**Implication:** CoinLore is currently the best no-cost candidate in this project for broad catalogue/ranking coverage, subject to continued contract tests and fair-use pacing. Its free access is not an availability SLA. The current Top 10,000 adapter makes 100 sequential page requests per cold refresh, so a refresh takes about 100 seconds at one request per second and can span multiple provider snapshot timestamps.
+
+### CoinPaprika
+
+Official references:
+- API pricing and plan comparison: https://coinpaprika.com/api/pricing
+- API terms: https://coinpaprika.com/terms-api
+- API FAQ: https://docs.coinpaprika.com/faq
+
+The provider's current pricing page states that the keyless Free tier has 20,000 calls per month per IP, covers up to 2,000 assets, updates within 10 minutes, and is for personal use. Commercial use starts on a paid plan; customer-facing redistribution requires Enterprise licensing. The API terms require a visible “Powered by CoinPaprika” attribution.
+
+**Implication:** The existing Top 100 adapter can remain useful for a personal/non-commercial experiment, but its licence scope must be reviewed before treating it as an acceptable source for a commercial or customer-facing public product. The previous repository documentation's “average five minutes” freshness statement is outdated against the current provider pricing page; use each response's `last_updated` and do not hard-code a freshness guarantee.
+
+### CoinGecko (not currently wired into the main API)
+
+Official reference:
+- API pricing: https://www.coingecko.com/en/api/pricing
+
+The current pricing page describes the Demo plan as 100 calls/minute and 10,000 calls/month. A free plan is not automatically a better fit: the project would need to validate the current licence, authentication, rate limits, freshness, asset coverage, and attribution requirements before adopting it. The existence of an adapter file alone does not mean the provider is configured or actively used by the FastAPI application.
+
+## Current repository implementation facts
+
+- `/api/v1/coins/top-market-cap`: CoinPaprika primary; on provider/data failure, a labelled CoinLore catalogue fallback is attempted. The fallback may return fewer than 100 rows. Both sources remain aggregated and `live_verified=false`.
+- `/api/v1/coins/top-market-cap-10000`: CoinLore's v2 tickers endpoint, 100 sequential pages of 100. The complete snapshot is cached for five minutes only after validation. A background status endpoint exposes validated partial rows while loading or after a later-page failure; partial rows are never a complete 10,000-row snapshot.
+- `/api/v1/coins`: CoinLore catalogue/search with batched quote lookup. Catalogue identity can remain available when quote fields are missing.
+- Binance/Coinbase/Bybit/Kraken feeds are venue-specific. Aggregator values are not exchange-native trades or executable liquidity.
+- `/api/v1/data-quality` describes configured sources but does not probe upstream connectivity; it must not be presented as a live health check.
+
+## Risks and gaps to close before release
+
+1. **Licence fit:** confirm whether the intended website remains a personal, non-commercial project. If it becomes commercial or redistributes CoinPaprika data to end users, the Free tier is not sufficient under the provider's published terms.
+2. **Snapshot coherence:** a 100-page sequential CoinLore collection may cross provider update boundaries. The code change in PR #39 exposes page timestamps, collection bounds, and a consistency label; consumers must not treat a mixed-page result as one instant-in-time snapshot.
+3. **Provider schema drift:** keep fixture tests for nulls, malformed rows, changed pagination metadata, invalid numeric values, missing timestamps, and HTTP 429/5xx responses.
+4. **Freshness semantics:** compare source event/update time to service receipt time. Receipt time alone is never proof of current market data.
+5. **Cross-source mismatch:** compare equivalent assets and quote currencies only after resolving stable provider asset IDs and mapping conventions. Never use symbol alone as a unique identity.
+6. **Operational resilience:** in-process caches and background refreshes disappear on process restart/sleep. Do not claim durable history or continuous ingestion without persistent storage and an explicitly designed collector.
+7. **Attribution:** confirm that the visible website includes the required provider credits for every source actually used.
+
+## Recommended provider evaluation before any source replacement
+
+Run a reproducible, no-cost comparison over a bounded sample (e.g. BTC, ETH, and a representative mix of mid/low-cap assets):
+
+- Asset identity and stable-ID match rate.
+- Ranking order and market-cap divergence at comparable timestamps.
+- Quote completeness (price, market cap, volume, 24-hour change).
+- Source timestamp age and cross-page timestamp spread.
+- Pagination completeness, duplicates, missing IDs, and rank discontinuities.
+- HTTP error/429 behavior and recovery after cooldown.
+- Terms, attribution, and intended-use compatibility.
+- Actual refresh cost under the provider's documented fair-use rules.
+
+Record raw response metadata and test outcomes; do not save secrets or assume that one provider's ranking is ground truth.
+
+## Decision
+
+**No provider replacement is justified yet.** Keep CoinLore for the global catalogue/Top 10,000 role while strengthening provenance and regression tests. Keep CoinPaprika as a provisional Top 100 source only while the project use remains compatible with its Free-tier personal-use terms and attribution requirements. Before a customer-facing/commercial launch, resolve licensing first or select a provider whose terms explicitly fit the distribution model. Use exchange-native adapters for venue-specific trading observations.
+
+This audit is based on the official pages linked above as reviewed on 2026-12-25. Re-check them before release.
+
+
+## User's current project scope
+
+The user confirmed on 2026-12-25 that the website is for personal research for now. The provisional no-cost source arrangement is therefore:
+
+- Top 100: CoinPaprika Free as primary, with visible CoinLore fallback and provider-specific attribution.
+- Top 10,000 and global catalogue/search: CoinLore, with fair-use pacing and attribution.
+- Venue-native trades and candles: keep Binance/Coinbase/Bybit/Kraken observations distinct from aggregated provider quotes.
+
+No paid migration or source replacement is currently justified. Revisit CoinPaprika licensing if the product becomes public/customer-facing or commercial, and re-check current provider terms before that change.
+
+The CoinLore catalogue/search/fallback adapter has also been hardened to normalize optional quote metrics to finite numbers or null and to reject malformed timestamps/ranks without fabricating values. Latest changes are in draft PR #39; check the current branch-head CI before merge.

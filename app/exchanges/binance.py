@@ -150,15 +150,20 @@ class BinanceSpotAdapter:
             raise ExchangeDataError("Binance returned a malformed trade record.")
         if trade.get("symbol") not in (None, normalized):
             raise ExchangeDataError("Binance trade response did not match the requested symbol.")
+        if isinstance(trade.get("time"), bool) or isinstance(trade.get("id"), bool):
+            raise ExchangeDataError("Binance returned invalid trade metadata.")
         try:
             event_ms = int(trade["time"])
             trade_id = int(trade["id"])
-        except (KeyError, TypeError, ValueError) as exc:
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
             raise ExchangeDataError("Binance returned invalid trade metadata.") from exc
         if event_ms <= 0 or trade_id < 0:
             raise ExchangeDataError("Binance returned invalid trade metadata.")
         received = datetime.now(timezone.utc)
-        event_time = datetime.fromtimestamp(event_ms / 1000, timezone.utc)
+        try:
+            event_time = datetime.fromtimestamp(event_ms / 1000, timezone.utc)
+        except (OverflowError, OSError, ValueError) as exc:
+            raise ExchangeDataError("Binance returned an out-of-range trade timestamp.") from exc
         age_ms = int((received - event_time).total_seconds() * 1000)
         verified = -5000 <= age_ms <= max_age_seconds * 1000
         return {

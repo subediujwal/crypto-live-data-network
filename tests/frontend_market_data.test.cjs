@@ -103,6 +103,10 @@ test("top-100 section loads paginated aggregated market-cap rankings and labels 
   assert.match(html, /id="top-coins-next"/);
   assert.match(html, /id="top-coin-rows"/);
   assert.match(html, /MARKET CAP · USD/);
+  assert.match(source, /sourceCredit=data\.fallback_for/);
+  assert.match(source, /Data provided by CoinLore/);
+  assert.match(source, /Powered by CoinPaprika/);
+  assert.match(source, /top-coins-source"\)\.innerHTML=sourceDescription/);
 });
 
 

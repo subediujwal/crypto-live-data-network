@@ -38,9 +38,11 @@ No database, persistent collector, WebSocket consumer, worker, private exchange 
 
 
 ## Global asset market-cap view
-- The dashboard requests the ten highest reported market-cap assets from CoinGecko through `/api/v1/coins/top-market-cap`.
-- CoinGecko aggregate values remain separate from exchange adapters and are always marked `live_verified=false`.
-- The successful top-ten response is cached in process for 60 seconds; provider failures remain explicit unavailable responses.
+- `/api/v1/coins/top-market-cap` uses CoinPaprika's aggregated USD ticker endpoint as primary and falls back to the CoinLore asset catalogue if CoinPaprika fails. Both paths are explicitly aggregated data and remain `live_verified=false`.
+- CoinPaprika normally returns 100 market-cap-ranked rows; the CoinLore catalogue fallback can return a smaller valid page and is labelled with `fallback_for` and `fallback_reason`.
+- The Top 100 CoinPaprika adapter caches successful responses for five minutes. CoinLore catalogue and quote caches have their own TTLs; neither provider's aggregated values are exchange-native trade observations.
+- `/api/v1/coins/top-market-cap-10000` uses CoinLore's 100 sequential pages. The complete result is validated before caching; the background status route can expose validated partial identity rows while refresh is in progress or after a later-page failure.
+- Top 10,000 responses now expose per-page provider timestamps, collection start/end times, and a consistency label so consumers can distinguish one coherent provider snapshot from pages updated at different times.
 
 ## Hourly research collection and publication
 

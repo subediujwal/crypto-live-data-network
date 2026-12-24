@@ -1,8 +1,8 @@
 """CoinPaprika free public ticker adapter for top market-cap assets.
 
 The free endpoint requires no API key. Values are aggregated provider data,
-not exchange-specific trades. Free-tier data refreshes on average every five
-minutes and is subject to the provider's personal-use terms and attribution.
+not exchange-specific trades. The current Free tier updates within 10 minutes
+and is subject to the provider's personal-use terms and attribution.
 """
 from __future__ import annotations
 
@@ -48,6 +48,30 @@ class CoinPaprikaAdapter:
             ) from exc
         except (URLError, TimeoutError) as exc:
             raise CoinPaprikaDataError("Unable to reach CoinPaprika public API.") from exc
+
+    @staticmethod
+    def _optional_finite_number(value):
+        """Normalize an optional provider number; malformed/non-finite values stay unknown."""
+        if value is None or isinstance(value, bool):
+            return None
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        return number if math.isfinite(number) else None
+
+    @staticmethod
+    def _source_timestamp(value) -> str | None:
+        """Convert a provider Unix timestamp safely; invalid values remain unknown."""
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return None
+        try:
+            seconds = float(value)
+            if not math.isfinite(seconds) or seconds <= 0:
+                return None
+            return datetime.fromtimestamp(seconds, timezone.utc).isoformat()
+        except (OverflowError, OSError, ValueError):
+            return None
 
     def get_top_market_cap(self, *, limit: int = 100) -> dict:
         if not isinstance(limit, int) or isinstance(limit, bool) or not 10 <= limit <= 100:
@@ -120,12 +144,15 @@ class CoinPaprikaAdapter:
             received_at = datetime.now(timezone.utc).isoformat()
             rows = []
             for index, (market_cap, item, quote, price, _provider_rank) in enumerate(selected, start=1):
-                updated = item.get("last_updated")
-                source_timestamp = None
-                if isinstance(updated, (int, float)) and updated > 0:
-                    source_timestamp = datetime.fromtimestamp(
-                        updated, timezone.utc
-                    ).isoformat()
+                source_timestamp = self._source_timestamp(item.get("last_updated"))
+                volume = self._optional_finite_number(quote.get("volume_24h"))
+                change = self._optional_finite_number(quote.get("percent_change_24h"))
+                missing_fields = [
+                    field for field, value in (
+                        ("price", price), ("market_cap", market_cap),
+                        ("volume_24h", volume), ("change_24h", change),
+                    ) if value is None
+                ]
                 rows.append({
                     "id": item["id"],
                     "name": item["name"],
@@ -134,12 +161,12 @@ class CoinPaprikaAdapter:
                     "provider_rank": item.get("rank"),
                     "price_usd": price,
                     "market_cap_usd": market_cap,
-                    "volume_24h_usd": quote.get("volume_24h"),
-                    "change_24h_pct": quote.get("percent_change_24h"),
+                    "volume_24h_usd": volume,
+                    "change_24h_pct": change,
                     "source_timestamp": source_timestamp,
                     "received_at": received_at,
-                    "data_status": "aggregated_market_data" if price is not None and market_cap is not None else "partial_market_data",
-                    "missing_fields": [field for field, value in (("price", price), ("market_cap", market_cap)) if value is None],
+                    "data_status": "aggregated_market_data" if not missing_fields else "partial_market_data",
+                    "missing_fields": missing_fields,
                     "live_verified": False,
                 })
 
@@ -157,7 +184,7 @@ class CoinPaprikaAdapter:
                 "live_verified": False,
                 "coins": rows,
                 "limitations": [
-                    "CoinPaprika free ticker data is refreshed on average every five minutes.",
+                    "CoinPaprika Free-tier data updates within 10 minutes; use each row source_timestamp to assess actual freshness.",
                     "Free access is limited to 2,000 assets and 20,000 requests per month per IP.",
                     "Free API access is for personal use; attribution is required.",
                     "Aggregated prices and market capitalization are not exchange-specific trades or executable liquidity.",

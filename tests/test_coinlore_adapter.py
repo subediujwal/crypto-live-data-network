@@ -386,15 +386,15 @@ def test_keyless_coin_directory_paginates_assets_and_batches_quotes():
     assert result["source"].startswith("CoinLore")
     assert result["coins"][0]["id"] == "1"
     assert result["coins"][0]["market_cap_rank"] == 1
-    assert result["coins"][0]["price_usd"] == "10.5"
-    assert result["coins"][0]["change_24h_pct"] == "2.5"
+    assert result["coins"][0]["price_usd"] == 10.5
+    assert result["coins"][0]["change_24h_pct"] == 2.5
     assert result["coins"][0]["source_timestamp"] == "2026-12-24T20:00:00Z"
     assert result["coins"][0]["live_verified"] is False
 
     cached = adapter.get_directory(page=1, limit=2)
     assert len(calls) == 2
     assert cached["catalogue_cache_status"] == "cached"
-    assert cached["coins"][1]["price_usd"] == "0.25"
+    assert cached["coins"][1]["price_usd"] == 0.25
 
 
 def test_keyless_coin_directory_search_uses_coinlore_search_and_caps_at_20():
@@ -421,8 +421,8 @@ def test_keyless_coin_directory_search_uses_coinlore_search_and_caps_at_20():
     assert result["search_result_limit"] == 20
     assert result["catalogue_count"] is None
     assert result["coins"][0]["id"] == "48543"
-    assert result["coins"][0]["price_usd"] == "150"
-    assert result["coins"][0]["change_24h_pct"] == "3.2"
+    assert result["coins"][0]["price_usd"] == 150.0
+    assert result["coins"][0]["change_24h_pct"] == 3.2
     assert result["coins"][0]["source_timestamp"] == "2026-12-24T20:01:00Z"
     assert result["live_verified"] is False
     assert adapter.get_directory(search="SOLANA")["cache_status"] == "cached"
@@ -470,10 +470,10 @@ def test_keyless_coin_directory_accepts_integer_ids_and_v2_quote_field_names():
     result = adapter.get_directory(page=1, limit=1)
 
     assert result["coins"][0]["id"] == "90"
-    assert result["coins"][0]["price_usd"] == "67000"
-    assert result["coins"][0]["market_cap_usd"] == "1300000000000"
-    assert result["coins"][0]["volume_24h_usd"] == "20000000000"
-    assert result["coins"][0]["change_24h_pct"] == "1.5"
+    assert result["coins"][0]["price_usd"] == 67000.0
+    assert result["coins"][0]["market_cap_usd"] == 1300000000000.0
+    assert result["coins"][0]["volume_24h_usd"] == 20000000000.0
+    assert result["coins"][0]["change_24h_pct"] == 1.5
 
 
 def test_coin_research_stops_after_transport_error_and_keeps_mcp_fallback():
@@ -506,3 +506,103 @@ def test_coin_research_cache_evicts_old_assets_at_capacity():
     for coin_id in ("90", "80", "48543"):
         adapter.get_coin_research(coin_id)
     assert list(adapter._research_cache.keys()) == ["80", "48543"]
+
+
+def test_top_10000_exposes_page_timestamp_consistency_and_collection_window():
+    def http_get(url, timeout):
+        start = int(url.split("start=")[1].split("&")[0])
+        page = payload_for(start)
+        if start == 100:
+            page["meta"]["synced_at"] = "2026-12-24T20:05:00Z"
+        return json.dumps(page).encode()
+
+    result = CoinLoreAdapter(
+        http_get=http_get, sleeper=lambda _delay: None
+    ).get_top_market_cap()
+
+    assert result["provider_timestamp_consistency"] == "mixed_provider_snapshots"
+    assert result["provider_timestamp"] == "2026-12-24T20:00:00Z"
+    assert len(result["provider_page_timestamps"]) == 100
+    assert result["provider_page_timestamps"][0]["source_timestamp"] == "2026-12-24T20:00:00Z"
+    assert result["provider_page_timestamps"][1]["source_timestamp"] == "2026-12-24T20:05:00Z"
+    assert result["collection_started_at"] <= result["collection_finished_at"]
+    assert result["coins"][100]["source_timestamp"] == "2026-12-24T20:05:00Z"
+
+
+def test_top_10000_marks_missing_page_timestamps_as_incomplete():
+    def http_get(url, timeout):
+        start = int(url.split("start=")[1].split("&")[0])
+        page = payload_for(start)
+        if start == 0:
+            page["meta"]["synced_at"] = None
+        return json.dumps(page).encode()
+
+    result = CoinLoreAdapter(
+        http_get=http_get, sleeper=lambda _delay: None
+    ).get_top_market_cap()
+
+    assert result["provider_timestamp_consistency"] == "incomplete_provider_timestamps"
+    assert result["provider_page_timestamps"][0]["source_timestamp"] is None
+    assert len(result["provider_page_timestamps"]) == 100
+
+
+def test_top_10000_rejects_non_string_provider_timestamps():
+    def http_get(url, timeout):
+        start = int(url.split("start=")[1].split("&")[0])
+        page = payload_for(start)
+        if start == 0:
+            page["meta"]["synced_at"] = {"unexpected": "object"}
+        return json.dumps(page).encode()
+
+    with pytest.raises(CoinLoreDataError, match="invalid synced_at timestamp"):
+        CoinLoreAdapter(
+            http_get=http_get, sleeper=lambda _delay: None
+        ).get_top_market_cap()
+
+
+def test_coin_directory_search_sanitizes_malformed_optional_quotes_and_timestamp():
+    def http_get(url, timeout):
+        return json.dumps({
+            "data": [{
+                "id": "48543", "name": "Solana", "symbol": "SOL", "rank": "5",
+                "price_usd": "NaN", "market_cap_usd": "70000000000",
+                "volume_24h_usd": "not-a-number", "percent_change_24h": True,
+            }],
+            "meta": {"synced_at": "not-a-timestamp"},
+        }).encode()
+
+    result = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None).get_directory(search="solana")
+    coin = result["coins"][0]
+    assert coin["price_usd"] is None
+    assert coin["market_cap_usd"] == 70000000000.0
+    assert coin["volume_24h_usd"] is None
+    assert coin["change_24h_pct"] is None
+    assert coin["source_timestamp"] is None
+    assert coin["market_cap_rank"] is None
+    assert coin["data_status"] == "partial_market_data"
+    assert {"price", "volume_24h", "change_24h"} <= set(coin["missing_fields"])
+
+
+def test_coin_directory_batch_quotes_sanitizes_invalid_optional_values():
+    def http_get(url, timeout):
+        if url.endswith("/assets/"):
+            return json.dumps({"data": [
+                {"id": "90", "name": "Bitcoin", "symbol": "BTC", "rank": 1}
+            ]}).encode()
+        return json.dumps({
+            "data": [{
+                "id": "90", "price_usd": "Infinity", "market_cap_usd": "1000",
+                "volume_24h_usd": "bad", "percent_change_24h": "NaN",
+            }],
+            "meta": {"synced_at": "invalid"},
+        }).encode()
+
+    result = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None).get_directory(limit=1)
+    coin = result["coins"][0]
+    assert coin["price_usd"] is None
+    assert coin["market_cap_usd"] == 1000.0
+    assert coin["volume_24h_usd"] is None
+    assert coin["change_24h_pct"] is None
+    assert coin["source_timestamp"] is None
+    assert coin["data_status"] == "partial_market_data"
+    assert {"price", "volume_24h", "change_24h"} <= set(coin["missing_fields"])

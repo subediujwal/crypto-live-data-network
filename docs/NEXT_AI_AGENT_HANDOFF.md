@@ -1,5 +1,17 @@
 # Next AI Agent Handoff — Crypto Live Data Network
 
+**Current status — 2026-12-25 (supersedes the older handoff sections below)**
+
+- Active task: strengthen source provenance and directory data contracts before touching the production website.
+- Active draft PR #39: https://github.com/subediujwal/crypto-live-data-network/pull/39
+- Active branch: `foundation/source-provenance-audit`. Review the current branch head and exact-head GitHub Actions result before merging.
+- User confirms the project is for personal research for now. Provisional provider roles: CoinPaprika Top 100 primary with clearly labelled CoinLore fallback; CoinLore Top 10,000 and global directory; venue-native exchange feeds remain separate.
+- PR #39 adds page-level CoinLore timestamp consistency, safer CoinPaprika and Binance timestamp/numeric parsing, persistent provider attribution, and CoinLore directory/search finite-number and timestamp normalization. Missing optional metrics remain null and are listed in `missing_fields`.
+- Latest exact-head CI passed on commit `0bc30df8c944181c062deaba330d639e896e2da5`: backend 157 passed / 1 warning, frontend JavaScript syntax passed, and Node frontend market-data regression tests passed. Earlier failed runs exposed and helped correct the all-null quote status contract.
+- No provider replacement, paid service, production merge, Render configuration change, or deployment has been made. Production deployment remains subject to explicit owner approval.
+- Read `docs/research/SOURCE_PROVIDER_AUDIT.md` for provider terms and source-role decisions. Historical sections below are retained as project chronology and may describe older branches/PRs.
+
+
 Last updated: 2026-12-24
 
 ## Current mission
@@ -564,3 +576,44 @@ Production: Render service `srv-dcme15bl550s738dak50` is configured on `main` wi
 
 - GitHub `main` is 39 commits ahead of production commit `b59541ace443f72e92504773c18f96427c7bc421` after merging PR #38 and recording the project handoff. Render remains on the older commit; auto-deploy is off.
 - PR #37 and PR #38 are merged and CI-verified, but the public site is not yet fixed. Deploying current `main` would release 39 commits beyond production. Ask for explicit user approval before any production deploy.
+
+
+### Foundation audit continuation — 2026-12-25
+
+- Current source audit confirmed Top 100 is CoinPaprika-primary with labelled CoinLore catalogue fallback; older documentation was inconsistent with that implementation.
+- Current Top 10,000 collection is a 100-page sequential fetch. PR #39 adds page-level source timestamp provenance and explicit timestamp consistency so the first page's provider timestamp cannot be mistaken for a unified timestamp across the full snapshot.
+- Draft PR: https://github.com/subediujwal/crypto-live-data-network/pull/39
+- Source terms review is documented in `docs/research/SOURCE_PROVIDER_AUDIT.md`: CoinPaprika Free is personal-use only under current published terms, while CoinLore describes free commercial use with attribution and about one request/second fair-use pacing. No paid option is proposed.
+- Code commit `00945fb51454ef932f969a773fb34af15b0d80b2` passed CI. Latest docs-only commit needs its own completed CI result.
+- Production remains untouched. Do not deploy or change Render service configuration without the user's explicit approval.
+
+
+### Additional source-compliance finding — 2026-12-25
+
+- Top 100 attribution was being removed by frontend `textContent` replacement after the API response. PR #39 now retains CoinPaprika attribution for primary results and CoinLore attribution for fallback results, with dynamic content escaped.
+- Removed outdated five-minute CoinPaprika freshness claims; current official Free-tier published update window is within 10 minutes. Use source timestamps, not the local cache interval, to assess actual data age.
+- Latest code commit: `26a06ab933025c3eb804a18e26e14f723e0656b4`. Check the latest Actions run against the branch head before merge.
+
+
+### CoinPaprika adapter hardening — 2026-12-25
+
+- Top 100 optional volume and 24-hour change fields are now finite-number validated. Invalid values remain null and are explicitly included in missing_fields.
+- Malformed/out-of-range provider last_updated values now produce a null source timestamp rather than an unhandled server error.
+- Regression coverage added for NaN, malformed numeric text and extreme timestamps. Commit: 04e62c146ee71ad9ce8659eedbc66dba9cd297c7.
+- Check CI for the latest branch head before merge. Production remains untouched.
+
+
+### Binance event timestamp hardening — 2026-12-25
+
+- Binance recent-trade event timestamps now reject booleans and handle out-of-range epoch values as explicit ExchangeDataError responses instead of unhandled exceptions.
+- Regression tests cover boolean and extreme integer timestamps. Commit: a48c1b54c1e1482c482798e0e5fdda71e5e81315.
+- Verify the latest GitHub Actions run before merge. Production remains untouched.
+
+
+### User scope and additional source normalization — 2026-12-25
+
+- User confirms personal research use for now. Keep CoinPaprika as provisional Top 100 primary and CoinLore fallback; keep CoinLore for Top 10,000/catalogue. No paid provider migration.
+- Hardened CoinLore catalogue/search/fallback quote fields to finite numbers or null; malformed optional values are listed in missing_fields. Invalid ranks and timezone-naive/malformed timestamps are not trusted.
+- Added regression coverage for NaN, Infinity, malformed numeric text, booleans, invalid rank and malformed source timestamp.
+- Latest code commits: 1b02aeea45e8ccf2b0f936ce748466f893961f33 and 560519cedfc31e283db1bad764f6935eb0a02ff9. Confirm latest CI for the current branch head before merge.
+- Production remains untouched. Continue foundation review before merging or deployment.
