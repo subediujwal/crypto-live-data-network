@@ -1,0 +1,51 @@
+# New-research repository migration audit — 2026-12-25
+
+## Scope and repository roles
+
+Inspected `subediujwal/New-research` default branch `main`, its `website` branch, and open PR #9. Also inspected `subediujwal/crypto-live-data-network` default branch `main`.
+
+These are not simple duplicate repositories:
+
+- `crypto-live-data-network` is the private FastAPI market-data/research API and its own dashboard.
+- `New-research` contains a separate React/Vite USDⓈ-M Futures research website. Its `website` branch contains the deployed website source, Render configuration, build workflow, backend proxy, audit reports, licensing documentation and deployment handoff.
+- New-research PR #9 is an open homepage redesign against that website's `website` branch. Its PR description says the Render static site is connected to New-research, not to crypto-live-data-network. Copying its React/Vite source into the FastAPI repository would not be a safe file-only migration and could break deployment assumptions.
+
+## Files copied to crypto-live-data-network
+
+A migration branch was created:
+
+`chore/migrate-new-research-assets-20261225`
+
+The following files were copied from New-research `main`:
+
+- `scripts/publish_hourly_snapshot.py`
+- `tests/test_hourly_snapshot.py`
+- `.github/workflows/hourly-archive-tests.yml`
+- `docs/DATA_LICENSE_AND_ATTRIBUTION.md`
+- `docs/research/hourly/README.md`
+
+The publisher User-Agent was renamed from NewResearch to CryptoLiveDataNetwork. The archive README was edited to state that publisher activation is pending consolidation with the existing publisher/workflow in the destination repository.
+
+## Important integration caution
+
+The destination already has `scripts/publish_hourly_research.py`, `.github/workflows/hourly-research.yml`, and `docs/research/latest.json` / `history.json`. The migrated publisher writes to a separate `docs/research/hourly/` archive and includes stricter Binance-only eligibility checks, last-good preservation and explicit attempt status. It is intentionally NOT activated by a second publishing workflow yet. First consolidate the two publishers and decide one canonical archive path/workflow. The added workflow only runs the migrated unit tests.
+
+The Binance license statements are copied project notes, not a new independent legal determination. Recheck the official provider terms before public redistribution or any change in use. No commercial permission is implied.
+
+## Verification and release state
+
+- GitHub API confirmed the migration branch and five file commits.
+- Exact-head automated test result is pending PR CI.
+- No application routes, production deployment, Render settings, secrets, paid resources or scheduled publishing were changed.
+- No files were deleted from New-research.
+
+## What remains in New-research and why it must not be deleted yet
+
+The `website` branch has 37 tree entries, including the React/Vite website source (`src/App.tsx`, `src/style.css`, `src/research-engine.js`), `render.yaml`, `package.json`, `backend/`, the website build workflow, audit reports, licensing notes and deployment handoff. PR #9 is an open redesign for that distinct website. Those files are not included in this API-only migration because they are a separate deployable application, not drop-in files for the FastAPI project.
+
+## Required next steps
+
+1. Wait for and inspect exact-head CI on the migration PR.
+2. Review and merge the safe archive/documentation migration only after tests pass.
+3. Separately decide whether the React/Vite website should remain a distinct deployed product or be deliberately consolidated into the FastAPI dashboard. If consolidation is chosen, port its functionality deliberately with build/deployment/test changes; do not bulk-copy or delete its only source.
+4. Keep New-research until its website branch, PRs, audit history, deployment configuration and unique source have been preserved and the replacement is verified.
