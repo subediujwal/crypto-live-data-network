@@ -103,3 +103,11 @@ Build a reliable, secure cryptocurrency market-data and research workspace for C
 - Verification limitation: GitHub Actions exact-head run 51766287625 failed before runner allocation; job 160032903888 has steps=null. Automated tests were NOT executed and must not be reported as passed. Prior source-level syntax/static checks remain the only local verification.
 - Post-deploy discrepancy requiring follow-up: the web retrieval inspection of the public root URL still returned the previous research-first homepage content even after Render reported the new commit live. This may be retrieval/cache staleness, but end-user browser rendering has not yet been independently confirmed. Ask owner to hard-refresh / use a private tab and capture screenshot if old view persists; then inspect actual response/cache/static asset paths before further changes.
 - Do not redeploy for documentation-only commits; Render autoDeploy is off. Do not modify the separate New-research repository.
+
+
+## 2026-12-25 — New-research migration exact-head recheck
+- PR #102 remains open, draft, and unmerged at `3d30c35f8cdff7655e89161800cc3b0587e421e3`.
+- Exact-head Actions runs `51775279992` (hourly archive) and `51775280105` (migrated website build) both failed before runner allocation: their jobs report `runner_id=0`, empty runner name and `steps=[]`. Root Tests run `51775280057` also concluded failure; its job-detail endpoint was unavailable for reinspection in this session.
+- No test/build command was executed in the two inspectable workflows. Source-level correctness is therefore unverified; do not label the test suites as failed assertions or passed.
+- A local shallow clone attempt failed because this environment could not resolve github.com, so no local execution was possible.
+- Keep `New-research`: PR #9 and its `website` branch remain the known Render static-site source. File migration does not transfer GitHub history or change Render's source. No merge, deploy, Render setting change or deletion occurred.
