@@ -171,3 +171,12 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 - Available V8 syntax validation: app/web/app.js and tests/frontend_market_data.test.cjs both parse successfully. Static inspection: one scanner state/render/load/menu entry, timestamp token included, exact-profile navigation present. This is not execution of Node/Python test suites or browser testing.
 - GitHub Actions lookup for exact head 72538ed24c23d2cfb246095e7f07fba7e5ed212f returned no push run; combined commit status returned no checks. Therefore automated test suites remain NOT VERIFIED. No local clone/test runner is available in this environment.
 - Browser desktop/mobile checks, API reachability against the development branch and live production endpoint checks remain outstanding. Production Render remains on main commit fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11 with auto-deploy disabled. PR #103 remains draft; no merge or deployment.
+
+
+## 2026-12-25 — Pair-profile routing and fallback correction
+
+- Found a mismatch in scanner row navigation: the handler searched CoinLore using the full Binance pair (for example BTCUSDT), while CoinLore indexes the base asset ticker (BTC). This prevented valid detailed profiles from resolving.
+- Corrected lookup to strip the USDT quote and require an exact base-symbol match plus numeric CoinLore ID. On success, open `/asset/{id}` in a new tab. If no exact profile exists or lookup fails, open `/coin/{symbol}` instead so the Binance Spot pair candlestick chart remains available.
+- Fixed the numeric-ID regex in the scanner handler; aligned the `/coin/{symbol}` route, chart input, and scanner symbol validation to support up to 30-character Binance symbols.
+- Executed the actual scanner frontend regression test callback in an isolated V8 harness: PASS for cursor persistence, reason rendering, exact BTC base-asset profile resolution, and fallback to ETHUSDT pair chart. Scanner structural assertions also passed. app.js and frontend test syntax parsing pass.
+- Latest exact-head Actions run `51778812969` targeted `565dd8ab1fb5fe63b32de9b6337ae9abf12f04c9` and failed; job `160073156664` returned steps=null, and log retrieval returned 404 BlobNotFound. No test command output exists; CI remains NOT VERIFIED.
