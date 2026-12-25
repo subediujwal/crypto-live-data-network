@@ -424,7 +424,26 @@ class BinanceFuturesResearchAdapter:
             with self._cache_lock:
                 cached = self._cache.get(cache_key)
                 if cached and now - cached[0] < 30:
-                    return {**deepcopy(cached[1]), "cache_status": "cached",
+                    refreshed = deepcopy(cached[1])
+                    current_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+                    fresh_rows = []
+                    for item in refreshed.get("candidates", []):
+                        stamp = item.get("source_timestamp")
+                        try:
+                            parsed = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+                            age_ms = int(current_ms - parsed.timestamp() * 1000)
+                        except (AttributeError, TypeError, ValueError, OverflowError):
+                            continue
+                        if -5_000 <= age_ms <= 60_000:
+                            item["source_age_ms"] = age_ms
+                            fresh_rows.append(item)
+                    refreshed["stale_or_invalid_tickers_excluded"] = (
+                        refreshed.get("stale_or_invalid_tickers_excluded", 0)
+                        + len(refreshed.get("candidates", [])) - len(fresh_rows)
+                    )
+                    refreshed["candidates"] = fresh_rows
+                    refreshed["returned_candidates"] = len(fresh_rows)
+                    return {**refreshed, "cache_status": "cached",
                             "cache_age_seconds": round(now - cached[0], 2)}
 
             exchange_info, exchange_info_url = self._get_json("/fapi/v1/exchangeInfo")
