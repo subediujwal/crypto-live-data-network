@@ -397,6 +397,8 @@ def test_futures_scalping_snapshot_uses_only_server_time_closed_short_candles_an
     assert result["recent_trade"]["price"] == "100.01"
     assert result["order_book"]["spread_bps"] > 0
     assert result["mark_funding"]["mark_price"] == "101"
+    assert result["open_interest"]["exchange"] == "binance_futures"
+    assert result["open_interest"]["symbol"] == "BTCUSDT"
 
 
 def test_futures_scalping_snapshot_does_not_use_mark_price_as_server_time_fallback():
