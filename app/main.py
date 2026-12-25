@@ -2,12 +2,15 @@
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
 from datetime import datetime, timezone
 from pathlib import Path
+import base64
 import html
 import json
 import os
 import re
 import threading
 import time
+from urllib.error import HTTPError, URLError
+from urllib.request import Request as URLRequest, urlopen
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -152,133 +155,149 @@ _hourly_force_refresh_cooldown_seconds = 300
 _hourly_force_refresh_last_started_at: dict[str, float] = {}
 
 
-def _hourly_research_history_entry(report: dict) -> dict:
-    return {
-        "generated_at": report["generated_at"],
-        "status": report["status"],
-        "symbols_completed": len(report["reports"]),
-        "symbols_failed": len(report["errors"]),
-        "symbols": [
-            {
-                "symbol": item.get("request", {}).get("symbol"),
-                "exchange": item.get("request", {}).get("exchange"),
-                "latest_close": item.get("technical_analysis", {}).get("latest_close"),
-                "trend": item.get("technical_analysis", {}).get("trend"),
-                "rsi_14": item.get("technical_analysis", {}).get("rsi_14"),
-                "recent_trade_live_verified": item.get("data_quality", {}).get("recent_trade_live_verified", False),
-            }
-            for item in report["reports"]
-        ],
-    }
+HOURLY_PUBLISHED_REPORT_API_URL = (
+    "https://api.github.com/repos/subediujwal/crypto-live-data-network/contents/docs/research"
+)
+HOURLY_PUBLISHED_REPORT_BLOB_URL = (
+    "https://github.com/subediujwal/crypto-live-data-network/blob/main/docs/research"
+)
+HOURLY_PUBLISHED_REPORT_TIMEOUT_SECONDS = 8
+_HOURLY_PUBLISHED_REPORT_CACHE = TTLCache(ttl_seconds=60, max_entries=2)
+_HOURLY_PUBLISHED_LAST_GOOD: dict[str, tuple[dict, float]] = {}
 
 
-def _generate_hourly_research_snapshot() -> dict:
-    started_at = datetime.now(timezone.utc).isoformat()
-    reports, errors = [], []
-    for symbol in HOURLY_RESEARCH_SYMBOLS:
-        try:
-            reports.append(get_research_summary(symbol, interval="1h", limit=HOURLY_RESEARCH_CANDLES))
-        except HTTPException as exc:
-            detail = exc.detail
-            message = detail.get("error", str(detail)) if isinstance(detail, dict) else str(detail)
-            errors.append({
-                "symbol": symbol, "error": message,
-                "details": detail if isinstance(detail, dict) else None,
-                "data_status": "unavailable",
-            })
-        except Exception as exc:
-            errors.append({"symbol": symbol, "error": str(exc), "data_status": "unavailable"})
-    generated_at = datetime.now(timezone.utc).isoformat()
-    status = "completed" if reports and not errors else "partial" if reports else "unavailable"
-    sources = sorted({
-        str(item.get("candle_window", {}).get("exchange", "unknown"))
-        for item in reports
+def _fetch_hourly_published_file(filename: str, *, cache_bust: bool = False) -> dict:
+    """Fetch and validate one private-repository JSON file using the server-side read token."""
+    if filename not in {"latest.json", "history.json", "last-successful.json"}:
+        raise ValueError("Unsupported hourly research archive file.")
+    token = os.getenv("GITHUB_RESEARCH_READ_TOKEN", "").strip()
+    if not token:
+        raise RuntimeError("Server-side GITHUB_RESEARCH_READ_TOKEN is not configured.")
+    url = f"{HOURLY_PUBLISHED_REPORT_API_URL}/{filename}?ref=main"
+    request = URLRequest(url, headers={
+        "Accept": "application/vnd.github+json",
+        "Authorization": f"Bearer {token}",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "Cache-Control": "no-cache, no-store" if cache_bust else "no-cache",
+        "User-Agent": "CryptoLiveDataNetwork-HourlyResearch/1.0",
     })
-    fallback_used = any(item.get("request", {}).get("fallback_used") is True for item in reports)
-    cache_ttl = 3600 if status == "completed" else 300 if status == "partial" else 60
-    return {
-        "schema_version": "1.0",
-        "report_type": "hourly_market_research",
-        "generation_mode": "on_demand_hourly_cache",
-        "status": status,
-        "started_at": started_at,
-        "generated_at": generated_at,
-        "scheduled_interval_hours": 1,
-        "cache_ttl_seconds": cache_ttl,
-        "source": "Binance Spot primary with Bybit Spot fallback; each report preserves its actual venue.",
-        "sources": sources,
-        "fallback_used": fallback_used,
-        "coverage": list(HOURLY_RESEARCH_SYMBOLS),
-        "timeframe": "1h",
-        "requested_candles": HOURLY_RESEARCH_CANDLES,
-        "reports": reports,
-        "errors": errors,
-        "limitations": [
-            "The dashboard generates this snapshot on demand and caches it for up to one hour when all markets succeed; partial or unavailable snapshots retry sooner.",
-            "Render Free sleep/restart clears the process-local cache. A new snapshot is generated when the service is awake and the dashboard requests it.",
-            "Binance Spot is the primary candle source; failed intervals may use Bybit Spot as a separately attributed fallback. Venue identity is preserved per market.",
-            "Trade observations are included only when they belong to the same exchange as the candle window; a Binance trade is never combined with Bybit candles.",
-            "Indicators describe historical OHLCV candles and are not predictions or trading instructions. Candle data is never latest-trade verification.",
-        ],
-    }
+    try:
+        with urlopen(request, timeout=HOURLY_PUBLISHED_REPORT_TIMEOUT_SECONDS) as response:
+            raw = response.read()
+    except HTTPError as exc:
+        raise RuntimeError(f"Private GitHub hourly archive returned HTTP {exc.code} for {filename}.") from exc
+    except (URLError, TimeoutError, OSError) as exc:
+        raise RuntimeError(f"Private GitHub hourly archive could not be reached for {filename}: {exc}") from exc
+    try:
+        envelope = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise RuntimeError(f"GitHub Contents API returned invalid JSON for {filename}.") from exc
+    if not isinstance(envelope, dict) or envelope.get("encoding") != "base64":
+        raise RuntimeError(f"GitHub Contents API returned an unsupported file encoding for {filename}.")
+    encoded_content = envelope.get("content")
+    if not isinstance(encoded_content, str) or not encoded_content.strip():
+        raise RuntimeError(f"GitHub Contents API returned no file content for {filename}.")
+    try:
+        file_bytes = base64.b64decode(encoded_content, validate=False)
+        payload = json.loads(file_bytes.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise RuntimeError(f"Private GitHub archive contains invalid JSON in {filename}.") from exc
+    if not isinstance(payload, dict) or not isinstance(payload.get("reports", []), list):
+        raise RuntimeError(f"Private GitHub archive has an invalid object schema in {filename}.")
+    if filename in {"latest.json", "last-successful.json"}:
+        if payload.get("report_type") != "hourly_market_research":
+            raise RuntimeError(f"Published hourly report has an unexpected report type in {filename}.")
+        if not isinstance(payload.get("generated_at"), str):
+            raise RuntimeError(f"Published hourly report is missing generated_at in {filename}.")
+        if payload.get("coverage") != list(HOURLY_RESEARCH_SYMBOLS):
+            raise RuntimeError(f"Published hourly report has unexpected symbol coverage in {filename}.")
+        if payload.get("timeframe") != "1h" or payload.get("requested_candles") != HOURLY_RESEARCH_CANDLES:
+            raise RuntimeError(f"Published hourly report has an unexpected candle window in {filename}.")
+        if filename == "last-successful.json" and not payload.get("reports"):
+            raise RuntimeError("Published last-successful report contains no successful market reports.")
+    elif payload.get("schema_version") != "1.0":
+        raise RuntimeError("Published hourly history has an unsupported schema version.")
+    return payload
 
 
-@app.get("/api/v1/research/hourly/{report_name}", tags=["AI research"])
-def get_hourly_research_report(report_name: str, force: bool = Query(default=False)) -> dict:
-    """Return an on-demand cached report; forced regeneration is limited to one per five minutes."""
-    if report_name not in {"latest", "history"}:
-        raise HTTPException(status_code=404, detail="Unknown research report.")
+def _load_hourly_published_report(report_name: str, *, cache_bust: bool = False) -> dict:
     if report_name == "history":
-        with _hourly_research_lock:
-            return {
-                "schema_version": "1.0", "retention_runs": 24,
-                "reports": list(_hourly_research_history[-24:]),
-                "storage": "process_local",
-                "limitations": ["History is process-local and is cleared when the free service restarts or sleeps."],
-            }
+        history = _fetch_hourly_published_file("history.json", cache_bust=cache_bust)
+        history["archive_file"] = "history.json"
+        return history
 
-    if force and os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=403, detail="Forced report regeneration requires private application access.")
+    latest = _fetch_hourly_published_file("latest.json", cache_bust=cache_bust)
+    if latest.get("status") != "unavailable" and latest.get("reports"):
+        latest["archive_file"] = "latest.json"
+        return latest
 
-    with _hourly_research_lock:
-        now = time.monotonic()
-        cached_report = _hourly_research_cache.get("report")
-        cached_at = _hourly_research_cache.get("cached_at", 0.0)
-        if cached_report is not None:
-            age = max(0.0, now - cached_at)
-            ttl = int(cached_report.get("cache_ttl_seconds", 3600))
-            if age < ttl and not force:
-                return {
-                    **cached_report, "cache_status": "cached",
-                    "cache_age_seconds": round(age, 2),
-                }
+    try:
+        last_successful = _fetch_hourly_published_file("last-successful.json", cache_bust=cache_bust)
+    except RuntimeError:
+        return latest
 
-        if force:
-            last_forced_at = _hourly_force_refresh_last_started_at.get(report_name)
-            if last_forced_at is not None:
-                remaining = _hourly_force_refresh_cooldown_seconds - (now - last_forced_at)
-                if remaining > 0:
-                    retry_after = max(1, int(remaining + 0.999))
-                    raise HTTPException(
-                        status_code=429,
-                        detail={
-                            "error": "Forced hourly research refresh is cooling down.",
-                            "retry_after_seconds": retry_after,
-                            "cooldown_seconds": _hourly_force_refresh_cooldown_seconds,
-                        },
-                        headers={"Retry-After": str(retry_after)},
-                    )
-            _hourly_force_refresh_last_started_at[report_name] = now
-
-        report = _generate_hourly_research_snapshot()
-        _hourly_research_cache["report"] = report
-        _hourly_research_cache["cached_at"] = time.monotonic()
-        _hourly_research_history.append(_hourly_research_history_entry(report))
-        del _hourly_research_history[:-24]
-        return {**report, "cache_status": "fresh", "cache_age_seconds": 0}
+    combined = dict(last_successful)
+    combined.update({
+        "status": "stale",
+        "stale": True,
+        "stale_reason": "The latest publisher attempt contained no successful market reports.",
+        "last_successful_status": last_successful.get("status"),
+        "latest_attempt_at": latest.get("generated_at"),
+        "latest_attempt_status": latest.get("status"),
+        "latest_attempt_errors": latest.get("errors", []),
+        "latest_attempt_generation_mode": latest.get("generation_mode"),
+        "archive_file": "last-successful.json",
+    })
+    return combined
 
 
+def get_hourly_research_report(report_name: str, force: bool = False) -> dict:
+    """Read a persisted report; force bypasses only the archive-read cache."""
+    if report_name not in {"latest", "history"}:
+        raise HTTPException(status_code=404, detail="Hourly research report not found.")
+    if force:
+        _HOURLY_PUBLISHED_REPORT_CACHE.clear()
+    try:
+        payload, cache_status, cache_age = _HOURLY_PUBLISHED_REPORT_CACHE.get_or_create(
+            report_name, lambda: _load_hourly_published_report(report_name, cache_bust=force)
+        )
+        result = dict(payload)
+        archive_file = payload.get("archive_file", report_name + ".json")
+        result.update({
+            "storage": "github_repository",
+            "report_source_url": f"{HOURLY_PUBLISHED_REPORT_BLOB_URL}/{archive_file}",
+            "cache_status": cache_status,
+            "cache_age_seconds": cache_age,
+            "stale": bool(payload.get("stale", False)),
+        })
+        _HOURLY_PUBLISHED_LAST_GOOD[report_name] = (dict(result), time.monotonic())
+        return result
+    except Exception as exc:
+        last_good = _HOURLY_PUBLISHED_LAST_GOOD.get(report_name)
+        if last_good is not None:
+            cached_payload, cached_at = last_good
+            result = dict(cached_payload)
+            result.update({
+                "cache_status": "stale_fallback",
+                "cache_age_seconds": round(max(0.0, time.monotonic() - cached_at), 3),
+                "stale": True,
+                "fetch_error": str(exc),
+            })
+            return result
+        raise HTTPException(status_code=503, detail={
+            "error": f"Published hourly research {report_name} is unavailable: {exc}",
+            "data_status": "unavailable",
+        }) from exc
 
+
+@app.get("/api/v1/research/hourly/latest", tags=["Hourly research"])
+def get_hourly_research_latest(force: bool = Query(default=False)) -> dict:
+    return get_hourly_research_report("latest", force)
+
+
+@app.get("/api/v1/research/hourly/history", tags=["Hourly research"])
+def get_hourly_research_history(force: bool = Query(default=False)) -> dict:
+    return get_hourly_research_report("history", force)
 
 @app.get("/api/v1/research/binance-futures/{symbol}", tags=["AI research"])
 def get_binance_futures_research(
