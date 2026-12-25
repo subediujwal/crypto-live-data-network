@@ -68,6 +68,15 @@ These are source-review findings, not claims that a production exploit or incorr
 - No merge, production setting change, or deployment was performed by this review.
 - Live exchange responses, Render production endpoint behaviour, ChatGPT custom MCP registration, and actual tool invocation remain **NOT VERIFIED**.
 
+## Render configuration cross-check (read-only)
+
+Render workspace inspection confirmed the deployment split:
+
+- API service `crypto-live-data-network-api` (`srv-dcme15bl550s738dak50`) tracks `main`, has auto-deploy OFF, uses the Free plan in Singapore, and is publicly reachable at `https://crypto-live-data-network-api.onrender.com`.
+- Its latest listed live deployment is commit `b59541ace443f72e92504773c18f96427c7bc421` (2026-12-24), not the AI integration feature branch.
+- Website service `new-research-market-dashboard` (`srv-dcmlnjjrjlhs73cb4870`) tracks `website`, auto-deploys on commits, and is a public static site.
+- Therefore, the feature-branch AI snapshot/MCP code is not deployed. No deployment was triggered. This was a configuration/deploy-history check, not a live HTTP market-data probe.
+
 ## Next actions
 
 1. Resolve why GitHub Actions fails to start/complete and obtain a successful exact-head run.
