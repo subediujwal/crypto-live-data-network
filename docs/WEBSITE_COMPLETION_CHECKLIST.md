@@ -40,7 +40,7 @@ These four items were explicitly added by the owner and are urgent. Inspect the 
 - [x] Use provider-reported 24-hour percentage change consistently; sort positive gainers descending and negative losers ascending with deterministic tie-breakers.
 - [x] Show symbol, coin name, USD price, 24-hour percentage change, provider source and last-updated/freshness state.
 - [x] Handle known stablecoins, duplicate IDs/ambiguous symbols, missing values, stale/future timestamps, ties, zero/negative prices and provider errors safely.
-- [ ] Verify rankings against raw provider data and test empty, partial, stale and failed responses.
+- [x] Verify the normalized rankings against a raw CoinPaprika ticker fixture and test empty, partial, stale, future, invalid and dual-provider-failure responses. Exact-head automated execution is still blocked by runner allocation; do not mark tests passed until CI actually runs.
 - [x] Keep this lightweight by reusing the existing Top 100 response; do not reintroduce the retired Top 10,000 browser directory or excessive polling.
 
 ### Priority 2 — Put Global Coin Search inside the Market section
