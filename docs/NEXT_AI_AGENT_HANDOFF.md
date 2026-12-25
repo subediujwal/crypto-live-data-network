@@ -1134,3 +1134,66 @@ React New-research Market currently shows Top 10 by quote volume, not market-wid
 3. Hourly Analysis correctness, availability, and honest scheduling/persistence behavior.
 4. True Top 10 Gainers/Losers and Global Coin Search inside Market.
 5. Update tests, browser verification, checklist and handoff after every task. No paid resources, secrets, trading, or production deployment.
+
+
+## 2026-12-25 — Signal rejection audit (branch feat/signal-rejection-audit)
+
+- Fixed six fail-open or misreported cases; details in `docs/research/SIGNAL_REJECTION_AUDIT_2026-12-25.md`.
+- Files: `app/analysis/market_signal.py`, `app/exchanges/binance.py`, `app/main.py`, three test files.
+- VERIFIED locally: 208 tests passed in the test files that do not import FastAPI's TestClient; `node --check` passed; frontend regressions 22/22.
+- NOT VERIFIED: API tests (FastAPI not installed locally), including the new one in `tests/test_market_signal_api.py`. The short-history HOLD was checked by calling the handler with a FastAPI stand-in.
+- BLOCKED: CI. The job annotation on run 51688295769 says it did not start because of failed account payments or the spending limit. Owner action needed in GitHub Billing & plans. This explains the `runner_id=0` entries above.
+- Do not mark the task complete until CI runs. PR #83 overlaps (mixed-venue malformed Spot test) and was not duplicated.
+- Next: risk metrics (Task C), then the backtester (Task B).
+
+
+## 2026-12-25 — Task A: six review findings implemented (PR #88, draft)
+
+1. Candle gaps: `app/analysis/candles.py`; the signal route requires `candle_continuity: verified`.
+2. Bybit parsing: rejects non-integer `retCode`, malformed containers, missing trade symbol or `execId`, zero ticker price, mismatched kline symbol/category, broken reads.
+3. Fractional timestamps, IDs and trade counts are rejected (Binance and Bybit).
+4. Binance OHLC consistency is checked (Bybit klines already checked it).
+5. Any malformed support/resistance entry makes the timeframe ineligible.
+6. Added `tests/test_market_signal_integration.py`. **BLOCKED: not run**, FastAPI is not installed and CI does not start.
+
+**Additional defect found and fixed (also on main):** candle rows had no `symbol`, which the signal builder requires, so `/api/v1/analysis/signal/{symbol}` could only return HOLD. With the fix, BUY and SELL are reachable again. Review this before any deploy.
+
+Tests actually run:
+- 288 passed: every test file that does not import `fastapi.testclient`. Frontend 22/22 and `node --check` passed.
+- NOT RUN: `test_analyst_api`, `test_api_contract`, `test_app_features`, `test_cors`, `test_health`, `test_hourly_research_proxy`, `test_market_signal_api`, `test_market_signal_integration`, `test_security`.
+- Proxy check only (hand-written FastAPI stand-in, not a substitute): handler calls gave BUY, SELL, gapped HOLD and short HOLD; 11 handler tests in `test_market_signal_api` passed and 2 needing a client could not run.
+
+Limits: continuity is checked only on the signal route. Bybit 429/`retCode` rate limits have no cooldown. Bybit kline responses that omit symbol/category are still accepted. No live provider checks.
+
+Task A stays OPEN until the FastAPI tests and CI run and independent review passes. Task B has not started.
+
+
+## 2026-12-25 — Task A: third pass and verification status (PR #88, draft)
+
+- Fixed: gapped or short windows were also reported as failing server-time verification; Binance prices that round to zero or overflow as floats were accepted.
+- Documented the eligibility fields in `docs/DATA_CONTRACT.md`.
+- VERIFIED: 291 tests in the files that do not import `fastapi.testclient`; frontend 22/22; `node --check`; `compileall`.
+- BLOCKED: nine FastAPI test files (FastAPI not installed, package installs disabled). BUY/SELL/HOLD are NOT VERIFIED through a real FastAPI route.
+- BLOCKED: CI. Job annotations for runs 51704858086 and 51704862153 (commit 9b92591): the job was not started because recent account payments failed or the spending limit needs to be increased. No steps ran.
+- PR #88 is NOT ready for approval.
+
+Known gaps:
+- The private analyst route builds conditional scenarios (not BUY/SELL) without gap or server-time checks.
+- Continuity is checked only for signal requests (`require_server_time`), not chart or analyst routes.
+- Kline close times are not validated against open time plus interval.
+- Bybit has no rate-limit cooldown; kline responses omitting symbol/category are accepted. Bybit fallback cannot authorize a signal.
+- Provider timeouts apply per socket operation, so a slow response can outlast the 12-second bundle deadline (its window is then discarded).
+- No live provider or browser checks were made.
+
+
+
+
+## 2026-12-25 — Exact PR #88 head and isolated logic checks
+
+- Latest PR #88 code head before this documentation reconciliation: `9f1e5ff26cec97a387b63b58ded49f13d67dc78c`; 39 commits, 23 changed files, 1,412 additions and 155 deletions. PR remains open and draft. GitHub currently reports mergeable=false because main advanced after the PR base; reconcile with current main before any merge.
+- No Actions workflow run was returned for exact head `9f1e5ff`. The last observed run on preceding head `f8e1061` was `51708020025`, failed with no executed steps and no usable logs. Do not treat it as a test result.
+- The repository's complete pytest suite has NOT been run on this head. Earlier Claude-reported 291-test subset and 22/22 frontend results apply to an earlier commit and remain author-reported only.
+- Isolated logic checks performed in this session against copied implementations passed for: Binance inclusive and Bybit exclusive candle close conventions; interval alignment and gap rejection; all five sample analyst timeframes; analyst rejection of local-clock/wrong-symbol/stale evidence; and TTL-cache single-flight timeout. These are not repository pytest results and do not replace full integration tests.
+- Found and corrected a regression-test fixture issue: hourly test candles now close at open time plus one hour minus one millisecond. Added a signal-route test that verifies the fresh trade request receives only the remaining aggregate deadline.
+- The current Bybit adapter file was re-inspected after removing a transient duplicate tail; only one active definition remains for each adapter method.
+- PR #88 remains unverified and must stay draft. Full FastAPI tests, exact-head frontend tests, compile checks, and real FastAPI BUY/SELL/HOLD route verification are still required.
