@@ -458,8 +458,8 @@ class BinanceFuturesResearchAdapter:
                         refreshed["returned_candidates"] = len(fresh_rows)
                         return {**refreshed, "cache_status": "cached",
                                 "cache_age_seconds": round(now - cached[0], 2)}
-                    with self._cache_lock:
-                        self._cache.pop(cache_key, None)
+                    # The enclosing cache-read block already holds this non-reentrant lock.
+                    self._cache.pop(cache_key, None)
 
             exchange_info, exchange_info_url = self._get_json("/fapi/v1/exchangeInfo")
             ticker_rows, ticker_url = self._get_json("/fapi/v1/ticker/24hr")
