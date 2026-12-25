@@ -529,7 +529,7 @@ test("hourly research renders null indicators as unavailable rather than zero", 
     requested_candles: 100, limitations: [],
   });
   const output = elements.get("research-results").innerHTML;
-  assert.match(output, /RSI · 14<\\/span><b>—<\\/b>/);
-  assert.match(output, /20-CANDLE MOMENTUM<\\/span><b class=/);
-  assert.doesNotMatch(output, /0\\.0%|0\\.0/);
+  assert.match(output, /RSI · 14<\/span><b>—<\\/b>/);
+  assert.match(output, /20-CANDLE MOMENTUM<\/span><b class=/);
+  assert.doesNotMatch(output, /0\.0%|0\.0/);
 });
