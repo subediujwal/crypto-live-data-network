@@ -1417,3 +1417,10 @@ Known gaps:
 - Added frontend regression assertions for the reload control, five-minute re-entry refresh, no polling, and fail-closed directional display.
 - Commits: c4e995318497d3ff67ad82298b8703e4d0f15d02 (markup), 4bf71821dbb33ceb14ff2be689eaacc3d9ebe06d (refresh/re-entry behavior), 5b71e5b7c9a3a2c614a4a6af5b71b2e649894dff (styling), dcd6e38919a304441e3965dd690eaf8396979716 (refresh tests), 3d89db69d1fd7e17b23c940bc49feb2f0806bbbc (fail-closed UI), fac84f0d90490858e45f606d7f035b751dafc377 (frontend safety assertions).
 - PR #93 was reopened to continue the owner's requested homepage work and its branch was synchronized with current main. It remains draft, unmerged and undeployed. Exact-head CI and browser verification remain outstanding.
+
+
+## 2026-12-25 — PR #93 exact-head CI checkpoint
+
+- PR #93 is open/draft and was synchronized with current main. GitHub reports mergeable=true; compare shows 45 commits ahead and 0 behind at this checkpoint. Current PR branch head is 0baeef33a4ff31937b574168bb207d50094394d4; base is main at 69e8e1dade2d06162cbd30a2266c88278c361121.
+- Exact code/test head run 51742320274 failed before any runner steps were exposed (`steps=null`). One retry also failed with no steps; job log retrieval returned BlobNotFound. No backend, Node or syntax test command executed. CI remains unverified, not a source-code failure and not a pass.
+- No merge or production deploy. The live Render service remains on its older deployed commit and auto-deploy is disabled.
