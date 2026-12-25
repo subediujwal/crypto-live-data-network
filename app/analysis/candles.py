@@ -75,6 +75,9 @@ def ohlc_error(candles) -> str | None:
     for index, candle in enumerate(candles):
         if not isinstance(candle, dict):
             return f"Candle {index} is not an object."
+        raw_values = [candle.get(key) for key in ("open", "high", "low", "close", "volume")]
+        if any(isinstance(value, bool) for value in raw_values):
+            return f"Candle {index} contains boolean OHLCV values."
         try:
             opened, high, low, closed = (
                 float(candle[key]) for key in ("open", "high", "low", "close")
