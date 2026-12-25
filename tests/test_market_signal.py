@@ -221,3 +221,18 @@ def test_insufficient_completed_candle_sample_returns_hold():
     assert report["signal"] == "HOLD"
     assert report["timeframes"][0]["data_status"] == "unavailable"
     assert report["scenarios"]["bullish"] is None
+
+
+
+def test_daily_candles_are_not_accepted_as_substitute_for_required_six_hour():
+    source = _report("bullish", missing="6h")
+    daily = next(row.copy() for row in source["timeframes"] if row["timeframe"] == "1h")
+    daily["timeframe"] = "1d"
+    source["timeframes"].append(daily)
+
+    report = build_market_signal_report("BTCUSDT", source)
+
+    assert report["signal"] == "HOLD"
+    assert [row["timeframe"] for row in report["timeframes"]] == ["1h", "4h", "6h"]
+    assert report["timeframes"][2]["data_status"] == "unavailable"
+    assert "6h" in report["data_quality"]["reasons"][0]
