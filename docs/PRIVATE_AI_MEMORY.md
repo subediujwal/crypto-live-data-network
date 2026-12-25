@@ -1,0 +1,77 @@
+# Private AI Memory Workspace
+
+**Status:** Implemented on the feature branch. Storage and authenticated runtime are NOT VERIFIED until the owner configures secrets and a deployment is separately approved.
+
+## Design
+
+The memory workspace is a private, owner-only feature. It is not a public user database.
+
+- FastAPI routes live under /api/v1/private-memory/.
+- The existing APP_ACCESS_MODE=private and HTTP Basic middleware protect the whole application. The memory routes additionally return 404 when private mode is not enabled.
+- Mutations require X-CLDN-Memory-Request: 1, a custom header that ordinary cross-site HTML forms cannot set. CORS is not expanded to unrelated public origins.
+- The service creates a bounded JSON snapshot for the duration of a request, then encrypts it with Fernet authenticated symmetric encryption before sending it to GitHub.
+- Only ciphertext is committed to the private branch private-ai-memory-store, at private-memory/store.enc.
+- GitHub's blob SHA is used as an optimistic concurrency token. Conflicting writes return HTTP 409 and must be retried after reloading the latest snapshot.
+- No plaintext memory is written to the Render filesystem, source repository, application logs, or any unauthenticated API response. There is no local SQLite, disk or unencrypted fallback.
+- Each API response is Cache-Control: no-store. Read budget is 30 requests/minute; mutation budget is 12 requests/minute, shared per service process.
+
+## Owner configuration — not yet applied
+
+The live Render service was verified as Free, branch main, auto-deploy off, public IP allowlist, and without configured environment variables. No settings were changed as part of this implementation.
+
+After code review and the owner's separate deployment approval, the owner must set the following variables directly in Render's environment settings:
+
+| Variable | Value |
+|---|---|
+| APP_ACCESS_MODE | private |
+| APP_ACCESS_USERNAME | owner (or another safe username) |
+| APP_ACCESS_PASSWORD | A unique strong password, at least 16 characters; use a password manager |
+| AI_MEMORY_GITHUB_TOKEN | A fine-grained token restricted to this private repository, Contents read/write only |
+| AI_MEMORY_ENCRYPTION_KEY | A Fernet key generated locally/offline and backed up securely |
+| AI_MEMORY_GITHUB_REPOSITORY | subediujwal/crypto-live-data-network |
+| AI_MEMORY_GITHUB_BRANCH | private-ai-memory-store |
+| AI_MEMORY_GITHUB_PATH | private-memory/store.enc |
+
+Suggested local key-generation command (run on the owner's trusted device; do not paste the result into chat or commit it):
+
+~~~bash
+python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+~~~
+
+Create the fine-grained token for this repository only. It should not have Actions, Workflows, Administration, Issues or Pull Requests permissions. Revoke the token if compromised. The memory service itself only calls the GitHub Contents API for its one configured path and branch; fine-grained token permissions are repository-level, not path-level.
+
+Keep an independent secure backup of the Fernet key. If the key is lost, the encrypted data is unrecoverable. Never place this key in GitHub, .env.example, issue comments, logs, URLs, frontend JavaScript or user-visible outputs.
+
+## API contract
+
+All routes require private mode and valid HTTP Basic authentication:
+
+- GET /api/v1/private-memory/status — validates connectivity/decryption and returns configuration status, revision and active entry count, never secrets.
+- GET /api/v1/private-memory/entries?limit=50&offset=0 — list recent memories.
+- GET /api/v1/private-memory/entries/{id} — fetch one memory.
+- GET /api/v1/private-memory/search?q=...&limit=50 — case-insensitive search over title, content and tags.
+- POST /api/v1/private-memory/entries — create a memory; requires the same-origin mutation header.
+- PATCH /api/v1/private-memory/entries/{id} — update selected fields; requires the same-origin mutation header.
+- DELETE /api/v1/private-memory/entries/{id} — remove an entry from the current snapshot; requires the same-origin mutation header.
+
+Entry limits: 300 total entries; 120-character titles; 8,000-character content; up to 12 tags of 40 characters each; encrypted snapshot size capped at 512 KB. Invalid, oversized, corrupt or unavailable snapshots fail closed.
+
+## Retention and threat-model limitations
+
+1. **Git history:** GitHub Contents API creates a new commit for each update. Deleting an entry removes it from the current snapshot but not previous encrypted snapshots in branch history. Previous versions remain decryptable by anyone who later obtains the Fernet key. The API does not promise cryptographic erasure.
+2. **Shared account:** The existing HTTP Basic gate is one shared owner password, not separate user accounts, MFA or granular roles. It has no dedicated login brute-force protection. Keep it owner-only and use HTTPS.
+3. **Secret compromise:** Anyone with both the GitHub token and Fernet key can read or modify memory. Store them separately, restrict token scope and rotate/revoke compromised credentials. No automatic key-rotation workflow exists yet.
+4. **GitHub availability/quotas:** Memory reads/writes require outbound HTTPS calls to GitHub. If GitHub is unavailable, data is not served from a stale/plaintext fallback. This small workspace is not intended for high-frequency writes or large attachments.
+5. **Render Free:** The service can sleep; its local filesystem is ephemeral and cannot be relied on for data persistence. This design stores no durable memory locally and therefore does not depend on a Render disk or paid database.
+6. **Private mode impact:** Setting APP_ACCESS_MODE=private protects the whole dashboard and API, not only memories. It is a deployment-wide access decision and must not be applied without the owner's approval. Production currently remains public.
+7. **Provider licensing:** Private memory does not alter provider rights. Do not store or expose source data beyond each provider's terms.
+
+## ChatGPT integration
+
+The current ChatGPT GitHub connector can read and update this project's private documentation when connected, which is the presently available path for project memory in this workflow. The new API exposes stable OpenAPI-described CRUD/search operations for a future supported app/MCP integration. Current official OpenAI documentation states custom MCP server connections are available to Business and Enterprise/Edu workspaces on ChatGPT web, not the Free plan; therefore this branch does not claim direct custom-MCP access on the owner's current Free plan. Re-check plan capabilities before attempting a remote MCP connection.
+
+## Verification still required
+
+- Install cryptography from pyproject.toml and run focused storage/API tests plus the full pytest and Node suites.
+- Exact-head GitHub Actions execution remains blocked by runner allocation; no CI pass is claimed.
+- Once the owner configures secrets and separately approves deployment, verify private Basic auth, memory status, encrypted round-trip, concurrency conflict, update/delete, no-store headers and unauthorized/public-mode denial against the deployed exact commit.
