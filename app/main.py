@@ -138,6 +138,7 @@ def health() -> dict:
 
 HOURLY_RESEARCH_SYMBOLS = ("BTCUSDT", "ETHUSDT", "BNBUSDT", "XRPUSDT", "SOLUSDT")
 HOURLY_RESEARCH_CANDLES = 100
+HOURLY_RESEARCH_SCAN_DEADLINE_SECONDS = 120.0
 _hourly_research_lock = threading.Lock()
 HOURLY_RESEARCH_LOCK_WAIT_SECONDS = 5.0
 _hourly_research_cache: dict = {"cached_at": 0.0, "report": None}
@@ -168,8 +169,20 @@ def _hourly_research_history_entry(report: dict) -> dict:
 
 def _generate_hourly_research_snapshot() -> dict:
     started_at = datetime.now(timezone.utc).isoformat()
+    scan_started = time.monotonic()
     reports, errors = [], []
-    for symbol in HOURLY_RESEARCH_SYMBOLS:
+    for symbol_index, symbol in enumerate(HOURLY_RESEARCH_SYMBOLS):
+        if time.monotonic() - scan_started >= HOURLY_RESEARCH_SCAN_DEADLINE_SECONDS:
+            for pending_symbol in HOURLY_RESEARCH_SYMBOLS[symbol_index:]:
+                errors.append({
+                    "symbol": pending_symbol,
+                    "error": "Hourly research scan deadline exceeded before this symbol was attempted.",
+                    "data_status": "unavailable",
+                    "failure_class": "scan_deadline_exceeded",
+                    "retryable": True,
+                    "scan_deadline_seconds": HOURLY_RESEARCH_SCAN_DEADLINE_SECONDS,
+                })
+            break
         try:
             reports.append(get_research_summary(symbol, interval="1h", limit=HOURLY_RESEARCH_CANDLES))
         except HTTPException as exc:
@@ -182,7 +195,12 @@ def _generate_hourly_research_snapshot() -> dict:
                 "data_status": "unavailable",
             })
         except Exception as exc:
-            errors.append({"symbol": symbol, "error": str(exc), "data_status": "unavailable"})
+            errors.append({
+                "symbol": symbol,
+                "error": f"{type(exc).__name__}: {str(exc)[:500]}",
+                "data_status": "unavailable",
+            })
+    elapsed_seconds = round(time.monotonic() - scan_started, 3)
     generated_at = datetime.now(timezone.utc).isoformat()
     fresh_symbols = {
         item.get("request", {}).get("symbol")
@@ -235,6 +253,8 @@ def _generate_hourly_research_snapshot() -> dict:
         "coverage": list(HOURLY_RESEARCH_SYMBOLS),
         "timeframe": "1h",
         "requested_candles": HOURLY_RESEARCH_CANDLES,
+        "scan_deadline_seconds": HOURLY_RESEARCH_SCAN_DEADLINE_SECONDS,
+        "scan_elapsed_seconds": elapsed_seconds,
         "scan_counts": {
             "symbols_requested": len(HOURLY_RESEARCH_SYMBOLS),
             "symbols_scanned_successfully": len(reports),
