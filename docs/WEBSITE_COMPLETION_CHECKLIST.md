@@ -677,3 +677,15 @@ Implementation branch is draft work only; the live site is unchanged.
 - [ ] End-user browser verification of the rendered dark theme and fingerprinted CSS/JS responses is still pending. The available web retrieval client cannot access this Render host; ask owner to open the site and hard-refresh once, then inspect Render request logs for the new asset URLs if further proof is needed.
 - [ ] GitHub Actions runner allocation remains unavailable; automated pytest/CI checks were not executed. Eight independent source-level static checks passed earlier, but must not be represented as automated tests.
 - Note: production release was intentionally made at the owner's explicit request despite the disclosed CI and browser-visual verification gaps.
+
+
+### AI Future Trade section — 2026-12-25
+- [x] Add a dedicated homepage entry and resource-menu section named `AI Future Trade`.
+- [x] Connect the section to the existing dedicated Binance USD-M Futures 1m/5m/15m research engine and candidate discovery without duplicating API logic.
+- [x] Explain the rules-based engine accurately; do not imply a generative AI model or autonomous trader exists.
+- [x] Add frontend regression assertions for section title, navigation and honest capability disclosure.
+- [ ] Run exact-head frontend and full backend tests successfully.
+- [ ] Verify live Binance Futures evidence where accessible, without bypassing regional/provider restrictions.
+- [ ] Complete historical out-of-sample evaluation including fees, spread, slippage and funding.
+- [ ] Review desktop and iPhone layout and accessibility.
+- [ ] Merge/deploy only after review, licensing/access gates, CI and separate owner approval.
