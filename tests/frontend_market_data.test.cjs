@@ -655,5 +655,5 @@ test("full scan pauses on Binance restrictions and retains the current batch cur
   assert.deepEqual(Object.keys(scanner.getState().scannerResults).sort(),["BTCUSDT","ETHUSDT"]);
   assert.match(elements.get("scanner-status").textContent,/wait at least 45 seconds/);
   assert.match(elements.get("scanner-coverage").innerHTML,/Research pending/);
-  assert.match(elements.get("scanner-coverage").innerHTML,/<b>2<\\/b>/);
+  assert.ok(elements.get("scanner-coverage").innerHTML.includes("<b>2</b>"));
 });
