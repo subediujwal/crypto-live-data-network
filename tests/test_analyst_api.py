@@ -173,6 +173,7 @@ def test_analyst_api_requires_basic_auth_and_returns_five_timeframe_report(monke
     assert report["timeframes"][0]["completed_candles_only"] is True
     assert report["data_quality"]["source_timestamp_coverage"] == "complete"
     assert report["data_quality"]["source_timestamped_timeframes"] == 5
+    assert report["data_quality"]["exchange_clock_finality_timeframes"] == 5
     assert report["execution_enabled"] is False
     assert report["api_contract"]["candle_limit"] == 250
     assert report["api_contract"]["candle_finality_reference"] == "binance_server_time"
