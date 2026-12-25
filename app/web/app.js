@@ -833,21 +833,27 @@ const scannerMarketRows=$("scanner-market-rows");
 if(scannerMarketRows)scannerMarketRows.addEventListener("click",async event=>{
  const button=event.target.closest("[data-scanner-symbol]");if(!button)return;
  const symbol=String(button.dataset.scannerSymbol||"").toUpperCase();
- if(!/^[A-Z0-9]{2,15}$/.test(symbol))return;
+ if(!/^[A-Z0-9]{5,30}$/.test(symbol))return;
  const tab=window.open("about:blank","_blank");
  if(!tab){$("scanner-status").textContent="Allow pop-ups to open coin research";return;}
  try{
   tab.opener=null;
   tab.document.title=symbol+" research";
-  const params=new URLSearchParams({search:symbol,page:"1",limit:"20"});
+  const assetSymbol=symbol.endsWith("USDT")?symbol.slice(0,-4):symbol;
+  const params=new URLSearchParams({search:assetSymbol,page:"1",limit:"20"});
   const result=await get("/api/v1/coins?"+params.toString());
-  const matches=Array.isArray(result.coins)?result.coins.filter(coin=>String(coin.symbol||"").toUpperCase()===symbol&&/^\\d{1,20}$/.test(String(coin.id||""))):[];
+  const matches=Array.isArray(result.coins)?result.coins.filter(coin=>String(coin.symbol||"").toUpperCase()===assetSymbol&&/^\\d{1,20}$/.test(String(coin.id||""))):[];
   const exact=matches.sort((a,b)=>Number(a.market_cap_rank||a.provider_rank||999999)-Number(b.market_cap_rank||b.provider_rank||999999))[0];
   if(!exact)throw new Error("No matching CoinLore research profile was found for "+symbol+".");
   tab.location.replace("/asset/"+encodeURIComponent(exact.id));
  }catch(error){
-  try{tab.document.body.textContent="Research profile unavailable for "+symbol+": "+String(error?.message||error);}catch{}
-  $("scanner-status").textContent="Could not resolve a research profile for "+symbol+": "+String(error?.message||error);
+  try{
+   tab.location.replace("/coin/"+encodeURIComponent(symbol));
+   $("scanner-status").textContent="Detailed CoinLore profile unavailable for "+symbol+"; opened its Binance Spot pair chart instead.";
+  }catch{
+   try{tab.document.body.textContent="Research profile and pair chart unavailable for "+symbol+": "+String(error?.message||error);}catch{}
+   $("scanner-status").textContent="Could not open research or pair chart for "+symbol+": "+String(error?.message||error);
+  }
  }
 });
 if($("scanner-refresh"))$("scanner-refresh").addEventListener("click",()=>loadAllMarketScreen(true));
@@ -957,7 +963,7 @@ async function loadChart(){
  empty.textContent="Loading candlestick data…";
  empty.classList.remove("hidden");
  try{
-  if(!/^[A-Z0-9]{5,20}$/.test(symbol))throw new Error("Enter a valid pair such as BTCUSDT.");
+  if(!/^[A-Z0-9]{5,30}$/.test(symbol))throw new Error("Enter a valid pair such as BTCUSDT.");
   const quote=symbol.endsWith("USDT")?"USDT":symbol.endsWith("USD")?"USD":null;
   if(!quote)throw new Error("Use a USD- or USDT-quoted pair such as BTCUSDT.");
   let d;
