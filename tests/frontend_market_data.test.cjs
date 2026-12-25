@@ -440,7 +440,11 @@ test("Futures scalping workspace uses the dedicated USD-M 1m/5m/15m research API
   assert.match(html, /id="futures-scalping"/);
   assert.match(html, /id="futures-scalping-symbol"/);
   assert.match(html, /id="futures-scalping-run"/);
-  assert.match(html, /BINANCE USD-M FUTURES · 1M \/ 5M \/ 15M/);
+  assert.match(html, /AI FUTURE TRADE · BINANCE USD-M FUTURES · 1M \/ 5M \/ 15M/);
+  assert.match(html, /<h2>AI Future Trade<\/h2>/);
+  assert.match(html, /data-open-view="futures-scalping">AI Future Trade/);
+  assert.match(html, /deterministic and rules-based, not a generative AI model/);
+  assert.match(source, /title:"AI Future Trade"/);
   assert.match(source, /async function loadFuturesScalping\(\)/);
   assert.match(source, /\/api\/v1\/analysis\/futures-scalping\//);
   assert.match(source, /binance_usdm_futures_scalping_research/);
