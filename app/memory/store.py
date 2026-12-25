@@ -10,6 +10,7 @@ import json
 import os
 import re
 import threading
+import time
 import uuid
 from copy import deepcopy
 from datetime import datetime, timezone
@@ -130,6 +131,8 @@ class GitHubEncryptedMemoryStore:
         self._timeout = max(2.0, min(float(timeout_seconds), 20.0))
         self._transport = transport or self._urlopen_transport
         self._write_lock = threading.RLock()
+        self._repository_verify_lock = threading.Lock()
+        self._private_repository_verified_at = 0.0
 
     @classmethod
     def from_environment(cls, *, transport=None):
@@ -173,6 +176,34 @@ class GitHubEncryptedMemoryStore:
         owner_repo = self.repository.split("/", 1)
         encoded_branch = quote(self.branch, safe="")
         return f"https://api.github.com/repos/{owner_repo[0]}/{owner_repo[1]}/branches/{encoded_branch}"
+
+    def _repository_url(self) -> str:
+        owner_repo = self.repository.split("/", 1)
+        return f"https://api.github.com/repos/{owner_repo[0]}/{owner_repo[1]}"
+
+    def _verify_private_repository(self) -> None:
+        # A branch inherits repository visibility. Never write encrypted memory
+        # into a repository that has become public or cannot be verified.
+        with self._repository_verify_lock:
+            now = time.monotonic()
+            if now - self._private_repository_verified_at < 60:
+                return
+            status_code, body = self._request("GET", url=self._repository_url())
+            if status_code != 200:
+                raise MemoryStoreUnavailable(
+                    "The private memory repository visibility could not be verified."
+                )
+            try:
+                metadata = json.loads(body)
+            except (TypeError, ValueError, json.JSONDecodeError):
+                raise MemoryStoreUnavailable(
+                    "The private memory repository metadata is invalid."
+                ) from None
+            if not isinstance(metadata, dict) or metadata.get("private") is not True:
+                raise MemoryStoreNotConfigured(
+                    "Private memory requires a GitHub repository whose visibility is private."
+                )
+            self._private_repository_verified_at = time.monotonic()
 
     def _request(self, method: str, body: bytes | None = None, *, url: str | None = None):
         headers = {
@@ -255,6 +286,7 @@ class GitHubEncryptedMemoryStore:
         }
 
     def _load(self) -> tuple[dict, str | None]:
+        self._verify_private_repository()
         status_code, body = self._request("GET")
         if status_code == 404:
             # A missing contents path is valid for a new store, but a missing or
