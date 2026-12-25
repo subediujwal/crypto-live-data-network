@@ -115,9 +115,11 @@ def analyze_candles(candles):
     # When a source supplies candle-finality metadata, exclude the still-forming
     # bucket from reproducible indicators. Sources without this field retain
     # their existing contract and must disclose their own timestamp semantics.
-    completed_only = any(isinstance(candle, dict) and "is_closed" in candle for candle in candles)
+    if any(not isinstance(candle, dict) for candle in candles):
+        raise ValueError("Every candle must be a mapping.")
+    completed_only = any("is_closed" in candle for candle in candles)
     if completed_only:
-        candles = [candle for candle in candles if isinstance(candle, dict) and candle.get("is_closed") is True]
+        candles = [candle for candle in candles if candle.get("is_closed") is True]
     # MACD(12, 26, 9) needs 34 closes after its signal line is seeded.
     # Enforce that true minimum after incomplete candles have been removed.
     if len(candles) < 34:
