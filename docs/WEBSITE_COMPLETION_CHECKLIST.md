@@ -60,7 +60,7 @@ These four items were explicitly added by the owner and are urgent. Inspect the 
 - [ ] Verify technical-analysis values against independently calculated fixture examples.
 
 ### Priority 4 — Restore and verify Hourly Analysis
-- [ ] Trace the Hourly Analysis UI, API route, data provider, schedule/refresh mechanism and any stored report/history.
+- [x] Trace the Hourly Research UI, API route, data provider, schedule/refresh mechanism and stored report/history; see docs/research/HOURLY_RESEARCH_TRANSPARENCY_AUDIT_2026-12-25.md. Finding: API is on-demand/process-local, and GitHub archive workflow is manual-only, not scheduled.
 - [ ] Fix hourly candle retrieval, timezone/interval alignment, completed-candle handling and report generation.
 - [ ] Confirm the analysis refreshes at the intended hourly cadence without excessive repeated upstream requests.
 - [ ] Show the analysis timestamp, source, candle interval, freshness and any missing-data limitations.
