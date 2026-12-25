@@ -6,6 +6,7 @@ from scripts.publish_hourly_research import (
     SYMBOLS,
     build_snapshot,
     publish,
+    run,
 )
 
 
@@ -77,3 +78,17 @@ def test_hourly_snapshot_records_real_venue_and_fallback_usage():
     assert snapshot["fallback_used"] is True
     assert snapshot["source"].startswith("Binance Spot primary")
     assert snapshot["generation_mode"] == "github_actions_manual"
+
+
+def test_run_labels_scheduled_event_and_publishes_all_five_markets(monkeypatch, tmp_path):
+    import scripts.publish_hourly_research as publisher
+
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "schedule")
+    monkeypatch.setattr(publisher, "fetch_summary", lambda base_url, symbol: _report(symbol))
+    snapshot = run("https://example.invalid", tmp_path)
+
+    assert snapshot["generation_mode"] == "github_actions_scheduled"
+    assert snapshot["status"] == "completed"
+    assert len(snapshot["reports"]) == len(SYMBOLS)
+    saved = json.loads((tmp_path / "latest.json").read_text())
+    assert saved["generation_mode"] == "github_actions_scheduled"
