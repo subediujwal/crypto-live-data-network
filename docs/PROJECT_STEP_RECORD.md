@@ -1472,3 +1472,14 @@ Known gaps:
 ## 2026-12-25 — All-market scanner first implementation slice
 
 Created the first functional universe-discovery layer on `feat/dynamic-all-market-signal-scanner-20261225`: Binance Spot exchange-info retrieval, deterministic dynamic filtering for `TRADING` + USDT quote + explicit Spot permission, explicit exclusion reasons, a 60-second process-local cache, and `GET /api/v1/scanner/binance-spot/universe`. Added adapter, pure-filter and API regression tests; updated README and scanner design. The endpoint is metadata discovery only and remains `live_verified=false`; it is not yet a market ticker scanner or signal engine. Broad ticker screening, resumable detailed analysis, persistent coverage/checkpoints and UI work remain pending. No tests executed yet due lack of local GitHub DNS and recurring Actions runner-allocation failures. No production merge/deployment or paid resources.
+
+
+## 2026-12-25 — All-market scanner UI and safety hardening
+
+- Branch `feat/dynamic-all-market-signal-scanner-20261225`, draft PR #103. Added dynamic Binance Spot USDT universe discovery, venue-wide 24h ticker screening and volume ranking, bounded 1h/4h/1d + fresh-trade research batches, per-symbol complete/incomplete/unavailable states and coverage accounting.
+- Scanner workspace now restores cursor/results for the same screen snapshot, separates incomplete HOLD from unavailable outcomes, exposes evidence reasons, and opens a Binance USDT pair chart in a separate tab. Chart routing uses Binance Spot candles for USDT and Coinbase for USD.
+- `screen_generated_at` is mandatory for research batches (422 missing, 409 stale). Public shared request budgets are 2 screen calls/minute and 6 batch calls/minute per instance.
+- Found and removed duplicate scanner UI code that would have caused JavaScript parse-time failure. Static app.js and frontend test syntax checks pass; isolated UI logic harness passes persistence/reason/pair navigation checks.
+- Latest exact code-head Actions run 51778314992 (head b59173906ec7a47603d168e23b78c77b341b06c3) failed with steps=null and 404 BlobNotFound logs. CI/test suites NOT VERIFIED. Local clone fails due github.com DNS. Browser desktop/mobile and live API verification pending.
+- Render production remains on main commit fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11 with autoDeploy=no and autoDeployTrigger=off. No merge/deploy or paid resources.
+- Next: resolve CI runner provisioning or run full Python/Node suites in a functioning environment; browser-smoke desktop/mobile; test screen and batch endpoints against Binance; then only consider release after review and explicit deployment approval.
