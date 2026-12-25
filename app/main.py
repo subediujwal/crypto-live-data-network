@@ -49,6 +49,7 @@ _BINANCE_ANALYSIS_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS
 _MULTI_TIMEFRAME_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=128)
 HOMEPAGE_SIGNAL_SYMBOLS = ("BTCUSDT", "ETHUSDT", "BNBUSDT", "XRPUSDT", "SOLUSDT")
 HOMEPAGE_SIGNAL_CACHE_TTL_SECONDS = 300
+HOMEPAGE_SIGNAL_LOCK_TIMEOUT_SECONDS = 0.25
 _homepage_signal_lock = threading.Lock()
 _homepage_signal_cache: dict = {"cached_at": 0.0, "report": None}
 MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS = 12.0
@@ -862,7 +863,18 @@ def _homepage_signal_for_symbol(symbol: str) -> dict:
 @app.get("/api/v1/analysis/homepage-signals", tags=["analysis"])
 def get_homepage_market_signals() -> dict:
     """Return cached, source-gated BUY/SELL/HOLD research for the five homepage markets."""
-    with _homepage_signal_lock:
+    # Do not let concurrent homepage requests queue indefinitely behind a slow scan.
+    if not _homepage_signal_lock.acquire(timeout=HOMEPAGE_SIGNAL_LOCK_TIMEOUT_SECONDS):
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "error": "Homepage market research is already refreshing; retry shortly.",
+                "data_status": "temporarily_unavailable",
+                "retry_after_seconds": 1,
+            },
+            headers={"Retry-After": "1"},
+        )
+    try:
         now = time.monotonic()
         cached = _homepage_signal_cache.get("report")
         cached_at = _homepage_signal_cache.get("cached_at", 0.0)
@@ -893,7 +905,7 @@ def get_homepage_market_signals() -> dict:
                     },
                 })
         generated_at = datetime.now(timezone.utc).isoformat()
-        status = "completed" if all(item["research_status"] != "unavailable" and item["research_status"] != "timeout" for item in results) else "partial"
+        status = "completed" if all(item["research_status"] not in {"unavailable", "timeout"} for item in results) else "partial"
         report = {
             "schema_version": "1.0",
             "report_type": "homepage_multi_coin_signals",
@@ -913,6 +925,8 @@ def get_homepage_market_signals() -> dict:
         _homepage_signal_cache["report"] = report
         _homepage_signal_cache["cached_at"] = time.monotonic()
         return {**report, "cache_status": "fresh", "cache_age_seconds": 0}
+    finally:
+        _homepage_signal_lock.release()
 
 
 @app.get("/api/v1/analysis/signal/{symbol}", tags=["analysis"])
