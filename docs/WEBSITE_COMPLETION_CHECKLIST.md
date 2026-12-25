@@ -562,3 +562,8 @@ See `docs/research/HOMEPAGE_SIGNALS_AUDIT_2026-12-25.md`.
 
 - [x] Focused app.js V8 syntax parse and isolated homepage renderer fixture check (not a replacement for CI).
 - [ ] Exact latest-head Actions: runs 51744422501, 51744426662, 51744573416 and 51744577619 failed with no steps; rerun full suite once runner allocation is restored.
+
+
+- [x] Manual reload sends force_refresh=true; backend enforces a 60-second refresh cooldown for complete/partial cached data.
+- [x] Added tests for manual force-refresh URL and backend cooldown/refresh behavior.
+- [ ] Exact-head full backend/frontend CI, live provider verification and real desktop/iPhone browser checks remain outstanding.
