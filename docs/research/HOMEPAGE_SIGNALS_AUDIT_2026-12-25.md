@@ -92,3 +92,10 @@ No exchange credentials, account endpoints, trading orders, automated trading, p
 - Found that a request arriving while another refresh held the lock always received 503, even if a valid cached report was available. The lock-contention path now serves the still-valid cache immediately; it returns 503 only when there is no usable cached report. This keeps the home page available to concurrent visitors without waiting on the upstream scan.
 - Added regression test test_homepage_signal_serves_valid_cache_during_another_refresh, checking cached response and cache age under lock contention.
 - Manual refresh UI also displays the cached/fresh status returned by the server; force refresh remains protected by the cooldown.
+
+
+## Latest branch and CI checkpoint
+
+- Latest application logic commit: 15e9758e8ca51d8da73aed7d498a28e6034f639f; latest backend test commit: 4b62b1ef5ea314d4fdcf3f1bd7942ed2fa05ef11; latest PR/docs head at this checkpoint: 586bf1da4787bb1e1b958480b852c9b8be67c52d.
+- Exact-head push run 51745384035 failed with steps=null; no test command is confirmed to have executed. Prior repeated push and pull_request attempts on this branch show the same no-step failure pattern. Do not mark tests passed or treat the runner failure as a code assertion failure.
+- PR #93 remains open/draft and structurally mergeable; the branch is ahead of main with no behind commits at the last comparison. It is not ready to merge until CI executes and live/browser checks are completed.
