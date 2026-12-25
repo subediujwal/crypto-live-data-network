@@ -1501,3 +1501,7 @@ Known gaps:
 - Latest post-hardening CI checks: PR #127 run `51825286330` and PR #124 run `51825250702` both failed with no job steps or logs. PR #126 consolidated-head run `51825137398` likewise produced no steps/logs. No tests were executed by these runs.
 
 - Latest exact-head workflow evidence: PR #123 push `51825482844` and pull-request `51825487591`, PR #127 `51825523022`, and PR #124 `51825422855` all failed with `steps=null` and `logs_url=null`. No tests executed. PR #126 remains at run `51825137398`, also with no steps/logs.
+
+- PR #123 now exposes `historical_validation.status=not_performed` and describes its evidence-strength score as a heuristic, not a probability/win rate. No profitability claim is made.
+- PR #127 adds consistent boolean finality-metadata validation to the shared indicator engine; mixed/missing/non-boolean finality flags now fail closed rather than being silently dropped.
+- Latest PR #123 Actions runs `51825482844` and `51825487591`, and PR #127 run `51825523022`, failed with no job steps/logs. No tests executed.
