@@ -277,6 +277,7 @@ def build_futures_scalping_report(symbol: str, snapshot: dict, generated_at: str
             "next_funding_time": mark.get("next_funding_time") if mark_valid and isinstance(mark, dict) else None,
             "spread_bps": spread_bps if book_valid else None,
             "open_interest": oi_value if oi_valid else None,
+            "open_interest_status": "available" if oi_valid else "unavailable",
             "open_interest_source_timestamp": open_interest.get("source_timestamp") if oi_valid else None,
         },
         "data_quality": {"all_required_evidence_valid": bool(valid_all and trade_valid and book_valid and mark_valid and oi_valid),
