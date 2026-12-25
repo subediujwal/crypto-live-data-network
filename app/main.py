@@ -53,6 +53,7 @@ HOMEPAGE_SIGNAL_LOCK_TIMEOUT_SECONDS = 0.25
 _homepage_signal_lock = threading.Lock()
 _homepage_signal_cache: dict = {"cached_at": 0.0, "report": None}
 MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS = 12.0
+HOMEPAGE_SIGNAL_TOTAL_TIMEOUT_SECONDS = MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS + binance_adapter.timeout_seconds + 3.0
 _RESEARCH_SUMMARY_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=256)
 WEB_DIR = Path(__file__).parent / "web"
 app.add_middleware(GlobalRequestBudgetMiddleware)
@@ -890,7 +891,7 @@ def get_homepage_market_signals() -> dict:
         }
         # One deadline covers the entire five-market scan. Per-future timeouts
         # would otherwise allow five consecutive waits of the full timeout.
-        deadline = time.monotonic() + MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS + 13
+        deadline = time.monotonic() + HOMEPAGE_SIGNAL_TOTAL_TIMEOUT_SECONDS
         results = []
         for symbol, future in futures.items():
             remaining = deadline - time.monotonic()
