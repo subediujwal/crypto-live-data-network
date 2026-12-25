@@ -932,6 +932,64 @@ def test_analysis_route_rejects_stale_candle_receipt(monkeypatch):
     assert "receipt is stale" in response.json()["detail"]["error"]
 
 
+def test_analysis_route_rejects_inconsistent_ohlc_bounds(monkeypatch):
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    monkeypatch.setattr(main_module.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
+
+    def invalid_ohlc(symbol, interval, limit, *, server_time_ms=None):
+        market = _cache_test_market(symbol, interval, limit, server_time_ms)
+        market["candles"][12]["high"] = "1"
+        return market
+
+    monkeypatch.setattr(main_module.binance_adapter, "get_klines", invalid_ohlc)
+    response = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1h&limit=60")
+    assert response.status_code == 502
+    assert "OHLC validation failed" in response.json()["detail"]["error"]
+
+
+def test_analysis_route_rejects_stale_completed_source_candle(monkeypatch):
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    old_candle_clock = server_time_ms - 2 * 60_000
+    monkeypatch.setattr(main_module.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
+    monkeypatch.setattr(
+        main_module.binance_adapter, "get_klines",
+        lambda symbol, interval, limit, *, server_time_ms=None:
+            _cache_test_market(symbol, interval, limit, old_candle_clock),
+    )
+    response = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1m&limit=60")
+    assert response.status_code == 502
+    assert "latest completed Binance candle is stale" in response.json()["detail"]["error"]
+
+
+def test_analysis_route_marks_short_but_usable_candle_window_partial(monkeypatch):
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    monkeypatch.setattr(main_module.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
+    monkeypatch.setattr(
+        main_module.binance_adapter, "get_klines",
+        lambda symbol, interval, limit, *, server_time_ms=None:
+            _cache_test_market(symbol, interval, 40, server_time_ms),
+    )
+    response = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1h&limit=60")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["data_status"] == "partial_candle_window"
+    assert body["freshness"]["status"] == "partial"
+    assert body["completed_candles"] == 39
+
+
+def test_analysis_route_rejects_insufficient_completed_history(monkeypatch):
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    monkeypatch.setattr(main_module.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
+    monkeypatch.setattr(
+        main_module.binance_adapter, "get_klines",
+        lambda symbol, interval, limit, *, server_time_ms=None:
+            _cache_test_market(symbol, interval, 20, server_time_ms),
+    )
+    response = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1h&limit=60")
+    assert response.status_code == 502
+    assert "insufficient or invalid candle history" in response.json()["detail"]["error"]
+
+
 def test_analysis_route_rejects_monthly_interval_before_upstream_calls(monkeypatch):
     calls = []
     monkeypatch.setattr(
