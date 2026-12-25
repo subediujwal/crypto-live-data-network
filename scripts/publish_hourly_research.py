@@ -67,7 +67,7 @@ def build_snapshot(results: list[dict], errors: list[dict], generated_at: str, s
         "status": status,
         "started_at": started_at or generated_at,
         "generated_at": generated_at,
-        "scheduled_interval_hours": 1,
+        "generation_mode": "manual_workflow_archive",
         "source": "Binance Spot public REST API via the existing Crypto Live Data Network research API",
         "coverage": list(SYMBOLS),
         "timeframe": TIMEFRAME,
@@ -78,7 +78,8 @@ def build_snapshot(results: list[dict], errors: list[dict], generated_at: str, s
             "Coverage is limited to the five named Binance Spot USDT pairs; it is not a scan of every listed cryptocurrency.",
             "Indicators describe historical OHLCV candles and are not predictions or trading instructions.",
             "Candle data is not latest-trade verification. A recent trade is labelled verified only when its exchange event time passes the API freshness check.",
-            "The hourly GitHub Actions schedule can be delayed or skipped; the displayed next time is an estimate, not a guarantee.",
+            "The GitHub Actions archive workflow is manual-only (workflow_dispatch); no automatic hourly schedule is configured.",
+            "This archive is written only when an owner manually dispatches the workflow and the research API is reachable.",
         ],
     }
 
