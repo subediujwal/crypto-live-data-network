@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 import html
 import json
+import math
 import os
 import re
 import threading
@@ -318,11 +319,142 @@ def data_quality() -> dict:
     }
 
 
+
+
+MARKET_MOVER_MAX_AGE_SECONDS = 15 * 60
+MARKET_MOVER_STABLECOIN_SYMBOLS = {
+    "USDT", "USDC", "USDS", "DAI", "FDUSD", "TUSD", "USDE", "USDD",
+    "PYUSD", "USDP", "GUSD", "FRAX", "RLUSD", "USD1", "EURC", "EURS",
+}
+
+
+def _build_top_market_movers(coins, *, now=None) -> dict:
+    """Rank fresh, unambiguous Top-100 assets by provider 24h percentage change."""
+    now = now or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    now = now.astimezone(timezone.utc)
+    excluded = {
+        "duplicate_ids": 0, "ambiguous_symbols": 0, "stablecoins": 0,
+        "missing_or_invalid_price": 0, "missing_or_invalid_change": 0,
+        "missing_or_invalid_timestamp": 0, "future_timestamps": 0,
+        "stale": 0, "unchanged": 0,
+    }
+    if not isinstance(coins, list):
+        coins = []
+
+    by_id = {}
+    for coin in coins:
+        if not isinstance(coin, dict):
+            excluded["missing_or_invalid_timestamp"] += 1
+            continue
+        asset_id = str(coin.get("id") or "").strip()
+        symbol = str(coin.get("symbol") or "").strip().upper()
+        if not asset_id or not symbol:
+            excluded["missing_or_invalid_timestamp"] += 1
+            continue
+        if asset_id in by_id:
+            excluded["duplicate_ids"] += 1
+            continue
+        by_id[asset_id] = coin
+
+    symbol_counts = {}
+    for coin in by_id.values():
+        symbol = str(coin.get("symbol") or "").strip().upper()
+        symbol_counts[symbol] = symbol_counts.get(symbol, 0) + 1
+
+    def finite_number(value):
+        if value is None or isinstance(value, bool):
+            return None
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError):
+            return None
+        return number if math.isfinite(number) else None
+
+    eligible = []
+    for asset_id, coin in by_id.items():
+        symbol = str(coin.get("symbol") or "").strip().upper()
+        if symbol in MARKET_MOVER_STABLECOIN_SYMBOLS:
+            excluded["stablecoins"] += 1
+            continue
+        if symbol_counts.get(symbol, 0) > 1:
+            excluded["ambiguous_symbols"] += 1
+            continue
+        price = finite_number(coin.get("price_usd"))
+        if price is None or price <= 0:
+            excluded["missing_or_invalid_price"] += 1
+            continue
+        change = finite_number(coin.get("change_24h_pct"))
+        if change is None:
+            excluded["missing_or_invalid_change"] += 1
+            continue
+        raw_timestamp = coin.get("source_timestamp")
+        try:
+            if not isinstance(raw_timestamp, str) or not raw_timestamp.strip():
+                raise ValueError("missing timestamp")
+            source_time = datetime.fromisoformat(raw_timestamp.strip().replace("Z", "+00:00"))
+            if source_time.tzinfo is None:
+                source_time = source_time.replace(tzinfo=timezone.utc)
+            source_time = source_time.astimezone(timezone.utc)
+        except (TypeError, ValueError, OverflowError):
+            excluded["missing_or_invalid_timestamp"] += 1
+            continue
+        age_seconds = (now - source_time).total_seconds()
+        if age_seconds < -60:
+            excluded["future_timestamps"] += 1
+            continue
+        if age_seconds > MARKET_MOVER_MAX_AGE_SECONDS:
+            excluded["stale"] += 1
+            continue
+        if change == 0:
+            excluded["unchanged"] += 1
+            continue
+        eligible.append({
+            "id": asset_id,
+            "name": str(coin.get("name") or symbol),
+            "symbol": symbol,
+            "price_usd": price,
+            "change_24h_pct": change,
+            "source_timestamp": source_time.isoformat(),
+            "age_seconds": max(0, int(age_seconds)),
+            "market_cap_rank": coin.get("market_cap_rank"),
+        })
+
+    gainers = sorted(
+        (row for row in eligible if row["change_24h_pct"] > 0),
+        key=lambda row: (-row["change_24h_pct"], row["symbol"], row["id"]),
+    )[:10]
+    losers = sorted(
+        (row for row in eligible if row["change_24h_pct"] < 0),
+        key=lambda row: (row["change_24h_pct"], row["symbol"], row["id"]),
+    )[:10]
+    return {
+        "universe": "Top 100 by market capitalization",
+        "method": "provider-reported 24-hour percentage change",
+        "max_source_age_seconds": MARKET_MOVER_MAX_AGE_SECONDS,
+        "eligible_assets": len(eligible),
+        "gainers": gainers,
+        "losers": losers,
+        "excluded": excluded,
+        "limitations": [
+            "Rankings cover only the current Top 100 market-cap universe, not every listed cryptocurrency.",
+            "Known stablecoin tickers, duplicate IDs, ambiguous symbols, stale/future timestamps, missing prices and invalid 24-hour changes are excluded.",
+            "A source timestamp older than 15 minutes is excluded; service receipt time is never substituted for provider event time.",
+            "Values are aggregated provider observations, not exchange-specific trades or executable liquidity.",
+        ],
+    }
+
+
+def _with_top_market_movers(payload: dict) -> dict:
+    return {**payload, "market_movers": _build_top_market_movers(payload.get("coins"))}
+
+
 @app.get("/api/v1/coins/top-market-cap", tags=["global asset directory"])
 def get_top_market_cap_coins() -> dict:
     """Return the top 100 aggregated USD assets ranked by reported market capitalization."""
     try:
-        return coinpaprika_adapter.get_top_market_cap(limit=100)
+        return _with_top_market_movers(coinpaprika_adapter.get_top_market_cap(limit=100))
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except CoinPaprikaDataError as exc:
@@ -334,7 +466,7 @@ def get_top_market_cap_coins() -> dict:
             coins = fallback.get("coins")
             if not isinstance(coins, list) or not coins:
                 raise CoinLoreDataError("CoinLore fallback returned no valid ranked assets.")
-            return {
+            return _with_top_market_movers({
                 **fallback,
                 "source": fallback.get("source", "CoinLore API v2"),
                 "fallback_for": "CoinPaprika Top 100",
@@ -348,7 +480,7 @@ def get_top_market_cap_coins() -> dict:
                     "Fallback is used only when CoinPaprika Top 100 is unavailable.",
                     "CoinLore rank and quotes are aggregated provider observations, not exchange-specific trades or executable liquidity.",
                 ],
-            }
+            })
         except CoinLoreDataError as fallback_exc:
             status = 429 if fallback_exc.status_code == 429 else 503
             raise HTTPException(status_code=status, detail={
