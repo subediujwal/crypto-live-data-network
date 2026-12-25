@@ -154,6 +154,9 @@ def test_short_but_valid_candle_windows_mark_the_hourly_snapshot_partial():
     report = _report("BTCUSDT")
     report["candle_window"]["data_status"] = "partial_candle_window"
     report["candle_window"]["freshness"]["status"] = "partial"
+    report["candle_window"]["candle_count"] = 99
+    report["candle_window"]["completed_candle_count"] = 98
+    report["technical_analysis"]["sample_size"] = 98
     validate_summary(report, "BTCUSDT")
 
     snapshot = build_snapshot([report], [], "2026-12-25T12:00:00+00:00")
