@@ -1,5 +1,11 @@
 # Next AI Agent Handoff — Crypto Live Data Network
 
+
+
+## 2026-12-26 — Provider terms comparison
+
+Created docs/research/PROVIDER_DATA_LICENSE_REVIEW_2026-12-26.md. Official current terms/documentation reviewed for Binance, Coinbase, OKX, Gemini, Kraken and Bitstamp. No alternative exchange is cleared for hosted ChatGPT access. Kraken is the strongest technical candidate (public REST OHLC/trades and WebSocket trade-triggered ticker) but its current Global Terms require prior permission for other purposes and restrict third-party availability; seek written clearance at marketdata@kraken.com. Bitstamp needs written clarification at partners@bitstamp.net. Coinbase AI restrictions, OKX third-party market-data limits, and Gemini redistribution restrictions make them unsuitable without express agreements. No provider endpoints were probed and no new source enabled.
+
 ## Highest-priority new blocker — Binance provider terms (2026-12-26)
 
 Binance API Market Data Terms v1.0, updated 2026-12-04, include a standalone prohibition on hosting datasets or derivative real-time/historical feeds (section 4.3). The license/terms interaction in section 3.3 and non-commercial research language in 4.1 make written clarification essential. Do not enable Binance or deploy the branch until written permission/clarification covers the hosted API and ChatGPT-assisted research use.
