@@ -29,6 +29,51 @@ def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def validate_summary(payload: dict, symbol: str) -> dict:
+    """Fail closed unless the API returns the exact completed-candle provenance contract."""
+    request = payload.get("request")
+    window = payload.get("candle_window")
+    analysis = payload.get("technical_analysis")
+    quality = payload.get("data_quality")
+    if not all(isinstance(item, dict) for item in (request, window, analysis, quality)):
+        raise ValueError("Research API response is missing request, candle-window, analysis or quality metadata.")
+    if request.get("symbol") != symbol or request.get("timeframe") != TIMEFRAME:
+        raise ValueError("Research API returned a different symbol or timeframe.")
+    if request.get("requested_candles") != CANDLE_LIMIT:
+        raise ValueError("Research API returned an unexpected requested candle count.")
+    exchange = window.get("exchange")
+    if exchange not in {"binance", "bybit"} or request.get("exchange") != exchange:
+        raise ValueError("Research API venue identity is missing or inconsistent.")
+    if request.get("fallback_used") not in {True, False}:
+        raise ValueError("Research API fallback usage is not explicitly reported.")
+    if window.get("completion_time_reference") != "exchange_server_time":
+        raise ValueError("Research API did not verify candle finality against exchange server time.")
+    if window.get("source_timestamp_semantics") != "last_completed_candle_close_time":
+        raise ValueError("Research API source timestamp is not the latest completed candle close.")
+    if window.get("completed_candles_only") is not True or analysis.get("completed_candles_only") is not True:
+        raise ValueError("Research API indicators are not explicitly restricted to completed candles.")
+    if window.get("candle_continuity") != "verified" or quality.get("candle_integrity_verified") is not True:
+        raise ValueError("Research API candle continuity/integrity is not verified.")
+    if window.get("source_timestamp") != window.get("latest_completed_candle_close_time"):
+        raise ValueError("Research API source timestamp does not match its latest completed candle.")
+    completed_count = window.get("completed_candle_count")
+    sample_size = analysis.get("sample_size")
+    if (isinstance(completed_count, bool) or not isinstance(completed_count, int)
+            or completed_count < 34 or sample_size != completed_count):
+        raise ValueError("Research API indicator sample size does not match its completed candle count.")
+    for age_key, limit_key in (("source_age_ms", "max_source_age_ms"),
+                               ("receipt_age_ms", "max_receipt_age_ms")):
+        age, maximum = window.get(age_key), window.get(limit_key)
+        if (isinstance(age, bool) or not isinstance(age, (int, float))
+                or isinstance(maximum, bool) or not isinstance(maximum, (int, float))
+                or age < -5_000 or age > maximum):
+            raise ValueError(f"Research API {age_key} is missing, invalid or outside its freshness limit.")
+    trade = payload.get("market_observation")
+    if trade is not None and trade.get("exchange") != exchange:
+        raise ValueError("Research API mixed trade and candle venues in one market report.")
+    return payload
+
+
 def fetch_summary(base_url: str, symbol: str) -> dict:
     """Fetch one existing research summary, retrying once for cold starts/transient errors."""
     url = (base_url.rstrip("/") + "/api/v1/research/summary/"
@@ -44,9 +89,7 @@ def fetch_summary(base_url: str, symbol: str) -> dict:
                 payload = json.loads(response.read().decode("utf-8"))
             if not isinstance(payload, dict) or payload.get("report_type") != "market_research_summary":
                 raise ValueError("Research API returned an unexpected report schema.")
-            if payload.get("request", {}).get("symbol") != symbol:
-                raise ValueError("Research API returned a different market symbol.")
-            return payload
+            return validate_summary(payload, symbol)
         except (HTTPError, URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
             last_error = f"{type(exc).__name__}: {exc}"
             if attempt + 1 < ATTEMPTS:
