@@ -287,6 +287,23 @@ def get_binance_futures_research(
         }, headers=headers) from exc
 
 
+@app.get("/api/v1/analysis/futures-scalping-candidates", tags=["analysis"])
+def get_futures_scalping_candidates(limit: int = Query(default=10, ge=1, le=20)) -> dict:
+    """Return a fresh liquidity-ranked USDT perpetual shortlist; not a directional signal."""
+    try:
+        return binance_futures_research_adapter.get_scalping_candidates(limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except BinanceFuturesResearchError as exc:
+        status = 451 if exc.status_code == 451 else 403 if exc.status_code == 403 else 503 if exc.status_code in (418, 429) else 502
+        headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
+        raise HTTPException(status_code=status, detail={
+            "source": "binance_futures", "error": str(exc),
+            "upstream_status": exc.status_code, "retry_after": exc.retry_after,
+            "data_status": "unavailable",
+        }, headers=headers)
+
+
 @app.get("/api/v1/analysis/futures-scalping/{symbol}", tags=["analysis"])
 def get_futures_scalping_research(symbol: str) -> dict:
     """Return fail-closed Binance USD-M Futures scalping research; never place orders."""
@@ -315,7 +332,7 @@ def data_quality() -> dict:
              "available_data": ["ticker_price", "recent_trade", "rolling_24h_statistics", "ohlcv_klines"],
              "limitations": ["Ticker endpoint has no source event timestamp; use recent_trade for event-time freshness.", "Recent trade is live_verified only when event age is within the requested threshold.", "Kline timestamps are candle boundaries, not latest-trade timestamps."]},
             {"exchange": "binance_futures", "status": "configured_not_checked", "live_verified": False,
-             "available_data": ["mark_and_index_price", "funding_history", "open_interest", "open_interest_history", "taker_flow", "global_long_short_ratio", "order_book_depth", "completed_ohlcv", "completed_1m_5m_15m_scalping_windows", "recent_futures_trade"],
+             "available_data": ["mark_and_index_price", "funding_history", "open_interest", "open_interest_history", "taker_flow", "global_long_short_ratio", "order_book_depth", "completed_ohlcv", "completed_1m_5m_15m_scalping_windows", "recent_futures_trade", "liquidity_ranked_usdt_perpetual_candidates"],
              "limitations": ["USD-M Futures public market data only; no account or order endpoints.", "Each section is loaded only when requested and cached for 60 seconds.", "Top-trader ratio endpoints requiring an API key are intentionally omitted.", "Historical liquidation event stream is not included; no liquidation risk score is produced."]},
             {"exchange": "coinbase", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["recent_trade", "ohlcv_candles"],
