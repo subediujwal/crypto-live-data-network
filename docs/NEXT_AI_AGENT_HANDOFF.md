@@ -1295,3 +1295,10 @@ See `docs/research/MANUAL_CONTINUATION_AUDIT_2026-12-25.md` for the exact read-o
 - Fixed the lock-contention path: while one request performs a refresh, other visitors now receive the still-valid cached report instead of a 503. If there is no unexpired cache, the endpoint still returns bounded 503/Retry-After.
 - Added backend regression test test_homepage_signal_serves_valid_cache_during_another_refresh.
 - The homepage signal now has conditional setup details, adaptive cache expiry, manual force-refresh cooldown, shared five-market deadline and valid-cache concurrency fallback. Full Actions tests remain blocked; do not merge or deploy.
+
+
+## 2026-12-25 — Final observed homepage branch checkpoint
+
+- Latest application logic commit 15e9758e8ca51d8da73aed7d498a28e6034f639f; latest backend regression commit 4b62b1ef5ea314d4fdcf3f1bd7942ed2fa05ef11; latest PR/docs head before this checkpoint 586bf1da4787bb1e1b958480b852c9b8be67c52d.
+- Exact-head push run 51745384035 failed with steps=null. No test command is confirmed to have run. Previous push/PR runs and retries also failed before steps. Do not merge on this basis.
+- PR #93 remains open/draft and mergeable. Full tests, live Binance verification and real desktop/iPhone browser checks remain release gates. No production deploy.
