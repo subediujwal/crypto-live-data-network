@@ -463,6 +463,7 @@ test("Futures scalping candidate discovery is manual and keeps volume ranking se
   assert.match(html, /id="futures-scalping-candidates"/);
   assert.match(source, /\/api\/v1\/analysis\/futures-scalping-candidates\?limit=10/);
   assert.match(source, /binance_usdm_futures_scalping_candidate_universe/);
+  assert.match(source, /futures-scalping-scan"\)\$\("futures-scalping-scan"\)\.addEventListener\("click",loadFuturesScalpingCandidates\)/);
   assert.match(source, /data-futures-scalping-pair/);
   assert.match(source, /Candidate discovery only · not a directional signal/);
   assert.match(source, /Analyze pair/);
