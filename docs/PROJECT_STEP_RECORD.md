@@ -1516,3 +1516,12 @@ Known gaps:
 - The section presents 1m/5m/15m evidence, candidate discovery, conditional LONG/SHORT/HOLD, indicative levels and evidence-quality reasons. It explicitly states that the current engine is deterministic and rules-based, not a generative AI model.
 - Updated frontend regression coverage for the section title, hero navigation, resource menu entry and honest engine description.
 - Verification remains pending on the exact branch head. No tests are claimed as passed; no merge, deployment, exchange account access or order execution occurred.
+
+
+### 2026-12-25 — Local partial verification and regression correction
+- Ran `python -m py_compile` against a local copy of the exact `app/analysis/futures_scalping.py`; syntax passed.
+- Ran 12 local isolated scalping-engine tests using the copied engine and indicator logic; all 12 passed (LONG, SHORT, HOLD gates, candle gap, stale trade/book/mark/OI, symbol/venue mismatch, and invalid pair).
+- Ran Node v22.16 `node --check` on the newly added Futures scalping UI functions and event handlers; syntax passed.
+- During local execution, the candle-gap test itself was found to mutate only open time, producing an invalid candle boundary before the intended gap check. Fixed the regression fixture to shift both open and close timestamps, preserving candle boundary validity; the 12-case local engine test then passed.
+- These are targeted local checks of copied source/snippets, **not** the full repository test suite or exact-commit CI. Adapter, API, request-budget, full frontend regression and integration tests remain unverified until Actions can allocate a runner.
+
