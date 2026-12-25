@@ -30,10 +30,10 @@ def _report(
             "live_verified": True,
             "freshness": {"age_ms": 100, "max_age_ms": 30_000},
             "price": "100", "size": "1",
-        } if verified and exchange == "binance" else None),
+        } if verified else None),
         "candle_window": {"exchange": exchange, "live_verified": False},
         "technical_analysis": {"latest_close": "100", "trend": "bullish", "rsi_14": 55.0},
-        "data_quality": {"recent_trade_live_verified": verified and exchange == "binance"},
+        "data_quality": {"recent_trade_live_verified": verified},
     }
 
 
@@ -52,6 +52,21 @@ def test_hourly_snapshot_requires_all_five_symbols_for_completed_status():
     assert snapshot["sources"] == ["binance"]
     assert snapshot["last_successful_scan_at"] == snapshot["generated_at"]
     assert snapshot["last_complete_scan_at"] == snapshot["generated_at"]
+
+
+
+def test_same_venue_bybit_trade_can_verify_a_fallback_report():
+    reports = [
+        _report(symbol, exchange="bybit", verified=True, fallback=True)
+        for symbol in publisher.SYMBOLS
+    ]
+    snapshot = publisher.build_snapshot(
+        reports, [], "2026-12-24T12:00:00+00:00",
+    )
+    assert snapshot["status"] == "completed"
+    assert snapshot["sources"] == ["bybit"]
+    assert snapshot["scan_counts"]["symbols_with_verified_recent_trade"] == 5
+    assert snapshot["scan_counts"]["fallback_symbols"] == 5
 
 
 def test_partial_and_unavailable_snapshots_report_exact_counts():
