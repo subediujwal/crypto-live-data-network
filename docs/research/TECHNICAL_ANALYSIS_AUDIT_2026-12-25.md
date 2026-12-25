@@ -57,3 +57,16 @@ The feature branch now fetches Binance server time on each route request (the ad
 - Commits: `0d5c0bad59257c68b65a3dfcef45a74949b00172` (route) and `58a7ee1c2ada26e8a1a9f49892e280bab884198c` (regression), on `fix/technical-analysis-server-time`; draft PR #115.
 - Exact-head push/PR Actions attempts continue to fail before runner allocation. Run `51804189148` / job `160154101881` and run `51804207596` / job `160154162889` show `runner_id=0` and `steps=[]`; no test command executed. This fix is source-reviewed but NOT TEST-VERIFIED.
 - No live Binance call, production change, merge, deployment, paid resource or trading action.
+
+
+
+## 2026-12-25 — Private multi-timeframe analyst candle-finality hardening
+- Independent audit found the private five-timeframe analyst path still called the candle cache without a Binance server-time reference. The adapter classified candle closure using local receipt time; the report then trusted `completed_candles_only` and did not independently revalidate candle continuity, OHLCV, source age or receipt age. This was weaker than the single-timeframe Technical Analysis path.
+- The analyst route now obtains one Binance server-time reference before launching its five timeframe jobs. If the clock is unavailable/restricted/invalid, it fails closed before fetching candles; it never falls back to local time.
+- Each timeframe now revalidates exact fixed-interval alignment and Binance inclusive close boundaries, full-window continuity, finite/positive OHLCV, completed-candle count, latest completed-candle age (one interval + 15s), and response receipt age (30s). It recomputes `is_closed` from the shared exchange clock even on cache hits and calculates indicators only from completed candles.
+- Analyst output now preserves the finality reference, completion clock, raw/completed counts and source/receipt freshness per timeframe; the API contract also exposes the shared Binance server-time timestamp.
+- Added API regressions for no local-clock fallback when Binance server time is restricted, 249 completed observations from a 250-row window with the forming candle excluded, and per-timeframe finality/freshness metadata. Updated existing analyst fixtures to provide realistic contiguous, timestamped OHLCV windows.
+- Additional Technical Analysis correction: a raw candle count equal to the requested limit is no longer sufficient to label a window complete; completeness is based on completed candles, with a regression for 59 completed out of 60 raw rows.
+- Code/test commits include `cf31a9d08f6dd43b4a648611f26d1176923c60af`, `aeb51777214106005e43548b4de54b7e15a47e58`, `23d8e44b09ae68f86b4204f2a333cfcdb4644c7c`, `8bdc58824005da2ecc7ac3b9a02644659a267494`, `9b19f362b98fc16161fb458d773fba70cb018894`, `46d9cd5ffe9181e09ceaf50dd92efe25f17548cd`, `19cf01a81fbd608cf421b7c64f7b744c21a6a3ed`, and `dce89b0e44aa648840d58fd948b082d0bfb3138e`, on `fix/technical-analysis-server-time`; draft PR #115.
+- Exact-head PR Actions run `51804639921` / job `160155541531` failed before runner allocation (`runner_id=0`, `steps=[]`). No pytest, JavaScript syntax or frontend regression command executed. All new and existing tests remain NOT VERIFIED.
+- Source-level review only; no live Binance request, production change, merge, deployment, paid resource or trading action.
