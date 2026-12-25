@@ -82,6 +82,9 @@ def validate_summary(payload: dict, symbol: str) -> dict:
     if (isinstance(candle_count, bool) or not isinstance(candle_count, int)
             or candle_count < completed_count or candle_count > CANDLE_LIMIT):
         raise ValueError("Research API candle count is missing or inconsistent with completed history.")
+    if ((data_status == "completed_candle_analysis" and candle_count != CANDLE_LIMIT)
+            or (data_status == "partial_candle_window" and candle_count >= CANDLE_LIMIT)):
+        raise ValueError("Research API completeness label does not match the returned candle count.")
     for age_key, limit_key in (("source_age_ms", "max_source_age_ms"),
                                ("receipt_age_ms", "max_receipt_age_ms")):
         age, maximum = window.get(age_key), window.get(limit_key)
