@@ -1366,3 +1366,14 @@ Known gaps:
 - Next: inspect exact-head CI status; if a runner starts, fix any actual failing step, run backend pytest and Node frontend tests, review final PR diff, then seek merge only after green CI. After merge, keep production deploy separately gated and verify the live homepage/API only after authorization.
 
 - Final reviewed PR head at this checkpoint: `44552cd7a35a4ea89070a93e4675093c146a4ca3`. Exact-head push run `51736228646` and pull-request run `51736231294` both failed before any steps were exposed; rerunning the PR job (`159936546058`) also failed with zero steps/logs. This is not evidence of a test assertion failure, but it means CI is still unverified. PR #93 remains draft and unmerged.
+
+
+## 2026-12-25 — Homepage signal concurrency hardening
+
+- Reviewed PR #93 end-to-end. The homepage UI and five-symbol backend scan were already implemented on feat/homepage-multi-coin-signals; they were not yet merged or deployed.
+- Found a concurrency defect: the endpoint held _homepage_signal_lock while all five symbol analyses ran, so concurrent homepage requests could block waiting for the lock with no bound.
+- Added HOMEPAGE_SIGNAL_LOCK_TIMEOUT_SECONDS = 0.25. A request that cannot acquire the refresh lock within 250 ms now receives HTTP 503 with Retry-After: 1 and an explicit temporarily-unavailable payload. The lock is released in finally.
+- Added test_homepage_signal_endpoint_fails_fast_when_another_refresh_holds_lock to verify status, retry header and payload. Existing test still covers five-symbol output and cache reuse.
+- Commits: 05800da2134be98cf618e24ba394dc631b0f6ead (route fix), 95ca6ebd7302d6dab46a6d2f9199e3c6d1c512b0 (regression test).
+- Exact-head Actions push run 51739741262 failed before exposing any steps (steps=null); this is consistent with the previously observed runner-allocation problem, but exact cause is not proven. It does not count as a test failure inside code and does not count as a pass. No local full test suite was run in this environment.
+- PR #93 remains draft/unmerged. Branch comparison against current main: 16 commits ahead, 4 behind; the four main-only commits are documentation changes. Synchronize and inspect before merge. No production deploy.
