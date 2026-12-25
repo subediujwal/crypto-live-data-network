@@ -646,6 +646,7 @@ body[data-view] .signal-scenario.unavailable{border-color:#4b5563}
 .private-memory-search{display:flex;gap:8px;min-width:min(100%,280px)}
 .private-memory-entry{padding:14px 0;border-top:1px solid #d6dce6;overflow-wrap:anywhere}
 .private-memory-entry-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.private-memory-entry-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:none}
 .private-memory-entry h4{margin:0 0 4px;font-size:16px}
 .private-memory-entry small{color:#64748b}
 .private-memory-entry p{line-height:1.55;white-space:normal;margin:10px 0}
