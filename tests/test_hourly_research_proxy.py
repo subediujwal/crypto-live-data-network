@@ -443,3 +443,38 @@ def test_research_summary_does_not_fallback_after_binance_rate_limit(monkeypatch
     assert response.headers["retry-after"] == "60"
     assert response.json()["detail"]["fallback_attempted"] is False
     assert calls == []
+
+
+def test_research_candle_cache_age_is_added_to_freshness_window():
+    market = {
+        "exchange": "binance",
+        "latest_completed_candle_age_ms": 3_600_000,
+    }
+    fresh = main._research_cache_freshness(market, 10, 3_600_000)
+    stale = main._research_cache_freshness(market, 20, 3_600_000)
+    assert fresh["fresh"] is True
+    assert fresh["candle_age_ms"] == 3_610_000
+    assert stale["fresh"] is False
+    assert stale["candle_age_ms"] == 3_620_000
+
+
+def test_bybit_cache_age_is_added_to_exchange_server_time_age():
+    market = {
+        "exchange": "bybit",
+        "latest_completed_candle_age_ms": 1_000,
+        "source_age_ms": 29_000,
+    }
+    fresh = main._research_cache_freshness(market, 0.5, 3_600_000)
+    stale = main._research_cache_freshness(market, 2, 3_600_000)
+    assert fresh["fresh"] is True
+    assert fresh["source_age_ms"] == 29_500
+    assert stale["fresh"] is False
+    assert stale["source_age_ms"] == 31_000
+
+
+def test_research_candle_cache_age_rejects_invalid_metadata():
+    assert main._research_cache_freshness({}, 1, 3_600_000)["fresh"] is False
+    assert main._research_cache_freshness(
+        {"exchange": "binance", "latest_completed_candle_age_ms": True},
+        0, 3_600_000,
+    )["fresh"] is False
