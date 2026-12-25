@@ -27,7 +27,7 @@ def _market(symbol, interval, now):
         "exchange": "bybit", "category": "spot", "symbol": symbol,
         "timeframe": interval, "source": "Bybit Spot OHLCV",
         "source_url": "https://api.bybit.com/v5/market/kline",
-        "source_timestamp": _iso(now), "source_age_ms": 0,
+        "source_timestamp": _iso(now), "source_timestamp_ms": int(now.timestamp() * 1000), "source_age_ms": 0,
         "received_at": _iso(now), "candles": candles,
     }
 
