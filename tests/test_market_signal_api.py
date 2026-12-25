@@ -347,3 +347,5 @@ def test_research_batch_rejects_cursor_from_a_different_screen_snapshot(monkeypa
     )
     assert response.status_code == 409
     assert response.json()["detail"]["data_status"] == "cursor_snapshot_mismatch"
+    missing_token = client.get("/api/v1/scanner/binance-spot/research-batch?offset=0&batch_size=1")
+    assert missing_token.status_code == 422
