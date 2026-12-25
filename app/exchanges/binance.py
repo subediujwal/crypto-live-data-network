@@ -144,17 +144,25 @@ class BinanceSpotAdapter:
             raise ExchangeDataError("Binance returned malformed JSON.") from exc
 
     def get_server_time_ms(self, timeout_seconds: float | None = None) -> int:
-        """Return Binance server time in milliseconds, cached briefly to bound requests."""
-        if timeout_seconds is not None and (
-            isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)) or timeout_seconds <= 0
+        """Return Binance server time in milliseconds, with a bounded cache-lock wait."""
+        budget = self.timeout_seconds if timeout_seconds is None else timeout_seconds
+        if (
+            isinstance(budget, bool) or not isinstance(budget, (int, float))
+            or not isfinite(float(budget)) or budget <= 0
         ):
-            raise ValueError("timeout_seconds must be positive when provided.")
-        with self._server_time_cache_lock:
+            raise ValueError("timeout_seconds must be a positive finite number.")
+        started = time.monotonic()
+        if not self._server_time_cache_lock.acquire(timeout=budget):
+            raise ExchangeDataError("Binance server-time cache wait exceeded the request deadline.")
+        try:
+            remaining_budget = budget - (time.monotonic() - started)
+            if remaining_budget <= 0:
+                raise ExchangeDataError("Binance server-time deadline expired before upstream IO.")
             now = time.monotonic()
             if self._server_time_cache_ms is not None and now - self._server_time_cache_at < 5:
                 return self._server_time_cache_ms
             url = f"{self.base_url}/api/v3/time"
-            payload = self._get_json(url, timeout_seconds=timeout_seconds)
+            payload = self._get_json(url, timeout_seconds=remaining_budget)
             if not isinstance(payload, dict):
                 raise ExchangeDataError("Binance returned an invalid server-time response.")
             try:
@@ -166,6 +174,8 @@ class BinanceSpotAdapter:
             self._server_time_cache_ms = server_time_ms
             self._server_time_cache_at = time.monotonic()
             return server_time_ms
+        finally:
+            self._server_time_cache_lock.release()
 
     @staticmethod
     def _validate_symbol(symbol: str) -> str:
