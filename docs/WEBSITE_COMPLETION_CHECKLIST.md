@@ -511,3 +511,17 @@ Known gaps:
 - Exact-head Actions run `51710218500` failed before any steps executed; the job had zero steps and no retrievable logs. No test result can be claimed.
 - Isolated checks passed for candle close conventions, interval alignment/gap rejection, analyst evidence eligibility, TTLCache single-flight timeout, and Binance price float-range validation. These are not repository pytest results.
 - Full backend pytest, FastAPI BUY/SELL/HOLD route integration, exact-head frontend tests and compile checks remain outstanding. Keep PR #88 draft; do not merge or deploy.
+
+
+## 2026-12-25 — PR #90 Technical Analysis and Hourly Analysis takeover
+
+- API PR #90: https://github.com/subediujwal/crypto-live-data-network/pull/90
+- Branch: `feat/technical-hourly-data-integrity`; code head at first CI attempt `40c7f60077bc64ba0b7f542fb42ada74be4cc6cb`; later commits add completed-candle response metadata and matching regression assertions.
+- Technical Analysis public route `/api/v1/analysis/binance/{symbol}` now obtains Binance server time, passes it to the candle adapter, and rejects non-contiguous/misaligned/malformed fixed-interval candle windows before calculating indicators. Monthly `1M` is explicitly rejected until calendar-boundary validation exists.
+- AI research summary `/api/v1/research/summary/{symbol}` now uses Binance server time, validates Binance candle continuity, and validates Bybit fallback candles using Bybit's response-level server time and exclusive close boundary. Venue provenance remains separate; Binance trades are never mixed with Bybit candles.
+- Research/technical responses expose the completion-time reference, completed-candle count and last completed candle close boundary.
+- Added `app/analysis/candles.py` plus unit/API tests for interval alignment, close-boundary conventions, gaps, duplicates, out-of-order windows, server-time propagation, and fail-closed behaviour.
+- Hourly Analysis audit found the endpoint is on-demand with process-local cache, while the separate GitHub Actions archive workflow is `workflow_dispatch` only. The previous UI incorrectly claimed an hourly schedule and estimated a “next scheduled check.” The UI now describes on-demand snapshots, cache TTL/age and process-local history. The archive metadata now says manual-only; no hourly schedule is claimed.
+- Exact-head Actions run `51712848323` failed before runner allocation: job had `runner_id=0`, zero steps and no logs. No backend/frontend repository test results are claimed from this run. Isolated Python checks passed for the new continuity logic.
+- PR #90 remains draft; do not merge or deploy until full backend tests and browser/API smoke verification are possible.
+- Important remaining hourly limitation: the process-local report cache/history are cleared by Render Free sleep/restart. The manual archive workflow is not an automatic hourly publisher. Durable scheduling/persistence remains open and must not be described as already operational.
