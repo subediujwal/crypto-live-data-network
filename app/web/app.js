@@ -685,12 +685,14 @@ function renderFuturesScalpingReport(report){
  const status=$("futures-scalping-status"),summary=$("futures-scalping-summary"),levels=$("futures-scalping-levels"),rows=$("futures-scalping-timeframes"),quality=$("futures-scalping-quality");
  if(!status||!summary||!levels||!rows||!quality)return;
  const signal=String(report.signal||"HOLD").toUpperCase(),market=report.current_market||{},scenario=report.scenario;
- status.textContent=String(report.research_status||"unknown").replaceAll("_"," ").toUpperCase()+" · generated "+(report.generated_at?new Date(report.generated_at).toLocaleString():"time unavailable");
+ status.textContent=String(report.research_status||"unknown").replaceAll("_"," ").toUpperCase()+" · generated "+(report.generated_at?new Date(report.generated_at).toLocaleString():"time unavailable")+" · "+safe(report.cache_status||"unknown")+" cache ("+safe(report.cache_age_seconds??"—")+"s)";
  summary.innerHTML='<div class="signal-summary-grid">'+
   '<article><span>RESEARCH STATE</span><b class="signal-pill '+(signal==="LONG"?"buy":signal==="SHORT"?"sell":"hold")+'">'+safe(signal)+'</b><small>Binance USD-M Futures</small></article>'+
   '<article><span>LAST TRADE</span><b>'+signalPrice(market.price,"USDT")+'</b><small>'+(market.live_verified===true?"Event-time verified":"Not verified")+' · '+safe(market.source_timestamp||"timestamp unavailable")+'</small></article>'+
   '<article><span>ORDER-BOOK SPREAD</span><b>'+signalPrice(report.derivatives?.spread_bps,"")+' bps</b><small>Fresh public depth snapshot</small></article>'+
-  '<article><span>MARK PRICE</span><b>'+signalPrice(report.derivatives?.mark_price,"USDT")+'</b><small>Separate from last trade</small></article></div>';
+  '<article><span>MARK PRICE</span><b>'+signalPrice(report.derivatives?.mark_price,"USDT")+'</b><small>Separate from last trade</small></article>'+
+  '<article><span>FUNDING RATE</span><b>'+signalPrice(Number(report.derivatives?.funding_rate)*100,"%")+'</b><small>Next funding '+safe(report.derivatives?.next_funding_time?new Date(report.derivatives.next_funding_time).toLocaleString():"Unavailable")+'</small></article>'+
+  '<article><span>OPEN INTEREST</span><b>'+signalPrice(report.derivatives?.open_interest,"")+'</b><small>'+safe(report.derivatives?.open_interest_status||"unavailable")+'</small></article></div>';
  if(scenario){
   levels.innerHTML='<article class="signal-scenario '+(signal==="LONG"?"buy":"sell")+'"><div class="signal-scenario-head"><h3>'+safe(signal)+' conditional setup</h3><span class="tag">Research only</span></div><div class="signal-level-grid">'+
    '<div><span>ENTRY REFERENCE RANGE</span><b>'+signalPrice(scenario.entry_range?.low,"USDT")+' – '+signalPrice(scenario.entry_range?.high,"USDT")+'</b></div>'+
