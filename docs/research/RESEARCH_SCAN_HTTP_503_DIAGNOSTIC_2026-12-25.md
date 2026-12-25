@@ -28,7 +28,7 @@ No code, service configuration, secrets, or production deployment were changed a
 
 Implemented on the PR branch:
 - Structured publisher failures now retain HTTP status, bounded JSON response details, Retry-After, retryability and attempt count.
-- Retries are limited to transient HTTP statuses (408, 425, 500, 502, 503, 504); 418/429 rate limits and 403/451 access restrictions are not retried and network errors, with exponential backoff and jitter.
+- Retries use bounded exponential backoff and jitter for eligible transient HTTP/network failures. HTTP 418 is never retried against Binance; 429 is retried only when the full Retry-After fits the publisher's bounded wait budget. HTTP 403/451 are not retried.
 - Retry-After supports delta-seconds and HTTP-date. If the server delay exceeds the retry bound, the publisher stops rather than retrying too early.
 - Malformed JSON, invalid response schema, wrong symbol identity and permanent HTTP statuses are not retried.
 - Report status requires all five unique configured symbols for `completed`; missing results are explicitly listed as unavailable.
@@ -240,7 +240,7 @@ Read-only error-level logs and text searches for Binance, Bybit, ExchangeDataErr
 
 ### Corrective work on PR #121
 
-The PR branch now preserves provider HTTP bodies/status/Retry-After, distinguishes 418/429 from transient 5xx, shares a venue-wide cooldown, fails closed instead of using Bybit to evade Binance 403/418/429/451, and uses Bybit only as a separately attributed fallback for eligible non-restriction failures. The publisher honours bounded Retry-After backoff. These changes address the likely failure mechanism, but current live API tests are still required to verify behavior.
+The PR branch preserves provider HTTP bodies/status/Retry-After, distinguishes 418/429 from transient 5xx, and shares a venue-wide cooldown. Binance 418 pauses Binance requests and permits independent Bybit Spot sourcing with separate candles and same-venue trades; 403/429/451 remain fail-closed. The publisher honours bounded Retry-After backoff. These changes address the likely failure mechanism, but current live API tests are still required to verify behavior.
 
 ## Production 418 finding and independent-provider recovery — 2026-12-25
 
