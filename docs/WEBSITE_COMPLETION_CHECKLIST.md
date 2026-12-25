@@ -529,3 +529,19 @@ Known gaps:
 - [ ] Obtain explicit approval before production deployment.
 
 See `docs/research/MANUAL_CONTINUATION_AUDIT_2026-12-25.md`.
+
+
+## Owner priority — homepage market-dashboard redesign (2026-12-25)
+- [x] Inspect current homepage and reference direction; confirmed current homepage was only a workspace introduction and Top 100 data/price APIs already exist.
+- [x] Create isolated branch `feat/homepage-market-dashboard-20261225` from main.
+- [x] Replace homepage intro with dark mobile-first market dashboard layout.
+- [x] Reuse existing Coinbase BTC/ETH latest-trade API and Top 100 market-cap API; no fabricated values or new provider.
+- [x] Add source-aware Top 100 leader list and Top 100-scoped 24h gainers/losers; exclude known stablecoin tickers from mover lists.
+- [x] Preserve timestamp/freshness and aggregated-not-live-verified disclaimers; add research/chart/search shortcuts.
+- [x] Add frontend regression tests for homepage structure, live price labels and mobile CSS.
+- [ ] Run exact-head CI (Node syntax, frontend regressions, full backend pytest).
+- [ ] Review visual behavior on mobile Safari and desktop; verify API failure/empty/stale states.
+- [ ] Update project record after exact CI results and prepare draft PR for owner review.
+- [ ] Production deployment remains separately gated by explicit owner approval.
+
+Implementation branch is draft work only; the live site is unchanged.
