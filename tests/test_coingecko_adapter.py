@@ -204,6 +204,11 @@ def test_coin_research_returns_attributed_profile_and_daily_ohlc():
     assert result["sections"]["history"]["status"] == "available"
     assert len(result["sections"]["history"]["data"]) == 2
     assert result["sections"]["history"]["data"][0]["volume"] is None
+    assert result["sections"]["markets"]["status"] == "unavailable"
+    assert result["sections"]["liquidity"]["status"] == "unavailable"
+    assert result["sections"]["news"]["status"] == "unavailable"
+    assert "markets" in result["unavailable"]
+    assert len(result["sections"]) == 12
     assert len(calls) == 2
     assert result["live_verified"] is False
 
