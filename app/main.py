@@ -139,6 +139,7 @@ def health() -> dict:
 HOURLY_RESEARCH_SYMBOLS = ("BTCUSDT", "ETHUSDT", "BNBUSDT", "XRPUSDT", "SOLUSDT")
 HOURLY_RESEARCH_CANDLES = 100
 _hourly_research_lock = threading.Lock()
+HOURLY_RESEARCH_LOCK_WAIT_SECONDS = 5.0
 _hourly_research_cache: dict = {"cached_at": 0.0, "report": None}
 _hourly_research_history: list[dict] = []
 _hourly_force_refresh_cooldown_seconds = 300
@@ -272,18 +273,40 @@ def get_hourly_research_report(report_name: str, force: bool = Query(default=Fal
     if report_name not in {"latest", "history"}:
         raise HTTPException(status_code=404, detail="Unknown research report.")
     if report_name == "history":
-        with _hourly_research_lock:
+        if not _hourly_research_lock.acquire(timeout=HOURLY_RESEARCH_LOCK_WAIT_SECONDS):
+            raise HTTPException(
+                status_code=503,
+                detail={
+                    "error": "Hourly research is being generated; history is temporarily busy.",
+                    "retry_after_seconds": 5,
+                    "data_status": "unavailable",
+                },
+                headers={"Retry-After": "5"},
+            )
+        try:
             return {
                 "schema_version": "1.0", "retention_runs": 24,
                 "reports": list(_hourly_research_history[-24:]),
                 "storage": "process_local",
                 "limitations": ["History is process-local and is cleared when the free service restarts or sleeps."],
             }
+        finally:
+            _hourly_research_lock.release()
 
     if force and os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
         raise HTTPException(status_code=403, detail="Forced report regeneration requires private application access.")
 
-    with _hourly_research_lock:
+    if not _hourly_research_lock.acquire(timeout=HOURLY_RESEARCH_LOCK_WAIT_SECONDS):
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "error": "An hourly research scan is already in progress.",
+                "retry_after_seconds": 5,
+                "data_status": "unavailable",
+            },
+            headers={"Retry-After": "5"},
+        )
+    try:
         now = time.monotonic()
         cached_report = _hourly_research_cache.get("report")
         cached_at = _hourly_research_cache.get("cached_at", 0.0)
@@ -319,7 +342,8 @@ def get_hourly_research_report(report_name: str, force: bool = Query(default=Fal
         _hourly_research_history.append(_hourly_research_history_entry(report))
         del _hourly_research_history[:-24]
         return {**report, "cache_status": "fresh", "cache_age_seconds": 0}
-
+    finally:
+        _hourly_research_lock.release()
 
 
 
