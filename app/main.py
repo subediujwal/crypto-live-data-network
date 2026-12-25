@@ -1029,12 +1029,20 @@ def get_multi_timeframe_analysis(
                 "deadline_seconds": MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS if require_server_time else None,
             })
         exchanges = sorted({item["exchange"] for item in successful})
+        restriction_observed = restricted_error is not None or (
+            isinstance(server_time_error, dict)
+            and server_time_error.get("upstream_status") in (403, 418, 429, 451)
+        ) or any(
+            item.get("restricted_provider") is True
+            or item.get("fallback", {}).get("primary_upstream_status") in (403, 418, 429, 451)
+            for item in results
+        )
         return {
             "results": results,
             "exchanges": exchanges,
             "fallback_used": any(item.get("fallback", {}).get("used") for item in successful),
             "server_time_error": server_time_error,
-            "restricted_provider": restricted_error is not None,
+            "restricted_provider": restriction_observed,
             "deadline_exceeded": any(item.get("deadline_exceeded") is True for item in results),
         }
 
