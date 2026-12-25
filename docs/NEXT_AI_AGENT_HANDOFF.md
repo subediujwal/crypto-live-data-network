@@ -1242,3 +1242,10 @@ See `docs/research/MANUAL_CONTINUATION_AUDIT_2026-12-25.md` for the exact read-o
 - No production merge, deployment, paid resource or trading functionality.
 
 Next: inspect the exact diff; run JavaScript syntax, frontend regression, full pytest and browser/mobile smoke checks. Fix any failure, then update this handoff and the project memory. Do not deploy without explicit owner approval.
+
+
+## PR #100 and CI runner status — 2026-12-25
+- Draft PR #100 opened: https://github.com/subediujwal/crypto-live-data-network/pull/100 (head `87e1b21a83268c1081332842b4ef028d2a7650cd`, base main). It is not merged and production is unchanged.
+- Exact-head Actions runs `51762760339` and `51762862028` completed as failure with job `steps: null`; run `51762892983` also initially failed with zero steps. These failures occurred before test execution. A retry of the latest run was queued as of this checkpoint (`job 160022169106`, status queued); recheck before reporting a final result.
+- Therefore JavaScript syntax, frontend regression tests and full backend pytest are NOT VERIFIED. Do not infer pass/fail of source tests from a runner allocation failure.
+- Browser validation on iPhone Safari/desktop and live endpoint verification remain pending. No deployment or merge.
