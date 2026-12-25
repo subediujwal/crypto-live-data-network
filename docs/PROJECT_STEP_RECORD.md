@@ -1503,3 +1503,10 @@ Implemented on PR #90:
 Commits: publisher `7094cdc763ea3df7a136c6201267561c418d9c1a`; regression test `230e90f958541e24cc6f9c750c21d71537ae3e40`.
 
 Verification remains static only; no Actions run was returned for this exact head. Tests remain unexecuted. PR #90 remains draft, unmerged and undeployed.
+
+
+## Latest exact-head CI result — 2026-12-25 (hourly archive safeguards)
+
+- Latest PR #90 head: `0b7832502fcc5b8388fcb4da28f51d8ca4a9db3d`.
+- GitHub Actions run `51716580638` reached completed/failure, but its job had zero executed steps and no retrievable logs; the step list is empty. It did not run the newly added archive tests or the backend suite.
+- No code test result can be claimed. Keep PR #90 draft and do not merge/deploy. Continue static review and seek a no-cost runner; do not purchase or upgrade GitHub/Render services.
