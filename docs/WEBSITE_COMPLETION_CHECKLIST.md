@@ -581,3 +581,13 @@ Implementation branch is draft work only; the live site is unchanged.
 - All overrides are scoped to `body:not([data-view])`; the existing individual research views retain their separate styling.
 - Added a frontend regression test for the dark homepage shell and mobile breakpoints.
 - Verification: `app/web/app.js` and `tests/frontend_market_data.test.cjs` parse successfully; CSS braces balanced (560/560); HTML has 101 unique IDs. This is static/syntax verification only. GitHub Actions test execution remains blocked by the previously recorded runner provisioning issue; no browser screenshot test was performed.
+
+
+### Homepage market-data integrity follow-up — 2026-12-25
+- [x] Fix homepage numeric coercion that displayed null 24h changes as 0.00%.
+- [x] Exclude assets with missing/empty/non-finite prices from homepage leader and mover rendering.
+- [x] Use one validated 24h-change parser for display, mover eligibility and sorting.
+- [x] Add regression coverage for missing change, missing price, stablecoin exclusion and positive/negative movers.
+- [ ] Execute the focused frontend test and full repository test suite on the exact updated branch head.
+- [ ] Complete iPhone Safari/desktop browser visual verification and production endpoint smoke checks after owner-approved release.
+- [ ] Keep PR #100 draft; production remains unchanged pending explicit owner approval.
