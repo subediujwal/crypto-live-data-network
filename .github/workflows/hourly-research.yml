@@ -1,6 +1,8 @@
-name: Manual market research archive
+name: Hourly market research archive
 
 on:
+  schedule:
+    - cron: "17 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -20,7 +22,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 1
-      - name: Collect research on explicit manual request
+      - name: Collect research and preserve diagnostic failures
         run: python scripts/publish_hourly_research.py
       - name: Publish the latest report and bounded history
         run: |
