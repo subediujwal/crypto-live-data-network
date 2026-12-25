@@ -46,6 +46,8 @@ def validate_summary(payload: dict, symbol: str) -> dict:
         raise ValueError("Research API venue identity is missing or inconsistent.")
     if not isinstance(request.get("fallback_used"), bool):
         raise ValueError("Research API fallback usage is not explicitly reported.")
+    if (exchange == "bybit") is not request.get("fallback_used"):
+        raise ValueError("Research API venue does not match its primary/fallback designation.")
     fallback = window.get("fallback")
     if not isinstance(fallback, dict) or fallback.get("used") is not request.get("fallback_used"):
         raise ValueError("Research API fallback metadata is missing or inconsistent.")
@@ -53,6 +55,11 @@ def validate_summary(payload: dict, symbol: str) -> dict:
         fallback.get("from") != "binance" or not request.get("fallback_reason")
     ):
         raise ValueError("Research API Bybit fallback reason/source is not explicitly reported.")
+    if not request.get("fallback_used") and (
+        fallback.get("from") is not None or fallback.get("reason") is not None
+        or request.get("fallback_reason") is not None
+    ):
+        raise ValueError("Research API reports fallback metadata despite using the primary venue.")
     if window.get("completion_time_reference") != "exchange_server_time":
         raise ValueError("Research API did not verify candle finality against exchange server time.")
     if window.get("source_timestamp_semantics") != "last_completed_candle_close_time":
