@@ -1533,3 +1533,5 @@ Known gaps:
 - PR #126 follow-up fixed a discovered null-cache-age bug: missing `cache_age_seconds` now displays `age unavailable`, not `0s`. Added a regression test. Updated app.js/test file compiled; 13 targeted V8 checks passed. Full Node/mobile/browser suites remain unrun.
 
 - Latest exact-head Actions runs after the data-contract and cache-age fixes: PR #124 run `51827959965` and PR #126 run `51827862704` both failed with `steps=null` and `logs_url=null`; no CI tests executed.
+
+- GitHub Status API checked at `2026-12-25T14:49:14Z`: `All Systems Operational`. Repository/org Actions settings and hosted-runner entitlement remain inaccessible/unverified; public status does not rule out account-specific runner policy.
