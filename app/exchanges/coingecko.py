@@ -551,9 +551,19 @@ class CoinGeckoAdapter:
             "history": history_section,
             "links": {"status": "available", "data": links_data, "source_timestamp": detail.get("last_updated"), "received_at": received_at},
         }
+        unsupported_sections = ("markets", "liquidity", "social", "community", "developer", "derivatives", "on_chain", "news")
+        for name in unsupported_sections:
+            sections[name] = {
+                "status": "unavailable",
+                "data": None,
+                "source": "not supplied by current CoinGecko adapter",
+                "source_timestamp": None,
+                "received_at": received_at,
+                "reason": "This section is not provided by the current free aggregated-data adapter; no substitute values are inferred.",
+            }
         available = [name for name, section in sections.items() if section.get("status") in {"available", "partial"}]
         partial_sections = [name for name, section in sections.items() if section.get("status") == "partial"]
-        unavailable = [name for name, section in sections.items() if section.get("status") == "unavailable"] + [name for name in ("markets", "liquidity", "social", "community", "developer", "derivatives", "on_chain", "news") if name not in sections]
+        unavailable = [name for name, section in sections.items() if section.get("status") == "unavailable"]
         result = {
             "schema_version": "1.0",
             "asset_id": coin_id,
