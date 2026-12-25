@@ -495,9 +495,15 @@ def test_futures_scalping_candidate_cache_refreshes_instead_of_returning_partial
         calls.append(url)
         path = urlparse(url).path
         if path.endswith("exchangeInfo"):
-            payload = {"symbols": []}
+            payload = {"symbols": [
+                {"symbol": "BTCUSDT", "status": "TRADING", "contractType": "PERPETUAL", "baseAsset": "BTC", "quoteAsset": "USDT"},
+                {"symbol": "ETHUSDT", "status": "TRADING", "contractType": "PERPETUAL", "baseAsset": "ETH", "quoteAsset": "USDT"},
+            ]}
         elif path.endswith("ticker/24hr"):
-            payload = []
+            payload = [{
+                "symbol": "ETHUSDT", "quoteVolume": "50000000", "lastPrice": "100",
+                "priceChangePercent": "1.5", "closeTime": now_ms,
+            }]
         else:
             payload = {"serverTime": now_ms}
         return json.dumps(payload).encode()
@@ -512,8 +518,8 @@ def test_futures_scalping_candidate_cache_refreshes_instead_of_returning_partial
 
     report = adapter.get_scalping_candidates(limit=5)
     assert report["cache_status"] == "fresh"
-    assert report["candidates"] == []
-    assert report["returned_candidates"] == 0
+    assert [row["symbol"] for row in report["candidates"]] == ["ETHUSDT"]
+    assert report["returned_candidates"] == 1
     assert len(calls) == 3
 
 
