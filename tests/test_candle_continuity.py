@@ -16,7 +16,7 @@ def closed_series(*hours, close_offset_ms=-1):
     return [
         {
             "open_time": (START + timedelta(hours=h)).isoformat(),
-            "close_time": (START + timedelta(hours=h, milliseconds=close_offset_ms)).isoformat(),
+            "close_time": (START + timedelta(hours=h + 1, milliseconds=close_offset_ms)).isoformat(),
         }
         for h in hours
     ]
