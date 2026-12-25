@@ -466,14 +466,17 @@ def test_futures_scalping_candidate_universe_is_cached_and_validates_limit():
 
     def http_get(url, timeout):
         calls.append(url)
-        if urlparse(url).path.endswith("exchangeInfo"):
+        path = urlparse(url).path
+        if path.endswith("exchangeInfo"):
             return json.dumps({"symbols": []}).encode()
-        return json.dumps([]).encode()
+        if path.endswith("ticker/24hr"):
+            return json.dumps([]).encode()
+        return json.dumps({"serverTime": int(datetime.now(timezone.utc).timestamp() * 1000)}).encode()
 
     adapter = BinanceFuturesResearchAdapter(http_get=http_get)
     first = adapter.get_scalping_candidates(limit=5)
     second = adapter.get_scalping_candidates(limit=5)
-    assert len(calls) == 2
+    assert len(calls) == 3
     assert first["cache_status"] == "fresh"
     assert second["cache_status"] == "cached"
     with pytest.raises(ValueError):
