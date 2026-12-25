@@ -500,10 +500,15 @@ def test_futures_scalping_candidate_universe_stops_if_server_time_is_unavailable
 
     def http_get(url, timeout):
         calls.append(url)
+        path = urlparse(url).path
+        if path.endswith("exchangeInfo"):
+            return json.dumps({"symbols": []}).encode()
+        if path.endswith("ticker/24hr"):
+            return json.dumps([]).encode()
         return json.dumps({"notServerTime": 1}).encode()
 
     adapter = BinanceFuturesResearchAdapter(http_get=http_get)
     with pytest.raises(BinanceFuturesResearchError):
         adapter.get_scalping_candidates(limit=5)
-    assert len(calls) == 1
-    assert urlparse(calls[0]).path == "/fapi/v1/time"
+    assert len(calls) == 3
+    assert urlparse(calls[-1]).path == "/fapi/v1/time"
