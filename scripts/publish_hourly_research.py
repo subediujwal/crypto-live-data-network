@@ -41,6 +41,8 @@ def validate_summary(payload: dict, symbol: str) -> dict:
         raise ValueError("Research API returned a different symbol or timeframe.")
     if request.get("requested_candles") != CANDLE_LIMIT:
         raise ValueError("Research API returned an unexpected requested candle count.")
+    if request.get("primary_exchange") != "binance":
+        raise ValueError("Research API primary venue is not Binance Spot as configured.")
     exchange = window.get("exchange")
     if exchange not in {"binance", "bybit"} or request.get("exchange") != exchange:
         raise ValueError("Research API venue identity is missing or inconsistent.")
