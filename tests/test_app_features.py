@@ -876,7 +876,6 @@ def test_request_budget_metrics_endpoint_requires_private_auth(monkeypatch):
 
 def test_analysis_endpoint_rejects_stale_completed_candle_window(monkeypatch):
     from app import main
-    interval_ms = _test_interval_ms("1h")
     candles = _valid_test_candles("1h", 60)
     shifted = []
     for candle in candles:
