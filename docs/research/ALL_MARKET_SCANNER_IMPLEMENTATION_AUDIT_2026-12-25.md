@@ -363,3 +363,10 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 - Re-ran the isolated V8 frontend regression harness after this change: 37/37 callbacks PASS; CSS/JS cache tokens match. This still does not replace official Node or backend Python tests.
 - Current Render service was re-read: branch `main`, plan `free`, `autoDeploy=no`, `autoDeployTrigger=off`, one Singapore instance. Latest live deploy remains `fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11`; scanner branch is not deployed. No service settings or deployments were changed.
 - PR #103 remains draft/open and unmerged. Exact current PR head was `473b0ef46d619d9c6cd5de2802ddec0d7613d419`; its push/PR Actions runs `51784394159` / `51784396539` were queued at last inspection. Verify their final job state before reporting.
+
+## 2026-12-25 — Latest branch-head CI confirmation
+
+- PR #103 exact head `b181b4944f8258169f7d4fd7d44c7be582f8cc26`; PR remains open, draft, unmerged and mergeable. Comparison against main: 228 commits ahead, zero behind; 21 changed files.
+- Exact-head Actions push run `51784444234` and PR run `51784448941` both concluded failure before steps. Jobs `160091203114` and `160091217900` returned `steps=null`; no test commands ran. This confirms the hosted-runner allocation/storage problem persists after the latest docs checkpoint.
+- Frontend source and isolated harness last verified 37/37 callbacks passing. Official Python/Node suites and live/browser checks remain unverified. Do not merge or deploy until those gates are cleared.
+- Render production remains on main commit `fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11`, free plan, autoDeploy disabled. No production changes.
