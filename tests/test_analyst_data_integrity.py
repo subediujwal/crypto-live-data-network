@@ -77,6 +77,7 @@ def test_analyst_cache_reclassifies_forming_candle_against_each_new_server_time(
     second_clock = last_close + 100
 
     prior = _make_market(symbol, first_clock, count=60)
+    prior["received_at"] = datetime.fromtimestamp(first_clock / 1000, timezone.utc).isoformat()
     forming = {
         "open_time": datetime.fromtimestamp(last_open / 1000, timezone.utc).isoformat(),
         "close_time": datetime.fromtimestamp(last_close / 1000, timezone.utc).isoformat(),
