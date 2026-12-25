@@ -795,27 +795,42 @@ def test_top_10000_refresh_retry_cooldown_returns_429_and_retry_after(monkeypatc
     assert response.json()["detail"]["retry_after_seconds"] == 75
 
 
-def _cache_test_candles(limit=60):
+def _cache_test_candles(limit=60, interval="1h", server_time_ms=None, *, close_time_inclusive=True):
+    interval_ms = {"1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}[interval]
+    if server_time_ms is None:
+        server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    current_open_ms = (server_time_ms // interval_ms) * interval_ms
+    first_open_ms = current_open_ms - (limit - 1) * interval_ms
     candles = []
     for index in range(limit):
+        open_ms = first_open_ms + index * interval_ms
+        close_ms = open_ms + interval_ms - (1 if close_time_inclusive else 0)
         close = 100 + index
         candles.append({
             "open": str(close - 0.5), "high": str(close + 1),
             "low": str(close - 1), "close": str(close), "volume": "10",
-            "open_time": str(index), "close_time": str(index + 1),
+            "open_time": datetime.fromtimestamp(open_ms / 1000, timezone.utc).isoformat(),
+            "close_time": datetime.fromtimestamp(close_ms / 1000, timezone.utc).isoformat(),
+            "is_closed": close_ms < server_time_ms if close_time_inclusive else close_ms <= server_time_ms,
         })
     return candles
 
 
-def _cache_test_market(symbol, interval, limit):
+def _cache_test_market(symbol, interval, limit, server_time_ms=None, *, exchange="binance"):
+    if server_time_ms is None:
+        server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    inclusive = exchange == "binance"
+    received_at = datetime.now(timezone.utc).isoformat()
     return {
-        "exchange": "binance", "symbol": symbol.upper(), "timeframe": interval,
-        "source": "test Binance Spot candles", "source_url": "https://example.invalid",
-        "received_at": "2026-12-25T12:00:00+00:00",
-        "source_timestamp": "2026-12-25T11:59:59+00:00",
+        "exchange": exchange, "symbol": symbol.upper(), "timeframe": interval,
+        "source": f"test {exchange.title()} Spot candles", "source_url": f"https://example.invalid/{exchange}",
+        "received_at": received_at,
+        "source_timestamp": received_at,
         "timestamp_semantics": "test candle boundary",
         "data_status": "timestamped_candles", "live_verified": False,
-        "candles": _cache_test_candles(limit),
+        "candles": _cache_test_candles(
+            limit, interval, server_time_ms, close_time_inclusive=inclusive
+        ),
     }
 
 
