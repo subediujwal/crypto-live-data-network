@@ -132,13 +132,15 @@ def test_global_coin_directory_route_uses_keyless_coinlore_search(monkeypatch):
 
 
 def test_top_market_cap_route_returns_exactly_100_aggregated_assets(monkeypatch):
+    from datetime import datetime, timezone
     from app import main
+    source_time = datetime.now(timezone.utc).isoformat()
     rows = [{
         "id": f"asset-{i}", "name": f"Asset {i}", "symbol": f"A{i}",
         "market_cap_rank": i, "price_usd": 100 - i,
-        "market_cap_usd": 1000000 - i, "change_24h_pct": 1.5,
-        "source_timestamp": "2026-12-24T00:00:00+00:00",
-        "received_at": "2026-12-24T00:00:01+00:00",
+        "market_cap_usd": 1000000 - i, "change_24h_pct": (50 - i) * 0.5,
+        "source_timestamp": source_time,
+        "received_at": source_time,
         "data_status": "aggregated_market_data", "live_verified": False,
     } for i in range(1, 101)]
     monkeypatch.setattr(main.coinpaprika_adapter, "get_top_market_cap", lambda **kwargs: {
@@ -155,8 +157,16 @@ def test_top_market_cap_route_returns_exactly_100_aggregated_assets(monkeypatch)
     assert body["live_verified"] is False
     assert all(coin["live_verified"] is False for coin in body["coins"])
     assert body["market_movers"]["universe"] == "Top 100 by market capitalization"
-    assert isinstance(body["market_movers"]["gainers"], list)
-    assert isinstance(body["market_movers"]["losers"], list)
+    assert len(body["market_movers"]["gainers"]) == 10
+    assert len(body["market_movers"]["losers"]) == 10
+    assert [row["symbol"] for row in body["market_movers"]["gainers"]] == [f"A{i}" for i in range(1, 11)]
+    assert [row["symbol"] for row in body["market_movers"]["losers"]] == [f"A{i}" for i in range(100, 90, -1)]
+    assert [row["change_24h_pct"] for row in body["market_movers"]["gainers"]] == sorted(
+        [row["change_24h_pct"] for row in body["market_movers"]["gainers"]], reverse=True
+    )
+    assert [row["change_24h_pct"] for row in body["market_movers"]["losers"]] == sorted(
+        [row["change_24h_pct"] for row in body["market_movers"]["losers"]]
+    )
 
 
 
@@ -917,6 +927,8 @@ def test_top_market_movers_ignore_boolean_and_non_finite_metrics():
     }
     coins = [
         {**base, "id": "bool-price", "symbol": "BPR", "price_usd": True, "change_24h_pct": 1},
+        {**base, "id": "negative-price", "symbol": "NEG", "price_usd": -1, "change_24h_pct": 2},
+        {**base, "id": "missing-change", "symbol": "MISS", "price_usd": 1, "change_24h_pct": None},
         {**base, "id": "nan-change", "symbol": "NAN", "price_usd": 1, "change_24h_pct": float("nan")},
         {**base, "id": "infinite-change", "symbol": "INF", "price_usd": 1, "change_24h_pct": float("inf")},
     ]
@@ -925,8 +937,8 @@ def test_top_market_movers_ignore_boolean_and_non_finite_metrics():
 
     assert result["gainers"] == []
     assert result["losers"] == []
-    assert result["excluded"]["missing_or_invalid_price"] == 1
-    assert result["excluded"]["missing_or_invalid_change"] == 2
+    assert result["excluded"]["missing_or_invalid_price"] == 2
+    assert result["excluded"]["missing_or_invalid_change"] == 3
 
 
 
