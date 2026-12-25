@@ -127,10 +127,28 @@ def test_research_summary_falls_back_on_candle_integrity_failure(monkeypatch):
         return _market("bybit", symbol, server_time, limit)
 
     monkeypatch.setattr(main.bybit_adapter, "get_klines", bybit_klines)
+
+    def bybit_recent_trade(symbol, max_age_seconds=30, category="spot"):
+        received = datetime.now(timezone.utc)
+        event = received - timedelta(milliseconds=500)
+        return {
+            "exchange": "bybit", "symbol": symbol, "price": "100",
+            "size": "1", "trade_id": "bybit-fresh-1", "side": "Buy",
+            "source_timestamp": event.isoformat(), "received_at": received.isoformat(),
+            "source_age_ms": 500,
+            "freshness": {"age_ms": 500, "max_age_ms": max_age_seconds * 1000},
+            "data_status": "verified_recent_trade", "live_verified": True,
+            "category": category,
+        }
+
+    monkeypatch.setattr(main.bybit_adapter, "get_recent_trade", bybit_recent_trade)
     report = main.get_research_summary("ETHUSDT", interval="1h", limit=50)
     assert calls == [("ETHUSDT", "1h", "spot")]
     assert report["request"]["fallback_used"] is True
     assert report["candle_window"]["exchange"] == "bybit"
     assert "continuity validation failed" in report["candle_window"]["fallback"]["reason"]
     assert report["candle_window"]["completed_candles_only"] is True
-    assert report["data_quality"]["recent_trade_live_verified"] is False
+    assert report["market_observation"]["exchange"] == "bybit"
+    assert report["market_observation"]["live_verified"] is True
+    assert report["data_quality"]["recent_trade_source"] == "bybit"
+    assert report["data_quality"]["recent_trade_live_verified"] is True
