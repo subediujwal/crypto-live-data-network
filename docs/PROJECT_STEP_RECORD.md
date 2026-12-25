@@ -1461,7 +1461,7 @@ Known gaps:
 
 ## 2026-12-25 — Latest homepage signal PR checkpoint
 
-- PR #93 latest head 2205a4e8b56c8c9db8511c6f170b5fbf19763722, open/draft, mergeable=true; 79 commits ahead, 0 behind.
-- Latest exact-head push and PR workflow runs 51744422501 and 51744426662 failed before exposing steps. No automated tests executed or passed.
+- PR #93 latest head at last check 909bd0987c4ec116782ec8952fc531eca258bbb5, open/draft, mergeable=true; 79 commits ahead, 0 behind.
+- Latest exact-head push runs 51744422501/51744573416 and PR runs 51744426662/51744577619 failed before exposing steps. No automated tests executed or passed.
 - Focused V8 syntax parsing and direct renderer fixture check passed; these do not replace pytest or Node test suite.
 - Remain blocked on Actions runner, live provider and real-browser checks; do not merge/deploy.
