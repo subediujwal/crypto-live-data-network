@@ -268,6 +268,7 @@ def publish(snapshot: dict, output_dir: Path) -> None:
     """Write latest.json and a bounded 24-run history file."""
     output_dir.mkdir(parents=True, exist_ok=True)
     latest_path = output_dir / "latest.json"
+    last_successful_path = output_dir / "last-successful.json"
     history_path = output_dir / "history.json"
     history = {"schema_version": "1.0", "retention_runs": HISTORY_LIMIT, "reports": []}
     if history_path.exists():
@@ -281,6 +282,12 @@ def publish(snapshot: dict, output_dir: Path) -> None:
     history["reports"] = history["reports"][-HISTORY_LIMIT:]
     latest_path.write_text(json.dumps(snapshot, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     history_path.write_text(json.dumps(history, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    # Preserve the last fully successful five-symbol snapshot across outages.
+    if snapshot["status"] == "completed":
+        last_successful_path.write_text(
+            json.dumps(snapshot, indent=2, ensure_ascii=False) + "\\n",
+            encoding="utf-8",
+        )
 
 
 def run(base_url: str, output_dir: Path) -> dict:
