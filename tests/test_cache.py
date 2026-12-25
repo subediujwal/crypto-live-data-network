@@ -98,3 +98,24 @@ def test_ttl_cache_rejects_invalid_configuration():
         TTLCache(ttl_seconds=0)
     with pytest.raises(ValueError):
         TTLCache(ttl_seconds=1, max_entries=0)
+
+
+def test_ttl_cache_deletes_one_value_and_reloads_it():
+    cache = TTLCache(ttl_seconds=10, max_entries=4)
+    calls = []
+
+    cache.get_or_create("keep", lambda: "kept")
+    cache.get_or_create("refresh", lambda: calls.append("old") or "old")
+    assert cache.delete("refresh") is True
+    assert cache.delete("missing") is False
+
+    value, status, _age = cache.get_or_create(
+        "refresh", lambda: calls.append("new") or "new"
+    )
+    kept, kept_status, _kept_age = cache.get_or_create("keep", lambda: "wrong")
+
+    assert value == "new"
+    assert status == "fresh"
+    assert kept == "kept"
+    assert kept_status == "cached"
+    assert calls == ["old", "new"]
