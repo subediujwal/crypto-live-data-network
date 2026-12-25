@@ -439,6 +439,40 @@ def test_assistant_html_snapshot_is_uncached_and_contains_readable_json(monkeypa
     assert "live_verified" in response.text
 
 
+def test_multi_timeframe_requires_server_time_and_never_falls_back_to_local_clock(monkeypatch):
+    from app import main
+    from app.exchanges.binance import ExchangeDataError
+
+    candle_calls = []
+    monkeypatch.setattr(
+        main.binance_adapter, "get_server_time_ms",
+        lambda **kwargs: (_ for _ in ()).throw(
+            ExchangeDataError("Binance server time unavailable", status_code=503)
+        ),
+    )
+    monkeypatch.setattr(
+        main.binance_adapter, "get_klines",
+        lambda *args, **kwargs: candle_calls.append("binance") or {},
+    )
+    monkeypatch.setattr(
+        main.bybit_adapter, "get_klines",
+        lambda *args, **kwargs: candle_calls.append("bybit") or {},
+    )
+
+    response = client.get(
+        "/api/v1/analysis/multi-timeframe/BTCUSDT?limit=60&require_server_time=true"
+    )
+
+    assert response.status_code == 503
+    detail = response.json()["detail"]
+    assert detail["server_time_error"]["upstream_status"] == 503
+    assert "no local-clock candle fallback" in detail["error"]
+    assert candle_calls == []
+    assert [item["timeframe"] for item in detail["results"]] == ["1h", "4h", "1d"]
+    assert all(item["server_time_required"] is True for item in detail["results"])
+    assert all(item["fallback"]["used"] is False for item in detail["results"])
+
+
 def test_multi_timeframe_analysis_keeps_each_timeframe_separate(monkeypatch):
     from app import main
     candles = _valid_test_candles("1h", 60)
