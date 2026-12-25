@@ -35,6 +35,7 @@ Tests: `pytest -q`
 - `GET /` — responsive research dashboard.
 - `GET /coin/BTCUSDT` — shareable Binance pair detail page with chart and analysis workspace.
 - `GET /api/v1/health` — process health, separate from feed verification.
+- `GET /api/v1/private-memory/status`, `/entries`, `/search` and `/entries/{id}` — authenticated owner-only encrypted memory API. Create/update/delete require the `X-CLDN-Memory-Request: 1` same-origin mutation header. These routes return 404 unless private mode is enabled.
 - `GET /api/v1/data-quality` — configured venues and limitations.
 - `GET /api/v1/coins/top-market-cap-10000` — exactly 10,000 CoinLore-ranked assets, 50 per page in the dashboard, with USD price, market cap, 24h change and separate provider/receipt timestamps. Uses 100 sequential 100-row pages from the keyless CoinLore API; successful payload cached for five minutes.
 - `GET /api/v1/coins/top-market-cap-10000/status` — read-only refresh status/progress; returns the complete snapshot only when a fresh complete cache is already available. It never starts provider work.
@@ -57,6 +58,10 @@ Recent-trade endpoints mark an observation verified only when the exchange event
 - `GET /api/v1/analysis/signal/BTCUSDT` — on-demand conditional BUY/SELL/HOLD research. BUY/SELL requires three completed Binance Spot candle windows verified against Binance server time plus a fresh same-pair event-time trade; if server time, candles, or trade freshness is unavailable, the result is HOLD. The server-time plus three-candle bundle has a 12-second aggregate deadline, with remaining time passed to provider requests. HTTP 403/418/429/451 access or rate restrictions stop further Binance requests and never trigger Bybit fallback. Shared process-local budget: 6 requests per 60 seconds. Evidence scores are not probabilities; no order execution is available.
 - `GET /api/v1/analysis/analyst/BTCUSDT` — private-mode-only five-timeframe research (15m, 1h, 4h, 6h, 1d), with fresh Binance, Bybit Spot and Coinbase recent-trade observations, quote/event-time alignment, and explicit partial-data states. Requires `APP_ACCESS_MODE=private` plus HTTP Basic authentication; the shared process-local budget is 3 requests per 60 seconds. Research only; no order execution.
 - `GET /docs` and `GET /openapi.json` — interactive and machine-readable API contracts.
+
+## Private AI memory workspace
+
+The private memory API is available only when APP_ACCESS_MODE=private and the server-side GitHub token plus Fernet encryption key are configured. It stores one encrypted snapshot in the private private-ai-memory-store branch of this repository; it does not write plaintext memories to the application filesystem. See docs/PRIVATE_AI_MEMORY.md for token scope, key generation, backup, limitations and ChatGPT integration constraints. The production Render service remains publicly configured until the owner separately configures private-mode environment variables and authorizes a deployment. Do not send credentials or encryption keys in chat or commit them to Git.
 
 ## Deployment
 - API/dashboard: https://crypto-live-data-network-api.onrender.com
