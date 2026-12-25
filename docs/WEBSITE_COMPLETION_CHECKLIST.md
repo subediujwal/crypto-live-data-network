@@ -713,3 +713,10 @@ No new provider was integrated. No free long-term public reusable feed is cleare
 - Added regression tests for valid Binance provenance, missing exchange clock, Bybit fallback rejection, insufficient sample, naive timestamp, stale hourly close, and preservation of last-good latest report. Fixed the timezone test to match the validator's actual error text.
 - Latest API source/test head: `bc8e124daf82d740e655521c78cb9319278362b7`. Actions run `51717579412` was queued; preceding run `51717572869` failed before any steps/logs. No backend tests are claimed as executed.
 - Keep hourly archive workflow manual-only. PR #90 remains draft and undeployed until exact-head tests run, API deployment is authorized, and a manual archive validates against live provider data.
+
+
+## 2026-12-25 — Cross-repository backtest status
+
+- New-research PR #5 adds a local-only Binance USD-M Futures chronological-holdout evaluator and CLI. Exact frontend source/test head `81141daacdbbb0a81b42eb66adfb4a74e5087e04` passed run `51718624807` (npm install, npm test, npm build).
+- The engine requires explicit Binance Futures aggTrades provenance, same-symbol/same-venue events, completed 1h/4h/1d candles and a source as-of cutoff; synthetic fixtures are test-only. It is not wired into the website UI and no real licensed historical trade-tape/candle dataset has been collected or supplied.
+- Backtesting is still incomplete: no walk-forward/regime validation, survivorship-complete universe, funding, liquidation/margin, exact fee tiers or depth/spread impact. No empirical performance or profitability conclusion is available. Do not mark the checklist backtesting section complete.
