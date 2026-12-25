@@ -1,6 +1,8 @@
-name: Manual market research archive
+name: Hourly market research publisher
 
 on:
+  schedule:
+    - cron: "0 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -20,17 +22,20 @@ jobs:
         with:
           ref: main
           fetch-depth: 1
-      - name: Collect research on explicit manual request
+      - name: Collect hourly research from the read-only API
         run: python scripts/publish_hourly_research.py
-      - name: Publish the latest report and bounded history
+      - name: Publish latest attempt, last successful report and bounded history
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/research/latest.json docs/research/history.json
+          if [ -f docs/research/last-successful.json ]; then
+            git add docs/research/last-successful.json
+          fi
           if git diff --cached --quiet; then
-            echo "Research report is unchanged; nothing to commit."
+            echo "Research archive is unchanged; nothing to commit."
           else
-            git commit -m "chore: publish hourly market research"
+            git commit -m "chore(research): publish hourly report [skip ci]"
             git pull --rebase origin main
             git push origin HEAD:main
           fi
