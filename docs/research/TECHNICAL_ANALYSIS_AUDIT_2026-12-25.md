@@ -1,0 +1,49 @@
+# Technical Analysis — Server-Time and Candle-Integrity Audit
+
+**Date:** 2026-12-25  
+**Repository:** `subediujwal/crypto-live-data-network`  
+**Feature branch / PR:** `fix/technical-analysis-server-time` / draft PR #115  
+**Base:** `main` at `69b7a359d9eedda99ad4870e6d3076c95fa8c687`  
+**Status:** Source hardening implemented; full repository and live-provider verification NOT VERIFIED.
+
+## Scope and actual failure mode
+
+The single-timeframe endpoint `GET /api/v1/analysis/binance/{symbol}` previously relied on a short-lived candle cache and adapter-side local-receipt candle finality. Cached candles could remain the input for indicators without a fresh exchange-clock finality check, and the response did not provide sufficient last-completed-candle provenance for a downstream AI consumer.
+
+The feature branch now fetches Binance server time on each route request (the adapter's clock cache is five seconds), then independently revalidates the cached candle window. The API remains historical technical analysis; candle data is not represented as a latest trade or as `live_verified`.
+
+## Implemented validation and response contract
+
+- Fixed interval map only: 1s, 1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h, 6h, 8h, 12h, 1d, 3d. Weekly and calendar-month intervals are rejected because their alignment is not a fixed duration.
+- Symbol, venue and timeframe identity are checked against the request.
+- Candle open/close times must be parseable, timezone-aware, aligned to the requested interval, strictly chronological, contiguous, and have Binance's inclusive close boundary (open + interval - 1 ms).
+- OHLC values must be finite and positive; volume finite and non-negative; high/low bounds internally consistent. JSON booleans are explicitly rejected as OHLCV numbers rather than converted to 1/0.
+- Candle completion is recomputed using `close_time < Binance server_time_ms`; the forming candle is excluded. At least 34 completed candles are required for MACD(12,26,9).
+- Latest completed close is limited to one interval plus 15 seconds old relative to exchange server time; local receipt age must be no more than 30 seconds (with a 5-second future tolerance).
+- Response distinguishes the last completed candle close, exchange server-time finality reference and timestamp, source/receipt ages, input/completed/requested counts, cache status/age, and `live_verified=false`.
+- HTTP 403/451 and 418/429 restrictions are surfaced. The adapter-wide shared cooldown is preserved, and any restriction invalidates a previously cached server-time value so a cached clock cannot mask a new access restriction.
+- Raw payloads used by the strict server-time route are stored under a separate cache key from the legacy analyst path, whose consumer still expects a precomputed analysis object. This prevents the raw `analysis=None` cache entry from contaminating the analyst cache.
+- The route validates provider response shape and all timestamp/continuity/OHLC evidence before calculating indicators; malformed `None` provider payloads and malformed values return an explicit upstream-data error rather than an internal TypeError/500.
+
+## Regression coverage added
+
+- `tests/test_analysis_candles.py`: interval alignment, inclusive close boundary, gaps, duplicates, order, malformed/naive times, empty data, invalid interval, invalid OHLC bounds, non-finite/non-positive values, boolean OHLCV values, and non-object candle rows.
+- `tests/test_app_features.py`: valid source-aware output with independently calculated EMA20 fixture; malformed bool/None OHLCV; non-object provider payload; route behavior and cache/clock scenarios; analyst vs server-clocked cache separation.
+- `tests/test_binance_adapter.py`: server-time caching, invalid clock payload, shared rate-limit cooldown, HTTP 451 and invalidation of the previously cached server clock.
+- `tests/frontend_market_data.test.cjs`: independent symbol/timeframe control, provenance display, null-safe indicators, freshness/error states.
+
+## Verification evidence and limitations
+
+- An isolated copied-source helper harness ran `pytest -q tests/test_analysis_candles.py`: **26 passed**. This is limited to the copied candle-helper file and its test file; it is not the repository-wide test suite or a full FastAPI/frontend run.
+- The connected GitHub workflow is repeatedly failing before runner allocation. Latest observed PR run `51802155616` on head `1f6153463a69338c5961dd097710cfc59476d554` was queued at the latest check; earlier PR runs for this branch completed failure with `runner_id=0` and `steps=[]`. No checkout, dependency installation, pytest, Node syntax check or frontend regression command has run on the current head.
+- A local full repository clone was attempted, but this runtime could not resolve `github.com`; full local repository testing could not be performed.
+- No live Binance endpoint probe, actual browser/device visual review, production merge or deployment was performed.
+- Keep PR #115 draft until exact-head CI runs in a functioning no-cost environment and a live read-only verification can be completed without bypassing exchange restrictions. Do not merge/deploy without the owner's separate approval.
+
+## Next actions
+
+1. Execute focused adapter/API/frontend tests and the full backend/frontend suite against the exact current PR head using a functioning free runner or owner-authorized local checkout.
+2. Independently verify Binance server-time, candles, event-time and receipt-time behavior with public endpoints only; if region/access restrictions apply, stop and report them.
+3. Validate UI behavior in desktop and iPhone Safari, including stale, partial, malformed, rate-limited and unavailable states.
+4. Complete the separate private multi-timeframe analyst finality review; this PR intentionally scopes only the single-timeframe route.
+5. Keep provider licensing and production deployment as independent release gates.
