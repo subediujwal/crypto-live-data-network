@@ -1521,3 +1521,8 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Actions run 51779632844 for code head 0f9a50bd5b9ba429e284fd03cb32cae380cbd254 failed with job 160075812604 steps=null; logs 404 BlobNotFound. No test command ran; CI NOT VERIFIED.
 - Isolated V8 checks passed for two-batch full scan/pacing, pause, session restore, profile/chart navigation, evidence reasons and rejection of incomplete cursor coverage without progress.
 - PR stays draft; no merge/deploy. Production autoDeploy off.
+
+
+## 2026-12-25 — Latest Actions runner status
+
+- Documentation head 4d41c24dbedfadeb7317b683f49a5a5d1da6060b run 51779732438 failed with job 160076132934 steps=null and 404 BlobNotFound logs. No tests ran; CI runner provisioning remains the blocker.
