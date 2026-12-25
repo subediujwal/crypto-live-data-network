@@ -736,3 +736,11 @@ Implementation branch is draft work only; the live site is unchanged.
 - [x] Added docs/BINANCE_MARKET_DATA_LICENSE_REVIEW.md with source URLs, project-specific implications and the exact written clarification required.
 - [ ] Obtain written Binance clarification or qualified legal review for this non-monetized public website/API and derived real-time research display. Until then, public redistribution clearance remains NOT CLEARED; non-commercial intent alone is insufficient.
 - [ ] Review Coinbase, CoinPaprika, CoinLore and other provider terms independently before marking the complete network licensing gate clear.
+
+
+### 2026-12-25 — Actions infrastructure scope narrowed
+
+- [x] Checked the public GitHub Status page after the latest runner-allocation failures: Actions was listed Operational and the status page reported no incidents for 2026-12-25 at the time checked.
+- [ ] Repository/organization Actions settings, hosted-runner entitlement and usage/billing restrictions remain unverified. The connected GitHub integration does not expose the required private administration/settings endpoints; its generic fetch rejected the Actions permissions/workflows settings endpoints as unsupported. No billing or secrets changes were attempted.
+- [ ] Because the public status page is green while this repository's jobs still have runner_id=0 / steps=null / logs_url=null, do not attribute the failure to a confirmed GitHub-wide outage. The cause remains unresolved and may be repository/account-specific or a runner provisioning issue.
+- [ ] Required owner-side check: open repository Settings → Actions → General and verify Actions is enabled and the selected workflow permissions allow this workflow; check the account/org Actions usage and hosted-runner availability without purchasing capacity. If settings are correct, provide an approved no-cost local checkout/runtime or restore GitHub-hosted runner allocation.
