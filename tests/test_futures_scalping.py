@@ -15,7 +15,7 @@ def _snapshot(direction="LONG"):
     timeframes = []
     for timeframe, step in intervals.items():
         end = int(now.timestamp() * 1000) - 10_000
-        start = end - 100 * step
+        start = (end // step - 100) * step
         candles = []
         for index in range(100):
             open_ms = start + index * step
@@ -32,7 +32,7 @@ def _snapshot(direction="LONG"):
         timeframes.append({
             "timeframe": timeframe, "exchange": "binance_futures", "symbol": "BTCUSDT",
             "status": "available", "source": "Binance USD-M Futures public REST API",
-            "source_timestamp": _iso(now - timedelta(seconds=10)),
+            "source_timestamp": datetime.fromtimestamp(candles[-1]["close_time_ms"] / 1000, timezone.utc).isoformat(),
             "received_at": _iso(now - timedelta(seconds=2)),
             "finality_reference": "binance_server_time", "candles": candles,
         })
