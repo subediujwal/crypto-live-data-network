@@ -179,6 +179,9 @@ def test_publish_keeps_latest_and_only_last_24_history_entries(tmp_path):
     assert len(history["reports"]) == publisher.HISTORY_LIMIT
     assert history["reports"][-1]["generated_at"] == latest["generated_at"]
     assert history["reports"][-1]["symbols_completed"] == 5
+    assert history["reports"][-1]["symbols_with_verified_recent_trade"] == 5
+    assert history["reports"][-1]["symbols_with_unverified_freshness"] == 0
+    assert history["reports"][-1]["fallback_symbols"] == 0
 
 
 def test_last_successful_report_survives_an_unavailable_attempt(tmp_path):
