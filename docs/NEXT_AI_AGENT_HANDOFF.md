@@ -1494,3 +1494,10 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Exact-head CI lookup for `1d3044dcb9214bfaf753a2369ffbce5372811812` returned no push/PR runs and no status checks at inspection time. Prior docs head `a251cc9d9f7fde153e88a97b595ee8e5425bca54` had runs `51778986781` and `51778988868` fail with jobs returning `steps=null`; no test commands or logs were available. Tests remain NOT VERIFIED.
 - Continue by inspecting the exact current branch head, then pursue real execution of `python -m pip install -e ".[dev]"`, `node --check app/web/app.js`, `pytest -q`, and `node --test tests/frontend_market_data.test.cjs` on a functioning existing runner/local environment. Do not spend or upgrade. Also complete browser desktop/mobile and reachable development API checks, especially exact-symbol profile lookup and Binance Spot pair candles.
 - PR #103 stays draft. Production remains unchanged; keep Render auto-deploy off and do not deploy without explicit user approval.
+
+
+## 2026-12-25 — Latest exact-head CI failure after scanner correction
+- Latest branch head before this handoff update: `20c14f151d968f80d7eb470b665141a8284022d8`.
+- Actions push run `51779391522` completed with failure; job `160075038531` returned no steps. Job log fetch returned HTTP 404 `BlobNotFound`. No evidence that checkout, package install, pytest, or Node tests started. Test status remains NOT VERIFIED; do not describe this as code tests failing or passing.
+- No repeated retry was started. Next operator needs an existing functioning hosted/local runner (without spending/upgrading) to run the exact workflow commands and return complete output. Then do desktop/mobile browser checks and real scanner API/profile/chart checks on a reachable development deployment.
+- PR #103 remains draft; production remains on main with Render auto-deploy disabled. Do not merge or deploy until verification and explicit deployment approval gates are satisfied.
