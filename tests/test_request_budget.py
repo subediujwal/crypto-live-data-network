@@ -101,6 +101,8 @@ def test_default_budgets_cover_expensive_routes_not_health_or_status():
         ("analyst-report", "/api/v1/analysis/analyst/"),
         ("coin-directory-search", "/api/v1/coins"),
         ("coinpaprika-top100", "/api/v1/coins/top-market-cap"),
+        ("scanner-screen", "/api/v1/scanner/binance-spot/screen"),
+        ("scanner-research-batch", "/api/v1/scanner/binance-spot/research-batch"),
     }
     actual = {(rule.name, rule.path) for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS}
     assert expected.issubset(actual)
@@ -175,3 +177,10 @@ def test_analyst_report_budget_is_private_only_and_bounded():
     assert rule.limit == 3
     assert rule.window_seconds == 60
     assert rule.private_only is True
+
+
+def test_scanner_global_budgets_bound_refresh_and_batch_provider_load():
+    screen = next(rule for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS if rule.name == "scanner-screen")
+    batch = next(rule for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS if rule.name == "scanner-research-batch")
+    assert (screen.limit, screen.window_seconds, screen.exact) == (2, 60, True)
+    assert (batch.limit, batch.window_seconds, batch.exact) == (6, 60, True)
