@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.memory import api as memory_api
-from app.memory.store import MemoryStoreNotConfigured
+from app.memory.store import MemoryStoreNotConfigured, MemoryStoreUnavailable
 
 
 client = TestClient(app)
@@ -187,3 +187,37 @@ def test_memory_status_and_storage_responses_are_not_cached(monkeypatch):
     for path in ("/api/v1/private-memory/status", "/api/v1/private-memory/entries"):
         response = client.get(path, headers=basic_headers())
         assert response.headers["cache-control"] == "no-store"
+
+
+def test_private_memory_error_responses_are_never_cached(monkeypatch):
+    # Validation and storage errors are still memory API responses and must
+    # never be cached by browsers or intermediaries.
+    enable_private_mode(monkeypatch)
+
+    invalid = client.get(
+        "/api/v1/private-memory/entries?limit=101",
+        headers=basic_headers(),
+    )
+    assert invalid.status_code == 422
+    assert invalid.headers["cache-control"] == "no-store"
+    assert invalid.headers["pragma"] == "no-cache"
+
+    def unavailable_store():
+        raise MemoryStoreUnavailable("storage unavailable")
+
+    monkeypatch.setattr(memory_api, "get_memory_store", unavailable_store)
+    unavailable = client.get(
+        "/api/v1/private-memory/entries",
+        headers=basic_headers(),
+    )
+    assert unavailable.status_code == 503
+    assert unavailable.headers["cache-control"] == "no-store"
+    assert unavailable.headers["pragma"] == "no-cache"
+
+
+def test_private_memory_hidden_route_response_is_never_cached(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    response = client.get("/api/v1/private-memory/status")
+    assert response.status_code == 404
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["pragma"] == "no-cache"
