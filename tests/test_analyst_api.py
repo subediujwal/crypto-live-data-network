@@ -166,6 +166,10 @@ def test_analyst_api_requires_basic_auth_and_returns_five_timeframe_report(monke
     assert report["timeframes"][0]["analysis_candle_count"] == 249
     assert report["timeframes"][0]["completed_candles_only"] is True
     assert report["timeframes"][0]["finality_reference"] == "binance_server_time"
+    assert report["timeframes"][0]["completion_time_timestamp"]
+    assert report["timeframes"][0]["input_candles"] == 250
+    assert report["timeframes"][0]["completed_candle_count"] == 249
+    assert report["timeframes"][0]["freshness"]["status"] == "partial"
     assert report["timeframes"][0]["completed_candles_only"] is True
     assert report["data_quality"]["source_timestamp_coverage"] == "complete"
     assert report["data_quality"]["source_timestamped_timeframes"] == 5
