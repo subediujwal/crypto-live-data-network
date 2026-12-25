@@ -193,9 +193,12 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
     signal, direction = "HOLD", None
     evidence, scenarios = {}, {"bullish": None, "bearish": None}
     restricted = isinstance(market_report, dict) and market_report.get("restricted_provider") is True
+    deadline_exceeded = isinstance(market_report, dict) and market_report.get("request_deadline_exceeded") is True
     if restricted:
         reasons.append("Binance reported an access or rate restriction, so no directional signal is eligible.")
-    if all_valid and trade_valid and not restricted:
+    if deadline_exceeded:
+        reasons.append("The aggregate request deadline expired before all required market evidence was safely obtained.")
+    if all_valid and trade_valid and not restricted and not deadline_exceeded:
         analyses = {row["timeframe"]: row["analysis"] for row in normalized_rows}
         candidates = (
             ("bullish", "bullish", lambda x: 50 < x < 75, lambda x: x > 0, "bullish", "higher_highs_higher_lows"),
