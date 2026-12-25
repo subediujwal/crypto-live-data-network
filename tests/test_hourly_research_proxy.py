@@ -353,3 +353,25 @@ def test_research_summary_preserves_bybit_rate_limit_status(monkeypatch):
     detail = response.json()["detail"]
     assert detail["binance"]["upstream_status"] == 503
     assert detail["bybit"]["upstream_status"] == 429
+
+
+def test_research_summary_does_not_fallback_after_binance_rate_limit(monkeypatch):
+    main._RESEARCH_SUMMARY_CANDLE_CACHE.clear()
+    from app.exchanges.binance import ExchangeDataError
+
+    calls = []
+
+    def binance_rate_limit(*args, **kwargs):
+        raise ExchangeDataError("Binance rate limited.", status_code=429, retry_after="60")
+
+    def bybit_should_not_run(*args, **kwargs):
+        calls.append(True)
+        raise AssertionError("A Binance rate limit must not be bypassed with Bybit.")
+
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", binance_rate_limit)
+    monkeypatch.setattr(main.bybit_adapter, "get_klines", bybit_should_not_run)
+    response = client.get("/api/v1/research/summary/BNBUSDT?interval=1h&limit=100")
+    assert response.status_code == 429
+    assert response.headers["retry-after"] == "60"
+    assert response.json()["detail"]["fallback_attempted"] is False
+    assert calls == []
