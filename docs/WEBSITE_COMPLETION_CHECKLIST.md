@@ -502,3 +502,12 @@ Known gaps:
 - Isolated checks passed for candle interval/continuity, analyst eligibility, TTLCache single-flight timeout and Binance price float-range validation. These are not repository tests.
 - The deadline flag now forces HOLD in the signal builder even if other evidence fields appear valid; a regression test covers it.
 - Keep PR #88 draft. Do not merge or deploy until the full test gate and independent review pass.
+
+
+## 2026-12-25 — Latest Task A code and CI checkpoint
+
+- Latest PR #88 code head: `91e08d081a9ba730de340be1b5a63d6d76bd5d07`; current branch also contains documentation-only audit updates. PR remains draft and structurally mergeable.
+- Added bounded Binance server-time cache-lock waiting so the caller's remaining deadline covers server-time cache-lock contention as well as the request gate and upstream HTTP call.
+- Exact-head Actions run `51710218500` failed before any steps executed; the job had zero steps and no retrievable logs. No test result can be claimed.
+- Isolated checks passed for candle close conventions, interval alignment/gap rejection, analyst evidence eligibility, TTLCache single-flight timeout, and Binance price float-range validation. These are not repository pytest results.
+- Full backend pytest, FastAPI BUY/SELL/HOLD route integration, exact-head frontend tests and compile checks remain outstanding. Keep PR #88 draft; do not merge or deploy.
