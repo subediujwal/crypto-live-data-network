@@ -842,7 +842,7 @@ if(scannerMarketRows)scannerMarketRows.addEventListener("click",async event=>{
   const assetSymbol=symbol.endsWith("USDT")?symbol.slice(0,-4):symbol;
   const params=new URLSearchParams({search:assetSymbol,page:"1",limit:"20"});
   const result=await get("/api/v1/coins?"+params.toString());
-  const matches=Array.isArray(result.coins)?result.coins.filter(coin=>String(coin.symbol||"").toUpperCase()===assetSymbol&&/^\\d{1,20}$/.test(String(coin.id||""))):[];
+  const matches=Array.isArray(result.coins)?result.coins.filter(coin=>String(coin.symbol||"").toUpperCase()===assetSymbol&&/^\d{1,20}$/.test(String(coin.id||""))):[];
   const exact=matches.sort((a,b)=>Number(a.market_cap_rank||a.provider_rank||999999)-Number(b.market_cap_rank||b.provider_rank||999999))[0];
   if(!exact)throw new Error("No matching CoinLore research profile was found for "+symbol+".");
   tab.location.replace("/asset/"+encodeURIComponent(exact.id));
