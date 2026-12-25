@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-25  
 **Repository:** `subediujwal/crypto-live-data-network`  
-**Active development branch:** `main`  
+**Active development branch:** `feat/private-ai-memory-workspace-20261225` (private memory feature branch; not merged)  
 **Purpose:** The single durable source of truth for unfinished website work. Read this file before every website task, verify the current repository state, complete items in order, run audits/tests, then update this file and `docs/NEXT_AI_AGENT_HANDOFF.md` before moving to the next item.
 
 ## Completion standard
@@ -660,3 +660,18 @@ Implementation branch is draft work only; the live site is unchanged.
 - [ ] End-user browser verification of the rendered dark theme and fingerprinted CSS/JS responses is still pending. The available web retrieval client cannot access this Render host; ask owner to open the site and hard-refresh once, then inspect Render request logs for the new asset URLs if further proof is needed.
 - [ ] GitHub Actions runner allocation remains unavailable; automated pytest/CI checks were not executed. Eight independent source-level static checks passed earlier, but must not be represented as automated tests.
 - Note: production release was intentionally made at the owner's explicit request despite the disclosed CI and browser-visual verification gaps.
+
+
+### Priority 0 — Private AI Memory Workspace (feature branch)
+- [x] Confirm the main application had only documentation memory and no persistent private-memory API/store.
+- [x] Audit current access control: the API defaults to public mode; existing opt-in HTTP Basic middleware protects all routes except GET health in private mode.
+- [x] Implement a dedicated private-only FastAPI memory API for status, list, search, get, create, update and delete.
+- [x] Encrypt the complete bounded memory snapshot with Fernet before writing to a private GitHub storage branch. Never persist plaintext to local disk or an unencrypted fallback.
+- [x] Use a fine-grained GitHub Contents API token from server environment only; use GitHub blob SHA optimistic concurrency and reject stale writes with HTTP 409.
+- [x] Require APP_ACCESS_MODE=private plus HTTP Basic authentication for all memory routes; require X-CLDN-Memory-Request: 1 for mutations; add no-store response headers and bounded read/write request budgets.
+- [x] Add a dedicated Private AI Memory website workspace with manual create, list, search and delete actions.
+- [x] Add deterministic storage/API/frontend regression tests and document owner setup, key backup, token scope, commit-history retention and ChatGPT integration constraints.
+- [ ] Execute focused storage/API tests, full backend pytest, JavaScript syntax and frontend regressions on exact branch HEAD. GitHub Actions runner allocation is still blocked; no test pass is claimed.
+- [ ] Complete independent source/security review, including Basic-auth brute-force exposure, GitHub token scoping, concurrency and encrypted Git history retention.
+- [ ] Owner to configure private-mode credentials and separately approve a deployment before any hosted authentication or end-to-end memory verification. Production currently remains public and unchanged.
+- [ ] Validate direct ChatGPT MCP integration only if the account/workspace plan supports custom MCP connections. The currently observed Free plan uses the connected GitHub app for project documentation; no direct custom MCP connection is claimed.
