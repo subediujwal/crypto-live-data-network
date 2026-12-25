@@ -162,13 +162,16 @@ def fetch_summary(base_url: str, symbol: str) -> dict:
 def build_snapshot(results: list[dict], errors: list[dict], generated_at: str,
                    started_at: str | None = None) -> dict:
     """Build an honest coverage/status report; incomplete coverage is never completed."""
-    successful_symbols = {
-        item.get("request", {}).get("symbol")
-        for item in results if isinstance(item, dict) and isinstance(item.get("request"), dict)
-    }
-    successful_symbols.discard(None)
     requested_symbols = set(SYMBOLS)
-    scanned_symbols = successful_symbols.intersection(requested_symbols)
+    normalized_results = []
+    successful_symbols = set()
+    for item in results:
+        request_info = item.get("request") if isinstance(item, dict) else None
+        symbol = request_info.get("symbol") if isinstance(request_info, dict) else None
+        if symbol in requested_symbols and symbol not in successful_symbols:
+            normalized_results.append(item)
+            successful_symbols.add(symbol)
+    scanned_symbols = successful_symbols
     normalized_errors = list(errors)
     recorded_failures = {
         item.get("symbol") for item in normalized_errors if isinstance(item, dict)
@@ -204,7 +207,7 @@ def build_snapshot(results: list[dict], errors: list[dict], generated_at: str,
         if item.get("candle_window", {}).get("exchange")
     })
     fallback_count = sum(
-        1 for item in results if item.get("request", {}).get("fallback_used") is True
+        1 for item in normalized_results if item.get("request", {}).get("fallback_used") is True
     )
     return {
         "schema_version": "1.1",
@@ -226,7 +229,7 @@ def build_snapshot(results: list[dict], errors: list[dict], generated_at: str,
             "symbols_with_verified_recent_trade": fresh_verified,
             "fallback_symbols": fallback_count,
         },
-        "reports": results,
+        "reports": normalized_results,
         "errors": normalized_errors,
         "limitations": [
             "Coverage is limited to the five named USDT pairs; it is not a scan of every listed cryptocurrency.",
