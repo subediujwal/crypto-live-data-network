@@ -39,11 +39,9 @@ def test_dashboard_and_static_assets_are_served():
     assert 'class="resource-grid"' not in page.text
     assert 'id="global-search"' in page.text
     assert 'data-open-view="hourly-research"' in page.text
-    assert 'id:"top-gainers"' not in script.text
-    assert 'id:"top-losers"' not in script.text
-    assert 'id="top-gainers-rows"' not in page.text
-    assert 'id="top-losers-rows"' not in page.text
-    assert "function renderTopMovers()" not in script.text
+    assert 'id="market-gainers-list"' in page.text
+    assert 'id="market-losers-list"' in page.text
+    assert "function renderTopMarketMovers(" in script.text
     assert 'id="top-1000"' not in page.text
     assert 'id="market-signals"' in page.text
     assert 'id="market-signal-scenarios"' in page.text
@@ -156,6 +154,9 @@ def test_top_market_cap_route_returns_exactly_100_aggregated_assets(monkeypatch)
     assert [coin["market_cap_rank"] for coin in body["coins"]] == list(range(1, 101))
     assert body["live_verified"] is False
     assert all(coin["live_verified"] is False for coin in body["coins"])
+    assert body["market_movers"]["universe"] == "Top 100 by market capitalization"
+    assert isinstance(body["market_movers"]["gainers"], list)
+    assert isinstance(body["market_movers"]["losers"], list)
 
 
 
@@ -858,3 +859,109 @@ def test_request_budget_metrics_endpoint_requires_private_auth(monkeypatch):
     assert "coin-research" in body["budgets"]
     assert "analysis-candles" in body["budgets"]
     assert body["budgets"]["coin-research"]["allowed_total"] >= 0
+
+
+
+def test_top_market_movers_exclude_stale_stablecoin_duplicate_and_invalid_rows():
+    from datetime import datetime, timedelta, timezone
+    from app.main import _build_top_market_movers
+
+    now = datetime.now(timezone.utc)
+    def row(asset_id, symbol, change, *, price=10, timestamp=None):
+        return {
+            "id": asset_id, "name": asset_id, "symbol": symbol,
+            "price_usd": price, "change_24h_pct": change,
+            "source_timestamp": (timestamp or now).isoformat(),
+            "market_cap_rank": 1,
+        }
+
+    coins = [
+        row("btc", "BTC", 12.5),
+        row("ada", "ADA", 12.5),
+        row("eth", "ETH", -8.0),
+        row("sol", "SOL", 4.0),
+        row("usdt", "USDT", 99.0),
+        row("old", "OLD", 40.0, timestamp=now - timedelta(minutes=16)),
+        row("zero", "ZERO", 3.0, price=0),
+        row("dup-a", "DUP", 7.0),
+        row("dup-b", "DUP", -7.0),
+        row("btc", "BTC", 13.0),
+        row("bad-time", "TIME", 5.0, timestamp=now),
+        row("future", "FUT", 6.0, timestamp=now + timedelta(minutes=5)),
+        row("flat", "FLAT", 0.0),
+    ]
+    coins[-1]["source_timestamp"] = "not-a-timestamp"
+
+    result = _build_top_market_movers(coins, now=now)
+
+    assert [coin["symbol"] for coin in result["gainers"]] == ["ADA", "BTC", "SOL"]
+    assert [coin["symbol"] for coin in result["losers"]] == ["ETH"]
+    assert result["excluded"]["stablecoins"] == 1
+    assert result["excluded"]["stale"] == 1
+    assert result["excluded"]["missing_or_invalid_price"] == 1
+    assert result["excluded"]["ambiguous_symbols"] == 2
+    assert result["excluded"]["duplicate_ids"] == 1
+    assert result["excluded"]["missing_or_invalid_timestamp"] == 1
+    assert result["excluded"]["future_timestamps"] == 1
+    assert result["excluded"]["unchanged"] == 1
+
+
+def test_top_market_movers_ignore_boolean_and_non_finite_metrics():
+    from datetime import datetime, timezone
+    from app.main import _build_top_market_movers
+
+    now = datetime.now(timezone.utc)
+    base = {
+        "name": "Example", "symbol": "EX", "source_timestamp": now.isoformat(),
+        "market_cap_rank": 1,
+    }
+    coins = [
+        {**base, "id": "bool-price", "symbol": "BPR", "price_usd": True, "change_24h_pct": 1},
+        {**base, "id": "nan-change", "symbol": "NAN", "price_usd": 1, "change_24h_pct": float("nan")},
+        {**base, "id": "infinite-change", "symbol": "INF", "price_usd": 1, "change_24h_pct": float("inf")},
+    ]
+
+    result = _build_top_market_movers(coins, now=now)
+
+    assert result["gainers"] == []
+    assert result["losers"] == []
+    assert result["excluded"]["missing_or_invalid_price"] == 1
+    assert result["excluded"]["missing_or_invalid_change"] == 2
+
+
+
+def test_top_market_cap_coinlore_fallback_also_includes_market_movers(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    now = datetime.now(timezone.utc)
+    rows = [
+        {
+            "id": "fallback-up", "name": "Fallback Up", "symbol": "FUP",
+            "price_usd": 2.5, "change_24h_pct": 8.0,
+            "source_timestamp": now.isoformat(), "received_at": now.isoformat(),
+            "data_status": "aggregated_market_data", "live_verified": False,
+        },
+        {
+            "id": "fallback-down", "name": "Fallback Down", "symbol": "FDN",
+            "price_usd": 1.5, "change_24h_pct": -6.0,
+            "source_timestamp": (now - timedelta(minutes=2)).isoformat(),
+            "received_at": now.isoformat(),
+            "data_status": "aggregated_market_data", "live_verified": False,
+        },
+    ]
+
+    def fail_coinpaprika(**kwargs):
+        raise main_module.CoinPaprikaDataError("CoinPaprika temporarily unavailable.")
+
+    monkeypatch.setattr(main_module.coinpaprika_adapter, "get_top_market_cap", fail_coinpaprika)
+    monkeypatch.setattr(main_module.coinlore_adapter, "get_directory", lambda **kwargs: {
+        "source": "CoinLore API v2", "coins": rows, "live_verified": False,
+    })
+
+    response = client.get("/api/v1/coins/top-market-cap")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["fallback_for"] == "CoinPaprika Top 100"
+    assert [row["symbol"] for row in payload["market_movers"]["gainers"]] == ["FUP"]
+    assert [row["symbol"] for row in payload["market_movers"]["losers"]] == ["FDN"]
