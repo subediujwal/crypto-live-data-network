@@ -210,3 +210,5 @@ The hourly JSON files are currently written into a private GitHub repository. Pu
 - Bybit V5 kline responses carry an exchange response timestamp. Candle completion is classified against that timestamp; missing server time is rejected. Candle timestamps are bucket boundaries, not latest-trade timestamps, and `live_verified` remains false.
 - Technical analysis excludes incomplete candles. The current MACD(12,26,9) signal calculation requires at least 34 completed observations; fewer candles are unavailable rather than filled or extrapolated.
 - The hourly GitHub Actions workflow no longer runs on a cron schedule. It is available only through manual workflow dispatch for optional archival.
+
+- Bybit V5 kline responses must echo the requested venue-native symbol and market category; responses with missing or mismatched identity are rejected. Recent-trade rows must also carry the requested symbol. This prevents a valid-looking payload from being attributed to the wrong market.
