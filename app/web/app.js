@@ -500,6 +500,7 @@ const RESOURCE_ITEMS=[
  {id:"futures-research",title:"Binance Futures Research",description:"Funding, open interest, taker flow and order-book evidence",icon:"⌁",keywords:"binance futures funding open interest taker flow derivatives research"},
  {id:"overview",title:"Market Overview",description:"Bitcoin, Ethereum and platform status",icon:"◫",keywords:"overview price snapshot status"},
  {id:"market-signals",title:"Market Research & Signals",description:"Three-timeframe conditional BUY / SELL scenarios",icon:"◈",keywords:"buy sell signals market research technical analysis"},
+ {id:"all-market-scanner",title:"All-Market Coin Scanner",description:"Screen every eligible Binance Spot USDT pair and research in batches",icon:"◎",keywords:"all market scanner coins binance spot screening ranking research"},
  {id:"top-coins",title:"Top 100 Coins",description:"Leading assets by market capitalization",icon:"★",keywords:"top assets market cap"},
  {id:"markets",title:"Global Coin Search",description:"Search the global asset catalogue",icon:"⌕",keywords:"search catalogue crypto tokens"},
  {id:"chart",title:"Price Charts",description:"Coinbase candles and timeframes",icon:"▥",keywords:"chart candles price graph"},
@@ -713,6 +714,114 @@ async function loadMarketSignal(){
 if($("market-signal-run"))$("market-signal-run").addEventListener("click",loadMarketSignal);
 if($("market-signal-symbol"))$("market-signal-symbol").addEventListener("keydown",event=>{if(event.key==="Enter")loadMarketSignal();});
 
+
+const SCANNER_STATE_KEY="cldn:binance-spot-usdt-scanner:v1";
+let scannerMarkets=[];
+let scannerScreen=null;
+let scannerOffset=0;
+let scannerFinished=false;
+let scannerBatchRunning=false;
+let scannerResults={};
+function scannerSaveState(){
+ try{sessionStorage.setItem(SCANNER_STATE_KEY,JSON.stringify({
+  generated_at:scannerScreen?.generated_at||null,offset:scannerOffset,
+  finished:scannerFinished,results:scannerResults
+ }));}catch{}
+}
+function scannerRestoreState(screen){
+ try{
+  const saved=JSON.parse(sessionStorage.getItem(SCANNER_STATE_KEY)||"null");
+  if(saved&&saved.generated_at===screen.generated_at){
+   scannerOffset=Math.max(0,Number(saved.offset)||0);
+   scannerFinished=saved.finished===true;
+   scannerResults=saved.results&&typeof saved.results==="object"?saved.results:{};
+   return true;
+  }
+ }catch{}
+ scannerOffset=0;scannerFinished=false;scannerResults={};return false;
+}
+function renderScannerCoverage(extra=""){
+ const coverage=scannerScreen?.coverage||{};
+ $("scanner-coverage").innerHTML=[
+  ["Eligible pairs",coverage.eligible_total??"—"],
+  ["Screened",coverage.screened??"—"],
+  ["Ticker unavailable",coverage.ticker_unavailable??"—"],
+  ["Excluded",coverage.excluded??"—"],
+  ["Detailed research complete",Object.values(scannerResults).filter(x=>x.status==="complete").length],
+  ["Research incomplete / unavailable",Object.values(scannerResults).filter(x=>x.status!=="complete").length],
+  ["Research cursor",scannerOffset+"/"+(scannerMarkets.length||0)]
+ ].map(([label,value])=>'<article><span>'+safe(label)+'</span><b>'+safe(value)+'</b></article>').join("");
+ if(extra)$("scanner-status").textContent=extra;
+ $("scanner-next-batch").disabled=!scannerScreen||scannerFinished||scannerBatchRunning||scannerOffset>=scannerMarkets.length;
+}
+function renderScannerMarkets(){
+ const rows=scannerMarkets.map((market,index)=>{
+  const result=scannerResults[market.symbol];
+  const state=result?result.status==="complete"?"COMPLETE":result.status==="incomplete"?"INCOMPLETE · HOLD":"UNAVAILABLE":"PENDING";
+  const signal=result?.signal||"—";
+  const change=Number(market.price_change_percent);
+  const changeText=Number.isFinite(change)?(change>0?"+":"")+change.toFixed(2)+"%":"—";
+  return '<tr><td>'+String(index+1)+'</td><td><b>'+safe(market.symbol)+'</b></td><td>'+safe(fmt(market.last_price,"USDT"))+'</td><td>'+safe(compactUsd(market.quote_volume))+' USDT</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+safe(changeText)+'</td><td>'+safe(market.trade_count)+'</td><td><b>'+safe(state)+'</b><small> '+safe(signal)+'</small>'+(result?.reason?'<small class="scanner-row-reason">'+safe(result.reason)+'</small>':"")+'</td></tr>';
+ }).join("");
+ $("scanner-market-rows").innerHTML=rows||'<tr><td colspan="7" class="empty">No eligible markets were returned.</td></tr>';
+}
+async function loadAllMarketScreen(force=false){
+ const button=$("scanner-refresh");
+ if(!button)return;
+ button.disabled=true;button.textContent="Discovering market universe…";
+ $("scanner-status").textContent="Fetching Binance Spot exchange metadata and venue-wide 24-hour ticker snapshot.";
+ try{
+  const screen=await get("/api/v1/scanner/binance-spot/screen"+(force?"?refresh=1":""),{timeoutMs:45000});
+  if(screen.exchange!=="binance"||!Array.isArray(screen.ranked_markets)||!screen.coverage)throw new Error("The scanner returned an unsupported screen response.");
+  scannerScreen=screen;scannerMarkets=screen.ranked_markets;
+  const restored=scannerRestoreState(screen);
+  renderScannerMarkets();
+  renderScannerCoverage("Screened "+scannerMarkets.length+" of "+screen.coverage.eligible_total+" eligible pairs"+(restored?" · cursor restored":" · new screen"));
+  $("scanner-provenance").textContent="Generated "+researchDate(screen.generated_at)+" · Universe: "+screen.universe_source+" · 24h ticker: "+screen.ticker_source+" · ticker receipt: "+researchDate(screen.ticker_received_at)+". "+(screen.limitations||[]).join(" ");
+  if(screen.unavailable_markets?.length)$("scanner-status").textContent+=" · "+screen.unavailable_markets.length+" ticker rows unavailable";
+ }catch(error){
+  $("scanner-status").textContent="Market screen unavailable: "+error.message;
+  $("scanner-coverage").innerHTML='<div class="empty">'+safe(error.message)+'</div>';
+ }finally{
+  button.disabled=false;button.textContent="Refresh all-market screen ↻";
+  renderScannerCoverage($("scanner-status").textContent);
+ }
+}
+async function runScannerNextBatch(){
+ if(!scannerScreen||scannerBatchRunning||scannerFinished||scannerOffset>=scannerMarkets.length)return;
+ scannerBatchRunning=true;renderScannerCoverage("Researching next batch · "+scannerOffset+"/"+scannerMarkets.length);
+ $("scanner-next-batch").disabled=true;$("scanner-next-batch").textContent="Researching…";
+ try{
+  const batch=await get("/api/v1/scanner/binance-spot/research-batch?offset="+scannerOffset+"&batch_size=2",{timeoutMs:60000});
+  for(const item of batch.reports||[]){
+   scannerResults[item.symbol]={status:item.status,signal:item.signal||item.report?.signal||"HOLD"};
+  }
+  for(const item of batch.unavailable||[]){
+   scannerResults[item.symbol]={status:"unavailable",signal:"—",reason:typeof item.reason==="string"?item.reason:JSON.stringify(item.reason)};
+  }
+  scannerOffset=batch.cursor?.next_offset??scannerOffset;
+  scannerFinished=batch.cursor?.finished===true;
+  scannerSaveState();renderScannerMarkets();
+  const complete=batch.coverage?.detailed_analysis_complete_this_batch||0;
+  const incomplete=batch.coverage?.detailed_analysis_incomplete_this_batch||0;
+  const unavailable=batch.coverage?.detailed_analysis_unavailable_this_batch||0;
+  renderScannerCoverage((scannerFinished?"Research pass finished":"Batch finished")+" · "+complete+" complete · "+incomplete+" incomplete · "+unavailable+" unavailable");
+ }catch(error){
+  $("scanner-status").textContent="Batch paused: "+error.message+" Cursor remains at "+scannerOffset+". Retry when the source is available.";
+ }finally{
+  scannerBatchRunning=false;$("scanner-next-batch").textContent=scannerFinished?"Research pass finished":"Research next batch";
+  renderScannerCoverage($("scanner-status").textContent);
+ }
+}
+function resetScannerCursor(){
+ scannerOffset=0;scannerFinished=false;scannerResults={};
+ try{sessionStorage.removeItem(SCANNER_STATE_KEY);}catch{}
+ renderScannerMarkets();renderScannerCoverage("Research cursor reset · no detailed reports retained in this tab.");
+}
+if($("scanner-refresh"))$("scanner-refresh").addEventListener("click",()=>loadAllMarketScreen(true));
+if($("scanner-next-batch"))$("scanner-next-batch").addEventListener("click",runScannerNextBatch);
+if($("scanner-reset"))$("scanner-reset").addEventListener("click",resetScannerCursor);
+
 function openResource(id){
  if(id==="api-docs"){window.open("/docs","_blank","noopener");closeResourceMenu();return;}
  if(!RESOURCE_ITEMS.some(item=>item.id===id))return;
@@ -724,6 +833,7 @@ function openResource(id){
  if(id==="hourly-research")loadHourlyResearch();
  if(id==="futures-research"){$("futures-research-status").textContent="Ready. Press Load Futures research to request a fresh snapshot; no data is fetched automatically.";}
  if(id==="market-signals")$("market-signal-status").textContent="Ready. Enter a Binance Spot pair and request a source-verified three-timeframe report.";
+ if(id==="all-market-scanner"&&!scannerScreen)loadAllMarketScreen();
  if(id==="markets")loadGlobalCoins();
  if(id==="top-coins")loadTopCoins();
  if(id==="overview"){loadHealth();loadPrices();}
