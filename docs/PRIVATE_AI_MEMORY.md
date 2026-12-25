@@ -42,6 +42,10 @@ Create the fine-grained token for this repository only. It should not have Actio
 
 Keep an independent secure backup of the Fernet key. If the key is lost, the encrypted data is unrecoverable. Never place this key in GitHub, .env.example, issue comments, logs, URLs, frontend JavaScript or user-visible outputs.
 
+## Website workspace
+
+The owner-only website workspace supports create, list, search, edit and delete. Editing loads the selected entry through the authenticated GET endpoint and saves changes through PATCH; cancel-edit resets the form. All displayed memory content, titles, tags and error messages are HTML-escaped. The frontend does not persist memory content in localStorage or sessionStorage.
+
 ## API contract
 
 All routes require private mode and valid HTTP Basic authentication:
