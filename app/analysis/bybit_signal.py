@@ -48,6 +48,9 @@ def _valid_window(market, symbol, interval, now):
     server = _time(market.get("source_timestamp"))
     if received is None or server is None:
         raise ValueError("Bybit server-time or receipt timestamp is missing.")
+    receipt_age = (now - received).total_seconds() * 1000
+    if not -5_000 <= receipt_age <= 30_000:
+        raise ValueError("Bybit candle response receipt is stale or clock-skewed.")
     server_age = (received - server).total_seconds() * 1000
     if not -5_000 <= server_age <= 30_000:
         raise ValueError("Bybit exchange server-time evidence is stale or clock-skewed.")
@@ -101,7 +104,8 @@ def _valid_window(market, symbol, interval, now):
         "source_url": market.get("source_url"),
         "source_timestamp": latest_close.isoformat(),
         "server_time": server.isoformat(), "server_time_age_ms": round(server_age),
-        "received_at": received.isoformat(), "completed_candles_only": True,
+        "received_at": received.isoformat(), "receipt_age_ms": round(receipt_age),
+        "completed_candles_only": True,
         "analysis": analysis, "sample_size": analysis["sample_size"],
         "latest_completed_candle_age_ms": round(age),
     }
