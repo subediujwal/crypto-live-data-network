@@ -1230,3 +1230,15 @@ See `docs/research/MANUAL_CONTINUATION_AUDIT_2026-12-25.md` for the exact read-o
 - Main workflow `51734113747` and later inspected attempt `51735822010` both failed before runner allocation (`runner_id=0`, empty steps). PR #88 head attempts `51710422441` and `51710416607` show the same. These are infrastructure/no-runner outcomes, not executed test failures or passes. Owner should inspect Actions allowance/billing; do not upgrade or spend money without authorization.
 - PR #88 remains draft, head `50f4692e0f0b788f6411a3603abe634d481ab1cb`, base current main, structurally mergeable. Manual review confirms it bounds single-flight cache waiting by the remaining 12-second signal request deadline and adds candle continuity/strict provider parsing. These changes remain unverified by automated tests; do not merge or deploy.
 - Next: restore free Actions runner availability, run full exact-head checks, independently review PR #88, then continue Technical Analysis and Hourly Analysis audits. Provider licensing remains a public-release gate.
+
+
+## 2026-12-25 — Homepage market-dashboard redesign (owner priority)
+- Owner supplied reference screenshots from CoinMarketCap, Binance, Kraken and Polymarket and explicitly requested the homepage redesign before other work.
+- New feature branch: `feat/homepage-market-dashboard-20261225` (based on current main). Replaced the minimal workspace landing page with a dark, mobile-first market dashboard: Coinbase BTC/ETH latest-trade cards, Top 100 market leaders, Top 100-scoped 24h gainers/losers, research shortcuts and provenance notes.
+- Uses existing `GET /api/v1/last-trade/coinbase/{BTC-USD,ETH-USD}?max_age_seconds=30` and `GET /api/v1/coins/top-market-cap`; no new provider, key, cost, polling loop or order endpoint. Movers are ranked only inside the returned Top 100 snapshot; known stablecoins are excluded. Source and service receipt timestamps are disclosed.
+- Added homepage CSS overrides scoped to `body:not([data-view])`; secondary research pages retain their existing styling. Homepage data loads on initial visit; existing explicit section navigation remains unchanged.
+- Changed: `app/web/index.html`, `app/web/app.js`, `app/web/styles.css`, `tests/frontend_market_data.test.cjs`.
+- Tests added for homepage structure, responsive styling, Coinbase state mirroring and no hardcoded market values. Exact-head CI has not yet been checked; no tests may be called passed until the workflow executes.
+- No production merge, deployment, paid resource or trading functionality.
+
+Next: inspect the exact diff; run JavaScript syntax, frontend regression, full pytest and browser/mobile smoke checks. Fix any failure, then update this handoff and the project memory. Do not deploy without explicit owner approval.
