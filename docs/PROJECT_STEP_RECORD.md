@@ -1482,3 +1482,12 @@ Known gaps:
 - [ ] Complete independent security review. Existing shared Basic-auth has no dedicated brute-force protection or MFA; GitHub commit history retains earlier encrypted snapshots and logical deletion is not cryptographic erasure.
 - [ ] Owner must set APP_ACCESS_MODE, Basic-auth credentials, the GitHub fine-grained token and Fernet key directly in Render, and separately authorize deployment, before live private-memory verification. Production settings remain unchanged/public.
 - [ ] Direct ChatGPT custom-MCP integration is not available on the owner's current Free plan according to current OpenAI help docs. Use connected GitHub app for project docs today; re-evaluate custom MCP only if plan/workspace eligibility changes.
+
+
+## 2026-12-25 — Private memory PR #116 and exact-head CI checkpoint
+
+- Draft PR #116: https://github.com/subediujwal/crypto-live-data-network/pull/116, base main, branch feat/private-ai-memory-workspace-20261225, exact head 637238f42fc102e79372da267a1c7be802547e55. PR is open and unmerged; production remains untouched.
+- Compare against main: 29 commits ahead, 0 behind, 23 changed files. The diff includes the encrypted private store/API, private memory UI, dedicated tests, dependencies, request budgets and setup/documentation updates.
+- Exact-head push run 51800950816 / job 160143802227 completed failure before runner allocation: runner_id=0, runner_name empty, steps=[]. No checkout, install, pytest, Node syntax check or frontend test ran.
+- Exact-head PR run 51801121750 / job 160144355854 was queued at the latest status check, with runner_id and steps not yet assigned. Recheck it before reporting; no CI pass is claimed.
+- Required owner assistance remains a no-cost check of repository/account Actions enablement and hosted runner capacity, or an authorized local checkout/runtime capable of Python 3.11+ and Node 22. Do not purchase capacity or change billing/secrets.
