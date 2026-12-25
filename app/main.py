@@ -44,6 +44,10 @@ kraken_adapter = KrakenAdapter()
 BYBIT_DATA_ACCESS_ENABLED = os.getenv("BYBIT_DATA_ACCESS_ENABLED", "false").strip().lower() in {
     "1", "true", "yes", "on",
 }
+# Coinbase Market Data Terms expressly restrict AI-technology use absent written consent.
+COINBASE_DATA_ACCESS_ENABLED = os.getenv("COINBASE_DATA_ACCESS_ENABLED", "false").strip().lower() in {
+    "1", "true", "yes", "on",
+}
 coinpaprika_adapter = CoinPaprikaAdapter()
 coinlore_adapter = CoinLoreAdapter()
 _ANALYST_FETCH_EXECUTOR = ThreadPoolExecutor(max_workers=24)
@@ -588,18 +592,20 @@ def data_quality() -> dict:
             {"exchange": "binance_futures", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["mark_and_index_price", "funding_history", "open_interest", "open_interest_history", "taker_flow", "global_long_short_ratio", "order_book_depth", "completed_ohlcv"],
              "limitations": ["USD-M Futures public market data only; no account or order endpoints.", "Each section is loaded only when requested and cached for 60 seconds.", "Top-trader ratio endpoints requiring an API key are intentionally omitted.", "Historical liquidation event stream is not included; no liquidation risk score is produced."]},
-            {"exchange": "coinbase", "status": "configured_not_checked", "live_verified": False,
-             "available_data": ["recent_trade", "ohlcv_candles"],
-             "limitations": ["Recent trade is live_verified only when event age is within the requested threshold.", "Candle start is a bucket boundary, not a latest-trade timestamp.", "Public candle endpoint is window-limited to 350 records."]},
+            {"exchange": "coinbase", "status": "configured_not_checked" if COINBASE_DATA_ACCESS_ENABLED else "unavailable",
+             "access_enabled": COINBASE_DATA_ACCESS_ENABLED, "live_verified": False,
+             "available_data": ["recent_trade", "ohlcv_candles"] if COINBASE_DATA_ACCESS_ENABLED else [],
+             "limitations": ["Recent trade is live_verified only when event age is within the requested threshold.", "Candle start is a bucket boundary, not a latest-trade timestamp.", "Public candle endpoint is window-limited to 350 records.", "Disabled by default pending written permission for use related to operation of AI technologies."]},
             {"provider": "coinpaprika", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["top_market_cap_tickers", "aggregated_usd_prices"],
              "limitations": ["Free endpoint requires no API key; 20,000 requests/month per IP and up to 2,000 assets.", "Free data refreshes on average every five minutes; personal use and attribution required.", "Aggregated prices are not exchange-specific trades."]},
             {"provider": "coinlore", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["top_10000_market_cap_rankings", "aggregated_usd_prices"],
              "limitations": ["Keyless API; CoinLore documents free personal and commercial use with visible attribution.", "No monthly quota; fair-use guidance recommends about one request per second and caching.", "Market snapshots refresh every few minutes; dashboard refreshes every five minutes.", "Aggregated prices are not exchange-specific trades."]},
-            {"exchange": "bybit", "status": "configured_not_checked", "live_verified": False,
-             "available_data": ["spot_tickers", "linear_derivatives_tickers", "inverse_derivatives_tickers", "spot_ohlcv_klines"],
-             "limitations": ["Ticker snapshots do not include a latest-trade event timestamp; live_verified remains false.", "Kline timestamps are candle bucket boundaries, not latest-trade timestamps.", "Bybit Spot candles are used only as a separately attributed fallback when Binance candles fail.", "Only markets listed on Bybit are available."]},
+            {"exchange": "bybit", "status": "configured_not_checked" if BYBIT_DATA_ACCESS_ENABLED else "unavailable",
+             "access_enabled": BYBIT_DATA_ACCESS_ENABLED, "live_verified": False,
+             "available_data": ["spot_tickers", "linear_derivatives_tickers", "inverse_derivatives_tickers", "spot_ohlcv_klines"] if BYBIT_DATA_ACCESS_ENABLED else [],
+             "limitations": ["Ticker snapshots do not include a latest-trade event timestamp; live_verified remains false.", "Kline timestamps are candle bucket boundaries, not latest-trade timestamps.", "Bybit Spot candles are used only as a separately attributed fallback when Binance candles fail.", "Only markets listed on Bybit are available.", "Disabled by default pending written clarification for use from the Render Singapore region."]},
             {"exchange": "kraken", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["spot_tickers", "best_bid_ask", "24h_volume"],
              "limitations": ["Ticker snapshots do not include a latest-trade event timestamp; live_verified remains false.", "Kraken uses venue-native pair identifiers such as XBTUSD."]},
@@ -805,7 +811,12 @@ def get_binance_last_trade(symbol: str, max_age_seconds: int = Query(default=30,
 
 @app.get("/api/v1/last-trade/coinbase/{product_id}", tags=["market data"])
 def get_coinbase_last_trade(product_id: str, max_age_seconds: int = Query(default=30, ge=1, le=300)) -> dict:
-    """Return the newest public Coinbase trade with event-time freshness verification."""
+    """Return the newest Coinbase trade only when provider terms have been cleared."""
+    if not COINBASE_DATA_ACCESS_ENABLED:
+        raise HTTPException(status_code=503, detail={
+            "source": "coinbase", "error": "Coinbase data access is disabled pending written permission for AI-technology use.",
+            "data_status": "unavailable", "provider_access_enabled": False,
+        })
     try:
         return coinbase_adapter.get_recent_trade(product_id, max_age_seconds)
     except ValueError as exc:
@@ -835,6 +846,11 @@ def get_coinbase_candles(
     seconds = coinbase_adapter.granularities.get(granularity)
     if seconds is None:
         raise HTTPException(status_code=422, detail="Unsupported Coinbase granularity.")
+    if not COINBASE_DATA_ACCESS_ENABLED:
+        raise HTTPException(status_code=503, detail={
+            "source": "coinbase", "error": "Coinbase data access is disabled pending written permission for AI-technology use.",
+            "data_status": "unavailable", "provider_access_enabled": False,
+        })
     end_value = end if end is not None else int(datetime.now(timezone.utc).timestamp())
     start_value = start if start is not None else end_value - seconds * 349
     try:
@@ -1827,17 +1843,19 @@ def get_five_timeframe_analyst_report(symbol: str) -> dict:
         interval: _ANALYST_FETCH_EXECUTOR.submit(_load_analyst_timeframe, normalized, interval)
         for interval in TIMEFRAMES
     }
-    trade_symbols = {"binance": normalized, "bybit": normalized}
+    trade_symbols = {"binance": normalized}
     trade_futures = {
         "binance": _ANALYST_FETCH_EXECUTOR.submit(
             _load_analyst_trade, "binance", normalized, quote_currency, binance_adapter, normalized
         ),
-        "bybit": _ANALYST_FETCH_EXECUTOR.submit(
-            _load_analyst_trade, "bybit", normalized, quote_currency, bybit_adapter, normalized
-        ),
     }
+    if BYBIT_DATA_ACCESS_ENABLED:
+        trade_symbols["bybit"] = normalized
+        trade_futures["bybit"] = _ANALYST_FETCH_EXECUTOR.submit(
+            _load_analyst_trade, "bybit", normalized, quote_currency, bybit_adapter, normalized
+        )
     # Coinbase USD products are not quote-compatible with USDT/BUSD/FDUSD pairs.
-    if quote_currency == "USD":
+    if quote_currency == "USD" and COINBASE_DATA_ACCESS_ENABLED:
         coinbase_product = f"{base_asset}-USD"
         trade_symbols["coinbase"] = coinbase_product
         trade_futures["coinbase"] = _ANALYST_FETCH_EXECUTOR.submit(
@@ -1895,6 +1913,12 @@ def get_five_timeframe_analyst_report(symbol: str) -> dict:
         "candle_limit": ANALYST_CANDLE_LIMIT,
         "candle_cache_ttl_seconds": ANALYSIS_CANDLE_CACHE_TTL_SECONDS,
         "trade_observations": list(trade_futures),
+        "disabled_trade_sources": [
+            source for source, enabled in (
+                ("bybit", BYBIT_DATA_ACCESS_ENABLED),
+                ("coinbase", COINBASE_DATA_ACCESS_ENABLED),
+            ) if not enabled
+        ],
         "max_trade_age_seconds": ANALYST_MAX_TRADE_AGE_SECONDS,
         "max_event_skew_seconds": ANALYST_MAX_EVENT_SKEW_SECONDS,
         "execution_enabled": False,
