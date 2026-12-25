@@ -559,7 +559,7 @@ class BinanceFuturesResearchAdapter:
                         "status": "unavailable", "source": self.source, "source_url": request_url,
                         "source_timestamp": None, "received_at": datetime.now(timezone.utc).isoformat(),
                         "freshness": {"status": "unavailable", "age_ms": None, "max_age_ms": max_age_ms},
-                        "data": None, "error": dict(restriction["error"]),
+                        "data": None, "error": None,
                     }
                 result = self._section(name, path, params, expected_type, max_age_ms)
                 error = result.get("error")
@@ -603,7 +603,7 @@ class BinanceFuturesResearchAdapter:
                         "source_timestamp": None, "received_at": received,
                         "finality_reference": None,
                         "freshness": {"status": "unavailable", "age_ms": None},
-                        "data": None, "error": dict(restriction["error"]),
+                        "data": None, "error": None,
                     }
                 else:
                     try:
