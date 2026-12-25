@@ -72,7 +72,7 @@ def test_signal_multi_timeframe_fetch_uses_one_exchange_server_time(monkeypatch)
 
     def fake_klines(symbol, interval, limit, *, server_time_ms=None, timeout_seconds=None):
         calls.append((interval, server_time_ms, timeout_seconds))
-        interval_ms = {"1h": 3_600_000, "4h": 14_400_000, "6h": 86_400_000}[interval]
+        interval_ms = {"1h": 3_600_000, "4h": 14_400_000, "6h": 21_600_000}[interval]
         anchor_ms = (server_time_ms // interval_ms) * interval_ms
         candles = []
         for index in range(limit):
@@ -164,7 +164,7 @@ def test_signal_candle_bundle_stops_at_aggregate_deadline(monkeypatch):
     def slow_klines(symbol, interval, limit, *, server_time_ms=None, timeout_seconds=None):
         calls.append((interval, timeout_seconds))
         time.sleep(0.05)
-        interval_ms = {"1h": 3_600_000, "4h": 14_400_000, "6h": 86_400_000}[interval]
+        interval_ms = {"1h": 3_600_000, "4h": 14_400_000, "6h": 21_600_000}[interval]
         anchor_ms = (server_time_ms // interval_ms) * interval_ms
         candles = []
         for index in range(limit):
@@ -292,7 +292,7 @@ def test_multi_timeframe_uses_bybit_after_binance_418_without_mixing_trade_sourc
 
     def bybit_klines(symbol, interval, limit, category="spot", timeout_seconds=None):
         bybit_calls.append(("candles", interval, category))
-        interval_seconds = {"1h": 3600, "4h": 14400, "6h": 86400}[interval]
+        interval_seconds = {"1h": 3600, "4h": 14400, "6h": 21600}[interval]
         interval_ms = interval_seconds * 1000
         server_time = now - timedelta(milliseconds=100)
         server_time_ms = int(server_time.timestamp() * 1000)
@@ -387,7 +387,7 @@ def test_multi_timeframe_rejects_discontinuous_bybit_fallback_after_binance_418(
 
     def bybit_with_gap(symbol, interval, limit, category="spot", timeout_seconds=None):
         bybit_requests.append((symbol, interval, category))
-        interval_ms = {"1h": 3_600_000, "4h": 14_400_000, "6h": 86_400_000}[interval]
+        interval_ms = {"1h": 3_600_000, "4h": 14_400_000, "6h": 21_600_000}[interval]
         anchor_ms = (server_time_ms // interval_ms) * interval_ms
         candles = []
         for index in range(limit):
