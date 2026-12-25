@@ -1443,3 +1443,10 @@ Known gaps:
 - PR #90 head `ca47a494f157d558c06df437f0d2c3aae6bb74ca` now fails closed when required Binance server time is unavailable. It does not request candles with a null server-time reference or use Bybit fallback in this case.
 - Added regression coverage for a non-restricted HTTP 503 server-time error; test asserts no candle requests and no fallback. Not yet executed.
 - GitHub Actions runs `51715524827` and `51715522391` were queued at record time. Keep PR draft pending exact-head full tests.
+
+
+## 2026-12-25 — Latest canonical PR #90 runner status
+
+- Current PR #90 branch head after documentation updates: 944b74988f1086097870cfc1a25a8687fdb969b1. PR remains draft and GitHub reports structurally mergeable=true.
+- Exact-head Actions run 51715591836 failed before runner allocation; job record has no steps and no retrievable logs. This is not a test failure or a passing result. Earlier API-repository runs have the same runner-allocation issue.
+- Keep PR #90 draft. Do not merge/deploy or re-enable the New-research hourly publisher schedule until a no-cost exact-head CI run executes and passes, the API deployment is separately authorized, and a manual archive run verifies completed candles by exchange server time.
