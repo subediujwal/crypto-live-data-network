@@ -339,6 +339,7 @@ def test_ai_research_summary_contains_reproducible_provenance(monkeypatch):
     assert body["market_observation"]["live_verified"] is True
     assert body["candle_window"]["live_verified"] is False
     assert body["candle_window"]["completion_time_reference"] == "exchange_server_time"
+    assert body["candle_window"]["source_timestamp_semantics"] == "last_completed_candle_close_time_inclusive"
     assert body["candle_window"]["completion_time_timestamp"] == datetime.fromtimestamp(server_time_ms / 1000, timezone.utc).isoformat()
     assert body["candle_window"]["completed_candles"] == 59
     assert body["candle_window"]["freshness"]["status"] == "partial"
