@@ -42,3 +42,12 @@
 - Added helper tests for duplicates, ambiguous symbols, stablecoins, stale/future/missing timestamps, invalid prices, NaN/infinity, unchanged values and ties, plus API coverage for CoinLore fallback and frontend integration assertions.
 - Exact-head automated CI and runtime verification have not yet been confirmed. Do not merge or deploy until CI executes and the full diff is reviewed.
 - No paid provider, secret, subscription, automated trading or production deployment was introduced.
+
+
+## Review and test expansion — 2026-12-25
+
+- Reconfirmed the implementation uses the existing Top 100 API response for both primary CoinPaprika and attributed CoinLore fallback. The frontend does not issue a second market-movers request; no polling was added.
+- Added deterministic coverage for empty and partial results, both-side Top 10 truncation and ordering, and the 503 unavailable state when both provider sources fail.
+- Added a raw CoinPaprika fixture integration test: raw ticker JSON is normalized by CoinPaprikaAdapter, then ranked by the shared helper; stablecoin and ambiguous duplicate symbols are excluded.
+- Exact tested head: 65ecc679b322f7b81319a7d35d651ef4b909c5e3. Actions run 51741039794 failed before exposing any steps (steps=null); job log download returned BlobNotFound. No CI test command ran. This remains an infrastructure/runner-allocation blocker, not a test pass or a source-code test failure.
+- Branch is not merged or deployed. Live provider verification and desktop/iPhone browser verification remain outstanding.
