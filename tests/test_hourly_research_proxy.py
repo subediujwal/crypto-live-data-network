@@ -183,3 +183,43 @@ def test_hourly_force_refresh_is_denied_in_public_mode(monkeypatch):
     response = client.get("/api/v1/research/hourly/latest?force=true")
     assert response.status_code == 403
     assert calls == []
+
+
+def test_research_summary_preserves_regional_restriction_and_retry_after(monkeypatch):
+    from app.exchanges.binance import ExchangeDataError
+
+    def binance_failure(*args, **kwargs):
+        raise ExchangeDataError("Binance regional restriction.", status_code=451)
+
+    def bybit_failure(*args, **kwargs):
+        raise ExchangeDataError("Bybit rate limited.", status_code=429, retry_after="17")
+
+    monkeypatch.setattr(main.binance_adapter, "get_klines", binance_failure)
+    monkeypatch.setattr(main.bybit_adapter, "get_klines", bybit_failure)
+    response = client.get("/api/v1/research/summary/BTCUSDT?interval=1h&limit=100")
+    assert response.status_code == 451
+    assert response.headers["retry-after"] == "17"
+    detail = response.json()["detail"]
+    assert detail["binance"]["upstream_status"] == 451
+    assert detail["bybit"]["upstream_status"] == 429
+    assert detail["retry_after"] == "17"
+    assert detail["data_status"] == "unavailable"
+
+
+def test_research_summary_returns_retryable_status_for_transient_provider_failures(monkeypatch):
+    from app.exchanges.binance import ExchangeDataError
+
+    def binance_failure(*args, **kwargs):
+        raise ExchangeDataError("Binance unavailable.", status_code=503, retry_after="8")
+
+    def bybit_failure(*args, **kwargs):
+        raise ExchangeDataError("Bybit unavailable.", status_code=502)
+
+    monkeypatch.setattr(main.binance_adapter, "get_klines", binance_failure)
+    monkeypatch.setattr(main.bybit_adapter, "get_klines", bybit_failure)
+    response = client.get("/api/v1/research/summary/ETHUSDT?interval=1h&limit=100")
+    assert response.status_code == 503
+    assert response.headers["retry-after"] == "8"
+    detail = response.json()["detail"]
+    assert detail["binance"]["upstream_status"] == 503
+    assert detail["bybit"]["upstream_status"] == 502
