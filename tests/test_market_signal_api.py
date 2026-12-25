@@ -314,7 +314,7 @@ def test_homepage_signal_uses_one_shared_deadline_for_all_five_markets(monkeypat
 
         def result(self, timeout):
             timeouts.append(timeout)
-            clock[0] += 10.0
+            clock[0] += 6.0
             return {
                 "symbol": self.symbol, "signal": "HOLD",
                 "research_status": "no_opportunity", "price": None,
@@ -343,8 +343,9 @@ def test_homepage_signal_uses_one_shared_deadline_for_all_five_markets(monkeypat
     payload = response.json()
     assert payload["status"] == "partial"
     assert len(payload["results"]) == 5
-    assert timeouts == [25.0, 15.0, 5.0]
-    assert cancelled == ["XRPUSDT", "SOLUSDT"]
+    expected_total = main.HOMEPAGE_SIGNAL_TOTAL_TIMEOUT_SECONDS
+    assert timeouts == [expected_total - 6.0 * index for index in range(4)]
+    assert cancelled == ["SOLUSDT"]
     assert [item["research_status"] for item in payload["results"]] == [
-        "no_opportunity", "no_opportunity", "no_opportunity", "timeout", "timeout",
+        "no_opportunity", "no_opportunity", "no_opportunity", "no_opportunity", "timeout",
     ]
