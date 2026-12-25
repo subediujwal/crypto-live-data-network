@@ -150,11 +150,15 @@ These four items were explicitly added by the owner and are urgent. Inspect the 
 - [ ] Ensure accessible labels, focus states, semantic headings and readable contrast.
 
 ### Step 8 — Scheduling, history and operations (P2)
-- [ ] Audit the current hourly research workflow and establish whether it is manual-only or scheduled; do not assume the schedule works.
+- [x] Audit current main: the hourly archive workflow is manual-only; draft PR #121 adds a best-effort hourly cron but is not active until approved and merged.
+- [x] PR #121 adds bounded transient retries, upstream HTTP body/Retry-After retention, exact five-symbol coverage counts, and a preserved last-successful snapshot.
+- [x] PR #121 makes the hourly publisher save partial/unavailable diagnostics before marking the Actions run unsuccessful; research-only archive commits skip the full test workflow.
+- [x] PR #121 adds exchange-server-time candle finality, strict OHLCV and interval-continuity checks, stale-candle rejection, and restriction-safe fallback in the research-summary route.
+- [ ] Obtain an allocated GitHub Actions runner and execute the full backend/frontend test suite; repeated jobs currently fail before any step with runner_id=0.
+- [ ] Verify fresh live API results for all five configured symbols and confirm the scheduled archive writes actual evidence.
 - [ ] Evaluate free-tier workflow limits, quotas, concurrency, artifact expiry and persistence before relying on GitHub Actions or Render Free.
-- [ ] Add durable history only with verified retention and recovery semantics.
-- [ ] Monitor source failures, stale data, rate limits, job duration and missed schedules without exposing secrets.
-- [ ] Add a documented recovery procedure for failed scheduled reports and stale last-good snapshots.
+- [ ] Verify the last-successful snapshot and recovery behavior after a real partial/unavailable scan.
+- [ ] Obtain explicit production deployment approval and verify the deployed commit after CI and live scans pass.
 
 ### Step 9 — Security, access and licensing (P0 release gate)
 - [ ] Decide whether the website/API is public, private or split into public research and authenticated owner-only tools.
@@ -388,17 +392,17 @@ No production deploy, paid service, subscription, secret handling or trading act
 
 ### Hourly Analysis audit evidence
 
-- `.github/workflows/hourly-research.yml` has `workflow_dispatch` only; there is no cron schedule.
-- `scripts/publish_hourly_research.py` writes `docs/research/latest.json` and history into the private API repository. The public React repository cannot read this private archive directly.
-- Current main's `/api/v1/research/hourly/latest` and `/history` endpoints use an on-demand process-local cache/history. Render Free sleep/restarts clear that state.
-- The old API web UI describes a scheduled report and next scheduled check, although the workflow is manual-only and the API endpoint is on-demand. The labels are misleading.
+- Current main's `.github/workflows/hourly-research.yml` remains `workflow_dispatch` only. Draft PR #121 adds an hourly schedule and preserves the last complete snapshot, but is not active on main.
+- PR #121 updates `scripts/publish_hourly_research.py` to retain upstream HTTP details and Retry-After, retry only transient failures, validate the full 5-symbol report evidence, and write `latest.json`, `history.json`, and `last-successful.json`.
+- Current main's `/api/v1/research/hourly/latest` and `/history` endpoints use an on-demand process-local cache/history. Render Free sleep/restarts clear that state; PR #121 adds exact scan counts and last-attempt/success/complete timestamps to the on-demand report.
+- PR #121 also changes `/api/v1/research/summary/{symbol}` to use Binance exchange server time, verify completed-candle finality, reject stale/short/non-contiguous or invalid OHLCV windows, and only use Bybit fallback for eligible failures. Binance 403/451 restrictions fail closed without trying another venue.
 - The committed `docs/research/latest.json` currently reports an unavailable snapshot generated 2026-12-24 17:52 UTC; its five requested market summaries each returned HTTP 503. Render request logs around the same period show 503 responses from the summary endpoints. This is a real production-data blocker, not proof of an indicator calculation defect.
 - Do not add a public hourly schedule or publish more market data until provider redistribution terms and the private/public repository boundary are reviewed. No paid cron service or subscription is authorized.
 
 ### Technical Analysis audit evidence
 
 - Current main's public `/api/v1/analysis/binance/{symbol}` path uses the shared Binance analysis payload built without an explicit Binance server-time reference and without candle continuity/interval-close validation.
-- `/api/v1/research/summary/{symbol}`, which feeds hourly research, likewise requests candles without exchange server time and does not apply the strict continuity check before indicator analysis.
+- Current main's `/api/v1/research/summary/{symbol}` still lacks server-time and strict continuity validation. Draft PR #121 implements these controls, but it is unmerged and untested because Actions cannot allocate a runner.
 - The old API UI's technical indicator renderer calls `.toFixed()` directly on returned values; missing/null indicator values can throw and hide the panel instead of rendering an unavailable state.
 - Python's `app/analysis/indicators.py` uses Wilder-style RSI/ATR smoothing. The React Futures research engine uses arithmetic-window RSI/ATR calculations, so the two frontends currently do not share the same indicator methodology.
 - The React research engine's candle parser checks OHLC validity and completed status but does not validate expected interval close time or continuity. Missing hourly bars can therefore be treated as adjacent observations.
