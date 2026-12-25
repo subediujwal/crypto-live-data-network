@@ -190,3 +190,10 @@ The latest exact-head run observed for PR #121 was `51811312254` on head `9360fa
 ### Cached report freshness safeguard — 2026-12-25
 
 A cached completed hourly report is now rechecked against each fresh trade's actual event timestamp, receipt timestamp and same-venue identity before it can be served. If a once-fresh event is older than its allowed 30-second window, the cached report is discarded and a fresh scan is generated. The dashboard adds report-cache age to each stored event age before displaying the fresh state. A regression test verifies that an expired cached event triggers a rescan. Exact-head Actions run `51811552442` also failed before any steps ran (`steps: null`, no logs). The detailed evidence remains in [RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md](RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md).
+
+
+### Free scheduling alternatives checked — 2026-12-25
+
+The connected Render workspace has no Cron Job services or Render Workflows. Render's official documentation says Cron Jobs have a $1/month minimum and are not eligible for Free instances; no such service was created. GitHub's private-repository Actions compute allowance depends on the account plan, and the connected tools do not expose account usage. The repeated runner-allocation failure therefore remains unexplained; no billing/quota cause is assumed. The existing hourly GitHub Actions cron in PR #121 is retained as the no-new-service path, but only becomes active after review/merge to `main` and only if GitHub can allocate its runner.
+
+Latest adapter regression: Bybit recent-trade records missing or mismatching the requested symbol are rejected. Current exact-head PR run `51811693376` failed before any step execution (`steps: null`, no logs). Details are in [RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md](RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md).
