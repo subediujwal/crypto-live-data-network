@@ -104,12 +104,19 @@ def _retry_delay(attempt: int, retry_after: str | None) -> float | None:
 
 def _verified_recent_trade(payload: dict, symbol: str) -> bool:
     """Independently verify same-venue identity and event-time freshness."""
+    request_info = payload.get("request")
     quality = payload.get("data_quality")
     trade = payload.get("market_observation")
     window = payload.get("candle_window")
-    if not isinstance(quality, dict) or quality.get("recent_trade_live_verified") is not True:
-        return False
-    if not isinstance(trade, dict) or not isinstance(window, dict):
+    if (
+        not isinstance(request_info, dict)
+        or request_info.get("symbol") != symbol
+        or not isinstance(quality, dict)
+        or quality.get("recent_trade_live_verified") is not True
+        or not isinstance(trade, dict)
+        or not isinstance(window, dict)
+        or request_info.get("exchange") != window.get("exchange")
+    ):
         return False
     if (trade.get("live_verified") is not True
             or trade.get("data_status") != "verified_recent_trade"
