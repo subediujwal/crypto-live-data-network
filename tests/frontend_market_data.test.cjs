@@ -658,3 +658,21 @@ test("full scan pauses on Binance restrictions and retains the current batch cur
   assert.match(elements.get("scanner-coverage").innerHTML,/Research pending/);
   assert.ok(elements.get("scanner-coverage").innerHTML.includes("<b>2</b>"));
 });
+
+
+test("scanner rejects non-integer saved cursor state", async () => {
+  const start = source.indexOf("const SCANNER_STATE_KEY");
+  const end = source.indexOf("function openResource(id){", start);
+  const scannerSource = source.slice(start, end);
+  const create = vm.runInNewContext("(function($,get,safe,fmt,compactUsd,researchDate,sessionStorage,window){"+scannerSource+";return {loadAllMarketScreen,getState:()=>({scannerOffset,scannerFinished,scannerResults})};})",{URLSearchParams});
+  const ids = ["scanner-refresh","scanner-next-batch","scanner-run-all","scanner-pause","scanner-reset","scanner-status","scanner-coverage","scanner-market-rows","scanner-provenance"];
+  const elements = new Map(ids.map(id => [id,{innerHTML:"",textContent:"",disabled:false,listeners:{},addEventListener(name,fn){this.listeners[name]=fn;}}]));
+  const $ = id => elements.get(id);
+  const screen = {exchange:"binance",generated_at:"2026-12-25T12:00:00+00:00",coverage:{eligible_total:2,screened:2,ticker_unavailable:0,excluded:0},ranked_markets:[{symbol:"BTCUSDT"},{symbol:"ETHUSDT"}],unavailable_markets:[],limitations:[]};
+  const storage = {getItem:()=>JSON.stringify({generated_at:screen.generated_at,offset:1.5,finished:false,results:{BTCUSDT:{status:"complete",signal:"BUY"}}}),setItem:()=>{},removeItem:()=>{}};
+  const scanner = create($,async()=>screen,String,String,String,String,storage,{open:()=>null});
+  await scanner.loadAllMarketScreen();
+  assert.equal(scanner.getState().scannerOffset,0);
+  assert.equal(scanner.getState().scannerFinished,false);
+  assert.deepEqual(scanner.getState().scannerResults,{});
+});
