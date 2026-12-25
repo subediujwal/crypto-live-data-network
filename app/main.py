@@ -1,6 +1,7 @@
 """Versioned API and responsive web application."""
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
 from datetime import datetime, timezone
+from decimal import Decimal
 from pathlib import Path
 import html
 import json
@@ -537,7 +538,7 @@ def get_binance_spot_market_screen(refresh: bool = Query(default=False)) -> dict
                 "screening_basis": "Binance rolling 24-hour ticker; not latest-trade verification.",
             })
         screened.sort(key=lambda row: (
-            -float(row["quote_volume"]), row["symbol"]
+            -Decimal(row["quote_volume"]), row["symbol"]
         ))
         return {
             "schema_version": "1.0",
