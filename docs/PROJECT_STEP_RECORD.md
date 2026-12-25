@@ -1407,3 +1407,13 @@ Known gaps:
 - PR #88 already includes candle continuity validation; avoid duplicating it. PR #88 remains draft/unmerged and exact-head CI is unverified.
 - Audit report: docs/research/MARKET_SEARCH_AND_TECHNICAL_ANALYSIS_AUDIT_2026-12-25.md (commit ad892852af5aeac66654bc635343546ebc166914).
 - No application code, paid resources, secrets or production configuration changed in this audit.
+
+
+## 2026-12-25 — Homepage signal refresh and frontend fail-closed guard
+
+- Added a Reload latest control to the homepage watchlist. It re-requests the cached report on demand; returning home also rechecks when the local result is at least five minutes old. No timer or background polling was introduced.
+- On a successful response, the frontend records when it loaded the report; after five minutes the next home navigation reloads, matching the backend's five-minute process cache. On failure the state remains retryable.
+- Added a UI safety guard: BUY/SELL is rendered only when research_status is conditional_scenario and live_verified is exactly true. Otherwise a directional candidate is displayed as HOLD with an explicit reason. A verified event timestamp is shown alongside the trade-verification label.
+- Added frontend regression assertions for the reload control, five-minute re-entry refresh, no polling, and fail-closed directional display.
+- Commits: c4e995318497d3ff67ad82298b8703e4d0f15d02 (markup), 4bf71821dbb33ceb14ff2be689eaacc3d9ebe06d (refresh/re-entry behavior), 5b71e5b7c9a3a2c614a4a6af5b71b2e649894dff (styling), dcd6e38919a304441e3965dd690eaf8396979716 (refresh tests), 3d89db69d1fd7e17b23c940bc49feb2f0806bbbc (fail-closed UI), fac84f0d90490858e45f606d7f035b751dafc377 (frontend safety assertions).
+- PR #93 was reopened to continue the owner's requested homepage work and its branch was synchronized with current main. It remains draft, unmerged and undeployed. Exact-head CI and browser verification remain outstanding.
