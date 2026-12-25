@@ -1,3 +1,19 @@
+# Current continuation checkpoint — 2026-12-25
+
+## Active task: private AI memory workspace
+
+- Feature branch: feat/private-ai-memory-workspace-20261225, created from main commit 69b7a359d9eedda99ad4870e6d3076c95fa8c687. Work only in subediujwal/crypto-live-data-network; never inspect or modify the old New-research project.
+- Implemented app/memory/store.py and app/memory/api.py. The API is private-only under /api/v1/private-memory/ and includes status, list, search, get, create, update and delete operations.
+- Storage uses one bounded JSON snapshot encrypted with Fernet authenticated symmetric encryption before it is sent to the private GitHub branch private-ai-memory-store at private-memory/store.enc. The service does not use local disk/SQLite or an unencrypted memory fallback.
+- Existing APP_ACCESS_MODE=private and HTTP Basic authentication are required; mutations additionally require X-CLDN-Memory-Request: 1. API responses are no-store. Process-local budgets: 30 reads/minute and 12 writes/minute.
+- Writes use GitHub blob SHA optimistic concurrency; stale simultaneous updates fail with 409. Current snapshot limits: 300 entries, 120-character titles, 8,000-character content, 12 tags of 40 characters, 350 KB plaintext and 512 KB encrypted bytes.
+- Added a responsive website workspace for saving, listing, searching and deleting notes, plus storage/API/frontend tests. Tests have not yet executed.
+- Owner setup is documented in docs/PRIVATE_AI_MEMORY.md. Required Render secrets are not configured by this agent. The live Render service is still public, auto-deploy is off, and no production setting has been changed.
+- Retention caveat: GitHub history contains previous encrypted snapshots. Delete removes an entry from the active snapshot but does not erase older encrypted commits. The Fernet key must be backed up securely; lost key means unrecoverable memories.
+- ChatGPT integration status: use the currently connected GitHub app for project-memory documentation. OpenAI's current documentation says custom MCP connections are for Business and Enterprise/Edu on web; the owner's current Free plan does not have direct custom-MCP access. The new REST/OpenAPI API is a future integration surface, not a working connection to this Free-plan chat.
+- Tests: NOT VERIFIED. GitHub Actions runner allocation remains blocked; exact-head tests have not been run. A local private Git clone was attempted but the runtime could not resolve github.com; no local full-suite execution was possible at this checkpoint.
+- Next: review exact source and tests; get a no-cost local checkout/runtime or a functioning GitHub runner; run focused/full tests; update records. Only after owner configures secrets and explicitly authorizes deployment may hosted private memory be tested. Do not merge/deploy or spend money.
+
 # Next AI Agent Handoff — Crypto Live Data Network
 
 **Current status — 2026-12-25 (verified from GitHub main)**
