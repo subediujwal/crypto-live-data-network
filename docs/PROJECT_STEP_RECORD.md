@@ -1365,7 +1365,7 @@ Known gaps:
 
 ## 2026-12-25 — Top 10 Gainers / Losers initial audit
 
-- Created isolated branch feat/top10-market-movers from current main.
+- Created isolated branch feat/top10-market-movers-20261225 from current main.
 - Confirmed app/web/index.html section#top-coins contains the Top 100 market-cap table but no Gainers/Losers panels.
 - Confirmed app/web/app.js loadTopCoins() already fetches the Top 100 response once and renderTopCoins() displays provider 24h change and timestamps; no extra browser polling is needed.
 - Confirmed app/main.py Top 100 route uses CoinPaprika primary and an explicitly attributed CoinLore fallback. Both adapters expose 24h percentage change, price, source timestamp and receipt timestamp. CoinPaprika normalizes invalid optional metrics to null.
@@ -1376,7 +1376,7 @@ Known gaps:
 
 ## 2026-12-25 — Top 10 Gainers / Losers implementation
 
-- Implemented on branch feat/top10-market-movers after the initial Market Leaders audit.
+- Implemented on branch feat/top10-market-movers-20261225 after the initial Market Leaders audit.
 - Added _build_top_market_movers() to app/main.py and included its result in GET /api/v1/coins/top-market-cap for both CoinPaprika primary and CoinLore fallback responses.
 - Ranking universe is explicitly the current Top 100 by market capitalization. Provider 24h percentage change is used as supplied; gainers are positive/descending, losers negative/ascending, with deterministic symbol/ID tie-breakers.
 - Filters known stablecoin symbols, duplicate provider IDs, ambiguous tickers, invalid/non-positive prices, invalid changes, missing/invalid provider timestamps, stale timestamps (>15 minutes), timestamps more than 60 seconds in the future and unchanged rows. Service receipt time is never substituted for provider time.
