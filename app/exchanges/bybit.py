@@ -213,8 +213,8 @@ class BybitAdapter:
 
         parsed = []
         for row in rows:
-            if not isinstance(row, dict) or row.get("symbol") not in (None, normalized):
-                raise ExchangeDataError("Bybit recent trade did not match the requested symbol.")
+            if not isinstance(row, dict) or row.get("symbol") != normalized:
+                raise ExchangeDataError("Bybit recent trade omitted or mismatched the requested symbol.")
             if isinstance(row.get("time"), bool):
                 raise ExchangeDataError("Bybit returned an invalid recent-trade timestamp.")
             try:
