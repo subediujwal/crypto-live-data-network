@@ -463,13 +463,13 @@ test("hourly research cards preserve the actual candle venue and fallback proven
     requested_candles: 100,
     sources: ["bybit"],
     reports: [{
-      request: { symbol: "BTCUSDT", timeframe: "1h", exchange: "bybit", fallback_used: true },
+      request: { symbol: "BTCUSDT", timeframe: "1h", exchange: "bybit", fallback_used: true, requested_candles: 100 },
       candle_window: {
         exchange: "bybit", source: "Bybit Spot public API",
         received_at: "2026-12-25T12:00:01+00:00",
         completion_time_reference: "bybit_response_server_time",
         completion_time_timestamp: "2026-12-25T12:00:02+00:00",
-        source_age_ms: 1200,
+        source_age_ms: 1200, completed_candles: 99, requested_candles: 100,
       },
       // Deliberately inject a Binance trade beside Bybit candles: the UI must not mix venues.
       market_observation: { exchange: "binance", symbol: "BTCUSDT", price: "90000",
@@ -484,8 +484,10 @@ test("hourly research cards preserve the actual candle venue and fallback proven
   assert.match(elements.get("research-results").innerHTML, /fallback source/);
   assert.match(elements.get("research-results").innerHTML, /Bybit response server time/);
   assert.match(elements.get("research-results").innerHTML, /2026-12-25T12:00:02/);
-  assert.match(elements.get("research-results").innerHTML, /1s source-clock age/);
+  assert.match(elements.get("research-results").innerHTML, /1s candle age at snapshot/);
   assert.match(elements.get("research-results").innerHTML, /TRADE UNVERIFIED/);
+  assert.match(elements.get("research-results").innerHTML, /99\/100 completed/);
+  assert.match(source, /TRADE VERIFIED AT SNAPSHOT/);
   assert.doesNotMatch(elements.get("research-results").innerHTML, /90000/);
   assert.doesNotMatch(elements.get("research-results").innerHTML, /Binance Spot/);
   assert.match(elements.get("research-provenance").textContent, /Actual candle sources: Bybit Spot/);
