@@ -42,7 +42,7 @@ Suggested local key-generation command (run on the owner's trusted device; do no
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ~~~
 
-Create the fine-grained token for this repository only. It should not have Actions, Workflows, Administration, Issues or Pull Requests permissions. Revoke the token if compromised. The memory service itself only calls the GitHub Contents API for its one configured path and branch; fine-grained token permissions are repository-level, not path-level.
+Create the fine-grained token for this repository only. It should have GitHub-required Metadata read and Contents read/write, and no Actions, Workflows, Administration, Issues or Pull Requests permissions. Revoke the token if compromised. The memory service calls the GitHub repository metadata endpoint to verify private visibility and the Contents API for its one configured path and branch; fine-grained token permissions are repository-level, not path-level.
 
 Keep an independent secure backup of the Fernet key. If the key is lost, the encrypted data is unrecoverable. Never place this key in GitHub, .env.example, issue comments, logs, URLs, frontend JavaScript or user-visible outputs.
 
