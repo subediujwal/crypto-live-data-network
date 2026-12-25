@@ -1483,3 +1483,10 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 ### Latest Actions recheck
 - Exact PR #107 head `e9a7acbe4a6d119b664f76a052e5071b778f97d5` run `51797025695` / job `160131293164` failed before steps; `steps=null`, `logs_url=null`. No runner allocated and no test executed.
 - Continue to treat CI as NOT VERIFIED. The coin-picker implementation remains on the feature branch only; the live `main` deployment does not contain it.
+
+
+### Latest PR #107 runner result
+- Current branch head at this check: `feb3754517f460473b6b7cf1e544b200a0741ff1`.
+- PR workflow run `51797110080` / job `160131560118` failed before execution with `steps=null` and `logs_url=null`; no runner was assigned and no tests ran.
+- A further malformed-candidate-container regression was added to prove cache corruption triggers a fresh universe fetch and returns a newly eligible ETHUSDT candidate. It is present but unexecuted.
+
