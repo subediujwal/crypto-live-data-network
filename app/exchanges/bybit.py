@@ -195,7 +195,7 @@ class BybitAdapter:
 
         url = f"{self.base_url}/v5/market/recent-trade?{urlencode({'category': category, 'symbol': normalized, 'limit': 1})}"
         try:
-            payload = json.loads(self._http_get(url, self.timeout_seconds).decode("utf-8"))
+            payload = json.loads(self._request_bytes(url, self.timeout_seconds).decode("utf-8"))
         except ExchangeDataError:
             raise
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
