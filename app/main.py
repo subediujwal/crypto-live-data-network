@@ -901,6 +901,8 @@ def get_research_summary(
         raise HTTPException(status_code=422, detail="Unsupported fixed-duration research interval.")
 
     def validate_market_window(market: dict) -> None:
+        if not isinstance(market, dict):
+            raise ExchangeDataError("The candle source returned a non-object response.")
         if market.get("symbol") != symbol.strip().upper() or market.get("timeframe") != interval:
             raise ExchangeDataError("The candle source returned a different symbol or timeframe.")
         candles = market.get("candles")
@@ -961,6 +963,7 @@ def get_research_summary(
 
     def load_candle_analysis():
         fallback_used = False
+        fallback_reason = None
         try:
             # Exchange server time, not the API host's wall clock, determines
             # whether the current candle is complete.
@@ -972,6 +975,7 @@ def get_research_summary(
         except ValueError:
             raise
         except ExchangeDataError as primary_error:
+            fallback_reason = str(primary_error)
             # Do not attempt a second venue when Binance explicitly denies access
             # or reports a legal/regional restriction. Respect the restriction.
             if primary_error.status_code in (403, 418, 429, 451):
@@ -1021,7 +1025,10 @@ def get_research_summary(
                     "retry_after": retry_after,
                 }, headers=headers) from fallback_error
         analysis = analyze_candles(market["candles"])
-        return {"market": market, "analysis": analysis, "fallback_used": fallback_used}
+        return {
+            "market": market, "analysis": analysis,
+            "fallback_used": fallback_used, "fallback_reason": fallback_reason,
+        }
 
     try:
         candle_payload, cache_status, cache_age = _RESEARCH_SUMMARY_CANDLE_CACHE.get_or_create(
@@ -1030,6 +1037,7 @@ def get_research_summary(
         market = candle_payload["market"]
         analysis = candle_payload["analysis"]
         fallback_used = candle_payload["fallback_used"]
+        fallback_reason = candle_payload.get("fallback_reason")
         trade = None
         trade_error = None
         trade_adapter = bybit_adapter if fallback_used else binance_adapter
@@ -1083,7 +1091,7 @@ def get_research_summary(
                 "data_status": market["data_status"], "live_verified": False,
                 "fallback": {
                     "used": fallback_used, "from": "binance" if fallback_used else None,
-                    "reason": "Binance candle endpoint unavailable" if fallback_used else None,
+                    "reason": fallback_reason if fallback_used else None,
                 },
             },
             "technical_analysis": analysis,
