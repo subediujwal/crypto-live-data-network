@@ -1658,3 +1658,8 @@ Known gaps:
 - No test commands ran. The cache-refresh and website coin-selection regression changes remain unexecuted by CI. Do not interpret the failure as a code assertion result or as a passing test.
 - PR remains draft and unmerged; the production `main` branch still lacks the coin-picker API routes and UI.
 
+
+
+### 2026-12-25 — Latest Actions check after handoff update
+- PR #107 exact head `e9a7acbe4a6d119b664f76a052e5071b778f97d5` run `51797025695` failed; job `160131293164` returned `steps=null` and `logs_url=null`. No runner or test command started.
+- The failure is still runner allocation, not a test assertion. Exact-head CI remains NOT VERIFIED.
