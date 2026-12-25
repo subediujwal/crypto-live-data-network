@@ -905,6 +905,7 @@ def get_research_summary(
                 "completed_candles_only": analysis.get("completed_candles_only", False),
                 "first_candle_open": market["candles"][0]["open_time"],
                 "last_candle_open": market["candles"][-1]["open_time"],
+                "last_candle_close": market["candles"][-1]["close_time"],
                 "timestamp_semantics": market["timestamp_semantics"],
                 "completion_time_reference": market.get("completion_time_reference"),
                 "completion_time_timestamp": market.get("completion_time_timestamp"),
