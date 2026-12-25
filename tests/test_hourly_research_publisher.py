@@ -160,17 +160,49 @@ def test_http_503_preserves_json_body_and_retry_after(monkeypatch):
     assert len(sleeps) == publisher.ATTEMPTS - 1
 
 
-def test_permanent_http_error_is_not_retried(monkeypatch):
-    error = HTTPError("https://example.invalid", 451, "Unavailable", {}, BytesIO(b'{"error":"restricted"}'))
+@pytest.mark.parametrize("status_code", [403, 418, 451])
+def test_permanent_access_or_ip_restriction_is_not_retried(monkeypatch, status_code):
+    error = HTTPError(
+        "https://example.invalid", status_code, "Restricted",
+        {"Retry-After": "90"}, BytesIO(b'{"error":"restricted"}'),
+    )
     monkeypatch.setattr(publisher, "urlopen", lambda *a, **k: (_ for _ in ()).throw(error))
     sleeps = []
     monkeypatch.setattr(publisher.time, "sleep", sleeps.append)
     with pytest.raises(publisher.ResearchFetchError) as caught:
         publisher.fetch_summary("https://example.invalid", "BTCUSDT")
-    assert caught.value.http_status == 451
+    assert caught.value.http_status == status_code
+    assert caught.value.retry_after == "90"
     assert caught.value.retryable is False
     assert caught.value.attempts == 1
     assert sleeps == []
+
+
+def test_http_500_is_retried_with_bounded_backoff(monkeypatch):
+    calls = []
+
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def read(self): return json.dumps(_valid_api_report()).encode("utf-8")
+
+    def fail_once_then_succeed(*args, **kwargs):
+        calls.append(True)
+        if len(calls) == 1:
+            raise HTTPError(
+                "https://example.invalid", 500, "Internal Server Error",
+                {}, BytesIO(b'{"error":"temporary upstream failure"}'),
+            )
+        return Response()
+
+    monkeypatch.setattr(publisher, "urlopen", fail_once_then_succeed)
+    sleeps = []
+    monkeypatch.setattr(publisher.time, "sleep", sleeps.append)
+    report = publisher.fetch_summary("https://example.invalid", "BTCUSDT")
+    assert report["report_type"] == "market_research_summary"
+    assert len(calls) == 2
+    assert len(sleeps) == 1
+    assert 1 <= sleeps[0] <= 1.5
 
 
 def test_invalid_json_is_not_retried(monkeypatch):
