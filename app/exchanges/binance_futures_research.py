@@ -446,6 +446,10 @@ class BinanceFuturesResearchAdapter:
                     return {**refreshed, "cache_status": "cached",
                             "cache_age_seconds": round(now - cached[0], 2)}
 
+            server_time, server_time_url = self._get_json("/fapi/v1/time")
+            server_time_ms = self._source_timestamp_ms("server_time", server_time)
+            if not isinstance(server_time, dict) or not isinstance(server_time_ms, int):
+                raise BinanceFuturesResearchError("Binance server time is unavailable for Futures candidate freshness verification.")
             exchange_info, exchange_info_url = self._get_json("/fapi/v1/exchangeInfo")
             ticker_rows, ticker_url = self._get_json("/fapi/v1/ticker/24hr")
             received_at = datetime.now(timezone.utc)
@@ -454,7 +458,7 @@ class BinanceFuturesResearchAdapter:
             if not isinstance(ticker_rows, list):
                 raise BinanceFuturesResearchError("Binance returned an invalid Futures 24-hour ticker response.")
 
-            stable_bases = {"USDT", "USDC", "BUSD", "FDUSD", "TUSD", "USDP", "DAI", "USDE"}
+            stable_bases = {"USDT", "USDC", "BUSD", "FDUSD", "TUSD", "USDP", "DAI", "USDE", "USDD", "EUR", "EURI"}
             eligible = {
                 row.get("symbol"): row
                 for row in exchange_info["symbols"]
@@ -467,7 +471,7 @@ class BinanceFuturesResearchAdapter:
             }
             candidates = []
             stale_or_invalid = 0
-            now_ms = int(received_at.timestamp() * 1000)
+            now_ms = server_time_ms
             for row in ticker_rows:
                 if not isinstance(row, dict) or row.get("symbol") not in eligible:
                     continue
@@ -500,9 +504,10 @@ class BinanceFuturesResearchAdapter:
                 "schema_version": "1.0", "research_type": "binance_usdm_futures_scalping_candidate_universe",
                 "exchange": self.exchange, "quote_asset": "USDT", "live_verified": False,
                 "generated_at": received_at.isoformat(), "received_at": received_at.isoformat(),
+                "server_time": self._iso_from_ms(server_time_ms), "server_time_source_url": server_time_url,
                 "source": self.source, "exchange_info_source_url": exchange_info_url,
                 "ticker_source_url": ticker_url, "minimum_quote_volume_24h": minimum,
-                "requested_limit": limit, "eligible_contracts": len(eligible),
+                "requested_limit": limit, "eligible_contracts": len(eligible), "request_count": 3,
                 "returned_candidates": min(limit, len(candidates)),
                 "stale_or_invalid_tickers_excluded": stale_or_invalid,
                 "candidates": candidates[:limit],
