@@ -867,7 +867,6 @@ _RESEARCH_SUMMARY_INTERVAL_MS = {
 
 
 @app.get("/api/v1/research/summary/{symbol}", tags=["AI research"])
-@app.get("/api/v1/research/summary/{symbol}", tags=["AI research"])
 def get_research_summary(
     symbol: str,
     interval: str = Query(default="1h"),
