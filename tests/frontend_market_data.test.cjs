@@ -515,6 +515,8 @@ test("Hourly Research reads persisted archive and shows honest venue, finality a
   assert.match(source, /candle_continuity/);
   assert.match(source, /researchAge\(candles\.source_age_ms\)/);
   assert.match(source, /Bybit fallback used/);
+  assert.match(source, /run\.sources/);
+  assert.match(source, /run\.fallback_used/);
   assert.doesNotMatch(source, /Latest Binance trade observation/);
   assert.doesNotMatch(source, /Binance Spot · /);
   assert.match(html, /Check latest report/);
