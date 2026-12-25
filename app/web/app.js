@@ -429,7 +429,7 @@ async function loadCoinResearch(assetId,rank=0){
  coinResearchLoading=true;
  coinResearchAssetId=String(assetId);
  coinResearchRank=Number(rank)||coinResearchRank||0;
- $("coin-research-title").textContent="Coin provider ID "+coinResearchAssetId;
+ $("coin-research-title").textContent="CoinGecko asset ID "+coinResearchAssetId;
  $("coin-research-status").textContent="Loading available CoinGecko research sections…";
  $("coin-research-overview").innerHTML='<div class="empty">Loading quote, project profile, markets, liquidity, social data, history and analytics. This may take several seconds because provider requests are deliberately paced.</div>';
  $("coin-research-sections").innerHTML="";
