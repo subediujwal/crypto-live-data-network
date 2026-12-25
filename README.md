@@ -82,19 +82,6 @@ See [Architecture](docs/ARCHITECTURE.md), [Data contract](docs/DATA_CONTRACT.md)
 ## Cryptocurrency logos
 The dashboard displays coin marks beside assets in the Top 100 and global catalogue, plus Bitcoin and Ethereum overview cards. Logo images are presentation-only and do not affect market-data provenance. The UI tries the CoinCap public icon CDN first, then the CC0 `cryptocurrency-icons` collection, and finally a ticker badge if no image exists. Image availability depends on third-party CDNs and browser connectivity.
 
-## Hourly background research
-
-The dashboard's first section displays an automatically published research snapshot targeted for one update per hour. A GitHub Actions workflow runs at minute 17 of each UTC hour and calls the existing Render API research endpoint sequentially for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT, using 100 Binance Spot 1-hour candles per pair. It publishes `docs/research/latest.json` and a rolling 24-run `docs/research/history.json`; the dashboard fetches these public static JSON files only when the user opens the Hourly Research workspace or presses Refresh report; no periodic browser polling is used. No Render database, API key, paid service, or exchange credential is needed.
-
-The schedule is best-effort: GitHub may delay or skip scheduled workflows, and the Render Free web service may be asleep during collection. The dashboard therefore displays the report's actual generated timestamp, an estimated next check, overdue/stale state, partial failures and source quality. Do not assume the update happened exactly on the hour. The initial report appears only after the first successful workflow run (or a manual `workflow_dispatch`). The scheduled workflow commits research JSON to `main`; source-code changes still follow the normal PR process.
-
-Coverage is intentionally limited to the five named Binance Spot USDT pairs. Trade event freshness is evaluated separately from historical candle analysis; candle indicators remain `live_verified=false`. Results are descriptive, not predictions or trading instructions. No trading or order placement is implemented.
-
-### Publication architecture note
-
-The source GitHub repository remains private. The dashboard obtains `docs/research/latest.json` and `history.json` through `/api/v1/research/hourly/{latest|history}`, a same-origin backend proxy. The proxy uses the server-only `GITHUB_RESEARCH_READ_TOKEN` environment variable and exposes only the two generated JSON reports; it never exposes the credential or source repository contents. Configure a fine-grained GitHub token with Contents: read access to this repository only in Render Environment. No token belongs in frontend code, source files, or chat.
-
-
 Coin profiles open in a separate browser tab from Global Coin Search, leaving the search results available. Each profile also displays a responsive 30/90/180/365-day daily candlestick chart from the same CoinLore OHLCV research response, with source and receipt provenance. The chart is aggregated USD daily data (up to 365 completed UTC days), not an exchange-specific live feed.
 
 
@@ -109,8 +96,8 @@ The on-demand coin profile now includes an additional read-only CoinLore MCP res
 ## Research-first loading and resource policy
 - The landing page performs no market-data requests. It presents deliberate entry points for Global Coin Search and Market Research & Signals.
 - Market overview, gainers/losers, Top 100, charts, exchange comparisons, global catalogue search and indicator workspaces are loaded only when the user opens the relevant section.
-- Removed automatic browser polling for prices, hourly reports, rankings, multi-timeframe signals and charts. The retired Top 10,000 browser directory is not requested; no directory refresh or progress polling runs in the browser.
-- Hourly research is fetched on demand and cached in the page for that visit; the user can request a fresh report manually. It does not continuously poll the private GitHub report proxy.
+- Removed continuous browser polling for prices, rankings, multi-timeframe signals and charts. The retired Top 10,000 browser directory is not requested; no directory refresh or progress polling runs in the browser.
+- Hourly research is fetched on demand and rechecked at API cache expiry only while its workspace is open and the browser is visible. There is no background job or guaranteed hourly scheduler; the archival GitHub Actions workflow is manual-only.
 - Per-coin research remains the primary workflow: the selected asset's REST/MCP sections load on demand, with provider pacing, per-coin caching, and explicit unavailable/partial states. There is no bulk profile crawl.
 - These changes reduce idle browser traffic and avoid repeatedly waking the Render Free service for hidden widgets. They do not change the underlying provider's own update schedule or guarantee Render availability.
 - CoinLore global catalogue remains keyless and cached; no CoinGecko Demo API key or other secret is required for global coin search.
@@ -124,7 +111,14 @@ The research-first / reduced-idle-load changes were merged in PR #28 at `b59541a
 
 
 ## On-demand hourly research and venue fallback
-Hourly market research is now generated on demand by the API and cached for one hour on complete results (shorter retry windows for partial/unavailable results). Binance Spot candles are primary; Bybit Spot candles are a separately attributed fallback. The report never combines a Binance trade observation with Bybit candles. The scheduled GitHub Actions publisher has been disabled; optional archival is manual only. Bybit candle finality uses the exchange response timestamp, and incomplete candles are excluded from indicators.
+
+- `GET /api/v1/research/hourly/latest` builds a five-symbol 1-hour OHLCV research snapshot for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT. Complete reports cache for 3600 seconds, partial reports for 300 seconds and unavailable reports for 60 seconds.
+- `GET /api/v1/research/hourly/history` returns up to 24 process-local run summaries, including each symbol's actual candle venue, source URL, source timestamp, completion-time reference, receipt time and fallback status. Render Free sleep/restart clears this cache and history.
+- The browser loads the latest snapshot when the Hourly Research workspace is opened and rechecks at API cache expiry only while that view is open and the browser is visible. It does not run a background poll when the user leaves the view or closes the browser. “Check latest report” checks the current API snapshot; the public UI does not bypass the server cache.
+- Binance Spot is the primary candle source. Binance server time is passed to candle normalization to classify completed candles. HTTP 403/418/429/451 access or rate restrictions stop provider fallback; they are not bypassed by switching to Bybit.
+- Bybit Spot may be used only for other Binance availability failures, and it remains a separately attributed fallback with its own exchange response timestamp. The dashboard displays the actual candle venue and only combines a trade observation when the symbol and venue match the candle window.
+- Candle data is historical context and remains `live_verified=false`. A latest-trade observation does not make the candle window live-verified. The report is on demand, not a guaranteed scheduled hourly job.
+- The optional GitHub Actions archival workflow is manual-only (`workflow_dispatch`); it has no cron schedule and is not the API cache refresh mechanism. See [Hourly Research Audit](docs/research/HOURLY_RESEARCH_AUDIT_2026-12-25.md).
 
 The five-timeframe analyst endpoint is merged to main (PR #73) but remains private-only and is not currently consumed by the separate public New Research static dashboard. Do not make it public or wire it to the public site until the owner decides the access model and provider/licensing review is complete.
 
