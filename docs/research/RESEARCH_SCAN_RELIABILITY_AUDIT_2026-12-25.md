@@ -271,3 +271,34 @@ Read-only file-list and metadata inspection identified four open drafts touching
 6. Production deployment remains a separate gate requiring explicit owner approval.
 
 These are recommendations for safe sequencing, not merge actions. No PR was retargeted, merged, closed or deployed by this audit.
+
+## Publisher validation follow-up and direct DNS check — 2026-12-25 16:20 UTC
+
+### New publisher contract validation
+
+The latest `scripts/publish_hourly_research.py` validator now rejects a response unless:
+- `request.fallback_used` is explicitly boolean and agrees with the actual venue (`bybit` means fallback true; `binance` means false);
+- `candle_window.fallback.used` agrees with the request fallback flag, and a Bybit fallback explicitly identifies Binance as the primary source;
+- the analysis sample count is an integer, matches `technical_analysis.candle_count`, is no smaller than `CANDLE_LIMIT - 1` and no larger than the full candle payload count;
+- requested candle count, completed-candle status, latest close timestamp/age, selected venue exchange-clock proof, and same-venue trade freshness remain valid.
+
+Added regression cases for inconsistent fallback claims, partial completed-candle sample size, indicator/candle sample mismatch, and a consistent Bybit fallback. A subsequent branch commit added tests that HTTP 403/418/451 do not retry and transient HTTP 500 retries with bounded backoff.
+
+### Isolated local regression harness (updated)
+
+The manually assembled subset under `/tmp/cldn-check` was extended with the new fallback, candle-sample and transient/permanent HTTP status cases. Command: `cd /tmp/cldn-check && python -m pytest -q`. Result: **32 passed in 0.17s**. This is a copied source/test subset designed for focused feedback; it is not a full repository checkout, does not run the entire backend/frontend suite, and is not exact-head GitHub Actions evidence. The new assertions have not been executed by GitHub Actions.
+
+### Direct network resolution
+
+Python `socket.getaddrinfo(host, 443)` from the current execution container failed with `Temporary failure in name resolution` for each of:
+- `crypto-live-data-network-api.onrender.com`
+- `data-api.binance.vision`
+- `api.bybit.com`
+
+This independently confirms the current tool execution container cannot resolve the Render API or either exchange host. It does not indicate whether those services are available from Render's Singapore runtime or the user's network. No fresh market-data response can be claimed from this execution environment.
+
+### Latest exact-head CI check
+
+The current PR head at this checkpoint is `d27c015a3682fc29a02ec7b6e7da2268ce6c1382`. Actions run `51813542497`, job `160183853529`, ran from 16:19:59Z to 16:20:07Z and failed with `runner_id=0`, `runner_group_id=0`, empty runner/group names and `steps=[]`. No checkout or tests executed. This is a repeated hosted-runner allocation failure.
+
+PR #121 remains draft/open, Issue #120 remains open, main's hourly workflow remains manual-dispatch-only, and Render production remains on commit `f36c456d9daba2ee373a981953fba6f6c0f85a5e` with auto-deploy disabled. No merge, production deployment, spending, secret operation, or trade occurred. Mission status remains **NOT VERIFIED COMPLETE**.
