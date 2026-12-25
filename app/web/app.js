@@ -558,7 +558,7 @@ const RESOURCE_ITEMS=[
  {id:"overview",title:"Market Overview",description:"Bitcoin, Ethereum and platform status",icon:"◫",keywords:"overview price snapshot status"},
  {id:"market-signals",title:"Market Research & Signals",description:"Three-timeframe conditional BUY / SELL scenarios",icon:"◈",keywords:"buy sell signals market research technical analysis"},
  {id:"top-coins",title:"Top 100 Coins",description:"Leading assets by market capitalization",icon:"★",keywords:"top assets market cap"},
- {id:"markets",title:"Global Coin Search",description:"Search the global asset catalogue",icon:"⌕",keywords:"search catalogue crypto tokens"},
+ {id:"markets",title:"Market",description:"Top 10 movers and global coin search",icon:"⌕",keywords:"market movers gainers losers search catalogue crypto tokens"},
  {id:"chart",title:"Price Charts",description:"Coinbase candles and timeframes",icon:"▥",keywords:"chart candles price graph"},
  {id:"exchange-comparison",title:"Exchange Comparison",description:"Separate Bybit and Kraken snapshots",icon:"⇄",keywords:"exchange compare bybit kraken"},
  {id:"analysis",title:"Technical Analysis",description:"RSI, MACD, EMA and market structure",icon:"⌁",keywords:"indicators technical research rsi macd"},
