@@ -94,8 +94,8 @@ function renderHourlyResearch(report){
  }
  $("research-provenance").textContent="Generated "+researchDate(report.generated_at)+" · Source: Binance Spot public REST API · 1h OHLCV · "+(report.requested_candles||100)+" candles per pair · "+(report.reports||[]).length+" successful / "+errors.length+" unavailable. Candle data is historical and never marked live-verified. "+(report.limitations||[]).join(" ");
 }
-async function loadHourlyResearch(force=false){
- if(hourlyResearchLoading||(!force&&hourlyResearchLoaded))return;
+async function loadHourlyResearch(reload=false){
+ if(hourlyResearchLoading||(!reload&&hourlyResearchLoaded))return;
  hourlyResearchLoading=true;
  try{
   const stamp=Date.now();
