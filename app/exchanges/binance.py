@@ -162,6 +162,29 @@ class BinanceSpotAdapter:
             raise ExchangeDataError(f"Binance response contains an invalid {field}.")
         return str(number)
 
+    def get_exchange_info(self) -> dict:
+        """Fetch Binance Spot symbol metadata for dynamic, venue-native universe discovery.
+
+        This endpoint describes market eligibility, not prices or trade freshness.
+        The caller must filter status, quote asset and Spot permission explicitly.
+        """
+        url = f"{self.base_url}/api/v3/exchangeInfo"
+        payload = self._get_json(url)
+        if not isinstance(payload, dict) or not isinstance(payload.get("symbols"), list):
+            raise ExchangeDataError("Binance returned malformed exchange-info metadata.")
+        received = datetime.now(timezone.utc)
+        return {
+            "exchange": self.exchange,
+            "source": self.source,
+            "source_url": url,
+            "received_at": received.isoformat(),
+            "source_timestamp": None,
+            "data_status": "exchange_symbol_metadata",
+            "live_verified": False,
+            "symbols": payload["symbols"],
+            "fallback": None,
+        }
+
     def get_recent_trade(self, symbol: str, max_age_seconds: int = 30) -> dict:
         """Fetch the latest public trade and verify freshness against its event time."""
         normalized = self._validate_symbol(symbol)
