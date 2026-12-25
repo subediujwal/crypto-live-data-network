@@ -1550,3 +1550,23 @@ Latest PR head at this record update: `c45bcc35b801083930162380204e3be87ac631fb`
 - Main source currently permits Bybit fallback after any Binance `ExchangeDataError` in the research-summary path and does not validate candle completion against Binance server time there. PR #121 adds restriction-aware handling, validated Bybit candle fallback after Binance 418, same-venue trade verification, and stronger hourly diagnostics. PR remains draft/unmerged and not deployed.
 - No full tests were run in this environment; no live five-symbol Bybit candle/trade verification is claimed. The exact-head Actions runner allocation blocker remains open. No paid resource, secret, automated trade, merge, or deployment was used.
 - Next: exact-head CI execution; verify Bybit Spot candles and recent trades for all five symbols from Render; capture detailed upstream/validation failure payloads; then complete the Technical Analysis finality/freshness UI/API work. Production deploy remains a separate owner-approval gate.
+
+
+# 2026-12-26 — PR #129 continuation, test coverage and CI trigger audit
+
+## 2026-12-26 — Current continuation snapshot (P0 research reliability)
+
+- Authoritative repository: `subediujwal/crypto-live-data-network`. Production/default branch remains `main` at `f68c0899146cceadf22e15695b90d58fb5ed0d92`. This work is isolated on `fix/pr121-test-failures`; draft PR #129 targets the separate draft PR #121 branch `fix/research-scan-reliability` (base head `0277198ed50e9a7f1b447f254bb562c87a570f44`). Neither PR is merged.
+- PR #129's latest head after this continuation is `52c671fdf9576425ca34db29c17aa9d3e2f86a3f`. Added regression coverage for Binance 418/451 responses that omit Retry-After (including the applied default cooldown and no-second-request behavior), and for invoking the hourly publisher script by absolute path from outside the repository working directory.
+- Fixed a CI coverage gap: `.github/workflows/tests.yml` now triggers on `fix/**` pushes and targets `fix/**` pull requests as well as existing main/feat branches. Before this, PR #129's branch pattern was excluded from both trigger filters.
+- Exact-head Actions were triggered on commit `52c671f...`: push run `51837427735` / job `160260101144`, PR run `51837433152` / job `160260117892`. Both completed as failure before job execution with `steps=null` and no logs. **No checkout, dependency install, JavaScript check, pytest, or frontend test ran. Full suite remains NOT VERIFIED/BLOCKED, not failed by assertions and not passed.**
+- The PR author's prior local result (Python 3.13 without FastAPI) was 233 passed / 1 failed, while 10 modules could not import; the latest timestamp expectation was changed after that run and was not rerun. That local partial run is not full-suite evidence.
+- Current provider status remains NOT VERIFIED: owner supplied the prior Binance HTTP 418 / zero-candle evidence for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT across 1h/4h/1d. No current Bybit candles or same-venue fresh trades were verified here. Do not probe a known restricted Binance endpoint or enable Bybit/Coinbase gates without permission.
+- GitHub hourly schedule is only on the unmerged #121 feature branch; main is manual-dispatch-only. No successful scheduled run on main is verified. The in-process Binance cooldown is not restart-durable. Issue #120 remains open.
+- Render production remains on `f36c456d9daba2ee373a981953fba6f6c0f85a5e` (deploy `dep-dcn6puks728c73dd8d2g`), Free plan, auto-deploy disabled. No production setting, deployment, merge, paid resource, secret, or trade was changed.
+- Private AI memory workspace remains draft PR #116 and NOT VERIFIED by test execution. Its code/security work is a separate follow-on review after the P0 research scan can be tested; no token or Fernet key is configured, and no hosted write has been attempted.
+
+**Next:** obtain a functioning no-cost Actions runner or an owner-authorized local checkout/runtime; rerun the full exact-head workflow; then sequence/reconcile #129/#121 and overlapping #119/#118/#117, verify independently permitted live provider evidence, verify a real default-branch scheduled run, and only then request release approval. Keep PRs draft and production unchanged until those gates pass.
+
+---
+
