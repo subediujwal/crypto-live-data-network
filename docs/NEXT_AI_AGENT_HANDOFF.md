@@ -1395,3 +1395,12 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Regression fixture includes an extreme timestamp row.
 - Latest code head `e5a4758272cac370cae85b331c4273eafae51f88`: Actions run `51777381320` failed; job `160068570960` has steps=null. No test steps or output are available. Tests remain NOT VERIFIED. PR comment `8064615946` records the exact evidence.
 - The subsequent audit/handoff commits are documentation-only. Keep PR #103 draft. No merge or production deployment until tests actually execute, UI/browser behavior is checked, and endpoint behavior is verified.
+
+
+## 2026-12-25 — Scanner UI defect remediation and remaining verification
+
+- Latest frontend review found duplicate scanner UI implementations in `app/web/app.js`; this would have caused duplicate top-level lexical declarations and a parse-time failure. Removed the stale block and duplicate navigation entry. Confirmed statically that the branch now contains exactly one scanner state declaration, one coverage renderer, one screen loader and one resource-menu item.
+- Pair symbols in the scanner are now buttons that open `/coin/{symbol}` in a new tab. The pair chart loads Binance Spot candles for USDT-quoted pairs and uses the existing Coinbase path for USD-quoted pairs. Added accessible focus styles and frontend regression assertions.
+- Cache-busting query strings updated for both static assets.
+- Local clone/test execution is blocked by github.com DNS resolution failure in this environment. Prior GitHub Actions attempts returned failed jobs without steps/logs. A queued run for the preceding code head must be inspected; then confirm Actions for the final head.
+- Required next: run Python and Node test suites with visible test output; check the scanner screen and batch endpoints from a reachable development environment; verify cursor restore and 409 handling; browser-smoke desktop and mobile; inspect chart links for representative Binance USDT pairs; record exact evidence. Production is unchanged and Render auto-deploy remains disabled. Do not merge/deploy until verification and separate release approval.
