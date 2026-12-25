@@ -3,11 +3,11 @@
 ## Source of truth and modification boundary
 
 - This repository, `subediujwal/crypto-live-data-network`, is the sole authoritative source of truth for the Crypto Live Data Network project.
-- **Never modify the live/deployed website directly.** Do not use the website's browser UI, admin/editor interface, hosting dashboard, or runtime filesystem to make code, configuration, content, or data changes.
-- Make all project modifications in this repository through tracked files and normal Git workflows. Inspect existing work before editing, preserve unrelated changes, and verify changes with relevant tests/audits.
-- The deployed website may be used read-only for diagnosis and post-release smoke tests. Do not treat read-only access as permission to edit it.
+- **Do not modify the old website/project (`subediujwal/New-research`) at all.** Do not use its website UI, admin/editor interface, hosting dashboard, runtime filesystem, or repository to make any code, configuration, content, or data changes.
+- The current Crypto Live Data Network website is the one being developed. Make its changes only in this authoritative repository, `subediujwal/crypto-live-data-network`, through tracked files and normal Git workflows. Inspect existing work before editing, preserve unrelated changes, and verify changes with relevant tests/audits.
+- The current website may be used read-only for diagnosis and post-release smoke tests. Do not edit the deployed instance directly; make changes in this repository and deploy only through the authorized process.
 - Production deployment is separate from repository modification and must follow the project's explicit deployment authorization/restrictions. Never imply that a commit is deployed without verifying the live release.
-- Do not inspect, edit, deploy, reference as a work target, or otherwise work in `subediujwal/New-research` or another repository for this project unless the owner explicitly reverses this restriction.
+- Do not inspect, edit, deploy, reference as a work target, or otherwise work in `subediujwal/New-research` unless the owner explicitly reverses this restriction. It is the old website/project and is out of bounds.
 - If a requested change cannot be made safely in this repository, stop and document the blocker, evidence, attempted steps, impact, and specific help needed in this repository. Do not work around the boundary by editing production directly.
 
 ## General project safeguards
