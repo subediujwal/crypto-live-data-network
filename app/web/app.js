@@ -21,7 +21,34 @@ document.addEventListener("error",event=>{
 },true);
 
 async function get(path,{timeoutMs=15000}={}){const controller=new AbortController();const duration=Math.max(1000,Number(timeoutMs)||15000);const timer=setTimeout(()=>controller.abort(),duration);try{const r=await fetch(API+path,{cache:"no-store",headers:{Accept:"application/json"},signal:controller.signal});let body={};try{body=await r.json();}catch{}if(!r.ok){const detail=body.detail;const retryAfter=Number(r.headers.get("Retry-After")||detail?.retry_after_seconds||detail?.retry_after||body.retry_after_seconds||0);const message=detail?.error||detail?.message||(typeof detail==="string"?detail:"Request failed (HTTP "+r.status+")");const error=new Error(retryAfter>0?message+" Retry in "+retryAfter+" seconds.":message);error.status=r.status;error.retryAfter=retryAfter;error.setup=detail?.setup;throw error;}return body;}catch(error){if(error?.name==="AbortError")throw new Error("Request timed out after "+Math.round(duration/1000)+" seconds.");throw error;}finally{clearTimeout(timer);}}
-async function loadHealth(){try{const [health,quality]=await Promise.all([get("/api/v1/health"),get("/api/v1/data-quality")]);$("api-health").textContent=health.status.toUpperCase();$("venue-count").textContent=quality.sources_configured;$("network-status").textContent="API online";$("status-copy").textContent=quality.message||"Source status loaded. Review each feed's limitations.";}catch(e){$("network-status").textContent="API unavailable";$("api-health").textContent="Unavailable";$("status-copy").textContent=e.message;}}
+let homeHealthRefreshTimer=null;
+let homeHealthLoading=false;
+async function loadHealth(){
+ if(homeHealthLoading)return;
+ homeHealthLoading=true;
+ const checkedAt=new Date().toLocaleTimeString();
+ try{
+  const [healthResult,qualityResult]=await Promise.allSettled([get("/api/v1/health"),get("/api/v1/data-quality")]);
+  const health=healthResult.status==="fulfilled"?healthResult.value:null;
+  const quality=qualityResult.status==="fulfilled"?qualityResult.value:null;
+  $("api-health").textContent=health?.status?String(health.status).toUpperCase():"Unavailable";
+  $("venue-count").textContent=Number.isInteger(quality?.sources_configured)?String(quality.sources_configured):"Unavailable";
+  $("network-status").textContent=health?.status==="ok"?"API process online":"API process unavailable";
+  const providerState=quality?.status==="configured_not_checked"?"provider connectivity not checked":quality?"provider quality status: "+String(quality.status||"unknown"):"data-quality endpoint unavailable";
+  const healthError=healthResult.status==="rejected"?" · health error: "+healthResult.reason.message:"";
+  $("status-copy").textContent="Checked "+checkedAt+" · "+providerState+". This is not a live exchange connectivity check."+healthError;
+ }finally{homeHealthLoading=false;}
+}
+function startHomeHealthRefresh(){
+ if(homeHealthRefreshTimer!==null)return;
+ homeHealthRefreshTimer=window.setInterval(()=>{
+  if(document.visibilityState==="visible"&&!document.body.dataset.view)loadHealth();
+ },30000);
+ document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="visible"&&!document.body.dataset.view)loadHealth();
+ });
+}
+
 
 const HOURLY_RESEARCH_URL="/api/v1/research/hourly/latest";
 const HOURLY_HISTORY_URL="/api/v1/research/hourly/history";
@@ -32,18 +59,19 @@ function researchDate(value){
  return date&&!Number.isNaN(date.getTime())?date.toLocaleString():"Timestamp unavailable";
 }
 function renderHourlyResearch(report){
- const generated=report.generated_at?new Date(report.generated_at):null;
- const validDate=generated&&!Number.isNaN(generated.getTime());
- const ageMs=validDate?Date.now()-generated.getTime():Infinity;
- const next=validDate?new Date(generated.getTime()+3600000):null;
- $("research-generated-at").textContent=researchDate(report.generated_at)+" (local time)";
- $("research-next-at").textContent=next?researchDate(next.toISOString())+(Date.now()>next.getTime()?" · overdue":""):"Not available";
- const state=ageMs>2*3600000?"REPORT STALE":ageMs>75*60000?"SCHEDULE DELAYED":String(report.status||"unknown").toUpperCase();
- $("research-status").textContent=state+" · "+(report.reports||[]).length+"/"+(report.coverage||[]).length+" markets";
- const errors=Array.isArray(report.errors)?report.errors:[];
- const statusCopy=report.status==="completed"?"Latest scheduled research completed.":report.status==="partial"?"Partial research run: some markets could not be retrieved.":"The latest scheduled run could not retrieve market research.";
- $("research-message").textContent=statusCopy+(ageMs>75*60000?" The hourly schedule appears overdue; the last saved report remains visible.":"");
- const cards=(report.reports||[]).map(item=>{
+  const generated=report.generated_at?new Date(report.generated_at):null;
+  const validDate=generated&&!Number.isNaN(generated.getTime());
+  const ageMs=validDate?Date.now()-generated.getTime():Infinity;
+  const cacheAge=Number(report.cache_age_seconds);
+  const cacheLabel=report.cache_status==="cached"?" · server cache "+(Number.isFinite(cacheAge)?Math.round(cacheAge)+"s":"age unavailable"):report.cache_status==="fresh"?" · generated on request":" · cache status unavailable";
+  $("research-generated-at").textContent=researchDate(report.generated_at)+" (local time)";
+  $("research-next-at").textContent="On demand · no automatic schedule";
+  const state=ageMs>2*3600000?"SAVED REPORT STALE":String(report.status||"unknown").toUpperCase();
+  $("research-status").textContent=state+" · "+(report.reports||[]).length+"/"+(report.coverage||[]).length+" markets"+cacheLabel;
+  const errors=Array.isArray(report.errors)?report.errors:[];
+  const statusCopy=report.status==="completed"?"Latest on-demand research report loaded.":report.status==="partial"?"Partial on-demand research: some markets could not be retrieved.":"The on-demand research request could not retrieve market research.";
+  $("research-message").textContent=statusCopy+(ageMs>2*3600000?" The saved report is older than two hours; no automatic schedule is running.":"");
+  const cards=(report.reports||[]).map(item=>{
   const analysis=item.technical_analysis||{};
   const quality=item.data_quality||{};
   const trade=item.market_observation;
@@ -890,4 +918,4 @@ async function loadChart(){
  }
 }
 const coinMatch=window.location.pathname.match(/^\/coin\/([A-Z0-9]{5,20})$/i);if(coinMatch){document.body.dataset.view="chart";$("chart-symbol").value=coinMatch[1].toUpperCase();}function updateCoinPageLink(){const symbol=$("chart-symbol").value.trim().toUpperCase();$("coin-page-link").href="/coin/"+encodeURIComponent(symbol);}updateCoinPageLink();$("chart-symbol").addEventListener("input",updateCoinPageLink);$("chart-interval").addEventListener("change",loadChart);$("symbol-apply").addEventListener("click",()=>{loadChart();loadAnalysis();});$("chart-symbol").addEventListener("keydown",event=>{if(event.key==="Enter"){loadChart();loadAnalysis();}});window.addEventListener("resize",()=>{if(document.body.dataset.view==="chart"&&$("chart-interval"))loadChart();});if(coinMatch&&document.body.dataset.view==="chart")loadChart();if(coinMatch&&document.body.dataset.view==="analysis")loadAnalysis();
-if(!document.body.dataset.view){loadHealth();loadPrices();loadTopCoins();}
+if(!document.body.dataset.view){loadHealth();startHomeHealthRefresh();loadPrices();loadTopCoins();}
