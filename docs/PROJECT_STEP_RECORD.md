@@ -1380,3 +1380,10 @@ Known gaps:
 - Reused existing APIs only: `/api/v1/last-trade/coinbase/{BTC-USD,ETH-USD}` and `/api/v1/coins/top-market-cap`. The page does not claim total global market cap or use hardcoded prices. Movers are explicitly scoped to the returned Top 100 and are not exchange-verified trades.
 - CSS theme is scoped to the homepage view; other research sections keep existing styles. Added responsive/mobile layouts and frontend regression tests.
 - Automated test execution and browser validation are still pending; no test pass is claimed. No production merge/deployment.
+
+
+## PR #100 and CI runner status — 2026-12-25
+- Draft PR #100 opened: https://github.com/subediujwal/crypto-live-data-network/pull/100 (head `87e1b21a83268c1081332842b4ef028d2a7650cd`, base main). It is not merged and production is unchanged.
+- Exact-head Actions runs `51762760339` and `51762862028` completed as failure with job `steps: null`; run `51762892983` also initially failed with zero steps. These failures occurred before test execution. A retry of the latest run was queued as of this checkpoint (`job 160022169106`, status queued); recheck before reporting a final result.
+- Therefore JavaScript syntax, frontend regression tests and full backend pytest are NOT VERIFIED. Do not infer pass/fail of source tests from a runner allocation failure.
+- Browser validation on iPhone Safari/desktop and live endpoint verification remain pending. No deployment or merge.
