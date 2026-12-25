@@ -183,26 +183,52 @@ def _generate_hourly_research_snapshot() -> dict:
         except Exception as exc:
             errors.append({"symbol": symbol, "error": str(exc), "data_status": "unavailable"})
     generated_at = datetime.now(timezone.utc).isoformat()
-    status = "completed" if reports and not errors else "partial" if reports else "unavailable"
+    fresh_symbols = {
+        item.get("request", {}).get("symbol")
+        for item in reports
+        if item.get("data_quality", {}).get("recent_trade_live_verified") is True
+    }
+    verified_fresh = len(fresh_symbols)
+    unverified_freshness = len(reports) - verified_fresh
     sources = sorted({
         str(item.get("candle_window", {}).get("exchange", "unknown"))
         for item in reports
     })
     fallback_used = any(item.get("request", {}).get("fallback_used") is True for item in reports)
+    # Full completion means every requested symbol has validated candles and a
+    # fresh same-venue trade event. Candle-only or stale results remain partial.
+    status = (
+        "completed"
+        if len(reports) == len(HOURLY_RESEARCH_SYMBOLS) and not errors
+        and verified_fresh == len(HOURLY_RESEARCH_SYMBOLS)
+        else "partial" if reports else "unavailable"
+    )
     cache_ttl = 3600 if status == "completed" else 300 if status == "partial" else 60
+    report_by_symbol = {
+        item.get("request", {}).get("symbol"): {
+            **item,
+            "data_status": (
+                "fresh" if item.get("data_quality", {}).get("recent_trade_live_verified") is True
+                else "stale_or_unverified"
+            ),
+        }
+        for item in reports
+    }
     return {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "report_type": "hourly_market_research",
         "generation_mode": "on_demand_hourly_cache",
         "status": status,
+        "data_status": "fresh" if status == "completed" else "partial_or_unavailable",
         "started_at": started_at,
         "generated_at": generated_at,
         "last_attempted_at": generated_at,
         "last_successful_scan_at": generated_at if reports else None,
         "last_complete_scan_at": generated_at if status == "completed" else None,
+        "last_successful_fresh_scan_at": generated_at if status == "completed" else None,
         "scheduled_interval_hours": 1,
         "cache_ttl_seconds": cache_ttl,
-        "source": "Binance Spot primary with Bybit Spot fallback; each report preserves its actual venue.",
+        "source": "Binance Spot primary with restriction-safe Bybit Spot fallback; actual source is recorded per symbol.",
         "sources": sources,
         "fallback_used": fallback_used,
         "coverage": list(HOURLY_RESEARCH_SYMBOLS),
@@ -212,22 +238,30 @@ def _generate_hourly_research_snapshot() -> dict:
             "symbols_requested": len(HOURLY_RESEARCH_SYMBOLS),
             "symbols_scanned_successfully": len(reports),
             "symbols_failed": len(errors),
-            "symbols_with_verified_recent_trade": sum(
-                1 for item in reports
-                if item.get("data_quality", {}).get("recent_trade_live_verified") is True
-            ),
+            "symbols_with_verified_recent_trade": verified_fresh,
+            "symbols_with_unverified_freshness": unverified_freshness,
             "fallback_symbols": sum(
                 1 for item in reports if item.get("request", {}).get("fallback_used") is True
             ),
         },
-        "reports": reports,
+        "reports": [report_by_symbol[symbol] for symbol in HOURLY_RESEARCH_SYMBOLS if symbol in report_by_symbol],
         "errors": errors,
+        "freshness_warnings": [
+            {
+                "symbol": item.get("request", {}).get("symbol"),
+                "data_status": "stale_or_unverified",
+                "reason": item.get("data_quality", {}).get("recent_trade_error")
+                or "No fresh, same-venue event timestamp was verified.",
+            }
+            for item in reports
+            if item.get("data_quality", {}).get("recent_trade_live_verified") is not True
+        ],
         "limitations": [
-            "The dashboard generates this snapshot on demand and caches it for up to one hour when all markets succeed; partial or unavailable snapshots retry sooner.",
+            "The dashboard generates this snapshot on demand and caches it for up to one hour only when all five symbols have valid candles and verified fresh same-venue trades; partial or unavailable snapshots retry sooner.",
             "Render Free sleep/restart clears the process-local cache. A new snapshot is generated when the service is awake and the dashboard requests it.",
-            "Binance Spot is the primary candle source; failed intervals may use Bybit Spot as a separately attributed fallback. Venue identity is preserved per market.",
-            "Trade observations are included only when they belong to the same exchange as the candle window; a Binance trade is never combined with Bybit candles.",
-            "Indicators describe historical OHLCV candles and are not predictions or trading instructions. Candle data is never latest-trade verification.",
+            "Binance Spot is primary; Bybit Spot is used only for transient Binance failures and never to bypass HTTP 403/418/429/451 restrictions.",
+            "Every latest-trade observation must come from the same venue as its candle window and carries its own event timestamp.",
+            "Indicators describe historical OHLCV candles and are not predictions or trading instructions. Candle data alone is never latest-trade freshness verification.",
         ],
     }
 
