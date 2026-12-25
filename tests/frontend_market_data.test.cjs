@@ -504,3 +504,33 @@ test("Technical Analysis distinguishes stale, restricted, rate-limited and unava
   assert.equal(analysisDisplay.analysisErrorState({ message: "Upstream unavailable", status: 503, retryAfter: 30 }), "RATE LIMITED");
   assert.equal(analysisDisplay.analysisErrorState({ message: "Candle gap detected", status: 502 }), "UNAVAILABLE");
 });
+
+
+test("Hourly Research reads persisted archive and shows honest venue, finality and stale states", () => {
+  assert.match(source, /HOURLY_RESEARCH_URL/);
+  assert.match(source, /force=true/);
+  assert.match(source, /github_actions_scheduled/);
+  assert.match(source, /LAST SUCCESSFUL REPORT · STALE/);
+  assert.match(source, /latest_completed_candle_close_time/);
+  assert.match(source, /candle_continuity/);
+  assert.match(source, /researchAge\(candles\.source_age_ms\)/);
+  assert.match(source, /Bybit fallback used/);
+  assert.match(source, /run\.sources/);
+  assert.match(source, /run\.fallback_used/);
+  assert.doesNotMatch(source, /Latest Binance trade observation/);
+  assert.doesNotMatch(source, /Binance Spot · /);
+  assert.match(html, /Check latest report/);
+  assert.match(html, /hourly schedule/i);
+});
+
+test("Hourly Research age formatter uses readable units and preserves future-clock signal", () => {
+  const start = source.indexOf("function researchAge(");
+  const end = source.indexOf("\nfunction renderHourlyResearch", start);
+  assert.ok(start >= 0 && end > start);
+  const context = {};
+  vm.runInNewContext(source.slice(start, end) + "\nglobalThis.researchAge = researchAge;", context);
+  assert.equal(context.researchAge(900), "900 ms");
+  assert.equal(context.researchAge(1200), "1.2 s");
+  assert.equal(context.researchAge(60000), "1.0 min");
+  assert.equal(context.researchAge(-1500), "1.5 s (future)");
+});
