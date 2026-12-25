@@ -1483,3 +1483,10 @@ Created the first functional universe-discovery layer on `feat/dynamic-all-marke
 - Latest exact code-head Actions run 51778314992 (head b59173906ec7a47603d168e23b78c77b341b06c3) failed with steps=null and 404 BlobNotFound logs. CI/test suites NOT VERIFIED. Local clone fails due github.com DNS. Browser desktop/mobile and live API verification pending.
 - Render production remains on main commit fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11 with autoDeploy=no and autoDeployTrigger=off. No merge/deploy or paid resources.
 - Next: resolve CI runner provisioning or run full Python/Node suites in a functioning environment; browser-smoke desktop/mobile; test screen and batch endpoints against Binance; then only consider release after review and explicit deployment approval.
+
+
+## 2026-12-25 — Scanner profile routing fix
+
+- Scanner rows now search CoinLore by base asset ticker, require exact symbol + numeric ID, and open the detailed asset profile in a new tab. If no profile resolves, they fall back to the Binance Spot pair chart. This fixes the previous full-pair lookup mismatch (BTCUSDT vs BTC).
+- Updated chart route/input validation to allow up to 30-character Binance symbols. Frontend test callback and structural checks passed in isolated V8 harness; project tests still not verified.
+- Latest Actions run 51778812969 on code head 565dd8ab1fb5fe63b32de9b6337ae9abf12f04c9 failed without steps/logs (steps=null, 404 BlobNotFound). No merge/deploy.
