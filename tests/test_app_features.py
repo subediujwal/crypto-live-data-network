@@ -274,7 +274,16 @@ def test_analysis_endpoint_returns_source_aware_indicators(monkeypatch):
     assert body["live_verified"] is False
     assert body["analysis"]["rsi_14"] == 100
     assert body["analysis"]["trend"] == "bullish"
-    assert body["completed_candles_only"] is True
+    assert body["analysis"]["sample_size"] == body["completed_candles"]
+    assert body["analysis"]["latest_close"] == 158
+    closes = list(range(100, 159))
+    alpha = 2 / 21
+    expected_ema20 = sum(closes[:20]) / 20
+    for close in closes[20:]:
+        expected_ema20 = alpha * close + (1 - alpha) * expected_ema20
+    assert body["analysis"]["ema_20"] == pytest.approx(expected_ema20)
+    assert body["analysis"]["completed_candles_only"] is True
+    assert body["source_timestamp"] == body["latest_completed_candle_close_time"]
     assert body["completion_time_reference"] == "exchange_server_time"
     assert body["candle_continuity"] == "verified"
     assert body["freshness"]["status"] == "fresh"
