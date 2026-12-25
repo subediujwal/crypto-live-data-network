@@ -217,3 +217,5 @@ The hourly JSON files are currently written into a private GitHub repository. Pu
 - `no_trade`: all required evidence is valid, but trend/momentum/structure alignment does not produce a setup; signal is HOLD.
 - `potential_setup_awaiting_confirmation`: all required evidence and alignment rules pass, but the latest completed 4h candle has not confirmed the prior 20-candle breakout or the current Bybit trade is no longer beyond the trigger; signal remains HOLD.
 - `verified_actionable_setup`: all evidence passes and the completed 4h candle close plus current Bybit Spot trade remain beyond the prior 20-candle trigger; BUY/SELL may be shown as a research signal. No order is ever executed.
+
+- Signal evidence-strength scores are heuristic weights, not probabilities or win rates. The API must report `historical_validation.status=not_performed` until a reproducible backtest/out-of-sample validation exists; no profitability or reliability claim is permitted.
