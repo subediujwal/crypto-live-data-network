@@ -709,6 +709,7 @@ def test_top_10000_refresh_retry_cooldown_returns_429_and_retry_after(monkeypatc
 
 
 def _cache_test_candles(limit=60, interval="1h", server_time_ms=None):
+    epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
     interval_ms = {
         "1m": 60_000, "5m": 300_000, "15m": 900_000,
         "1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000,
@@ -724,8 +725,8 @@ def _cache_test_candles(limit=60, interval="1h", server_time_ms=None):
         candles.append({
             "open": str(close - 0.5), "high": str(close + 1),
             "low": str(close - 1), "close": str(close), "volume": "10",
-            "open_time": datetime.fromtimestamp(open_ms / 1000, timezone.utc).isoformat(),
-            "close_time": datetime.fromtimestamp(close_ms / 1000, timezone.utc).isoformat(),
+            "open_time": (epoch + timedelta(milliseconds=open_ms)).isoformat(),
+            "close_time": (epoch + timedelta(milliseconds=close_ms)).isoformat(),
             "is_closed": close_ms < clock_ms,
         })
     return candles
@@ -741,7 +742,7 @@ def _cache_test_market(symbol, interval, limit, server_time_ms=None):
         "received_at": datetime.now(timezone.utc).isoformat(),
         "source_timestamp": completed[-1]["close_time"] if completed else None,
         "completion_time_reference": "exchange_server_time",
-        "completion_time_timestamp": datetime.fromtimestamp(clock_ms / 1000, timezone.utc).isoformat(),
+        "completion_time_timestamp": (datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(milliseconds=clock_ms)).isoformat(),
         "timestamp_semantics": "test candle boundary",
         "data_status": "timestamped_candles", "live_verified": False,
         "candles": candles,
