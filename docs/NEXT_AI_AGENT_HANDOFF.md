@@ -2,6 +2,8 @@
 
 **Current status — 2026-12-25 (Futures scalping feature branch)**
 
+**Latest continuation note:** See the dated CI continuation update near the end of this file; earlier run IDs/head SHAs below are historical and may be superseded by concurrent branch commits.
+
 ## Active owner request: finish short-term Futures scalping research
 
 - Work only in `subediujwal/crypto-live-data-network`. Do not inspect, modify or deploy `subediujwal/New-research`.
@@ -1405,3 +1407,12 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - The UI explicitly discloses that the current engine is deterministic/rules-based, not a generative AI model. It presents conditional LONG/SHORT/HOLD only, with source-quality reasons and indicative levels.
 - Frontend regression coverage checks the title, navigation and capability disclosure. Recheck exact-head Actions; test execution and visual browser review remain pending.
 - Do not merge or deploy until tests, live-source checks, historical out-of-sample evaluation, mobile review and licensing/access gates pass. No exchange account, position or order endpoints are enabled.
+
+
+## CI continuation update — 2026-12-25 13:50 UTC
+
+- Latest PR #107 head observed before this documentation update: `5b6910b7d3d2a14c1a89424dbc101516d4138e6f`; the PR branch has received concurrent commits, so always fetch the current PR head before editing or reporting verification.
+- Exact-head run `51794938331` for preceding head `7a923a99f03ca1d4609cd2af66fb8330891fd0d7` completed/failure in about eight seconds; job `160124656455` had `steps=null` and `logs_url=null`. Run `51794930639` for `17532b3839bbfe2b4a7d10d685912edaf99c32a5` and the retried PR #111 run `51794336262` likewise failed before steps/logs.
+- Issue #112 was updated with this evidence. No test command ran in these jobs. Do not describe these as code-test failures or green CI. PR #107 and #111 remain draft; no merge/deployment.
+- Source review of the Futures scalping engine and adapter at the then-current PR #107 head confirmed fail-closed gates for timeframe identity/finality/continuity/freshness, recent same-symbol Futures trade, mark/funding, positive same-symbol open interest, and order-book spread. This is source inspection only, not runtime or live endpoint verification.
+- Next: wait for a real Actions runner allocation; once steps appear, inspect full logs and fix actual failures. Then complete adapter/API/request-budget/frontend integration tests, permitted live Binance read-only verification, historical out-of-sample evaluation including costs, and iPhone/desktop review. Keep licensing/access and deployment approvals as separate release gates.
