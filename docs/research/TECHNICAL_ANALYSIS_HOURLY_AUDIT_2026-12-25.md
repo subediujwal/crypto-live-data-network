@@ -72,3 +72,17 @@ The New-research public archive publisher has been merged, but its hourly cron i
 A static review found that the multi-timeframe route could request Binance candles with `server_time_ms=None` after a non-restriction server-time error. The Binance adapter then used local receipt time for finality, contrary to the route's required exchange-clock contract. The route now marks all timeframes unavailable, returns the server-time error, and makes no Binance/Bybit candle calls. A regression test covers a server-time HTTP 503 and asserts no fallback. The test has been added but not run.
 
 Latest source/test head: `ca47a494f157d558c06df437f0d2c3aae6bb74ca`. Actions runs `51715524827` and `51715522391` were queued; no test result is claimed. PR #90 remains draft.
+
+
+## 2026-12-25 — Hourly archive provenance gate
+
+A follow-up review found that the API repository's manual hourly archive publisher accepted any correctly named research-summary response, even if the response did not prove exchange-clock candle finality or a sufficient completed-candle sample. That could archive an otherwise well-formed but unverified snapshot.
+
+Implemented on PR #90 branch:
+- The research-summary API now exposes the candle completion reference and exchange timestamp alongside the last completed candle close.
+- The archive publisher now rejects responses unless the timeframe and symbol match, completion is based on exchange server time, both the candle window and indicator analysis confirm completed-candle-only data, at least 34 completed candles and indicator samples exist, the last completed close timestamp is timezone-aware, and historical candles remain explicitly not live-verified.
+- Added publisher tests for valid provenance, missing exchange-clock proof, incomplete candle-only claims, insufficient samples and timezone-naive close timestamps.
+
+Commits: API response metadata `4ad2910bbfc97f9513b83c230c8bfd9cbb373a46`; publisher gate `a192edf805069f426fb95de3d234ca69854bc535`; regression tests `4d08f4abd9c407c470d45fa7cb0ff4fa4829bc8b`.
+
+Verification status: static source review only. No workflow run was returned for the new exact head at the time of this record; the latest known backend Actions attempts failed before runner allocation. The new tests have not been executed. PR #90 remains draft, unmerged and undeployed. The manual archive workflow must remain manual-only until exact-head tests pass and deployment is separately authorized.
