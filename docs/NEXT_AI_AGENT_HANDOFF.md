@@ -1392,3 +1392,10 @@ No new provider was integrated. No free long-term public reusable feed is cleare
 - The existing CoinGecko adapter requires `COINGECKO_DEMO_API_KEY` and raises an explicit configuration error if it is absent. No key has been supplied or added to Render, and no paid plan is authorized.
 - Therefore the frontend must continue to label current global catalogue responses as CoinLore until a deliberate backend migration, free-key configuration with user authorization, provider-rights review, and exact-head tests are completed. Do not relabel the current CoinLore response as CoinGecko.
 - CoinGecko's website-display guidance does not automatically authorize re-serving its API as a public JSON or ChatGPT feed; confirm the exact intended inference/data redistribution use before migration.
+
+
+## 2026-12-25 — Latest Binance-only hourly publisher handoff
+
+- PR #90 now labels Bybit response-level time separately and rejects Bybit fallback for the Binance-only public archive. Publisher validation requires Binance exchange on request and candle window, `fallback_used=False`, exchange-server-time finality, completed-candle-only flags, >=34 samples, timezone-aware timestamps, last close <= server time, and hourly close age <=3,660 seconds. It never promotes historical candles to live-trade verification.
+- Tests added for Bybit rejection, stale close, missing provenance, insufficient samples, timezone-naive timestamps and last-good preservation. Timezone expectation corrected to match the validator message.
+- Latest source/test head `bc8e124daf82d740e655521c78cb9319278362b7`; run `51717579412` queued, prior `51717572869` failed before steps/logs. Backend tests remain unverified. Keep PR draft; do not activate schedule or deploy.
