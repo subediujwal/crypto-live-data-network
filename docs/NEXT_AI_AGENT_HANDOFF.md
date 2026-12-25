@@ -2,6 +2,13 @@
 
 **Current status — 2026-12-25 (verified from GitHub main)**
 
+**Market search and Technical Analysis audit — 2026-12-25**
+
+- The original website's Global Coin Search is already integrated inside section#markets. It supports CoinLore text search and numeric provider-ID lookup, pagination, loading/empty/error states, and separate-tab research profiles. Avoid building a duplicate search component. Ambiguous-ticker correctness still needs a dedicated regression fixture.
+- The Technical Analysis flow is traced. The main issue is that /api/v1/analysis/binance/{symbol} does not pass Binance server time into get_klines, so candle finality uses local receipt time. The API also omits latest completed candle close/finality metadata, and the frontend hides source/cache/freshness details.
+- PR #88 already includes candle-continuity work relevant to this path; inspect and reuse it rather than duplicating validation. PR #88 remains draft/unmerged and its CI is unverified.
+- Full audit: docs/research/MARKET_SEARCH_AND_TECHNICAL_ANALYSIS_AUDIT_2026-12-25.md. No application code changed in this audit.
+
 - Repository: `subediujwal/crypto-live-data-network`; active branch: `main`.
 - Latest completed website stabilization: PR #75 merged as `0e824bc1812378bb3fa7cc7d148483065f5a7151`. Exact-head CI run `51682692783` passed. Global Coin Search, separate-tab profiles, Top 100, and conditional BUY/SELL/HOLD workspace remain; Top 10,000 and Gainers/Losers frontend paths are retired.
 - Latest Futures provenance correction: PR #77 merged as `a6ad9a0fa81254d55eb837ddc4e902c2ea29f8a8`; exact-head CI `51683051986` passed 243 backend tests / 1 warning and 22 frontend regressions. Receipt time is captured after the upstream response.
