@@ -397,3 +397,36 @@ def test_binance_http_timeout_includes_time_spent_waiting_for_request_slot():
 
     assert len(observed_timeouts) == 1
     assert 0.1 < observed_timeouts[0] < 0.39
+
+
+
+def test_default_http_error_preserves_full_plain_text_body_and_marks_oversized_body(monkeypatch):
+    from app.exchanges import binance as binance_module
+
+    body = b"x" * 4096
+
+    def blocked(request, timeout):
+        raise HTTPError(
+            request.full_url, 418, "IP banned",
+            {"Retry-After": "120"}, BytesIO(body),
+        )
+
+    monkeypatch.setattr(binance_module, "urlopen", blocked)
+    with pytest.raises(ExchangeDataError) as caught:
+        BinanceSpotAdapter().get_price("BTCUSDT")
+    assert caught.value.status_code == 418
+    assert caught.value.retry_after == "120"
+    assert caught.value.response_detail == {"response_excerpt": "x" * 4096}
+
+    oversized = b"y" * 70_000
+    monkeypatch.setattr(
+        binance_module, "urlopen",
+        lambda request, timeout: (_ for _ in ()).throw(
+            HTTPError(request.full_url, 418, "IP banned", {"Retry-After": "120"}, BytesIO(oversized))
+        ),
+    )
+    with pytest.raises(ExchangeDataError) as large:
+        BinanceSpotAdapter().get_price("BTCUSDT")
+    assert large.value.response_detail["body_truncated"] is True
+    assert large.value.response_detail["body_limit_bytes"] == 65_536
+    assert len(large.value.response_detail["response_body"]) == 65_536
