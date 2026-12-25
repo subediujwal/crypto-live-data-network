@@ -25,8 +25,7 @@ from app.exchanges.binance_futures_research import BinanceFuturesResearchAdapter
 from app.exchanges.coinbase import CoinbaseAdapter
 from app.exchanges.bybit import BybitAdapter
 from app.exchanges.kraken import KrakenAdapter
-from app.exchanges.coinpaprika import CoinPaprikaAdapter, CoinPaprikaDataError
-from app.exchanges.coinlore import CoinLoreAdapter, CoinLoreDataError
+from app.exchanges.coingecko import CoinGeckoAdapter, CoinGeckoDataError
 
 app = FastAPI(
     title="Crypto Live Data Network API",
@@ -38,8 +37,7 @@ binance_futures_research_adapter = BinanceFuturesResearchAdapter()
 coinbase_adapter = CoinbaseAdapter()
 bybit_adapter = BybitAdapter()
 kraken_adapter = KrakenAdapter()
-coinpaprika_adapter = CoinPaprikaAdapter()
-coinlore_adapter = CoinLoreAdapter()
+coingecko_adapter = CoinGeckoAdapter()
 _ANALYST_FETCH_EXECUTOR = ThreadPoolExecutor(max_workers=24)
 ANALYST_CANDLE_LIMIT = 250
 ANALYST_MAX_TRADE_AGE_SECONDS = 30
@@ -84,9 +82,9 @@ def dashboard():
 
 @app.get("/asset/{coin_id}", include_in_schema=False)
 def asset_research_page(coin_id: str):
-    """Serve a shareable research page for a numeric CoinLore asset ID."""
-    if not re.fullmatch(r"\d{1,20}", coin_id):
-        raise HTTPException(status_code=404, detail="Unknown or invalid asset ID.")
+    """Serve a shareable research page for a CoinGecko asset slug."""
+    if not re.fullmatch(r"[a-z0-9-]{1,120}", coin_id):
+        raise HTTPException(status_code=404, detail="Unknown or invalid CoinGecko asset ID.")
     return FileResponse(WEB_DIR / "index.html")
 
 
@@ -289,7 +287,7 @@ def get_binance_futures_research(
 @app.get("/api/v1/data-quality", tags=["data"])
 def data_quality() -> dict:
     return {
-        "status": "configured_not_checked", "live_verified": False, "sources_configured": 7,
+        "status": "configured_not_checked", "live_verified": False, "sources_configured": 6,
         "sources": [
             {"exchange": "binance", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["ticker_price", "recent_trade", "rolling_24h_statistics", "ohlcv_klines"],
@@ -300,12 +298,9 @@ def data_quality() -> dict:
             {"exchange": "coinbase", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["recent_trade", "ohlcv_candles"],
              "limitations": ["Recent trade is live_verified only when event age is within the requested threshold.", "Candle start is a bucket boundary, not a latest-trade timestamp.", "Public candle endpoint is window-limited to 350 records."]},
-            {"provider": "coinpaprika", "status": "configured_not_checked", "live_verified": False,
-             "available_data": ["top_market_cap_tickers", "aggregated_usd_prices"],
-             "limitations": ["Free endpoint requires no API key; 20,000 requests/month per IP and up to 2,000 assets.", "Free data refreshes on average every five minutes; personal use and attribution required.", "Aggregated prices are not exchange-specific trades."]},
-            {"provider": "coinlore", "status": "configured_not_checked", "live_verified": False,
-             "available_data": ["top_10000_market_cap_rankings", "aggregated_usd_prices"],
-             "limitations": ["Keyless API; CoinLore documents free personal and commercial use with visible attribution.", "No monthly quota; fair-use guidance recommends about one request per second and caching.", "Market snapshots refresh every few minutes; dashboard refreshes every five minutes.", "Aggregated prices are not exchange-specific trades."]},
+            {"provider": "coingecko", "status": "configured_not_checked", "live_verified": False,
+             "available_data": ["global_coin_catalogue", "aggregated_market_cap_rank", "aggregated_usd_prices", "aggregated_daily_ohlc"],
+             "limitations": ["Non-commercial public display only with prominent CoinGecko attribution; do not resell or redistribute reusable data/API access.", "The keyless public API has shared IP rate limits; the free Demo key increases reliability but does not authorize commercial use.", "The catalogue is cached for up to 24 hours and market/profile data for shorter periods.", "Aggregated prices and OHLC are not exchange-specific trades or executable liquidity."]},
             {"exchange": "bybit", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["spot_tickers", "linear_derivatives_tickers", "inverse_derivatives_tickers", "spot_ohlcv_klines"],
              "limitations": ["Ticker snapshots do not include a latest-trade event timestamp; live_verified remains false.", "Kline timestamps are candle bucket boundaries, not latest-trade timestamps.", "Bybit Spot candles are used only as a separately attributed fallback when Binance candles fail.", "Only markets listed on Bybit are available."]},
@@ -313,123 +308,72 @@ def data_quality() -> dict:
              "available_data": ["spot_tickers", "best_bid_ask", "24h_volume"],
              "limitations": ["Ticker snapshots do not include a latest-trade event timestamp; live_verified remains false.", "Kraken uses venue-native pair identifiers such as XBTUSD."]},
         ],
-        "message": "Four spot/venue adapters, one Binance USD-M Futures research adapter, and two aggregated global asset-data providers are configured. This endpoint does not probe upstream connectivity.",
+        "message": "Four spot/venue adapters, one Binance USD-M Futures research adapter, and one attributed global asset-data provider are configured. This endpoint does not probe upstream connectivity.",
         "checked_at": datetime.now(timezone.utc).isoformat(),
     }
 
 
 @app.get("/api/v1/coins/top-market-cap", tags=["global asset directory"])
 def get_top_market_cap_coins() -> dict:
-    """Return the top 100 aggregated USD assets ranked by reported market capitalization."""
+    """Return up to 100 CoinGecko aggregated USD assets by market-cap rank."""
     try:
-        return coinpaprika_adapter.get_top_market_cap(limit=100)
+        return coingecko_adapter.get_top_market_cap(limit=100)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except CoinPaprikaDataError as exc:
-        # Keep the Top 100 directory usable if CoinPaprika is unavailable.
-        # CoinLore's keyless asset catalogue is an explicitly labelled fallback;
-        # it is aggregated data, not exchange-specific or live-verified.
-        try:
-            fallback = coinlore_adapter.get_directory(page=1, limit=100)
-            coins = fallback.get("coins")
-            if not isinstance(coins, list) or not coins:
-                raise CoinLoreDataError("CoinLore fallback returned no valid ranked assets.")
-            return {
-                **fallback,
-                "source": fallback.get("source", "CoinLore API v2"),
-                "fallback_for": "CoinPaprika Top 100",
-                "fallback_reason": str(exc),
-                "sort": "provider_market_cap_rank_ascending",
-                "limit": 100,
-                "data_status": "aggregated_fallback_not_exchange_specific",
-                "live_verified": False,
-                "limitations": [
-                    *(fallback.get("limitations") or []),
-                    "Fallback is used only when CoinPaprika Top 100 is unavailable.",
-                    "CoinLore rank and quotes are aggregated provider observations, not exchange-specific trades or executable liquidity.",
-                ],
-            }
-        except CoinLoreDataError as fallback_exc:
-            status = 429 if fallback_exc.status_code == 429 else 503
-            raise HTTPException(status_code=status, detail={
-                "source": "coinpaprika_and_coinlore",
-                "error": str(fallback_exc),
-                "primary_upstream_error": str(exc),
-                "upstream_status": fallback_exc.status_code,
-                "data_status": "unavailable",
-                "message": "Both Top 100 market-data sources are temporarily unavailable.",
-            }) from fallback_exc
+    except CoinGeckoDataError as exc:
+        status = 429 if exc.status_code == 429 else 503
+        headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
+        raise HTTPException(status_code=status, detail={
+            "source": "coingecko", "error": str(exc),
+            "upstream_status": exc.status_code, "retry_after": exc.retry_after,
+            "data_status": "unavailable",
+        }, headers=headers) from exc
 
 
 @app.get("/api/v1/coin-research/{coin_id}", tags=["coin research"])
 def get_coin_research(coin_id: str) -> dict:
-    """Return all available CoinLore detail sections for one provider asset ID."""
-    if not re.fullmatch(r"\d{1,20}", coin_id):
-        raise HTTPException(status_code=422, detail="Asset ID must be a numeric CoinLore provider ID.")
+    """Return attributed CoinGecko profile, aggregated quote and daily OHLC research."""
+    if not re.fullmatch(r"[a-z0-9-]{1,120}", coin_id):
+        raise HTTPException(status_code=422, detail="Asset ID must be a valid CoinGecko slug.")
     try:
-        return coinlore_adapter.get_coin_research(coin_id)
-    except CoinLoreDataError as exc:
-        raise HTTPException(status_code=503, detail={
-            "source": "coinlore", "error": str(exc),
+        return coingecko_adapter.get_coin_research(coin_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except CoinGeckoDataError as exc:
+        status = 429 if exc.status_code == 429 else 503
+        headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
+        raise HTTPException(status_code=status, detail={
+            "source": "coingecko", "error": str(exc),
             "upstream_status": exc.status_code, "retry_after": exc.retry_after,
             "data_status": "unavailable",
-        }) from exc
+        }, headers=headers) from exc
 
 
 @app.get("/api/v1/coins/top-market-cap-10000", tags=["global asset directory"])
 @app.get("/api/v1/coins/top-market-cap-1000", tags=["global asset directory"], include_in_schema=False)
 def get_top_10000_market_cap_coins():
-    """Return only a complete cached snapshot; never fetch 100 provider pages in a GET."""
-    snapshot = coinlore_adapter.get_cached_top_market_cap()
-    if snapshot is not None:
-        return snapshot
-
-    refresh_status = coinlore_adapter.refresh_status()
-    headers = {"Retry-After": "5"} if refresh_status.get("status") == "refreshing" else {}
-    return JSONResponse(
-        status_code=202,
-        headers=headers,
-        content={
-            "status": "not_ready",
-            "data_status": "unavailable",
-            "message": (
-                "No complete Top 10,000 snapshot is cached. Inspect the status endpoint "
-                "and explicitly start collection with POST /api/v1/coins/top-market-cap-10000/refresh."
-            ),
-            "refresh_status": refresh_status,
-        },
-    )
+    """Disable the legacy 10,000-asset CoinLore directory pending licensed coverage."""
+    raise HTTPException(status_code=410, detail={
+        "source": "legacy_coinlore_directory",
+        "data_status": "disabled",
+        "message": "The legacy Top 10,000 endpoint is disabled. Use the attributed CoinGecko Top 100 endpoint or the paginated global coin search.",
+    })
 
 
 @app.get("/api/v1/coins/top-market-cap-10000/status", tags=["global asset directory"])
 def get_top_10000_market_cap_refresh_status() -> dict:
-    """Read refresh state without starting or waiting for provider work."""
-    status = coinlore_adapter.refresh_status()
-    if status.get("status") == "ready":
-        snapshot = coinlore_adapter.get_cached_top_market_cap()
-        if snapshot is not None:
-            return {**status, "snapshot": snapshot}
-        return coinlore_adapter.refresh_status()
-    return status
+    raise HTTPException(status_code=410, detail={
+        "data_status": "disabled",
+        "message": "The legacy CoinLore Top 10,000 collector is disabled pending public-display rights review.",
+    })
 
 
 @app.post("/api/v1/coins/top-market-cap-10000/refresh", tags=["global asset directory"])
 def restart_top_10000_market_cap_refresh() -> dict:
-    """Retry a failed Top 10,000 refresh after the provider cooldown."""
-    status = coinlore_adapter.start_background_refresh(force=True)
-    if status.get("status") == "cooldown":
-        retry_after = int(status.get("retry_after_seconds", 1))
-        raise HTTPException(
-            status_code=429,
-            detail={
-                "source": "coinlore",
-                "status": "cooldown",
-                "message": "Top 10,000 refresh retry is cooling down after a previous failure.",
-                "retry_after_seconds": retry_after,
-            },
-            headers={"Retry-After": str(retry_after)},
-        )
-    return status
+    raise HTTPException(status_code=410, detail={
+        "data_status": "disabled",
+        "message": "The legacy CoinLore Top 10,000 collector is disabled pending public-display rights review.",
+    })
 
 
 @app.get("/api/v1/coins", tags=["global asset directory"])
@@ -438,16 +382,16 @@ def get_global_coin_directory(
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=50, ge=1, le=100),
 ) -> dict:
-    """Search and paginate the keyless CoinLore global asset catalogue."""
+    """Search and paginate CoinGecko's attributed global asset catalogue."""
     try:
-        return coinlore_adapter.get_directory(search=search, page=page, limit=limit)
+        return coingecko_adapter.get_directory(search=search, page=page, limit=limit)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except CoinLoreDataError as exc:
+    except CoinGeckoDataError as exc:
         status = 429 if exc.status_code == 429 else 503
         headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
         raise HTTPException(status_code=status, detail={
-            "source": "coinlore", "error": str(exc),
+            "source": "coingecko", "error": str(exc),
             "upstream_status": exc.status_code, "retry_after": exc.retry_after,
             "data_status": "unavailable",
         }, headers=headers) from exc
