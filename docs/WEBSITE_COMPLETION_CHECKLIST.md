@@ -27,6 +27,9 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - [x] A Binance USD-M Futures research panel exists for on-demand descriptive funding/open-interest/taker-flow/order-book and candle evidence; it does not use account or order endpoints.
 - [x] A separate three-timeframe Binance Spot market-signal panel exists (`GET /api/v1/analysis/signal/{symbol}`) and renders conditional BUY/SELL scenarios, 1h/4h/1d evidence, reference price, source/freshness state and quality reasons.
 - [x] The public signal endpoint is designed to require same-exchange candle evidence plus a fresh event-time-verified trade before a directional signal is eligible; otherwise it must return HOLD/no eligible scenario.
+- [x] A compact five-market BUY / SELL / HOLD watchlist is implemented on the homepage feature branch; only same-venue completed 1h/4h/1d Binance Spot candles plus a fresh event-time-verified trade can authorize BUY/SELL.
+- [x] Concurrent homepage refresh lock acquisition is bounded; competing requests receive a short HTTP 503 retry response instead of waiting indefinitely.
+- [ ] Exact-head CI and browser/runtime verification of the homepage watchlist remain outstanding; do not merge or deploy until verified.
 - [x] The UI does not place orders or enable automated execution.
 - [ ] Exact-head CI and runtime/browser verification of the current feature branch are not yet green/complete.
 
