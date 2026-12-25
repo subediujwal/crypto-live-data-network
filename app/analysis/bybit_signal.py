@@ -156,7 +156,8 @@ def _scenario(direction, price, timeframe_row, score):
             "prior_20_candle_trigger": trigger,
             "current_trade_price": price,
         },
-        "confidence": {"score": score, "label": "high" if score >= 85 else "moderate", "meaning": "Evidence-weight score, not a probability or win rate."},
+        "evidence_strength": {"score": score, "label": "strong" if score >= 85 else "moderate", "meaning": "Evidence weight only; not a probability, win rate, or historical validation."},
+        "historical_validation": {"status": "not_performed", "meaning": "No backtest or out-of-sample validation has been run; no profitability or reliability claim is made."},
         "methodology": "Levels use a fresh Bybit Spot trade, completed 4h ATR and the prior 20 completed 4h candle range. A directional signal is actionable only after a completed 4h breakout close and a current trade that remains beyond the trigger. No orders are placed.",
     }
 
@@ -249,6 +250,7 @@ def build_bybit_signal_report(symbol, markets, trade, generated_at=None):
         "symbol": normalized, "exchange": "bybit", "product_type": "spot",
         "generated_at": generated.isoformat(), "timeframes_used": list(TIMEFRAMES),
         "research_status": setup_classification, "setup_classification": setup_classification,
+        "historical_validation": {"status": "not_performed", "meaning": "No backtest or out-of-sample validation has been run; no profitability or reliability claim is made."},
         "signal": signal, "signal_direction": direction,
         "current_market": {"price": price if trade_valid else None, "exchange": "bybit",
             "source": trade.get("source") if trade_valid else None,
