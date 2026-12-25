@@ -318,6 +318,18 @@ def test_analysis_route_rejects_malformed_none_ohlcv_without_internal_error(monk
     assert "invalid OHLCV" in response.json()["detail"]["error"]
 
 
+def test_analysis_route_rejects_non_object_provider_response(monkeypatch):
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    monkeypatch.setattr(main_module.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
+    monkeypatch.setattr(
+        main_module.binance_adapter, "get_klines",
+        lambda symbol, interval, limit, *, server_time_ms=None: None,
+    )
+    response = client.get("/api/v1/analysis/binance/XRPUSDT?interval=1h&limit=60")
+    assert response.status_code == 502
+    assert "invalid candle response object" in response.json()["detail"]["error"]
+
+
 def test_recent_trade_routes_keep_exchange_identity(monkeypatch):
     from app import main
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol, age: {
