@@ -68,3 +68,11 @@ No live exchange or browser verification has been performed.
 
 
 - Final fail-closed guard: `build_market_signal_report` now refuses a directional signal whenever the aggregate request deadline flag is true, even if a caller supplies otherwise-valid cached evidence. A regression test verifies HOLD plus a clear deadline reason.
+
+
+## Fifth pass — deadline coverage completion
+
+- Binance server-time cache lock acquisition now consumes the caller's remaining timeout budget; the upstream server-time HTTP request receives only the remaining budget after that lock wait.
+- Added a regression test that holds the server-time cache lock and verifies the request fails within the caller's timeout without starting HTTP.
+- Latest code branch head: `91e08d081a9ba730de340be1b5a63d6d76bd5d07`.
+- Exact-head Actions run `51710218500` failed with zero executed steps and no retrievable logs. No repository test results are available from this run.
