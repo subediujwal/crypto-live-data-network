@@ -100,6 +100,7 @@ def test_research_summary_uses_binance_server_time_and_validates_candles(monkeyp
 
 
 def test_research_summary_falls_back_on_candle_integrity_failure(monkeypatch):
+    monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", True)
     _reset_research_cache()
     server_time = datetime(2026, 12, 25, 12, 0, tzinfo=timezone.utc)
     server_ms = int(server_time.timestamp() * 1000)
@@ -163,6 +164,7 @@ def test_candle_validators_reject_naive_timestamps_and_wrong_close_convention():
 
 
 def test_research_summary_rejects_stale_completed_candles_from_both_venues(monkeypatch):
+    monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", True)
     _reset_research_cache()
     server_time = datetime(2026, 12, 25, 12, 0, tzinfo=timezone.utc)
     server_ms = int(server_time.timestamp() * 1000)
@@ -187,6 +189,7 @@ def test_research_summary_rejects_stale_completed_candles_from_both_venues(monke
 
 
 def test_research_summary_rejects_future_dated_binance_candles(monkeypatch):
+    monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", True)
     _reset_research_cache()
     server_time = datetime(2026, 12, 25, 12, 0, tzinfo=timezone.utc)
     server_ms = int(server_time.timestamp() * 1000)
@@ -220,3 +223,23 @@ def test_research_summary_rejects_future_dated_binance_candles(monkeypatch):
     assert report["request"]["fallback_used"] is True
     assert "future-dated candle open" in report["candle_window"]["fallback"]["reason"]
     assert report["candle_window"]["exchange"] == "bybit"
+
+
+def test_research_summary_does_not_fallback_to_bybit_when_provider_access_is_disabled(monkeypatch):
+    _reset_research_cache()
+    monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", False)
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: 1_800_000_000_000)
+    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda *a, **k: (_ for _ in ()).throw(
+        ExchangeDataError("Binance IP ban", status_code=418, retry_after="120")
+    ))
+    monkeypatch.setattr(main.bybit_adapter, "get_klines", lambda *a, **k: (_ for _ in ()).throw(
+        AssertionError("Bybit must not be called while provider access is disabled.")
+    ))
+
+    with pytest.raises(HTTPException) as caught:
+        main.get_research_summary("BTCUSDT", interval="1h", limit=50)
+
+    assert caught.value.status_code == 503
+    assert caught.value.detail["fallback_attempted"] is False
+    assert caught.value.detail["bybit"]["provider_access_enabled"] is False
+    assert caught.value.detail["data_status"] == "unavailable"
