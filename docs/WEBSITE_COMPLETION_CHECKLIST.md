@@ -553,3 +553,8 @@ See `docs/research/MANUAL_CONTINUATION_AUDIT_2026-12-25.md`.
 - [ ] Production deployment only after separate explicit owner approval.
 
 See `docs/research/HOMEPAGE_SIGNALS_AUDIT_2026-12-25.md`.
+
+
+- [x] Complete homepage results cache for five minutes; partial cache for 60 seconds; fully unavailable cache for 15 seconds, with the backend lookup and client home-entry refresh honoring the advertised TTL.
+- [x] Request errors become retryable on home re-entry after 30 seconds; no background polling.
+- [ ] Re-run full tests on the latest branch head after Actions runner allocation is restored.
