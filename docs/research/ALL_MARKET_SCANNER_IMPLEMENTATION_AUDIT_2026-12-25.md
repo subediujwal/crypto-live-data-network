@@ -309,3 +309,10 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 - Commits: dashboard fix `353cc5db2d450d6a49657ff92d017642ed9fffd1`; test contract updates `49cd77209fc7ed96d4d9ed74f59f003d0d24eb83` (intermediate syntax repair `99aaf3c83673269170f5e58bda812ec040c2d4d5`).
 - Exact-head Actions runs for `49cd77209fc7ed96d4d9ed74f59f003d0d24eb83`: push `51783378305` and PR `51783380440` both failed before any job steps; jobs `160087788569` and `160087795332` returned `steps=null`. No official Node or Python test command ran.
 - PR #103 remains draft/open; full official tests, browser desktop/mobile, live API and representative profile/chart checks remain release gates. No merge or production deployment.
+
+## 2026-12-25 — Shared scanner rate-budget test isolation
+
+- Recounted all HTTP calls to `/api/v1/scanner/binance-spot/research-batch` in `tests/test_market_signal_api.py`. The test suite was making seven calls against the intended shared six-per-minute process-local budget; the extra batch-size-4 validation request could receive a 429 depending on test timing, making the test suite self-interfering.
+- Replaced that extra HTTP request with an assertion against the FastAPI route's declared `batch_size` query constraint (`le == 3`). This verifies the bound without consuming the runtime request budget. The remaining API test calls total six, within the configured budget.
+- Commit: `2fa4fd1ff890f6c857805fe8cdd74308b1143312`.
+- Exact-head push run `51783575465` failed before steps; PR run `51783580393` was queued at last check. No completed test output available yet. Continue checking the PR run and do not claim pytest pass without actual steps/logs.
