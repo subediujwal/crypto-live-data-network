@@ -88,7 +88,7 @@ class BinanceSpotAdapter:
                 except (TypeError, ValueError, OverflowError):
                     pass
         # Do not hammer an IP restriction when Binance omits Retry-After.
-        return 300.0 if status_code in (403, 451) else 120.0 if status_code == 418 else 60.0
+        return 300.0 if status_code in (403, 451) else 259_200.0 if status_code == 418 else 60.0
 
     @staticmethod
     def _default_http_get(url: str, timeout: float) -> bytes:
