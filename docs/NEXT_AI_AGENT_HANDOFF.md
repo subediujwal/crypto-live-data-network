@@ -1341,3 +1341,5 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 
 
 - Website source preservation follow-up: migration branch now includes all 28 files from New-research `website` under `apps/new-research-futures-website/`, including PR #9's four modified files from its feature head. Validate the Vite build from that subdirectory and check the nested Render/workflow config before treating it as deployable. A file copy does not transfer PR/issue/branch/commit history; keep New-research until the migration PR passes and the owner confirms the new canonical deployment path.
+
+- CI coverage added for migrated site: root workflow `.github/workflows/migrated-futures-website.yml` runs `npm test` and `npm run build` from `apps/new-research-futures-website/`. Verify on the final PR head; runner allocation has been failing before any steps in recent Actions runs.
