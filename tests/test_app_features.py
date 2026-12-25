@@ -290,6 +290,9 @@ def test_recent_trade_routes_keep_exchange_identity(monkeypatch):
 
 def test_ai_research_summary_contains_reproducible_provenance(monkeypatch):
     from app import main
+    server_time_ms = 1766668800000
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
+    calls = []
     candles=[]
     for i in range(60):
         close=100+i
@@ -300,23 +303,32 @@ def test_ai_research_summary_contains_reproducible_provenance(monkeypatch):
         "data_status":"verified_recent_trade","source_timestamp":"2026-01-01T00:00:00+00:00",
         "received_at":"2026-01-01T00:00:01+00:00","freshness":{"age_ms":1000}
     })
-    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit: {
-        "exchange":"binance","symbol":symbol,"timeframe":interval,"source":"test",
-        "source_url":"https://example.invalid","received_at":"2026-01-01T00:00:01+00:00",
-        "timestamp_semantics":"test candle boundary","data_status":"timestamped_candles",
-        "live_verified":False,"candles":candles[:limit]
-    })
+    def fake_klines(symbol, interval, limit, *, server_time_ms=None):
+        calls.append(server_time_ms)
+        return {
+            "exchange":"binance","symbol":symbol,"timeframe":interval,"source":"test",
+            "source_url":"https://example.invalid","received_at":"2026-01-01T00:00:01+00:00",
+            "completion_time_reference":"exchange_server_time",
+            "completion_time_timestamp":"2026-12-25T12:00:00+00:00",
+            "timestamp_semantics":"test candle boundary","data_status":"timestamped_candles",
+            "live_verified":False,"candles":candles[:limit]
+        }
+    monkeypatch.setattr(main.binance_adapter, "get_klines", fake_klines)
     response=client.get("/api/v1/research/summary/BTCUSDT?interval=1h&limit=60")
     assert response.status_code == 200
     body=response.json()
     assert body["schema_version"] == "1.0"
     assert body["market_observation"]["live_verified"] is True
     assert body["candle_window"]["live_verified"] is False
+    assert body["candle_window"]["completion_time_reference"] == "exchange_server_time"
+    assert body["candle_window"]["completion_time_timestamp"] == "2026-12-25T12:00:00+00:00"
+    assert calls == [server_time_ms]
     assert body["technical_analysis"]["trend"] == "bullish"
 
 def test_ai_research_summary_keeps_candle_analysis_when_trade_feed_is_limited(monkeypatch):
     from app import main
     from app.exchanges.binance import ExchangeDataError
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: 1766668800000)
     candles=[]
     for i in range(60):
         close=100+i
@@ -325,9 +337,11 @@ def test_ai_research_summary_keeps_candle_analysis_when_trade_feed_is_limited(mo
     def limited(symbol):
         raise ExchangeDataError("rate limited", status_code=429, retry_after="5")
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", limited)
-    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit: {
+    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit, *, server_time_ms=None: {
         "exchange":"binance","symbol":symbol,"timeframe":interval,"source":"test",
         "source_url":"https://example.invalid","received_at":"2026-01-01T00:00:01+00:00",
+        "completion_time_reference":"exchange_server_time",
+        "completion_time_timestamp":"2026-12-25T12:00:00+00:00",
         "timestamp_semantics":"test candle boundary","data_status":"timestamped_candles",
         "live_verified":False,"candles":candles[:limit]
     })
@@ -606,6 +620,7 @@ def test_multi_timeframe_uses_bybit_only_for_failed_binance_interval(monkeypatch
 def test_research_summary_uses_bybit_candles_without_mixing_binance_trade(monkeypatch):
     from app import main
     from app.exchanges.binance import ExchangeDataError
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: 1766668800000)
 
     candles = []
     for i in range(60):
@@ -620,7 +635,7 @@ def test_research_summary_uses_bybit_candles_without_mixing_binance_trade(monkey
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade",
                         lambda symbol: (_ for _ in ()).throw(ExchangeDataError("Binance trade unavailable", status_code=503)))
     monkeypatch.setattr(main.binance_adapter, "get_klines",
-                        lambda symbol, interval, limit: (_ for _ in ()).throw(ExchangeDataError("Binance candles unavailable", status_code=503)))
+                        lambda symbol, interval, limit, *, server_time_ms=None: (_ for _ in ()).throw(ExchangeDataError("Binance candles unavailable", status_code=503)))
     monkeypatch.setattr(main.bybit_adapter, "get_klines", lambda symbol, interval, limit, category="spot": {
         "exchange": "bybit", "symbol": symbol, "timeframe": interval,
         "source": "Bybit test", "source_url": "https://example.invalid/bybit",
@@ -782,10 +797,19 @@ def test_multi_timeframe_cache_reuses_candles_but_fetches_a_fresh_trade_each_tim
 def test_research_summary_cache_reuses_candles_but_refreshes_recent_trade(monkeypatch):
     candle_calls = []
     trade_calls = []
+    clock_calls = []
+    monkeypatch.setattr(
+        main_module.binance_adapter, "get_server_time_ms",
+        lambda: clock_calls.append(True) or 1766668800000,
+    )
 
-    def fake_klines(symbol, interval, limit):
-        candle_calls.append((symbol, interval, limit))
-        return _cache_test_market(symbol, interval, limit)
+    def fake_klines(symbol, interval, limit, *, server_time_ms=None):
+        candle_calls.append((symbol, interval, limit, server_time_ms))
+        return {
+            **_cache_test_market(symbol, interval, limit),
+            "completion_time_reference": "exchange_server_time",
+            "completion_time_timestamp": "2026-12-25T12:00:00+00:00",
+        }
 
     def fake_trade(symbol):
         trade_calls.append(symbol)
@@ -807,6 +831,8 @@ def test_research_summary_cache_reuses_candles_but_refreshes_recent_trade(monkey
     assert first.json()["request"]["candle_cache_status"] == "fresh"
     assert second.json()["request"]["candle_cache_status"] == "cached"
     assert len(candle_calls) == 1
+    assert candle_calls[0][3] == 1766668800000
+    assert len(clock_calls) == 1
     assert len(trade_calls) == 2
     assert second.json()["market_observation"]["price"] == "172"
     assert second.json()["data_quality"]["recent_trade_live_verified"] is True
