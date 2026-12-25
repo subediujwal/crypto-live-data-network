@@ -1,7 +1,16 @@
 const API = "";
 const $ = (id) => document.getElementById(id);
 const fmt = (value, quote="USD") => { if(value===null||value===undefined||value==="") return "—"; const n = Number(value); if(!Number.isFinite(n)) return "—"; const rendered=new Intl.NumberFormat("en-US",{maximumFractionDigits:n<1?8:2}).format(n); return quote==="USDT" ? rendered+" USDT" : new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:n<1?8:2}).format(n); };
-const numFmt = (value) => Number(value).toLocaleString("en-US",{maximumFractionDigits:4});
+const numFmt = (value) => {
+ if(value===null||value===undefined||value===""||typeof value==="boolean")return "—";
+ const number=Number(value);
+ return Number.isFinite(number)?number.toLocaleString("en-US",{maximumFractionDigits:4}):"—";
+};
+const indicatorFmt = (value,digits=2,suffix="") => {
+ if(value===null||value===undefined||value===""||typeof value==="boolean")return "—";
+ const number=Number(value);
+ return Number.isFinite(number)?number.toFixed(digits)+suffix:"—";
+};
 const safe = (value) => String(value ?? "").replace(/[<>&"]/g, c=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c]));
 const logoKey = (value) => String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 20);
 function coinLogo(coin){
@@ -280,7 +289,41 @@ async function loadExchangeSnapshots(){
   return '<tr><td class="asset">'+item.name+'</td><td class="pair">'+item.pair+'</td><td>'+fmt(d.last_price,item.quote)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+changeText+'</td><td>'+volume+'</td><td><span class="tag">SNAPSHOT · NOT LIVE-VERIFIED</span><small class="coin-time">'+safe(new Date(d.received_at).toLocaleString())+'</small></td></tr>';
  }).join("");
 }
-async function loadAnalysis(){const target=$("analysis-result");target.innerHTML='<div class="empty">Calculating indicators…</div>';try{const symbol=$("chart-symbol").value.trim().toUpperCase();const interval=$("chart-interval").value;if(!/^[A-Z0-9]{5,20}$/.test(symbol))throw new Error("Enter a valid venue pair such as BTCUSDT.");const d=await get("/api/v1/analysis/binance/"+encodeURIComponent(symbol)+"?interval="+encodeURIComponent(interval)+"&limit=100");const a=d.analysis;const rows=[["RSI · 14",a.rsi_14.toFixed(2)],["MACD",a.macd.toFixed(3)],["MACD SIGNAL",a.macd_signal.toFixed(3)],["EMA · 20",numFmt(a.ema_20)],["ATR · 14",a.atr_14.toFixed(3)],["TREND",a.trend.toUpperCase()],["BB · LOWER",numFmt(a.bollinger_20.lower)],["BB · UPPER",numFmt(a.bollinger_20.upper)],["MOMENTUM · 5",a.momentum_pct["5_candles"].toFixed(2)+"%"],["REALIZED VOLATILITY",a.realized_volatility_pct_per_candle.toFixed(3)+"%"],["SUPPORT",numFmt(a.support_levels[0])],["RESISTANCE",numFmt(a.resistance_levels[0])],["BREAKOUT",a.breakout.toUpperCase()],["MARKET STRUCTURE",a.market_structure.toUpperCase()]];target.innerHTML=rows.map(([k,v])=>'<div class="indicator"><span>'+k+'</span><b>'+v+'</b></div>').join("");}catch(e){target.innerHTML='<div class="empty">Analysis unavailable: '+safe(e.message)+'</div>';}}
+async function loadAnalysis(){
+ const target=$("analysis-result");
+ if(!target)return;
+ target.innerHTML='<div class="empty">Calculating indicators…</div>';
+ try{
+  const symbol=String($("chart-symbol")?.value||"").trim().toUpperCase();
+  const interval=String($("chart-interval")?.value||"");
+  if(!/^[A-Z0-9]{5,20}$/.test(symbol))throw new Error("Enter a valid venue pair such as BTCUSDT.");
+  const data=await get("/api/v1/analysis/binance/"+encodeURIComponent(symbol)+"?interval="+encodeURIComponent(interval)+"&limit=100");
+  const analysis=data?.analysis;
+  if(!analysis||typeof analysis!=="object")throw new Error("Technical-analysis payload is unavailable.");
+  const trend=typeof analysis.trend==="string"&&analysis.trend.trim()?analysis.trend.toUpperCase():"—";
+  const breakout=typeof analysis.breakout==="string"&&analysis.breakout.trim()?analysis.breakout.toUpperCase():"—";
+  const structure=typeof analysis.market_structure==="string"&&analysis.market_structure.trim()?analysis.market_structure.toUpperCase():"—";
+  const rows=[
+   ["RSI · 14",indicatorFmt(analysis.rsi_14,2)],
+   ["MACD",indicatorFmt(analysis.macd,3)],
+   ["MACD SIGNAL",indicatorFmt(analysis.macd_signal,3)],
+   ["EMA · 20",numFmt(analysis.ema_20)],
+   ["ATR · 14",indicatorFmt(analysis.atr_14,3)],
+   ["TREND",trend],
+   ["BB · LOWER",numFmt(analysis.bollinger_20?.lower)],
+   ["BB · UPPER",numFmt(analysis.bollinger_20?.upper)],
+   ["MOMENTUM · 5",indicatorFmt(analysis.momentum_pct?.["5_candles"],2,"%")],
+   ["REALIZED VOLATILITY",indicatorFmt(analysis.realized_volatility_pct_per_candle,3,"%")],
+   ["SUPPORT",numFmt(analysis.support_levels?.[0])],
+   ["RESISTANCE",numFmt(analysis.resistance_levels?.[0])],
+   ["BREAKOUT",breakout],
+   ["MARKET STRUCTURE",structure]
+  ];
+  target.innerHTML=rows.map(([key,value])=>'<div class="indicator"><span>'+key+'</span><b>'+value+'</b></div>').join("");
+ }catch(error){
+  target.innerHTML='<div class="empty">Analysis unavailable: '+safe(error.message)+'</div>';
+ }
+}
 
 function researchObject(section){
  const value=section?.data;
