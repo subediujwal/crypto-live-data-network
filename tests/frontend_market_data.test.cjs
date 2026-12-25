@@ -518,7 +518,7 @@ test("scanner persists results, displays reasons, and opens a detailed profile o
   assert.ok(storage.values["cldn:binance-spot-usdt-scanner:v1"]);
 
   ui = makeElements();
-  const restored = create(ui.$,async()=>screen,safe,fmt,compactUsd,researchDate,storage,window);
+  const restored = create(ui.$,async url=>url.includes("/api/v1/coins?")?{coins:coinMatches}:screen,safe,fmt,compactUsd,researchDate,storage,window);
   await restored.loadAllMarketScreen();
   assert.equal(restored.getState().scannerOffset,2);
   assert.equal(restored.getState().scannerFinished,true);
