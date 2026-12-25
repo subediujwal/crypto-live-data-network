@@ -171,6 +171,8 @@ def test_analyst_api_requires_basic_auth_and_returns_five_timeframe_report(monke
     assert report["data_quality"]["source_timestamped_timeframes"] == 5
     assert report["execution_enabled"] is False
     assert report["api_contract"]["candle_limit"] == 250
+    assert report["api_contract"]["candle_finality_reference"] == "binance_server_time"
+    assert report["api_contract"]["completion_time_timestamp"]
     assert report["api_contract"]["trade_observations"] == ["binance", "bybit"]
     assert len(candle_calls) == 5
     assert all(item[2] == 250 and isinstance(item[3], int) for item in candle_calls)
