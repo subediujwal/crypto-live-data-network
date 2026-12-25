@@ -169,7 +169,12 @@ class GitHubEncryptedMemoryStore:
         query = urlencode({"ref": self.branch})
         return f"https://api.github.com/repos/{owner_repo[0]}/{owner_repo[1]}/contents/{encoded_path}?{query}"
 
-    def _request(self, method: str, body: bytes | None = None):
+    def _branch_url(self) -> str:
+        owner_repo = self.repository.split("/", 1)
+        encoded_branch = quote(self.branch, safe="")
+        return f"https://api.github.com/repos/{owner_repo[0]}/{owner_repo[1]}/branches/{encoded_branch}"
+
+    def _request(self, method: str, body: bytes | None = None, *, url: str | None = None):
         headers = {
             "Accept": "application/vnd.github+json",
             "Authorization": f"Bearer {self._token}",
@@ -180,7 +185,7 @@ class GitHubEncryptedMemoryStore:
             headers["Content-Type"] = "application/json"
         try:
             status_code, response_body = self._transport(
-                method, self._contents_url(), headers, body, self._timeout
+                method, url or self._contents_url(), headers, body, self._timeout
             )
         except MemoryStoreError:
             raise
@@ -252,6 +257,11 @@ class GitHubEncryptedMemoryStore:
     def _load(self) -> tuple[dict, str | None]:
         status_code, body = self._request("GET")
         if status_code == 404:
+            # A missing contents path is valid for a new store, but a missing or
+            # inaccessible branch must not be mistaken for an empty memory.
+            branch_status, _branch_body = self._request("GET", url=self._branch_url())
+            if branch_status != 200:
+                raise MemoryStoreUnavailable("The configured private memory repository or branch is unavailable.")
             return self._empty_document(), None
         if status_code != 200:
             raise MemoryStoreUnavailable("The private memory snapshot could not be read.")
