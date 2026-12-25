@@ -436,6 +436,33 @@ test("homepage treats missing 24h changes as unavailable and excludes them from 
 });
 
 
+test("homepage process status refreshes while visible and never claims provider connectivity", () => {
+  assert.match(source, /function startHomeHealthRefresh\(\)/);
+  assert.match(source, /window\.setInterval\([\s\S]*?30000/);
+  assert.match(source, /document\.visibilityState==="visible"/);
+  assert.match(source, /provider connectivity not checked/);
+  assert.match(source, /This is not a live exchange connectivity check/);
+  assert.match(html, /PROCESS CHECK/);
+  assert.doesNotMatch(html, /SOURCE CHECK/);
+});
+
+test("hourly research UI describes on-demand cached reports rather than a schedule", () => {
+  const start = html.indexOf('id="hourly-research"');
+  const end = html.indexOf('id="overview"', start);
+  const section = html.slice(start, end);
+  assert.match(section, /ON-DEMAND RESEARCH/);
+  assert.match(section, /Reload latest report/);
+  assert.match(section, /On demand · no automatic schedule/);
+  assert.doesNotMatch(section, /scheduled report|scheduled run|automatic research|hourly target/i);
+  const renderStart = source.indexOf("function renderHourlyResearch(report){");
+  const renderEnd = source.indexOf("\nasync function loadHourlyResearch", renderStart);
+  const renderer = source.slice(renderStart, renderEnd);
+  assert.match(renderer, /cache_status/);
+  assert.match(renderer, /no automatic schedule is running/);
+  assert.doesNotMatch(renderer, /SCHEDULE DELAYED|scheduled research|hourly schedule appears overdue/i);
+});
+
+
 test("Technical Analysis renders null and non-finite indicators as unavailable instead of crashing", async () => {
   const start = source.indexOf("async function loadAnalysis(){");
   const end = source.indexOf("\n\nfunction researchObject", start);
