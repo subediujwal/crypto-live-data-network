@@ -346,6 +346,8 @@ def test_multi_timeframe_uses_bybit_after_binance_418_without_mixing_trade_sourc
     assert report["market_observation"]["live_verified"] is True
     assert report["market_observation_error"] is None
     signal = main.build_market_signal_report("BTCUSDT", report)
+    assert signal["exchange"] == "bybit"
+    assert signal["current_market"]["exchange"] == "bybit"
     assert signal["data_quality"]["candle_coverage"] == "complete"
     assert signal["data_quality"]["trade_reference"] == "fresh_verified"
     assert signal["data_quality"]["fallback_used"] is True
