@@ -407,4 +407,5 @@ def test_research_batch_surfaces_binance_restriction_and_retry_after(monkeypatch
     assert report["provider_restricted"] is True
     assert report["retry_after_seconds"] == 45
     assert report["unavailable"][0]["upstream_status"] == 429
-    assert report["cursor"]["next_offset"] == 1
+    assert report["cursor"]["next_offset"] == 0
+    assert report["cursor"]["finished"] is False
