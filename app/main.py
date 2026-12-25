@@ -563,7 +563,7 @@ def get_binance_spot_market_screen(refresh: bool = Query(default=False)) -> dict
                 "All eligible Binance Spot USDT pairs are matched against the venue-wide rolling 24-hour ticker snapshot.",
                 "Ranking is by quote-volume activity and is not a directional signal or recommendation.",
                 "Rolling 24-hour ticker statistics have no latest-trade event timestamp and are not live-trade verification.",
-                "The screen is cached for 60 seconds in process memory; cache state is not durable across restarts or instances.",
+                "The screen snapshot is cached for up to six hours in process memory to keep paged research on one stable ranking; cache state is not durable across restarts or instances.",
             ],
         }
 
@@ -647,7 +647,7 @@ def get_binance_spot_research_batch(
         "reports": reports, "unavailable": unavailable,
         "limitations": [
             "Call the next_offset cursor repeatedly until finished=true to process the full ranked universe.",
-            "The cursor is caller-managed and stateless; persist it client-side to resume after a restart.",
+            "The cursor is caller-managed and stateless; persist it client-side. Each batch must send screen_generated_at, and the API rejects a cursor if the screen snapshot has changed.",
             "Each detailed report independently enforces completed Binance Spot 1h/4h/1d candles and a fresh same-symbol trade; incomplete evidence remains HOLD or unavailable.",
             "A batch contains at most three symbols to bound request duration and upstream load.",
             "No background scheduler is implied; this endpoint advances only when called.",
