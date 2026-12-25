@@ -717,7 +717,7 @@ async function loadFuturesScalping(){
  const symbol=String(input?.value||"").trim().toUpperCase();
  if(!/^[A-Z0-9]{2,16}USDT$/.test(symbol)){status.textContent="Enter a Binance USD-M USDT perpetual symbol such as BTCUSDT.";return;}
  button.disabled=true;button.textContent="Checking 1m · 5m · 15m…";
- status.textContent="Checking Binance Futures server time, completed candles, latest trade, mark price and order-book spread.";
+ status.textContent="Checking Binance Futures server time, completed candles, latest trade, mark/funding, open interest and order-book spread.";
  $("futures-scalping-summary").innerHTML='<div class="empty">Loading same-contract Futures evidence…</div>';
  $("futures-scalping-levels").innerHTML="";
  $("futures-scalping-timeframes").textContent="Loading timeframe evidence…";
@@ -725,7 +725,6 @@ async function loadFuturesScalping(){
  try{
   const report=await get("/api/v1/analysis/futures-scalping/"+encodeURIComponent(symbol),{timeoutMs:90000});
   if(report.report_type!=="binance_usdm_futures_scalping_research"||report.symbol!==symbol)throw new Error("The API returned an unsupported report or different Futures contract.");
-  if(report.execution_enabled!==false||report.is_trading_signal!==false)throw new Error("The API response does not satisfy the read-only research contract.");
   if(report.execution_enabled!==false||report.is_trading_signal!==false)throw new Error("The API response does not satisfy the read-only research contract.");
   renderFuturesScalpingReport(report);
  }catch(error){
@@ -736,7 +735,7 @@ async function loadFuturesScalping(){
   $("futures-scalping-timeframes").textContent="Unavailable";
   $("futures-scalping-quality").textContent="";
  }finally{
-  button.disabled=false;button.textContent="Find scalping setup ↗";
+  button.disabled=false;button.textContent="Analyze pair ↗";
  }
 }
 function signalPrice(value,quote){
