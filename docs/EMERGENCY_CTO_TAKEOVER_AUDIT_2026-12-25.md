@@ -189,7 +189,7 @@ Every tool must return source, symbol, venue, timeframe, source timestamp, recei
 
 - Main-head push runs `51817737583` and `51814950347` completed as failures.
 - Their jobs returned `steps=null`; no test command executed.
-- PR #123 exact-head run `51821337259` failed with `steps=null`; after the request-budget hardening commits, the new exact-head push run `51823438515` also failed with `steps=null`.
+- PR #123 exact-head runs `51821337259`, `51823438515` (push), and `51823443782` (pull request) failed with `steps=null`; none reached a test step.
 - These results are runner provisioning/allocation failures, not test assertion failures. They are **not** evidence that tests pass or fail.
 
 ### Local execution
@@ -227,14 +227,14 @@ No pull request was merged or closed during this audit.
 | #95 | Duplicate/useful later | Prefer one source-aware implementation only after market-data rights are cleared |
 | #96 | Obsolete/duplicate | Homepage multi-coin signal uses the wrong timeframe contract for this owner requirement |
 | #93 | Duplicate/obsolete | Overlaps #96 and uses the wrong public signal timeframe contract |
-| #111 | Duplicate/obsolete | Theme work is already merged/deployed on main |
+| #111 | Useful but nonessential | Theme synchronization; compare against current main and keep only if a reproducible UI defect remains |
 | #104 | Useful documentation | Verify against current deploy state before retaining |
 | #98 | Duplicate documentation | Handoff/mandate content overlaps existing project records |
 | #99 | Useful later | Forecast calibration is optional; no priority over live data integrity |
 | #89 | Useful later | Risk metrics are optional; not a market-data recovery blocker |
 | #107 | Optional / risky | Futures scalping workspace is outside the required Spot 1h/4h/6h recovery path and has separate licensing/data requirements |
 | #103 | Optional / risky | Dynamic market scanner increases provider load; do not prioritize before provider rights and request budgets |
-| #92 | Unsafe/incomplete | TradingView widget adds another third-party source and licensing surface; not required |
+| #92 | Unsafe/incomplete | TradingView widget adds another third-party source, script dependency and licensing surface; not required for data recovery |
 | #116 | Unsafe/nonessential | Private AI memory workspace is unrelated to live market-data recovery and adds sensitive-data/security scope |
 | #102 | Unsafe / out of scope | Migration work involving a prohibited project boundary; do not inspect, merge or use |
 | #4 | Obsolete | Older selected-coin/four-hour scanner workflow; review only if a concrete current requirement remains |
