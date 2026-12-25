@@ -1532,3 +1532,9 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 
 - Batch API now includes provider_restricted and retry_after_seconds for Binance 403/418/429/451. Original upstream status and Retry-After are preserved per unavailable symbol.
 - Full browser scan stops on provider restriction, retains the current cursor and displays wait guidance; no automatic retry or alternate-venue bypass. Added API and frontend regression coverage.
+
+
+## 2026-12-25 — Provider restriction and CI checkpoint
+
+- Scanner stops on Binance 403/418/429/451, retains current batch cursor, and surfaces Retry-After; added API and frontend regression tests. Isolated V8 frontend callbacks pass.
+- Actions run 51780120395 for code head 6c80434fc985854ad0bae304307a3d54654695ba failed with empty job steps and 404 BlobNotFound logs. No test command ran. Full pytest/Node suite remains NOT VERIFIED.
