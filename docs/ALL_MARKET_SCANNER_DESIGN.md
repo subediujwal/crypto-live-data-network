@@ -87,3 +87,10 @@ The ticker adapter validates rows, skips malformed/duplicate symbols, preserves 
 - Research-batch API now surfaces `provider_restricted` and numeric `retry_after_seconds` when a per-symbol HTTP exception reports Binance 403/418/429/451. Per-symbol unavailable entries preserve the original upstream status and Retry-After value.
 - The browser stops the user-started full scan on provider restrictions, keeps the current batch cursor (so unavailable symbols can be retried later), stores visible per-symbol outcomes, and instructs the user to wait or wait until source access recovers. No automatic retry or venue bypass.
 - Added API regression for 429 + Retry-After and frontend regression for stopping full scan while retaining cursor. Isolated frontend test callbacks pass; complete pytest/Node suite remains blocked by Actions runner failure.
+
+
+## 2026-12-25 — Stop-on-restriction refinement
+
+- The research-batch loop stops immediately after the first Binance 403/418/429/451 response. It does not make another per-symbol upstream request in that batch.
+- Remaining symbols already selected for the current batch are returned as unavailable with reason `not_attempted_after_provider_restriction`, preserving exact response coverage without implying research occurred. The browser retains the batch cursor and pauses the full scan.
+- Regression: `test_research_batch_stops_after_first_provider_restriction`.
