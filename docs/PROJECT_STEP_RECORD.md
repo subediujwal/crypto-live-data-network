@@ -1486,7 +1486,7 @@ Known gaps:
 ### 2026-12-25 — Futures scalping candidate discovery added
 - Added `GET /api/v1/analysis/futures-scalping-candidates?limit=10` and `BinanceFuturesResearchAdapter.get_scalping_candidates()`.
 - Candidate source is Binance USD-M `/fapi/v1/exchangeInfo` plus `/fapi/v1/ticker/24hr`; includes only TRADING PERPETUAL USDT contracts, excludes stablecoin base assets, requires a fresh ticker observation and at least USD 10m 24h quote volume, and ranks by quote volume. The shortlist is not a directional signal.
-- Candidate route uses two public requests, a 30-second cache with freshness revalidation on cache reads, and a shared 2-per-60-second process-local budget.
+- Candidate route uses three public requests (Binance server time, exchangeInfo and 24h ticker), a 30-second cache with freshness revalidation against cached Binance server time on cache reads, and a shared 2-per-60-second process-local budget.
 - Added a manual website Scan liquid Futures button and candidate table. Selecting Analyze pair fills the symbol and calls the separate 1m/5m/15m Futures research route. No background scanning or polling.
 - Added adapter, API, budget and frontend regressions for candidate discovery, filtering, cache freshness and UI behavior.
 - Current exact-head CI status must be rechecked; prior run 51792722927 failed before any steps executed (no steps/logs), and no test pass is claimed. Live endpoint access and iPhone layout remain unverified.
