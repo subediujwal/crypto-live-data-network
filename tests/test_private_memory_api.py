@@ -87,6 +87,8 @@ def test_private_memory_routes_require_basic_auth(monkeypatch):
     response = client.get("/api/v1/private-memory/status")
     assert response.status_code == 401
     assert response.headers["www-authenticate"].startswith("Basic ")
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["pragma"] == "no-cache"
 
 
 def test_status_reports_not_configured_without_leaking_configuration(monkeypatch):
@@ -221,3 +223,14 @@ def test_private_memory_hidden_route_response_is_never_cached(monkeypatch):
     assert response.status_code == 404
     assert response.headers["cache-control"] == "no-store"
     assert response.headers["pragma"] == "no-cache"
+
+    preflight = client.options(
+        "/api/v1/private-memory/status",
+        headers={
+            "Origin": "https://new-research-market-dashboard.onrender.com",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+    assert preflight.status_code == 200
+    assert preflight.headers["cache-control"] == "no-store"
+    assert preflight.headers["pragma"] == "no-cache"
