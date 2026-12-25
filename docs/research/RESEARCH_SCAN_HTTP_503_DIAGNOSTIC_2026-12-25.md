@@ -130,3 +130,7 @@ The common `app/analysis/candles.py` helper was aligned byte-for-byte with the h
 - Repeated PR checks still fail before a runner is allocated (runner_id=0, no runner name, empty steps). The GitHub public status page reports Actions operational and no incident on 2026-12-25, so a global GitHub outage is not evidenced. The exact repository/account-level runner restriction remains unknown; do not infer billing as the cause or enable paid spending.
 - Live Render API verification remains unavailable because the current execution container cannot resolve the Render hostname. This is an environment limitation, not proof of a production outage.
 - No tests are claimed as passed, no five-symbol live scan is claimed, no issue is closed, and no production deployment is authorized or performed.
+
+## Bybit request protection — 2026-12-25
+
+The Bybit adapter now serializes public API requests and enforces a shared process-local cooldown after HTTP or API-level 403/418/429/451 responses. It preserves upstream response details and the full Retry-After duration (including values longer than one day). Subsequent Bybit ticker, candle, and recent-trade calls are paused until the cooldown expires; this prevents repeated calls across endpoints from bypassing a rate limit. Tests were added for API retCode classification, shared cooldown behavior, response-body retention, and long Retry-After values.
