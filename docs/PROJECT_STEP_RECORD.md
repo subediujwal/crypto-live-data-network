@@ -1497,3 +1497,5 @@ Known gaps:
 - PR #125 was closed unmerged as superseded. Its homepage status refresh and truthful on-demand research changes were consolidated into PR #126, which now also contains null-safe Technical Analysis and hourly indicator rendering. Consolidated-head run `51825137398` failed with no steps/logs; no tests executed.
 - PR #127 now includes strict Bybit kline response identity and recent-trade symbol checks plus shared `analyze_candles` OHLCV validation (required fields, finite non-boolean numbers, positive OHLC, non-negative volume, and valid high/low bounds). Exact-head run `51825024559` failed with no steps/logs; no tests executed.
 - PR #124 latest audit-doc run `51824978144` also failed with no steps/logs. All draft PRs remain unmerged/unreleased; production service remains untouched.
+
+- Latest post-hardening CI checks: PR #127 run `51825286330` and PR #124 run `51825250702` both failed with no job steps or logs. PR #126 consolidated-head run `51825137398` likewise produced no steps/logs. No tests were executed by these runs.
