@@ -102,12 +102,14 @@ async function loadHomepageSignals(force=false){
   const report=await get("/api/v1/analysis/homepage-signals",{timeoutMs:60000});
   if(report.report_type!=="homepage_multi_coin_signals"||!Array.isArray(report.results))throw new Error("The homepage research response has an unsupported format.");
   results.innerHTML=report.results.map(item=>{
-   const signal=["BUY","SELL","HOLD"].includes(String(item.signal||"").toUpperCase())?String(item.signal).toUpperCase():"HOLD";
+   const candidate=["BUY","SELL","HOLD"].includes(String(item.signal||"").toUpperCase())?String(item.signal).toUpperCase():"HOLD";
+   const eligible=item.research_status==="conditional_scenario"&&item.live_verified===true;
+   const signal=(candidate==="BUY"||candidate==="SELL")&&!eligible?"HOLD":candidate;
    const cls=signal==="BUY"?"buy":signal==="SELL"?"sell":"hold";
    const price=item.live_verified===true&&item.price!=null?fmt(item.price,item.quote_currency||"USDT"):"Price unavailable";
-   const reason=Array.isArray(item.data_quality?.reasons)&&item.data_quality.reasons.length?item.data_quality.reasons[0]:(signal==="HOLD"?"No eligible directional setup.":"All source checks passed.");
-   const trade=item.live_verified===true?"Fresh trade verified":"Trade not verified";
-   return '<article class="home-market-signal-card"><div class="home-market-signal-top"><b>'+safe(item.symbol||"Unknown")+'</b><span class="home-market-signal-badge '+cls+'">'+signal+'</span></div><strong class="home-market-signal-price">'+safe(price)+'</strong><small>'+trade+'</small><p>'+safe(reason)+'</p></article>';
+   const reason=(candidate!=="HOLD"&&!eligible)?"Directional result withheld because a fresh same-pair trade is not verified.":(Array.isArray(item.data_quality?.reasons)&&item.data_quality.reasons.length?item.data_quality.reasons[0]:(signal==="HOLD"?"No eligible directional setup.":"All source checks passed."));
+   const trade=item.live_verified===true?"Fresh trade verified · "+(item.source_timestamp?researchDate(item.source_timestamp):"event timestamp unavailable"):"Trade not verified";
+   return '<article class="home-market-signal-card"><div class="home-market-signal-top"><b>'+safe(item.symbol||"Unknown")+'</b><span class="home-market-signal-badge '+cls+'">'+signal+'</span></div><strong class="home-market-signal-price">'+safe(price)+'</strong><small>'+safe(trade)+'</small><p>'+safe(reason)+'</p></article>';
   }).join("")||'<div class="empty">No market results were returned.</div>';
   const when=report.generated_at?researchDate(report.generated_at):"time unavailable";
   status.textContent=(report.status||"unknown").toUpperCase()+" · "+when+" · "+(report.cache_status||"fresh");
