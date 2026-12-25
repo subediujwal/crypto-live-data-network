@@ -617,12 +617,18 @@ def test_multi_timeframe_uses_bybit_only_for_failed_binance_interval(monkeypatch
     assert body["timeframes"][1]["source_timestamp"] == "2026-01-01T00:00:00+00:00"
     assert all(item["live_verified"] is False for item in body["timeframes"])
 
-def test_research_summary_does_not_fallback_after_binance_access_restriction(monkeypatch):
+@pytest.mark.parametrize(
+    ("upstream_status", "expected_http_status"),
+    [(403, 403), (418, 503), (429, 503), (451, 451)],
+)
+def test_research_summary_does_not_fallback_after_binance_access_restriction(
+    monkeypatch, upstream_status, expected_http_status
+):
     from app import main
     from app.exchanges.binance import ExchangeDataError
 
     def restricted_server_time():
-        raise ExchangeDataError("Binance region restricted", status_code=451)
+        raise ExchangeDataError("Binance access restricted", status_code=upstream_status, retry_after="10")
 
     bybit_calls = []
     monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", restricted_server_time)
@@ -631,8 +637,9 @@ def test_research_summary_does_not_fallback_after_binance_access_restriction(mon
         lambda symbol, interval, limit, category="spot": bybit_calls.append(symbol),
     )
     response = client.get("/api/v1/research/summary/ETHUSDT?interval=1h&limit=60")
-    assert response.status_code == 451
-    assert response.json()["detail"]["upstream_status"] == 451
+    assert response.status_code == expected_http_status
+    assert response.json()["detail"]["upstream_status"] == upstream_status
+    assert response.headers.get("retry-after") == "10"
     assert bybit_calls == []
 
 
