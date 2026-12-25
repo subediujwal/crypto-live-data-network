@@ -10,10 +10,14 @@ The memory workspace is a private, owner-only feature. It is not a public user d
 - The existing APP_ACCESS_MODE=private and HTTP Basic middleware protect the whole application. The memory routes additionally return 404 when private mode is not enabled.
 - Mutations require X-CLDN-Memory-Request: 1, a custom header that ordinary cross-site HTML forms cannot set. CORS is not expanded to unrelated public origins.
 - The service creates a bounded JSON snapshot for the duration of a request, then encrypts it with Fernet authenticated symmetric encryption before sending it to GitHub.
-- Only ciphertext is committed to the private branch private-ai-memory-store, at private-memory/store.enc.
+- Only ciphertext is committed to the private branch private-ai-memory-store, at private-memory/store.enc. Before every storage load (with a 60-second verification cache), the store checks GitHub repository metadata and fails closed unless `private: true`; a branch cannot be private if its repository is public.
 - GitHub's blob SHA is used as an optimistic concurrency token. Conflicting writes return HTTP 409 and must be retried after reloading the latest snapshot.
 - No plaintext memory is written to the Render filesystem, source repository, application logs, or any unauthenticated API response. There is no local SQLite, disk or unencrypted fallback.
 - Each API response is Cache-Control: no-store. Read budget is 30 requests/minute; mutation budget is 12 requests/minute, shared per service process.
+
+
+
+The current project repository was verified through GitHub metadata as private, and the `private-ai-memory-store` branch exists. This is a configuration fact, not a runtime deployment test. No GitHub token or Fernet key has been configured in Render, and no memory has been written by the hosted service.
 
 ## Owner configuration — not yet applied
 
@@ -26,7 +30,7 @@ After code review and the owner's separate deployment approval, the owner must s
 | APP_ACCESS_MODE | private |
 | APP_ACCESS_USERNAME | owner (or another safe username) |
 | APP_ACCESS_PASSWORD | A unique strong password, at least 16 characters; use a password manager |
-| AI_MEMORY_GITHUB_TOKEN | A fine-grained token restricted to this private repository, Contents read/write only |
+| AI_MEMORY_GITHUB_TOKEN | A fine-grained token restricted to this private repository, Metadata read (GitHub-required) and Contents read/write only |
 | AI_MEMORY_ENCRYPTION_KEY | A Fernet key generated locally/offline and backed up securely |
 | AI_MEMORY_GITHUB_REPOSITORY | subediujwal/crypto-live-data-network |
 | AI_MEMORY_GITHUB_BRANCH | private-ai-memory-store |
