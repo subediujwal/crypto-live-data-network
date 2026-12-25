@@ -32,19 +32,27 @@ class ExchangeDataError(RuntimeError):
 
 
 def _http_error_detail(exc: HTTPError):
-    """Return bounded upstream JSON or a short text excerpt for diagnostics."""
+    """Preserve provider error bodies up to 64 KiB and flag oversized bodies."""
+    max_body_bytes = 65_536
     try:
-        raw = exc.read(4096).decode("utf-8", "replace")
+        body = exc.read(max_body_bytes + 1)
     except Exception:
         return None
-    if not raw:
+    if not body:
         return None
+    truncated = len(body) > max_body_bytes
+    raw = body[:max_body_bytes].decode("utf-8", "replace")
+    if truncated:
+        return {
+            "response_body": raw,
+            "body_truncated": True,
+            "body_limit_bytes": max_body_bytes,
+        }
     try:
         payload = json.loads(raw)
     except json.JSONDecodeError:
-        return {"response_excerpt": raw[:1000]}
+        return {"response_excerpt": raw}
     return payload if isinstance(payload, dict) else {"response": payload}
-
 
 class BinanceSpotAdapter:
     exchange = "binance"
