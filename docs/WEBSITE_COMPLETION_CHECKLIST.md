@@ -5,6 +5,8 @@
 **Active development branch:** `feat/binance-futures-scalping-research` (draft PR #107; not merged)  
 **Purpose:** The single durable source of truth for unfinished website work. Read this file before every website task, verify the current repository state, complete items in order, run audits/tests, then update this file and `docs/NEXT_AI_AGENT_HANDOFF.md` before moving to the next item.
 
+**Repository boundary:** Work only in `subediujwal/crypto-live-data-network`. Any legacy mention of `New-research` below is historical/out of scope; never inspect, modify, merge, deploy, or use that repository as a source of truth.
+
 ## Completion standard
 
 The website is ready for its research/signal objective only when:
@@ -35,16 +37,16 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 These four items were explicitly added by the owner and are urgent. Inspect only the current project repository frontend and API before changing anything; distinguish existing but misplaced/hidden functionality from missing or broken functionality. Do not mark complete based on code presence alone.
 
 ### Priority 1 — Restore/fix Top 10 Gainers and Top 10 Losers in Market
-- [ ] Inspect the current Market section, existing ranking components, API endpoints and provider payloads; identify why the Gainers/Losers section is missing or broken.
-- [ ] Implement or repair separate Top 10 Gainers and Top 10 Losers lists inside the Market section.
-- [ ] Use a clearly defined, consistent 24-hour percentage-change calculation and sort descending for gainers / ascending for losers.
-- [ ] Show symbol, coin name, price, 24-hour percentage change, source and last-updated/freshness state.
-- [ ] Handle stablecoins, duplicate assets, missing values, stale data, ties, zero/negative prices and provider errors safely.
-- [ ] Verify rankings against raw provider data and test empty, partial, stale and failed responses.
-- [ ] Keep this lightweight; do not reintroduce the retired Top 10,000 browser directory or excessive polling.
+- [x] Inspected the current Market section, ranking components, API route and provider payloads. The homepage had only Top 5 movers; the Market view had no mover panels. Existing Top 100 rows contain the needed per-asset 24h change and timestamps.
+- [x] Added separate Top 10 Gainers and Top 10 Losers panels inside the Market view, reusing the existing Top 100 snapshot.
+- [x] Use the provider's per-row `change_24h_pct`; gainers sort descending, losers ascending, with market-cap rank and name as deterministic tie-breakers.
+- [x] Rows show symbol, name, USD price, 24h change and per-row source timestamp; the panel header shows provider source, snapshot receipt time and freshness state.
+- [x] Exclude common stablecoins, duplicate provider IDs, missing/non-finite changes, invalid/non-positive prices or market caps, stale/future source times; show deterministic tie order and explicit stale/partial/unavailable states.
+- [ ] Deterministic regression cases added for ordering, ties, stablecoins, duplicates, missing/invalid values, stale/future timestamps and empty snapshots. Exact-head test execution and live raw-provider comparison remain pending because the Actions runner has not been allocated.
+- [x] Reuses the already-loaded Top 100 response; no new provider endpoint, Top 10,000 browser directory, polling timer or additional upstream request was introduced.
 
 ### Priority 2 — Put Global Coin Search inside the Market section
-- [ ] Inspect the current Global Coin Search implementation and the New-research Market navigation/layout.
+- [x] Inspected the current repository's Global Coin Search and Market navigation/layout only; no other repository was inspected.
 - [x] Integrate the existing global search into the original website's Market section; it already exists at section#markets, so avoid creating a duplicate search implementation. (Do not inspect or modify any other repository.)
 - [x] Search across the supported CoinLore global coin catalogue by name, ticker, slug/contract text and numeric provider ID where supported.
 - [x] Preserve identity disambiguation with name/symbol/provider ID, pagination, loading/error/empty states and separate-tab profile navigation.
@@ -303,7 +305,7 @@ Latest main verification attempt: HEAD `998b54d9e32b6d1c2e549ade6c8a1fccf21adabe
 - [x] Merge API global CoinLore numeric provider-ID search PR #86, with exact returned-ID validation.
 - [x] Add Global Coin Search integration to New-research PR #4; exact-head CI passed npm test and npm run build.
 - [ ] Deploy API main to Render and verify CORS/API routes from the production website origin.
-- [ ] Merge/deploy New-research PR #4 after API deployment and browser-origin smoke test.
+- [ ] OUT OF SCOPE / PROHIBITED: New-research PR #4 belongs to a different repository. Do not inspect, merge, deploy or use that repository; continue only in crypto-live-data-network.
 - [ ] Verify global search by name, ticker, slug, numeric provider ID and empty result; verify profile opens in a new tab.
 - [ ] Verify the live Research Insights and conditional BUY/SELL/HOLD panels, including the 1d confirmation, fresh-trade requirement and no-signal states.
 - [ ] Complete live-site mobile/desktop smoke, data-source attribution, freshness and restricted-provider checks.
