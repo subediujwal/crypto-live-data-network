@@ -891,7 +891,8 @@ def get_multi_timeframe_analysis(
             server_time = parse_utc_time(market.get("source_timestamp"))
             reported_age = market.get("source_age_ms")
             if (
-                isinstance(market.get("source_timestamp_ms"), bool)
+                server_time is None
+                or isinstance(market.get("source_timestamp_ms"), bool)
                 or not isinstance(market.get("source_timestamp_ms"), int)
                 or isinstance(reported_age, bool)
                 or not isinstance(reported_age, int)
