@@ -99,3 +99,33 @@ def test_bybit_klines_reject_unsuccessful_or_inconsistent_provider_data():
         assert "invalid or inconsistent" in str(exc)
     else:
         raise AssertionError("Expected inconsistent OHLC data to be rejected")
+
+
+def test_bybit_server_time_uses_exchange_milliseconds_and_short_cache():
+    payload = b'{"retCode":0,"time":1700007200000,"result":{"timeSecond":"1700007200"}}'
+    calls = []
+    adapter = BybitAdapter(http_get=lambda url, timeout: calls.append(url) or payload)
+
+    assert adapter.get_server_time_ms() == 1700007200000
+    assert adapter.get_server_time_ms() == 1700007200000
+    assert len(calls) == 1
+    assert "/v5/market/time" in calls[0]
+
+
+def test_bybit_server_time_supports_nanosecond_and_second_fallbacks():
+    nano_payload = b'{"retCode":0,"result":{"timeNano":"1700007200123456789","timeSecond":"1700007200"}}'
+    seconds_payload = b'{"retCode":0,"result":{"timeSecond":"1700007200"}}'
+    assert BybitAdapter(http_get=lambda url, timeout: nano_payload).get_server_time_ms() == 1700007200123
+    assert BybitAdapter(http_get=lambda url, timeout: seconds_payload).get_server_time_ms() == 1700007200000
+
+
+def test_bybit_server_time_rejects_unsuccessful_and_missing_timestamp_responses():
+    from app.exchanges.binance import ExchangeDataError
+
+    unsuccessful = BybitAdapter(http_get=lambda url, timeout: b'{"retCode":10001,"retMsg":"blocked"}')
+    with pytest.raises(ExchangeDataError, match="unsuccessful server-time"):
+        unsuccessful.get_server_time_ms()
+
+    missing = BybitAdapter(http_get=lambda url, timeout: b'{"retCode":0,"result":{}}')
+    with pytest.raises(ExchangeDataError, match="missing a valid timestamp"):
+        missing.get_server_time_ms()
