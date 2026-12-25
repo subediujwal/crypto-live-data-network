@@ -47,3 +47,13 @@ The feature branch now fetches Binance server time on each route request (the ad
 3. Validate UI behavior in desktop and iPhone Safari, including stale, partial, malformed, rate-limited and unavailable states.
 4. Complete the separate private multi-timeframe analyst finality review; this PR intentionally scopes only the single-timeframe route.
 5. Keep provider licensing and production deployment as independent release gates.
+
+
+
+### 2026-12-25 — Technical Analysis completed-window status correction
+- Independent route review confirmed the indicator function filters candles with `is_closed=True`, but the API's `window_status` was computed from raw candle count. A response containing the requested number of raw rows but one still-forming candle could therefore be labelled `complete` even though the completed indicator window was one candle short.
+- Changed completeness to compare `len(completed)` against the requested limit. A raw 60-row response with 59 completed candles now reports `partial_candle_window` / `freshness.status=partial`, while the indicator sample remains 59 completed candles.
+- Added an isolated-symbol API regression asserting raw count, completed count, indicator sample size and partial status.
+- Commits: `0d5c0bad59257c68b65a3dfcef45a74949b00172` (route) and `58a7ee1c2ada26e8a1a9f49892e280bab884198c` (regression), on `fix/technical-analysis-server-time`; draft PR #115.
+- Exact-head push/PR Actions attempts continue to fail before runner allocation. Run `51804189148` / job `160154101881` and run `51804207596` / job `160154162889` show `runner_id=0` and `steps=[]`; no test command executed. This fix is source-reviewed but NOT TEST-VERIFIED.
+- No live Binance call, production change, merge, deployment, paid resource or trading action.
