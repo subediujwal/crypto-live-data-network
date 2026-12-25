@@ -1433,3 +1433,10 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - The aggregate quality summary now exposes `exchange_clock_finality_timeframes`, allowing downstream consumers to verify the number of accepted timeframes with explicit exchange-clock provenance.
 - Added unit regressions for false completed-candle metadata, local-receipt finality and missing finality references; added API regressions for stale/gapped cached analyst candle windows.
 - Latest exact feature head `979c40cb4219b8741b4bde750c254201d526f8b5`; PR run `51805142319` / job `160157122074` failed before runner allocation (`runner_id=0`, `steps=[]`). No test command ran. The stricter analyst contract remains NOT TEST-VERIFIED.
+
+
+### Remaining public multi-timeframe API risk — 2026-12-25
+- Separate public `GET /api/v1/analysis/multi-timeframe/{symbol}` still defaults `require_server_time=false`. The Binance adapter uses local receipt time when no `server_time_ms` is supplied, so direct API consumers can receive locally-finalized candle evidence through this legacy endpoint.
+- Website source audit found the frontend does not call this endpoint directly; it calls the public signal endpoint, and the private analyst/signal paths explicitly require exchange-server time. This does not remove the risk for direct API consumers.
+- The legacy multi-timeframe candle cache also needs source-age/finality revalidation on cache hits. Required follow-up: make exchange time mandatory and reject explicit false; validate each timeframe's continuity, OHLC, completed-candle count and source age; add cache-age revalidation; prohibit fallback after Binance 403/418/429/451; add regression tests for default/false mode, clock failure, stale cache and fallback provenance.
+- Finding recorded in GitHub issue #112. No code changed for this audit finding; no merge/deployment. Keep this endpoint out of decision-grade claims until fixed and tested.
