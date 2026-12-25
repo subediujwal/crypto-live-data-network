@@ -1212,3 +1212,14 @@ Latest PR #88 code head is `903fd727bdb916bf828913b0cba02d2cb2b8cf6e`; latest Ac
 ## 2026-12-25 latest Task A code/CI checkpoint
 
 PR #88 code head `91e08d081a9ba730de340be1b5a63d6d76bd5d07`; latest code change bounds Binance server-time cache-lock waiting within the caller deadline. Exact-head Actions run `51710218500` failed before steps (zero steps, no retrievable logs). Isolated candle, analyst eligibility, cache timeout and Binance price-range checks passed, but no repository test suite has run on this head. Full pytest, FastAPI BUY/SELL/HOLD routes, frontend tests and compile checks remain open. PR #88 stays draft; do not merge/deploy.
+
+
+## 2026-12-25 — Manual Render/CI continuation audit
+
+See `docs/research/MANUAL_CONTINUATION_AUDIT_2026-12-25.md` for the exact read-only evidence.
+
+- Render service `crypto-live-data-network-api` is serving the root page, CSS and JavaScript with HTTP 200 in service logs; health returns 200 but explicitly does not prove upstream market-data freshness.
+- Live Render commit remains `b59541ace443f72e92504773c18f96427c7bc421`; inspected main is `31360f508b113958b7a7010fd2c3761efe1fe781`, 207 commits ahead. Auto-deploy remains disabled; no deployment was triggered.
+- Main workflow `51734113747` and later inspected attempt `51735822010` both failed before runner allocation (`runner_id=0`, empty steps). PR #88 head attempts `51710422441` and `51710416607` show the same. These are infrastructure/no-runner outcomes, not executed test failures or passes. Owner should inspect Actions allowance/billing; do not upgrade or spend money without authorization.
+- PR #88 remains draft, head `50f4692e0f0b788f6411a3603abe634d481ab1cb`, base current main, structurally mergeable. Manual review confirms it bounds single-flight cache waiting by the remaining 12-second signal request deadline and adds candle continuity/strict provider parsing. These changes remain unverified by automated tests; do not merge or deploy.
+- Next: restore free Actions runner availability, run full exact-head checks, independently review PR #88, then continue Technical Analysis and Hourly Analysis audits. Provider licensing remains a public-release gate.
