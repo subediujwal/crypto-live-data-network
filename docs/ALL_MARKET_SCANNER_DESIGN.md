@@ -21,7 +21,7 @@ The ticker adapter validates rows, skips malformed/duplicate symbols, preserves 
 
 ## Remaining implementation and release work
 
-- The feature branch now includes a responsive scanner workspace with ranked market rows, ticker gaps, distinct complete/incomplete/unavailable/pending coverage cards, per-symbol evidence reasons, and user-triggered research batches. Pair selection opens a separate `/coin/{symbol}` tab; USDT pair charts use Binance Spot candles and USD pair charts use Coinbase.
+- The feature branch now includes a responsive scanner workspace with ranked market rows, ticker gaps, distinct complete/incomplete/unavailable/pending coverage cards, per-symbol evidence reasons, and user-triggered research batches. Pair selection first resolves the base asset to an exact numeric CoinLore ID and opens its detailed `/asset/{id}` profile in a separate tab. If the profile is unavailable, it falls back to `/coin/{symbol}` with Binance Spot candles. USD-quoted pair charts continue to use Coinbase.
 - The UI aggregates outcomes across batches and restores cursor/results from sessionStorage only when the exact same screen snapshot is returned. This is browser-tab session persistence, not cross-tab or durable server storage. The user advances batches explicitly; there is no automatic full-universe loop or background worker.
 - Shared process-local request budgets bound public load: screen endpoint 2 requests/minute and research-batch endpoint 6 requests/minute. Honor Retry-After; no tight-loop retries.
 - Add aggregate scan-run status/coverage across multiple batch calls, including durable last-success time if an allowed free-tier mechanism is feasible.
@@ -56,3 +56,12 @@ The ticker adapter validates rows, skips malformed/duplicate symbols, preserves 
 - Research-batch now requires the screen timestamp. Shared process-local budgets are 2/minute for screen and 6/minute for batches.
 - Static JavaScript syntax and an isolated scanner UI logic harness passed. Exact Actions run 51778314992 for code head b59173906ec7a47603d168e23b78c77b341b06c3 failed without steps or logs (steps=null, log 404 BlobNotFound); full test suites remain NOT VERIFIED. Browser checks and live endpoint checks remain pending.
 - No merge or production deployment. Render autoDeploy remains disabled.
+
+
+## 2026-12-25 — Pair-profile routing and fallback correction
+
+- Found a mismatch in scanner row navigation: the handler searched CoinLore using the full Binance pair (for example BTCUSDT), while CoinLore indexes the base asset ticker (BTC). This prevented valid detailed profiles from resolving.
+- Corrected lookup to strip the USDT quote and require an exact base-symbol match plus numeric CoinLore ID. On success, open `/asset/{id}` in a new tab. If no exact profile exists or lookup fails, open `/coin/{symbol}` instead so the Binance Spot pair candlestick chart remains available.
+- Fixed the numeric-ID regex in the scanner handler; aligned the `/coin/{symbol}` route, chart input, and scanner symbol validation to support up to 30-character Binance symbols.
+- Executed the actual scanner frontend regression test callback in an isolated V8 harness: PASS for cursor persistence, reason rendering, exact BTC base-asset profile resolution, and fallback to ETHUSDT pair chart. Scanner structural assertions also passed. app.js and frontend test syntax parsing pass.
+- Latest exact-head Actions run `51778812969` targeted `565dd8ab1fb5fe63b32de9b6337ae9abf12f04c9` and failed; job `160073156664` returned steps=null, and log retrieval returned 404 BlobNotFound. No test command output exists; CI remains NOT VERIFIED.
