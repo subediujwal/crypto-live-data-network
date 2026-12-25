@@ -45,6 +45,8 @@ DEFAULT_GLOBAL_REQUEST_BUDGETS = (
     GlobalRequestBudgetRule("analysis-candles", "/assistant/market/", 30, 60),
     GlobalRequestBudgetRule("coin-directory-search", "/api/v1/coins", 60, 60, exact=True),
     GlobalRequestBudgetRule("coinpaprika-top100", "/api/v1/coins/top-market-cap", 12, 60, exact=True),
+    GlobalRequestBudgetRule("scanner-screen", "/api/v1/scanner/binance-spot/screen", 2, 60, exact=True),
+    GlobalRequestBudgetRule("scanner-research-batch", "/api/v1/scanner/binance-spot/research-batch", 6, 60, exact=True),
 )
 
 
