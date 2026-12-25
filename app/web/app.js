@@ -332,6 +332,13 @@ function analysisMetadataText(data){
   " · cache "+(data.candle_cache_status||"unknown")+" ("+cacheAge+")"+
   " · "+analysisNumber(data.completed_candles,0)+" completed candles";
 }
+function analysisErrorState(error){
+ const message=String(error?.message||"");
+ if(error?.status===403||error?.status===451)return "RESTRICTED";
+ if(error?.status===418||error?.status===429)return "RATE LIMITED";
+ if(/stale|future-dated/i.test(message))return "STALE";
+ return "UNAVAILABLE";
+}
 async function loadAnalysis(){
  const target=$("analysis-result"),status=$("analysis-status");
  if(!target||!status)return;
@@ -347,8 +354,9 @@ async function loadAnalysis(){
   target.innerHTML=rows.map(([key,value])=>'<div class="indicator"><span>'+safe(key)+'</span><b>'+safe(value)+'</b></div>').join("");
   status.textContent=analysisMetadataText(data);
  }catch(error){
-  target.innerHTML='<div class="empty">Analysis unavailable: '+safe(error.message)+'</div>';
-  status.textContent="UNAVAILABLE · "+error.message;
+  const state=analysisErrorState(error);
+  target.innerHTML='<div class="empty">'+safe(state)+': '+safe(error.message)+'</div>';
+  status.textContent=state+" · "+error.message;
  }
 }
 
