@@ -1467,3 +1467,18 @@ Known gaps:
 - Render confirms the new instance started, passed `/api/v1/health` checks, and returned HTTP 200 for its root-page health request. No user-originated request for the new fingerprinted asset URLs has yet appeared in the logs, so actual client-side rendering remains pending confirmation.
 - GitHub Actions run `51767951275` failed before runner allocation: job `160038259784` has `steps=[]`, `runner_id=0`, and no runner name. Automated tests were NOT executed; do not claim they passed. The regression test is committed at `tests/test_homepage_cache_busting.py`.
 - Next verification: owner should open the production homepage once after this release. Check Render logs for HTTP 200 on the two fingerprinted static asset URLs; if they appear, the browser fetched the new CSS and JavaScript. Ask the owner whether the redesigned dark dashboard is now visible. Do not make another deployment unless evidence shows a remaining defect.
+
+
+### 2026-12-25 — Private AI memory workspace implementation
+
+- [x] Re-inspected repository instructions, current main commit, access-control docs, security middleware, architecture, memory documentation and completion checklist before starting.
+- [x] Confirmed the existing AI project memory is documentation only. The FastAPI service has no durable application database; provider caches are process-local. Render Free local storage is ephemeral and no persistent disk/database is configured.
+- [x] Created feature branch feat/private-ai-memory-workspace-20261225 from main commit 69b7a359d9eedda99ad4870e6d3076c95fa8c687; no production merge/deployment.
+- [x] Added encrypted GitHub-backed store and private FastAPI routes. Fernet encryption occurs before any snapshot is written to GitHub. No plaintext local persistence/fallback.
+- [x] Added private-mode/Basic-auth gating, same-origin mutation header, no-store responses, request budgets, optimistic SHA concurrency, bounded snapshot/entry sizes and error handling.
+- [x] Added the Private AI Memory view with manual create/list/search/delete, plus deterministic storage/API/frontend regression tests.
+- [x] Added docs/PRIVATE_AI_MEMORY.md and updated AI project memory, handoff, checklist, README, architecture and access-control documents. Environment example includes commented placeholders only; no real credentials were created or committed.
+- [ ] Run focused and full tests on the exact final branch head. GitHub Actions is currently blocked before runner allocation; local git clone attempt failed because the runtime could not resolve github.com. Automated verification is NOT VERIFIED and no passing result is claimed.
+- [ ] Complete independent security review. Existing shared Basic-auth has no dedicated brute-force protection or MFA; GitHub commit history retains earlier encrypted snapshots and logical deletion is not cryptographic erasure.
+- [ ] Owner must set APP_ACCESS_MODE, Basic-auth credentials, the GitHub fine-grained token and Fernet key directly in Render, and separately authorize deployment, before live private-memory verification. Production settings remain unchanged/public.
+- [ ] Direct ChatGPT custom-MCP integration is not available on the owner's current Free plan according to current OpenAI help docs. Use connected GitHub app for project docs today; re-evaluate custom MCP only if plan/workspace eligibility changes.
