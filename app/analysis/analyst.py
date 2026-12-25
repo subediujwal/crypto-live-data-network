@@ -74,10 +74,11 @@ def _candle_source_time(value):
     if isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
-        if not math.isfinite(float(value)):
-            return None
         try:
-            return datetime.fromtimestamp(float(value) / 1000, timezone.utc)
+            numeric = float(value)
+            if not math.isfinite(numeric):
+                return None
+            return datetime.fromtimestamp(numeric / 1000, timezone.utc)
         except (OverflowError, OSError, ValueError):
             return None
     return _parse_time(value)
@@ -388,6 +389,7 @@ def build_analyst_report(
     )
     current_price = current["price"] if current else None
 
+    reasons = []
     by_interval = {row["timeframe"]: row for row in successful}
     four_hour = by_interval.get("4h", {}).get("analysis", {})
     one_hour = by_interval.get("1h", {}).get("analysis", {})
@@ -406,7 +408,6 @@ def build_analyst_report(
     resistance = _number(resistances[0]) if isinstance(resistances, list) and resistances else None
 
     coverage_status = "complete" if len(successful) == len(TIMEFRAMES) else "partial" if len(successful) >= 3 else "insufficient"
-    reasons = []
     if quote is None:
         reasons.append("The candle quote currency is unknown; a compatible reference trade cannot be selected.")
     if current_price is None:
