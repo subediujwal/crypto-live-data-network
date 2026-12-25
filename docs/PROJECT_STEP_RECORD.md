@@ -1478,3 +1478,10 @@ Known gaps:
 - GitHub compare before docs: 2 commits ahead / 0 behind main; only stylesheet and HTML modified. Re-fetched both files from feature branch and confirmed the theme block/cache query.
 - GitHub Actions lookup for the latest feature commit returned zero workflow runs. Automated tests and real browser/iPhone/tablet/desktop visual review remain outstanding; no success claimed.
 - No merge, deployment, paid resource, secrets or production setting changes.
+
+
+## 2026-12-25 — unified dark theme audit follow-up
+- Source audit found residual light backgrounds in `.home-signal-panel`, `.coin-research-metric`, `.futures-research-controls`, and research preformatted blocks.
+- Added dark overrides for those containers and their text/form controls in `app/web/styles.css`.
+- Commit `7252975b12063beee3460ae1d80b6ba504f8f1e4` is on `feat/unified-dark-theme-all-pages` and updates PR #105.
+- CSS source audit only; automated tests and browser rendering checks remain pending.
