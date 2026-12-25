@@ -131,6 +131,15 @@ def _normalize_timeframes(timeframe_rows, expected_symbol: str | None = None):
             metadata_error = "The timeframe analysis is not explicitly limited to completed candles."
         elif isinstance(source_time, bool) or not isinstance(source_time, int) or source_time <= 0:
             metadata_error = "The last completed candle source timestamp is missing or invalid."
+        elif (
+            isinstance(row.get("analysis_candle_count"), bool)
+            or not isinstance(row.get("analysis_candle_count"), int)
+            or isinstance(analysis.get("sample_size"), bool)
+            or not isinstance(analysis.get("sample_size"), int)
+            or row.get("analysis_candle_count") != analysis.get("sample_size")
+            or row.get("analysis_candle_count") < _REQUIRED_CANDLE_COUNT
+        ):
+            metadata_error = "The analysis sample count does not match the verified completed-candle count."
         elif isinstance(latest_close, bool) or latest_close != source_time:
             metadata_error = "The finality timestamp does not match the last completed candle close."
         elif receipt_time is None:
