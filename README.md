@@ -159,13 +159,11 @@ Public display rights for the current CoinPaprika and CoinLore aggregated data a
 - The static website's compact Top 10 Futures overview is not a Top 10,000 directory. Global Coin Search is the path for the wider CoinLore asset catalogue.
 - The API service's currently deployed Render commit is older than main; do not claim these API changes are live until a manual deployment reaches live and browser-origin smoke tests pass.
 
-## Repository-only modification policy
+## Website modification boundary
 
-The GitHub repository `subediujwal/crypto-live-data-network` is the sole source of truth for project changes.
+The current Crypto Live Data Network website is developed from this repository, `subediujwal/crypto-live-data-network`. All changes to the current website must be made here through tracked files and normal Git workflows.
 
-- **Never modify the live/deployed website directly.** Do not use its browser interface, admin/editor UI, hosting dashboard, or runtime filesystem as a place to change application code, configuration, content, or data.
-- Make all intended code, configuration, documentation, and tracked-content changes in this repository, using normal Git commits and review/testing workflows.
-- The deployed website may be accessed read-only for inspection, diagnostics, and post-release smoke tests. Read-only inspection must not be confused with permission to edit it.
-- Deploy repository changes only through the project's explicitly authorized release/deployment process. A repository commit does not by itself mean the production site has been updated.
-- Do not use or modify `subediujwal/New-research` or any other repository for this project unless the owner explicitly reverses that restriction.
-- If a task appears to require a direct production-site edit, stop and implement the change in this repository instead; if that is not possible, document the blocker and ask for direction rather than editing the live site.
+- **Do not modify the old website/project `subediujwal/New-research` at all.** Do not use its website UI, admin/editor interface, hosting dashboard, runtime filesystem, or repository to change code, configuration, content, or data.
+- The current website may be inspected read-only for diagnosis and post-release smoke tests. Never edit its deployed instance directly; make changes in this repository and deploy only through the authorized process.
+- Do not inspect, edit, deploy, or otherwise work in `subediujwal/New-research` unless the owner explicitly reverses this restriction.
+- If a requested change appears to require modifying the old website, stop and document the blocker in this repository rather than making that change.
