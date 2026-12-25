@@ -215,8 +215,8 @@ def get_private_memory(
 def create_private_memory(
     body: MemoryCreateRequest,
     response: Response,
-    _guard: None = Depends(require_mutation_guard),
     _private: None = Depends(require_private_mode),
+    _guard: None = Depends(require_mutation_guard),
 ):
     _set_no_store(response)
     return _run(lambda: get_memory_store().create_entry(
