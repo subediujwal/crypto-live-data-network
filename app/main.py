@@ -174,6 +174,7 @@ def _generate_hourly_research_snapshot() -> dict:
             errors.append({
                 "symbol": symbol, "error": message,
                 "details": detail if isinstance(detail, dict) else None,
+                "retry_after": exc.headers.get("Retry-After") if exc.headers else None,
                 "data_status": "unavailable",
             })
         except Exception as exc:
@@ -193,6 +194,9 @@ def _generate_hourly_research_snapshot() -> dict:
         "status": status,
         "started_at": started_at,
         "generated_at": generated_at,
+        "last_attempted_at": generated_at,
+        "last_successful_scan_at": generated_at if reports else None,
+        "last_complete_scan_at": generated_at if status == "completed" else None,
         "scheduled_interval_hours": 1,
         "cache_ttl_seconds": cache_ttl,
         "source": "Binance Spot primary with Bybit Spot fallback; each report preserves its actual venue.",
@@ -201,6 +205,18 @@ def _generate_hourly_research_snapshot() -> dict:
         "coverage": list(HOURLY_RESEARCH_SYMBOLS),
         "timeframe": "1h",
         "requested_candles": HOURLY_RESEARCH_CANDLES,
+        "scan_counts": {
+            "symbols_requested": len(HOURLY_RESEARCH_SYMBOLS),
+            "symbols_scanned_successfully": len(reports),
+            "symbols_failed": len(errors),
+            "symbols_with_verified_recent_trade": sum(
+                1 for item in reports
+                if item.get("data_quality", {}).get("recent_trade_live_verified") is True
+            ),
+            "fallback_symbols": sum(
+                1 for item in reports if item.get("request", {}).get("fallback_used") is True
+            ),
+        },
         "reports": reports,
         "errors": errors,
         "limitations": [
