@@ -425,3 +425,244 @@ body:not([data-view]) footer a{color:#91a8ff}
   body:not([data-view]) .home-asset-change{min-width:49px}
   body:not([data-view]) .home-market-actions{grid-template-columns:1fr}
 }
+
+
+
+/* Unified dark theme — apply the homepage market-terminal visual language to every
+   in-app view while preserving existing layouts, responsive breakpoints and data states. */
+:root{
+  color-scheme:dark;
+  --bg:#0b1019;
+  --page:#0b1019;
+  --panel:#151d2a;
+  --line:#293548;
+  --muted:#9aa7ba;
+  --text:#edf2fa;
+  --blue:#8ea5ff;
+  --blue-soft:#1b2942;
+  --green:#31c48d;
+  --red:#f87171;
+  --amber:#fbbf24;
+}
+body,body[data-view]{
+  background:#0b1019;
+  color:#edf2fa;
+}
+body[data-view] .app-topbar{
+  background:#0b1019f2;
+  border-bottom:1px solid #293548;
+  box-shadow:0 8px 28px #0002;
+}
+body[data-view] .brand{color:#f4f7fc}
+body[data-view] .brand small{color:#8492a8}
+body[data-view] .menu-toggle,
+body[data-view] .home-top-button{
+  background:#151d2a;
+  border-color:#344258;
+  color:#e8eef8;
+}
+body[data-view] .global-search-wrap{
+  background:#151d2a;
+  border-color:#344258;
+}
+body[data-view] .global-search-wrap input{color:#edf2fa}
+body[data-view] .global-search-wrap input::placeholder,
+body[data-view] .search-glyph{color:#8290a5}
+body[data-view] main{color:#edf2fa}
+body[data-view] main>.section{border-top-color:#293548}
+body[data-view] .hero h1,
+body[data-view] .section-head h2,
+body[data-view] .section-head h3,
+body[data-view] .metric strong,
+body[data-view] .big-status,
+body[data-view] .chart-meta b,
+body[data-view] .analysis-copy h3,
+body[data-view] .principles h3,
+body[data-view] .asset,
+body[data-view] .signal-summary-grid article b,
+body[data-view] .signal-scenario h3,
+body[data-view] .signal-level-grid b,
+body[data-view] .research-summary-bar strong,
+body[data-view] .research-card-head b,
+body[data-view] .research-price,
+body[data-view] .research-history-title,
+body[data-view] .coin-research-card h3,
+body[data-view] .coin-research-overview h2,
+body[data-view] .coin-research-overview h3{
+  color:#f1f5fb;
+}
+body[data-view] .hero h1 em,
+body[data-view] .analysis-copy em{color:#8ea5ff}
+body[data-view] .eyebrow{color:#8ea5ff}
+body[data-view] .sub,
+body[data-view] .muted,
+body[data-view] .notice,
+body[data-view] .metric small,
+body[data-view] .hero-card>p,
+body[data-view] .status-line span,
+body[data-view] .principles p,
+body[data-view] .research-summary-bar span,
+body[data-view] .research-card-head small,
+body[data-view] .research-price-label,
+body[data-view] .research-history-row,
+body[data-view] .coin-research-meta,
+body[data-view] .futures-data-meta,
+body[data-view] .futures-error{
+  color:#9aa7ba;
+}
+body[data-view] .hero-card,
+body[data-view] .metric,
+body[data-view] .analysis-panel,
+body[data-view] .principles article,
+body[data-view] .chart-panel,
+body[data-view] .table-wrap,
+body[data-view] .research-summary-bar>div,
+body[data-view] .research-card,
+body[data-view] .research-history-wrap,
+body[data-view] .signal-summary-grid article,
+body[data-view] .signal-scenario,
+body[data-view] .signal-subpanel,
+body[data-view] .coin-research-card,
+body[data-view] .coin-research-overview,
+body[data-view] .coin-research-section,
+body[data-view] .futures-data-card{
+  background:#151d2a;
+  border-color:#293548;
+  color:#edf2fa;
+  box-shadow:0 8px 26px #0002;
+}
+body[data-view] .hero-card{background:linear-gradient(145deg,#1a2535,#131b28)}
+body[data-view] .status-line,
+body[data-view] td,
+body[data-view] .research-history-row,
+body[data-view] .research-card-foot,
+body[data-view] .home-asset-row,
+body[data-view] .home-mover-row{
+  border-color:#293548;
+}
+body[data-view] th{
+  background:#1b2636;
+  color:#aab7ca;
+  border-color:#344258;
+}
+body[data-view] td{color:#dbe4f2}
+body[data-view] tbody tr:hover{background:#1b2a3d}
+body[data-view] .empty,
+body[data-view] .chart-empty{color:#9aa7ba}
+body[data-view] .indicator,
+body[data-view] .research-metrics>div,
+body[data-view] .signal-level-grid>div,
+body[data-view] .signal-activation,
+body[data-view] .futures-data-card pre{
+  background:#101824;
+  border-color:#293548;
+  color:#dbe4f2;
+}
+body[data-view] .indicator b,
+body[data-view] .research-metrics b{color:#edf2fa}
+body[data-view] .primary{
+  background:#536dfe;
+  border-color:#536dfe;
+  color:#fff;
+}
+body[data-view] .primary:hover{background:#405be8}
+body[data-view] .secondary,
+body[data-view] .outline,
+body[data-view] .chart-select select,
+body[data-view] .chart-select input,
+body[data-view] .signal-controls input,
+body[data-view] .directory-search input,
+body[data-view] input,
+body[data-view] select,
+body[data-view] textarea{
+  background:#101824;
+  border-color:#39485e;
+  color:#edf2fa;
+}
+body[data-view] input::placeholder,
+body[data-view] textarea::placeholder{color:#8290a5}
+body[data-view] .secondary,
+body[data-view] .outline{color:#dbe4f2}
+body[data-view] .secondary:hover,
+body[data-view] .outline:hover{border-color:#8ea5ff;color:#aebcff}
+body[data-view] .tag{
+  color:#fbbf24;
+  background:#302718;
+  border-color:#66502a;
+}
+body[data-view] .tag.verified,
+body[data-view] .research-pill.verified{
+  color:#5ee0ad;
+  background:#123328;
+  border-color:#245b47;
+}
+body[data-view] .research-pill.unverified{
+  color:#fbbf24;
+  background:#302718;
+  border-color:#66502a;
+}
+body[data-view] .research-message{
+  background:#17253a;
+  border-color:#304968;
+  color:#dbe4f2;
+}
+body[data-view] .research-card-foot{color:#9aa7ba}
+body[data-view] .search-result,
+body[data-view] .global-search-results{
+  background:#151d2a;
+  border-color:#344258;
+  color:#edf2fa;
+}
+body[data-view] .search-result{color:#edf2fa}
+body[data-view] .search-result:hover,
+body[data-view] .search-result:focus{background:#1d2b40}
+body[data-view] .search-result-icon{background:#26365a;color:#aebcff}
+body[data-view] .search-result small,
+body[data-view] .search-empty{color:#9aa7ba}
+body[data-view] .resource-menu{
+  background:#111a27;
+  border-color:#344258;
+  color:#edf2fa;
+  box-shadow:0 20px 55px #0008;
+}
+body[data-view] .resource-menu-head,
+body[data-view] .resource-menu-items{border-color:#293548}
+body[data-view] .resource-card,
+body[data-view] .resource-card.featured{
+  background:linear-gradient(145deg,#1a2535,#131b28);
+  border-color:#344258;
+  color:#edf2fa;
+  box-shadow:0 8px 26px #0002;
+}
+body[data-view] .resource-copy b{color:#f1f5fb}
+body[data-view] .resource-copy small{color:#9aa7ba}
+body[data-view] .resource-icon{background:#26365a;color:#aebcff}
+body[data-view] .resource-arrow{color:#9aa7ba}
+body[data-view] .home-footnote{
+  background:#111a27;
+  border-color:#293548;
+  color:#a1aec1;
+}
+body[data-view] .signal-scenario.unavailable{background:#101824}
+body[data-view] .signal-summary-grid article small,
+body[data-view] .signal-level-grid span{color:#9aa7ba}
+body[data-view] .coin-logo{background:#243146;color:#eaf0fb}
+body[data-view] .coin-logo-image{background:#fff}
+body[data-view] footer{
+  background:#0b1019;
+  border-top:1px solid #293548;
+  color:#8f9db2;
+}
+body[data-view] footer a{color:#91a8ff}
+body[data-view] .provider-attribution{color:#aebcff!important}
+body[data-view] a:not(.primary):not(.secondary):not(.brand){color:#91a8ff}
+body[data-view] a:not(.primary):not(.secondary):not(.brand):hover{color:#bdc9ff}
+body[data-view] .mobile-bottom-nav{
+  background:#0b1019f5;
+  border-top:1px solid #293548;
+}
+body[data-view] .mobile-bottom-nav button{color:#8e9bb0}
+body[data-view] .mobile-bottom-nav button.bottom-nav-active{color:#8ea5ff}
+@media(max-width:760px){
+  body[data-view] footer{padding-bottom:92px}
+}
