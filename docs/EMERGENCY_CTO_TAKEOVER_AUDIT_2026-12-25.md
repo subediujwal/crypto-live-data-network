@@ -384,11 +384,11 @@ A local isolated harness was assembled under `/tmp/crypto-targeted` because a fu
 
 - `tests/test_indicators.py` from PR #127: 13 passed.
 - `tests/test_bybit_signal.py` from PR #123: 16 passed.
-- `tests/test_bybit_signal_api.py` from PR #123: 2 passed using FastAPI TestClient.
+- `tests/test_bybit_signal_api.py` from PR #123: 3 passed using FastAPI TestClient, including a successful source-aware potential-setup response.
 - 12 request-budget regression cases exercised the PR #123 `GlobalRequestBudgetMiddleware`, including isolated 6/min Bybit budget, shared scope, sliding-window expiry, and private-only rule behavior.
 - Six additional local adapter contract cases exercised the exact PR #127 `BybitAdapter` source for matching/mismatched response symbol/category and recent-trade symbol/freshness. The harness used a minimal `ExchangeDataError` stub to satisfy the adapter import.
 - Command: `PYTHONPATH=. python -m pytest -q tests/test_indicators.py tests/test_bybit_signal.py tests/test_bybit_adapter_local.py tests/test_bybit_signal_api.py tests/test_request_budget.py`.
-- Result: **49 passed in 0.44s** (Python 3.13 environment).
+- Result: **50 passed in 0.64s** (Python 3.13 environment).
 
 This is targeted local evidence, not a full repository suite, not a full application integration test, and not live exchange connectivity. The request-budget test harness recreated the branch test cases; the adapter harness used a minimal exception-class stub. The full repository test suite and frontend Node tests remain unexecuted. Exact-head GitHub Actions runs continue to fail before any job steps/logs; their precise cause is not exposed.
 
