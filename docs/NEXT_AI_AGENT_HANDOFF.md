@@ -1433,3 +1433,8 @@ No new provider was integrated. No free long-term public reusable feed is cleare
 
 - The Top 100 source line now includes rows_with_missing_fields count, and individual rows display PARTIAL plus missing field names. The adapter rejects malformed identity rows that would otherwise shorten the list while presenting it as a complete Top 100.
 - Latest code head: 8ebdcb4db21b25d8919db011880dd68c82d4c30f. No Actions run observed for this exact head at note time; earlier runner failures had runner_id=0/zero steps. Tests remain unexecuted.
+
+## Profile coverage follow-up — explicit unavailable sections
+
+- CoinGecko profile API now returns 12 named section objects; eight sections unsupported by this free aggregated adapter are explicit unavailable records with reasons, rather than omitted keys. UI renders these as unavailable cards and top-level section lists derive from the same objects.
+- Regression assertions were added, but no full test suite has run. Keep verification open.
