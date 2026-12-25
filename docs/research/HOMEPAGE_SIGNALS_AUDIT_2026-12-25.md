@@ -71,3 +71,10 @@ No exchange credentials, account endpoints, trading orders, automated trading, p
 
 - Latest PR head at this checkpoint: `909bd0987c4ec116782ec8952fc531eca258bbb5`; the code/test files have not changed since the adaptive-cache application/test head described above.
 - Latest docs-only head Actions runs 51744573416 and 51744577619 also failed before steps were exposed. No test commands ran; the runner issue remains unresolved.
+
+
+## Manual refresh semantics
+
+- The manual reload control now requests /api/v1/analysis/homepage-signals?force_refresh=true. The backend bypasses a still-valid complete/partial cache only when the cache age reaches the 60-second force-refresh cooldown; within the cooldown it returns the cached result and exposes cache_status=cached. For partial/all-unavailable states, the shorter adaptive cache TTL remains authoritative.
+- Added a backend regression that makes an initial scan, confirms an immediate forced request remains cached, advances the monotonic clock beyond the cooldown, and confirms a new five-market scan runs. Added a frontend regression asserting the button sends the force-refresh query.
+- README now documents the cooldown.
