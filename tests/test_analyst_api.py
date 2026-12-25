@@ -89,7 +89,7 @@ def _sample_candles(interval, server_time_ms, count=250):
     return rows
 
 
-def _install_analyst_fakes(monkeypatch, *, missing_timeframe=None, missing_same_quote_trades=False):
+def _install_analyst_fakes(monkeypatch, *, missing_timeframe=None, missing_same_quote_trades=False, gapped_timeframe=None):
     received_at = datetime.now(timezone.utc).isoformat()
     event_time = datetime.now(timezone.utc).isoformat()
     server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
@@ -101,6 +101,9 @@ def _install_analyst_fakes(monkeypatch, *, missing_timeframe=None, missing_same_
         if interval == missing_timeframe:
             from app.exchanges.binance import ExchangeDataError
             raise ExchangeDataError("temporary candle source failure")
+        candles = _sample_candles(interval, server_time_ms, limit)
+        if interval == gapped_timeframe:
+            candles.pop(len(candles) // 2)
         market = {
             "exchange": "binance",
             "symbol": symbol,
@@ -109,7 +112,7 @@ def _install_analyst_fakes(monkeypatch, *, missing_timeframe=None, missing_same_
             "source_url": "https://data-api.binance.vision/api/v3/klines",
             "received_at": received_at,
             "data_status": "historical_ohlcv",
-            "candles": _sample_candles(interval, server_time_ms, limit),
+            "candles": candles,
         }
         return {"market": market, "analysis": _analysis()}, "fresh", 0.0
 
@@ -273,3 +276,37 @@ def test_analyst_api_queries_coinbase_only_for_usd_quote(monkeypatch):
     assert response.status_code == 200
     assert sorted(trade_calls) == ["binance", "bybit", "coinbase"]
     assert response.json()["api_contract"]["trade_observations"] == ["binance", "bybit", "coinbase"]
+
+
+def test_private_analyst_fails_closed_when_exchange_server_time_is_unavailable(monkeypatch):
+    headers = _private_headers(monkeypatch)
+    _install_analyst_fakes(monkeypatch)
+
+    def fail_server_time():
+        from app.exchanges.binance import ExchangeDataError
+        raise ExchangeDataError("Binance server time unavailable", status_code=503)
+
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", fail_server_time)
+    response = client.get("/api/v1/analysis/analyst/BTCUSDT", headers=headers)
+
+    assert response.status_code == 200
+    report = response.json()
+    assert report["research_status"] == "no_opportunity"
+    assert report["scenarios"] == {"bullish": None, "bearish": None}
+    assert all(row["data_status"] == "unavailable" for row in report["timeframes"])
+    assert all("server time" in row["error"].lower() for row in report["timeframes"])
+
+
+def test_private_analyst_rejects_gapped_4h_candle_history(monkeypatch):
+    headers = _private_headers(monkeypatch)
+    _install_analyst_fakes(monkeypatch, gapped_timeframe="4h")
+
+    response = client.get("/api/v1/analysis/analyst/BTCUSDT", headers=headers)
+
+    assert response.status_code == 200
+    report = response.json()
+    four_hour = next(row for row in report["timeframes"] if row["timeframe"] == "4h")
+    assert four_hour["data_status"] == "unavailable"
+    assert "missing intervals" in four_hour["error"]
+    assert report["research_status"] == "no_opportunity"
+    assert report["scenarios"] == {"bullish": None, "bearish": None}
