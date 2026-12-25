@@ -103,3 +103,15 @@ Build a reliable, secure cryptocurrency market-data and research workspace for C
 - Verification limitation: GitHub Actions exact-head run 51766287625 failed before runner allocation; job 160032903888 has steps=null. Automated tests were NOT executed and must not be reported as passed. Prior source-level syntax/static checks remain the only local verification.
 - Post-deploy discrepancy requiring follow-up: the web retrieval inspection of the public root URL still returned the previous research-first homepage content even after Render reported the new commit live. This may be retrieval/cache staleness, but end-user browser rendering has not yet been independently confirmed. Ask owner to hard-refresh / use a private tab and capture screenshot if old view persists; then inspect actual response/cache/static asset paths before further changes.
 - Do not redeploy for documentation-only commits; Render autoDeploy is off. Do not modify the separate New-research repository.
+
+
+## Unified dark theme implementation — 2026-12-25
+- User requested that all website pages/windows match the homepage's dark design.
+- Created feature branch `feat/unified-dark-theme-all-pages` from current main and draft PR #105: https://github.com/subediujwal/crypto-live-data-network/pull/105
+- Updated `app/web/styles.css` with a shared dark palette and page-wide styling for all `body[data-view]` sections: header/search, cards, metrics, tables, forms, chart panels, coin research, hourly research, signal panels, resource menu, footer and mobile navigation.
+- Preserved homepage dark theme, page layouts, existing responsive breakpoints, data/status text and API/application logic.
+- Updated the stylesheet query key in `app/web/index.html` to `unified-dark-20261225` to invalidate cached light CSS.
+- Verified app navigation sets `document.body.dataset.view` for section views, individual asset profile routes and coin chart routes. This is the selector used by the new theme.
+- Branch comparison: 2 application commits ahead of main, 0 behind before documentation updates; changed application files are only `app/web/styles.css` and `app/web/index.html`.
+- No production deployment, merge, spending, secret changes, API changes or trading functionality.
+- Verification limitation: GitHub Actions returned no workflow runs for the latest feature commit; no automated result is claimed. Browser/device visual verification is outstanding because production deployment is not authorized and no browser tool is connected. PR remains draft.
