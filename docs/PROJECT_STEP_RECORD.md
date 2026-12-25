@@ -1618,3 +1618,10 @@ Known gaps:
 - [ ] Exact-head pytest and full workflow execution remain unverified. The alternate free hosted runner label `ubuntu-22.04` was tested on head `821284224222c48dcac85188438642d25c21c728`; run `51796329586` / job `160129093365` still failed before runner assignment (`runner_id=0`, no steps). The workflow runner label was restored to `ubuntu-latest` to avoid retaining an ineffective environment change.
 - [ ] Next checks: execute the two new tests and the full suite on a functioning no-cost runtime; verify the deployed route only after licensing and deployment gates are cleared. Production remains on `main`, and no deployment was triggered.
 
+
+
+### 2026-12-25 — Latest exact-head CI after candidate cache correction
+- PR #107 exact head `e1bfdcfa8788049f7c51ed93a2dd60c0f4b97fc8` run `51796537258` failed; job `160129746391` returned `steps=null` and `logs_url=null`. No runner was assigned and no test command executed.
+- The cache regression change itself is present in the PR branch; its tests remain unexecuted. The runner-label diagnostic (`ubuntu-22.04`) also failed before runner assignment, and the workflow has been restored to `ubuntu-latest`.
+- Exact-head automated verification remains NOT VERIFIED; this is not a test assertion failure.
+
