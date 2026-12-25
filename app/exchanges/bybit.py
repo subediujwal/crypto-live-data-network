@@ -49,6 +49,25 @@ class BybitAdapter:
         return 300.0 if status_code in (403, 451) else 120.0 if status_code == 418 else 60.0
 
 
+    def _ensure_success(self, payload, endpoint: str) -> None:
+        if _ok(payload):
+            return
+        code = payload.get("retCode") if isinstance(payload, dict) else None
+        message = payload.get("retMsg") if isinstance(payload, dict) else None
+        if type(code) is int and code in (10006, 10018):
+            delay = 60.0
+            with self._request_lock:
+                self._cooldown_until = max(self._cooldown_until, time.monotonic() + delay)
+                self._cooldown_status = 429
+            raise ExchangeDataError(
+                f"Bybit {endpoint} API rate limit reached (retCode {code}).",
+                status_code=429, retry_after="60",
+            )
+        raise ExchangeDataError(
+            f"Bybit returned an unsuccessful {endpoint} response"
+            + (f": {message}" if message else "") + "."
+        )
+
     def _get_json(self, url: str, timeout_seconds: float | None = None):
         budget = self.timeout_seconds if timeout_seconds is None else timeout_seconds
         if isinstance(budget, bool) or not isinstance(budget, (int, float)) or budget <= 0:
@@ -109,8 +128,7 @@ class BybitAdapter:
             raise ValueError("category must be spot, linear, or inverse.")
         url = f"{self.base_url}/v5/market/tickers?{urlencode({'category': category, 'symbol': normalized})}"
         payload = self._get_json(url, timeout_seconds)
-        if not _ok(payload):
-            raise ExchangeDataError("Bybit returned an unsuccessful market-data response.")
+        self._ensure_success(payload, "ticker")
         result = payload.get("result")
         rows = result.get("list") if isinstance(result, dict) else None
         if (not isinstance(rows, list) or not rows or not isinstance(rows[0], dict)
@@ -149,11 +167,7 @@ class BybitAdapter:
 
         url = f"{self.base_url}/v5/market/recent-trade?{urlencode({'category': category, 'symbol': normalized, 'limit': 1})}"
         payload = self._get_json(url, timeout_seconds)
-        if not _ok(payload):
-            message = payload.get("retMsg") if isinstance(payload, dict) else None
-            raise ExchangeDataError(
-                f"Bybit returned an unsuccessful recent-trade response{': ' + str(message) if message else ''}."
-            )
+        self._ensure_success(payload, "recent-trade")
         result = payload.get("result")
         rows = result.get("list") if isinstance(result, dict) else None
         if not isinstance(rows, list) or not rows:
@@ -230,11 +244,7 @@ class BybitAdapter:
         provider_interval, interval_seconds = intervals[interval]
         url = f"{self.base_url}/v5/market/kline?{urlencode({'category': category, 'symbol': normalized, 'interval': provider_interval, 'limit': limit})}"
         payload = self._get_json(url, timeout_seconds)
-        if not _ok(payload):
-            message = payload.get("retMsg") if isinstance(payload, dict) else None
-            raise ExchangeDataError(
-                f"Bybit returned an unsuccessful kline response{': ' + str(message) if message else ''}."
-            )
+        self._ensure_success(payload, "kline")
         result = payload.get("result")
         rows = result.get("list") if isinstance(result, dict) else None
         if not isinstance(rows, list) or not rows:
