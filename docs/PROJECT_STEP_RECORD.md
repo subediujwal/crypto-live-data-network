@@ -1549,3 +1549,12 @@ No new provider was integrated. No free long-term public reusable feed is cleare
 - Earlier run `51717572869` is also failed without executed steps. These are runner-allocation/infrastructure failures, not test-suite results. Do not report backend tests as passing or failing assertions based on these runs.
 - No retry was initiated because the no-cost runner/account constraint remains unresolved and paid Actions usage is not authorized. Obtain an exact-head run in a confirmed no-cost environment, then execute the complete backend and frontend checks before merge.
 - A verification comment recording this evidence was added to PR #90. PR #90 remains draft, unmerged and undeployed; no production or Render deployment and no schedule activation occurred.
+
+
+## Static code review — server-time and venue provenance — 2026-12-25
+
+- Independently inspected the current `app/main.py` implementation on `feat/technical-hourly-data-integrity` (read-only source review; not an executed test).
+- In `get_multi_timeframe_analysis(require_server_time=True)`, if Binance server time is unavailable, the loop emits unavailable rows and skips both Binance and Bybit candle requests. This confirms the intended fail-closed behavior at source level; the regression test and full suite still need an executed run.
+- When server time is available but a Binance candle request fails for a non-restriction reason, the Bybit Spot fallback is kept separately attributed. The response records Bybit response-time provenance, actual venue, and fallback reason; it does not combine Binance trade data with Bybit candles.
+- The AI research-summary route obtains Binance server time before Binance candles, refuses Bybit fallback for Binance 403/418/429/451 restrictions, and labels Bybit fallback separately for ordinary upstream failures. The latest trade observation is only fetched for Binance candle data.
+- This review found no additional source-level defect in these specific branches, but it does not establish runtime correctness, complete route coverage, or a passing test suite. Keep PR #90 draft until an exact-head no-cost runner executes all tests and independent review is complete.
