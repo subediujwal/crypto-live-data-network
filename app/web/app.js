@@ -501,7 +501,6 @@ const RESOURCE_ITEMS=[
  {id:"overview",title:"Market Overview",description:"Bitcoin, Ethereum and platform status",icon:"◫",keywords:"overview price snapshot status"},
  {id:"all-market-scanner",title:"All-market Coin Scanner",description:"Screen every eligible Binance Spot USDT pair and research in batches",icon:"◎",keywords:"all coins scanner market volume"},
  {id:"market-signals",title:"Market Research & Signals",description:"Three-timeframe conditional BUY / SELL scenarios",icon:"◈",keywords:"buy sell signals market research technical analysis"},
- {id:"all-market-scanner",title:"All-Market Coin Scanner",description:"Screen every eligible Binance Spot USDT pair and research in batches",icon:"◎",keywords:"all market scanner coins binance spot screening ranking research"},
  {id:"top-coins",title:"Top 100 Coins",description:"Leading assets by market capitalization",icon:"★",keywords:"top assets market cap"},
  {id:"markets",title:"Global Coin Search",description:"Search the global asset catalogue",icon:"⌕",keywords:"search catalogue crypto tokens"},
  {id:"chart",title:"Price Charts",description:"Coinbase candles and timeframes",icon:"▥",keywords:"chart candles price graph"},
