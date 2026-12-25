@@ -1516,3 +1516,8 @@ Created the first functional universe-discovery layer on `feat/dynamic-all-marke
 
 - Code head 0f9a50bd5b9ba429e284fd03cb32cae380cbd254; Actions run 51779632844 failed with steps=null and 404 BlobNotFound logs. No test commands ran; suite NOT VERIFIED.
 - Isolated V8 tests passed for full scan, pause, 15-second pacing, cursor/session integrity, CoinLore profile resolution, Binance chart fallback and invalid batch rejection. No merge/deploy.
+
+
+## 2026-12-25 — Binance restriction safety
+
+- Batch API surfaces provider restriction state and Retry-After for 403/418/429/451. Frontend full scan stops and retains current cursor; it does not retry or bypass the restriction. Added API/frontend regression tests; isolated frontend callbacks pass.
