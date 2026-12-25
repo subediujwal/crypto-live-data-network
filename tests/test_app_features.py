@@ -414,17 +414,15 @@ def test_ai_research_summary_contains_reproducible_provenance(monkeypatch):
 def test_ai_research_summary_keeps_candle_analysis_when_trade_feed_is_limited(monkeypatch):
     from app import main
     from app.exchanges.binance import ExchangeDataError
-    candles=[]
-    for i in range(60):
-        close=100+i
-        candles.append({"open":str(close-0.5),"high":str(close+1),"low":str(close-1),
-                        "close":str(close),"volume":"10","open_time":str(i),"close_time":str(i+1)})
+    server_time_ms = int(datetime(2026, 12, 25, 12, 30, tzinfo=timezone.utc).timestamp() * 1000)
+    candles = _research_hourly_candles(server_time_ms, 60)
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
     def limited(symbol):
         raise ExchangeDataError("rate limited", status_code=429, retry_after="5")
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", limited)
-    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit: {
+    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit, *, server_time_ms=None: {
         "exchange":"binance","symbol":symbol,"timeframe":interval,"source":"test",
-        "source_url":"https://example.invalid","received_at":"2026-01-01T00:00:01+00:00",
+        "source_url":"https://example.invalid","received_at":"2026-12-25T12:30:01+00:00",
         "timestamp_semantics":"test candle boundary","data_status":"timestamped_candles",
         "live_verified":False,"candles":candles[:limit]
     })
