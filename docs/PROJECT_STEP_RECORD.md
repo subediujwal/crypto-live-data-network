@@ -1512,3 +1512,6 @@ Known gaps:
 - PR #121 detailed review: do not merge wholesale. It has good default-off provider gates and candle helper, but mismatched 1h/4h/1d timeframe, premature BUY/SELL before activation, no historical validation, a scheduled main-writing workflow, an unverified extra CORS origin, and a very broad overlapping diff. Extract only safe components later.
 
 - Render app logs: Coinbase BTC-USD 1h candle endpoint returned HTTP 200 to external requests on 2026-12-24 (freshness/licence not established); Binance last-trade/analysis/24h-stats endpoints returned HTTP 503 to external requests on 2026-12-24/25 (underlying provider reason not logged). Explicit 418 text and Bybit retrieval records were not found. No provider probe was performed.
+
+- Targeted local test harness (exact source files fetched from PR branches) ran `tests/test_indicators.py` (13), `tests/test_bybit_signal.py` (16), and six additional Bybit adapter contract cases: **35 passed in 0.14s**. Harness used a minimal `ExchangeDataError` stub; no exchange network calls. Full repository and frontend suites remain unrun.
+- Latest PR #123 Actions runs `51826605456` (push) and `51826607297` (pull request), plus PR #124 run `51826350543`, all failed with `steps=null` and `logs_url=null`; no tests executed by CI.
