@@ -1490,3 +1490,10 @@ Created the first functional universe-discovery layer on `feat/dynamic-all-marke
 - Scanner rows now search CoinLore by base asset ticker, require exact symbol + numeric ID, and open the detailed asset profile in a new tab. If no profile resolves, they fall back to the Binance Spot pair chart. This fixes the previous full-pair lookup mismatch (BTCUSDT vs BTC).
 - Updated chart route/input validation to allow up to 30-character Binance symbols. Frontend test callback and structural checks passed in isolated V8 harness; project tests still not verified.
 - Latest Actions run 51778812969 on code head 565dd8ab1fb5fe63b32de9b6337ae9abf12f04c9 failed without steps/logs (steps=null, 404 BlobNotFound). No merge/deploy.
+
+
+## 2026-12-25 — Scanner navigation validation
+
+- Pair selection now resolves CoinLore profile using base asset ticker, opens exact numeric `/asset/{id}` in a new tab, and falls back to `/coin/{symbol}` Binance Spot chart. Pair symbol validation supports 30 characters.
+- Latest code head c58acd4e19017786cb0c9884403c08a75a5cbf45 passed JavaScript syntax and isolated frontend regression callbacks for snapshot persistence, evidence reasons, exact CoinLore lookup and chart fallback. Complete Node/Python suites and browser tests are still NOT VERIFIED.
+- Previous Actions run 51778812969 for head 565dd8ab1fb5fe63b32de9b6337ae9abf12f04c9 failed without steps/logs. No merge/deploy; Render autoDeploy disabled.
