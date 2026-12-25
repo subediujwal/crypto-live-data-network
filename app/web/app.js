@@ -151,14 +151,21 @@ function renderHomeMarketBoard(data){
  const leaders=$("home-market-leaders"),gainersNode=$("home-gainers"),losersNode=$("home-losers");
  if(!leaders||!gainersNode||!losersNode)return;
  const coins=Array.isArray(data?.coins)?data.coins:[];
- const valid=coins.filter(c=>Number.isFinite(Number(c.price_usd))&&Number(c.price_usd)>0&&c.name&&c.symbol);
+ const changeOf=c=>{
+  if(c?.change_24h_pct===null||c?.change_24h_pct===undefined||c?.change_24h_pct==="")return NaN;
+  const value=Number(c.change_24h_pct);
+  return Number.isFinite(value)?value:NaN;
+ };
+ const valid=coins.filter(c=>c&&c.price_usd!==null&&c.price_usd!==undefined&&c.price_usd!==""&&Number.isFinite(Number(c.price_usd))&&Number(c.price_usd)>0&&c.name&&c.symbol);
  const seen=new Set();const unique=valid.filter(c=>{const id=String(c.id||c.symbol).toLowerCase();if(seen.has(id))return false;seen.add(id);return true;});
- const assetMarkup=c=>'<div class="home-asset-row" role="button" tabindex="0" data-home-asset="'+safe(c.id||"")+'" data-home-rank="'+safe(c.market_cap_rank||"")+'">'+coinLogo(c)+'<span class="home-asset-name"><b>'+safe(c.name)+'</b><small>'+safe(String(c.symbol).toUpperCase())+' · #'+safe(c.market_cap_rank??"—")+'</small></span><span class="home-asset-price">'+fmt(c.price_usd)+'</span><span class="home-asset-change '+(Number(c.change_24h_pct)>0?"positive":Number(c.change_24h_pct)<0?"negative":"")+'">'+(Number.isFinite(Number(c.change_24h_pct))?((Number(c.change_24h_pct)>0?"+":"")+Number(c.change_24h_pct).toFixed(2)+"%"):"—")+'</span></div>';
- leaders.innerHTML=unique.slice(0,7).map(assetMarkup).join("")||'<div class="home-empty">Market leaders are unavailable.</div>';
+ const assetMarkup=c=>{
+  const change=changeOf(c);
+  return '<div class="home-asset-row" role="button" tabindex="0" data-home-asset="'+safe(c.id||"")+'" data-home-rank="'+safe(c.market_cap_rank||"")+'">'+coinLogo(c)+'<span class="home-asset-name"><b>'+safe(c.name)+'</b><small>'+safe(String(c.symbol).toUpperCase())+' · #'+safe(c.market_cap_rank??"—")+'</small></span><span class="home-asset-price">'+fmt(c.price_usd)+'</span><span class="home-asset-change '+(change>0?"positive":change<0?"negative":"")+'">'+(Number.isFinite(change)?((change>0?"+":"")+change.toFixed(2)+"%"):"—")+'</span></div>';
+ };
  const stable=new Set(["USDT","USDC","DAI","FDUSD","TUSD","USDE","USDS","USDD","PYUSD","USDP","FRAX","USTC"]);
- const movers=unique.filter(c=>!stable.has(String(c.symbol).toUpperCase())&&Number.isFinite(Number(c.change_24h_pct)));
- const gainers=movers.filter(c=>Number(c.change_24h_pct)>0).sort((a,b)=>Number(b.change_24h_pct)-Number(a.change_24h_pct)).slice(0,5);
- const losers=movers.filter(c=>Number(c.change_24h_pct)<0).sort((a,b)=>Number(a.change_24h_pct)-Number(b.change_24h_pct)).slice(0,5);
+ const movers=unique.filter(c=>!stable.has(String(c.symbol).toUpperCase())&&Number.isFinite(changeOf(c)));
+ const gainers=movers.filter(c=>changeOf(c)>0).sort((a,b)=>changeOf(b)-changeOf(a)).slice(0,5);
+ const losers=movers.filter(c=>changeOf(c)<0).sort((a,b)=>changeOf(a)-changeOf(b)).slice(0,5);
  const moverMarkup=c=>'<div class="home-mover-row"><span>'+coinLogo(c)+'<span><b>'+safe(c.symbol.toUpperCase())+'</b><small>'+safe(c.name)+'</small></span></span><strong class="'+(Number(c.change_24h_pct)>0?"positive":"negative")+'">'+(Number(c.change_24h_pct)>0?"+":"")+Number(c.change_24h_pct).toFixed(2)+'%</strong></div>';
  gainersNode.innerHTML=gainers.map(moverMarkup).join("")||'<div class="home-empty">No eligible positive movers in this snapshot.</div>';
  losersNode.innerHTML=losers.map(moverMarkup).join("")||'<div class="home-empty">No eligible negative movers in this snapshot.</div>';
