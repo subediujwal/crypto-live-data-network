@@ -111,6 +111,8 @@ def validate_summary(payload: dict, symbol: str) -> dict:
         raise ValueError("Research API mixed trade and candle venues or omitted trade verification.")
     if trade_verified and (trade is None or trade.get("live_verified") is not True):
         raise ValueError("Research API claims a verified trade without a matching verified trade observation.")
+    if trade is not None and trade.get("live_verified") is not trade_verified:
+        raise ValueError("Research API trade verification flag does not match its quality summary.")
     return payload
 
 
