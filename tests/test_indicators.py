@@ -66,3 +66,45 @@ def test_analysis_rejects_fewer_than_thirty_four_completed_candles():
         })
     with pytest.raises(ValueError, match="34 completed candles"):
         analyze_candles(candles)
+
+
+def _valid_ohlcv_candles():
+    candles = []
+    for index in range(60):
+        close = 100 + index * 0.1
+        candles.append({
+            "open": str(close - 0.05), "high": str(close + 0.2),
+            "low": str(close - 0.2), "close": str(close), "volume": "10",
+        })
+    return candles
+
+
+def test_analysis_rejects_inconsistent_ohlc_bounds():
+    candles = _valid_ohlcv_candles()
+    candles[20]["high"] = str(float(candles[20]["close"]) - 1)
+    with pytest.raises(ValueError, match="OHLC bounds are inconsistent"):
+        analyze_candles(candles)
+
+
+def test_analysis_rejects_negative_volume_and_boolean_or_null_inputs():
+    candles = _valid_ohlcv_candles()
+    candles[10]["volume"] = "-1"
+    with pytest.raises(ValueError, match="volume must be non-negative"):
+        analyze_candles(candles)
+
+    candles = _valid_ohlcv_candles()
+    candles[10]["open"] = True
+    with pytest.raises(ValueError, match="finite numeric observations"):
+        analyze_candles(candles)
+
+    candles = _valid_ohlcv_candles()
+    candles[10]["close"] = None
+    with pytest.raises(ValueError, match="finite numeric observations"):
+        analyze_candles(candles)
+
+
+def test_analysis_rejects_missing_ohlcv_fields():
+    candles = _valid_ohlcv_candles()
+    del candles[10]["open"]
+    with pytest.raises(ValueError, match="complete OHLCV fields"):
+        analyze_candles(candles)
