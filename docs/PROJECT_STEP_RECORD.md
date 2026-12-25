@@ -1514,3 +1514,10 @@ Known gaps:
 - Source-level change only at this checkpoint. GitHub Actions exact-head attempts for PR #116 continue to fail before runner allocation; no Python or Node tests have executed. Do not claim tests passed.
 - Current branch before this commit: c0c1064b807dcbb779f648dcf8443649f8afcece. PR #116 remains draft and unmerged; production is unchanged. No secrets, Render settings, paid resources or trading actions were touched.
 - Next: verify this exact commit through a functioning no-cost test runner, then continue the independent security review (including token permissions, shared-password brute-force controls, Git-history retention and cross-instance concurrency).
+
+### Exact-head continuation result — 2026-12-25
+- Private-memory search privacy hardening committed as `d40bf2c72de5a09aebfc0ef6c91fc580906abda3` on `feat/private-ai-memory-workspace-20261225`; PR #116 remains draft/open/unmerged.
+- Exact-head push run `51801979232` / job `160147047502` and PR run `51801985182` / job `160147065759` both failed before runner allocation. Both report `runner_id=0`, empty runner name and `steps=[]`; no test command executed.
+- Static source audit re-fetched the exact head and confirmed POST-only search route, JSON-body query, frontend POST call without query-string interpolation, regression assertions for empty URL query and legacy GET 405, and dedicated private-only 30/minute search budget. These are source checks, not executed tests.
+- Exact CI evidence and no-cost unblock request recorded in GitHub issue #112. No blind retry, paid runner, billing or secrets changes, merge or production deployment.
+- Next priority: obtain no-cost executable test runtime, then complete independent security review of encrypted store and authentication. Keep PR #116 draft until full tests and owner security review are complete.
