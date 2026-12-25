@@ -798,7 +798,7 @@ async function runScannerNextBatch(){
  try{
   const batch=await get("/api/v1/scanner/binance-spot/research-batch?offset="+scannerOffset+"&batch_size=2&screen_generated_at="+encodeURIComponent(scannerScreen.generated_at),{timeoutMs:60000});
   for(const item of batch.reports||[]){
-   scannerResults[item.symbol]={status:item.status,signal:item.signal||item.report?.signal||"HOLD"};
+   scannerResults[item.symbol]={status:item.status,signal:item.signal||item.report?.signal||"HOLD",reason:Array.isArray(item.report?.data_quality?.reasons)?item.report.data_quality.reasons.join(" "):""};
   }
   for(const item of batch.unavailable||[]){
    scannerResults[item.symbol]={status:"unavailable",signal:"—",reason:typeof item.reason==="string"?item.reason:JSON.stringify(item.reason)};
@@ -927,8 +927,8 @@ async function loadChart(){
  const empty=$("chart-empty");
  let product=symbol;let venue="BINANCE SPOT";
  $("chart-title").textContent=symbol+" · "+interval+" · BINANCE SPOT";
- $("chart-meta").textContent="Requesting 80 Coinbase candles…";
- empty.textContent="Loading Coinbase candlestick data…";
+ $("chart-meta").textContent="Requesting 80 market candles…";
+ empty.textContent="Loading candlestick data…";
  empty.classList.remove("hidden");
  try{
   if(!/^[A-Z0-9]{5,20}$/.test(symbol))throw new Error("Enter a valid pair such as BTCUSDT.");
@@ -956,7 +956,7 @@ async function loadChart(){
   if(!Array.isArray(d.candles)||d.candles.length<2)throw new Error(venue+" returned fewer than two candles.");
   const candles=d.candles;
   const values=candles.map(c=>({o:Number(c.open),h:Number(c.high),l:Number(c.low),c:Number(c.close)}));
-  if(values.some(v=>![v.o,v.h,v.l,v.c].every(Number.isFinite)))throw new Error("Coinbase returned invalid candle values.");
+  if(values.some(v=>![v.o,v.h,v.l,v.c].every(Number.isFinite)))throw new Error(venue+" returned invalid candle values.");
   const rect=canvas.getBoundingClientRect();
   const width=Math.max(320,Math.floor(rect.width||canvas.parentElement.clientWidth-34));
   const height=Math.max(220,Math.floor(rect.height||310));
@@ -1005,7 +1005,7 @@ async function loadChart(){
   empty.classList.add("hidden");
  }catch(e){
   if(requestId!==chartRequestId)return;
-  $("chart-title").textContent=product+" · "+interval+" · COINBASE";
+  $("chart-title").textContent=(venue==="BINANCE SPOT"?symbol:product)+" · "+interval+" · "+venue;
   $("chart-meta").textContent=venue+" candle feed unavailable";
   empty.textContent="Chart unavailable: "+safe(e.message);
   empty.classList.remove("hidden");
