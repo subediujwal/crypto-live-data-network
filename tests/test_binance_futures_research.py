@@ -473,3 +473,17 @@ def test_futures_scalping_candidate_universe_is_cached_and_validates_limit():
     assert second["cache_status"] == "cached"
     with pytest.raises(ValueError):
         adapter.get_scalping_candidates(limit=21)
+
+
+def test_futures_scalping_candidate_cache_drops_tickers_that_become_stale():
+    adapter = BinanceFuturesResearchAdapter(http_get=lambda *_: b"[]")
+    old = (datetime.now(timezone.utc) - timedelta(minutes=2)).isoformat()
+    adapter._cache[("FUTURES_SCALPING_CANDIDATES", "USDT", 5)] = (time.monotonic(), {
+        "candidates": [{"symbol": "BTCUSDT", "source_timestamp": old, "source_age_ms": 0}],
+        "returned_candidates": 1, "stale_or_invalid_tickers_excluded": 0,
+    })
+    report = adapter.get_scalping_candidates(limit=5)
+    assert report["cache_status"] == "cached"
+    assert report["candidates"] == []
+    assert report["returned_candidates"] == 0
+    assert report["stale_or_invalid_tickers_excluded"] == 1
