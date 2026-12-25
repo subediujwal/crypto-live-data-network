@@ -55,7 +55,7 @@ def test_dashboard_and_static_assets_are_served():
     assert "<body>" in page.text
     assert "Search all listed coins" in page.text
     assert 'id="global-coin-rows"' in page.text
-    assert 'href="https://coinlore.com/"' in page.text
+    assert 'href="https://www.coingecko.com/en/api"' in page.text
     assert "Global asset directory and search data provided by" in page.text
     assert 'id="research-refresh"' in page.text
     assert 'id="coin-research-candles"' in page.text
@@ -136,36 +136,35 @@ def test_binance_futures_research_route_rejects_invalid_symbols():
     assert response.status_code == 422
 
 
-def test_data_quality_reports_two_exchange_sources_and_global_catalogue():
+
+def test_data_quality_reports_venue_sources_and_coingecko_catalogue():
     response = client.get("/api/v1/data-quality")
     assert response.status_code == 200
     body = response.json()
-    assert body["sources_configured"] == 7
+    assert body["sources_configured"] == 6
     assert {item["exchange"] for item in body["sources"] if "exchange" in item} == {"binance", "binance_futures", "coinbase", "bybit", "kraken"}
-    assert {item.get("provider") for item in body["sources"] if "provider" in item} == {"coinpaprika", "coinlore"}
+    assert {item.get("provider") for item in body["sources"] if "provider" in item} == {"coingecko"}
     assert body["live_verified"] is False
 
 
-def test_global_coin_directory_route_uses_keyless_coinlore_search(monkeypatch):
+def test_global_coin_directory_route_uses_coingecko_search(monkeypatch):
     from app import main
-    monkeypatch.setattr(main.coinlore_adapter, "get_directory", lambda **kwargs: {
-        "schema_version": "1.0", "catalogue_count": None, "total": 1,
-        "page": 1, "limit": 20, "pages": 1, "search_limited": True,
-        "source": "CoinLore API v2 (keyless global catalogue)",
+    monkeypatch.setattr(main.coingecko_adapter, "get_directory", lambda **kwargs: {
+        "schema_version": "1.0", "catalogue_count": 2, "total": 1,
+        "page": 1, "limit": 20, "pages": 1, "search_limited": False,
+        "source": "CoinGecko public API (keyless shared rate limit)",
         "price_data_status": "aggregated_not_exchange_specific", "live_verified": False,
-        "coins": [{"id": "90", "name": "Bitcoin", "symbol": "BTC",
-                   "price_usd": "67000", "change_24h_pct": "1.0",
-                   "data_status": "aggregated_price", "live_verified": False}],
+        "coins": [{"id": "bitcoin", "name": "Bitcoin", "symbol": "BTC",
+                   "price_usd": 67000, "change_24h_pct": 1.0,
+                   "data_status": "aggregated_market_data", "live_verified": False}],
     })
     response = client.get("/api/v1/coins?search=btc&page=1&limit=50")
     assert response.status_code == 200
     body = response.json()
-    assert body["search_limited"] is True
-    assert body["coins"][0]["id"] == "90"
-    assert body["source"].startswith("CoinLore")
+    assert body["search_limited"] is False
+    assert body["coins"][0]["id"] == "bitcoin"
+    assert body["source"].startswith("CoinGecko")
     assert body["live_verified"] is False
-
-
 
 def test_top_market_cap_route_returns_exactly_100_aggregated_assets(monkeypatch):
     from app import main
@@ -177,8 +176,8 @@ def test_top_market_cap_route_returns_exactly_100_aggregated_assets(monkeypatch)
         "received_at": "2026-12-24T00:00:01+00:00",
         "data_status": "aggregated_market_data", "live_verified": False,
     } for i in range(1, 101)]
-    monkeypatch.setattr(main.coinpaprika_adapter, "get_top_market_cap", lambda **kwargs: {
-        "schema_version": "1.0", "source": "CoinPaprika Free API",
+    monkeypatch.setattr(main.coingecko_adapter, "get_top_market_cap", lambda **kwargs: {
+        "schema_version": "1.0", "source": "CoinGecko public API",
         "sort": "market_cap_desc", "limit": 100,
         "data_status": "aggregated_not_exchange_specific",
         "live_verified": False, "coins": rows,
@@ -237,38 +236,38 @@ def test_coingecko_top_market_cap_adapter_rejects_incomplete_provider_batch():
 
     adapter = CoinGeckoAdapter(http_get=lambda url, timeout: json.dumps([{"id": "bitcoin"}]).encode(),
                                api_key="test-key")
-    with pytest.raises(CoinGeckoDataError, match="incomplete top-ten"):
+    with pytest.raises(CoinGeckoDataError, match="incomplete market-cap"):
         adapter.get_top_market_cap()
 
 
 
-def test_global_coin_directory_route_preserves_numeric_provider_id_search(monkeypatch):
+
+def test_global_coin_directory_route_preserves_slug_search(monkeypatch):
     from app import main
     captured = {}
 
     def fake_directory(**kwargs):
         captured.update(kwargs)
         return {
-            "schema_version": "1.0", "source": "CoinLore API v2",
+            "schema_version": "1.0", "source": "CoinGecko public API",
             "search": kwargs["search"], "page": 1, "limit": 20,
-            "total": 1, "pages": 1, "search_limited": True,
+            "total": 1, "pages": 1, "search_limited": False,
             "price_data_status": "aggregated_not_exchange_specific",
             "live_verified": False,
             "coins": [{
-                "id": "90", "name": "Bitcoin", "symbol": "BTC",
+                "id": "bitcoin", "name": "Bitcoin", "symbol": "BTC",
                 "price_usd": 67000.0, "data_status": "aggregated_market_data",
                 "live_verified": False,
             }],
         }
 
-    monkeypatch.setattr(main.coinlore_adapter, "get_directory", fake_directory)
-    response = client.get("/api/v1/coins?search=90")
+    monkeypatch.setattr(main.coingecko_adapter, "get_directory", fake_directory)
+    response = client.get("/api/v1/coins?search=bitcoin")
 
     assert response.status_code == 200
-    assert captured["search"] == "90"
-    assert response.json()["coins"][0]["id"] == "90"
+    assert captured["search"] == "bitcoin"
+    assert response.json()["coins"][0]["id"] == "bitcoin"
     assert response.json()["coins"][0]["name"] == "Bitcoin"
-
 
 def test_global_coin_directory_validates_pagination():
     response = client.get("/api/v1/coins?page=0")
@@ -565,115 +564,56 @@ def test_bybit_and_kraken_ticker_routes_keep_exchange_identity(monkeypatch):
 
 
 
-def test_top_10000_market_cap_route_returns_10000_cached_ranked_assets(monkeypatch):
+
+def test_legacy_top_10000_endpoints_are_disabled(monkeypatch):
     from app import main
-    rows = [{
-        "id": i, "name": f"Asset {i}", "symbol": f"A{i}",
-        "market_cap_rank": i, "price_usd": 1000-i,
-        "market_cap_usd": 1000000-i, "change_24h_pct": 1.0,
-        "source_timestamp": "2026-12-24T00:00:00+00:00",
-        "received_at": "2026-12-24T00:00:01+00:00",
-        "data_status": "aggregated_market_data", "live_verified": False,
-    } for i in range(1, 10001)]
-    monkeypatch.setattr(main.coinlore_adapter, "get_cached_top_market_cap", lambda: {
-        "schema_version": "1.0", "source": "CoinLore API",
-        "sort": "market_cap_desc", "limit": 10000,
-        "data_status": "aggregated_not_exchange_specific",
-        "live_verified": False, "coins": rows,
-    })
-    monkeypatch.setattr(main.coinlore_adapter, "get_top_market_cap", lambda: (_ for _ in ()).throw(AssertionError("GET must not fetch")))
-    response = client.get("/api/v1/coins/top-market-cap-10000")
-    assert response.status_code == 200
-    body = response.json()
-    assert len(body["coins"]) == 10000
-    assert [coin["market_cap_rank"] for coin in body["coins"]] == list(range(1, 10001))
-    assert body["live_verified"] is False
+    def should_not_run(*args, **kwargs):
+        raise AssertionError("Disabled legacy provider must never be called")
+    monkeypatch.setattr(main.coingecko_adapter, "get_directory", should_not_run)
+    monkeypatch.setattr(main.coingecko_adapter, "get_top_market_cap", should_not_run)
+
+    for path, method in [
+        ("/api/v1/coins/top-market-cap-10000", "get"),
+        ("/api/v1/coins/top-market-cap-10000/status", "get"),
+        ("/api/v1/coins/top-market-cap-10000/refresh", "post"),
+    ]:
+        response = getattr(client, method)(path)
+        assert response.status_code == 410
+        assert response.json()["detail"]["data_status"] == "disabled"
 
 
-def test_top_10000_snapshot_get_returns_202_without_starting_or_fetching_when_cache_missing(monkeypatch):
-    from app import main
-    monkeypatch.setattr(main.coinlore_adapter, "get_cached_top_market_cap", lambda: None)
-    monkeypatch.setattr(main.coinlore_adapter, "refresh_status", lambda: {"status": "idle", "pages_completed": 0})
-    monkeypatch.setattr(main.coinlore_adapter, "get_top_market_cap", lambda: (_ for _ in ()).throw(AssertionError("GET must not fetch")))
-    monkeypatch.setattr(main.coinlore_adapter, "start_background_refresh", lambda **kwargs: (_ for _ in ()).throw(AssertionError("GET must not start refresh")))
-    response = client.get("/api/v1/coins/top-market-cap-10000")
-    assert response.status_code == 202
-    assert response.json()["status"] == "not_ready"
-    assert response.json()["refresh_status"]["status"] == "idle"
-
-
-def test_top_10000_status_is_read_only_and_reports_progress(monkeypatch):
-    from app import main
-    monkeypatch.setattr(main.coinlore_adapter, "refresh_status", lambda: {
-        "status": "refreshing", "pages_completed": 12, "pages_total": 100,
-        "progress_pct": 12, "error": None,
-    })
-    monkeypatch.setattr(main.coinlore_adapter, "start_background_refresh", lambda **kwargs: (_ for _ in ()).throw(AssertionError("status GET must not start refresh")))
-    monkeypatch.setattr(main.coinlore_adapter, "get_cached_top_market_cap", lambda: None)
-    response = client.get("/api/v1/coins/top-market-cap-10000/status")
-    assert response.status_code == 200
-    assert response.json()["status"] == "refreshing"
-    assert response.json()["pages_completed"] == 12
-
-
-def test_top_10000_status_returns_cached_snapshot_when_ready(monkeypatch):
-    from app import main
-    snapshot = {"coins": [{"id": "90"}], "cache_status": "cached"}
-    monkeypatch.setattr(main.coinlore_adapter, "refresh_status", lambda: {"status": "ready", "pages_completed": 100})
-    monkeypatch.setattr(main.coinlore_adapter, "get_cached_top_market_cap", lambda: snapshot)
-    monkeypatch.setattr(main.coinlore_adapter, "get_top_market_cap", lambda: (_ for _ in ()).throw(AssertionError("status GET must not fetch")))
-    response = client.get("/api/v1/coins/top-market-cap-10000/status")
-    assert response.status_code == 200
-    assert response.json()["snapshot"] == snapshot
-
-
-def test_top_10000_refresh_endpoint_allows_explicit_retry(monkeypatch):
-    from app import main
-    received = {}
-    def restart(*, force=False):
-        received["force"] = force
-        return {"status": "refreshing", "pages_completed": 0, "pages_total": 100}
-    monkeypatch.setattr(main.coinlore_adapter, "start_background_refresh", restart)
-    response = client.post("/api/v1/coins/top-market-cap-10000/refresh")
-    assert response.status_code == 200
-    assert response.json()["status"] == "refreshing"
-    assert received["force"] is True
-
-
-def test_coin_research_api_returns_source_sections(monkeypatch):
+def test_coin_research_api_returns_coingecko_source_sections(monkeypatch):
     from app import main
     sample = {
-        "schema_version": "1.0", "asset_id": "90",
-        "source": "CoinLore API", "data_status": "partial",
-        "live_verified": False, "available_sections": ["quote"],
-        "unavailable_sections": ["profile"],
+        "schema_version": "1.0", "asset_id": "bitcoin",
+        "source": "CoinGecko public API", "data_status": "partial_aggregated_not_exchange_specific",
+        "live_verified": False, "available_sections": ["quote", "profile"],
+        "partial_sections": ["quote"], "unavailable": ["history"],
         "sections": {
-            "quote": {"status": "available", "data": [{"name": "Bitcoin"}]},
-            "profile": {"status": "unavailable", "error": "not found"},
-            "mcp_research": {"status": "available", "data": {"summary": "Research report"}},
+            "quote": {"status": "partial", "data": {"name": "Bitcoin"}},
+            "profile": {"status": "available", "data": {"name": "Bitcoin"}},
+            "history": {"status": "unavailable", "data": []},
         },
     }
-    monkeypatch.setattr(main.coinlore_adapter, "get_coin_research", lambda coin_id: sample)
-    response = client.get("/api/v1/coin-research/90")
+    monkeypatch.setattr(main.coingecko_adapter, "get_coin_research", lambda coin_id: sample)
+    response = client.get("/api/v1/coin-research/bitcoin")
     assert response.status_code == 200
-    assert response.json()["asset_id"] == "90"
-    assert response.json()["sections"]["quote"]["status"] == "available"
-    assert response.json()["sections"]["mcp_research"]["data"]["summary"] == "Research report"
+    assert response.json()["asset_id"] == "bitcoin"
+    assert response.json()["sections"]["quote"]["status"] == "partial"
     assert response.json()["live_verified"] is False
 
 
-def test_coin_research_api_rejects_invalid_provider_id():
-    response = client.get("/api/v1/coin-research/not-a-provider-id")
+def test_coin_research_api_rejects_invalid_provider_slug():
+    response = client.get("/api/v1/coin-research/Bitcoin!")
     assert response.status_code == 422
 
 
 def test_asset_research_page_is_shareable():
-    response = client.get("/asset/90?rank=1")
+    response = client.get("/asset/bitcoin?rank=1")
     assert response.status_code == 200
     assert "coin-research" in response.text
-    invalid = client.get("/asset/not-an-id")
+    invalid = client.get("/asset/INVALID")
     assert invalid.status_code == 404
-
 
 def test_multi_timeframe_uses_bybit_only_for_failed_binance_interval(monkeypatch):
     from app import main
@@ -810,21 +750,11 @@ def test_multi_timeframe_candles_alone_never_claim_fresh_trade_verification(monk
     assert body["market_observation"]["live_verified"] is False
 
 
-def test_top_10000_refresh_retry_cooldown_returns_429_and_retry_after(monkeypatch):
-    from app import main
 
-    monkeypatch.setenv("APP_ACCESS_MODE", "public")
-    monkeypatch.setattr(
-        main.coinlore_adapter,
-        "start_background_refresh",
-        lambda force=False: {"status": "cooldown", "retry_after_seconds": 75},
-    )
+def test_legacy_top_10000_refresh_is_permanently_disabled():
     response = client.post("/api/v1/coins/top-market-cap-10000/refresh")
-    assert response.status_code == 429
-    assert response.headers["retry-after"] == "75"
-    assert response.json()["detail"]["status"] == "cooldown"
-    assert response.json()["detail"]["retry_after_seconds"] == 75
-
+    assert response.status_code == 410
+    assert response.json()["detail"]["data_status"] == "disabled"
 
 def _cache_test_candles(limit=60, interval="1h"):
     return _valid_test_candles(interval, limit)
