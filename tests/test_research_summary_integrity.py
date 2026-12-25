@@ -199,3 +199,39 @@ def test_research_summary_rejects_stale_completed_candles_from_both_venues(monke
     assert caught.value.status_code == 502
     assert "stale or future-dated" in caught.value.detail["binance"]["error"]
     assert "stale or future-dated" in caught.value.detail["bybit"]["error"]
+
+
+def test_research_summary_rejects_future_dated_binance_candles(monkeypatch):
+    _reset_research_cache()
+    server_time = datetime(2026, 12, 25, 12, 0, tzinfo=timezone.utc)
+    server_ms = int(server_time.timestamp() * 1000)
+    future_primary = _market("binance", "BNBUSDT", server_time, 50)
+    for candle in future_primary["candles"]:
+        candle["open_time"] = (
+            datetime.fromisoformat(candle["open_time"]) + timedelta(hours=2)
+        ).isoformat()
+        candle["close_time"] = (
+            datetime.fromisoformat(candle["close_time"]) + timedelta(hours=2)
+        ).isoformat()
+    valid_fallback = _market("bybit", "BNBUSDT", server_time, 50)
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: server_ms)
+    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda *a, **k: future_primary)
+    monkeypatch.setattr(
+        main.bybit_adapter, "get_klines",
+        lambda symbol, interval, limit, category="spot": valid_fallback,
+    )
+    received = datetime.now(timezone.utc)
+    event = received - timedelta(milliseconds=200)
+    monkeypatch.setattr(
+        main.bybit_adapter, "get_recent_trade",
+        lambda symbol, max_age_seconds=30, category="spot": {
+            "exchange": "bybit", "symbol": symbol, "price": "100", "size": "1",
+            "source_timestamp": event.isoformat(), "received_at": received.isoformat(),
+            "source_age_ms": 200, "data_status": "verified_recent_trade",
+            "live_verified": True, "category": category,
+        },
+    )
+    report = main.get_research_summary("BNBUSDT", interval="1h", limit=50)
+    assert report["request"]["fallback_used"] is True
+    assert "future-dated candle open" in report["candle_window"]["fallback"]["reason"]
+    assert report["candle_window"]["exchange"] == "bybit"
