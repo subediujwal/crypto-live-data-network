@@ -693,6 +693,7 @@ async function loadFuturesScalping(){
  try{
   const report=await get("/api/v1/analysis/futures-scalping/"+encodeURIComponent(symbol),{timeoutMs:90000});
   if(report.report_type!=="binance_usdm_futures_scalping_research"||report.symbol!==symbol)throw new Error("The API returned an unsupported report or different Futures contract.");
+  if(report.execution_enabled!==false||report.is_trading_signal!==false)throw new Error("The API response does not satisfy the read-only research contract.");
   renderFuturesScalpingReport(report);
  }catch(error){
   const message=error?.status===429?"Shared Futures scalping research limit reached. Wait for Retry-After.":"Scalping research unavailable: "+String(error?.message||error);
