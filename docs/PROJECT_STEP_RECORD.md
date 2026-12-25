@@ -1361,3 +1361,13 @@ Known gaps:
 - Main and PR #88 Actions attempts show `runner_id=0` and empty steps. No workflow commands ran; do not treat these as code test results. No paid plan/billing change is authorized.
 - PR #88 remains draft and unmerged. Manual source inspection confirms its bounded cache wait and request-deadline propagation, candle continuity checks and stricter exchange parsing, but none is a substitute for exact-head automated tests.
 - Next gate: owner checks Actions allowance; then run full PR #88 tests, complete independent review, and only then consider merge. Production deployment remains separately gated.
+
+
+## 2026-12-25 — Global Coin Search and Technical Analysis audit
+
+- Confirmed the original site's Market section (section#markets) already contains Global Coin Search. It submits text or numeric provider-ID queries to GET /api/v1/coins, supports pagination and loading/empty/error states, shows symbol and provider ID, and opens research profiles in a separate tab by click or keyboard.
+- Confirmed CoinLore adapter uses /search/ for text and /price/ for numeric IDs; search supports names, symbols, slugs and contract addresses. Existing backend/frontend tests cover text search, numeric ID, pagination and separate-tab navigation. Ambiguous ticker result selection still needs a dedicated test fixture.
+- Traced Technical Analysis from loadAnalysis() to GET /api/v1/analysis/binance/{symbol}, _get_binance_analysis_payload(), BinanceSpotAdapter.get_klines() and analyze_candles(). Analysis filters unfinished candles, but get_klines is called without server_time_ms and therefore marks candle finality against local receipt time. API omits latest completed candle close/finality metadata; UI does not show source, cache or freshness metadata.
+- PR #88 already includes candle continuity validation; avoid duplicating it. PR #88 remains draft/unmerged and exact-head CI is unverified.
+- Audit report: docs/research/MARKET_SEARCH_AND_TECHNICAL_ANALYSIS_AUDIT_2026-12-25.md (commit ad892852af5aeac66654bc635343546ebc166914).
+- No application code, paid resources, secrets or production configuration changed in this audit.
