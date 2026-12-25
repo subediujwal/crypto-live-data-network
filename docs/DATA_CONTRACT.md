@@ -3,15 +3,15 @@
 The API returns venue-specific records. Planned sources or features are not represented as active until integrated and tested.
 
 ## Top 100 by market capitalization
-- `GET /api/v1/coins/top-market-cap` uses CoinPaprika's keyless USD ticker endpoint as the primary source and normalizes 100 rows by reported USD market capitalization.
-- If CoinPaprika raises a provider/data error, the API attempts a first-page CoinLore global catalogue fallback. The fallback is explicitly labelled with `fallback_for=CoinPaprika Top 100`, `fallback_reason`, its own source, and `aggregated_fallback_not_exchange_specific`; it can contain fewer than 100 rows. If both providers fail, the endpoint returns an explicit unavailable response.
-- CoinPaprika rows preserve provider identity/rank, USD price, market cap, 24-hour volume/change, provider `last_updated` converted to UTC, and service `received_at`. Missing quote fields remain null and are recorded in `missing_fields`.
+- Active feature branch: `GET /api/v1/coins/top-market-cap` uses CoinGecko's aggregated USD market endpoint and normalizes 100 rows by reported USD market capitalization. No CoinLore/CoinPaprika fallback is used.
+- If CoinGecko raises a provider/data error, the API returns an explicit unavailable response. It does not substitute another provider or present an expired snapshot as fresh.
+- CoinGecko rows preserve provider slug/rank, USD price, market cap, 24-hour volume/change, provider `last_updated`, and service `received_at`. Missing quote fields remain null and are recorded in `missing_fields`; rows and pages report partial/unavailable status.
 - Both primary and fallback data are aggregated provider observations, not exchange-specific trades, proof of tradability, or executable liquidity. Both remain `live_verified=false`.
-- CoinPaprika successful responses are cached in-process for 300 seconds. The fallback CoinLore catalogue and its batched quote data use separate provider caches. Expired cache is not silently presented as fresh.
+- CoinGecko Top 100 responses are cached in-process briefly. The global catalogue is cached for 24 hours and page/search responses for 60 seconds. Expired cache is not silently presented as fresh.
 - CoinPaprika's keyless free endpoint is subject to the provider's published request limits, refresh cadence, personal-use terms and attribution requirement. Verify current terms before commercial use.
 
 ## Global asset directory and search
-- `GET /api/v1/coins?page=1&limit=50` uses CoinLore API v2 `/assets/` for the lightweight global asset list (ID, name, symbol, slug and provider rank). The list is cached in-process for 24 hours. It is provider metadata; a listing is not proof of an active market.
+- Active feature branch: `GET /api/v1/coins?page=1&limit=50` uses CoinGecko `/coins/list` for the lightweight global asset list (ID, name and symbol) and batched `/coins/markets` for selected-page USD market fields. Catalogue is cached for 24 hours; market rows briefly. A listing is not proof of an active market.
 - The selected page's USD quotes are fetched in one batched CoinLore `/ticker/` request for up to 100 IDs and cached per asset for 60 seconds. Quote fields retain CoinLore's `meta.synced_at` as `source_timestamp` and the local response time as `received_at`.
 - `GET /api/v1/coins?search={term}` uses CoinLore `/search/?q={term}&include=market`. The provider returns up to 20 matches; the API reports `search_limited=true` and one result page rather than implying that the count is exhaustive.
 - If the quote endpoint is unavailable or rate-limited, the directory metadata remains available with null price fields and an explicit `price_error`; missing prices are never changed to zero. Search/quote data is aggregated and always `live_verified=false`.
