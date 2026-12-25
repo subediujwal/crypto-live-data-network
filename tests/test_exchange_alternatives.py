@@ -99,3 +99,26 @@ def test_bybit_klines_reject_unsuccessful_or_inconsistent_provider_data():
         assert "invalid or inconsistent" in str(exc)
     else:
         raise AssertionError("Expected inconsistent OHLC data to be rejected")
+
+
+
+def test_bybit_http_error_preserves_full_bounded_body_and_retry_after():
+    from io import BytesIO
+    from urllib.error import HTTPError
+
+    body = b"Bybit access restriction detail " * 80
+    error = HTTPError(
+        "https://api.bybit.com/v5/market/time", 418, "IP banned",
+        {"Retry-After": "3600"}, BytesIO(body),
+    )
+    detail = BybitAdapter._http_error_detail(error)
+    assert detail == {"response_excerpt": body.decode("utf-8")}
+
+    oversized = HTTPError(
+        "https://api.bybit.com/v5/market/time", 418, "IP banned",
+        {"Retry-After": "3600"}, BytesIO(b"z" * 70_000),
+    )
+    large_detail = BybitAdapter._http_error_detail(oversized)
+    assert large_detail["body_truncated"] is True
+    assert large_detail["body_limit_bytes"] == 65_536
+    assert len(large_detail["response_body"]) == 65_536
