@@ -111,7 +111,7 @@ A BUY/SELL scenario must remain conditional and evidence-backed. It is not an ex
 - The public dashboard's BTC/ETH overview uses Coinbase recent trades and Coinbase candles. Candles are not latest-trade verification.
 - The existing `/assistant/market/{symbol}` HTML bridge renders an existing research JSON snapshot; it is not an MCP server or a persistent ChatGPT connector.
 - Hourly research is on-demand and process-cache based. The checked-in `.github/workflows/hourly-research.yml` is `workflow_dispatch` only; its `scheduled_interval_hours` field is descriptive metadata, not an active schedule. The current cache/history are process-local and can be cleared by Render sleep/restart.
-- The dedicated Top Gainers/Top Losers navigation/workspace is retired on main. PRs #94 and #95 are overlapping attempts to restore it; this is secondary to verified data and licensing.
+- The dedicated Top 10 Gainers/Losers navigation/workspace is retired on main. The homepage currently shows only the top five positive and negative movers within the returned Top 100 snapshot; it is not a full-market Top 10. PRs #94 and #95 are overlapping attempts to restore a dedicated Top 10 view; this is secondary to verified data and licensing.
 - Homepage cache-busting was deployed, but end-user browser/iPhone rendering and fresh asset retrieval have not been independently confirmed in this audit.
 - The API's CORS allowlist is not authentication. The application defaults to public mode; opt-in private mode uses HTTP Basic and fails closed if configured without a sufficiently strong password. Health is intentionally exempt from the access middleware.
 - Request budgets are process-local and shared across all visitors on a single instance. They are not per-user or distributed quotas. A busy visitor can consume the allowance available to others.
@@ -285,3 +285,20 @@ Do not trigger a production deploy, change Render settings, add paid resources, 
 | Production deployment | VERIFIED at `f36c456`; no new deployment made |
 
 **Morning delivery objective:** produce a conservative, source-attributed Bybit Spot 1h/4h/6h research endpoint that returns a truthful HOLD when evidence is missing, plus executed test/live evidence where the infrastructure and provider permissions permit. If those gates remain blocked, the correct delivery is a documented no-trade state—not an invented signal.
+
+
+## 12. Additional takeover fixes opened after the initial audit
+
+These are separate draft pull requests against the same main baseline; none is merged or deployed.
+
+| PR | Finding addressed | Change | Verification |
+|---:|---|---|---|
+| #125 | Homepage process-health label only loaded on initial page entry and could remain stale; hourly UI claimed an automatic schedule although the workflow is manual/on-demand | 30-second visible-page process-health refresh with visibility wake-up; status copy explicitly says provider connectivity is not checked; hourly UI now says on-demand, shows server cache state/age, and removes next-scheduled-time claims | Draft; exact-head CI run 51823934429 failed before runner allocation (`steps=null`); not executed |
+| #126 | Technical Analysis called `.toFixed()` on nullable indicators and nested fields, which could throw and replace the whole analysis with an error | Null-safe numeric formatters preserve zero but render missing/non-finite values as unavailable; optional nested Bollinger/support/resistance fields; hourly RSI/momentum null conversion corrected; dynamic regression tests | Draft; no exact-head workflow run observed at last check; not executed |
+| #124 | Initial takeover audit and release gates | This document plus Project Step Record entry | Draft documentation PR; no code test required, no production change |
+
+### Additional confirmed frontend defects
+
+- `loadHealth()` was called on initial homepage load and on the overview view only; there was no periodic refresh. PR #125 adds a 30-second timer while the homepage is visible and an immediate refresh on tab visibility restoration. It only calls the local health and data-quality endpoints; it does not claim to probe exchanges.
+- The Hourly Research UI stated "Automatic Research · Hourly Target", "Waiting for scheduled report", and computed a "next scheduled check" from the report timestamp. The checked-in workflow is manual-dispatch-only. PR #125 corrects the wording and shows the returned server cache state/age. "Reload latest report" does not force upstream regeneration; it reloads the latest server snapshot.
+- The Technical Analysis renderer directly called `.toFixed()` on RSI, MACD, MACD signal, ATR, momentum and realized-volatility values, and dereferenced nested Bollinger/support/resistance fields without null checks. PR #126 replaces these paths with null-safe formatters and missing-field handling. The new regression cases are committed but not executed.
