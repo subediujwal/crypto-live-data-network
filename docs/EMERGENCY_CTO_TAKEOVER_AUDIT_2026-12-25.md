@@ -324,3 +324,48 @@ The existing Binance Spot adapter validates positive OHLC prices and non-negativ
 - Metrics for the queried hour showed low CPU and roughly 69–86 MB memory. HTTP request-count and latency series were empty, so they do not establish external user/API availability.
 - The public health and data-quality URLs could not be opened by the available external web client. Therefore the production endpoint's reachability from ChatGPT or a normal external client remains UNVERIFIED. A Render deployment marked live is not proof of live provider connectivity or external API accessibility.
 - No production settings, environment variables, deploys, or service state were changed during this inspection.
+
+
+## 14. Provider licensing decision — updated official terms review (2026-12-25)
+
+The project is non-commercial, but non-commercial intent does not itself grant public redistribution or AI-use rights.
+
+### Coinbase — blocked for this project/ChatGPT use absent written consent
+
+Coinbase Market Data Terms of Use (last updated 2026-08-07) state that the license is for the user/entity's personal or research purposes and may not be used to build an application for other end users (section 2); they prohibit redistributing/displaying Market Data or Derived Works to third parties outside the organization (section 3.2); and expressly prohibit use by the user or a third party for AI/ML model, chatbot, agent or automated-system development, validation, improvement or other AI-technology purposes (section 3.5). Written consent is required. This directly conflicts with the project's public dashboard and ChatGPT research purpose. Do not use Coinbase data in ChatGPT or publicly display/redistribute it absent written consent.
+- Official terms: https://www.coinbase.com/legal/market_data
+
+### Bybit — project-owned API wrapper not cleared; first-party AI integration is a distinct option
+
+Bybit's API Terms & Conditions grant a limited, revocable, non-sublicensable API license (section 5.1), prohibit replicating Bybit products/services (section 6.5), and state that an API client must not repackage or resell the API or Service Data (section 6.7). A public project endpoint that republishes raw Bybit candles/trades is not cleared by the non-commercial purpose alone. Obtain written permission before exposing the project-owned Bybit feed.
+- Official API terms: https://www.bybit.com/common-static/compliance/legal/BYBIT/df1923006718fbba8ba70d7d762b9866.pdf
+
+Bybit separately publishes a first-party AI Integrations privacy policy describing read-only, no-account/no-authentication integrations that query public market data and return the response to AI platforms such as ChatGPT; it says the integration does not use data for model training. This is a materially different provider-operated route, not a license for this project to repackage Bybit data. Its actual availability/setup in the owner's ChatGPT client has not been tested.
+- Official Bybit AI integrations privacy: https://agent.bybit.com/mcp/privacy
+- Bybit official MCP announcement: https://www.bybit.com/en/press/post/bybit-ai-expands-to-infrastructure-layer-with-official-mcp-release-for-multi-agent-trading-blt11731f3b30877c7e
+
+### Binance — public hosted feed remains a licensing gate
+
+Binance's API Market Data Terms (version 1.0, last updated 2026-12-04) permit specified non-commercial research uses, but section 4.3 prohibits licensing, sublicensing, selling, renting, leasing, hosting, or commercially exploiting the datasets or derivative real-time/historical data feeds; section 4.5 requires attribution and share-alike licensing for redistributed derivatives; section 7.2 prohibits automated queries designed to circumvent rate restrictions. The project must not bypass HTTP 418/403/429/451 or expose a hosted feed unless the actual deployment/use is confirmed permitted or Binance gives written permission.
+- Official Binance terms PDF: https://bin.bnbstatic.com/static/cms/cg08ou2ak0tn7mcplvfg/file/357e770240217327e18cb0709bffb5012253c00efaa7b52eb96add4d2fdb99c9.pdf
+
+A Binance public-data repository copy contains an additional AI-processor clause not present in the official PDF reviewed above. Treat this as a source conflict; do not rely on the more permissive text until Binance confirms which terms govern the specific REST API use.
+
+### Aggregators
+
+- CoinPaprika Free is described as personal use only; its published pricing/terms say public display or redistribution requires an Enterprise licence.
+- CoinLore API docs describe free attributed access, while its Terms of Use restrict copying/redistribution absent express written consent. This remains unresolved; attribution alone is insufficient.
+
+### Release decision
+
+No provider is currently cleared for a public, project-hosted raw market-data feed to ChatGPT. Keep provider-facing project endpoints fail-closed or explicitly disabled until written permission or a clearly applicable licence is obtained. The Bybit first-party AI integration is a possible direct market-data route for ChatGPT, but it is not a verified integration of this project and must be tested separately. Do not enable any trading/account APIs.
+
+## 15. PR #121 disposition after detailed review
+
+PR #121 is **useful but not essential; do not merge wholesale**. Its good parts include default-off `BYBIT_DATA_ACCESS_ENABLED` and `COINBASE_DATA_ACCESS_ENABLED` gates and a reusable candle-continuity validator. However:
+- Its public signal uses 1h/4h/1d, not the required 1h/4h/6h.
+- It still emits BUY/SELL while the 4h activation condition is pending and uses a "high confidence" label without historical validation; PR #123's stricter classification supersedes this.
+- It adds an hourly scheduled workflow with `contents:write` and pushes research artifacts to `main`; this is an ongoing repository mutation and potential Actions usage, not approved for this deadline.
+- It adds an additional CORS origin whose ownership/need is not verified against the authorized production frontend.
+- The 934-line application diff overlaps several other PRs and increases merge risk.
+Retain the provider gates and candle helper as candidate components for later extraction after tests and licensing review. Do not merge PR #121 as a unit.
