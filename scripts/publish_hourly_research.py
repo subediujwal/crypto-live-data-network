@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Collect hourly, provenance-preserving Binance research snapshots.
+"""Collect hourly, provenance-preserving multi-venue research snapshots.
 
 This script runs from GitHub Actions. It calls the existing public research API,
 then commits a compact latest report and a 24-run history to the repository.
@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import json
+import os
 from pathlib import Path
 import time
 from urllib.error import HTTPError, URLError
@@ -53,7 +54,10 @@ def fetch_summary(base_url: str, symbol: str) -> dict:
     raise RuntimeError(last_error or "Research request failed.")
 
 
-def build_snapshot(results: list[dict], errors: list[dict], generated_at: str, started_at: str | None = None) -> dict:
+def build_snapshot(
+    results: list[dict], errors: list[dict], generated_at: str,
+    started_at: str | None = None, generation_mode: str = "github_actions_manual",
+) -> dict:
     """Build a status-bearing hourly report without upgrading historical candles to live data."""
     if results and not errors:
         status = "completed"
@@ -61,14 +65,21 @@ def build_snapshot(results: list[dict], errors: list[dict], generated_at: str, s
         status = "partial"
     else:
         status = "unavailable"
+    sources = sorted({
+        str(item.get("candle_window", {}).get("exchange", "unknown")).lower()
+        for item in results
+    })
     return {
         "schema_version": "1.0",
         "report_type": "hourly_market_research",
         "status": status,
+        "generation_mode": generation_mode,
         "started_at": started_at or generated_at,
         "generated_at": generated_at,
         "scheduled_interval_hours": 1,
-        "source": "Binance Spot public REST API via the existing Crypto Live Data Network research API",
+        "source": "Binance Spot primary with separately attributed Bybit Spot fallback via the existing research API",
+        "sources": sources,
+        "fallback_used": any(item.get("request", {}).get("fallback_used") is True for item in results),
         "coverage": list(SYMBOLS),
         "timeframe": TIMEFRAME,
         "requested_candles": CANDLE_LIMIT,
@@ -95,6 +106,7 @@ def _history_entry(snapshot: dict) -> dict:
                 "latest_close": item.get("technical_analysis", {}).get("latest_close"),
                 "trend": item.get("technical_analysis", {}).get("trend"),
                 "rsi_14": item.get("technical_analysis", {}).get("rsi_14"),
+                "exchange": item.get("candle_window", {}).get("exchange"),
                 "recent_trade_live_verified": item.get("data_quality", {}).get("recent_trade_live_verified", False),
             }
             for item in snapshot["reports"]
@@ -103,10 +115,11 @@ def _history_entry(snapshot: dict) -> dict:
 
 
 def publish(snapshot: dict, output_dir: Path) -> None:
-    """Write latest.json and a bounded 24-run history file."""
+    """Write the latest attempt, preserve the last successful report, and bound history."""
     output_dir.mkdir(parents=True, exist_ok=True)
     latest_path = output_dir / "latest.json"
     history_path = output_dir / "history.json"
+    last_successful_path = output_dir / "last-successful.json"
     history = {"schema_version": "1.0", "retention_runs": HISTORY_LIMIT, "reports": []}
     if history_path.exists():
         try:
@@ -118,10 +131,14 @@ def publish(snapshot: dict, output_dir: Path) -> None:
     history["reports"].append(_history_entry(snapshot))
     history["reports"] = history["reports"][-HISTORY_LIMIT:]
     latest_path.write_text(json.dumps(snapshot, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    if snapshot.get("reports"):
+        last_successful_path.write_text(
+            json.dumps(snapshot, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        )
     history_path.write_text(json.dumps(history, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def run(base_url: str, output_dir: Path) -> dict:
+def run(base_url: str, output_dir: Path, generation_mode: str | None = None) -> dict:
     started_at = utc_now().isoformat()
     results, errors = [], []
     for symbol in SYMBOLS:
@@ -130,7 +147,11 @@ def run(base_url: str, output_dir: Path) -> dict:
         except Exception as exc:  # A failed symbol must not erase successful research for others.
             errors.append({"symbol": symbol, "error": str(exc), "data_status": "unavailable"})
     generated_at = utc_now().isoformat()
-    snapshot = build_snapshot(results, errors, generated_at, started_at)
+    event_name = os.getenv("GITHUB_EVENT_NAME", "workflow_dispatch")
+    resolved_mode = generation_mode or (
+        "github_actions_scheduled" if event_name == "schedule" else "github_actions_manual"
+    )
+    snapshot = build_snapshot(results, errors, generated_at, started_at, resolved_mode)
     publish(snapshot, output_dir)
     return snapshot
 
