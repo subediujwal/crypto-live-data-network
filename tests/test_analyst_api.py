@@ -156,7 +156,7 @@ def test_analyst_api_requires_basic_auth_and_returns_five_timeframe_report(monke
     assert response.status_code == 200
     report = response.json()
     assert [row["timeframe"] for row in report["timeframes"]] == ["15m", "1h", "4h", "6h", "1d"]
-    assert report["data_quality"]["candle_coverage_status"] == "complete"
+    assert report["data_quality"]["candle_coverage_status"] == "partial"
     assert report["data_quality"]["reference_trade_status"] == "fresh"
     assert report["data_quality"]["venue_spread_status"] == "event_time_aligned"
     assert report["current_market"]["quote_currency"] == "USDT"
@@ -302,3 +302,4 @@ def test_analyst_api_reports_forming_candle_as_excluded_from_completed_window(mo
     assert all(row["completed_candles"] == 249 for row in rows)
     assert all(row["analysis_candle_count"] == 249 for row in rows)
     assert all(row["freshness"]["status"] == "partial" for row in rows)
+    assert response.json()["data_quality"]["candle_coverage_status"] == "partial"
