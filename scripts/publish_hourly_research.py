@@ -215,7 +215,7 @@ def main() -> int:
         "symbols_completed": len(snapshot["reports"]),
         "symbols_failed": len(snapshot["errors"]),
     }))
-    return 0
+    return 1 if snapshot["status"] == "unavailable" else 0
 
 
 if __name__ == "__main__":
