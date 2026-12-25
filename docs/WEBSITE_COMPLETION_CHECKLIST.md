@@ -624,3 +624,11 @@ Known gaps:
 - Current PR #90 branch head after documentation updates: 944b74988f1086097870cfc1a25a8687fdb969b1. PR remains draft and GitHub reports structurally mergeable=true.
 - Exact-head Actions run 51715591836 failed before runner allocation; job record has no steps and no retrievable logs. This is not a test failure or a passing result. Earlier API-repository runs have the same runner-allocation issue.
 - Keep PR #90 draft. Do not merge/deploy or re-enable the New-research hourly publisher schedule until a no-cost exact-head CI run executes and passes, the API deployment is separately authorized, and a manual archive run verifies completed candles by exchange server time.
+
+
+## 2026-12-25 — Latest frontend verification checkpoint
+
+- New-research frontend PR #5 exact tested head `5b2d7649febe45949f6ab647e723837ecf3c4daa` passed Actions run `51715921018` (npm install, npm test, npm run build). It includes Market Top 10 movers, embedded Global Coin Search, Technical Analysis frontend checks, Hourly Analysis archive view, and source/licensing disclosures. Production smoke and live browser/iPhone checks remain unperformed.
+- Frontend source confirms the catalogue API is CoinLore-backed. Public display rights remain pending written consent or a licensed replacement. Binance public feed-hosting scope also requires written clarification; the user's non-commercial intent does not by itself establish redistribution permission.
+- API CORS PR #85 is merged into API main, but Render API auto-deploy is disabled and the live service still runs `b59541ace443f72e92504773c18f96427c7bc421`. Browser-origin search is not live until a separately authorized API deployment and browser verification.
+- API PR #90 remains draft. The multi-timeframe undefined fallback reference, provider timestamp semantics and required server-time downgrade path have been statically fixed with regression tests added; none of these latest backend tests have run because Actions jobs fail before runner allocation. No production deployment or schedule activation.
