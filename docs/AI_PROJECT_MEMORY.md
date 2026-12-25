@@ -103,3 +103,16 @@ Build a reliable, secure cryptocurrency market-data and research workspace for C
 - Verification limitation: GitHub Actions exact-head run 51766287625 failed before runner allocation; job 160032903888 has steps=null. Automated tests were NOT executed and must not be reported as passed. Prior source-level syntax/static checks remain the only local verification.
 - Post-deploy discrepancy requiring follow-up: the web retrieval inspection of the public root URL still returned the previous research-first homepage content even after Render reported the new commit live. This may be retrieval/cache staleness, but end-user browser rendering has not yet been independently confirmed. Ask owner to hard-refresh / use a private tab and capture screenshot if old view persists; then inspect actual response/cache/static asset paths before further changes.
 - Do not redeploy for documentation-only commits; Render autoDeploy is off. Do not modify the separate New-research repository.
+
+
+## 2026-12-25 — Private AI memory workspace implementation
+
+- New feature branch: feat/private-ai-memory-workspace-20261225, based on the latest inspected main commit 69b7a359d9eedda99ad4870e6d3076c95fa8c687. No merge or deployment was performed.
+- Added app/memory/store.py and app/memory/api.py. The service stores a bounded JSON snapshot, encrypts it with Fernet before sending it to the private GitHub branch private-ai-memory-store, and exposes private-only CRUD/search/status routes at /api/v1/private-memory/.
+- The API requires APP_ACCESS_MODE=private and the existing HTTP Basic middleware. Mutations additionally require X-CLDN-Memory-Request: 1. Private memory routes have separate process-local budgets: 30 reads/minute and 12 writes/minute.
+- GitHub blob SHA is used for optimistic concurrency. Concurrent stale writes fail with HTTP 409 instead of overwriting a newer snapshot. No local file, SQLite, plaintext in-process fallback, or paid database is used.
+- Added a browser workspace, API/store regression tests, project docs and a safe .env.example template with secrets commented out. The live Render service configuration was not changed and remains public.
+- Important limits: GitHub commit history retains prior encrypted snapshots; delete removes the entry from the current snapshot but does not guarantee cryptographic erasure. Losing the Fernet key makes stored memories unrecoverable. Existing Basic auth is shared-password access control, not individual accounts or MFA.
+- Verification status: NOT VERIFIED. The focused storage/API tests and full backend/frontend suite have not yet executed. GitHub Actions runner allocation is an existing blocker (runner_id=0, no steps). No CI pass is claimed.
+- ChatGPT connection: the existing connected GitHub app remains the immediate supported route for project docs. Direct custom-MCP connections are not available on the owner's current Free plan per current OpenAI help documentation; the REST/OpenAPI surface is a foundation for a future eligible MCP app, not a claimed live ChatGPT connection.
+- Next: local checkout/runtime or healthy no-cost GitHub runner is needed to run exact-head tests; then conduct code/security review. Owner-side secrets and a deployment approval are required before verifying hosted private memory.
