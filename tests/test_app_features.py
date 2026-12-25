@@ -398,6 +398,7 @@ def test_research_summary_revalidates_cached_finality_with_fresh_exchange_time(m
 
 def test_research_summary_rejects_stale_completed_candle(monkeypatch):
     from app import main
+    from app.exchanges.binance import ExchangeDataError
     server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
     old_clock_ms = server_time_ms - 3 * 3_600_000
     monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
@@ -418,6 +419,7 @@ def test_research_summary_rejects_stale_completed_candle(monkeypatch):
 
 def test_research_summary_rejects_gapped_candle_window(monkeypatch):
     from app import main
+    from app.exchanges.binance import ExchangeDataError
     server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
     monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
 
