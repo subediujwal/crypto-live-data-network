@@ -1571,3 +1571,11 @@ Known gaps:
 - Raw job `160125638346` again reports `runner_id=0`, empty `runner_name`, `runner_group_id=0`, and `steps=[]` for the `ubuntu-latest` label. No test command started.
 - Provider errors (including HTTP 451/403) are now preserved from the adapter, surfaced in API data-quality output, and displayed in the UI. No alternate provider is used on region/access restrictions.
 
+
+
+### 2026-12-25 — Production deployment boundary verified (read-only Render audit)
+- Inspected only the Render service `crypto-live-data-network-api` for this repository.
+- Service config: branch `main`, `autoDeploy=no`, Free plan, Singapore region, service not suspended.
+- Latest live deploy at audit time: `dep-dcn6puks728c73dd8d2g`, commit `f36c456d9daba2ee373a981953fba6f6c0f85a5e` (site-wide dark theme), status `live`; build and deploy events both succeeded.
+- Therefore the AI Future Trade / Futures scalping branch is **not live in production**. No deployment was triggered. Production deployment remains prohibited until the owner gives separate explicit approval after tests and licensing review.
+
