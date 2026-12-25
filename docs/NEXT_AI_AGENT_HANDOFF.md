@@ -1601,3 +1601,9 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Static source checks: app.js and frontend regression source parse; no duplicate frontend test names; API tests have 15 unique definitions and six research-batch HTTP calls; backend offset>total guard and frontend integer-only session cursor restore are present; all scanner controls are in HTML. Static checks do not replace actual tests.
 - Isolated V8 harness previously recorded 37/37 frontend callbacks passing; official Node/Python suites remain NOT VERIFIED. Browser desktop/mobile and reachable development API/profile/chart checks remain outstanding.
 - Production remains on main, free plan, autoDeploy disabled, latest live commit `fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11`. No deployment. Keep PR #103 draft until official tests and runtime/browser checks pass; do not change deployment settings or spend.
+
+## 2026-12-25 — Final frontend cache token and Render production check
+- Refreshed homepage CSS/JS query tokens to `scanner-cursor-integrity-20261225` and updated cache-busting regression. Both asset URLs use the same token.
+- Re-ran isolated V8 frontend callbacks after the asset-token update: 37/37 PASS. Not official Node or backend pytest.
+- Render service `srv-dcme15bl550s738dak50` verified still tracks `main`, free plan, `autoDeploy=no`, `autoDeployTrigger=off`; latest live deploy remains `fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11`. No deploy/settings changed.
+- PR #103 remains draft/open/unmerged. At checkpoint head `473b0ef46d619d9c6cd5de2802ddec0d7613d419`, Actions runs `51784394159` and `51784396539` were queued; poll and record result.
