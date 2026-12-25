@@ -1538,3 +1538,9 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 
 - Scanner stops on Binance 403/418/429/451, retains current batch cursor, and surfaces Retry-After; added API and frontend regression tests. Isolated V8 frontend callbacks pass.
 - Actions run 51780120395 for code head 6c80434fc985854ad0bae304307a3d54654695ba failed with empty job steps and 404 BlobNotFound logs. No test command ran. Full pytest/Node suite remains NOT VERIFIED.
+
+
+## 2026-12-25 — Latest exact-head CI checkpoint
+
+- PR head fd8b8f026b521c75e0ed79df7f284ae6dec8011a; Actions run 51780207225 failed with job 160077660707 steps=null and log 404 BlobNotFound. No tests ran; CI remains NOT VERIFIED.
+- Static source checks and isolated V8 frontend callbacks pass, but full Python/Node suites, browser desktop/mobile and live API verification are still outstanding. PR #103 remains draft; production unchanged.
