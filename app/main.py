@@ -731,7 +731,7 @@ def get_multi_timeframe_analysis(
                 "timeframe": interval, "exchange": market["exchange"],
                 "source": market["source"], "source_url": market["source_url"],
                 "source_timestamp": market.get("source_timestamp") or next((candle.get("close_time") for candle in reversed(market["candles"]) if candle.get("is_closed") is True), None),
-                "source_timestamp_semantics": "last_completed_candle_close_time",
+                "source_timestamp_semantics": "last_completed_candle_close_time_inclusive" if inclusive else "last_completed_candle_close_boundary_exclusive",
                 "completed_candle_count": sum(1 for candle in market["candles"] if candle.get("is_closed") is True),
                 "source_age_ms": market.get("source_age_ms"),
                 "received_at": market["received_at"], "candle_count": len(market["candles"]),
