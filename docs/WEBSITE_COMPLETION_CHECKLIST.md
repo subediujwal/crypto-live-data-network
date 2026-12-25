@@ -617,3 +617,10 @@ Known gaps:
 - Added a regression test for a Binance server-time HTTP 503; it asserts no candle/fallback calls, all three rows unavailable, and no fallback authorization. Test added but not executed.
 - Latest PR #90 code/test head: `ca47a494f157d558c06df437f0d2c3aae6bb74ca`. Actions runs `51715524827` and `51715522391` were queued at the time of this record; no test result is claimed.
 - PR remains draft. Full backend tests, frontend tests, compile checks and live verification remain open. No production deployment.
+
+
+## 2026-12-25 — Latest canonical PR #90 runner status
+
+- Current PR #90 branch head after documentation updates: 944b74988f1086097870cfc1a25a8687fdb969b1. PR remains draft and GitHub reports structurally mergeable=true.
+- Exact-head Actions run 51715591836 failed before runner allocation; job record has no steps and no retrievable logs. This is not a test failure or a passing result. Earlier API-repository runs have the same runner-allocation issue.
+- Keep PR #90 draft. Do not merge/deploy or re-enable the New-research hourly publisher schedule until a no-cost exact-head CI run executes and passes, the API deployment is separately authorized, and a manual archive run verifies completed candles by exchange server time.
