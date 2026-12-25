@@ -148,3 +148,8 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 - Re-ran JavaScript syntax parsing for app/web/app.js and tests/frontend_market_data.test.cjs: both PASS. Static checks confirm one scanner state declaration, one renderer, one loader and one menu item.
 - This does not replace the repository's Node/Python test suites or browser/device verification. Local clone remains blocked by github.com DNS. Latest previous Actions run 51777917421 targeted head 2957c3bfcf5d83497c9207e448598d8a954895f2 and failed with job steps=null / no logs. No Actions run is currently returned for exact head 0b67e4d5e2a2b4c584ae0fc3dec3fe7ca4f34192; automated tests remain NOT VERIFIED.
 - Production Render service remains on main commit fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11 with autoDeploy=no and autoDeployTrigger=off. The scanner branch is not deployed. Public health endpoint was inaccessible from available web/network clients. No deployment, merge or configuration changes were made.
+
+
+### CI evidence correction
+
+- Actions run 51778150241 did run for code head 0b67e4d5e2a2b4c584ae0fc3dec3fe7ca4f34192 and concluded failure. Job 160071075688 returned steps=null; job-log download returned 404 BlobNotFound. There is no evidence of a test command starting or source assertions failing/passing. Mark CI NOT VERIFIED. The current branch head after this note is 95ff72641846e6717340885b5dc00b0420624676; no exact-head run is available for that docs-only successor.
