@@ -1438,3 +1438,9 @@ No new provider was integrated. No free long-term public reusable feed is cleare
 
 - CoinGecko profile API now returns 12 named section objects; eight sections unsupported by this free aggregated adapter are explicit unavailable records with reasons, rather than omitted keys. UI renders these as unavailable cards and top-level section lists derive from the same objects.
 - Regression assertions were added, but no full test suite has run. Keep verification open.
+
+## Provider-rights clarification — 2026-12-25
+
+- Fresh official terms review confirms CoinGecko's standard/free plans do not include redistribution/syndication rights; its AI integrations do not alter those rights, and model training/public dataset creation is not permitted under current licences.
+- CoinMarketCap Basic is free and can support data integrated into a registered product for end users' personal, non-commercial use, but its terms prohibit standalone data-feed distribution and do not establish a third-party AI feed licence. Keyless CMC access is for evaluation/prototyping, not production.
+- Therefore CMC Basic is not a verified solution to the requested reusable ChatGPT feed. Keep the AI/API feed release gate open until written provider permission or a compliant private/internal architecture is confirmed. See docs/research/SOURCE_PROVIDER_AUDIT.md.
