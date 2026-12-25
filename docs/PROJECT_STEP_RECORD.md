@@ -1548,3 +1548,10 @@ Known gaps:
 
 - Website presentation uses the AI Future Trade name and explicitly states the current decision engine is deterministic/rules-based, not a generative AI prediction model.
 
+
+
+### 2026-12-25 — Latest exact-head CI status after AI Future Trade UI updates
+- PR run `51794945000` on exact head `7a923a99f03ca1d4609cd2af66fb8330891fd0d7` failed in 7 seconds.
+- Raw job `160124677800` has label `ubuntu-latest`, but `runner_id=0`, `runner_name=""`, and `steps=[]`. No workflow command executed.
+- The failure persists after the AI Future Trade disclosure and shared Futures budget updates; this is not evidence of a code test failure.
+
