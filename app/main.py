@@ -47,7 +47,14 @@ ANALYST_MAX_EVENT_SKEW_SECONDS = 5
 ANALYSIS_CANDLE_CACHE_TTL_SECONDS = 15
 _BINANCE_ANALYSIS_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=256)
 _MULTI_TIMEFRAME_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=128)
+HOMEPAGE_SIGNAL_SYMBOLS = ("BTCUSDT", "ETHUSDT", "BNBUSDT", "XRPUSDT", "SOLUSDT")
+HOMEPAGE_SIGNAL_CACHE_TTL_SECONDS = 300
+HOMEPAGE_SIGNAL_LOCK_TIMEOUT_SECONDS = 0.25
+HOMEPAGE_SIGNAL_FORCE_REFRESH_COOLDOWN_SECONDS = 60
+_homepage_signal_lock = threading.Lock()
+_homepage_signal_cache: dict = {"cached_at": 0.0, "report": None}
 MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS = 12.0
+HOMEPAGE_SIGNAL_TOTAL_TIMEOUT_SECONDS = MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS + binance_adapter.timeout_seconds + 3.0
 _RESEARCH_SUMMARY_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=256)
 WEB_DIR = Path(__file__).parent / "web"
 app.add_middleware(GlobalRequestBudgetMiddleware)
@@ -805,6 +812,182 @@ def get_multi_timeframe_analysis(
             "Candle data is historical context and is never marked live-verified.",
         ],
     }
+
+
+def _homepage_signal_for_symbol(symbol: str) -> dict:
+    """Build one compact homepage result using the strict public signal rules."""
+    try:
+        market_report = get_multi_timeframe_analysis(
+            symbol, limit=100, require_server_time=True
+        )
+        report = build_market_signal_report(symbol, market_report)
+        current = report.get("current_market") or {}
+        quality = report.get("data_quality") or {}
+        direction = report.get("signal_direction")
+        scenarios = report.get("scenarios") if isinstance(report.get("scenarios"), dict) else {}
+        evidence = report.get("evidence") if isinstance(report.get("evidence"), dict) else {}
+        return {
+            "symbol": symbol,
+            "signal": report.get("signal", "HOLD"),
+            "research_status": report.get("research_status", "no_opportunity"),
+            "price": current.get("price") if current.get("live_verified") is True else None,
+            "quote_currency": current.get("quote_currency"),
+            "live_verified": current.get("live_verified") is True,
+            "source": current.get("source"),
+            "source_timestamp": current.get("source_timestamp"),
+            "generated_at": report.get("generated_at"),
+            "scenario": scenarios.get(direction) if direction in {"bullish", "bearish"} else None,
+            "evidence": evidence.get(direction) if direction in {"bullish", "bearish"} else None,
+            "data_quality": quality,
+        }
+    except HTTPException as exc:
+        detail = exc.detail
+        message = detail.get("error", str(detail)) if isinstance(detail, dict) else str(detail)
+        return {
+            "symbol": symbol, "signal": "HOLD", "research_status": "unavailable",
+            "price": None, "quote_currency": "USDT", "live_verified": False,
+            "source_timestamp": None, "generated_at": datetime.now(timezone.utc).isoformat(),
+            "data_quality": {
+                "candle_coverage": "unavailable",
+                "trade_reference": "unavailable_or_stale",
+                "reasons": [message],
+                "source": "Binance Spot three-timeframe analysis",
+            },
+        }
+    except Exception as exc:
+        return {
+            "symbol": symbol, "signal": "HOLD", "research_status": "unavailable",
+            "price": None, "quote_currency": "USDT", "live_verified": False,
+            "source_timestamp": None, "generated_at": datetime.now(timezone.utc).isoformat(),
+            "data_quality": {
+                "candle_coverage": "unavailable",
+                "trade_reference": "unavailable_or_stale",
+                "reasons": [f"Research unavailable: {type(exc).__name__}."],
+                "source": "Binance Spot three-timeframe analysis",
+            },
+        }
+
+
+@app.get("/api/v1/analysis/homepage-signals", tags=["analysis"])
+def get_homepage_market_signals(force_refresh: bool = Query(default=False)) -> dict:
+    """Return cached, source-gated BUY/SELL/HOLD research for the five homepage markets."""
+    # Do not let concurrent homepage requests queue indefinitely behind a slow scan.
+    if not _homepage_signal_lock.acquire(timeout=HOMEPAGE_SIGNAL_LOCK_TIMEOUT_SECONDS):
+        # Keep serving a still-valid snapshot while another request refreshes it.
+        # Do not turn normal concurrent home-page visits into 503s.
+        cached = _homepage_signal_cache.get("report")
+        cached_at = _homepage_signal_cache.get("cached_at", 0.0)
+        cached_ttl = (
+            cached.get("cache_ttl_seconds", HOMEPAGE_SIGNAL_CACHE_TTL_SECONDS)
+            if isinstance(cached, dict) else 0
+        )
+        cache_age = max(0.0, time.monotonic() - cached_at)
+        if cached is not None and cache_age < cached_ttl:
+            return {
+                **cached, "cache_status": "cached",
+                "cache_age_seconds": round(cache_age, 2),
+            }
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "error": "Homepage market research is already refreshing; retry shortly.",
+                "data_status": "temporarily_unavailable",
+                "retry_after_seconds": 1,
+            },
+            headers={"Retry-After": "1"},
+        )
+    try:
+        now = time.monotonic()
+        cached = _homepage_signal_cache.get("report")
+        cached_at = _homepage_signal_cache.get("cached_at", 0.0)
+        cached_ttl = (
+            cached.get("cache_ttl_seconds", HOMEPAGE_SIGNAL_CACHE_TTL_SECONDS)
+            if isinstance(cached, dict) else HOMEPAGE_SIGNAL_CACHE_TTL_SECONDS
+        )
+        cache_age = max(0.0, now - cached_at)
+        effective_cache_ttl = (
+            min(cached_ttl, HOMEPAGE_SIGNAL_FORCE_REFRESH_COOLDOWN_SECONDS)
+            if force_refresh else cached_ttl
+        )
+        if cached is not None and cache_age < effective_cache_ttl:
+            return {
+                **cached, "cache_status": "cached",
+                "cache_age_seconds": round(cache_age, 2),
+            }
+
+        futures = {
+            symbol: _ANALYST_FETCH_EXECUTOR.submit(_homepage_signal_for_symbol, symbol)
+            for symbol in HOMEPAGE_SIGNAL_SYMBOLS
+        }
+        # One deadline covers the entire five-market scan. Per-future timeouts
+        # would otherwise allow five consecutive waits of the full timeout.
+        deadline = time.monotonic() + HOMEPAGE_SIGNAL_TOTAL_TIMEOUT_SECONDS
+        results = []
+        for symbol, future in futures.items():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                future.cancel()
+                results.append({
+                    "symbol": symbol, "signal": "HOLD", "research_status": "timeout",
+                    "price": None, "quote_currency": "USDT", "live_verified": False,
+                    "source_timestamp": None, "generated_at": datetime.now(timezone.utc).isoformat(),
+                    "data_quality": {
+                        "candle_coverage": "unavailable", "trade_reference": "unavailable_or_stale",
+                        "reasons": ["The shared five-market research deadline expired; no directional result is inferred."],
+                        "source": "Binance Spot three-timeframe analysis",
+                    },
+                })
+                continue
+            try:
+                results.append(future.result(timeout=remaining))
+            except FutureTimeoutError:
+                future.cancel()
+                results.append({
+                    "symbol": symbol, "signal": "HOLD", "research_status": "timeout",
+                    "price": None, "quote_currency": "USDT", "live_verified": False,
+                    "source_timestamp": None, "generated_at": datetime.now(timezone.utc).isoformat(),
+                    "data_quality": {
+                        "candle_coverage": "unavailable", "trade_reference": "unavailable_or_stale",
+                        "reasons": ["The shared five-market research deadline expired; no directional result is inferred."],
+                        "source": "Binance Spot three-timeframe analysis",
+                    },
+                })
+        generated_at = datetime.now(timezone.utc).isoformat()
+        usable_count = sum(
+            item.get("research_status") not in {"unavailable", "timeout"}
+            for item in results
+        )
+        status = (
+            "completed" if usable_count == len(results) and results
+            else "partial" if usable_count
+            else "unavailable"
+        )
+        cache_ttl_seconds = (
+            HOMEPAGE_SIGNAL_CACHE_TTL_SECONDS if status == "completed"
+            else 60 if status == "partial"
+            else 15
+        )
+        report = {
+            "schema_version": "1.0",
+            "report_type": "homepage_multi_coin_signals",
+            "generated_at": generated_at,
+            "status": status,
+            "coverage": list(HOMEPAGE_SIGNAL_SYMBOLS),
+            "results": results,
+            "cache_ttl_seconds": cache_ttl_seconds,
+            "limitations": [
+                "Coverage is limited to BTC, ETH, BNB, XRP and SOL Binance Spot USDT pairs; this is not a scan of every listed coin.",
+                "BUY or SELL requires completed 1h, 4h and 1d Binance Spot candles plus a fresh event-time-verified trade for the same pair.",
+                "HOLD includes insufficient, stale, mixed-venue, restricted or unavailable evidence; it is not a bearish view.",
+                "Research scenarios are not predictions, personal recommendations or executable trading signals. No orders or automated trading are enabled.",
+                "Complete five-market results are cached in process memory for five minutes, partial results for 60 seconds and fully unavailable results for 15 seconds; a Render restart clears the cache.",
+            ],
+        }
+        _homepage_signal_cache["report"] = report
+        _homepage_signal_cache["cached_at"] = time.monotonic()
+        return {**report, "cache_status": "fresh", "cache_age_seconds": 0}
+    finally:
+        _homepage_signal_lock.release()
 
 
 @app.get("/api/v1/analysis/signal/{symbol}", tags=["analysis"])

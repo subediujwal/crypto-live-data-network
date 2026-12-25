@@ -1363,6 +1363,42 @@ Known gaps:
 - Next gate: owner checks Actions allowance; then run full PR #88 tests, complete independent review, and only then consider merge. Production deployment remains separately gated.
 
 
+## 2026-12-25 — Homepage multi-market signal watchlist (PR #93)
+
+- Owner requested two changes: keep the 10,000-coin browser off the homepage while retaining backend access, and show analysed coin symbols with BUY/SELL results on the homepage.
+- Baseline audit confirmed the Top 10,000 browser directory and Gainers/Losers UI/request paths were already retired on main. The optional backend snapshot, status and explicit refresh endpoints remain; no changes were needed to restore or move those capabilities.
+- Branch: `feat/homepage-multi-coin-signals`; PR #93: https://github.com/subediujwal/crypto-live-data-network/pull/93; base main commit `31360f508b113958b7a7010fd2c3761efe1fe781`.
+- Added `GET /api/v1/analysis/homepage-signals`, a five-market cached scan for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT. It reuses the existing strict signal builder and server-time verified Binance Spot candle/trade eligibility logic. It never infers a directional result from incomplete, stale, mixed-venue or unavailable data; those rows are HOLD.
+- The homepage renders compact BUY / SELL / HOLD cards, shows price only when the latest same-pair trade is live-verified, and explains data quality. Backend cache is process-local for five minutes; route requests have a shared budget. The full 10,000-coin browser has not been restored.
+- Added backend API/cache regression coverage and frontend markup/loader/CSS assertions.
+- Verification status: NOT GREEN. Actions runs 51735917113 (commit 28244ff...) and 51736039515 (commit c382d25...) ended in failure with zero exposed job steps and no logs. Latest commit after these runs changed bounded timeout values; recheck Actions for the final PR head. Do not interpret the zero-step failures as test failures or as successful tests.
+- No merge, production deployment, paid service, new secret, account access or order execution. Render deployment remains gated by explicit authorization.
+- Next: inspect exact-head CI status; if a runner starts, fix any actual failing step, run backend pytest and Node frontend tests, review final PR diff, then seek merge only after green CI. After merge, keep production deploy separately gated and verify the live homepage/API only after authorization.
+
+- Final reviewed PR head at this checkpoint: `44552cd7a35a4ea89070a93e4675093c146a4ca3`. Exact-head push run `51736228646` and pull-request run `51736231294` both failed before any steps were exposed; rerunning the PR job (`159936546058`) also failed with zero steps/logs. This is not evidence of a test assertion failure, but it means CI is still unverified. PR #93 remains draft and unmerged.
+
+
+## 2026-12-25 — Homepage signal concurrency hardening
+
+- Reviewed PR #93 end-to-end. The homepage UI and five-symbol backend scan were already implemented on feat/homepage-multi-coin-signals; they were not yet merged or deployed.
+- Found a concurrency defect: the endpoint held _homepage_signal_lock while all five symbol analyses ran, so concurrent homepage requests could block waiting for the lock with no bound.
+- Added HOMEPAGE_SIGNAL_LOCK_TIMEOUT_SECONDS = 0.25. A request that cannot acquire the refresh lock within 250 ms now receives HTTP 503 with Retry-After: 1 and an explicit temporarily-unavailable payload. The lock is released in finally.
+- Added test_homepage_signal_endpoint_fails_fast_when_another_refresh_holds_lock to verify status, retry header and payload. Existing test still covers five-symbol output and cache reuse.
+- Commits: 05800da2134be98cf618e24ba394dc631b0f6ead (route fix), 95ca6ebd7302d6dab46a6d2f9199e3c6d1c512b0 (regression test).
+- Exact-head Actions push run 51739741262 failed before exposing any steps (steps=null); this is consistent with the previously observed runner-allocation problem, but exact cause is not proven. It does not count as a test failure inside code and does not count as a pass. No local full test suite was run in this environment.
+- PR #93 remains draft/unmerged. Branch comparison against current main: 16 commits ahead, 4 behind; the four main-only commits are documentation changes. Synchronize and inspect before merge. No production deploy.
+
+
+## 2026-12-25 — Homepage five-market shared deadline
+
+- Reviewed the homepage signal scan after the bounded lock change. Found that `future.result(timeout=12 + 13)` was applied independently to each symbol; five slow futures could therefore extend total request time to five times the intended per-symbol budget.
+- Added HOMEPAGE_SIGNAL_TOTAL_TIMEOUT_SECONDS, derived from the 12-second multi-timeframe candle bundle timeout, Binance adapter request timeout and a 3-second margin.
+- All five symbol futures now share one monotonic deadline. Each future receives only the remaining time; once expired, outstanding futures are cancelled and represented as HOLD/timeout with no price or live verification.
+- Added a deterministic API regression using fake futures and a fake monotonic clock. It verifies decreasing timeouts, cancellation of the final market after the shared deadline, a five-row response and fail-closed timeout status.
+- Commits: befebdf3319455138982d1a767adc5306c4c95ac (shared deadline route), 68dbc23e6726ae605756fce8036c1d9881909f88 (named total timeout constant), 543650f6247cc263ca2d9016c076bf3eb0701fe9 (test adjusted to actual 20-second budget).
+- No full test suite has run yet. Prior Actions run 51739838713 and earlier runs failed without exposing steps/logs; check exact current head for a new run. PR #93 remains draft, unmerged and undeployed. Production deployment remains gated.
+
+
 ## 2026-12-25 — Global Coin Search and Technical Analysis audit
 
 - Confirmed the original site's Market section (section#markets) already contains Global Coin Search. It submits text or numeric provider-ID queries to GET /api/v1/coins, supports pagination and loading/empty/error states, shows symbol and provider ID, and opens research profiles in a separate tab by click or keyboard.
@@ -1371,3 +1407,87 @@ Known gaps:
 - PR #88 already includes candle continuity validation; avoid duplicating it. PR #88 remains draft/unmerged and exact-head CI is unverified.
 - Audit report: docs/research/MARKET_SEARCH_AND_TECHNICAL_ANALYSIS_AUDIT_2026-12-25.md (commit ad892852af5aeac66654bc635343546ebc166914).
 - No application code, paid resources, secrets or production configuration changed in this audit.
+
+
+## 2026-12-25 — Homepage signal refresh and frontend fail-closed guard
+
+- Added a Reload latest control to the homepage watchlist. It re-requests the cached report on demand; returning home also rechecks when the local result is at least five minutes old. No timer or background polling was introduced.
+- On a successful response, the frontend records when it loaded the report; after five minutes the next home navigation reloads, matching the backend's five-minute process cache. On failure the state remains retryable.
+- Added a UI safety guard: BUY/SELL is rendered only when research_status is conditional_scenario and live_verified is exactly true. Otherwise a directional candidate is displayed as HOLD with an explicit reason. A verified event timestamp is shown alongside the trade-verification label.
+- Added frontend regression assertions for the reload control, five-minute re-entry refresh, no polling, and fail-closed directional display.
+- Commits: c4e995318497d3ff67ad82298b8703e4d0f15d02 (markup), 4bf71821dbb33ceb14ff2be689eaacc3d9ebe06d (refresh/re-entry behavior), 5b71e5b7c9a3a2c614a4a6af5b71b2e649894dff (styling), dcd6e38919a304441e3965dd690eaf8396979716 (refresh tests), 3d89db69d1fd7e17b23c940bc49feb2f0806bbbc (fail-closed UI), fac84f0d90490858e45f606d7f035b751dafc377 (frontend safety assertions).
+- PR #93 was reopened to continue the owner's requested homepage work and its branch was synchronized with current main. It remains draft, unmerged and undeployed. Exact-head CI and browser verification remain outstanding.
+
+
+## 2026-12-25 — PR #93 exact-head CI checkpoint
+
+- PR #93 is open/draft and was synchronized with current main. GitHub reports mergeable=true; compare shows 45 commits ahead and 0 behind at this checkpoint. Current PR branch head is 0baeef33a4ff31937b574168bb207d50094394d4; base is main at 69e8e1dade2d06162cbd30a2266c88278c361121.
+- Exact code/test head run 51742320274 failed before any runner steps were exposed (`steps=null`). One retry also failed with no steps; job log retrieval returned BlobNotFound. No backend, Node or syntax test command executed. CI remains unverified, not a source-code failure and not a pass.
+- No merge or production deploy. The live Render service remains on its older deployed commit and auto-deploy is disabled.
+
+
+## 2026-12-25 — PR #93 pull-request CI retry
+
+- Current PR #93 head after homepage reload and frontend fail-closed guard: 0b9e6c17a294a3fe8bb31b4136516b79f0073a94. PR is open/draft, mergeable=true, and synchronized with main (0 behind at last comparison).
+- Exact-head push run 51742320274 and pull_request run 51742387184 both failed before exposing any job steps (steps=null). The push run was retried once and again failed without a runner. Job logs are unavailable (BlobNotFound). No tests actually executed; do not mark the code as failed by test assertions or as passed.
+- Remaining gate is GitHub Actions runner allocation, followed by real backend/frontend/syntax execution and browser/provider verification. No merge or production deployment.
+
+
+## 2026-12-25 — Latest PR #93 CI attempt
+
+- Pull-request run 51742527897 for the updated documentation head failed before exposing any job steps (`steps=null`). This follows the same no-runner pattern as 51742320274 and 51742387184. No test command executed; exact-head verification remains blocked by runner allocation.
+
+
+## 2026-12-25 — Homepage signal hardening and presentation
+
+- Re-read the active PR #93 handoff and checklist before continuing.
+- Preserved conditional scenario and evidence in `_homepage_signal_for_symbol()`, including reference trigger, invalidation, targets, activation condition, provider source and source timestamp.
+- Updated the home cards to label any directional result CONDITIONAL BUY/SELL and show that the scenario is not active until a completed 4h candle closes through its reference trigger. Added responsive styling for the details and narrow mobile badges.
+- Found the homepage endpoint's global request budget was only 6 requests/minute across all visitors. Since the route is called when visitors load the home page, this could throttle normal cached home visits. Increased the per-process route budget to 60/minute; the five-minute process cache and bounded lock continue to prevent each request from creating a new provider scan. Added a test for the route budget.
+- Corrected the shared-deadline fake-future regression so it models a timeout when the remaining wait is shorter than simulated work; it now checks dynamic decreasing waits and fail-closed timeout rows.
+- Added frontend execution-level regression coverage for rendering conditional badge, trigger, invalidation, targets, activation rule, HOLD and status note; added backend mapping regression for scenario/evidence preservation.
+- Added audit `docs/research/HOMEPAGE_SIGNALS_AUDIT_2026-12-25.md`.
+- Current branch's exact-head Actions attempt and retry both failed with no exposed job steps; no test commands are confirmed executed. No test pass is claimed. Live provider and browser/device checks remain open. PR #93 remains draft, unmerged and undeployed.
+
+
+## 2026-12-25 — Adaptive homepage signal cache and documentation correction
+
+- Made cache TTL reflect data quality: 300 seconds for complete, 60 seconds for partial, 15 seconds when all markets are unavailable. Cache lookup now honors the report's own TTL; the browser uses the returned TTL for home re-entry and retries request failures after 30 seconds.
+- Found and fixed the first-pass mismatch where the response advertised a shorter TTL but the server still reused the cached report for 300 seconds.
+- Added tests for the 15-second unavailable cache expiry and 60-second client refresh interval.
+- Corrected README's earlier statement that the landing page made no market-data request; it now documents the bounded cached five-market watchlist and clarifies that there is no background polling.
+- Latest exact-head Actions runs 51744230240 and 51744236163 on head c844b947a19ef1a1e948a0390565e3557700f68d failed without steps; retry also failed without steps. CI is still not a test pass/failure. No live provider or browser/device verification yet.
+
+
+## 2026-12-25 — Latest homepage signal PR checkpoint
+
+- PR #93 latest head at last check 909bd0987c4ec116782ec8952fc531eca258bbb5, open/draft, mergeable=true; 79 commits ahead, 0 behind.
+- Latest exact-head push runs 51744422501/51744573416 and PR runs 51744426662/51744577619 failed before exposing steps. No automated tests executed or passed.
+- Focused V8 syntax parsing and direct renderer fixture check passed; these do not replace pytest or Node test suite.
+- Remain blocked on Actions runner, live provider and real-browser checks; do not merge/deploy.
+
+
+## 2026-12-25 — Manual homepage signal refresh semantics
+
+- Manual reload previously bypassed only the browser's five-minute local guard, not the backend cache. It now requests force_refresh=true.
+- Backend force-refresh behavior: complete/partial cached results are refreshed no more than once per 60 seconds per process; requests inside cooldown receive cache_status=cached. Shorter partial/unavailable TTLs still expire naturally.
+- Added API regression for immediate cached response and refresh after cooldown, plus frontend request URL assertion. README/audit updated.
+- No automated test run is confirmed because Actions jobs continue to fail before steps; no merge or production deployment.
+
+
+## 2026-12-25 — Manual homepage refresh hardening
+
+- Corrected Reload latest so it requests force_refresh=true instead of simply re-reading the normal cache. Backend enforces the 60-second force-refresh cooldown for complete/partial data and returns cache_status=cached within that window; adaptive 60/15-second partial/unavailable TTLs still apply.
+- Added API test for cache hit inside cooldown and fresh scan after cooldown; frontend test checks force_refresh query. Corrected API limitation wording to reflect adaptive cache TTLs.
+
+
+## 2026-12-25 — Concurrent homepage request fallback
+
+- A visitor previously received 503 whenever another visitor held the refresh lock, even if a valid cached report existed. The route now returns that still-valid report with cache_status=cached and cache age; 503 is reserved for lock contention with no usable cache.
+- Added a lock-contention regression test. This prevents ordinary concurrent page visits from failing while a single refresh is underway.
+
+
+## 2026-12-25 — Homepage signal latest CI blocker
+
+- Application logic head: 15e9758e8ca51d8da73aed7d498a28e6034f639f. Backend regression head: 4b62b1ef5ea314d4fdcf3f1bd7942ed2fa05ef11. Latest PR/docs head at checkpoint: 586bf1da4787bb1e1b958480b852c9b8be67c52d.
+- Actions push run 51745384035 failed without job steps; no tests executed. Prior retries also had no steps. Continue only with static/manual audit until runner allocation is restored; do not merge/deploy.

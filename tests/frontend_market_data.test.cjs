@@ -331,3 +331,163 @@ test("Top 100 provider credits use the distinct compliant attribution style", ()
   assert.match(source, /Data provided by CoinLore/);
   assert.match(cssForTest, /\.provider-attribution\{font-size:13\.333px!important/);
 });
+
+
+
+test("homepage shows a compact five-market BUY SELL HOLD watchlist from the backend", () => {
+  assert.match(html, /id="home-market-signals"/);
+  assert.match(html, /id="home-market-signals-results"/);
+  assert.match(html, /id="home-market-signals-status"/);
+  assert.match(html, /id="home-market-signals-refresh"/);
+  assert.match(source, /async function loadHomepageSignals\(force=false\)\{/);
+  assert.match(source, /\/api\/v1\/analysis\/homepage-signals/);
+  assert.match(source, /report\.report_type!=="homepage_multi_coin_signals"/);
+  assert.match(source, /\["BUY","SELL","HOLD"\]/);
+  assert.match(source, /item\.research_status==="conditional_scenario"&&item\.live_verified===true/);
+  assert.match(source, /Directional result withheld because a fresh same-pair trade is not verified/);
+  assert.match(source, /researchDate\(item\.source_timestamp\)/);
+  assert.match(source, /if\(window\.location\.pathname===\"\/\"\)loadHomepageSignals\(\)/);
+  assert.match(source, /loadHomepageSignals\(true\)/);
+  assert.match(source, /HOMEPAGE_SIGNALS_REFRESH_MS=5\*60\*1000/);
+  assert.match(source, /loadHomepageSignals\(\);\n\}/);
+  assert.match(cssForTest, /\.home-market-signals-grid/);
+  assert.match(cssForTest, /\.home-market-signal-badge\.buy/);
+  assert.match(cssForTest, /\.home-market-signal-badge\.sell/);
+  assert.match(cssForTest, /\.home-market-signal-badge\.hold/);
+  assert.doesNotMatch(source, /setInterval\(/);
+});
+
+
+test("homepage signals render conditional trigger, invalidation, targets and activation rule", async () => {
+  const start = source.indexOf("async function loadHomepageSignals(force=false){");
+  const end = source.indexOf("\n}\n\nlet pricesLoading", start);
+  assert.notEqual(start, -1, "homepage signal loader must exist");
+  assert.notEqual(end, -1, "homepage signal loader must be complete");
+  const loaderSource = source.slice(start, end + 2);
+  const elements = new Map([
+    ["home-market-signals-refresh", { disabled: false }],
+    ["home-market-signals-status", { textContent: "" }],
+    ["home-market-signals-results", { innerHTML: "" }],
+    ["home-market-signals-note", { textContent: "" }],
+  ]);
+  const report = {
+    report_type: "homepage_multi_coin_signals",
+    status: "completed",
+    generated_at: "2026-12-25T00:00:00Z",
+    cache_status: "fresh",
+    cache_ttl_seconds: 300,
+    coverage: ["BTCUSDT", "ETHUSDT"],
+    limitations: ["Research only."],
+    results: [{
+      symbol: "BTCUSDT", signal: "BUY", research_status: "conditional_scenario",
+      price: 90000, quote_currency: "USDT", live_verified: true,
+      source: "Binance Spot", source_timestamp: "2026-12-25T00:00:00Z",
+      data_quality: { reasons: [] },
+      scenario: {
+        entry_reference_range: { low: 90350, high: 90650, trigger: 90500 },
+        invalidation_level: 89000,
+        targets: [92750, 95000],
+        activation_condition: "A completed 4h candle closes above the reference trigger.",
+      },
+    }, {
+      symbol: "ETHUSDT", signal: "HOLD", research_status: "no_opportunity",
+      price: null, quote_currency: "USDT", live_verified: false,
+      data_quality: { reasons: ["No eligible directional setup."] },
+    }],
+  };
+  const context = {
+    homepageSignalsLoading: false,
+    homepageSignalsLoaded: false,
+    homepageSignalsLoadedAt: 0,
+    HOMEPAGE_SIGNALS_REFRESH_MS: 300000,
+    homepageSignalsRefreshMs: 300000,
+    Date,
+    get: async () => report,
+    $: id => elements.get(id),
+    safe: value => String(value ?? ""),
+    fmt: (value, quote) => value == null ? "—" : String(value) + " " + quote,
+    researchDate: value => String(value),
+  };
+  const load = vm.runInNewContext("(" + loaderSource + ")", context);
+  await load();
+  const rendered = elements.get("home-market-signals-results").innerHTML;
+  assert.match(rendered, /BUY/);
+  assert.match(rendered, /CONDITIONAL BUY/);
+  assert.match(rendered, /Conditional setup · not active/);
+  assert.match(rendered, /Reference zone: 90350 USDT – 90650 USDT/);
+  assert.match(rendered, /Trigger: 90500 USDT/);
+  assert.match(rendered, /Invalidation: 89000 USDT/);
+  assert.match(rendered, /Targets: 92750 USDT \/ 95000 USDT/);
+  assert.match(rendered, /completed 4h candle closes above/);
+  assert.match(rendered, /HOLD/);
+  assert.match(elements.get("home-market-signals-status").textContent, /COMPLETED/);
+  assert.match(elements.get("home-market-signals-note").textContent, /Research only/);
+});
+
+
+test("partial homepage signal response shortens the next home-entry refresh", async () => {
+  const start = source.indexOf("async function loadHomepageSignals(force=false){");
+  const end = source.indexOf("\n}\n\nlet pricesLoading", start);
+  const loaderSource = source.slice(start, end + 2);
+  const elements = new Map([
+    ["home-market-signals-refresh", { disabled: false }],
+    ["home-market-signals-status", { textContent: "" }],
+    ["home-market-signals-results", { innerHTML: "" }],
+    ["home-market-signals-note", { textContent: "" }],
+  ]);
+  const context = {
+    homepageSignalsLoading: false, homepageSignalsLoaded: false,
+    homepageSignalsLoadedAt: 0, HOMEPAGE_SIGNALS_REFRESH_MS: 300000,
+    homepageSignalsRefreshMs: 300000, Date,
+    get: async () => ({
+      report_type: "homepage_multi_coin_signals", status: "partial",
+      generated_at: "2026-12-25T00:00:00Z", cache_status: "fresh",
+      cache_ttl_seconds: 60, coverage: ["BTCUSDT"],
+      limitations: ["Partial source coverage."],
+      results: [{ symbol: "BTCUSDT", signal: "HOLD", research_status: "unavailable",
+        live_verified: false, price: null, quote_currency: "USDT",
+        data_quality: { reasons: ["Provider unavailable."] } }],
+    }),
+    $: id => elements.get(id), safe: value => String(value ?? ""),
+    fmt: (value, quote) => value == null ? "—" : String(value) + " " + quote,
+    researchDate: value => String(value),
+  };
+  const load = vm.runInNewContext("(" + loaderSource + ")", context);
+  await load();
+  assert.equal(context.homepageSignalsRefreshMs, 60000);
+  assert.match(elements.get("home-market-signals-status").textContent, /PARTIAL/);
+});
+
+
+test("manual homepage reload requests a rate-limited fresh scan", async () => {
+  const start = source.indexOf("async function loadHomepageSignals(force=false){");
+  const end = source.indexOf("\n}\n\nlet pricesLoading", start);
+  const loaderSource = source.slice(start, end + 2);
+  const requested = [];
+  const elements = new Map([
+    ["home-market-signals-refresh", { disabled: false }],
+    ["home-market-signals-status", { textContent: "" }],
+    ["home-market-signals-results", { innerHTML: "" }],
+    ["home-market-signals-note", { textContent: "" }],
+  ]);
+  const context = {
+    homepageSignalsLoading: false, homepageSignalsLoaded: true,
+    homepageSignalsLoadedAt: Date.now(), HOMEPAGE_SIGNALS_REFRESH_MS: 300000,
+    homepageSignalsRefreshMs: 300000, Date,
+    get: async url => {
+      requested.push(url);
+      return {
+        report_type: "homepage_multi_coin_signals", status: "completed",
+        generated_at: "2026-12-25T00:00:00Z", cache_status: "fresh",
+        cache_ttl_seconds: 300, coverage: [], limitations: [],
+        results: [],
+      };
+    },
+    $: id => elements.get(id), safe: value => String(value ?? ""),
+    fmt: (value, quote) => value == null ? "—" : String(value) + " " + quote,
+    researchDate: value => String(value),
+  };
+  const load = new Function("context", "with(context){ return (" + loaderSource + "); }")(context);
+  await load(true);
+  assert.deepEqual(requested, ["/api/v1/analysis/homepage-signals?force_refresh=true"]);
+});

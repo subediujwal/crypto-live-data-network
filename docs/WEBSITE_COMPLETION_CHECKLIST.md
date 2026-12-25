@@ -27,6 +27,12 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - [x] A Binance USD-M Futures research panel exists for on-demand descriptive funding/open-interest/taker-flow/order-book and candle evidence; it does not use account or order endpoints.
 - [x] A separate three-timeframe Binance Spot market-signal panel exists (`GET /api/v1/analysis/signal/{symbol}`) and renders conditional BUY/SELL scenarios, 1h/4h/1d evidence, reference price, source/freshness state and quality reasons.
 - [x] The public signal endpoint is designed to require same-exchange candle evidence plus a fresh event-time-verified trade before a directional signal is eligible; otherwise it must return HOLD/no eligible scenario.
+- [x] A compact five-market BUY / SELL / HOLD watchlist is implemented on the homepage feature branch; only same-venue completed 1h/4h/1d Binance Spot candles plus a fresh event-time-verified trade can authorize BUY/SELL.
+- [x] Concurrent homepage refresh lock acquisition is bounded; competing requests receive a short HTTP 503 retry response instead of waiting indefinitely.
+- [x] The five homepage market futures share one total deadline; remaining waits decrease across symbols and late results fail closed to HOLD.
+- [x] Homepage reload control reuses the five-minute backend cache, refreshes on return after five minutes, and does not create background polling.
+- [x] Frontend suppresses BUY/SELL unless the backend reports a conditional scenario and a verified same-pair trade; event timestamp is displayed.
+- [ ] Exact-head CI and browser/runtime verification of the homepage watchlist remain outstanding; do not merge or deploy until verified.
 - [x] The UI does not place orders or enable automated execution.
 - [ ] Exact-head CI and runtime/browser verification of the current feature branch are not yet green/complete.
 
@@ -45,13 +51,13 @@ These four items were explicitly added by the owner and are urgent. Inspect the 
 
 ### Priority 2 — Put Global Coin Search inside the Market section
 - [ ] Inspect the current Global Coin Search implementation and the New-research Market navigation/layout.
-- [x] Integrate the existing global search into the original website's Market section; it already exists at section#markets, so avoid creating a duplicate search implementation. (The separate New-research site remains distinct and was not modified.)
-- [x] Search across the supported CoinLore global coin catalogue by name, ticker, slug/contract text and numeric provider ID where supported.
-- [x] Preserve identity disambiguation with name/symbol/provider ID, pagination, loading/error/empty states and separate-tab profile navigation.
+- [ ] Integrate the existing global search into the Market section so users can search from the market view; avoid creating a duplicate search implementation.
+- [ ] Search across the supported global coin catalogue by name, ticker, slug and provider ID where supported.
+- [ ] Preserve identity disambiguation, pagination, loading/error/empty states and separate-tab profile navigation.
 - [ ] Verify search results resolve to the correct coin and profile, including ambiguous tickers and numeric IDs.
 
 ### Priority 3 — Repair Technical Analysis
-- [x] Trace the complete technical-analysis flow from UI controls through frontend requests, API routes, adapters, candle normalization and indicator calculations; see docs/research/MARKET_SEARCH_AND_TECHNICAL_ANALYSIS_AUDIT_2026-12-25.md.
+- [ ] Trace the complete technical-analysis flow from UI controls through frontend requests, API routes, adapters, candle normalization and indicator calculations.
 - [ ] Identify and fix the actual failure(s); do not replace missing data with invented values or static demo output.
 - [ ] Verify supported indicators, timeframe selection, candle ordering/completeness, symbol/venue identity, numeric validation and source timestamps.
 - [ ] Ensure calculations use consistent OHLCV data and do not include unfinished candles where completed candles are required.
@@ -529,3 +535,47 @@ Known gaps:
 - [ ] Obtain explicit approval before production deployment.
 
 See `docs/research/MANUAL_CONTINUATION_AUDIT_2026-12-25.md`.
+
+
+## 2026-12-25 — Homepage Multi-Market Signals readiness checklist
+
+- [x] Five-market panel is present in the original home-page HTML and initialized on initial home route.
+- [x] Manual reload and home re-entry refresh behavior are present; no browser polling loop.
+- [x] Directional UI is fail-closed unless the result is a conditional scenario with a verified fresh same-pair trade.
+- [x] Conditional scenario details (trigger, invalidation, targets and 4h activation condition) are passed through the API and displayed with explicit "not active" language.
+- [x] Five market futures share one total monotonic deadline; late markets fail closed to HOLD/timeout.
+- [x] Homepage request budget raised to 60/minute to avoid a 6/minute global cap throttling ordinary cached page visits.
+- [x] Added backend, frontend and request-budget regression coverage for the above behavior.
+- [ ] Run exact latest-head GitHub Actions suite. Latest observed run 51743589583 and retry failed without exposing steps; no test commands confirmed executed.
+- [ ] Verify live Binance candle/trade responses, timestamps, rate-limit handling and unavailable behavior.
+- [ ] Verify desktop and iPhone-sized rendering, manual refresh, home re-entry and accessibility/status announcements.
+- [ ] Independent review and PR #93 approval/merge after all verification gates pass.
+- [ ] Production deployment only after separate explicit owner approval.
+
+See `docs/research/HOMEPAGE_SIGNALS_AUDIT_2026-12-25.md`.
+
+
+- [x] Complete homepage results cache for five minutes; partial cache for 60 seconds; fully unavailable cache for 15 seconds, with the backend lookup and client home-entry refresh honoring the advertised TTL.
+- [x] Request errors become retryable on home re-entry after 30 seconds; no background polling.
+- [ ] Re-run full tests on the latest branch head after Actions runner allocation is restored.
+
+
+- [x] Focused app.js V8 syntax parse and isolated homepage renderer fixture check (not a replacement for CI).
+- [ ] Exact latest-head Actions: runs 51744422501, 51744426662, 51744573416 and 51744577619 failed with no steps; rerun full suite once runner allocation is restored.
+
+
+- [x] Manual reload sends force_refresh=true; backend enforces a 60-second refresh cooldown for complete/partial cached data.
+- [x] Added tests for manual force-refresh URL and backend cooldown/refresh behavior.
+- [ ] Exact-head full backend/frontend CI, live provider verification and real desktop/iPhone browser checks remain outstanding.
+
+
+- [x] Manual refresh query forces a fresh scan only after the 60-second process-local cooldown; otherwise the API labels the returned snapshot as cached.
+- [x] Adaptive-cache limitations in the API response now match actual complete/partial/unavailable TTL behavior.
+
+
+- [x] During another visitor's refresh, serve a still-valid cached homepage report instead of returning 503; retain 503 only when no usable cache exists.
+- [x] Added a regression for cached response under lock contention.
+
+
+- [ ] Exact-head Actions run 51745384035 failed with steps=null; no automated tests ran. Restore runner allocation and rerun full workflow.
+- [ ] Complete live provider and real desktop/iPhone browser verification before marking homepage signal ready.

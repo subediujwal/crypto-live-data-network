@@ -94,6 +94,7 @@ def test_default_budgets_cover_expensive_routes_not_health_or_status():
         ("coin-research", "/api/v1/coin-research/"),
         ("futures-research", "/api/v1/research/binance-futures/"),
         ("market-signal", "/api/v1/analysis/signal/"),
+        ("homepage-market-signals", "/api/v1/analysis/homepage-signals"),
         ("analysis-candles", "/api/v1/analysis/binance/"),
         ("analysis-candles", "/api/v1/analysis/multi-timeframe/"),
         ("analysis-candles", "/api/v1/research/summary/"),
@@ -107,6 +108,14 @@ def test_default_budgets_cover_expensive_routes_not_health_or_status():
     assert all(not rule.matches("/api/v1/health", "GET") for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS)
     assert all(not rule.matches("/api/v1/coins/top-market-cap-10000/status", "GET") for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS)
     assert all(not rule.matches("/api/v1/coins/top-market-cap-10000/refresh", "POST") for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS)
+
+
+def test_homepage_signal_budget_allows_cached_homepage_visits():
+    rule = next(rule for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS if rule.name == "homepage-market-signals")
+    assert rule.path == "/api/v1/analysis/homepage-signals"
+    assert rule.limit == 60
+    assert rule.window_seconds == 60
+    assert rule.exact is True
 
 
 

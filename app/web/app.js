@@ -88,6 +88,51 @@ async function loadHourlyResearch(force=false){
  }finally{hourlyResearchLoading=false;}
 }
 
+let homepageSignalsLoading=false;
+let homepageSignalsLoaded=false;
+let homepageSignalsLoadedAt=0;
+const HOMEPAGE_SIGNALS_REFRESH_MS=5*60*1000;
+let homepageSignalsRefreshMs=HOMEPAGE_SIGNALS_REFRESH_MS;
+async function loadHomepageSignals(force=false){
+ if(homepageSignalsLoading||(!force&&homepageSignalsLoaded&&Date.now()-homepageSignalsLoadedAt<homepageSignalsRefreshMs))return;
+ homepageSignalsLoading=true;
+ const refreshButton=$("home-market-signals-refresh");if(refreshButton)refreshButton.disabled=true;
+ const status=$("home-market-signals-status");
+ const results=$("home-market-signals-results");
+ try{
+  const endpoint=force?"/api/v1/analysis/homepage-signals?force_refresh=true":"/api/v1/analysis/homepage-signals";
+  const report=await get(endpoint,{timeoutMs:60000});
+  if(report.report_type!=="homepage_multi_coin_signals"||!Array.isArray(report.results))throw new Error("The homepage research response has an unsupported format.");
+  results.innerHTML=report.results.map(item=>{
+   const candidate=["BUY","SELL","HOLD"].includes(String(item.signal||"").toUpperCase())?String(item.signal).toUpperCase():"HOLD";
+   const eligible=item.research_status==="conditional_scenario"&&item.live_verified===true;
+   const signal=(candidate==="BUY"||candidate==="SELL")&&!eligible?"HOLD":candidate;
+   const cls=signal==="BUY"?"buy":signal==="SELL"?"sell":"hold";
+   const price=item.live_verified===true&&item.price!=null?fmt(item.price,item.quote_currency||"USDT"):"Price unavailable";
+   const reason=(candidate!=="HOLD"&&!eligible)?"Directional result withheld because a fresh same-pair trade is not verified.":(Array.isArray(item.data_quality?.reasons)&&item.data_quality.reasons.length?item.data_quality.reasons[0]:(signal==="HOLD"?"No eligible directional setup.":"All source checks passed."));
+   const trade=item.live_verified===true?"Fresh "+(item.source||"Binance Spot")+" trade verified · "+(item.source_timestamp?researchDate(item.source_timestamp):"event timestamp unavailable"):"Trade not verified";
+   const scenario=item.scenario&&eligible?item.scenario:null;
+   const referenceRange=scenario?.entry_reference_range||{};
+   const referenceZone=referenceRange.low!=null&&referenceRange.high!=null?fmt(referenceRange.low,item.quote_currency||"USDT")+" – "+fmt(referenceRange.high,item.quote_currency||"USDT"):"Unavailable";
+   const scenarioMarkup=scenario?'<div class="home-market-signal-scenario"><b>Conditional setup · not active</b><small>Reference zone: '+safe(referenceZone)+'</small><small>Trigger: '+safe(fmt(referenceRange.trigger,item.quote_currency||"USDT"))+' · Invalidation: '+safe(fmt(scenario.invalidation_level,item.quote_currency||"USDT"))+'</small><small>Targets: '+safe((scenario.targets||[]).map(value=>fmt(value,item.quote_currency||"USDT")).join(" / ")||"Unavailable")+'</small><p>'+safe(scenario.activation_condition||"Wait for the completed 4h candle trigger.")+'</p></div>':"";
+   const badgeLabel=signal==="HOLD"?"HOLD":"CONDITIONAL "+signal;
+   return '<article class="home-market-signal-card"><div class="home-market-signal-top"><b>'+safe(item.symbol||"Unknown")+'</b><span class="home-market-signal-badge '+cls+'">'+badgeLabel+'</span></div><strong class="home-market-signal-price">'+safe(price)+'</strong><small>'+safe(trade)+'</small><p>'+safe(reason)+'</p>'+scenarioMarkup+'</article>';
+  }).join("")||'<div class="empty">No market results were returned.</div>';
+  const when=report.generated_at?researchDate(report.generated_at):"time unavailable";
+  status.textContent=(report.status||"unknown").toUpperCase()+" · "+when+" · "+(report.cache_status||"fresh");
+  $("home-market-signals-note").textContent="Coverage: "+(report.coverage||[]).join(", ")+". "+(report.limitations||[]).join(" ");
+  const cacheTtlSeconds=Number(report.cache_ttl_seconds);
+  homepageSignalsRefreshMs=Number.isFinite(cacheTtlSeconds)&&cacheTtlSeconds>0?Math.min(HOMEPAGE_SIGNALS_REFRESH_MS,Math.max(10000,cacheTtlSeconds*1000)):HOMEPAGE_SIGNALS_REFRESH_MS;
+  homepageSignalsLoaded=true;
+  homepageSignalsLoadedAt=Date.now();
+ }catch(error){
+  homepageSignalsLoaded=false;
+  homepageSignalsRefreshMs=30000;
+  status.textContent="RESEARCH UNAVAILABLE";
+  results.innerHTML='<div class="empty">Homepage market analysis is unavailable: '+safe(error.message)+'. No BUY or SELL result is inferred from missing data.</div>';
+ }finally{homepageSignalsLoading=false;if(refreshButton)refreshButton.disabled=false;}
+}
+
 let pricesLoading=false;
 let nextPriceRefreshAt=0;
 async function loadPrices(){
@@ -669,6 +714,7 @@ function openResource(id){
  if(id==="exchange-comparison")loadExchangeSnapshots();
  if(id==="chart"&&!chartLoading)loadChart();
 }
+if($("home-market-signals-refresh"))$("home-market-signals-refresh").addEventListener("click",()=>loadHomepageSignals(true));
 if($("futures-run"))$("futures-run").addEventListener("click",loadFuturesResearch);
 if($("futures-symbol"))$("futures-symbol").addEventListener("keydown",event=>{if(event.key==="Enter")loadFuturesResearch();});
 function goHome(){
@@ -677,6 +723,7 @@ function goHome(){
  document.querySelectorAll(".mobile-bottom-nav button").forEach(button=>button.classList.toggle("bottom-nav-active",button.hasAttribute("data-home")));
  const results=$("global-search-results");if(results)results.hidden=true;
  window.scrollTo({top:0,behavior:"smooth"});
+ loadHomepageSignals();
 }
 document.addEventListener("click",event=>{const button=event.target.closest("[data-open-view]");if(button)openResource(button.dataset.openView);});
 document.querySelectorAll("[data-home]").forEach(button=>button.addEventListener("click",event=>{event.preventDefault();goHome();}));
@@ -828,4 +875,4 @@ async function loadChart(){
   if(chartReloadRequested){chartReloadRequested=false;loadChart();}
  }
 }
-const coinMatch=window.location.pathname.match(/^\/coin\/([A-Z0-9]{5,20})$/i);if(coinMatch){document.body.dataset.view="chart";$("chart-symbol").value=coinMatch[1].toUpperCase();}function updateCoinPageLink(){const symbol=$("chart-symbol").value.trim().toUpperCase();$("coin-page-link").href="/coin/"+encodeURIComponent(symbol);}updateCoinPageLink();$("chart-symbol").addEventListener("input",updateCoinPageLink);$("chart-interval").addEventListener("change",loadChart);$("symbol-apply").addEventListener("click",()=>{loadChart();loadAnalysis();});$("chart-symbol").addEventListener("keydown",event=>{if(event.key==="Enter"){loadChart();loadAnalysis();}});window.addEventListener("resize",()=>{if(document.body.dataset.view==="chart"&&$("chart-interval"))loadChart();});if(coinMatch&&document.body.dataset.view==="chart")loadChart();if(coinMatch&&document.body.dataset.view==="analysis")loadAnalysis();
+const coinMatch=window.location.pathname.match(/^\/coin\/([A-Z0-9]{5,20})$/i);if(coinMatch){document.body.dataset.view="chart";$("chart-symbol").value=coinMatch[1].toUpperCase();}function updateCoinPageLink(){const symbol=$("chart-symbol").value.trim().toUpperCase();$("coin-page-link").href="/coin/"+encodeURIComponent(symbol);}updateCoinPageLink();$("chart-symbol").addEventListener("input",updateCoinPageLink);$("chart-interval").addEventListener("change",loadChart);$("symbol-apply").addEventListener("click",()=>{loadChart();loadAnalysis();});$("chart-symbol").addEventListener("keydown",event=>{if(event.key==="Enter"){loadChart();loadAnalysis();}});window.addEventListener("resize",()=>{if(document.body.dataset.view==="chart"&&$("chart-interval"))loadChart();});if(coinMatch&&document.body.dataset.view==="chart")loadChart();if(coinMatch&&document.body.dataset.view==="analysis")loadAnalysis();if(window.location.pathname==="/")loadHomepageSignals();

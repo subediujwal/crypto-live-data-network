@@ -9,6 +9,17 @@
 - PR #88 already includes candle-continuity work relevant to this path; inspect and reuse it rather than duplicating validation. PR #88 remains draft/unmerged and its CI is unverified.
 - Full audit: docs/research/MARKET_SEARCH_AND_TECHNICAL_ANALYSIS_AUDIT_2026-12-25.md. No application code changed in this audit.
 
+
+**Latest requested homepage change — PR #93 (feature branch; not merged or deployed)**
+
+- User requested that the Top 10,000 browser be removed from the homepage while retaining backend research capability, and that analysed coins with BUY/SELL symbols be listed on the homepage.
+- The Top 10,000 browser directory is already retired on main; optional backend snapshot/status/refresh routes remain. Do not reintroduce the large browser directory.
+- PR #93: https://github.com/subediujwal/crypto-live-data-network/pull/93; branch `feat/homepage-multi-coin-signals`.
+- Added a backend cached homepage scan for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT. It reuses the strict same-venue completed 1h/4h/1d Binance Spot candle and fresh event-time trade eligibility checks. Missing, stale, mixed-venue, restricted or timed-out evidence maps to HOLD; price is displayed only for a verified fresh trade.
+- Homepage displays five compact BUY / SELL / HOLD cards. Backend cache is process-local for five minutes; one homepage endpoint call is bounded by a shared request budget. No automatic trading, order execution, paid service or new secret.
+- Tests cover API output/cache, homepage rendering and a new concurrency regression. Manual review found that concurrent homepage requests could wait indefinitely behind the refresh lock; the route now bounds lock acquisition to 250 ms and returns HTTP 503 with Retry-After when another scan is in progress. The new regression asserts this fail-fast response. A further review found that five per-future 25-second waits could accumulate; the route now uses one shared total deadline derived from the 12-second candle bundle, Binance request timeout and a small margin. A deterministic regression verifies that the remaining timeout decreases across symbols and later symbols fail closed to HOLD. Exact-head Actions run 51739741262 failed with no exposed steps (steps=null) and no runner execution evidence; this is not a test assertion failure or a pass. Re-run CI on the current head.
+- PR #93 was reopened and is currently draft/open, mergeable, and synchronized with main (0 behind at last comparison). Latest branch head at this checkpoint: 0baeef33a4ff31937b574168bb207d50094394d4. Exact-head push run 51742320274 and pull-request runs 51742387184 and 51742527897 all failed before exposing steps (steps=null); the push retry also failed without starting a runner, and log retrieval returned BlobNotFound. This is a runner/log infrastructure failure, not a test pass or assertion failure. Do not merge until CI actually executes. The PR branch is 16 commits ahead and 4 behind current main; the four main-only commits are documentation updates and must be synchronized/reviewed before merge. PR #93 remains draft, not merged, and not deployed. Production Render deployment remains separately gated; do not trigger it without explicit deployment authorization.
+
 - Repository: `subediujwal/crypto-live-data-network`; active branch: `main`.
 - Latest completed website stabilization: PR #75 merged as `0e824bc1812378bb3fa7cc7d148483065f5a7151`. Exact-head CI run `51682692783` passed. Global Coin Search, separate-tab profiles, Top 100, and conditional BUY/SELL/HOLD workspace remain; Top 10,000 and Gainers/Losers frontend paths are retired.
 - Latest Futures provenance correction: PR #77 merged as `a6ad9a0fa81254d55eb837ddc4e902c2ea29f8a8`; exact-head CI `51683051986` passed 243 backend tests / 1 warning and 22 frontend regressions. Receipt time is captured after the upstream response.
@@ -1230,3 +1241,64 @@ See `docs/research/MANUAL_CONTINUATION_AUDIT_2026-12-25.md` for the exact read-o
 - Main workflow `51734113747` and later inspected attempt `51735822010` both failed before runner allocation (`runner_id=0`, empty steps). PR #88 head attempts `51710422441` and `51710416607` show the same. These are infrastructure/no-runner outcomes, not executed test failures or passes. Owner should inspect Actions allowance/billing; do not upgrade or spend money without authorization.
 - PR #88 remains draft, head `50f4692e0f0b788f6411a3603abe634d481ab1cb`, base current main, structurally mergeable. Manual review confirms it bounds single-flight cache waiting by the remaining 12-second signal request deadline and adds candle continuity/strict provider parsing. These changes remain unverified by automated tests; do not merge or deploy.
 - Next: restore free Actions runner availability, run full exact-head checks, independently review PR #88, then continue Technical Analysis and Hourly Analysis audits. Provider licensing remains a public-release gate.
+
+
+## 2026-12-25 — Homepage Multi-Market Signals continuation (PR #93)
+
+- Owner's active task is the homepage signal feature, not Top 10 market movers. Keep those PRs/tasks separate.
+- PR #93 remains open/draft: https://github.com/subediujwal/crypto-live-data-network/pull/93. Branch `feat/homepage-multi-coin-signals`; base main at `69e8e1dade2d06162cbd30a2266c88278c361121`.
+- The original home route already mounts the five-market signal panel and loads it on initial `/` navigation, home re-entry, or manual refresh. Five symbols: BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT, SOLUSDT. No browser background polling.
+- Improved the homepage card: directional labels now read CONDITIONAL BUY/SELL; when eligible, the card includes the reference trigger, invalidation, targets and completed-4h-candle activation condition. It explicitly says the setup is not active. The backend summary preserves scenario/evidence, source and event timestamp.
+- Added a single shared deadline for the five parallel symbol scans; remaining future wait shrinks by elapsed time and late results become HOLD/timeout. Deadline is derived from the 12-second candle bundle timeout, Binance adapter timeout and a 3-second margin.
+- Raised the global homepage route budget from 6 to 60 requests/minute to avoid throttling ordinary cached home-page visitors; the five-minute process cache and refresh lock still bound upstream scans. Added a budget regression.
+- Added regression tests for the shared deadline, scenario/evidence mapping and browser rendering of conditional setup details; mobile badge sizing was tightened.
+- Audit: `docs/research/HOMEPAGE_SIGNALS_AUDIT_2026-12-25.md`.
+- Exact-head Actions run 51743589583 and its retry failed with `steps=null`; the step list was empty and log retrieval returned BlobNotFound. No backend pytest, Node tests, JS syntax check or compile step is confirmed to have executed. Latest exact branch head must be rechecked and the full workflow rerun when runner availability is restored.
+- Live Binance provider checks and desktop/iPhone browser rendering remain outstanding. PR stays draft. No merge or production deployment; production deployment requires separate explicit owner approval. No paid resources or spending.
+
+
+## 2026-12-25 — Homepage signal adaptive cache correction
+
+- The homepage signal response now reports 300 seconds for complete data, 60 seconds for partial data and 15 seconds when all markets are unavailable. The browser uses the returned TTL for its next home-entry refresh (capped at five minutes); request errors retry after 30 seconds. No background polling was added.
+- Caught and fixed an important cache mismatch: the first adaptive-TTL change altered the returned TTL but the backend cache lookup still used the fixed five-minute constant. The cache lookup now honors the TTL stored in the cached report.
+- Added backend regression for early expiry of an all-unavailable cached report and frontend regression for the partial response's 60-second refresh interval.
+- Updated README so its landing-page resource-policy description matches the homepage signal request.
+- Exact-head runs 51744230240 (push) and 51744236163 (pull_request) on code/test head c844b947a19ef1a1e948a0390565e3557700f68d both failed before exposing steps; retry of PR job also failed without steps. No commands confirmed executed. Recheck the latest branch head and rerun full CI when Actions runner allocation is restored.
+- Audit: docs/research/HOMEPAGE_SIGNALS_AUDIT_2026-12-25.md. PR #93 remains draft, unmerged and undeployed.
+
+
+## 2026-12-25 — Latest homepage signal CI and PR checkpoint
+
+- Latest PR #93 head at last check: 909bd0987c4ec116782ec8952fc531eca258bbb5; PR remains open/draft, mergeable=true, 79 commits ahead and 0 behind main at last comparison.
+- Exact-head push runs 51744422501/51744573416 and pull_request runs 51744426662/51744577619 failed with empty job steps (steps=null). No test command is confirmed to have run; CI remains blocked/unverified.
+- Focused local-to-session verification: app.js parsed in V8; the extracted homepage renderer was executed with a controlled response and verified conditional badge, trigger, invalidation, targets, activation rule, HOLD, partial status and 60-second retry interval. This is not the Node test suite.
+- Live Binance provider verification, desktop/iPhone browser verification, exact-head full CI, independent review and deployment remain open. Production deployment is still gated by explicit owner approval.
+- Audit: docs/research/HOMEPAGE_SIGNALS_AUDIT_2026-12-25.md.
+
+
+## 2026-12-25 — Homepage manual refresh cooldown
+
+- Found that the home-page Reload latest button only re-requested the API and could still receive the five-minute cached response. Fixed the semantics: it now calls /api/v1/analysis/homepage-signals?force_refresh=true.
+- Backend force refresh bypasses a still-valid complete/partial cache only after a 60-second process-local cooldown; within that cooldown the cached response is returned. The shorter 60-second partial and 15-second all-unavailable cache TTLs remain authoritative.
+- Added backend regression for first scan, immediate forced cached response, and forced re-scan after cooldown; added frontend regression asserting the manual button sends force_refresh=true. README and audit updated.
+- Focused JavaScript V8 syntax parse and renderer execution passed for the current application code; these are not the repository Node tests. Full pytest/Node CI remains blocked by GitHub Actions jobs failing with no exposed steps. Keep PR #93 draft and do not merge/deploy.
+
+
+## 2026-12-25 — Manual reload freshness gate
+
+- The homepage Reload latest button now requests force_refresh=true. Backend cache bypass is limited by a 60-second process-local cooldown for complete/partial snapshots; during cooldown the response explicitly reports cache_status=cached. All-unavailable results retain the 15-second adaptive TTL.
+- Added backend regression for initial scan, immediate forced cache hit, and a new scan after the cooldown. Added frontend regression verifying the query string. Updated the API limitation text to document adaptive cache lifetimes.
+
+
+## 2026-12-25 — Homepage concurrent refresh availability
+
+- Fixed the lock-contention path: while one request performs a refresh, other visitors now receive the still-valid cached report instead of a 503. If there is no unexpired cache, the endpoint still returns bounded 503/Retry-After.
+- Added backend regression test test_homepage_signal_serves_valid_cache_during_another_refresh.
+- The homepage signal now has conditional setup details, adaptive cache expiry, manual force-refresh cooldown, shared five-market deadline and valid-cache concurrency fallback. Full Actions tests remain blocked; do not merge or deploy.
+
+
+## 2026-12-25 — Final observed homepage branch checkpoint
+
+- Latest application logic commit 15e9758e8ca51d8da73aed7d498a28e6034f639f; latest backend regression commit 4b62b1ef5ea314d4fdcf3f1bd7942ed2fa05ef11; latest PR/docs head before this checkpoint 586bf1da4787bb1e1b958480b852c9b8be67c52d.
+- Exact-head push run 51745384035 failed with steps=null. No test command is confirmed to have run. Previous push/PR runs and retries also failed before steps. Do not merge on this basis.
+- PR #93 remains open/draft and mergeable. Full tests, live Binance verification and real desktop/iPhone browser checks remain release gates. No production deploy.
