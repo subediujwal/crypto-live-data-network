@@ -589,8 +589,15 @@ def get_binance_spot_research_batch(
         symbol = market["symbol"]
         try:
             report = get_public_market_signal(symbol)
+            quality = report.get("data_quality", {}) if isinstance(report, dict) else {}
+            evidence_complete = (
+                quality.get("candle_coverage") == "complete"
+                and quality.get("trade_reference") == "fresh_verified"
+            )
             reports.append({
-                "symbol": symbol, "status": report.get("status", "unknown"),
+                "symbol": symbol,
+                "status": "complete" if evidence_complete else "incomplete",
+                "signal": report.get("signal") if isinstance(report, dict) else None,
                 "report": report,
             })
         except HTTPException as exc:
@@ -619,7 +626,8 @@ def get_binance_spot_research_batch(
             "eligible_total": screen["coverage"]["eligible_total"],
             "screened": screen["coverage"]["screened"],
             "detailed_analysis_attempted_this_batch": len(selected),
-            "detailed_analysis_complete_this_batch": len(reports),
+            "detailed_analysis_complete_this_batch": sum(1 for row in reports if row["status"] == "complete"),
+            "detailed_analysis_incomplete_this_batch": sum(1 for row in reports if row["status"] == "incomplete"),
             "detailed_analysis_unavailable_this_batch": len(unavailable),
             "detailed_analysis_remaining_after_batch": max(0, total - next_offset),
         },
