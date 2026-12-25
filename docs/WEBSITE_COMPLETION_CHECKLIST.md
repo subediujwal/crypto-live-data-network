@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-25  
 **Repository:** `subediujwal/crypto-live-data-network`  
-**Active development branch:** `main`  
+**Active development branch:** `feat/binance-futures-scalping-research` (draft PR #107; not merged)  
 **Purpose:** The single durable source of truth for unfinished website work. Read this file before every website task, verify the current repository state, complete items in order, run audits/tests, then update this file and `docs/NEXT_AI_AGENT_HANDOFF.md` before moving to the next item.
 
 ## Completion standard
@@ -32,7 +32,7 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 
 ## Owner-priority tasks — requested for 2026-12-25
 
-These four items were explicitly added by the owner and are urgent. Inspect the actual New-research frontend and API before changing anything; distinguish existing but misplaced/hidden functionality from missing or broken functionality. Do not mark complete based on code presence alone.
+These four items were explicitly added by the owner and are urgent. Inspect only the current project repository frontend and API before changing anything; distinguish existing but misplaced/hidden functionality from missing or broken functionality. Do not mark complete based on code presence alone.
 
 ### Priority 1 — Restore/fix Top 10 Gainers and Top 10 Losers in Market
 - [ ] Inspect the current Market section, existing ranking components, API endpoints and provider payloads; identify why the Gainers/Losers section is missing or broken.
@@ -45,7 +45,7 @@ These four items were explicitly added by the owner and are urgent. Inspect the 
 
 ### Priority 2 — Put Global Coin Search inside the Market section
 - [ ] Inspect the current Global Coin Search implementation and the New-research Market navigation/layout.
-- [x] Integrate the existing global search into the original website's Market section; it already exists at section#markets, so avoid creating a duplicate search implementation. (The separate New-research site remains distinct and was not modified.)
+- [x] Integrate the existing global search into the original website's Market section; it already exists at section#markets, so avoid creating a duplicate search implementation. (Do not inspect or modify any other repository.)
 - [x] Search across the supported CoinLore global coin catalogue by name, ticker, slug/contract text and numeric provider ID where supported.
 - [x] Preserve identity disambiguation with name/symbol/provider ID, pagination, loading/error/empty states and separate-tab profile navigation.
 - [ ] Verify search results resolve to the correct coin and profile, including ambiguous tickers and numeric IDs.
