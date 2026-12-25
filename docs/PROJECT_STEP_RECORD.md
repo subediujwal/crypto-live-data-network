@@ -1448,3 +1448,12 @@ Known gaps:
 - Added frontend execution-level regression coverage for rendering conditional badge, trigger, invalidation, targets, activation rule, HOLD and status note; added backend mapping regression for scenario/evidence preservation.
 - Added audit `docs/research/HOMEPAGE_SIGNALS_AUDIT_2026-12-25.md`.
 - Current branch's exact-head Actions attempt and retry both failed with no exposed job steps; no test commands are confirmed executed. No test pass is claimed. Live provider and browser/device checks remain open. PR #93 remains draft, unmerged and undeployed.
+
+
+## 2026-12-25 — Adaptive homepage signal cache and documentation correction
+
+- Made cache TTL reflect data quality: 300 seconds for complete, 60 seconds for partial, 15 seconds when all markets are unavailable. Cache lookup now honors the report's own TTL; the browser uses the returned TTL for home re-entry and retries request failures after 30 seconds.
+- Found and fixed the first-pass mismatch where the response advertised a shorter TTL but the server still reused the cached report for 300 seconds.
+- Added tests for the 15-second unavailable cache expiry and 60-second client refresh interval.
+- Corrected README's earlier statement that the landing page made no market-data request; it now documents the bounded cached five-market watchlist and clarifies that there is no background polling.
+- Latest exact-head Actions runs 51744230240 and 51744236163 on head c844b947a19ef1a1e948a0390565e3557700f68d failed without steps; retry also failed without steps. CI is still not a test pass/failure. No live provider or browser/device verification yet.
