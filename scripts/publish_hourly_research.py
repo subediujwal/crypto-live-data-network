@@ -61,6 +61,13 @@ def validate_summary(payload: dict, symbol: str) -> dict:
         raise ValueError("Research API indicators are not explicitly restricted to completed candles.")
     if window.get("candle_continuity") != "verified" or quality.get("candle_integrity_verified") is not True:
         raise ValueError("Research API candle continuity/integrity is not verified.")
+    data_status = window.get("data_status")
+    freshness = window.get("freshness")
+    expected_freshness = "fresh" if data_status == "completed_candle_analysis" else "partial"
+    if data_status not in {"completed_candle_analysis", "partial_candle_window"}:
+        raise ValueError("Research API candle-window completeness status is missing or invalid.")
+    if not isinstance(freshness, dict) or freshness.get("status") != expected_freshness:
+        raise ValueError("Research API candle-window freshness status is inconsistent.")
     if window.get("source_timestamp") != window.get("latest_completed_candle_close_time"):
         raise ValueError("Research API source timestamp does not match its latest completed candle.")
     completed_count = window.get("completed_candle_count")
@@ -124,7 +131,12 @@ def build_snapshot(
     started_at: str | None = None, generation_mode: str = "github_actions_manual",
 ) -> dict:
     """Build a status-bearing hourly report without upgrading historical candles to live data."""
-    if results and not errors:
+    partial_symbols = [
+        item.get("request", {}).get("symbol")
+        for item in results
+        if item.get("candle_window", {}).get("data_status") == "partial_candle_window"
+    ]
+    if results and not errors and not partial_symbols:
         status = "completed"
     elif results:
         status = "partial"
@@ -145,6 +157,7 @@ def build_snapshot(
         "source": "Binance Spot primary with separately attributed Bybit Spot fallback via the existing research API",
         "sources": sources,
         "fallback_used": any(item.get("request", {}).get("fallback_used") is True for item in results),
+        "partial_symbols": partial_symbols,
         "coverage": list(SYMBOLS),
         "timeframe": TIMEFRAME,
         "requested_candles": CANDLE_LIMIT,
@@ -168,6 +181,7 @@ def _history_entry(snapshot: dict) -> dict:
         "fallback_used": snapshot.get("fallback_used", False),
         "symbols_completed": len(snapshot["reports"]),
         "symbols_failed": len(snapshot["errors"]),
+        "symbols_partial": len(snapshot.get("partial_symbols", [])),
         "symbols": [
             {
                 "symbol": item.get("request", {}).get("symbol"),
@@ -176,6 +190,7 @@ def _history_entry(snapshot: dict) -> dict:
                 "rsi_14": item.get("technical_analysis", {}).get("rsi_14"),
                 "exchange": item.get("candle_window", {}).get("exchange"),
                 "recent_trade_live_verified": item.get("data_quality", {}).get("recent_trade_live_verified", False),
+                "data_status": item.get("candle_window", {}).get("data_status"),
             }
             for item in snapshot["reports"]
         ],
