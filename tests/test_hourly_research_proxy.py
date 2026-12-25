@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException
 import base64
 from fastapi.testclient import TestClient
@@ -10,10 +10,14 @@ client = TestClient(main.app)
 
 def _summary(symbol, exchange="bybit", fallback=True, verified=False):
     now = datetime.now(timezone.utc)
+    event_time = now - timedelta(milliseconds=500)
     trade = ({
         "exchange": exchange, "symbol": symbol,
-        "source_timestamp": now.isoformat(), "live_verified": True,
-        **({"freshness": {"age_ms": 500}} if exchange == "binance" else {"source_age_ms": 500}),
+        "source_timestamp": event_time.isoformat(), "received_at": now.isoformat(),
+        "data_status": "verified_recent_trade", "live_verified": True,
+        "price": "100", "size": "1",
+        "freshness": {"age_ms": 500, "max_age_ms": 30_000},
+        **({"source_age_ms": 500} if exchange == "bybit" else {}),
     } if verified else None)
     return {
         "report_type": "market_research_summary",
