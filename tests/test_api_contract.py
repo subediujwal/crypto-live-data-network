@@ -12,6 +12,9 @@ def test_openapi_includes_market_and_analysis_routes():
     assert "/api/v1/analysis/analyst/{symbol}" in paths
     assert "/api/v1/analysis/multi-timeframe/{symbol}" in paths
     assert "/api/v1/data-quality" in paths
+    assert "/api/v1/private-memory/status" in paths
+    assert "/api/v1/private-memory/entries" in paths
+    assert "/api/v1/private-memory/search" in paths
 
 
 def test_analysis_functions_are_documented_as_not_live_verified():
