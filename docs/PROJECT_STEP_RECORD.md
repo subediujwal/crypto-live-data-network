@@ -1431,3 +1431,8 @@ Known gaps:
 - Current PR #93 head after homepage reload and frontend fail-closed guard: 0b9e6c17a294a3fe8bb31b4136516b79f0073a94. PR is open/draft, mergeable=true, and synchronized with main (0 behind at last comparison).
 - Exact-head push run 51742320274 and pull_request run 51742387184 both failed before exposing any job steps (steps=null). The push run was retried once and again failed without a runner. Job logs are unavailable (BlobNotFound). No tests actually executed; do not mark the code as failed by test assertions or as passed.
 - Remaining gate is GitHub Actions runner allocation, followed by real backend/frontend/syntax execution and browser/provider verification. No merge or production deployment.
+
+
+## 2026-12-25 — Latest PR #93 CI attempt
+
+- Pull-request run 51742527897 for the updated documentation head failed before exposing any job steps (`steps=null`). This follows the same no-runner pattern as 51742320274 and 51742387184. No test command executed; exact-head verification remains blocked by runner allocation.
