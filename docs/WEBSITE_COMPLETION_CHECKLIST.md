@@ -22,7 +22,7 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - [x] Global Coin Search is implemented using the global coin catalogue API (`GET /api/v1/coins`); it is not dependent on a browser-preloaded Top 10,000 list.
 - [x] Search results open individual asset research profiles in a separate tab.
 - [x] Individual profiles expose provider-sourced detail sections and a historical daily candlestick chart where data is available.
-- [x] The website's redundant Top 10,000 directory and Top Gainers/Top Losers navigation/UI have been retired on the active feature branch. Keep the backend Top 10,000 API/cache only for optional future research use; do not restore the heavy directory without a demonstrated need.
+- [x] The heavy Top 10,000 browser directory remains retired. Separate Top 10 Gainers and Top 10 Losers panels and Global Coin Search inside Market are implemented in subediujwal/New-research PR #5 (draft); exact-head website CI passed, but live browser/iPhone verification and production release remain open.
 - [x] The smaller Top 100 market overview remains a distinct, useful market snapshot.
 - [x] A Binance USD-M Futures research panel exists for on-demand descriptive funding/open-interest/taker-flow/order-book and candle evidence; it does not use account or order endpoints.
 - [x] A separate three-timeframe Binance Spot market-signal panel exists (`GET /api/v1/analysis/signal/{symbol}`) and renders conditional BUY/SELL scenarios, 1h/4h/1d evidence, reference price, source/freshness state and quality reasons.
@@ -525,3 +525,15 @@ Known gaps:
 - Exact-head Actions run `51712848323` failed before runner allocation: job had `runner_id=0`, zero steps and no logs. No backend/frontend repository test results are claimed from this run. Isolated Python checks passed for the new continuity logic.
 - PR #90 remains draft; do not merge or deploy until full backend tests and browser/API smoke verification are possible.
 - Important remaining hourly limitation: the process-local report cache/history are cleared by Render Free sleep/restart. The manual archive workflow is not an automatic hourly publisher. Durable scheduling/persistence remains open and must not be described as already operational.
+
+
+## 2026-12-25 — Technical Analysis UI completion and provider licence gate
+
+- Canonical backend/API implementation is PR #90: https://github.com/subediujwal/crypto-live-data-network/pull/90, branch feat/technical-hourly-data-integrity. It includes strict fixed-interval candle continuity, exchange-time finality, separate Binance/Bybit close-boundary semantics and truthful on-demand hourly UI.
+- Additional UI audit found the Technical Analysis button was not wired and timeframe changes refreshed only the chart. The canonical PR #90 branch now wires the Run button and timeframe changes, rejects API responses unless completed_candles_only=true and at least 34 completed candles are confirmed, safely handles missing numeric values, and displays source/pair/timeframe/completed count/last close/completion reference/receipt/cache metadata.
+- Hourly cards now show the actual venue and last completed candle close, not a provider server timestamp mislabeled as a candle close. Existing API cache/history remain process-local; archive workflow is manual-only. No automatic hourly schedule is claimed.
+- PR #90 exact-head Actions runner availability remains blocked; latest tests must be rechecked on its current head. Do not claim repository tests passed until the job actually executes.
+- A separate duplicate PR #91 was created during the audit and is being closed after transferring its unique UI/docs findings into PR #90. Continue only on PR #90 to avoid duplicate changes.
+- CoinLore API documentation allows website use with attribution, but its separate Terms of Service prohibit copying/redistributing content without express written consent. Public display rights are ambiguous; written clarification is required before merging/deploying CoinLore-backed Global Coin Search (frontend PR #5 remains draft).
+- CoinPaprika Free is personal-use only and customer-facing redistribution requires Enterprise; no paid plan is authorized. Non-commercial intent alone does not settle public display rights.
+- Binance Spot market data is separately documented under CC BY-NC-SA 4.0 for non-commercial use with attribution; do not apply that licence to other providers.
