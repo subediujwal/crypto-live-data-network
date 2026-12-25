@@ -138,7 +138,7 @@ These four items were explicitly added by the owner and are urgent. Inspect only
 - [x] Add a conditional LONG/SHORT rule requiring 5m/15m EMA trend agreement and a 1m EMA/MACD/volume trigger; otherwise return HOLD with reasons.
 - [x] Add a dedicated website workspace showing Futures contract, 1m/5m/15m provenance, trade/mark reference, spread, entry range, stop and two ATR-derived targets. No leverage is assumed and no order action exists.
 - [x] Add a manual candidate-discovery endpoint and UI shortlist of up to 10 fresh, active USDT perpetuals ranked by 24h quote volume; candidate ranking is explicitly not a directional signal, and selected pairs require separate scalping analysis.
-- [x] Add a shared process-local 6-per-minute API budget and 15-second per-symbol cache.
+- [x] Add a shared process-local 12-per-minute budget across Futures research routes and a 15-second per-symbol cache.
 - [ ] Run new deterministic engine, adapter, API, request-budget and frontend regression tests on the exact branch head.
 - [ ] Verify the route against live public Binance Futures endpoints where accessible; do not bypass regional/provider restrictions.
 - [ ] Historical out-of-sample evaluation including fees, spread, slippage and funding; no profitability claim before this gate passes.
