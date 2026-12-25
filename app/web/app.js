@@ -889,6 +889,8 @@ if(scannerMarketRows)scannerMarketRows.addEventListener("click",async event=>{
 });
 if($("scanner-refresh"))$("scanner-refresh").addEventListener("click",()=>loadAllMarketScreen(true));
 if($("scanner-next-batch"))$("scanner-next-batch").addEventListener("click",runScannerNextBatch);
+if($("scanner-run-all"))$("scanner-run-all").addEventListener("click",runFullMarketResearch);
+if($("scanner-pause"))$("scanner-pause").addEventListener("click",pauseFullMarketResearch);
 if($("scanner-reset"))$("scanner-reset").addEventListener("click",resetScannerCursor);
 
 
