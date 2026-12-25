@@ -142,3 +142,23 @@ def test_publish_keeps_latest_and_only_last_24_history_entries(tmp_path):
     assert len(history["reports"]) == publisher.HISTORY_LIMIT
     assert history["reports"][-1]["generated_at"] == latest["generated_at"]
     assert history["reports"][-1]["symbols_completed"] == 5
+
+
+def test_last_successful_report_survives_an_unavailable_attempt(tmp_path):
+    out = tmp_path / "research"
+    stamp = "2026-12-25T12:00:00+00:00"
+    complete = publisher.build_snapshot(
+        [_report(symbol) for symbol in publisher.SYMBOLS], [], stamp,
+    )
+    publisher.publish(complete, out)
+    known_good = (out / "last-successful.json").read_text()
+    unavailable = publisher.build_snapshot(
+        [], [{"symbol": symbol, "error": "HTTP 503"} for symbol in publisher.SYMBOLS],
+        "2026-12-25T13:00:00+00:00",
+    )
+    publisher.publish(unavailable, out)
+    latest = json.loads((out / "latest.json").read_text())
+    preserved = json.loads((out / "last-successful.json").read_text())
+    assert latest["status"] == "unavailable"
+    assert preserved["status"] == "completed"
+    assert (out / "last-successful.json").read_text() == known_good
