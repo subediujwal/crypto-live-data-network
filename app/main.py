@@ -1481,11 +1481,10 @@ def get_research_summary(
             fallback_upstream_detail = primary_error.response_detail
             # Do not attempt a second venue when Binance explicitly denies access
             # or reports a legal/regional restriction. Respect the restriction.
-            if primary_error.status_code in (403, 429, 451):
-                # Do not use an alternate venue to evade explicit access, legal,
-                # or active rate-limit restrictions. HTTP 418 is handled below
-                # as Binance-only IP-ban failover: Binance remains in cooldown
-                # and Bybit is queried independently, never as a Binance proxy.
+            if primary_error.status_code in (403, 418, 429, 451):
+                # Do not call another venue after any explicit access, IP-ban, legal,
+                # or rate-limit restriction. The source-specific response is
+                # preserved and no alternate provider is queried.
                 headers = {"Retry-After": primary_error.retry_after} if primary_error.retry_after else None
                 raise HTTPException(
                     status_code=primary_error.status_code,
