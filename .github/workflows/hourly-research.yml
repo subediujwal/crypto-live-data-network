@@ -42,8 +42,8 @@ jobs:
             git push origin HEAD:main
           fi
 
-      - name: Mark an all-unavailable publisher result as failed
+      - name: Mark an unsuccessful collection run as failed
         if: steps.collect.outcome == 'failure'
         run: |
-          echo "The hourly report was saved, but all requested markets were unavailable."
+          echo "The collection step did not produce a successful hourly report; inspect its logs and the saved status report."
           exit 1
