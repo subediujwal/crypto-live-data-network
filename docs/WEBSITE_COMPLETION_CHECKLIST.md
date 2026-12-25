@@ -134,7 +134,7 @@ These four items were explicitly added by the owner and are urgent. Inspect the 
 
 - [x] Add a separate Binance USD-M Futures research path rather than relabeling the Spot signal.
 - [x] Request completed 1m/5m/15m Futures candles, exchange server time, same-contract recent trades, mark/funding, open interest and order-book depth.
-- [x] Require same-symbol/venue provenance, Binance server-time candle finality, contiguous intervals, minimum 50-candle windows, freshness limits, a fresh trade, fresh mark/funding and a fresh order book with spread no greater than 10 bps.
+- [x] Require same-symbol/venue provenance, Binance server-time candle finality, contiguous intervals, minimum 50-candle windows, freshness limits, a fresh trade, fresh mark/funding, positive fresh same-symbol open interest, and a fresh same-symbol Binance Futures order book with spread no greater than 10 bps.
 - [x] Add a conditional LONG/SHORT rule requiring 5m/15m EMA trend agreement and a 1m EMA/MACD/volume trigger; otherwise return HOLD with reasons.
 - [x] Add a dedicated website workspace showing Futures contract, 1m/5m/15m provenance, trade/mark reference, spread, entry range, stop and two ATR-derived targets. No leverage is assumed and no order action exists.
 - [x] Add a manual candidate-discovery endpoint and UI shortlist of up to 10 fresh, active USDT perpetuals ranked by 24h quote volume; candidate ranking is explicitly not a directional signal, and selected pairs require separate scalping analysis.
