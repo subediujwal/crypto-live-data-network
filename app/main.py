@@ -888,7 +888,7 @@ def get_multi_timeframe_analysis(
                         "source": "binance", "error": str(exc),
                         "upstream_status": exc.status_code, "retry_after": exc.retry_after,
                     }
-                    if exc.status_code in (403, 418, 429, 451):
+                    if exc.status_code in (403, 429, 451):
                         restricted_error = exc
 
         def append_deadline_row(interval: str, message: str | None = None):
@@ -945,7 +945,7 @@ def get_multi_timeframe_analysis(
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
             except ExchangeDataError as exc:
                 primary_error = exc
-                if exc.status_code in (403, 418, 429, 451):
+                if exc.status_code in (403, 429, 451):
                     restricted_error = exc
                     append_restricted_row(interval, exc)
                     continue
@@ -1217,9 +1217,11 @@ def get_research_summary(
             fallback_reason = str(primary_error)
             # Do not attempt a second venue when Binance explicitly denies access
             # or reports a legal/regional restriction. Respect the restriction.
-            if primary_error.status_code in (403, 418, 429, 451):
-                # Explicit access, legal, and rate-limit responses are never
-                # bypassed by retrying the same market on another venue.
+            if primary_error.status_code in (403, 429, 451):
+                # Do not use an alternate venue to evade explicit access, legal,
+                # or active rate-limit restrictions. HTTP 418 is handled below
+                # as Binance-only IP-ban failover: Binance remains in cooldown
+                # and Bybit is queried independently, never as a Binance proxy.
                 headers = {"Retry-After": primary_error.retry_after} if primary_error.retry_after else None
                 raise HTTPException(
                     status_code=primary_error.status_code,
