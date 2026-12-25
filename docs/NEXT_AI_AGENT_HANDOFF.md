@@ -1456,3 +1456,17 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Commit: `a2b445a4e28626496235486b406c2cd263da32bb` on `feat/private-ai-memory-workspace-20261225`, draft PR #116.
 - Exact-head GitHub Actions run was not visible at audit time. Prior exact-head jobs failed before runner allocation; no test execution is claimed. Full pytest/Node verification remains NOT VERIFIED.
 - Evidence and blocker recorded in issue #112. No merge, deployment, spending, secrets or production changes.
+
+
+
+## 2026-12-25 — Latest takeover continuation: Basic-auth throttle
+
+- Re-read the private-memory store/API, application middleware registration, access-control middleware, global request-budget middleware, memory API tests, security tests, workflow and feature docs on `feat/private-ai-memory-workspace-20261225`.
+- Verified repository visibility is `private`; the dedicated encrypted-memory branch is in the same private repository. This resolves the earlier open question about whether branch ciphertext would be publicly readable.
+- Found a concrete auth-control gap: Starlette middleware order puts AccessControlMiddleware outside GlobalRequestBudgetMiddleware. Invalid credentials are denied before route request budgets run, so existing memory quotas do not rate-limit password guessing.
+- Implemented per-ASGI-peer failed-auth throttling in `app/security.py`: 8 attempts/60 seconds; further attempts get 429 and Retry-After; successful auth clears that peer's window; bounded 2,048-peer map; no trust in X-Forwarded-For.
+- Added focused tests to `tests/test_security.py`. Documentation updated in `docs/PRIVATE_AI_MEMORY.md`.
+- Commits: `9f1f7ea83be4fc0cf33206c27dee1628a1e3d1a1` (middleware), `223eacff7faa52f678b1d6ff1c52d7f5ddc23eef` (tests), `742938deea1c15ae3e4cc11a1f51f3c1a71641f1` (private-memory security doc). Documentation updates to this handoff and AI project memory follow.
+- Latest exact-head Actions run `51803590124` / job `160152214464` failed before runner allocation (runner_id=0, empty runner_name, steps=[]). No test commands executed. A PR-triggered run was queued at the last status check; recheck before drawing a final CI conclusion.
+- Hosting caveat: if the ASGI peer address is a shared reverse-proxy address, visitors may share one bucket. Validate actual hosting topology before enabling private mode. This is not MFA or distributed protection.
+- PR #116 remains draft/open/unmerged; no production deployment, secrets, spending, merge or trade execution. Continue with exact-head CI check, executable test runtime, review of peer-address behavior, then remaining security audit. Keep all claims at source-audit level until tests run.
