@@ -1225,3 +1225,12 @@ PR #88 code head `91e08d081a9ba730de340be1b5a63d6d76bd5d07`; latest code change 
 - Latest exact-head Actions run `51713252258` failed before any steps executed; job had zero steps and no logs. Other PR #91 attempts behaved the same. This is a runner-allocation/billing gate, not a test result. No backend or frontend test suite result is verified for PR #91.
 - Next: inspect latest PR #91 state and workflow run, do not ask the user to run local commands (they have no computer). Continue static audit and independent fixture checks, then retry CI only if a no-cost runner becomes available. Keep draft; do not merge/deploy.
 - PR #88 remains draft and unverified. PR #89 remains untouched. No production deployment authorized.
+
+
+## 2026-12-25 — Provider terms clarification
+
+- Do not treat public-data licensing as cleared simply because the project is non-commercial.
+- CoinLore's API page says website use is allowed with attribution, but its separate Terms of Service prohibit copying/redistributing CoinLore content without express written consent. Exact scope is ambiguous; written clarification is required before public display/redistribution. New-research PR #5 must remain draft until this is resolved or public data exposure is removed.
+- CoinPaprika Free is personal-use only; its current pricing/licensing pages reserve customer-facing redistribution for Enterprise. No paid plan is authorized. Public website display remains a separate unresolved gate.
+- Binance Spot is separately documented under CC BY-NC-SA 4.0 for non-commercial use with attribution. Do not generalize this licence to CoinLore/CoinPaprika.
+- Updated source audit: docs/research/SOURCE_PROVIDER_AUDIT.md. No provider or code configuration was changed.
