@@ -1527,3 +1527,10 @@ Official terms screening added to docs/research/SOURCE_PROVIDER_AUDIT.md:
 - Kraken has public unauthenticated market-data endpoints, but the reviewed documentation did not establish redistribution rights.
 
 No new provider was integrated. No free long-term public reusable feed is cleared by this review. Keep public data-feed deployment blocked until written permission or a compliant private/internal architecture is confirmed. Sources and detailed distinctions are in SOURCE_PROVIDER_AUDIT.md.
+
+
+## 2026-12-25 — Step record: Binance-only hourly publisher gate
+
+- Publisher now rejects Bybit fallback even when it carries a valid Bybit server timestamp. The research API labels Bybit response time `bybit_response_server_time`; the Binance archive requires actual Binance venue, no fallback, and Binance exchange-server-time completion reference.
+- Added stale 1h close bound (3,660 seconds), minimum 34 completed candles/samples, timezone-aware timestamps, completed-only flags, and historical/live-verification separation. Added regression tests for all these cases and last-good preservation.
+- Latest source/test head `bc8e124daf82d740e655521c78cb9319278362b7`; Actions run `51717579412` queued. Previous `51717572869` failed before runner steps. No test pass is claimed.
