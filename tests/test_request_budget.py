@@ -96,6 +96,7 @@ def test_default_budgets_cover_expensive_routes_not_health_or_status():
         ("market-signal", "/api/v1/analysis/signal/"),
         ("analysis-candles", "/api/v1/analysis/binance/"),
         ("analysis-candles", "/api/v1/analysis/multi-timeframe/"),
+        ("bybit-market-signal", "/api/v1/analysis/bybit-signal/"),
         ("analysis-candles", "/api/v1/research/summary/"),
         ("analysis-candles", "/assistant/market/"),
         ("analyst-report", "/api/v1/analysis/analyst/"),
@@ -175,3 +176,12 @@ def test_analyst_report_budget_is_private_only_and_bounded():
     assert rule.limit == 3
     assert rule.window_seconds == 60
     assert rule.private_only is True
+
+
+def test_bybit_signal_budget_isolated_and_bounded():
+    rule = next(rule for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS if rule.path == "/api/v1/analysis/bybit-signal/")
+    assert rule.name == "bybit-market-signal"
+    assert rule.limit == 6
+    assert rule.window_seconds == 60
+    assert not rule.private_only
+

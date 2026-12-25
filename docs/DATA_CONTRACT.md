@@ -210,3 +210,12 @@ The hourly JSON files are currently written into a private GitHub repository. Pu
 - Bybit V5 kline responses carry an exchange response timestamp. Candle completion is classified against that timestamp; missing server time is rejected. Candle timestamps are bucket boundaries, not latest-trade timestamps, and `live_verified` remains false.
 - Technical analysis excludes incomplete candles. The current MACD(12,26,9) signal calculation requires at least 34 completed observations; fewer candles are unavailable rather than filled or extrapolated.
 - The hourly GitHub Actions workflow no longer runs on a cron schedule. It is available only through manual workflow dispatch for optional archival.
+
+
+### Bybit Spot signal classification
+- `insufficient_data`: one or more required 1h/4h/6h Bybit Spot windows or the fresh same-symbol trade is unavailable, stale, malformed, incomplete, or inconsistent; signal is HOLD.
+- `no_trade`: all required evidence is valid, but trend/momentum/structure alignment does not produce a setup; signal is HOLD.
+- `potential_setup_awaiting_confirmation`: all required evidence and alignment rules pass, but the latest completed 4h candle has not confirmed the prior 20-candle breakout or the current Bybit trade is no longer beyond the trigger; signal remains HOLD.
+- `verified_actionable_setup`: all evidence passes and the completed 4h candle close plus current Bybit Spot trade remain beyond the prior 20-candle trigger; BUY/SELL may be shown as a research signal. No order is ever executed.
+
+- Signal evidence-strength scores are heuristic weights, not probabilities or win rates. The API must report `historical_validation.status=not_performed` until a reproducible backtest/out-of-sample validation exists; no profitability or reliability claim is permitted.

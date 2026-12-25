@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from app.analysis.indicators import analyze_candles
 from app.analysis.analyst import TIMEFRAMES, build_analyst_report
 from app.analysis.market_signal import build_market_signal_report
+from app.analysis.bybit_signal_api import create_bybit_signal_router
 from app.cache import TTLCache
 from app.security import AccessControlMiddleware
 from app.request_budget import GlobalRequestBudgetMiddleware
@@ -37,6 +38,9 @@ binance_adapter = BinanceSpotAdapter()
 binance_futures_research_adapter = BinanceFuturesResearchAdapter()
 coinbase_adapter = CoinbaseAdapter()
 bybit_adapter = BybitAdapter()
+BYBIT_SIGNAL_DATA_ACCESS_ENABLED = os.getenv("BYBIT_SIGNAL_DATA_ACCESS_ENABLED", "false").strip().lower() in {
+    "1", "true", "yes", "on",
+}
 kraken_adapter = KrakenAdapter()
 coinpaprika_adapter = CoinPaprikaAdapter()
 coinlore_adapter = CoinLoreAdapter()
@@ -65,6 +69,9 @@ app.add_middleware(
     max_age=600,
 )
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+app.include_router(create_bybit_signal_router(
+    bybit_adapter, provider_access_enabled=lambda: BYBIT_SIGNAL_DATA_ACCESS_ENABLED,
+))
 
 def _find_request_budget_middleware(app_instance):
     current = app_instance.middleware_stack

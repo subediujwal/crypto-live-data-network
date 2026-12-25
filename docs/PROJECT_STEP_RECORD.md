@@ -1467,3 +1467,24 @@ Known gaps:
 - Render confirms the new instance started, passed `/api/v1/health` checks, and returned HTTP 200 for its root-page health request. No user-originated request for the new fingerprinted asset URLs has yet appeared in the logs, so actual client-side rendering remains pending confirmation.
 - GitHub Actions run `51767951275` failed before runner allocation: job `160038259784` has `steps=[]`, `runner_id=0`, and no runner name. Automated tests were NOT executed; do not claim they passed. The regression test is committed at `tests/test_homepage_cache_busting.py`.
 - Next verification: owner should open the production homepage once after this release. Check Render logs for HTTP 200 on the two fingerprinted static asset URLs; if they appear, the browser fetched the new CSS and JavaScript. Ask the owner whether the redesigned dark dashboard is now visible. Do not make another deployment unless evidence shows a remaining defect.
+
+
+## 2026-12-25 — Bybit Spot 1h/4h/6h regression coverage expansion
+- Continued from current main commit f68c0899146cceadf22e15695b90d58fb5ed0d92 on draft PR #123 / branch feat/public-bybit-1h-4h-6h-signal. The branch was 15 commits ahead and 0 behind main before this follow-up.
+- Source review confirmed the endpoint requests only Bybit Spot 1h, 4h and 6h candles plus a same-symbol Bybit Spot recent trade; it checks exchange/server and receipt timestamps, candle alignment/continuity/finality/OHLCV, trade freshness, and fails closed to HOLD. The route is read-only and has no execution capability.
+- Added focused regression cases in tests/test_bybit_signal.py for wrong venue/symbol/timeframe/category, candle gaps and finality mismatch, malformed OHLCV including booleans/NaN, server timestamp mismatch/missing clock, wrong/future/stale trade identity and event/receipt skew.
+- Test-only commit: 7dfaa59886f5dbac855561778579e4e856a6cd86. These tests have NOT been executed in a local test runtime or CI. The exact-head workflow lookup returned no run at the time of this note; do not report them as passing.
+- Live Bybit API smoke verification is NOT DONE. No market prices or eligible coin are certified by this implementation review. No production merge, deployment, paid resource or trading action occurred.
+- Release blockers remain: exact-head pytest and frontend suite execution, live Bybit read-only smoke test with advancing source timestamps, provider data-access/licensing review for public/AI processing, and owner approval before any production release.
+- Separate PR #116 private AI memory workspace remains draft and runtime-unconfigured; its credentials/encryption key have not been added to Render. Do not combine or deploy that feature as part of PR #123.
+
+
+## 2026-12-26 — Bybit 1h/4h/6h signal provider gate
+
+- PR #123 branch feat/public-bybit-1h-4h-6h-signal remains draft and is not merged. Latest committed source includes a route-level permission gate; this does not disable all Bybit use elsewhere in the older main branch, so broader public/AI exposure remains tracked in issue #114.
+- Bybit API Terms & Conditions, Schedule — Trading API Agreement, section 6.7 states that users/API clients must not repackage or resell the services, API or Service Data. Service Data is defined to include data/information returned through the API. The planned endpoint would expose Bybit-derived output from our hosted API, so require written Bybit clearance for owner-only hosted caching/API relay and ChatGPT-assisted analysis before enabling. Official PDF: https://www.bybitglobal.com/common-static/compliance/legal/BYBIT/df1923006718fbba8ba70d7d762b9866.pdf
+- Added BYBIT_SIGNAL_DATA_ACCESS_ENABLED=false default in application and .env.example. New Bybit signal route returns structured HTTP 503 with policy_gate=provider_terms_review before executor submission/upstream reads unless the owner has written permission and explicitly enables it.
+- Existing positive API tests inject provider_access_enabled=True only for fake adapters; added negative default-off regression with an adapter that raises if any candle or trade method is called. Invalid symbols are still validated as 422 before the provider permission check.
+- README now says the Bybit AI-facing endpoint is disabled pending permission. No Bybit provider request, key, production env change or deployment occurred.
+- Latest PR #123 head: d4697c853b47dddade1bb24f8c8bf4e8e37adc93. Push run 51840122032 and PR run 51840126839 were triggered; exact job/runner status must be checked. Previous runs on PR #123 failed before steps with steps=null; no complete test-suite evidence exists.
+- This gate applies only to the new endpoint in this PR branch. Other Bybit routes on deployed main remain under the wider release blocker in issue #114 and must not be described as globally disabled.
