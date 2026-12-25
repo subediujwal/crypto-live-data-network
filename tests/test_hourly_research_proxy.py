@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from fastapi import HTTPException
 import base64
 from fastapi.testclient import TestClient
@@ -7,7 +8,13 @@ from app import main
 client = TestClient(main.app)
 
 
-def _summary(symbol, exchange="bybit", fallback=True):
+def _summary(symbol, exchange="bybit", fallback=True, verified=False):
+    now = datetime.now(timezone.utc)
+    trade = ({
+        "exchange": exchange, "symbol": symbol,
+        "source_timestamp": now.isoformat(), "live_verified": True,
+        **({"freshness": {"age_ms": 500}} if exchange == "binance" else {"source_age_ms": 500}),
+    } if verified else None)
     return {
         "report_type": "market_research_summary",
         "request": {
@@ -15,14 +22,14 @@ def _summary(symbol, exchange="bybit", fallback=True):
             "requested_candles": 100, "fallback_used": fallback,
         },
         "candle_window": {
-            "exchange": exchange, "received_at": "2026-12-24T00:00:00+00:00",
+            "exchange": exchange, "received_at": now.isoformat(),
             "source": exchange + " public candles",
         },
         "technical_analysis": {
             "latest_close": "100", "trend": "bullish", "rsi_14": 55.0,
         },
-        "data_quality": {"recent_trade_live_verified": False},
-        "market_observation": None,
+        "data_quality": {"recent_trade_live_verified": verified},
+        "market_observation": trade,
     }
 
 
@@ -55,7 +62,8 @@ def test_hourly_research_latest_works_without_private_github_token(monkeypatch):
     body = response.json()
     assert body["report_type"] == "hourly_market_research"
     assert body["generation_mode"] == "on_demand_hourly_cache"
-    assert body["status"] == "completed"
+    assert body["status"] == "partial"
+    assert body["data_status"] == "partial_or_unavailable"
     assert body["sources"] == ["bybit"]
     assert body["fallback_used"] is True
     assert body["cache_status"] == "fresh"
@@ -66,11 +74,55 @@ def test_hourly_research_latest_works_without_private_github_token(monkeypatch):
         "symbols_scanned_successfully": 5,
         "symbols_failed": 0,
         "symbols_with_verified_recent_trade": 0,
+        "symbols_with_unverified_freshness": 5,
         "fallback_symbols": 5,
     }
     assert body["last_successful_scan_at"] == body["generated_at"]
-    assert body["last_complete_scan_at"] == body["generated_at"]
+    assert body["last_complete_scan_at"] is None
+    assert len(body["freshness_warnings"]) == 5
     assert "GITHUB_RESEARCH_READ_TOKEN" not in response.text
+
+
+
+def test_hourly_research_is_completed_only_when_each_symbol_has_fresh_trade(monkeypatch):
+    _reset_cache(monkeypatch)
+    calls = []
+
+    def fake_summary(symbol, interval, limit):
+        calls.append(symbol)
+        return _summary(symbol, exchange="bybit", fallback=True, verified=True)
+
+    monkeypatch.setattr(main, "get_research_summary", fake_summary)
+    response = client.get("/api/v1/research/hourly/latest")
+    body = response.json()
+    assert response.status_code == 200
+    assert body["status"] == "completed"
+    assert body["data_status"] == "fresh"
+    assert body["scan_counts"]["symbols_requested"] == 5
+    assert body["scan_counts"]["symbols_scanned_successfully"] == 5
+    assert body["scan_counts"]["symbols_failed"] == 0
+    assert body["scan_counts"]["symbols_with_verified_recent_trade"] == 5
+    assert body["scan_counts"]["symbols_with_unverified_freshness"] == 0
+    assert body["scan_counts"]["fallback_symbols"] == 5
+    assert body["last_complete_scan_at"] == body["generated_at"]
+    assert len(calls) == 5
+
+
+def test_hourly_report_exposes_stale_observation_without_promoting_to_fresh(monkeypatch):
+    _reset_cache(monkeypatch)
+
+    def fake_summary(symbol, interval, limit):
+        return _summary(symbol, exchange="binance", fallback=False, verified=False)
+
+    monkeypatch.setattr(main, "get_research_summary", fake_summary)
+    body = client.get("/api/v1/research/hourly/latest").json()
+    assert body["status"] == "partial"
+    assert body["scan_counts"]["symbols_scanned_successfully"] == 5
+    assert body["scan_counts"]["symbols_failed"] == 0
+    assert body["scan_counts"]["symbols_with_verified_recent_trade"] == 0
+    assert body["scan_counts"]["symbols_with_unverified_freshness"] == 5
+    assert body["cache_ttl_seconds"] == 300
+    assert body["last_complete_scan_at"] is None
 
 
 def test_hourly_research_latest_is_cached_and_history_is_process_local(monkeypatch):
@@ -228,6 +280,35 @@ def test_research_summary_does_not_fallback_on_binance_regional_restriction(monk
     assert detail["upstream_status"] == 451
     assert detail["fallback_attempted"] is False
     assert calls == []
+
+
+
+def test_binance_access_and_rate_limit_statuses_never_trigger_bybit_fallback(monkeypatch):
+    from app.exchanges.binance import ExchangeDataError
+
+    for status in (403, 418, 429, 451):
+        main._RESEARCH_SUMMARY_CANDLE_CACHE.clear()
+        calls = []
+
+        def restricted(*args, **kwargs):
+            raise ExchangeDataError(
+                f"Binance restricted with HTTP {status}.",
+                status_code=status, retry_after="45",
+                response_detail={"message": "source restriction"},
+            )
+
+        def bybit_should_not_run(*args, **kwargs):
+            calls.append(True)
+            raise AssertionError("Bybit must not be used to evade a primary venue restriction.")
+
+        monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", restricted)
+        monkeypatch.setattr(main.bybit_adapter, "get_klines", bybit_should_not_run)
+        response = client.get("/api/v1/research/summary/BTCUSDT?interval=1h&limit=100")
+        assert response.status_code == status
+        assert response.headers["retry-after"] == "45"
+        assert response.json()["detail"]["upstream_detail"] == {"message": "source restriction"}
+        assert response.json()["detail"]["fallback_attempted"] is False
+        assert calls == []
 
 
 def test_research_summary_returns_retryable_status_for_transient_provider_failures(monkeypatch):
