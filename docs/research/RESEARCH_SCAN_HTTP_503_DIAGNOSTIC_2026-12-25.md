@@ -184,4 +184,9 @@ The latest PR-head Actions run `51811245580` (run number 3872) and rerun attempt
 
 ### Exact-head CI recheck — 2026-12-25 16:02 UTC
 
-The latest exact-head run observed for PR #121 was `51811312254` on head `9360fac717e45e956a2b16d605197524f02fe2496` (PR API head: `9360fac717b981183e45e956b9f2a26a778a2706`). The run failed before test execution; its only job `160176742822` had `steps: null` and no logs. No test assertion results are available. See the final audit file for the full code-change inventory and completion gates.
+The latest exact-head run observed for PR #121 was `51811312254` on head `9360fac717b981183e45e956b9f2a26a778a2706` (PR API head: `9360fac717b981183e45e956b9f2a26a778a2706`). The run failed before test execution; its only job `160176742822` had `steps: null` and no logs. No test assertion results are available. See the final audit file for the full code-change inventory and completion gates.
+
+
+### Cached report freshness safeguard — 2026-12-25
+
+A cached completed hourly report is now rechecked against each fresh trade's actual event timestamp, receipt timestamp and same-venue identity before it can be served. If a once-fresh event is older than its allowed 30-second window, the cached report is discarded and a fresh scan is generated. The dashboard adds report-cache age to each stored event age before displaying the fresh state. A regression test verifies that an expired cached event triggers a rescan. Exact-head Actions run `51811552442` also failed before any steps ran (`steps: null`, no logs). The detailed evidence remains in [RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md](RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md).
