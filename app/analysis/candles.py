@@ -20,6 +20,10 @@ def continuity_error(
     """
     if isinstance(interval_ms, bool) or not isinstance(interval_ms, int) or interval_ms <= 0:
         return "The candle interval must be a positive integer number of milliseconds."
+    if not isinstance(candles, list) or not candles:
+        return "Candle history must be a non-empty list."
+    if not isinstance(close_time_inclusive, bool):
+        return "The candle close-time convention must be explicitly boolean."
     step = timedelta(milliseconds=interval_ms)
     expected_close_delta = step - timedelta(milliseconds=1) if close_time_inclusive else step
     previous = None
