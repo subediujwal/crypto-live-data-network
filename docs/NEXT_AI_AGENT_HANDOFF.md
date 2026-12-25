@@ -1486,3 +1486,11 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Exact-head Actions run 51779034237 failed; job 160073871343 returned steps=null and logs 404 BlobNotFound. No test command ran. Local clone also fails on github.com DNS. CI remains NOT VERIFIED.
 - Help needed: ask another agent/operator to inspect hosted Actions runner availability/provisioning without upgrading or spending; or run the exact workflow commands in an already available environment and return complete output. Do not bypass or skip tests.
 - Isolated V8 syntax/UI checks pass, but no full suites/browser/live endpoint checks. Keep PR #103 draft; production stays unchanged and autoDeploy off.
+
+
+## 2026-12-25 — Scanner UI batch-size correction checkpoint
+- Found a mismatch during re-review: scanner UI requested three symbols per research batch while the regression test and documented user-facing behavior expected two. Corrected the UI query to `batch_size=2` in commit `1d3044dcb9214bfaf753a2369ffbce5372811812`.
+- Fetched current branch app.js and frontend regression test after the commit; confirmed UI query is batch_size=2, no batch_size=3 query remains, and test expectation is batch_size=2.
+- Exact-head CI lookup for `1d3044dcb9214bfaf753a2369ffbce5372811812` returned no push/PR runs and no status checks at inspection time. Prior docs head `a251cc9d9f7fde153e88a97b595ee8e5425bca54` had runs `51778986781` and `51778988868` fail with jobs returning `steps=null`; no test commands or logs were available. Tests remain NOT VERIFIED.
+- Continue by inspecting the exact current branch head, then pursue real execution of `python -m pip install -e ".[dev]"`, `node --check app/web/app.js`, `pytest -q`, and `node --test tests/frontend_market_data.test.cjs` on a functioning existing runner/local environment. Do not spend or upgrade. Also complete browser desktop/mobile and reachable development API checks, especially exact-symbol profile lookup and Binance Spot pair candles.
+- PR #103 stays draft. Production remains unchanged; keep Render auto-deploy off and do not deploy without explicit user approval.
