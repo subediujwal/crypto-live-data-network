@@ -117,3 +117,19 @@ def test_analysis_rejects_non_mapping_rows_even_when_finality_metadata_is_presen
     candles[20] = None
     with pytest.raises(ValueError, match="Every candle must be a mapping"):
         analyze_candles(candles)
+
+
+def test_analysis_rejects_mixed_or_non_boolean_finality_metadata():
+    candles = _valid_ohlcv_candles()
+    for candle in candles:
+        candle["is_closed"] = True
+    del candles[20]["is_closed"]
+    with pytest.raises(ValueError, match="finality metadata must be present and boolean"):
+        analyze_candles(candles)
+
+    candles = _valid_ohlcv_candles()
+    for candle in candles:
+        candle["is_closed"] = True
+    candles[20]["is_closed"] = "true"
+    with pytest.raises(ValueError, match="finality metadata must be present and boolean"):
+        analyze_candles(candles)
