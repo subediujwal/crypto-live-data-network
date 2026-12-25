@@ -160,9 +160,7 @@ async function loadTopCoins(){
   renderTopCoins();
   const cache=data.cache_status==="cached"?" · cached "+Number(data.cache_age_seconds||0).toFixed(0)+"s":" · refreshed";
   $("top-coins-updated").textContent=(data.source||"CoinGecko")+" · "+(data.received_at?new Date(data.received_at).toLocaleString():"receipt time unavailable")+cache;
-  const sourceDescription=data.fallback_for
-   ?"CoinGecko fallback is disabled; provider returned unexpected fallback metadata. Aggregated observations are not exchange-specific trades or executable liquidity."
-   :safe(data.source)+" · top 100 ordered by reported USD market capitalization · "+safe(data.data_status)+" · live_verified=false. Aggregated market capitalization and prices are not exchange-specific trades or executable liquidity.";
+  const sourceDescription=safe(data.source)+" · top 100 ordered by reported USD market capitalization · "+safe(data.data_status)+" · live_verified=false. Aggregated market capitalization and prices are not exchange-specific trades or executable liquidity.";
   const sourceCredit='<a class="provider-attribution" href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">Data provided by CoinGecko</a>';
   $("top-coins-source").innerHTML=sourceDescription+" · "+sourceCredit;
  }catch(e){
@@ -424,7 +422,7 @@ function drawCoinResearchCandles(section){
  const firstDate=new Date(candles[0].time),lastDate=new Date(last.time);
  const received=section.received_at?new Date(section.received_at):null;
  const source=section.source_timestamp||"not supplied by provider";
- meta.textContent=candles.length+" OHLC candles · +firstDate.toLocaleDateString()+" — "+lastDate.toLocaleDateString()+" · source timestamp "+source+" · service received "+(received&&!Number.isNaN(received.getTime())?received.toLocaleString():"not supplied")+" · CoinGecko aggregated USD OHLC; no volume supplied; not live-verified.";
+ meta.textContent=candles.length+" OHLC candles · "+firstDate.toLocaleDateString()+" — "+lastDate.toLocaleDateString()+" · source timestamp "+source+" · service received "+(received&&!Number.isNaN(received.getTime())?received.toLocaleString():"not supplied")+" · CoinGecko aggregated USD OHLC; no volume supplied; not live-verified.";
 }
 async function loadCoinResearch(assetId,rank=0){
  if(coinResearchLoading){coinResearchPending={assetId:String(assetId),rank:Number(rank)||0};return;}
