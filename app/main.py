@@ -888,10 +888,27 @@ def get_homepage_market_signals() -> dict:
             symbol: _ANALYST_FETCH_EXECUTOR.submit(_homepage_signal_for_symbol, symbol)
             for symbol in HOMEPAGE_SIGNAL_SYMBOLS
         }
+        # One deadline covers the entire five-market scan. Per-future timeouts
+        # would otherwise allow five consecutive waits of the full timeout.
+        deadline = time.monotonic() + MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS + 13
         results = []
         for symbol, future in futures.items():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                future.cancel()
+                results.append({
+                    "symbol": symbol, "signal": "HOLD", "research_status": "timeout",
+                    "price": None, "quote_currency": "USDT", "live_verified": False,
+                    "source_timestamp": None, "generated_at": datetime.now(timezone.utc).isoformat(),
+                    "data_quality": {
+                        "candle_coverage": "unavailable", "trade_reference": "unavailable_or_stale",
+                        "reasons": ["The shared five-market research deadline expired; no directional result is inferred."],
+                        "source": "Binance Spot three-timeframe analysis",
+                    },
+                })
+                continue
             try:
-                results.append(future.result(timeout=MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS + 13))
+                results.append(future.result(timeout=remaining))
             except FutureTimeoutError:
                 future.cancel()
                 results.append({
@@ -900,7 +917,7 @@ def get_homepage_market_signals() -> dict:
                     "source_timestamp": None, "generated_at": datetime.now(timezone.utc).isoformat(),
                     "data_quality": {
                         "candle_coverage": "unavailable", "trade_reference": "unavailable_or_stale",
-                        "reasons": ["The bounded research request timed out; no directional result is inferred."],
+                        "reasons": ["The shared five-market research deadline expired; no directional result is inferred."],
                         "source": "Binance Spot three-timeframe analysis",
                     },
                 })
