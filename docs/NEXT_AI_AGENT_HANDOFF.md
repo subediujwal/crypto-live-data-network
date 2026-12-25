@@ -1,5 +1,16 @@
 # Next AI Agent Handoff — Crypto Live Data Network
 
+## 2026-12-25 — Independent review of the owner-provided AI integration archive
+
+- Archive `Crypto-Live-Data-AI-Integration-Review.zip` independently inspected; its standalone Python 3.11 test suite passed **17/17** locally (0.521s, mocked upstreams and loopback HTTP/MCP only).
+- The archive's prior claim that repository inspection was blocked is superseded: connected GitHub access inspected both repositories and their relevant branches.
+- The API feature branch `claude/integrated-feed-reliability` already contains project-native `app/ai_snapshot.py` and `app/ai_routes.py`, JSON snapshot and read-only MCP routes, OpenAPI docs, request budgets, and tests. Do not copy the archive's standalone server or replace existing adapters.
+- The website branch `website` remains a Binance USDⓈ-M Futures browser application. The archive's example website client is spot/USD-oriented and is not a drop-in replacement.
+- Archive comparison and source-review findings (candle-count completeness, future candle timestamp acceptance, MCP JSON-RPC/tool argument validation, URL-token exposure, and private-mode incompatibility) are recorded in `docs/audits/2026-12-25-archive-integration-review.md`.
+- Feature branch head reviewed: `ae8776667cd7070a8770651496f2c1b1cc799dcd`. Exact-head Actions run `51757192936` failed; retry attempt 2 also failed. Job steps/logs were unavailable, so the failure cause is NOT VERIFIED. No open PR was found.
+- No application code, merge, production setting, or deployment was changed by the archive review. Live exchange responses and ChatGPT account registration remain NOT VERIFIED.
+- Next: resolve exact-head CI, add tests/fixes for the identified AI snapshot/MCP edge cases, then review access/licensing before merge or deployment. Production deployment remains unauthorized.
+
 **Current status — 2026-12-25 (verified from GitHub main)**
 
 **Market search and Technical Analysis audit — 2026-12-25**
