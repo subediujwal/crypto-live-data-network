@@ -78,3 +78,10 @@ No exchange credentials, account endpoints, trading orders, automated trading, p
 - The manual reload control now requests /api/v1/analysis/homepage-signals?force_refresh=true. The backend bypasses a still-valid complete/partial cache only when the cache age reaches the 60-second force-refresh cooldown; within the cooldown it returns the cached result and exposes cache_status=cached. For partial/all-unavailable states, the shorter adaptive cache TTL remains authoritative.
 - Added a backend regression that makes an initial scan, confirms an immediate forced request remains cached, advances the monotonic clock beyond the cooldown, and confirms a new five-market scan runs. Added a frontend regression asserting the button sends the force-refresh query.
 - README now documents the cooldown.
+
+
+## Manual refresh implementation details
+
+- The frontend manual reload now calls /api/v1/analysis/homepage-signals?force_refresh=true. The backend honours the force flag only after min(cached report TTL, 60 seconds) has elapsed; during cooldown it returns the cached report and labels cache_status=cached.
+- Added backend test test_homepage_manual_refresh_bypasses_cache_after_cooldown and frontend test manual homepage reload requests a rate-limited fresh scan. The endpoint's limitations text now documents the 300/60/15-second adaptive cache periods.
+- Current app/test head after these changes is recorded in the project handoff; full CI remains blocked by Actions jobs with no exposed steps.
