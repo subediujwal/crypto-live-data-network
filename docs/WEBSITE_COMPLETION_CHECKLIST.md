@@ -717,3 +717,13 @@ Implementation branch is draft work only; the live site is unchanged.
 - Exact-head runs `51795313758` and `51795306367` both completed as failures; jobs `160125856674` and `160125831562` returned `steps=null` and `logs_url=null`. No test command executed.
 - Inspected `.github/workflows/tests.yml`: it requests the standard `ubuntu-latest` hosted runner and then runs checkout, Python 3.12 setup, editable dev dependency install, Node syntax check, `pytest -q`, and the frontend regression suite. No custom self-hosted runner label or unusual runner provisioning configuration is present in that workflow. This source inspection cannot establish the repository's Actions entitlement/settings or GitHub service health.
 - Issue #112 remains the durable infrastructure blocker. Repeated pre-step failures mean CI status is unverified, not a test failure. Do not keep generating documentation-only commits or blind reruns just to trigger more identical jobs.
+
+
+### 2026-12-25 — Futures provider-restriction fail-fast correction
+
+- [x] Re-audited the current PR #107 adapter and found that get_scalping_research() continued requesting later Binance endpoints after a 403/418/429/451 response, contrary to the documented no-fallback/stop-on-restriction policy.
+- [x] Updated the adapter to stop issuing upstream requests immediately after the first access/rate restriction, mark unrequested sections unavailable, and preserve the original provider error without duplicating it across synthetic unavailable sections.
+- [x] Added regression tests for a regional restriction on the first server-time request (HTTP 451) and a restriction on the subsequent mark/funding request (HTTP 403); both assert that no later endpoint is called.
+- [ ] Execute the new regression tests and full suite on the exact current head. The new push run 51795890770 on befe4283123beaea855d80acda1747b5db6b4050 failed before runner allocation; job 160127713382 has steps=null and logs_url=null. The preceding intermediate run 51795822132 / job 160127492508 failed the same way. No test command ran.
+- [x] Re-audited current PR file lists against main: PR #107 changes 16 application/test/documentation files and does not modify workflows, deployment configuration or secrets; PR #111 changes six theme/documentation/test files and does not modify backend/API behavior or workflows.
+- [ ] Keep automated verification NOT VERIFIED until a runner actually executes the test steps. Keep both PRs draft; no merge or deployment.
