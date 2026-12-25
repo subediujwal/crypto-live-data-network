@@ -1,7 +1,10 @@
+from datetime import datetime, timedelta, timezone
+
 from app.analysis.analyst import TIMEFRAMES, build_analyst_report
 
 
 GENERATED = "2026-12-25T12:00:00+00:00"
+SOURCE_MS = int((datetime.fromisoformat(GENERATED) - timedelta(minutes=1)).timestamp() * 1000)
 
 
 def _timeframes(*, trend="bullish", missing_indicators=False):
@@ -9,6 +12,7 @@ def _timeframes(*, trend="bullish", missing_indicators=False):
     for timeframe in TIMEFRAMES:
         analysis = {
             "sample_size": 250,
+            "completed_candles_only": True,
             "trend": trend,
             "rsi_14": None if missing_indicators else (62.0 if trend == "bullish" else 38.0),
             "macd_histogram": None if missing_indicators else (1.25 if trend == "bullish" else -1.25),
@@ -27,10 +31,12 @@ def _timeframes(*, trend="bullish", missing_indicators=False):
             "data_status": "historical_ohlcv",
             "source": "Binance Spot OHLCV",
             "source_url": "https://data-api.binance.vision/api/v3/klines",
-            "source_timestamp": 1766667599999,
+            "source_timestamp": SOURCE_MS,
             "source_timestamp_semantics": "last_completed_candle_close_time_ms",
-            "latest_completed_candle_close_time": 1766667599999,
+            "latest_completed_candle_close_time": SOURCE_MS,
             "completed_candles_only": True,
+            "completion_time_reference": "exchange_server_time",
+            "candle_continuity": "verified",
             "received_at": GENERATED,
             "analysis_candle_count": 250,
             "analysis": analysis,
@@ -244,8 +250,8 @@ def test_timeframe_summary_preserves_candle_source_and_event_receipt_timestamps(
     assert row["exchange"] == "binance"
     assert row["source"] == "Binance Spot OHLCV"
     assert row["source_url"] == "https://data-api.binance.vision/api/v3/klines"
-    assert row["source_timestamp"] == 1766667599999
-    assert row["latest_completed_candle_close_time"] == 1766667599999
+    assert row["source_timestamp"] == SOURCE_MS
+    assert row["latest_completed_candle_close_time"] == SOURCE_MS
     assert row["source_timestamp_semantics"] == "last_completed_candle_close_time_ms"
     assert row["received_at"] == GENERATED
     assert row["completed_candles_only"] is True
@@ -264,3 +270,30 @@ def test_missing_candle_source_timestamp_is_reported_as_partial_provenance():
     )
     assert report["data_quality"]["source_timestamp_coverage"] == "partial"
     assert report["data_quality"]["source_timestamped_timeframes"] == 4
+
+
+def test_analyst_scenarios_require_server_time_verified_contiguous_4h_data():
+    rows = _timeframes()
+    four_hour = next(row for row in rows if row["timeframe"] == "4h")
+    four_hour["completion_time_reference"] = "local_receipt_time"
+
+    report = build_analyst_report(
+        "BTCUSDT", rows, [_trade("binance", "USDT", 100)], generated_at=GENERATED
+    )
+
+    assert report["research_status"] == "no_opportunity"
+    assert report["scenarios"] == {"bullish": None, "bearish": None}
+    assert "4h" in report["data_quality"]["missing_timeframes"]
+    assert any("verified against Binance server time" in reason for reason in report["no_opportunity_reasons"])
+
+
+def test_analyst_rejects_candle_evidence_for_a_different_symbol():
+    rows = _timeframes()
+    rows[0]["symbol"] = "ETHUSDT"
+
+    report = build_analyst_report(
+        "BTCUSDT", rows, [_trade("binance", "USDT", 100)], generated_at=GENERATED
+    )
+
+    assert "15m" in report["data_quality"]["missing_timeframes"]
+    assert report["timeframes"][0]["data_status"] == "unavailable"
