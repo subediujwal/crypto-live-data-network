@@ -51,6 +51,7 @@ _MULTI_TIMEFRAME_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_S
 MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS = 12.0
 _RESEARCH_SUMMARY_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=256)
 _BINANCE_SPOT_UNIVERSE_CACHE = TTLCache(ttl_seconds=60, max_entries=1)
+_BINANCE_SPOT_MARKET_SCREEN_CACHE = TTLCache(ttl_seconds=60, max_entries=1)
 WEB_DIR = Path(__file__).parent / "web"
 app.add_middleware(GlobalRequestBudgetMiddleware)
 app.add_middleware(AccessControlMiddleware)
@@ -506,6 +507,131 @@ def get_binance_spot_usdt_universe() -> dict:
         }
     except ExchangeDataError as exc:
         raise _upstream_http_error(exc, "binance") from exc
+
+
+@app.get("/api/v1/scanner/binance-spot/screen", tags=["market scanner"])
+def get_binance_spot_market_screen() -> dict:
+    """Screen every currently eligible Binance Spot USDT pair using one 24h snapshot."""
+    def load_screen():
+        metadata = binance_adapter.get_exchange_info()
+        universe = build_binance_spot_usdt_universe(metadata)
+        ticker_snapshot = binance_adapter.get_all_24h_stats()
+        tickers = {row["symbol"]: row for row in ticker_snapshot["symbols"]}
+        screened, unavailable = [], []
+        for market in universe["eligible_symbols"]:
+            row = tickers.get(market["symbol"])
+            if row is None:
+                unavailable.append({
+                    "symbol": market["symbol"],
+                    "reason": "missing_from_24h_ticker_snapshot",
+                    "data_status": "unavailable",
+                })
+                continue
+            screened.append({
+                **market, **row,
+                "quote_volume": row["quote_volume"],
+                "price_change_percent": row["price_change_percent"],
+                "trade_count": row["trade_count"],
+                "screening_basis": "Binance rolling 24-hour ticker; not latest-trade verification.",
+            })
+        screened.sort(key=lambda row: (
+            -float(row["quote_volume"]), row["symbol"]
+        ))
+        return {
+            "schema_version": "1.0",
+            "exchange": "binance", "market_type": "spot", "quote_asset": "USDT",
+            "status": "screened" if screened else "unavailable",
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "universe_source": metadata["source_url"],
+            "universe_received_at": metadata["received_at"],
+            "ticker_source": ticker_snapshot["source_url"],
+            "ticker_received_at": ticker_snapshot["received_at"],
+            "coverage": {
+                "eligible_total": universe["eligible_count"],
+                "screened": len(screened),
+                "ticker_unavailable": len(unavailable),
+                "excluded": universe["excluded_count"],
+                "detailed_analysis_complete": 0,
+                "detailed_analysis_pending": len(screened),
+            },
+            "ranked_markets": screened,
+            "unavailable_markets": unavailable,
+            "excluded_count": universe["excluded_count"],
+            "limitations": [
+                "All eligible Binance Spot USDT pairs are matched against the venue-wide rolling 24-hour ticker snapshot.",
+                "Ranking is by quote-volume activity and is not a directional signal or recommendation.",
+                "Rolling 24-hour ticker statistics have no latest-trade event timestamp and are not live-trade verification.",
+                "The screen is cached for 60 seconds in process memory; cache state is not durable across restarts or instances.",
+            ],
+        }
+
+    try:
+        result, cache_status, cache_age = _BINANCE_SPOT_MARKET_SCREEN_CACHE.get_or_create(
+            "binance_spot_usdt_screen", load_screen
+        )
+        return {**result, "cache_status": cache_status, "cache_age_seconds": cache_age}
+    except ExchangeDataError as exc:
+        raise _upstream_http_error(exc, "binance") from exc
+
+
+@app.get("/api/v1/scanner/binance-spot/research-batch", tags=["market scanner"])
+def get_binance_spot_research_batch(
+    offset: int = Query(default=0, ge=0),
+    batch_size: int = Query(default=2, ge=1, le=3),
+) -> dict:
+    """Research a bounded slice of the ranked screen; offset is a resumable client cursor."""
+    screen = get_binance_spot_market_screen()
+    markets = screen.get("ranked_markets", [])
+    total = len(markets)
+    selected = markets[offset:offset + batch_size]
+    reports, unavailable = [], []
+    for market in selected:
+        symbol = market["symbol"]
+        try:
+            report = get_public_market_signal(symbol)
+            reports.append({
+                "symbol": symbol, "status": report.get("status", "unknown"),
+                "report": report,
+            })
+        except HTTPException as exc:
+            detail = exc.detail
+            unavailable.append({
+                "symbol": symbol, "status": "unavailable",
+                "reason": detail if isinstance(detail, (str, dict)) else str(detail),
+                "upstream_status": exc.status_code,
+            })
+        except Exception as exc:
+            unavailable.append({
+                "symbol": symbol, "status": "unavailable",
+                "reason": str(exc), "upstream_status": None,
+            })
+    next_offset = offset + len(selected)
+    finished = next_offset >= total
+    return {
+        "schema_version": "1.0",
+        "exchange": "binance", "market_type": "spot", "quote_asset": "USDT",
+        "status": "completed" if finished else "in_progress",
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "cursor": {"offset": offset, "next_offset": next_offset,
+                   "batch_size": batch_size, "total_ranked": total,
+                   "finished": finished},
+        "coverage": {
+            "eligible_total": screen["coverage"]["eligible_total"],
+            "screened": screen["coverage"]["screened"],
+            "detailed_analysis_attempted_this_batch": len(selected),
+            "detailed_analysis_complete_this_batch": len(reports),
+            "detailed_analysis_unavailable_this_batch": len(unavailable),
+            "detailed_analysis_remaining_after_batch": max(0, total - next_offset),
+        },
+        "reports": reports, "unavailable": unavailable,
+        "limitations": [
+            "Call the next_offset cursor repeatedly until finished=true to process the full ranked universe.",
+            "The cursor is caller-managed and stateless; persist it client-side to resume after a restart.",
+            "Each detailed report independently enforces completed Binance Spot 1h/4h/1d candles and a fresh same-symbol trade; incomplete evidence remains HOLD or unavailable.",
+            "A batch contains at most three symbols to bound request duration and upstream load.",
+            "No background scheduler is implied; this endpoint advances only when called.",
+        ],
+    }
 
 
 @app.get("/api/v1/prices/{symbol}", tags=["market data"])
