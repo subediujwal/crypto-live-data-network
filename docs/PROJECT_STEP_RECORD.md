@@ -1467,3 +1467,9 @@ Known gaps:
 - Render confirms the new instance started, passed `/api/v1/health` checks, and returned HTTP 200 for its root-page health request. No user-originated request for the new fingerprinted asset URLs has yet appeared in the logs, so actual client-side rendering remains pending confirmation.
 - GitHub Actions run `51767951275` failed before runner allocation: job `160038259784` has `steps=[]`, `runner_id=0`, and no runner name. Automated tests were NOT executed; do not claim they passed. The regression test is committed at `tests/test_homepage_cache_busting.py`.
 - Next verification: owner should open the production homepage once after this release. Check Render logs for HTTP 200 on the two fingerprinted static asset URLs; if they appear, the browser fetched the new CSS and JavaScript. Ask the owner whether the redesigned dark dashboard is now visible. Do not make another deployment unless evidence shows a remaining defect.
+
+
+### 2026-12-25 — unified dark theme rebased onto current main
+- Rebuilt the all-pages dark theme as a clean branch from current `main` because prior PR #105 targeted an outdated base and diverged (11 ahead / 7 behind at audit).
+- Ported the existing dark theme CSS block onto current `app/web/styles.css`, updated the stylesheet cache key, and added frontend regression assertions for in-app backgrounds, resource menu, Futures controls, footer and mobile navigation.
+- No API or trading behavior changed. Exact-head CI and browser visual review remain pending; no merge or deployment.

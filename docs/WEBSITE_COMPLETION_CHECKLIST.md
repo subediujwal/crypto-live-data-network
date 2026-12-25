@@ -660,3 +660,12 @@ Implementation branch is draft work only; the live site is unchanged.
 - [ ] End-user browser verification of the rendered dark theme and fingerprinted CSS/JS responses is still pending. The available web retrieval client cannot access this Render host; ask owner to open the site and hard-refresh once, then inspect Render request logs for the new asset URLs if further proof is needed.
 - [ ] GitHub Actions runner allocation remains unavailable; automated pytest/CI checks were not executed. Eight independent source-level static checks passed earlier, but must not be represented as automated tests.
 - Note: production release was intentionally made at the owner's explicit request despite the disclosed CI and browser-visual verification gaps.
+
+
+### Unified dark theme synchronization — 2026-12-25
+- [x] Recreate the theme branch from current `main` rather than merging a stale divergent history.
+- [x] Port shared dark styling to current stylesheet and change the cache-busting key.
+- [x] Add frontend assertions for dark styles across in-app sections, menus, forms and mobile navigation.
+- [ ] Obtain exact-head CI pass.
+- [ ] Verify desktop/tablet/iPhone visual appearance and contrast, including charts and dynamic content.
+- [ ] Merge after checks; production deployment remains separately approval-gated.
