@@ -434,3 +434,21 @@ test("homepage treats missing 24h changes as unavailable and excludes them from 
   assert.match(elements.get("home-losers").innerHTML, /BET/);
   assert.doesNotMatch(elements.get("home-losers").innerHTML, /BTC|USDT|MISS/);
 });
+
+
+test("homepage describes research as on-demand and does not imply an active hourly schedule", () => {
+  assert.match(html, /ON-DEMAND RESEARCH/);
+  assert.match(html, /<h2>Market research<\/h2>/);
+  assert.match(html, /The report is generated on demand by the research API/);
+  assert.doesNotMatch(html, /AUTOMATIC RESEARCH|HOURLY TARGET|Next scheduled check|scheduled GitHub Actions workflow/i);
+  assert.doesNotMatch(html, /id="research-next-at"/);
+  const rendererStart = source.indexOf("function renderHourlyResearch(report){");
+  const rendererEnd = source.indexOf("\nasync function loadHourlyResearch", rendererStart);
+  assert.notEqual(rendererStart, -1);
+  assert.notEqual(rendererEnd, -1);
+  const renderer = source.slice(rendererStart, rendererEnd);
+  assert.doesNotMatch(renderer, /research-next-at|SCHEDULE DELAYED|scheduled research completed|hourly schedule appears overdue/i);
+  assert.match(renderer, /Latest research report loaded/);
+  assert.match(renderer, /REPORT STALE/);
+  assert.match(source, /title:"Market Research",description:"On-demand BTC/);
+});
