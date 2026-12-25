@@ -601,7 +601,8 @@ def get_binance_spot_research_batch(
     reports, unavailable = [], []
     provider_restricted = False
     retry_after_seconds = None
-    for market in selected:
+    restriction_offset = None
+    for selected_index, market in enumerate(selected):
         symbol = market["symbol"]
         try:
             report = get_public_market_signal(symbol)
@@ -638,9 +639,11 @@ def get_binance_spot_research_batch(
             })
             if provider_restricted:
                 # Stop immediately after a venue restriction to avoid worsening a block.
+                # Keep the cursor at the first restricted symbol so it can be retried.
+                restriction_offset = offset + selected_index
                 # Mark the rest of this selected slice unattempted so cursor coverage
                 # remains explicit without implying those symbols were researched.
-                for remaining in selected[len(reports) + len(unavailable):]:
+                for remaining in selected[selected_index + 1:]:
                     unavailable.append({
                         "symbol": remaining["symbol"],
                         "status": "unavailable",
@@ -654,8 +657,8 @@ def get_binance_spot_research_batch(
                 "symbol": symbol, "status": "unavailable",
                 "reason": str(exc), "upstream_status": None,
             })
-    next_offset = offset + len(selected)
-    finished = next_offset >= total
+    next_offset = restriction_offset if provider_restricted else offset + len(selected)
+    finished = not provider_restricted and next_offset >= total
     return {
         "schema_version": "1.0",
         "exchange": "binance", "market_type": "spot", "quote_asset": "USDT",
