@@ -1231,3 +1231,16 @@ Latest main verification attempt: commit `998b54d9e32b6d1c2e549ade6c8a1fccf21ada
 - API CORS and numeric search are merged but not deployed. Render API auto-deploy is disabled. User authorized deployment, but must confirm the Render workspace “My Workspace” before tool access/deploy.
 - After confirmation, deploy API main, monitor live, smoke-test health, global search text/numeric ID, profile route and CORS preflight from production website origin. Then merge New-research PR #4 to trigger static-site deployment and verify live UI.
 - No paid resources, plan changes, secrets, or order execution.
+
+
+## 2026-12-25 — Owner clarification of project purpose
+
+## Project purpose and non-commercial scope
+
+Owner-confirmed purpose (2026-12-25): this project is non-commercial. It exists to provide ChatGPT with timely, source-attributed cryptocurrency market data so that analysis and research can use fresher evidence and avoid unsupported assumptions. It is not intended to sell data, provide a paid customer feed, execute trades, or operate as a commercial data-redistribution service. The owner has not authorized subscriptions or spending; use genuinely free sources and disclose limits.
+
+This purpose does not make every provider's terms automatically permissive. Distinguish private/internal AI research use from data displayed or redistributed to the public. Confirm the intended exposure and each source's licence before enabling or claiming public redistribution rights. Treat exchange-origin data, aggregator-derived rankings, reference rates, and analytics as separate source classes with independent attribution, freshness, and licensing rules.
+
+The owner clarified that the website exists to make live crypto data available to ChatGPT so its research and decisions can use fresher evidence. This does not mean trading is automated or that paid data services are authorized.
+State correction: PR #86 was merged at `dd95723f86477ec732d48e53777a7cb34afffdb1`; numeric CoinLore provider-ID lookup is now present on main. PR #83 remains open. PR #88 remains draft and reports a GitHub billing/spending-limit issue preventing CI startup. Check current Actions allowance without incurring spend.
+Coin Metrics Community is a limited non-commercial candidate. Official docs describe a free community subset without an API key and a 10-request-per-6-second sliding-window limit. Granular reference-rate history is limited; check each exact endpoint/metric and asset before use. Do not replace all sources or claim full coverage.
