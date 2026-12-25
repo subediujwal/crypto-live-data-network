@@ -1360,3 +1360,12 @@ Known gaps:
 - Hourly report UI and archive metadata corrected: generation is on demand; GitHub Actions archive workflow is manual-only; cache/history are process-local.
 - Exact-head CI run `51712848323` failed before runner allocation with zero steps and no logs. Full tests not verified; isolated Python continuity checks passed.
 - PR #90 remains draft. No production deployment.
+
+
+## 2026-12-25 — Canonical PR #90 UI and licence reconciliation
+
+- Continued on PR #90 (feat/technical-hourly-data-integrity) as the canonical backend/API branch; a duplicate PR #91 was opened during audit and its unique changes were transferred here before closure.
+- Wired the Technical Analysis Run button and timeframe-change refresh. UI now requires completed_candles_only=true and at least 34 completed candles, renders missing numeric values safely, and shows source/timeframe/completed count/last close/completion reference/receipt/cache details.
+- Hourly research cards now display actual candle venue and last completed close. Existing endpoint remains on-demand and cached; GitHub archive workflow remains manual-only and API history/cache remain process-local.
+- CoinLore API page says website use is allowed with attribution, while its separate ToS prohibits copying/redistributing content without express written consent. Public-display rights remain ambiguous pending written clarification. CoinPaprika Free remains personal-use only; no paid plan authorized.
+- Updated source audit, checklist and handoff. No production deploy.
