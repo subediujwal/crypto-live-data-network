@@ -407,9 +407,13 @@ def test_research_summary_rejects_stale_completed_candle(monkeypatch):
             _cache_test_market(symbol, interval, limit, old_clock_ms),
     )
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol: None)
+    monkeypatch.setattr(
+        main.bybit_adapter, "get_server_time_ms",
+        lambda: (_ for _ in ()).throw(ExchangeDataError("Bybit unavailable", status_code=503)),
+    )
     response = client.get("/api/v1/research/summary/BTCUSDT?interval=1h&limit=60")
-    assert response.status_code == 502
-    assert "stale or future-dated" in response.json()["detail"]["error"]
+    assert response.status_code == 503
+    assert "stale or future-dated" in response.json()["detail"]["primary_error"]
 
 
 def test_research_summary_rejects_gapped_candle_window(monkeypatch):
@@ -429,9 +433,50 @@ def test_research_summary_rejects_gapped_candle_window(monkeypatch):
 
     monkeypatch.setattr(main.binance_adapter, "get_klines", gapped)
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol: None)
+    monkeypatch.setattr(
+        main.bybit_adapter, "get_server_time_ms",
+        lambda: (_ for _ in ()).throw(ExchangeDataError("Bybit unavailable", status_code=503)),
+    )
     response = client.get("/api/v1/research/summary/BTCUSDT?interval=1h&limit=60")
-    assert response.status_code == 502
-    assert "continuity validation failed" in response.json()["detail"]["error"]
+    assert response.status_code == 503
+    assert "continuity validation failed" in response.json()["detail"]["primary_error"]
+
+
+def test_research_summary_falls_back_when_binance_candle_integrity_fails(monkeypatch):
+    from app import main
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
+    monkeypatch.setattr(main.bybit_adapter, "get_server_time_ms", lambda: server_time_ms)
+
+    def gapped_binance(symbol, interval, limit, *, server_time_ms=None):
+        market = _cache_test_market(symbol, interval, limit, server_time_ms)
+        market["candles"][12]["open_time"] = (
+            datetime.fromisoformat(market["candles"][12]["open_time"]) + timedelta(hours=2)
+        ).isoformat()
+        market["candles"][12]["close_time"] = (
+            datetime.fromisoformat(market["candles"][12]["close_time"]) + timedelta(hours=2)
+        ).isoformat()
+        return market
+
+    monkeypatch.setattr(main.binance_adapter, "get_klines", gapped_binance)
+    monkeypatch.setattr(
+        main.bybit_adapter, "get_klines",
+        lambda symbol, interval, limit, category="spot":
+            _cache_test_bybit_market(symbol, interval, limit, server_time_ms),
+    )
+    monkeypatch.setattr(main.bybit_adapter, "get_recent_trade", lambda symbol: {
+        "exchange": "bybit", "symbol": symbol, "price": "100", "live_verified": True,
+        "source_timestamp": datetime.now(timezone.utc).isoformat(),
+    })
+
+    response = client.get("/api/v1/research/summary/BTCUSDT?interval=1h&limit=50")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["request"]["exchange"] == "bybit"
+    assert body["request"]["fallback_used"] is True
+    assert "continuity validation failed" in body["request"]["fallback_reason"]
+    assert body["market_observation"]["exchange"] == "bybit"
+    assert body["candle_window"]["candle_continuity"] == "verified"
 
 
 def test_research_summary_marks_short_but_usable_candle_window_partial(monkeypatch):
