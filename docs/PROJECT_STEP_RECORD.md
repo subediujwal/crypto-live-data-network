@@ -1523,3 +1523,12 @@ Read-only file-list and metadata inspection identified four open drafts touching
 6. Production deployment remains a separate gate requiring explicit owner approval.
 
 These are recommendations for safe sequencing, not merge actions. No PR was retargeted, merged, closed or deployed by this audit.
+
+
+## Latest scanner verification checkpoint — 2026-12-25 16:22 UTC
+
+The isolated copied-source harness was updated for the new publisher fallback provenance and exact candle sample checks, plus permanent HTTP 403/418/451 and transient HTTP 500 handling. Result: **32 passed in 0.17s**. This is limited test evidence and is not the full repository suite.
+
+The latest PR #121 head at this checkpoint is `91557fb1fad21fb3b780d36aa27cc9e94aa71698`. GitHub Actions run `51813542497` on the prior code head failed before steps with runner/group ID 0 and empty steps; no checkout/tests executed. Direct DNS resolution from this environment fails for Render, Binance and Bybit, and the web retrieval path also cannot open their test endpoints. Current live market data remains unverified.
+
+Keep Issue #120 open; keep PR #121 draft. Main hourly workflow is not scheduled, production remains unchanged and auto-deploy remains disabled. No merge, deploy, paid resource or trade occurred.
