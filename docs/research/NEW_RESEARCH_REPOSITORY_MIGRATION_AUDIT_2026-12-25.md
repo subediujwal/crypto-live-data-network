@@ -65,3 +65,13 @@ A root-level CI workflow `.github/workflows/migrated-futures-website.yml` was ad
 ## Production deployment dependency
 
 New-research PR #9's description explicitly identifies `subediujwal/New-research`, branch `website`, as the repository/branch connected to the Render static website. Therefore, deleting New-research before a separately approved Render source migration would sever the known source-of-truth path for future website builds/deploys. The source has been copied into this repository, but Render still needs an intentional root-directory/repository/branch change and a verified deploy. No such production change was made or authorized as part of this file migration.
+
+
+## 2026-12-25 — Exact-head CI recheck
+
+Rechecked PR #102 head `3d30c35f8cdff7655e89161800cc3b0587e421e3` after the previous session. All three associated workflow runs are completed with conclusion `failure`:
+- Hourly archive tests: run `51775279992`; job `160061864747` has `runner_id=0`, empty `runner_name`, and `steps=[]`.
+- Migrated Futures website build: run `51775280105`; job `160061865433` has `runner_id=0`, empty `runner_name`, and `steps=[]`.
+- Root Tests workflow: run `51775280057`; run metadata confirms failure on the same exact head. The job-detail endpoint returned 404 during this recheck, so its runner/step fields could not be independently re-read in this session.
+
+The two inspectable jobs ended about eight seconds after creation without any runner allocation or executed steps. Therefore neither the archive tests nor the Vite website tests/build have been demonstrated to pass or fail at the source-code level. These are infrastructure/setup failures, not test assertion failures. Do not mark CI green, merge PR #102, or delete New-research. A local shallow clone was also attempted from this environment but DNS resolution for github.com failed; no local test execution occurred. No production configuration or deployment was changed.
