@@ -1,6 +1,8 @@
 import json
 import threading
 import time
+from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
 from io import BytesIO
 from urllib.error import HTTPError
 
@@ -315,6 +317,28 @@ def test_default_http_error_preserves_bounded_upstream_body_and_retry_after(monk
     assert caught.value.status_code == 503
     assert caught.value.retry_after == "9"
     assert caught.value.response_detail == {"code": -1003, "msg": "Too many requests"}
+
+def test_default_http_error_preserves_http_date_retry_after_and_shared_cooldown(monkeypatch):
+    from app.exchanges import binance as binance_module
+
+    retry_after = format_datetime(datetime.now(timezone.utc) + timedelta(seconds=90), usegmt=True)
+    calls = []
+
+    def blocked(request, timeout):
+        calls.append(request.full_url)
+        raise HTTPError(request.full_url, 418, "IP banned", {"Retry-After": retry_after}, BytesIO(b'{"code":-1003}'))
+
+    monkeypatch.setattr(binance_module, "urlopen", blocked)
+    adapter = BinanceSpotAdapter()
+    with pytest.raises(ExchangeDataError) as first:
+        adapter.get_price("BTCUSDT")
+    assert first.value.retry_after == retry_after
+    with pytest.raises(ExchangeDataError) as second:
+        adapter.get_klines("ETHUSDT", "1h", 10)
+    assert second.value.status_code == 418
+    assert int(second.value.retry_after) >= 1
+    assert len(calls) == 1
+
 
 def test_default_http_error_preserves_retry_after_for_regional_restriction(monkeypatch):
     from app.exchanges import binance as binance_module
