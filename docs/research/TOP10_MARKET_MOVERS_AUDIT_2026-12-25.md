@@ -1,0 +1,40 @@
+# Top 10 Market Gainers and Losers — Initial Audit
+
+**Date:** 2026-12-25  
+**Repository:** subediujwal/crypto-live-data-network  
+**Branch:** feat/top10-market-movers  
+**Status:** Audit complete; implementation not yet started.
+
+## Findings
+
+1. The original website's Market Leaders section is `section#top-coins` in `app/web/index.html`. It currently contains the Top 100 market-cap table and pagination, but no Top 10 Gainers or Top 10 Losers panels.
+2. `app/web/app.js` loads `GET /api/v1/coins/top-market-cap` in `loadTopCoins()`. The existing `renderTopCoins()` displays each row's `change_24h_pct`, provider timestamp and receipt timestamp. There is no separate movers renderer or additional movers request.
+3. `app/main.py` returns CoinPaprika Top 100 data and falls back to the first 100 CoinLore directory rows when CoinPaprika fails.
+4. The CoinPaprika adapter already normalizes `price_usd`, `change_24h_pct`, `source_timestamp`, `received_at`, `data_status` and `live_verified=false`. Invalid optional numbers and unusable timestamps remain null.
+5. CoinLore directory rows expose the same relevant fields, using provider `meta.synced_at` for `source_timestamp`. Therefore the existing API response can support both the primary provider and its explicitly attributed fallback.
+6. Current frontend regression tests explicitly assert that Top Gainers/Top Losers UI is absent. Those assertions must be replaced with positive integration assertions when the feature is implemented.
+
+## Safe implementation design
+
+- Reuse the already loaded Top 100 response. Do not add another polling loop or an additional upstream request.
+- Clearly label the ranking universe as the current Top 100 market-cap assets; do not imply it covers every listed coin.
+- Use the provider-reported 24-hour percentage change without recalculating it from unlike timestamps.
+- Exclude known stablecoin tickers, duplicate IDs, ambiguous duplicate symbols, non-finite or missing percentage changes, missing/non-positive prices, missing timestamps, timestamps more than 15 minutes old, and timestamps more than 60 seconds in the future.
+- Never substitute service receipt time for a missing provider timestamp. Display provider and source freshness clearly.
+- Sort gainers by percentage change descending and losers ascending. Use symbol and provider ID as deterministic tie-breakers. Gainers must be positive; losers must be negative.
+- Keep all values labelled as aggregated provider observations, not exchange-verified trades or executable liquidity.
+- If either list has fewer than ten eligible rows, show the available rows and an honest empty/partial state rather than filling with invalid assets.
+- Preserve provider attribution and the existing CoinLore fallback label.
+
+## Verification required
+
+- Add deterministic helper tests for positive/negative ordering, ties, duplicate IDs, duplicate symbols, stablecoin exclusions, stale/future/missing timestamps, missing or non-positive prices, booleans, NaN/infinity, empty and partial inputs.
+- Add API tests for both CoinPaprika and CoinLore fallback responses.
+- Add frontend tests for the two panels, loading/error/empty states, source/freshness labels and no additional polling.
+- Run exact-head backend, frontend and syntax CI before merge. Do not deploy without explicit authorization.
+
+## Changes made in this audit
+
+- No application code or production configuration changed.
+- A feature branch was created from current main for isolated follow-on work.
+- No paid provider, secret, subscription, automated trading or production deployment was introduced.
