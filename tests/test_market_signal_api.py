@@ -71,6 +71,11 @@ def test_signal_multi_timeframe_fetch_uses_one_exchange_server_time(monkeypatch)
     def fake_klines(symbol, interval, limit, *, server_time_ms=None, timeout_seconds=None):
         calls.append((interval, server_time_ms, timeout_seconds))
         now = datetime.now(timezone.utc)
+        step_ms = {"1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}[interval]
+        open_ms = server_time_ms - server_time_ms % step_ms - step_ms
+        close_ms = open_ms + step_ms - 1
+        open_time = datetime.fromtimestamp(open_ms / 1000, timezone.utc).isoformat()
+        close_time = datetime.fromtimestamp(close_ms / 1000, timezone.utc).isoformat()
         return {
             "exchange": "binance", "symbol": symbol, "timeframe": interval,
             "source": "Binance Spot OHLCV",
@@ -78,7 +83,7 @@ def test_signal_multi_timeframe_fetch_uses_one_exchange_server_time(monkeypatch)
             "received_at": now.isoformat(),
             "completion_time_reference": "exchange_server_time" if server_time_ms else "local_receipt_time",
             "completion_time_timestamp": now.isoformat(),
-            "candles": [{"is_closed": True, "open_time": now.isoformat(), "close_time": (now - timedelta(minutes=1)).isoformat()}],
+            "candles": [{"is_closed": True, "open_time": open_time, "close_time": close_time}],
             "data_status": "timestamped_candles", "live_verified": False,
         }
 
@@ -111,6 +116,12 @@ def test_signal_multi_timeframe_records_server_time_failure_and_local_clock_refe
     def fake_klines(symbol, interval, limit, *, server_time_ms=None, timeout_seconds=None):
         now = datetime.now(timezone.utc)
         assert server_time_ms is None
+        step_ms = {"1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}[interval]
+        reference_ms = int(now.timestamp() * 1000)
+        open_ms = reference_ms - reference_ms % step_ms - step_ms
+        close_ms = open_ms + step_ms - 1
+        open_time = datetime.fromtimestamp(open_ms / 1000, timezone.utc).isoformat()
+        close_time = datetime.fromtimestamp(close_ms / 1000, timezone.utc).isoformat()
         return {
             "exchange": "binance", "symbol": symbol, "timeframe": interval,
             "source": "Binance Spot OHLCV",
@@ -118,7 +129,7 @@ def test_signal_multi_timeframe_records_server_time_failure_and_local_clock_refe
             "received_at": now.isoformat(),
             "completion_time_reference": "local_receipt_time",
             "completion_time_timestamp": now.isoformat(),
-            "candles": [{"is_closed": True, "open_time": now.isoformat(), "close_time": (now - timedelta(minutes=1)).isoformat()}],
+            "candles": [{"is_closed": True, "open_time": open_time, "close_time": close_time}],
             "data_status": "timestamped_candles", "live_verified": False,
         }
 
