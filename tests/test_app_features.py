@@ -965,3 +965,85 @@ def test_top_market_cap_coinlore_fallback_also_includes_market_movers(monkeypatc
     assert payload["fallback_for"] == "CoinPaprika Top 100"
     assert [row["symbol"] for row in payload["market_movers"]["gainers"]] == ["FUP"]
     assert [row["symbol"] for row in payload["market_movers"]["losers"]] == ["FDN"]
+
+
+
+def test_top_market_movers_return_empty_and_partial_results_without_filling_invalid_rows():
+    from datetime import datetime, timezone
+    from app.main import _build_top_market_movers
+
+    now = datetime.now(timezone.utc)
+    empty = _build_top_market_movers([], now=now)
+    assert empty["gainers"] == []
+    assert empty["losers"] == []
+    assert empty["eligible_assets"] == 0
+
+    valid = {
+        "id": "valid", "name": "Valid Coin", "symbol": "VAL",
+        "price_usd": 2.5, "change_24h_pct": 4.0,
+        "source_timestamp": now.isoformat(),
+    }
+    missing_price = {
+        **valid, "id": "missing-price", "symbol": "NOPRICE",
+        "price_usd": None, "change_24h_pct": 80.0,
+    }
+    missing_change = {
+        **valid, "id": "missing-change", "symbol": "NOCHANGE",
+        "change_24h_pct": None,
+    }
+    missing_timestamp = {
+        **valid, "id": "missing-time", "symbol": "NOTIME",
+        "source_timestamp": None,
+    }
+    partial = _build_top_market_movers(
+        [valid, missing_price, missing_change, missing_timestamp], now=now
+    )
+    assert [row["symbol"] for row in partial["gainers"]] == ["VAL"]
+    assert partial["losers"] == []
+    assert partial["eligible_assets"] == 1
+    assert partial["excluded"]["missing_or_invalid_price"] == 1
+    assert partial["excluded"]["missing_or_invalid_change"] == 1
+    assert partial["excluded"]["missing_or_invalid_timestamp"] == 1
+
+
+def test_top_market_movers_never_return_more_than_ten_per_side_and_sort_ties_deterministically():
+    from datetime import datetime, timezone
+    from app.main import _build_top_market_movers
+
+    now = datetime.now(timezone.utc)
+    coins = []
+    for index in range(15):
+        coins.append({
+            "id": f"up-{index}", "name": f"Up {index}", "symbol": f"UP{index:02d}",
+            "price_usd": 1 + index, "change_24h_pct": 20 - index,
+            "source_timestamp": now.isoformat(),
+        })
+        coins.append({
+            "id": f"down-{index}", "name": f"Down {index}", "symbol": f"DN{index:02d}",
+            "price_usd": 1 + index, "change_24h_pct": -20 + index,
+            "source_timestamp": now.isoformat(),
+        })
+    result = _build_top_market_movers(coins, now=now)
+    assert len(result["gainers"]) == 10
+    assert len(result["losers"]) == 10
+    assert [row["change_24h_pct"] for row in result["gainers"]] == list(range(20, 10, -1))
+    assert [row["change_24h_pct"] for row in result["losers"]] == list(range(-20, -10))
+
+
+def test_top_market_cap_returns_unavailable_when_both_provider_sources_fail(monkeypatch):
+    def fail_primary(**kwargs):
+        raise main_module.CoinPaprikaDataError("CoinPaprika unavailable.")
+
+    def fail_fallback(**kwargs):
+        raise main_module.CoinLoreDataError("CoinLore unavailable.", status_code=503)
+
+    monkeypatch.setattr(main_module.coinpaprika_adapter, "get_top_market_cap", fail_primary)
+    monkeypatch.setattr(main_module.coinlore_adapter, "get_directory", fail_fallback)
+
+    response = client.get("/api/v1/coins/top-market-cap")
+
+    assert response.status_code == 503
+    payload = response.json()["detail"]
+    assert payload["data_status"] == "unavailable"
+    assert payload["source"] == "coinpaprika_and_coinlore"
+    assert "temporarily unavailable" in payload["message"]
