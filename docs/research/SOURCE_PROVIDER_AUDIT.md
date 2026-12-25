@@ -131,3 +131,20 @@ This summary is not legal advice. Recheck the provider terms before release or a
 - The website's compact Top 10 Futures overview is not a Top 10,000 directory. The Top 10,000 browser directory is retired in the API dashboard; the backend snapshot endpoint remains optional.
 - API PR #85/#86 exact-head Actions attempts failed before runner allocation (runner_id=0, no steps). These are not passing tests and not evidence of a code-test failure. The API changes were manually reviewed; live API smoke tests remain required after deployment.
 - Current Render API deployment remains on older commit b59541ace443f72e92504773c18f96427c7bc421, auto-deploy is disabled, and no production deploy has occurred. Confirm the Render workspace before operating on resources.
+
+
+## CoinLore public-display terms reconciliation — 2026-12-25
+
+A fresh review found a material ambiguity that must not be simplified to “free for commercial use”:
+
+- CoinLore's current API page says its API is free for personal and commercial projects, explicitly including websites and research projects, and asks for visible attribution (“Data provided by CoinLore”).
+- CoinLore's separate Terms of Service say copying, redistributing, or commercial use of CoinLore content is prohibited without express written consent.
+- The API page does not clearly explain whether its API-specific website-use permission overrides or narrows the general Terms of Service restriction for public display of raw/derived market data.
+
+**Decision:** keep CoinLore as a candidate for internal non-commercial research, but do not claim the public-facing Global Coin Search or public redistribution rights are fully cleared until CoinLore confirms in writing that the specific API fields and website display model are permitted under the API terms. Attribution alone does not resolve a conflicting redistribution restriction. Keep New-research PR #5 draft; do not merge/deploy the CoinLore-backed public search feature until the permission question is resolved or the public data exposure is removed.
+
+Official references reviewed 2026-12-25:
+- API use and website attribution: https://www.coinlore.com/cryptocurrency-data-api
+- General Terms of Service, especially section 6: https://www.coinlore.com/terms-of-use
+
+This is a conservative release gate, not a conclusion that the provider has denied the project permission. Request a written clarification from contact@coinlore.com before public launch.
