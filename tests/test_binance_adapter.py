@@ -301,13 +301,13 @@ def test_get_exchange_info_rejects_malformed_metadata():
 def test_get_all_24h_stats_normalizes_all_symbols_and_rejects_bad_rows():
     payload = [
         {"symbol": "ETHUSDT", "quoteVolume": "5000", "lastPrice": "2500",
-         "priceChangePercent": "2.5", "count": 200},
+         "priceChangePercent": "2.5", "count": 200, "openTime": 1700000000000, "closeTime": 1700086399999},
         {"symbol": "BTCUSDT", "quoteVolume": "9000", "lastPrice": "90000",
-         "priceChangePercent": "-1.25", "count": 500},
+         "priceChangePercent": "-1.25", "count": 500, "openTime": 1700000000000, "closeTime": 1700086399999},
         {"symbol": "BADUSDT", "quoteVolume": "NaN", "lastPrice": "1",
-         "priceChangePercent": "1", "count": 1},
+         "priceChangePercent": "1", "count": 1, "openTime": 1700000000000, "closeTime": 1700086399999},
         {"symbol": "ETHUSDT", "quoteVolume": "6000", "lastPrice": "2501",
-         "priceChangePercent": "2.6", "count": 201},
+         "priceChangePercent": "2.6", "count": 201, "openTime": 1700000000000, "closeTime": 1700086399999},
         None,
     ]
     result = BinanceSpotAdapter(http_get=fake_response(payload)).get_all_24h_stats()
@@ -315,6 +315,7 @@ def test_get_all_24h_stats_normalizes_all_symbols_and_rejects_bad_rows():
     assert [row["symbol"] for row in result["symbols"]] == ["BTCUSDT", "ETHUSDT"]
     assert result["symbols"][0]["quote_volume"] == "9000"
     assert result["symbols"][0]["live_verified"] is False
+    assert result["symbols"][0]["window_start"].startswith("2023-11-14T22:13:20")
     assert result["source_timestamp"] is None
 
 
