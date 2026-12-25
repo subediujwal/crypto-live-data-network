@@ -1572,3 +1572,9 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - The API test module made seven `/research-batch` requests while the production process-local budget is six/minute. One was only testing the FastAPI max batch size and could consume the sixth/seventh slot, causing timing-dependent 429s in the tests.
 - Replaced the extra request with direct inspection of the route's `batch_size` query constraint (`le == 3`), preserving coverage without consuming shared request budget. Remaining scanner batch test calls total six.
 - Commit `2fa4fd1ff890f6c857805fe8cdd74308b1143312`. Check exact-head CI; push run `51783575465` failed before steps and PR run `51783580393` was queued at last check. No tests are verified until a runner actually executes commands.
+
+## 2026-12-25 — Provider restriction cursor semantics
+- API `cursor.next_offset` now points to the first symbol that triggered a Binance restriction. It stops further provider calls, reports later selected symbols as not attempted, and does not advance past the restricted symbol.
+- UI validates complete selected-batch response coverage independently of cursor movement, retains successful outcomes before the restricted symbol, holds the cursor at the restricted symbol, and pauses with Retry-After guidance.
+- Commits: backend `d4936ff02424310498994b241bb41bd3c338474f`; UI `36c5737b31a5c7463132c061fe55f0d2607da741`; tests `078e6cdad539480764b494006e4756f3178ac38f` and `1667531a1bb824e584d9578bcf40adabab7f2324`.
+- Isolated V8 frontend suite rerun: 36/36 callbacks PASS. Official Node/Python and browser/live checks remain unverified.
