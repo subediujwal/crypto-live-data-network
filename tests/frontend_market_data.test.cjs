@@ -472,6 +472,7 @@ test("scanner client has one implementation and opens CoinLore research with Bin
   assert.match(source, /data-scanner-symbol=/);
   assert.ok(source.includes('get("/api/v1/candles/"+encodeURIComponent(symbol)+"?"+params.toString())'));
   assert.ok(source.includes('venue==="BINANCE SPOT"?symbol:product'));
+  assert.ok(source.includes("{5,30})$/i);if(coinMatch)"));
   assert.ok(source.includes('const assetSymbol=symbol.endsWith("USDT")?symbol.slice(0,-4):symbol;'));
   assert.ok(source.includes('tab.location.replace("/asset/"+encodeURIComponent(exact.id))'));
   assert.ok(source.includes('tab.location.replace("/coin/"+encodeURIComponent(symbol))'));
