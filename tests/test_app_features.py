@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -5,13 +7,45 @@ from app import main as main_module
 from app.main import app
 
 client = TestClient(app)
+TEST_SERVER_TIME_MS = int(datetime(2026, 2, 1, tzinfo=timezone.utc).timestamp() * 1000)
+
+
+def _test_interval_ms(interval):
+    return {
+        "1m": 60_000, "3m": 180_000, "5m": 300_000, "15m": 900_000,
+        "30m": 1_800_000, "1h": 3_600_000, "2h": 7_200_000,
+        "4h": 14_400_000, "6h": 21_600_000, "8h": 28_800_000,
+        "12h": 43_200_000, "1d": 86_400_000,
+    }[interval]
+
+
+def _valid_test_candles(interval="1h", limit=60, *, inclusive=True):
+    interval_ms = _test_interval_ms(interval)
+    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    candles = []
+    for index in range(limit):
+        opened = start + timedelta(milliseconds=index * interval_ms)
+        close_delta = interval_ms - 1 if inclusive else interval_ms
+        closed = opened + timedelta(milliseconds=close_delta)
+        price = 100 + index
+        candles.append({
+            "open": str(price - 0.5), "high": str(price + 1),
+            "low": str(price - 1), "close": str(price), "volume": "10",
+            "open_time": opened.isoformat(), "close_time": closed.isoformat(),
+            "is_closed": int(closed.timestamp() * 1000) < TEST_SERVER_TIME_MS,
+        })
+    return candles
 
 
 @pytest.fixture(autouse=True)
-def clear_analysis_response_caches():
+def clear_analysis_response_caches(monkeypatch):
     main_module._BINANCE_ANALYSIS_CACHE.clear()
     main_module._MULTI_TIMEFRAME_CANDLE_CACHE.clear()
     main_module._RESEARCH_SUMMARY_CANDLE_CACHE.clear()
+    monkeypatch.setattr(
+        main_module.binance_adapter, "get_server_time_ms",
+        lambda timeout_seconds=None: TEST_SERVER_TIME_MS,
+    )
 
 
 def test_dashboard_and_static_assets_are_served():
@@ -259,12 +293,8 @@ def test_coinbase_candle_endpoint_rejects_bad_granularity():
 
 def test_analysis_endpoint_returns_source_aware_indicators(monkeypatch):
     from app import main
-    candles=[]
-    for i in range(60):
-        close=100+i
-        candles.append({"open":str(close-0.5),"high":str(close+1),"low":str(close-1),
-                        "close":str(close),"volume":"10","open_time":str(i),"close_time":str(i+1)})
-    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit: {
+    candles = _valid_test_candles("1h", 60)
+    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit, **kwargs: {
         "exchange":"binance","symbol":symbol,"timeframe":interval,
         "source":"test","source_url":"https://example.invalid","received_at":"2026-01-01T00:00:00+00:00",
         "data_status":"timestamped_candles","live_verified":False,"candles":candles[:limit]
@@ -570,7 +600,7 @@ def test_multi_timeframe_uses_bybit_only_for_failed_binance_interval(monkeypatch
             "close": str(close), "volume": "10", "open_time": str(i), "close_time": str(i + 1),
         })
 
-    def binance_klines(symbol, interval, limit):
+    def binance_klines(symbol, interval, limit, **kwargs):
         if interval == "4h":
             raise ExchangeDataError("Binance unavailable", status_code=503)
         return {
@@ -607,15 +637,7 @@ def test_research_summary_uses_bybit_candles_without_mixing_binance_trade(monkey
     from app import main
     from app.exchanges.binance import ExchangeDataError
 
-    candles = []
-    for i in range(60):
-        close = 100 + i
-        candles.append({
-            "open": str(close - 0.5), "high": str(close + 1), "low": str(close - 1),
-            "close": str(close), "volume": "10",
-            "open_time": f"2026-01-01T{i % 24:02d}:00:00+00:00",
-            "close_time": f"2026-01-01T{i % 24:02d}:59:59+00:00",
-        })
+    candles = _valid_test_candles("1h", 60, inclusive=False)
 
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade",
                         lambda symbol: (_ for _ in ()).throw(ExchangeDataError("Binance trade unavailable", status_code=503)))
@@ -706,16 +728,8 @@ def test_top_10000_refresh_retry_cooldown_returns_429_and_retry_after(monkeypatc
     assert response.json()["detail"]["retry_after_seconds"] == 75
 
 
-def _cache_test_candles(limit=60):
-    candles = []
-    for index in range(limit):
-        close = 100 + index
-        candles.append({
-            "open": str(close - 0.5), "high": str(close + 1),
-            "low": str(close - 1), "close": str(close), "volume": "10",
-            "open_time": str(index), "close_time": str(index + 1),
-        })
-    return candles
+def _cache_test_candles(limit=60, interval="1h"):
+    return _valid_test_candles(interval, limit)
 
 
 def _cache_test_market(symbol, interval, limit):
@@ -726,7 +740,7 @@ def _cache_test_market(symbol, interval, limit):
         "source_timestamp": "2026-12-25T11:59:59+00:00",
         "timestamp_semantics": "test candle boundary",
         "data_status": "timestamped_candles", "live_verified": False,
-        "candles": _cache_test_candles(limit),
+        "candles": _cache_test_candles(limit, interval),
     }
 
 
@@ -751,7 +765,7 @@ def test_multi_timeframe_cache_reuses_candles_but_fetches_a_fresh_trade_each_tim
     candle_calls = []
     trade_calls = []
 
-    def fake_klines(symbol, interval, limit):
+    def fake_klines(symbol, interval, limit, **kwargs):
         candle_calls.append(interval)
         return _cache_test_market(symbol, interval, limit)
 
