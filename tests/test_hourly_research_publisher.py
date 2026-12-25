@@ -162,4 +162,6 @@ def test_short_but_valid_candle_windows_mark_the_hourly_snapshot_partial():
     snapshot = build_snapshot([report], [], "2026-12-25T12:00:00+00:00")
     assert snapshot["status"] == "partial"
     assert snapshot["partial_symbols"] == ["BTCUSDT"]
-    assert _history_entry(snapshot)["symbols_partial"] == 1
+    history = _history_entry(snapshot)
+    assert history["symbols_partial"] == 1
+    assert history["symbols_completed"] == 0
