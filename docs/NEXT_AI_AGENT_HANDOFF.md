@@ -27,6 +27,24 @@
 
 # Next AI Agent Handoff — Crypto Live Data Network
 
+## 2026-12-26 — Private AI memory security continuation
+
+- Draft PR #116 remains on `feat/private-ai-memory-workspace-20261225`, exact head `b7baf9c7ee22e5df7a4043e5643f4dcb0ce164c6`, base main as currently recorded at `69b7a359d9eedda99ad4870e6d3076c95fa8c687`. Comparison to current main reports 104 commits ahead / 2 behind (diverged); do not merge/rebase blindly. No production merge or deployment.
+- A static security review found that setting cache headers on successful FastAPI route responses was not sufficient to guarantee that authentication, CORS preflight, request-budget, validation and handled storage error responses also had no-store headers. Added `PrivateMemoryNoStoreMiddleware` and registered it outermost after the CORS middleware; it removes previous cache directives and sets `Cache-Control: no-store` and `Pragma: no-cache` for the private-memory path.
+- Added test coverage for 422 validation errors, 503 storage errors, public-mode 404 hidden routes, Basic-auth 401 responses and CORS preflight cache headers. The tests are authored but NOT EXECUTED.
+- Exact-head GitHub Actions for `b7baf9c...`: push run `51837856734` / job `160261500734`, PR run `51837862475` / job `160261520304`. Both completed as failure with `steps=null` and no logs. No checkout, installation, pytest or Node command ran. This is runner provisioning failure, not an assertion failure or test pass.
+- Static source review reconfirmed: Fernet authenticated encryption before GitHub storage; repository-private visibility is checked before accessing the contents; a missing encrypted file is accepted only after the target branch is verified; token and key are read from server environment variables; no plaintext fallback or browser storage is implemented; entry/snapshot limits are bounded; SHA conflicts fail closed.
+- Access control is app-wide HTTP Basic in private mode, using constant-time credential comparisons. Failed attempts are throttled to 8 per 60 seconds per ASGI peer with a 2,048-key cap; this is process-local and not MFA or distributed identity protection. Memory read/search budgets are 30/minute and writes 12/minute per process. The mutation header blocks simple cross-site forms; CORS remains limited to GET/OPTIONS and does not allow the mutation header.
+- Known retention/security limits remain: deleted values persist in earlier encrypted Git commits; deletion is not cryptographic erasure. Losing the Fernet key makes data unrecoverable. No automatic key rotation exists. The shared Basic password has no MFA, and a reverse proxy that collapses visitors to one ASGI peer may create a shared throttle bucket.
+- No real token, encryption key or password has been configured in Render; no hosted memory write or encrypted round-trip has been performed. The whole dashboard is protected if `APP_ACCESS_MODE=private`, so switching it is a deployment-wide access decision that requires explicit owner approval. Production remains public and unchanged.
+- ChatGPT integration is not yet direct: connected GitHub access can read project documentation, while the private-memory REST API has no verified supported connector/MCP connection in this account. Do not claim ChatGPT can currently query/decrypt this store automatically.
+- PR #129 / #121 research-scan work remains a separate P0 blocker. The latest known PR #129 repair branch CI attempts failed before steps; no exact-head test suite has run.
+
+**Next:** restore a no-cost executable Actions runner or obtain an owner-authorized local runtime; run focused private-memory tests and the full suite; review the 2-commit main divergence and reconcile carefully; then request owner-side credentials/configuration and deployment approval only after security/test review. Keep PR #116 draft and the service in public mode until then.
+
+---
+
+
 **Current status — 2026-12-25 (verified from GitHub main)**
 
 **Market search and Technical Analysis audit — 2026-12-25**
