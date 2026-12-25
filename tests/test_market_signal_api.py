@@ -246,3 +246,86 @@ def test_signal_handler_returns_hold_for_stale_recent_trade(monkeypatch):
     assert report["signal"] == "HOLD"
     assert report["current_market"]["price"] is None
     assert report["current_market"]["live_verified"] is False
+
+
+def test_market_screen_covers_every_eligible_market_and_ranks_by_quote_volume(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    main._BINANCE_SPOT_MARKET_SCREEN_CACHE.clear()
+    monkeypatch.setattr(main.binance_adapter, "get_exchange_info", lambda: {
+        "source": "Binance Spot public REST API",
+        "source_url": "https://data-api.binance.vision/api/v3/exchangeInfo",
+        "received_at": datetime.now(timezone.utc).isoformat(),
+        "source_timestamp": None,
+        "symbols": [
+            {"symbol": "AAAUSDT", "baseAsset": "AAA", "quoteAsset": "USDT",
+             "status": "TRADING", "isSpotTradingAllowed": True},
+            {"symbol": "BBBUSDT", "baseAsset": "BBB", "quoteAsset": "USDT",
+             "status": "TRADING", "isSpotTradingAllowed": True},
+            {"symbol": "CCCUSDT", "baseAsset": "CCC", "quoteAsset": "USDT",
+             "status": "TRADING", "isSpotTradingAllowed": True},
+        ],
+    })
+    monkeypatch.setattr(main.binance_adapter, "get_all_24h_stats", lambda: {
+        "source_url": "https://data-api.binance.vision/api/v3/ticker/24hr",
+        "received_at": datetime.now(timezone.utc).isoformat(),
+        "symbols": [
+            {"symbol": "AAAUSDT", "quote_volume": "100", "last_price": "1",
+             "price_change_percent": "1", "trade_count": 10,
+             "data_status": "rolling_24h_statistics_unverified", "live_verified": False},
+            {"symbol": "BBBUSDT", "quote_volume": "500", "last_price": "2",
+             "price_change_percent": "-1", "trade_count": 20,
+             "data_status": "rolling_24h_statistics_unverified", "live_verified": False},
+        ],
+    })
+    response = client.get("/api/v1/scanner/binance-spot/screen")
+    assert response.status_code == 200
+    report = response.json()
+    assert report["coverage"]["eligible_total"] == 3
+    assert report["coverage"]["screened"] == 2
+    assert report["coverage"]["ticker_unavailable"] == 1
+    assert [row["symbol"] for row in report["ranked_markets"]] == ["BBBUSDT", "AAAUSDT"]
+    assert report["unavailable_markets"][0]["symbol"] == "CCCUSDT"
+    assert report["ranked_markets"][0]["live_verified"] is False
+
+
+def test_research_batch_returns_resumable_cursor_and_per_symbol_results(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setattr(main, "get_binance_spot_market_screen", lambda: {
+        "coverage": {"eligible_total": 4, "screened": 4},
+        "ranked_markets": [{"symbol": f"COIN{i}USDT"} for i in range(4)],
+    })
+    calls = []
+    def fake_signal(symbol):
+        calls.append(symbol)
+        return {"symbol": symbol, "signal": "HOLD", "execution_enabled": False}
+    monkeypatch.setattr(main, "get_public_market_signal", fake_signal)
+    response = client.get("/api/v1/scanner/binance-spot/research-batch?offset=1&batch_size=2")
+    assert response.status_code == 200
+    report = response.json()
+    assert calls == ["COIN1USDT", "COIN2USDT"]
+    assert report["cursor"] == {
+        "offset": 1, "next_offset": 3, "batch_size": 2,
+        "total_ranked": 4, "finished": False,
+    }
+    assert report["coverage"]["detailed_analysis_complete_this_batch"] == 2
+    assert report["coverage"]["detailed_analysis_remaining_after_batch"] == 1
+    assert report["reports"][0]["report"]["signal"] == "HOLD"
+
+
+def test_research_batch_marks_provider_failures_unavailable_and_bounds_batch(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setattr(main, "get_binance_spot_market_screen", lambda: {
+        "coverage": {"eligible_total": 5, "screened": 5},
+        "ranked_markets": [{"symbol": f"COIN{i}USDT"} for i in range(5)],
+    })
+    def fail_signal(symbol):
+        raise main.HTTPException(status_code=503, detail="provider unavailable")
+    monkeypatch.setattr(main, "get_public_market_signal", fail_signal)
+    response = client.get("/api/v1/scanner/binance-spot/research-batch?offset=0&batch_size=3")
+    assert response.status_code == 200
+    report = response.json()
+    assert len(report["unavailable"]) == 3
+    assert report["coverage"]["detailed_analysis_unavailable_this_batch"] == 3
+    assert report["cursor"]["next_offset"] == 3
+    assert report["cursor"]["finished"] is False
+    assert client.get("/api/v1/scanner/binance-spot/research-batch?batch_size=4").status_code == 422
