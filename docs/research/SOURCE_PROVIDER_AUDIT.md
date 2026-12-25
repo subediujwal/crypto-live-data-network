@@ -148,3 +148,17 @@ Official references reviewed 2026-12-25:
 - General Terms of Service, especially section 6: https://www.coinlore.com/terms-of-use
 
 This is a conservative release gate, not a conclusion that the provider has denied the project permission. Request a written clarification from contact@coinlore.com before public launch.
+
+
+## Binance API Market Data Terms — public hosting scope review (2026-12-25)
+
+The current official Binance API Market Data Terms (version 1.0, updated 4 December 2026) describe Datasets made available through Binance developer documentation, including but not limited to Spot REST market-data endpoints, and explicitly include derived charts, models and analytical indicators. They grant a CC BY-NC-SA 4.0 non-commercial licence, require attribution and identical share-alike terms for redistributed derivative work, and exclude commercial use without a separate written enterprise licence.
+
+The same terms expressly prohibit (among other things) compensated third-party signal distribution, commercial order generation, and licensing/selling/renting/leasing/hosting the Datasets or derivative real-time/historical data feeds. The terms' broad dataset scope appears relevant to Binance Futures research, but the document's example names Spot endpoints and does not expressly enumerate every USD-M Futures endpoint.
+
+**Decision:** the project's non-commercial purpose aligns with the licence's non-commercial direction, but a publicly accessible website that hosts live market observations or derived feeds may raise a separate question under clause 4.3. Do not treat public hosting of the Futures dashboard/feed as fully cleared solely because it is non-monetized. Keep no-trading/no-third-party-order/no-compensation safeguards. Obtain written clarification from Binance data.licensing@binance.com on whether the project's specific public, non-commercial, read-only website and USD-M Futures REST datasets are permitted, and whether its displayed analysis must carry CC BY-NC-SA 4.0. Until clarified, treat public distribution as a release gate; internal non-commercial research remains the intended use.
+
+Official source:
+- Binance API Market Data Terms, version 1.0, updated 4 December 2026: https://bin.bnbstatic.com/static/cms/cg08ou2ak0tn7mcplvfg/file/357e770240217327e18cb0709bffb5012253c00efaa7b52eb96add4d2fdb99c9.pdf
+
+This is a conservative interpretation note, not legal advice or a conclusion that Binance has denied permission.
