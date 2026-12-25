@@ -501,6 +501,9 @@ test("scanner persists results by snapshot, shows evidence reasons, and opens Bi
   assert.equal(scanner.getState().scannerFinished,true);
   assert.match(ui.elements.get("scanner-market-rows").innerHTML,/4h candle evidence unavailable/);
   assert.match(ui.elements.get("scanner-market-rows").innerHTML,/trade endpoint throttled/);
+  assert.match(ui.elements.get("scanner-coverage").innerHTML,/Incomplete · HOLD/);
+  assert.match(ui.elements.get("scanner-coverage").innerHTML,/Research unavailable/);
+  assert.match(ui.elements.get("scanner-coverage").innerHTML,/Research pending/);
   assert.ok(storage.values["cldn:binance-spot-usdt-scanner:v1"]);
 
   ui = makeElements();
