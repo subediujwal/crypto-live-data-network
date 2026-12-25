@@ -732,3 +732,17 @@ Implementation branch is draft work only; the live site is unchanged.
 - Commit: `a2b445a4e28626496235486b406c2cd263da32bb` on `feat/private-ai-memory-workspace-20261225`, draft PR #116.
 - Exact-head GitHub Actions run was not visible at audit time. Prior exact-head jobs failed before runner allocation; no test execution is claimed. Full pytest/Node verification remains NOT VERIFIED.
 - Evidence and blocker recorded in issue #112. No merge, deployment, spending, secrets or production changes.
+
+
+
+## Private AI Memory — security continuation (2026-12-25)
+
+- [x] Verify repository visibility and private-branch storage assumption: GitHub reports the authoritative repository visibility as private.
+- [x] Audit middleware order and identify why route budgets do not protect failed Basic-auth attempts.
+- [x] Add bounded per-ASGI-peer authentication failure throttling (8 attempts / 60 seconds, HTTP 429 + Retry-After, successful-login reset, bounded peer map, no forwarded-header trust).
+- [x] Add focused regression tests for threshold, peer isolation and successful-login reset.
+- [x] Record the design, caveats and evidence in docs/PRIVATE_AI_MEMORY.md and docs/AI_PROJECT_MEMORY.md.
+- [ ] Execute new security tests, private-memory storage/API tests, complete pytest suite, Node syntax and frontend regressions. Latest exact-head Actions run failed before runner allocation; no tests are verified.
+- [ ] Verify Render/ASGI peer-address behavior; if visitors share a proxy peer address, throttle buckets may be shared. Do not enable private mode before this is understood.
+- [ ] Complete remaining security review: GitHub token scope, encrypted Git history retention, cross-instance write conflicts, secret/key rotation and owner authentication/MFA limitations.
+- [ ] Owner configures secrets and separately approves deployment only after review and tests. PR #116 remains draft/unmerged.
