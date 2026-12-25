@@ -64,10 +64,11 @@ def _validate_candles(rows, interval):
         op, high, low, close, volume = values
         if min(op, high, low, close) <= 0 or volume < 0 or high < max(op, low, close) or low > min(op, high, close):
             return False, "invalid_ohlcv"
-        if close_ms < open_ms or close_ms >= open_ms + _INTERVAL_MS[interval]:
+        if open_ms % _INTERVAL_MS[interval] != 0 or close_ms != open_ms + _INTERVAL_MS[interval] - 1:
             return False, "invalid_candle_boundary"
         parsed.append((open_ms, close_ms))
-    parsed.sort()
+    if parsed != sorted(parsed):
+        return False, "candle_order"
     for previous, current in zip(parsed, parsed[1:]):
         if current[0] - previous[0] != _INTERVAL_MS[interval]:
             return False, "candle_gap_or_duplicate"
@@ -104,10 +105,16 @@ def build_futures_scalping_report(symbol: str, snapshot: dict, generated_at: str
         source_age = _age_ms(generated, source_time)
         receipt_age = _age_ms(generated, received)
         candle_ok, candle_reason = _validate_candles(candles, timeframe)
+        source_matches_latest_candle = bool(
+            source_time and isinstance(candles, list) and candles
+            and isinstance(candles[-1], dict)
+            and _num(candles[-1].get("close_time_ms")) is not None
+            and abs(source_time.timestamp() * 1000 - float(candles[-1]["close_time_ms"])) <= 1_000
+        )
         valid = bool(
             isinstance(row, dict) and row.get("exchange") == "binance_futures"
             and row.get("symbol") == normalized and row.get("finality_reference") == "binance_server_time"
-            and row.get("status") == "available" and candle_ok
+            and row.get("status") == "available" and candle_ok and source_matches_latest_candle
             and source_time and received and source_age is not None
             and -5_000 <= source_age <= _MAX_SOURCE_AGE_MS[timeframe]
             and receipt_age is not None and -5_000 <= receipt_age <= _MAX_RECEIPT_AGE_MS
@@ -210,7 +217,7 @@ def build_futures_scalping_report(symbol: str, snapshot: dict, generated_at: str
             targets = ([entry + stop_distance, entry + 2 * stop_distance]
                        if direction == "LONG" else
                        [entry - stop_distance, entry - 2 * stop_distance])
-            if min(entry, stop, *targets) <= 0:
+            if min(entry, entry - 0.15 * atr_value, stop, *targets) <= 0:
                 reasons.append("Calculated levels are invalid for this market price.")
             else:
                 scenario = {
