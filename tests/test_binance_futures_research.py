@@ -347,3 +347,77 @@ def test_futures_error_section_keeps_exact_query_in_source_url():
     assert section["status"] == "unavailable"
     assert section["source_url"].endswith("/fapi/v1/premiumIndex?symbol=BTCUSDT")
     assert section["error"]["upstream_status"] == 503
+
+
+def test_futures_scalping_snapshot_uses_only_server_time_closed_short_candles_and_public_data():
+    now = int(datetime.now(timezone.utc).timestamp() * 1000) - 5_000
+    calls = []
+
+    def klines(interval):
+        step = {"1m": 60_000, "5m": 300_000, "15m": 900_000}[interval]
+        start = now - 100 * step
+        rows = []
+        for index in range(100):
+            open_ms = start + index * step
+            price = 100 + index * 0.01
+            rows.append([open_ms, str(price), str(price + 0.1), str(price - 0.1),
+                         str(price + 0.05), "100", open_ms + step - 1,
+                         "10000", 10, "60", "6000", "0"])
+        return rows
+
+    payloads = {
+        "/fapi/v1/time": {"serverTime": now},
+        "/fapi/v1/premiumIndex": {"symbol": "BTCUSDT", "markPrice": "101",
+            "indexPrice": "100", "lastFundingRate": "0.0001",
+            "nextFundingTime": now + 1000, "time": now},
+        "/fapi/v1/openInterest": {"symbol": "BTCUSDT", "openInterest": "100", "time": now},
+        "/fapi/v1/depth": {"lastUpdateId": 1, "E": now, "T": now,
+            "bids": [["100", "2"]], "asks": [["100.02", "3"]]},
+        "/fapi/v1/trades": [{"id": 1, "price": "100.01", "qty": "2", "time": now - 1000}],
+    }
+
+    def http_get(url, timeout):
+        calls.append(url)
+        parsed = urlparse(url)
+        if parsed.path == "/fapi/v1/klines":
+            interval = parse_qs(parsed.query)["interval"][0]
+            return json.dumps(klines(interval)).encode()
+        return json.dumps(payloads[parsed.path]).encode()
+
+    result = BinanceFuturesResearchAdapter(http_get=http_get).get_scalping_research("btcusdt")
+    assert result["research_type"] == "binance_usdm_futures_scalping_evidence"
+    assert result["exchange"] == "binance_futures"
+    assert result["symbol"] == "BTCUSDT"
+    assert result["request_count"] == 8
+    assert len(calls) == 8
+    assert {row["timeframe"] for row in result["timeframes"]} == {"1m", "5m", "15m"}
+    assert all(row["status"] == "available" for row in result["timeframes"])
+    assert all(row["finality_reference"] == "binance_server_time" for row in result["timeframes"])
+    assert all(len(row["candles"]) == 100 for row in result["timeframes"])
+    assert result["recent_trade"]["price"] == "100.01"
+    assert result["order_book"]["spread_bps"] > 0
+    assert result["mark_funding"]["mark_price"] == "101"
+
+
+def test_futures_scalping_snapshot_does_not_use_mark_price_as_server_time_fallback():
+    payloads = {
+        "/fapi/v1/time": [],
+        "/fapi/v1/premiumIndex": {"symbol": "BTCUSDT", "markPrice": "101",
+            "indexPrice": "100", "lastFundingRate": "0.0001",
+            "nextFundingTime": 0, "time": int(datetime.now(timezone.utc).timestamp() * 1000)},
+        "/fapi/v1/openInterest": {"symbol": "BTCUSDT", "openInterest": "100",
+            "time": int(datetime.now(timezone.utc).timestamp() * 1000)},
+        "/fapi/v1/depth": {"lastUpdateId": 1, "E": 0, "T": 0, "bids": [], "asks": []},
+        "/fapi/v1/trades": [],
+    }
+
+    def http_get(url, timeout):
+        parsed = urlparse(url)
+        if parsed.path == "/fapi/v1/klines":
+            return json.dumps([]).encode()
+        return json.dumps(payloads[parsed.path]).encode()
+
+    result = BinanceFuturesResearchAdapter(http_get=http_get).get_scalping_research("BTCUSDT")
+    assert result["server_time"]["status"] == "unavailable"
+    assert all(row["status"] == "unavailable" for row in result["timeframes"])
+    assert all(row["finality_reference"] is None for row in result["timeframes"])
