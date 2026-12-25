@@ -571,3 +571,7 @@ See `docs/research/HOMEPAGE_SIGNALS_AUDIT_2026-12-25.md`.
 
 - [x] Manual refresh query forces a fresh scan only after the 60-second process-local cooldown; otherwise the API labels the returned snapshot as cached.
 - [x] Adaptive-cache limitations in the API response now match actual complete/partial/unavailable TTL behavior.
+
+
+- [x] During another visitor's refresh, serve a still-valid cached homepage report instead of returning 503; retain 503 only when no usable cache exists.
+- [x] Added a regression for cached response under lock contention.
