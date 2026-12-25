@@ -449,6 +449,7 @@ test("all-market scanner UI screens dynamically and advances detailed research i
   assert.match(source, /scannerRestoreState\(screen\)/);
   assert.match(source, /scannerOffset=batch\.cursor\?\.next_offset/);
   assert.match(source, /batch_size=2/);
+  assert.match(source, /screen_generated_at=/);
   assert.match(source, /if\(id==="all-market-scanner"&&!scannerScreen\)loadAllMarketScreen\(\)/);
   assert.match(cssForTest, /\.scanner-coverage/);
   assert.match(cssForTest, /@media\(max-width:760px\)\{\.scanner-coverage/);
