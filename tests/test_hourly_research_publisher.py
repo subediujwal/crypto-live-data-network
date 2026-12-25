@@ -22,7 +22,9 @@ def _report(symbol):
 def test_hourly_snapshot_labels_complete_and_preserves_candle_quality():
     snapshot = build_snapshot([_report("BTCUSDT")], [], "2026-12-24T12:00:00+00:00")
     assert snapshot["status"] == "completed"
-    assert snapshot["scheduled_interval_hours"] == 1
+    assert snapshot["generation_mode"] == "manual_workflow_archive"
+    assert "scheduled_interval_hours" not in snapshot
+    assert any("manual-only" in item for item in snapshot["limitations"])
     assert snapshot["coverage"] == list(SYMBOLS)
     assert snapshot["reports"][0]["candle_window"]["live_verified"] is False
     assert any("not latest-trade verification" in item for item in snapshot["limitations"])
