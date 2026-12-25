@@ -547,3 +547,12 @@ Known gaps:
 - Hourly report cards now show the actual source venue and last completed candle close. These changes are covered by new frontend source regressions, but those tests have not run due runner allocation failure.
 - Duplicate PR #91 is closed, unmerged; its unique useful changes were transferred into PR #90. Continue only on PR #90.
 - Keep PR #90 draft. No merge/deploy until no-cost exact-head CI executes and passes; no paid resources.
+
+
+## 2026-12-25 — Binance public hosting licence clarification
+
+- Binance API Market Data Terms version 1.0 (updated 2026-12-04) applies to datasets made available through Binance developer documentation, including but not limited to Spot REST market-data endpoints; it also covers derived charts, models and analytical indicators.
+- The terms grant CC BY-NC-SA 4.0 non-commercial use, require attribution and share-alike for redistributed derivative work, and exclude commercial use without a separate written enterprise licence.
+- The same terms prohibit compensated third-party signal distribution, commercial order generation, and licensing/selling/renting/leasing/hosting the datasets or derivative real-time/historical data feeds. The text's broad scope appears relevant to Futures, but does not expressly enumerate every USD-M Futures endpoint.
+- A public, non-monetized website hosting live market observations or derived feeds may raise a clause 4.3 issue. The project's non-commercial purpose is not by itself proof that public hosting is permitted. Request written clarification from data.licensing@binance.com before public release; keep read-only/no-orders/no-compensation safeguards.
+- Updated docs/research/SOURCE_PROVIDER_AUDIT.md. This is a release-scope uncertainty, not a conclusion that Binance has denied permission.
