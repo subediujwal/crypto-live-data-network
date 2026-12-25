@@ -30,6 +30,9 @@ def test_bybit_recent_trade_preserves_execution_time_and_verifies_freshness():
     assert result["live_verified"] is True
     assert result["source_timestamp"]
     assert result["received_at"]
+    assert result["freshness"]["age_ms"] == result["source_age_ms"]
+    assert result["freshness"]["max_age_ms"] == 30_000
+    assert result["freshness"]["age_ms"] <= result["freshness"]["max_age_ms"]
     assert "recent-trade" in requested[0]
 
 
