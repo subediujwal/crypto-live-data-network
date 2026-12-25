@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
 import json
 from urllib.error import HTTPError
@@ -9,17 +9,27 @@ import pytest
 from scripts import publish_hourly_research as publisher
 
 
-def _report(symbol, *, verified=True, exchange="binance", fallback=False):
+def _report(
+    symbol, *, verified=True, exchange="binance", fallback=False,
+    generated_at="2026-12-24T12:00:00+00:00",
+):
+    received_at = datetime.fromisoformat(generated_at) - timedelta(milliseconds=10)
+    event_time = received_at - timedelta(milliseconds=100)
     return {
         "report_type": "market_research_summary",
+        "generated_at": generated_at,
         "request": {
             "symbol": symbol, "exchange": exchange, "timeframe": "1h",
             "requested_candles": publisher.CANDLE_LIMIT, "fallback_used": fallback,
         },
         "market_observation": ({
             "exchange": exchange, "symbol": symbol,
-            "source_timestamp": "2026-12-24T11:59:59.900000+00:00",
-            "live_verified": True, "freshness": {"age_ms": 100},
+            "source_timestamp": event_time.isoformat(),
+            "received_at": received_at.isoformat(),
+            "data_status": "verified_recent_trade",
+            "live_verified": True,
+            "freshness": {"age_ms": 100, "max_age_ms": 30_000},
+            "price": "100", "size": "1",
         } if verified and exchange == "binance" else None),
         "candle_window": {"exchange": exchange, "live_verified": False},
         "technical_analysis": {"latest_close": "100", "trend": "bullish", "rsi_14": 55.0},
@@ -143,7 +153,7 @@ def test_publish_keeps_latest_and_only_last_24_history_entries(tmp_path):
     out = tmp_path / "research"
     for hour in range(publisher.HISTORY_LIMIT + 3):
         stamp = datetime(2026, 12, 1, tzinfo=timezone.utc).replace(hour=hour % 24).isoformat()
-        reports = [_report(symbol) for symbol in publisher.SYMBOLS]
+        reports = [_report(symbol, generated_at=stamp) for symbol in publisher.SYMBOLS]
         publisher.publish(publisher.build_snapshot(reports, [], stamp), out)
     latest = json.loads((out / "latest.json").read_text())
     history = json.loads((out / "history.json").read_text())
@@ -157,7 +167,7 @@ def test_last_successful_report_survives_an_unavailable_attempt(tmp_path):
     out = tmp_path / "research"
     stamp = "2026-12-25T12:00:00+00:00"
     complete = publisher.build_snapshot(
-        [_report(symbol) for symbol in publisher.SYMBOLS], [], stamp,
+        [_report(symbol, generated_at=stamp) for symbol in publisher.SYMBOLS], [], stamp,
     )
     publisher.publish(complete, out)
     known_good = (out / "last-successful.json").read_text()
@@ -221,7 +231,7 @@ def test_publisher_rejects_stale_completed_candle_summary(monkeypatch):
 
 
 def test_stale_or_mismatched_trade_prevents_completed_scan():
-    reports = [_report(symbol) for symbol in publisher.SYMBOLS]
+    reports = [_report(symbol, generated_at="2026-12-25T12:00:00+00:00") for symbol in publisher.SYMBOLS]
     reports[0]["market_observation"]["freshness"]["age_ms"] = 31_000
     reports[1]["market_observation"]["exchange"] = "bybit"
     snapshot = publisher.build_snapshot(reports, [], "2026-12-25T12:00:00+00:00")
