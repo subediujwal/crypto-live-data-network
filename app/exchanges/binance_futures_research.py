@@ -432,8 +432,13 @@ class BinanceFuturesResearchAdapter:
                         current_ms = int(cached_server_time.timestamp() * 1000 + (now - cached[0]) * 1000)
                     except (KeyError, AttributeError, TypeError, ValueError, OverflowError):
                         current_ms = None
+                    cached_rows = refreshed.get("candidates", [])
+                    if not isinstance(cached_rows, list):
+                        cached_rows = []
                     fresh_rows = []
-                    for item in refreshed.get("candidates", []):
+                    for item in cached_rows:
+                        if not isinstance(item, dict):
+                            continue
                         stamp = item.get("source_timestamp")
                         try:
                             parsed = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
@@ -443,14 +448,18 @@ class BinanceFuturesResearchAdapter:
                         if current_ms is not None and -5_000 <= age_ms <= 60_000:
                             item["source_age_ms"] = age_ms
                             fresh_rows.append(item)
-                    refreshed["stale_or_invalid_tickers_excluded"] = (
-                        refreshed.get("stale_or_invalid_tickers_excluded", 0)
-                        + len(refreshed.get("candidates", [])) - len(fresh_rows)
-                    )
-                    refreshed["candidates"] = fresh_rows
-                    refreshed["returned_candidates"] = len(fresh_rows)
-                    return {**refreshed, "cache_status": "cached",
-                            "cache_age_seconds": round(now - cached[0], 2)}
+                    stale_count = len(cached_rows) - len(fresh_rows)
+                    # Never return a partial cached shortlist: lower-ranked eligible
+                    # contracts may have been omitted from the cached top-N result.
+                    # If server time cannot be reconstructed or any cached row is stale,
+                    # evict this entry and rebuild the candidate universe from Binance.
+                    if current_ms is not None and stale_count == 0:
+                        refreshed["candidates"] = fresh_rows
+                        refreshed["returned_candidates"] = len(fresh_rows)
+                        return {**refreshed, "cache_status": "cached",
+                                "cache_age_seconds": round(now - cached[0], 2)}
+                    with self._cache_lock:
+                        self._cache.pop(cache_key, None)
 
             exchange_info, exchange_info_url = self._get_json("/fapi/v1/exchangeInfo")
             ticker_rows, ticker_url = self._get_json("/fapi/v1/ticker/24hr")
