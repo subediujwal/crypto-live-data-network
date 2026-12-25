@@ -3,7 +3,7 @@
 **Date:** 2026-12-25  
 **Repository:** subediujwal/crypto-live-data-network  
 **Branch:** feat/top10-market-movers  
-**Status:** Audit complete; implementation not yet started.
+**Status:** Feature implementation added on this branch; automated verification is pending.
 
 ## Findings
 
@@ -33,8 +33,12 @@
 - Add frontend tests for the two panels, loading/error/empty states, source/freshness labels and no additional polling.
 - Run exact-head backend, frontend and syntax CI before merge. Do not deploy without explicit authorization.
 
-## Changes made in this audit
+## Implementation added on this branch
 
-- No application code or production configuration changed.
-- A feature branch was created from current main for isolated follow-on work.
+- Added a pure ranking helper and attached its result to the existing Top 100 API response for both CoinPaprika primary and CoinLore fallback data.
+- Added separate Top 10 Gainers and Top 10 Losers panels inside Market Leaders. The browser reuses the existing Top 100 response; no new provider request or polling loop was added.
+- Each row shows symbol, name, USD price, provider-reported 24h change, provider source timestamp and timestamp age. Provider name/attribution remains visible in the existing source panel and mover status.
+- The helper excludes known stablecoin symbols, duplicate IDs, ambiguous symbols, missing/non-positive prices, invalid changes, missing/invalid timestamps, timestamps older than 15 minutes, timestamps more than 60 seconds in the future, and unchanged assets. Gainers are positive and descending; losers are negative and ascending; symbol/ID provide deterministic tie-breaking.
+- Added helper tests for duplicates, ambiguous symbols, stablecoins, stale/future/missing timestamps, invalid prices, NaN/infinity, unchanged values and ties, plus API coverage for CoinLore fallback and frontend integration assertions.
+- Exact-head automated CI and runtime verification have not yet been confirmed. Do not merge or deploy until CI executes and the full diff is reviewed.
 - No paid provider, secret, subscription, automated trading or production deployment was introduced.
