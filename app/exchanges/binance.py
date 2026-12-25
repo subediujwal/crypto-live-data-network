@@ -13,6 +13,7 @@ import re
 import threading
 import time
 from email.utils import parsedate_to_datetime
+from http.client import HTTPException as HTTPProtocolError
 from typing import Callable
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -89,6 +90,8 @@ class BinanceSpotAdapter:
             raise ExchangeDataError("Unable to reach Binance public market-data host.") from exc
         except TimeoutError as exc:
             raise ExchangeDataError("Binance request timed out.") from exc
+        except (OSError, HTTPProtocolError) as exc:
+            raise ExchangeDataError("Binance connection failed while reading the response.") from exc
 
     def _get_json(self, url: str, timeout_seconds: float | None = None):
         # Serialize Binance REST calls per process and enforce one adapter-wide
@@ -312,22 +315,24 @@ class BinanceSpotAdapter:
             if not isinstance(row, list) or len(row) < 11:
                 raise ExchangeDataError("Binance returned a malformed kline record.")
             try:
-                open_ms, close_ms = int(row[0]), int(row[6])
-            except (TypeError, ValueError) as exc:
-                raise ExchangeDataError("Binance returned invalid kline timestamps.") from exc
-            if open_ms < 0 or close_ms < open_ms or (previous_open is not None and open_ms <= previous_open):
-                raise ExchangeDataError("Binance kline timestamps are invalid or not chronological.")
+                open_ms, close_ms, trade_count = int(row[0]), int(row[6]), int(row[8])
+                open_time = datetime.fromtimestamp(open_ms / 1000, timezone.utc).isoformat()
+                close_time = datetime.fromtimestamp(close_ms / 1000, timezone.utc).isoformat()
+            except (TypeError, ValueError, OverflowError, OSError) as exc:
+                raise ExchangeDataError("Binance returned invalid kline timestamps or trade count.") from exc
+            if trade_count < 0 or open_ms < 0 or close_ms < open_ms or (previous_open is not None and open_ms <= previous_open):
+                raise ExchangeDataError("Binance kline record is invalid or not chronological.")
             previous_open = open_ms
             candles.append({
-                "open_time": datetime.fromtimestamp(open_ms / 1000, timezone.utc).isoformat(),
-                "close_time": datetime.fromtimestamp(close_ms / 1000, timezone.utc).isoformat(),
+                "open_time": open_time,
+                "close_time": close_time,
                 "open": self._decimal(row[1], "open", positive=True),
                 "high": self._decimal(row[2], "high", positive=True),
                 "low": self._decimal(row[3], "low", positive=True),
                 "close": self._decimal(row[4], "close", positive=True),
                 "volume": self._decimal(row[5], "base volume"),
                 "quote_volume": self._decimal(row[7], "quote volume"),
-                "trade_count": int(row[8]),
+                "trade_count": trade_count,
                 "taker_buy_base_volume": self._decimal(row[9], "taker buy base volume"),
                 "taker_buy_quote_volume": self._decimal(row[10], "taker buy quote volume"),
                 "is_closed": close_ms < completion_time_ms,

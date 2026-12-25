@@ -246,3 +246,20 @@ def test_signal_handler_returns_hold_for_stale_recent_trade(monkeypatch):
     assert report["signal"] == "HOLD"
     assert report["current_market"]["price"] is None
     assert report["current_market"]["live_verified"] is False
+
+
+def test_signal_route_returns_hold_when_every_timeframe_has_too_few_candles(monkeypatch):
+    def short_history(symbol, interval, limit, *, server_time_ms=None, timeout_seconds=None):
+        now = datetime.now(timezone.utc).isoformat()
+        return {
+            "exchange": "binance", "symbol": symbol, "timeframe": interval,
+            "source": "Binance Spot OHLCV", "source_url": "https://example.invalid",
+            "received_at": now, "completion_time_reference": "exchange_server_time",
+            "data_status": "timestamped_candles", "candles": [{"is_closed": True}],
+        }
+
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda timeout_seconds=None: 1_700_000_000_000)
+    monkeypatch.setattr(main.binance_adapter, "get_klines", short_history)
+    report = main.get_public_market_signal("NEWLISTINGUSDT")
+    assert report["signal"] == "HOLD"
+    assert report["scenarios"] == {"bullish": None, "bearish": None}

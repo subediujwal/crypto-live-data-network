@@ -699,7 +699,21 @@ def get_multi_timeframe_analysis(
             try:
                 analysis = analyze_candles(market["candles"])
             except ValueError as exc:
-                raise HTTPException(status_code=422, detail=str(exc)) from exc
+                if not require_server_time:
+                    raise HTTPException(status_code=422, detail=str(exc)) from exc
+                # The signal route reports unusable candle evidence as HOLD.
+                results.append({
+                    "timeframe": interval, "exchange": market["exchange"],
+                    "data_status": "unavailable", "live_verified": False,
+                    "error": str(exc), "insufficient_evidence": True,
+                    "fallback": {
+                        "used": primary_error is not None,
+                        "from": "binance" if primary_error is not None else None,
+                        "primary_error": str(primary_error) if primary_error is not None else None,
+                        "primary_upstream_status": primary_error.status_code if primary_error is not None else None,
+                    },
+                })
+                continue
             results.append({
                 "timeframe": interval, "exchange": market["exchange"],
                 "source": market["source"], "source_url": market["source_url"],
@@ -727,6 +741,13 @@ def get_multi_timeframe_analysis(
             return {
                 "results": results, "exchanges": [], "fallback_used": False,
                 "server_time_error": server_time_error, "restricted_provider": True,
+                "deadline_exceeded": any(item.get("deadline_exceeded") is True for item in results),
+            }
+        if not successful and any(item.get("insufficient_evidence") for item in results):
+            return {
+                "results": results, "exchanges": [], "fallback_used": False,
+                "server_time_error": server_time_error,
+                "restricted_provider": restricted_error is not None,
                 "deadline_exceeded": any(item.get("deadline_exceeded") is True for item in results),
             }
         if not successful:

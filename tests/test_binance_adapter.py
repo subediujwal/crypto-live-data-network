@@ -1,7 +1,9 @@
 import json
+from http.client import IncompleteRead
 
 import pytest
 
+from app.exchanges import binance
 from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
 
 
@@ -270,3 +272,24 @@ def test_http451_access_restriction_pauses_all_binance_endpoints():
         adapter.get_klines("BTCUSDT", "1h", 100)
     assert second.value.status_code == 451
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize("index,value", [
+    (0, float("inf")), (6, 10**20), (8, "many"), (8, None), (8, -1),
+])
+def test_malformed_kline_fields_raise_source_error_not_client_error(index, value):
+    row = sample_kline()
+    row[index] = value
+    adapter = BinanceSpotAdapter(http_get=fake_response([row]))
+    with pytest.raises(ExchangeDataError):
+        adapter.get_klines("BTCUSDT", "1h")
+
+
+@pytest.mark.parametrize("error", [ConnectionResetError(), IncompleteRead(b"")])
+def test_broken_response_read_raises_source_error(monkeypatch, error):
+    def broken(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(binance, "urlopen", broken)
+    with pytest.raises(ExchangeDataError):
+        BinanceSpotAdapter().get_server_time_ms()
