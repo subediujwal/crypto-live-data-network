@@ -24,6 +24,7 @@ class BybitAdapter:
         self._http_get = http_get or self._default_http_get
         self.timeout_seconds = timeout_seconds
         self._request_lock = threading.Lock()
+        self._cooldown_lock = threading.Lock()
         self._cooldown_until = 0.0
         self._cooldown_status = None
 
@@ -48,33 +49,66 @@ class BybitAdapter:
         return 300.0 if status_code in (403, 451) else 120.0 if status_code == 418 else 60.0
 
     def _request_bytes(self, url: str, timeout: float) -> bytes:
-        """Serialize venue calls and enforce shared access/rate-limit cooldowns."""
-        with self._request_lock:
-            remaining = self._cooldown_until - time.monotonic()
-            if remaining > 0:
+        """Bound queue wait and network time by one per-request deadline."""
+        if (
+            isinstance(timeout, bool) or not isinstance(timeout, (int, float))
+            or not isfinite(timeout) or timeout <= 0
+        ):
+            raise ValueError("timeout_seconds must be a finite positive number.")
+
+        deadline = time.monotonic() + float(timeout)
+        if not self._request_lock.acquire(timeout=float(timeout)):
+            raise ExchangeDataError(
+                "Bybit request deadline expired while waiting for the serialized adapter slot.",
+                status_code=503,
+                retry_after="1",
+                response_detail={
+                    "failure_class": "request_queue_timeout",
+                    "timeout_seconds": float(timeout),
+                },
+            )
+        try:
+            remaining_timeout = deadline - time.monotonic()
+            if remaining_timeout <= 0:
+                raise ExchangeDataError(
+                    "Bybit request deadline expired before an upstream request could start.",
+                    status_code=503,
+                    retry_after="1",
+                    response_detail={
+                        "failure_class": "request_queue_timeout",
+                        "timeout_seconds": float(timeout),
+                    },
+                )
+            with self._cooldown_lock:
+                cooldown_remaining = self._cooldown_until - time.monotonic()
+                cooldown_status = self._cooldown_status
+            if cooldown_remaining > 0:
                 raise ExchangeDataError(
                     "Bybit requests paused by the shared access/rate-limit cooldown.",
-                    status_code=self._cooldown_status,
-                    retry_after=str(max(1, int(remaining + 0.999))),
+                    status_code=cooldown_status,
+                    retry_after=str(max(1, int(cooldown_remaining + 0.999))),
                 )
             try:
-                return self._http_get(url, timeout)
+                return self._http_get(url, max(0.001, remaining_timeout))
             except ExchangeDataError as exc:
                 if exc.status_code not in (403, 418, 429, 451):
                     raise
                 delay = self._retry_delay(exc.retry_after, exc.status_code)
-                self._cooldown_until = time.monotonic() + delay
-                self._cooldown_status = exc.status_code
+                with self._cooldown_lock:
+                    self._cooldown_until = time.monotonic() + delay
+                    self._cooldown_status = exc.status_code
                 raise ExchangeDataError(
                     str(exc), status_code=exc.status_code,
                     retry_after=str(max(1, int(delay + 0.999))),
                     response_detail=exc.response_detail,
                 ) from exc
+        finally:
+            self._request_lock.release()
 
     def _raise_api_error(self, payload: dict, endpoint: str):
         error = self._api_error(payload, endpoint)
         if error.status_code in (403, 418, 429, 451):
-            with self._request_lock:
+            with self._cooldown_lock:
                 delay = self._retry_delay(error.retry_after, error.status_code)
                 self._cooldown_until = time.monotonic() + delay
                 self._cooldown_status = error.status_code
