@@ -130,6 +130,7 @@ def test_research_summary_falls_back_on_candle_integrity_failure(monkeypatch):
     report = main.get_research_summary("ETHUSDT", interval="1h", limit=50)
     assert calls == [("ETHUSDT", "1h", "spot")]
     assert report["request"]["fallback_used"] is True
-    assert report["candle_window"]["exchange"] == "bybit"\n    assert "continuity validation failed" in report["candle_window"]["fallback"]["reason"]
+    assert report["candle_window"]["exchange"] == "bybit"
+    assert "continuity validation failed" in report["candle_window"]["fallback"]["reason"]
     assert report["candle_window"]["completed_candles_only"] is True
     assert report["data_quality"]["recent_trade_live_verified"] is False
