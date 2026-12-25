@@ -12,7 +12,7 @@ client = TestClient(main.app)
 def _market_report():
     now = datetime.now(timezone.utc)
     rows = []
-    for interval in ("1h", "4h", "1d"):
+    for interval in ("1h", "4h", "6h"):
         rows.append({
             "timeframe": interval, "exchange": "binance", "symbol": "BTCUSDT",
             "source": "Binance Spot OHLCV",
@@ -72,7 +72,7 @@ def test_signal_multi_timeframe_fetch_uses_one_exchange_server_time(monkeypatch)
 
     def fake_klines(symbol, interval, limit, *, server_time_ms=None, timeout_seconds=None):
         calls.append((interval, server_time_ms, timeout_seconds))
-        interval_ms = {"1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}[interval]
+        interval_ms = {"1h": 3_600_000, "4h": 14_400_000, "6h": 86_400_000}[interval]
         anchor_ms = (server_time_ms // interval_ms) * interval_ms
         candles = []
         for index in range(limit):
@@ -148,7 +148,7 @@ def test_signal_multi_timeframe_never_uses_local_clock_when_binance_server_time_
     assert error.value.status_code == 503
     assert error.value.detail["server_time_error"]["upstream_status"] == 503
     assert binance_candle_calls == []
-    assert [item[1] for item in bybit_calls] == ["1h", "4h", "1d"]
+    assert [item[1] for item in bybit_calls] == ["1h", "4h", "6h"]
 
 
 def test_signal_candle_bundle_stops_at_aggregate_deadline(monkeypatch):
@@ -164,7 +164,7 @@ def test_signal_candle_bundle_stops_at_aggregate_deadline(monkeypatch):
     def slow_klines(symbol, interval, limit, *, server_time_ms=None, timeout_seconds=None):
         calls.append((interval, timeout_seconds))
         time.sleep(0.05)
-        interval_ms = {"1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}[interval]
+        interval_ms = {"1h": 3_600_000, "4h": 14_400_000, "6h": 86_400_000}[interval]
         anchor_ms = (server_time_ms // interval_ms) * interval_ms
         candles = []
         for index in range(limit):
@@ -292,7 +292,7 @@ def test_multi_timeframe_uses_bybit_after_binance_418_without_mixing_trade_sourc
 
     def bybit_klines(symbol, interval, limit, category="spot", timeout_seconds=None):
         bybit_calls.append(("candles", interval, category))
-        interval_seconds = {"1h": 3600, "4h": 14400, "1d": 86400}[interval]
+        interval_seconds = {"1h": 3600, "4h": 14400, "6h": 86400}[interval]
         interval_ms = interval_seconds * 1000
         server_time = now - timedelta(milliseconds=100)
         server_time_ms = int(server_time.timestamp() * 1000)
@@ -361,7 +361,7 @@ def test_multi_timeframe_uses_bybit_after_binance_418_without_mixing_trade_sourc
     assert binance_calls == []  # HTTP 418 at server-time fetch prevents all later Binance requests.
     assert bybit_calls == [
         ("candles", "1h", "spot"), ("candles", "4h", "spot"),
-        ("candles", "1d", "spot"), ("trade", "spot"),
+        ("candles", "6h", "spot"), ("trade", "spot"),
     ]
 
 
@@ -387,7 +387,7 @@ def test_multi_timeframe_rejects_discontinuous_bybit_fallback_after_binance_418(
 
     def bybit_with_gap(symbol, interval, limit, category="spot", timeout_seconds=None):
         bybit_requests.append((symbol, interval, category))
-        interval_ms = {"1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}[interval]
+        interval_ms = {"1h": 3_600_000, "4h": 14_400_000, "6h": 86_400_000}[interval]
         anchor_ms = (server_time_ms // interval_ms) * interval_ms
         candles = []
         for index in range(limit):
@@ -429,7 +429,7 @@ def test_multi_timeframe_rejects_discontinuous_bybit_fallback_after_binance_418(
     assert len(error.value.detail["results"]) == 3
     assert all(row["data_status"] == "unavailable" for row in error.value.detail["results"])
     assert all("Candle continuity validation failed" in row["error"] for row in error.value.detail["results"])
-    assert [item[1] for item in bybit_requests] == ["1h", "4h", "1d"]
+    assert [item[1] for item in bybit_requests] == ["1h", "4h", "6h"]
     assert binance_candle_requests == []
     assert trade_requests == []
 
