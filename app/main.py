@@ -708,13 +708,15 @@ def get_multi_timeframe_analysis(
                 "source_timestamp_semantics": "last_completed_candle_close_time",
                 "completed_candle_count": sum(1 for candle in market["candles"] if candle.get("is_closed") is True),
                 "source_age_ms": market.get("source_age_ms"),
-                "completion_time_reference": market.get("completion_time_reference") or ("bybit_response_server_time" if fallback_used else None),
+                "completion_time_reference": market.get("completion_time_reference") or (
+                    "bybit_response_server_time" if primary_error is not None
+                    else "exchange_server_time" if require_server_time
+                    else "local_receipt_time"
+                ),
                 "completion_time_timestamp": market.get("completion_time_timestamp") or market.get("source_timestamp"),
                 "received_at": market["received_at"], "candle_count": len(market["candles"]),
                 "analysis_candle_count": analysis.get("candle_count"),
                 "completed_candles_only": analysis.get("completed_candles_only", False),
-                "completion_time_reference": market.get("completion_time_reference"),
-                "completion_time_timestamp": market.get("completion_time_timestamp"),
                 "timestamp_semantics": market.get("timestamp_semantics"),
                 "data_status": market["data_status"], "live_verified": False,
                 "analysis": analysis,
