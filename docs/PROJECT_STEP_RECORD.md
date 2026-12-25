@@ -1521,3 +1521,15 @@ Known gaps:
 - Static source audit re-fetched the exact head and confirmed POST-only search route, JSON-body query, frontend POST call without query-string interpolation, regression assertions for empty URL query and legacy GET 405, and dedicated private-only 30/minute search budget. These are source checks, not executed tests.
 - Exact CI evidence and no-cost unblock request recorded in GitHub issue #112. No blind retry, paid runner, billing or secrets changes, merge or production deployment.
 - Next priority: obtain no-cost executable test runtime, then complete independent security review of encrypted store and authentication. Keep PR #116 draft until full tests and owner security review are complete.
+
+### 2026-12-25 — Technical Analysis server-time and integrity hardening (PR #115)
+
+- [x] Re-inspected PR #115, exact branch source, tests and contract documentation before corrections. Branch fix/technical-analysis-server-time; head at this checkpoint 4c0e93efa050ebb802e3313e0ccbdeef862bc9d1; 43 commits ahead, 0 behind; 11 changed files.
+- [x] Reject boolean OHLCV values, preventing Python bool-to-number coercion.
+- [x] Invalidate the Binance server-time cache whenever shared HTTP 403/418/429/451 restrictions are received.
+- [x] Defer indicator calculation until after strict candle/server-time/continuity/OHLCV validation; malformed non-object provider payloads fail with an explicit upstream-data error.
+- [x] Separate clocked raw-candle cache entries from legacy analyst entries to prevent analysis=None from contaminating analyst cache hits; add regression coverage.
+- [x] Add helper/API/adapter regressions for boolean/null OHLCV, malformed response shapes, server-clock restriction invalidation and raw/analyst cache isolation.
+- [x] Add docs/research/TECHNICAL_ANALYSIS_AUDIT_2026-12-25.md and expand docs/DATA_CONTRACT.md.
+- [ ] Full repository tests NOT VERIFIED. An isolated copied-source helper suite reported 26 passed; exact-head run 51802236320 / job 160147874647 was queued at last check, while earlier PR attempts failed before runner allocation. Live Binance/browser/device verification also remains pending.
+- No merge, production deployment, paid services, secrets or trading functionality were introduced. PR #115 stays draft.
