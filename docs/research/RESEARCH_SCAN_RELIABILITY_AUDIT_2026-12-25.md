@@ -118,3 +118,10 @@ Render's inspected live deploy record remains on commit `f36c456d9daba2ee373a981
 ## Current conclusion
 
 The PR now contains substantial reliability, data-integrity, diagnostics, scheduling, and dashboard corrections. However, the incident is **not verified solved**: the original archived 503 cause is unknown, the exact-head CI job has not executed tests, current exchange/Render API reads are blocked by DNS from this environment, the hourly schedule is not yet active on `main`, and production is still on the older deployed commit. Keep PR #121 and Issue #120 open; do not report the network as operationally fixed until the outstanding evidence above exists.
+
+
+## CI follow-up after the audit draft
+
+The audit document itself was committed as `17f35900594856e83dc0972f365415ae3f589004`. GitHub Actions then created exact-head run `51811245580` (run number 3872) for that PR head. Its only job (`160176528022`) ended with conclusion `failure`, but its job payload again had `steps: null` and no logs. The earlier run `51811133037` was also rerun (attempt 2); it again failed before any step execution. This confirms the test suite still has not run; it does not expose a failing assertion or a code-level test failure.
+
+The current PR branch head after these documentation additions is the value reported by the PR #121 API; verify it before any subsequent edit. The PR remains draft/open and mergeable. No production deployment occurred.
