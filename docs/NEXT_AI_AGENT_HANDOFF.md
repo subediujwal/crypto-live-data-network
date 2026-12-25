@@ -1456,3 +1456,10 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Fixed scanner numeric-ID regex and aligned pair route/input validation to 30-character Binance symbols.
 - Actual frontend regression test callback and structural assertions passed in isolated V8 harness; JavaScript syntax checks pass. Full Node/Python suites remain unverified.
 - Actions run 51778812969 for head 565dd8ab1fb5fe63b32de9b6337ae9abf12f04c9 failed with steps=null; job log 404 BlobNotFound. No test execution evidence. Keep PR draft; browser/live API checks remain pending.
+
+
+## 2026-12-25 — Latest CI retry
+
+- Latest feature branch head checked: aef4c3258e47ecceccbc16936c6455187558b049. Frontend V8 syntax parsing passes; exact-symbol CoinLore profile ID validation is numeric before opening /asset/{id}. Daily candle coverage is still provider-dependent and must be tested with representative Binance USDT symbols.
+- Actions run 51778807847 was retried; latest job 160073257049 concluded failure with steps null (no runner step records). No test command output is available. Full Python/Node test suites remain NOT VERIFIED.
+- Obtain a runnable CI environment or reproduce the suites in a reachable clone; then browser desktop/mobile and live API checks. Keep PR draft and do not deploy. Preserve Render autoDeploy disabled.
