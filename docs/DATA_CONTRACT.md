@@ -144,7 +144,7 @@ A report's generation timestamp is not an exchange event timestamp. Recent trade
 
 ## Publication availability caveat
 
-The hourly JSON files are currently written into a private GitHub repository. Public website visitors cannot read these files through the raw-content URL. The proposed frontend reader remains draft-only until a safe public report destination is configured with owner approval. This does not change the underlying research API's existing provenance contract.
+The hourly JSON files are written into a private GitHub repository; browser clients must never read a raw private-repository URL or receive the GitHub token. The draft same-origin API proxy reads only the approved report/history paths through a server-side fine-grained token with Contents: read access, validates their schemas, and returns report JSON without exposing the token or other repository contents. This proxy remains draft-only until owner-approved merge and verification that the Render environment contains the correctly scoped token.
 
 
 ## Top 10,000 coin research profiles
@@ -204,12 +204,12 @@ The hourly JSON files are currently written into a private GitHub repository. Pu
 
 
 ## On-demand hourly market research
-- `GET /api/v1/research/hourly/latest` generates the five-symbol hourly report on demand without a private GitHub token. Complete snapshots cache for 3600 seconds; partial snapshots for 300 seconds; unavailable snapshots for 60 seconds.
+- `GET /api/v1/research/hourly/latest` reads the persisted private GitHub archive through the server-side `GITHUB_RESEARCH_READ_TOKEN`. The proxy cache is 60 seconds; `force=true` bypasses only that archive-read cache and does not trigger provider requests or generate a report.
 - `GET /api/v1/research/hourly/history` returns at most 24 process-local run summaries. This history is lost when the Render Free service sleeps or restarts; the optional archival workflow is manual only.
 - Binance Spot candles are primary. If a Binance candle request fails, Bybit Spot candles may be used as a separately attributed fallback. Never combine a Binance trade observation with Bybit candles, and never present mixed-venue timeframes as one synchronized series.
 - Bybit V5 kline responses carry an exchange response timestamp. Candle completion is classified against that timestamp; missing server time is rejected. Candle timestamps are bucket boundaries, not latest-trade timestamps, and `live_verified` remains false.
 - Technical analysis excludes incomplete candles. The current MACD(12,26,9) signal calculation requires at least 34 completed observations; fewer candles are unavailable rather than filled or extrapolated.
-- The hourly GitHub Actions workflow no longer runs on a cron schedule. It is available only through manual workflow dispatch for optional archival.
+- The hourly GitHub Actions workflow is configured for an hourly UTC schedule plus manual dispatch in the draft implementation branch. It is not active on the default branch until owner-approved merge, and issue #112 currently blocks runner verification.
 
 
 ## Binance Spot single-timeframe Technical Analysis
