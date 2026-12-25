@@ -130,3 +130,12 @@ The current PR branch head after these documentation additions is the value repo
 ## Latest head check — 2026-12-25 16:02 UTC
 
 After the preceding documentation commit, the PR #121 API reported branch head `9360fac717b981183e45e956b9f2a26a778a2706`, still draft/open and mergeable. The exact-head Actions run was `51811312254`; it completed with conclusion `failure` at 16:02:17 UTC. Its only job (`160176742822`) again returned `steps: null`, no logs. The failure occurred before tests executed. Treat this as runner provisioning failure evidence, not a red test result and not a passing test result.
+
+
+## Cached-event freshness follow-up — 2026-12-25
+
+A final review identified that a successful recent-trade observation could age past 30 seconds while its hourly aggregate report remained inside the one-hour cache TTL. That would preserve an old `live_verified=true` flag beyond its validity window. The branch now rechecks same-symbol/same-venue trade identity, event timestamp, receipt timestamp, declared freshness age, and the 30-second maximum before serving any cached report that contains a verified trade. If any previously verified event has expired or its metadata is inconsistent, the cached report is not served and the API performs a new scan. A dedicated test mutates a cached event timestamp into the past and asserts that a new five-symbol scan is performed.
+
+The dashboard now adds `cache_age_seconds` to the stored event age before assigning the `FRESH EVENT` state or showing event age. It therefore does not keep displaying an old cached event as current.
+
+The current code head at this follow-up was `3bc47e721771ab179f2060fccaf46751294ade4c`. Exact-head Actions run `51811552442` ended in failure before executing any steps; its job payload had `steps: null` and no logs. The updated frontend app and frontend test source both passed a static JavaScript syntax parse check. No test suite ran and no live scan was verified.
