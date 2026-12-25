@@ -90,3 +90,15 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 - PR #103 code/UI head `03a7eababee1e7fccc3647b9b2a4e11580a2f5a8` was checked by Actions run `51776924881`; conclusion was failure. Job `160067120451` returned `steps=null`, and log retrieval returned 404 / BlobNotFound. No test command output exists. Automated tests remain NOT VERIFIED; this does not prove a code failure or pass.
 - PR comment `8064544857` records the evidence. Repeated duplicate workflow attempts have shown the same no-step failure pattern; avoid further duplicate retries until runner provisioning changes.
 - PR #103 remains draft and mergeable at the inspected time. No merge, deployment, Render config change, or paid resource was used.
+
+
+## Stable screen snapshot and cursor consistency hardening
+
+- Screen cache TTL increased to six hours (still process-local) so a user can research a larger ranked list without the ranking changing every minute.
+- Research-batch API now accepts screen_generated_at and returns HTTP 409 with cursor_snapshot_mismatch if the current screen snapshot differs. The UI sends the snapshot timestamp and tells the user to refresh/restart rather than silently continuing against a changed ranking.
+- Bulk ticker rows now validate and retain 24-hour window_start/window_end; boolean counts/timestamps and invalid windows are rejected. Tests were extended for the window metadata and snapshot mismatch.
+
+## Latest code-head CI blocker
+
+- Stable-snapshot/UI code head `2bf6edd5d0555dc64246f1c433d1901ea9e978ed` was checked by Actions run `51777164624`; it concluded failure. Job `160067879734` returned `steps=null`; no test execution output is available. Automated tests remain NOT VERIFIED. PR comment `8064587757` records this exact evidence.
+- Current branch has subsequent documentation-only commits; no code changed after the code head above. PR #103 remains draft. No production deployment, Render source/config change, or paid resource was used.
