@@ -226,3 +226,5 @@ body[data-view="coin-research"] #coin-research{display:block}
 .home-market-signal-card>p{margin:9px 0 0;color:var(--muted);font:10px/1.45 system-ui}
 @media(max-width:900px){.home-market-signals-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){.home-market-signals-head{display:block}.home-market-signals-head #home-market-signals-status{display:block;margin-top:6px}.home-market-signals-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-market-signal-card{padding:10px}}
+
+.home-market-signals-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}.home-market-signals-actions .outline{padding:7px 9px;font-size:10px}.home-market-signals-actions button:disabled{opacity:.5;cursor:wait}@media(max-width:600px){.home-market-signals-actions{justify-content:flex-start;margin-top:8px}}
