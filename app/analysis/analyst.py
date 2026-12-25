@@ -356,7 +356,15 @@ def build_analyst_report(
     support = _number(supports[0]) if isinstance(supports, list) and supports else None
     resistance = _number(resistances[0]) if isinstance(resistances, list) and resistances else None
 
-    coverage_status = "complete" if len(successful) == len(TIMEFRAMES) else "partial" if len(successful) >= 3 else "insufficient"
+    all_windows_complete = (
+        len(successful) == len(TIMEFRAMES)
+        and all(row.get("data_status") != "partial_candle_window" for row in successful)
+    )
+    coverage_status = (
+        "complete" if all_windows_complete
+        else "partial" if len(successful) >= 3
+        else "insufficient"
+    )
     reasons = []
     if quote is None:
         reasons.append("The candle quote currency is unknown; a compatible reference trade cannot be selected.")
