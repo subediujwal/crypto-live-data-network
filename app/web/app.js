@@ -536,7 +536,7 @@ $("coin-research-chart-range").addEventListener("change",()=>drawCoinResearchCan
 window.addEventListener("resize",()=>{if(document.body.dataset.view==="coin-research"&&coinResearchHistoryRows.length>1)drawCoinResearchCandles(coinResearchHistorySection||{status:"unavailable"});});
 
 const RESOURCE_ITEMS=[
- {id:"hourly-research",title:"Hourly Research",description:"Scheduled BTC, ETH, BNB, XRP and SOL reports",icon:"◷",keywords:"hourly background research report"},
+ {id:"hourly-research",title:"Hourly Research",description:"On-demand BTC, ETH, BNB, XRP and SOL reports with an hourly cache",icon:"◷",keywords:"hourly on-demand research report cache"},
  {id:"futures-research",title:"Binance Futures Research",description:"Funding, open interest, taker flow and order-book evidence",icon:"⌁",keywords:"binance futures funding open interest taker flow derivatives research"},
  {id:"overview",title:"Market Overview",description:"Bitcoin, Ethereum and platform status",icon:"◫",keywords:"overview price snapshot status"},
  {id:"market-signals",title:"Market Research & Signals",description:"Three-timeframe conditional BUY / SELL scenarios",icon:"◈",keywords:"buy sell signals market research technical analysis"},
