@@ -1535,3 +1535,10 @@ Known gaps:
 - This confirms the current blocker is before runner allocation; it does not indicate a code/test failure. Latest exact-head CI remains unverified.
 - Owner-side help needed: inspect repository Actions availability, runner assignment and usage/permission restrictions; restore an authorized no-cost `ubuntu-latest` runner. No paid upgrade or new service is authorized.
 
+
+
+### 2026-12-25 — Latest exact PR-head runner check
+- PR workflow run `51794718636` on head `ee24abdf3e677e017f6b2c1cc913823b029c8156` failed in 6 seconds.
+- Raw job `160123945556` reports `runner_id=0`, empty `runner_name`, `runner_group_id=0`, and `steps=[]`. No test step executed on the current exact PR head.
+- This confirms the Actions runner allocation blocker persists after the shared-budget changes. The earlier local engine/candidate harness checks and JS snippet syntax check remain partial only.
+
