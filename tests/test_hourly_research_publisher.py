@@ -243,3 +243,26 @@ def test_stale_or_mismatched_trade_prevents_completed_scan():
     assert len(snapshot["freshness_warnings"]) == 2
     assert snapshot["last_successful_scan_at"] == snapshot["generated_at"]
     assert snapshot["last_complete_scan_at"] is None
+
+
+def test_rate_limit_http_error_is_not_retried(monkeypatch):
+    calls = []
+
+    def fail(*args, **kwargs):
+        calls.append(True)
+        raise HTTPError(
+            "https://example.invalid", 429, "Too Many Requests",
+            {"Retry-After": "20"}, BytesIO(b'{"error":"rate limited"}'),
+        )
+
+    monkeypatch.setattr(publisher, "urlopen", fail)
+    sleeps = []
+    monkeypatch.setattr(publisher.time, "sleep", sleeps.append)
+    with pytest.raises(publisher.ResearchFetchError) as caught:
+        publisher.fetch_summary("https://example.invalid", "BTCUSDT")
+    assert caught.value.http_status == 429
+    assert caught.value.retry_after == "20"
+    assert caught.value.retryable is False
+    assert caught.value.attempts == 1
+    assert calls == [True]
+    assert sleeps == []
