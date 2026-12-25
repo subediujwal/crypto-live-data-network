@@ -62,13 +62,15 @@ These four items were explicitly added by the owner and are urgent. Inspect the 
 - [ ] Independently verify live Binance server-time/candle behavior and inspect desktop/iPhone Safari rendering. Do not bypass provider restrictions or claim candle data is a latest-trade.
 
 ### Priority 4 — Restore and verify Hourly Analysis
-- [ ] Trace the Hourly Analysis UI, API route, data provider, schedule/refresh mechanism and any stored report/history.
-- [ ] Fix hourly candle retrieval, timezone/interval alignment, completed-candle handling and report generation.
-- [ ] Confirm the analysis refreshes at the intended hourly cadence without excessive repeated upstream requests.
-- [ ] Show the analysis timestamp, source, candle interval, freshness and any missing-data limitations.
-- [ ] Ensure the feature fails safely when the provider is unavailable or the hourly candle is incomplete.
-- [ ] Add deterministic tests for hourly boundary conditions, timezone handling, stale/missing candles, provider errors and successful report generation.
-- [ ] Verify the live website's hourly analysis manually after the exact audited commit is deployed with authorization.
+- [x] Trace the Hourly Research UI/API/Binance primary/Bybit fallback/cache-history and manual archive workflow; see docs/research/HOURLY_RESEARCH_AUDIT_2026-12-25.md.
+- [x] Use Binance server time for Binance candle finality and Bybit response time for Bybit fallback finality; expose completion-time reference/timestamp and receipt time.
+- [x] Stop Bybit fallback after Binance 403/418/429/451 restrictions; preserve Bybit's own restriction and Retry-After if the fallback itself is blocked.
+- [x] Preserve actual venue/source/fallback data in current reports and process-local history; never mix a Binance trade with Bybit candles.
+- [x] Display true candle venue, finality time, cache status/age, partial/unavailable state and trade verification only for same-venue/same-symbol observations.
+- [x] Make UI recheck at cache TTL only while the section is open and browser visible; correct UI/docs to state on-demand cache, not scheduled hourly job. GitHub archive is manual-only.
+- [x] Add backend/history/frontend regression tests for provider clocks, restriction no-fallback, mixed-venue provenance, TTL recheck and manual-only archive workflow.
+- [ ] Run exact-head focused/full backend and frontend tests. Latest observed push run 51803980169 / job 160153425032 failed before runner allocation (runner_id=0, steps=[]); PR run 51804050531 was queued at last check. No test result claimed.
+- [ ] Verify permitted live Binance/Bybit timestamps and review desktop/iPhone Safari states. Provider licensing and separate deployment approval remain gates.
 
 ### Completion gate for the four owner-priority tasks
 - [ ] All four features are present in the intended Market/Analysis locations and work end-to-end on the exact tested commit.
