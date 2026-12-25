@@ -1,5 +1,23 @@
 # Website Completion Master Checklist
 
+## P0 — Hourly research scan reliability (2026-12-25)
+
+**Status: NOT VERIFIED COMPLETE.** Detailed evidence: `docs/research/RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md` and `docs/research/RESEARCH_SCAN_HTTP_503_DIAGNOSTIC_2026-12-25.md`.
+
+- [x] PR #121 adds structured Binance/Bybit diagnostics, Retry-After/backoff, restriction-safe fallback, exchange-time candle integrity checks, same-venue trade freshness, exact five-symbol scan counts, stale cache invalidation, bounded request/lock behavior, diagnostic report persistence and an hourly cron declaration on the PR branch.
+- [x] Historical Render logs recovered 10 HTTP 503 responses from the December 24 deployed research-summary routes: each of BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT failed twice. Each retry was about 8 seconds later.
+- [x] Historical deployed code inspection shows the December 24 route was Binance-only and mapped Binance HTTP 418/429 to public HTTP 503. The old Binance adapter had a process-wide cooldown and the publisher retried after 8 seconds. This makes a Binance rate-limit/IP restriction followed by shared cooldown the strongest hypothesis, but exact 418 vs 429 remains unproven because response bodies and Retry-After were not archived.
+- [x] Isolated local publisher/cache/helper harness: 25 focused tests passed. The harness uses copied source/test subsets under `/tmp/cldn-check`; it is not the full repository test suite.
+- [ ] Obtain an allocated Actions runner and pass full backend and frontend suites on the final exact PR head.
+- [ ] Verify current Render API results independently for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT, capturing HTTP responses/headers, provider detail, candle coverage, source venue and event-time freshness.
+- [ ] Run the publisher end-to-end against live data and inspect the actual generated latest/history/last-successful report.
+- [ ] Activate and verify a real scheduled workflow run on `main`. The cron declaration is on the unmerged PR branch; main remains manual-dispatch-only.
+- [ ] Sequence overlapping PRs #119, #118 and #117 before merge.
+- [ ] Obtain explicit production-deployment approval; only then deploy and verify the exact live SHA.
+
+Current blockers: GitHub Actions jobs continue to fail before executing steps; live Render/Binance/Bybit API requests are inaccessible from this verification environment due DNS/request-path limitations. Issue #120 remains open. Do not mark complete.
+
+
 **Last updated:** 2026-12-25  
 **Repository:** `subediujwal/crypto-live-data-network`  
 **Active development branch:** `main`  
