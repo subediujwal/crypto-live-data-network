@@ -1436,3 +1436,15 @@ Known gaps:
 ## 2026-12-25 — Latest PR #93 CI attempt
 
 - Pull-request run 51742527897 for the updated documentation head failed before exposing any job steps (`steps=null`). This follows the same no-runner pattern as 51742320274 and 51742387184. No test command executed; exact-head verification remains blocked by runner allocation.
+
+
+## 2026-12-25 — Homepage signal hardening and presentation
+
+- Re-read the active PR #93 handoff and checklist before continuing.
+- Preserved conditional scenario and evidence in `_homepage_signal_for_symbol()`, including reference trigger, invalidation, targets, activation condition, provider source and source timestamp.
+- Updated the home cards to label any directional result CONDITIONAL BUY/SELL and show that the scenario is not active until a completed 4h candle closes through its reference trigger. Added responsive styling for the details and narrow mobile badges.
+- Found the homepage endpoint's global request budget was only 6 requests/minute across all visitors. Since the route is called when visitors load the home page, this could throttle normal cached home visits. Increased the per-process route budget to 60/minute; the five-minute process cache and bounded lock continue to prevent each request from creating a new provider scan. Added a test for the route budget.
+- Corrected the shared-deadline fake-future regression so it models a timeout when the remaining wait is shorter than simulated work; it now checks dynamic decreasing waits and fail-closed timeout rows.
+- Added frontend execution-level regression coverage for rendering conditional badge, trigger, invalidation, targets, activation rule, HOLD and status note; added backend mapping regression for scenario/evidence preservation.
+- Added audit `docs/research/HOMEPAGE_SIGNALS_AUDIT_2026-12-25.md`.
+- Current branch's exact-head Actions attempt and retry both failed with no exposed job steps; no test commands are confirmed executed. No test pass is claimed. Live provider and browser/device checks remain open. PR #93 remains draft, unmerged and undeployed.
