@@ -106,6 +106,23 @@ def test_publisher_rejects_unverified_or_incomplete_candles():
         validate_summary(report, "BTCUSDT")
 
 
+def test_publisher_rejects_stale_hourly_close_relative_to_exchange_clock():
+    import pytest
+
+    report = _report("BTCUSDT")
+    report["candle_window"].update({
+        "completion_time_reference": "exchange_server_time",
+        "completed_candles_only": True,
+        "completed_candle_count": 100,
+        "last_completed_candle_close_time": "2026-12-24T10:00:00+00:00",
+        "completion_time_timestamp": "2026-12-24T12:01:00+00:00",
+        "live_verified": False,
+    })
+    report["technical_analysis"].update({"completed_candles_only": True, "sample_size": 100})
+    with pytest.raises(ValueError, match="stale relative to exchange server time"):
+        validate_summary(report, "BTCUSDT")
+
+
 def test_publisher_rejects_insufficient_sample_and_naive_close_timestamp():
     import pytest
 
