@@ -45,6 +45,7 @@ Tests: `pytest -q`
 - `GET /api/v1/prices/BTCUSDT` — Binance price ticker (unverified; source event timestamp absent).
 - `GET /api/v1/stats/24h/binance/BTCUSDT` — rolling 24-hour price movement, base/quote volume and trade count (not event-time verified).
 - `GET /api/v1/last-trade/binance/BTCUSDT` — latest public Binance trade with event-time freshness check.
+- `GET /api/v1/scanner/binance-spot/universe` — dynamically discovers Binance Spot USDT markets from `/api/v3/exchangeInfo`, retaining eligible symbols and explicit exclusion reasons; this is listing metadata only, not a price or signal feed.
 - `GET /api/v1/last-trade/coinbase/BTC-USD` — latest public Coinbase trade with event-time freshness check.
 
 Recent-trade endpoints mark an observation verified only when the exchange event timestamp is no more than 30 seconds old (and no more than five seconds in the future). The threshold is configurable per request up to 300 seconds.
