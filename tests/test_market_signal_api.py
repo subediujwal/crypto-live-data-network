@@ -351,6 +351,36 @@ def test_research_batch_rejects_cursor_from_a_different_screen_snapshot(monkeypa
     assert missing_token.status_code == 422
 
 
+
+
+def test_research_batch_stops_after_first_provider_restriction(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setattr(main, "get_binance_spot_market_screen", lambda: {
+        "generated_at": "2026-12-25T12:00:00+00:00",
+        "coverage": {"eligible_total": 2, "screened": 2},
+        "ranked_markets": [{"symbol": "BTCUSDT"}, {"symbol": "ETHUSDT"}],
+    })
+    calls = []
+    def restricted_signal(symbol):
+        calls.append(symbol)
+        raise main.HTTPException(
+            status_code=503,
+            detail={"source": "binance", "error": "rate limited", "upstream_status": 429, "retry_after": "30"},
+            headers={"Retry-After": "30"},
+        )
+    monkeypatch.setattr(main, "get_public_market_signal", restricted_signal)
+    response = client.get(
+        "/api/v1/scanner/binance-spot/research-batch?offset=0&batch_size=2"
+        "&screen_generated_at=2026-12-25T12%3A00%3A00%2B00%3A00"
+    )
+    assert response.status_code == 200
+    report = response.json()
+    assert calls == ["BTCUSDT"]
+    assert report["provider_restricted"] is True
+    assert report["cursor"]["next_offset"] == 2
+    assert [row["symbol"] for row in report["unavailable"]] == ["BTCUSDT", "ETHUSDT"]
+    assert report["unavailable"][1]["reason"] == "not_attempted_after_provider_restriction"
+    assert report["retry_after_seconds"] == 30
 def test_research_batch_surfaces_binance_restriction_and_retry_after(monkeypatch):
     monkeypatch.setenv("APP_ACCESS_MODE", "public")
     monkeypatch.setattr(main, "get_binance_spot_market_screen", lambda: {
