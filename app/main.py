@@ -464,7 +464,7 @@ def _generate_hourly_research_snapshot() -> dict:
         "limitations": [
             "The dashboard generates this snapshot on demand and caches it for up to one hour only when all five symbols have valid candles and verified fresh same-venue trades; partial or unavailable snapshots retry sooner.",
             "Render Free sleep/restart clears the process-local cache. A new snapshot is generated when the service is awake and the dashboard requests it.",
-            "Binance Spot is primary; Bybit Spot is used only for transient Binance failures and never to bypass HTTP 403/418/429/451 restrictions.",
+            "Binance Spot is primary; Bybit Spot is independently queried after eligible transient failures and Binance 418 IP bans. Binance remains paused during a 418 ban; 403/429/451 remain fail-closed.",
             "Every latest-trade observation must come from the same venue as its candle window and carries its own event timestamp.",
             "Indicators describe historical OHLCV candles and are not predictions or trading instructions. Candle data alone is never latest-trade freshness verification.",
         ],
@@ -861,7 +861,7 @@ def get_multi_timeframe_analysis(
     limit: int = Query(default=100, ge=50, le=500),
     require_server_time: bool = False,
 ) -> dict:
-    """Compare separate Binance timeframes, caching candles but refreshing the trade."""
+    """Compare three timeframes from one verified venue, caching candles but refreshing the same-venue trade."""
     def load_candle_bundle():
         results = []
         deadline = (
