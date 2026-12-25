@@ -14,7 +14,7 @@ The feature branch now fetches Binance server time on each route request (the ad
 
 ## Implemented validation and response contract
 
-- Fixed interval map only: 1s, 1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h, 6h, 8h, 12h, 1d, 3d. Weekly and calendar-month intervals are rejected because their alignment is not a fixed duration.
+- Fixed interval map: 1s, 1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h, 6h, 8h, 12h, 1d, 3d and 1w. Weekly candles use an explicit Monday 00:00 UTC alignment offset; calendar-month (1M) candles are rejected because month length is variable.
 - Symbol, venue and timeframe identity are checked against the request.
 - Candle open/close times must be parseable, timezone-aware, aligned to the requested interval, strictly chronological, contiguous, and have Binance's inclusive close boundary (open + interval - 1 ms).
 - OHLC values must be finite and positive; volume finite and non-negative; high/low bounds internally consistent. JSON booleans are explicitly rejected as OHLCV numbers rather than converted to 1/0.
@@ -45,7 +45,7 @@ The feature branch now fetches Binance server time on each route request (the ad
 1. Execute focused adapter/API/frontend tests and the full backend/frontend suite against the exact current PR head using a functioning free runner or owner-authorized local checkout.
 2. Independently verify Binance server-time, candles, event-time and receipt-time behavior with public endpoints only; if region/access restrictions apply, stop and report them.
 3. Validate UI behavior in desktop and iPhone Safari, including stale, partial, malformed, rate-limited and unavailable states.
-4. Complete the separate private multi-timeframe analyst finality review; this PR intentionally scopes only the single-timeframe route.
+4. Recheck the private multi-timeframe analyst and hourly research paths against the same finality contract; their server-time hardening is now included on this branch and must pass exact-head tests.
 5. Keep provider licensing and production deployment as independent release gates.
 
 

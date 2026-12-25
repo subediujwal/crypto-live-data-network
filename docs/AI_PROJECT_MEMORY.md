@@ -143,3 +143,14 @@ Build a reliable, secure cryptocurrency market-data and research workspace for C
 - Added API assertions for per-timeframe input/completed counts, freshness, finality metadata and partial aggregate coverage.
 - Latest feature head: `71c41558bd274b8d26653fd450cd9a789ac9b61c`. Exact-head PR Actions run `51804792492` / job `160156032509` completed failure before runner allocation (`runner_id=0`, `steps=[]`). No test command executed.
 - Private analyst clock/finality changes and the aggregate partial-coverage correction remain source-reviewed only; tests NOT VERIFIED. PR #115 remains draft/open/unmerged and production is unchanged.
+
+
+## 2026-12-25 — Research Summary and Hourly Analysis finality follow-up
+- Extended exchange-server-time finality beyond the single-timeframe Technical Analysis route to `GET /api/v1/research/summary/{symbol}`, which also feeds the hourly research report. The route obtains Binance server time, validates fixed-interval alignment and close-boundary convention, continuity, OHLCV integrity, at least 34 completed candles, and latest completed close age (one interval + 15 seconds). Indicators receive only completed candles.
+- If Binance candle evidence is malformed/stale/unavailable, a separately attributed Bybit Spot candle fallback is allowed. Binance 403/418/429/451 restrictions are never bypassed. Binance trade observations are never combined with Bybit candles. Cached candle age is added before response; stale cache is rejected.
+- Added fixed interval configuration including Monday-UTC weekly offset; calendar-month intervals are rejected. Added regressions for exchange-clock use, restriction no-fallback, fresh Bybit fallback, stale Bybit rejection, monthly interval rejection and weekly alignment.
+- Corrected Hourly Analysis semantics: this is an on-demand 1h research snapshot cached in process memory, not a cron-scheduled hourly job. Removed the misleading `scheduled_interval_hours` field, added an explicit no-cron limitation, and changed the UI to show cache refresh eligibility instead of a scheduled next-run time.
+- Updated the remaining limited-trade regression fixture to use timestamped candles and the server-time adapter signature.
+- Current code/test commit for the fixture correction: `6f0ef5572e5a09229c86da0a4faf8181681af530` on `fix/technical-analysis-server-time`, draft PR #115. This branch also contains the concurrent analyst finality work documented above.
+- Exact-head PR run `51804915657` / job `160156413398` failed before runner allocation: `runner_id=0`, empty runner name, `steps=[]`. No pytest, Node syntax or frontend test executed. All full-suite verification remains NOT VERIFIED; this is the same GitHub Actions infrastructure blocker, not a code-test failure.
+- Static source re-fetch confirms the new routes, weekly interval helper, on-demand UI copy and updated test fixture are present. No live provider call, merge, deployment, paid runner or trading action.
