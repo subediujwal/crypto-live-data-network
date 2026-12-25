@@ -43,6 +43,8 @@ DEFAULT_GLOBAL_REQUEST_BUDGETS = (
     GlobalRequestBudgetRule("analysis-candles", "/api/v1/research/summary/", 30, 60),
     GlobalRequestBudgetRule("analyst-report", "/api/v1/analysis/analyst/", 3, 60, private_only=True),
     GlobalRequestBudgetRule("analysis-candles", "/assistant/market/", 30, 60),
+    GlobalRequestBudgetRule("ai-snapshot", "/api/v1/ai/", 30, 60),
+    GlobalRequestBudgetRule("mcp", "/mcp/", 60, 60, methods=("GET", "POST", "DELETE")),
     GlobalRequestBudgetRule("coin-directory-search", "/api/v1/coins", 60, 60, exact=True),
     GlobalRequestBudgetRule("coinpaprika-top100", "/api/v1/coins/top-market-cap", 12, 60, exact=True),
 )

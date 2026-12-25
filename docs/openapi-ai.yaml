@@ -1,0 +1,78 @@
+openapi: 3.1.0
+info:
+  title: Crypto Live Data Network AI snapshot
+  version: "1.0"
+  description: Read-only public market data. Not deployed until the owner deploys this branch.
+servers:
+  - url: https://crypto-live-data-network-api.onrender.com
+paths:
+  /api/v1/ai/snapshot/{exchange}/{symbol}:
+    get:
+      operationId: getMarketSnapshot
+      summary: Latest trade and completed candles from one exchange
+      security: [{}, {ownerBasic: []}]
+      parameters:
+        - {name: exchange, in: path, required: true, schema: {type: string, enum: [binance, bybit, coinbase]}}
+        - {name: symbol, in: path, required: true, description: "BTCUSDT (binance, bybit) or BTC-USD (coinbase)", schema: {type: string}}
+        - {name: interval, in: query, schema: {type: string, enum: [1m, 5m, 15m, 1h, 4h, 1d], default: 1h}}
+        - {name: candles, in: query, schema: {type: integer, minimum: 2, maximum: 200, default: 50}}
+        - {name: max_age_seconds, in: query, schema: {type: integer, minimum: 1, maximum: 300, default: 30}}
+      responses:
+        "200": {description: Snapshot (check status and live_verified), content: {application/json: {schema: {$ref: "#/components/schemas/Snapshot"}}}}
+        "401": {description: Private mode, credentials required}
+        "422": {description: Invalid input}
+        "429": {description: Shared request budget exceeded; honor Retry-After}
+        "502": {description: Exchange unavailable, content: {application/json: {schema: {$ref: "#/components/schemas/Snapshot"}}}}
+components:
+  securitySchemes:
+    ownerBasic: {type: http, scheme: basic, description: Required only when APP_ACCESS_MODE=private}
+  schemas:
+    Snapshot:
+      type: object
+      required: [schema_version, exchange, market, symbol, generated_at, status, live_verified, last_trade, candles, errors, usage_notes, attribution]
+      properties:
+        schema_version: {const: "1.0"}
+        exchange: {type: string}
+        market: {const: spot}
+        symbol: {type: string}
+        generated_at: {type: string, format: date-time}
+        status: {enum: [live, stale, partial, unavailable]}
+        live_verified: {type: boolean}
+        last_trade:
+          type: [object, "null"]
+          required: [price, size, trade_id, event_time, received_at, age_ms, max_age_ms, live_verified, source_url]
+          properties:
+            price: {type: string}
+            size: {type: string}
+            trade_id: {type: string}
+            event_time: {type: string}
+            received_at: {type: string}
+            age_ms: {type: integer}
+            max_age_ms: {type: integer}
+            live_verified: {type: boolean}
+            source_url: {type: string}
+        candles:
+          type: [object, "null"]
+          required: [interval, count, requested, continuous, current, last_close_time, finality_reference, received_at, source_url, completed]
+          properties:
+            interval: {type: string}
+            count: {type: integer}
+            requested: {type: integer}
+            continuous: {type: boolean}
+            current: {type: boolean}
+            last_close_time: {type: string}
+            finality_reference: {enum: [exchange_server_time, local_receipt_time]}
+            received_at: {type: string}
+            source_url: {type: string}
+            completed:
+              type: array
+              items:
+                type: object
+                required: [open_time, close_time, open, high, low, close, volume]
+        errors:
+          type: array
+          items:
+            type: object
+            required: [section, message, upstream_status, retry_after]
+        usage_notes: {type: array, items: {type: string}}
+        attribution: {type: string}

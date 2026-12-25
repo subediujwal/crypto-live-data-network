@@ -1380,3 +1380,10 @@ Known gaps:
 - Bybit documents HTTP 403 for US IP addresses. Whether the Render service runs from a US region is NOT VERIFIED.
 - Open: `/api/v1/candles/{symbol}` judges candle finality by local receipt time; recent Actions runs on feature branches fail within seconds (earlier records report zero steps).
 - The separate website repository `New-research` has its own branch of the same name with freshness and reliability fixes.
+
+
+## 2026-12-25 — AI integration interface (claude/integrated-feed-reliability)
+
+- Added `app/ai_snapshot.py`, `app/ai_routes.py`, two request budgets, `docs/AI_INTEGRATION.md`, `docs/openapi-ai.yaml`, `scripts/verify_live_data.py`, tests; `claude/**` added to the test workflow triggers. MCP is off unless `MCP_PATH_TOKEN` is set.
+- VERIFIED locally: new tests; official MCP SDK client against a local uvicorn server with real adapters and simulated exchange bytes.
+- NOT VERIFIED: import of `app/main.py` with FastAPI, live exchange data, any ChatGPT account. No deployment.
