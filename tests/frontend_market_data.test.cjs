@@ -569,3 +569,47 @@ test("all-market scanner is present only once in resource navigation and starts 
   assert.match(source, /scanner-run-all.*addEventListener\("click",runFullMarketResearch/);
   assert.match(source, /scanner-pause.*addEventListener\("click",pauseFullMarketResearch/);
 });
+
+
+test("full scanner processes successive batches at a paced rate and supports pause", async () => {
+  const start = source.indexOf("const SCANNER_STATE_KEY");
+  const end = source.indexOf("function openResource(id){", start);
+  const scannerSource = source.slice(start, end);
+  const makeElements = () => {
+    const ids = ["scanner-refresh","scanner-next-batch","scanner-run-all","scanner-pause","scanner-reset","scanner-status","scanner-coverage","scanner-market-rows","scanner-provenance"];
+    const elements = new Map(ids.map(id => [id, {innerHTML:"",textContent:"",disabled:false,listeners:{},addEventListener(name,fn){this.listeners[name]=fn;}}]));
+    return {elements,$:id=>elements.get(id)};
+  };
+  const makeStorage = () => ({values:{},getItem(key){return this.values[key]??null;},setItem(key,value){this.values[key]=value;},removeItem(key){delete this.values[key];}});
+  const screen = {exchange:"binance",generated_at:"2026-12-25T12:00:00+00:00",universe_source:"exchangeInfo",ticker_source:"ticker24hr",ticker_received_at:"2026-12-25T12:00:01+00:00",coverage:{eligible_total:4,screened:4,ticker_unavailable:0,excluded:0},ranked_markets:["BTCUSDT","ETHUSDT","SOLUSDT","BNBUSDT"].map(symbol=>({symbol,last_price:"1",quote_volume:"100",price_change_percent:"0",trade_count:1})),unavailable_markets:[],limitations:[]};
+  const batchAt = offset => ({reports:screen.ranked_markets.slice(offset,offset+2).map(market=>({symbol:market.symbol,status:"complete",signal:"HOLD",report:{data_quality:{reasons:[]}}})),unavailable:[],cursor:{next_offset:offset+2,finished:offset+2>=4},coverage:{detailed_analysis_complete_this_batch:2,detailed_analysis_incomplete_this_batch:0,detailed_analysis_unavailable_this_batch:0}});
+  const safe = value => String(value??"").replace(/[&<>"]/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[char]));
+  const fmt = value => String(value);
+  const opened = [];
+  const window = {open:(...args)=>opened.push(args)};
+  const delays = [];
+  const create = timer => vm.runInNewContext("(function($,get,safe,fmt,compactUsd,researchDate,sessionStorage,window){" + scannerSource + ";return {loadAllMarketScreen,runFullMarketResearch,pauseFullMarketResearch,getState:()=>({scannerOffset,scannerFinished,scannerAutoRun})};})",{URLSearchParams,setTimeout:timer});
+  let ui = makeElements();
+  let calls = 0;
+  const get = async url => {if(url.includes("/screen"))return screen;calls++;const offset=url.includes("offset=0")?0:2;return batchAt(offset);};
+  const scanner = create((fn,ms)=>{delays.push(ms);fn();return delays.length;});
+  const success = scanner(ui.$,get,safe,fmt,fmt,fmt,makeStorage(),window);
+  await success.loadAllMarketScreen();
+  await success.runFullMarketResearch();
+  assert.equal(calls,2);
+  assert.deepEqual(delays,[15000]);
+  assert.equal(success.getState().scannerOffset,4);
+  assert.equal(success.getState().scannerFinished,true);
+  assert.equal(success.getState().scannerAutoRun,false);
+
+  ui = makeElements();
+  let paused;
+  const pauseTimer = (fn,ms)=>{delays.push(ms);paused.pauseFullMarketResearch();fn();return delays.length;};
+  paused = create(pauseTimer)(ui.$,async url=>url.includes("/screen")?screen:batchAt(0),safe,fmt,fmt,fmt,makeStorage(),window);
+  await paused.loadAllMarketScreen();
+  await paused.runFullMarketResearch();
+  assert.equal(paused.getState().scannerOffset,2);
+  assert.equal(paused.getState().scannerFinished,false);
+  assert.equal(paused.getState().scannerAutoRun,false);
+  assert.match(ui.elements.get("scanner-status").textContent,/Full research paused/);
+});
