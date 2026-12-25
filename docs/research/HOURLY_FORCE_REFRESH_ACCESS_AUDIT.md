@@ -12,7 +12,7 @@
 
 ## Draft implementation
 
-Branch: `fix/hourly-research-scheduled-pipeline`, stacked on draft PR #115.
+Branch: `fix/hourly-research-scheduled-pipeline-v2`, stacked on draft PR #115.
 
 - The GitHub Actions workflow now declares an hourly UTC schedule (`0 * * * *`) and retains manual dispatch. It publishes the latest attempt, a last-successful report, and bounded 24-run history.
 - `latest.json` records completed, partial or unavailable attempts. `last-successful.json` is updated only when at least one market succeeds, so an all-unavailable run cannot erase the last usable report. `history.json` records venue, fallback and generation mode.
