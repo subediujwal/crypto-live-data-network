@@ -210,7 +210,6 @@ def _generate_hourly_research_snapshot() -> dict:
         "status": status,
         "started_at": started_at,
         "generated_at": generated_at,
-        "scheduled_interval_hours": 1,
         "cache_ttl_seconds": cache_ttl,
         "source": "Binance Spot primary with Bybit Spot fallback; each report preserves its actual venue.",
         "sources": sources,
@@ -854,7 +853,10 @@ def get_research_summary(
 ) -> dict:
     """Return a provenance-rich snapshot revalidated against the selected exchange clock."""
     normalized = symbol.strip().upper()
-    interval_ms, alignment_offset_ms = interval_config(interval)
+    try:
+        interval_ms, alignment_offset_ms = interval_config(interval)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     close_time_inclusive = True
     fallback_used = False
     primary_error = None
