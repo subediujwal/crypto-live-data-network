@@ -100,7 +100,12 @@ def coin_page(symbol: str):
 
 def _upstream_http_error(exc: ExchangeDataError, source: str) -> HTTPException:
     headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
-    status_code = 503 if exc.status_code in (418, 429) else 502
+    status_code = (
+        451 if exc.status_code == 451
+        else 403 if exc.status_code == 403
+        else 503 if exc.status_code in (418, 429)
+        else 502
+    )
     return HTTPException(
         status_code=status_code,
         detail={
@@ -834,10 +839,25 @@ def get_research_summary(
     def load_candle_analysis():
         fallback_used = False
         try:
-            market = binance_adapter.get_klines(symbol, interval, limit)
+            # Binance candle finality must use the exchange clock, not local receipt time.
+            server_time_ms = binance_adapter.get_server_time_ms()
+            if (
+                isinstance(server_time_ms, bool)
+                or not isinstance(server_time_ms, int)
+                or server_time_ms <= 0
+            ):
+                raise ExchangeDataError("Binance exchange server time is unavailable; candle completion cannot be verified.")
+            market = binance_adapter.get_klines(
+                symbol, interval, limit, server_time_ms=server_time_ms
+            )
         except ValueError:
             raise
         except ExchangeDataError as primary_error:
+            # Never switch providers in response to an upstream access, regional
+            # or rate-limit restriction. Bybit fallback is only for non-restriction
+            # availability failures and remains separately attributed.
+            if primary_error.status_code in (403, 418, 429, 451):
+                raise
             try:
                 market = bybit_adapter.get_klines(symbol, interval, limit, category="spot")
                 fallback_used = True
@@ -896,6 +916,10 @@ def get_research_summary(
                 "source_url": market["source_url"],
                 "source_timestamp": market.get("source_timestamp"),
                 "source_age_ms": market.get("source_age_ms"),
+                "completion_time_reference": market.get("completion_time_reference") or (
+                    "bybit_response_server_time" if market.get("exchange") == "bybit" else None
+                ),
+                "completion_time_timestamp": market.get("completion_time_timestamp") or market.get("source_timestamp"),
                 "received_at": market["received_at"],
                 "candle_count": len(market["candles"]),
                 "analysis_candle_count": analysis.get("candle_count"),
