@@ -88,6 +88,34 @@ async function loadHourlyResearch(force=false){
  }finally{hourlyResearchLoading=false;}
 }
 
+let homepageSignalsLoading=false;
+let homepageSignalsLoaded=false;
+async function loadHomepageSignals(){
+ if(homepageSignalsLoading||homepageSignalsLoaded)return;
+ homepageSignalsLoading=true;
+ const status=$("home-market-signals-status");
+ const results=$("home-market-signals-results");
+ try{
+  const report=await get("/api/v1/analysis/homepage-signals",{timeoutMs:30000});
+  if(report.report_type!=="homepage_multi_coin_signals"||!Array.isArray(report.results))throw new Error("The homepage research response has an unsupported format.");
+  results.innerHTML=report.results.map(item=>{
+   const signal=["BUY","SELL","HOLD"].includes(String(item.signal||"").toUpperCase())?String(item.signal).toUpperCase():"HOLD";
+   const cls=signal==="BUY"?"buy":signal==="SELL"?"sell":"hold";
+   const price=item.live_verified===true&&item.price!=null?fmt(item.price,item.quote_currency||"USDT"):"Price unavailable";
+   const reason=Array.isArray(item.data_quality?.reasons)&&item.data_quality.reasons.length?item.data_quality.reasons[0]:(signal==="HOLD"?"No eligible directional setup.":"All source checks passed.");
+   const trade=item.live_verified===true?"Fresh trade verified":"Trade not verified";
+   return '<article class="home-market-signal-card"><div class="home-market-signal-top"><b>'+safe(item.symbol||"Unknown")+'</b><span class="home-market-signal-badge '+cls+'">'+signal+'</span></div><strong class="home-market-signal-price">'+safe(price)+'</strong><small>'+trade+'</small><p>'+safe(reason)+'</p></article>';
+  }).join("")||'<div class="empty">No market results were returned.</div>';
+  const when=report.generated_at?researchDate(report.generated_at):"time unavailable";
+  status.textContent=(report.status||"unknown").toUpperCase()+" · "+when+" · "+(report.cache_status||"fresh");
+  $("home-market-signals-note").textContent="Coverage: "+(report.coverage||[]).join(", ")+". "+(report.limitations||[]).join(" ");
+  homepageSignalsLoaded=true;
+ }catch(error){
+  status.textContent="RESEARCH UNAVAILABLE";
+  results.innerHTML='<div class="empty">Homepage market analysis is unavailable: '+safe(error.message)+'. No BUY or SELL result is inferred from missing data.</div>';
+ }finally{homepageSignalsLoading=false;}
+}
+
 let pricesLoading=false;
 let nextPriceRefreshAt=0;
 async function loadPrices(){
@@ -828,4 +856,4 @@ async function loadChart(){
   if(chartReloadRequested){chartReloadRequested=false;loadChart();}
  }
 }
-const coinMatch=window.location.pathname.match(/^\/coin\/([A-Z0-9]{5,20})$/i);if(coinMatch){document.body.dataset.view="chart";$("chart-symbol").value=coinMatch[1].toUpperCase();}function updateCoinPageLink(){const symbol=$("chart-symbol").value.trim().toUpperCase();$("coin-page-link").href="/coin/"+encodeURIComponent(symbol);}updateCoinPageLink();$("chart-symbol").addEventListener("input",updateCoinPageLink);$("chart-interval").addEventListener("change",loadChart);$("symbol-apply").addEventListener("click",()=>{loadChart();loadAnalysis();});$("chart-symbol").addEventListener("keydown",event=>{if(event.key==="Enter"){loadChart();loadAnalysis();}});window.addEventListener("resize",()=>{if(document.body.dataset.view==="chart"&&$("chart-interval"))loadChart();});if(coinMatch&&document.body.dataset.view==="chart")loadChart();if(coinMatch&&document.body.dataset.view==="analysis")loadAnalysis();
+const coinMatch=window.location.pathname.match(/^\/coin\/([A-Z0-9]{5,20})$/i);if(coinMatch){document.body.dataset.view="chart";$("chart-symbol").value=coinMatch[1].toUpperCase();}function updateCoinPageLink(){const symbol=$("chart-symbol").value.trim().toUpperCase();$("coin-page-link").href="/coin/"+encodeURIComponent(symbol);}updateCoinPageLink();$("chart-symbol").addEventListener("input",updateCoinPageLink);$("chart-interval").addEventListener("change",loadChart);$("symbol-apply").addEventListener("click",()=>{loadChart();loadAnalysis();});$("chart-symbol").addEventListener("keydown",event=>{if(event.key==="Enter"){loadChart();loadAnalysis();}});window.addEventListener("resize",()=>{if(document.body.dataset.view==="chart"&&$("chart-interval"))loadChart();});if(coinMatch&&document.body.dataset.view==="chart")loadChart();if(coinMatch&&document.body.dataset.view==="analysis")loadAnalysis();if(!coinMatch)loadHomepageSignals();
