@@ -202,12 +202,12 @@ async function loadGlobalCoins(){
   $("coin-page-label").textContent="Page "+coinPage+" of "+coinPages;
   $("coin-prev").disabled=coinPage<=1;
   $("coin-next").disabled=coinPage>=coinPages;
-  $("coin-source-status").textContent=data.source+" · "+data.price_data_status+" · "+(data.catalogue_cache_status||data.cache_status||"provider response")+(data.price_data_error?" · prices unavailable: "+data.price_data_error:"");
+  $("coin-source-status").textContent=data.source+" · "+data.price_data_status+" · "+(data.catalogue_cache_status||data.cache_status||"provider response")+(data.price_data_error?" · market-data note: "+data.price_data_error:"");
   if(!data.coins.length){body.innerHTML='<tr><td colspan="6" class="empty">No assets match this search.</td></tr>';return;}
   body.innerHTML=data.coins.map(coin=>{
    const change=coin.change_24h_pct===null||coin.change_24h_pct===undefined||coin.change_24h_pct===""?NaN:Number(coin.change_24h_pct);
    const changeText=Number.isFinite(change)?(change>0?"+":"")+change.toFixed(2)+"%":"—";
-   const status=coin.price_usd!==null&&coin.price_usd!==undefined?"AGGREGATED · NOT LIVE-VERIFIED":"PRICE UNAVAILABLE";
+   const status=coin.price_usd===null||coin.price_usd===undefined?"PRICE UNAVAILABLE":(Array.isArray(coin.missing_fields)&&coin.missing_fields.length?"PARTIAL · NOT LIVE-VERIFIED":"AGGREGATED · NOT LIVE-VERIFIED");
    const timestamp=(coin.source_timestamp?"Provider: "+new Date(coin.source_timestamp).toLocaleString():"Provider timestamp unavailable")+(coin.received_at?" · Received: "+new Date(coin.received_at).toLocaleString():"");
    return '<tr class="global-coin-row" data-coin-id="'+safe(coin.id)+'" data-coin-rank="'+safe(coin.market_cap_rank??coin.provider_rank??"")+'" tabindex="0" aria-label="Open '+safe(coin.name)+' research profile in a new tab"><td class="asset">'+coinLogo(coin)+'<span class="coin-name">'+safe(coin.name)+'</span></td><td class="pair">'+safe(coin.symbol)+'</td><td>'+fmt(coin.price_usd)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+changeText+'</td><td class="pair">'+safe(coin.id)+'</td><td><span class="tag">'+status+'</span><small class="coin-time">'+safe(timestamp)+'</small></td></tr>';
   }).join("");
@@ -313,7 +313,7 @@ function researchArrayPreview(value){
 function renderCoinResearchSection(name,section){
  const labels={quote:"Market quote",profile:"Project profile",markets:"Trading markets",liquidity:"Liquidity & market quality",social:"Social statistics",history:"Daily price history · OHLCV",intraday:"24-hour intraday price history",sparklines:"Multi-period price sparklines",technicals:"Technical indicators",performance:"Historical performance",forecast:"Provider forecast",mcp_research:"MCP research · key levels, correlation, forecast accuracy & news"};
  const title=labels[name]||name;
- if(!section||section.status!=="available"){
+ if(!section||!["available","partial"].includes(section.status)){
   const reason=(section?.error||section?.reason||(section?.status==="not_requested"?"Not requested because provider limits or availability stopped further calls.":"No data returned by provider."))+(section?.retry_after?" Retry-After: "+section.retry_after+".":"");
   return '<article class="coin-research-card"><h3>'+safe(title)+'</h3><p class="research-unavailable">'+safe(reason)+'</p></article>';
  }
@@ -324,7 +324,8 @@ function renderCoinResearchSection(name,section){
  const arrayPreview=researchArrayPreview(section.data);
  const json=safe(JSON.stringify(raw,null,2));
  const timestamp='Provider: '+(section.source_timestamp||"not supplied")+' · Received: '+(section.received_at||"not recorded")+' · '+(section.cache_status==="cached"?"cached "+Number(section.cache_age_seconds||0).toFixed(0)+"s":"fresh response");
- return '<article class="coin-research-card"><h3>'+safe(title)+'</h3><p class="coin-research-meta">'+safe(timestamp)+'</p>'+fields+arrayPreview+'<details><summary>View complete provider response</summary><pre>'+json+'</pre></details></article>';
+ const partialNotice=section.status==="partial"?'<p class="research-unavailable">PARTIAL DATA · Some provider fields are missing. Missing values remain unavailable and are not inferred.</p>':"";
+ return '<article class="coin-research-card"><h3>'+safe(title)+'</h3><p class="coin-research-meta">'+safe(timestamp)+'</p>'+partialNotice+fields+arrayPreview+'<details><summary>View complete provider response</summary><pre>'+json+'</pre></details></article>';
 }
 function renderCoinLoreMcpSection(section){
  if(!section||!["available","partial"].includes(section.status))return renderCoinResearchSection("mcp_research",section);
