@@ -595,7 +595,6 @@ def test_research_summary_uses_independent_bybit_source_after_binance_418(monkey
     main._RESEARCH_SUMMARY_CANDLE_CACHE.clear()
     from datetime import datetime, timedelta, timezone
     from app.exchanges.binance import ExchangeDataError
-    from tests.test_research_summary_integrity import _market
 
     server_time = datetime.now(timezone.utc)
     calls = []
@@ -605,7 +604,27 @@ def test_research_summary_uses_independent_bybit_source_after_binance_418(monkey
 
     def bybit_candles(symbol, interval, limit, category="spot"):
         calls.append(("candles", symbol, interval, category))
-        return _market("bybit", symbol, server_time, limit)
+        candles = []
+        start = server_time - timedelta(hours=limit)
+        for index in range(limit):
+            opened = start + timedelta(hours=index)
+            closed = opened + timedelta(hours=1)
+            candles.append({
+                "open_time": opened.isoformat(), "close_time": closed.isoformat(),
+                "open": str(100 + index), "high": str(102 + index),
+                "low": str(99 + index), "close": str(101 + index),
+                "volume": "10", "is_closed": True,
+            })
+        return {
+            "exchange": "bybit", "symbol": symbol, "timeframe": interval,
+            "source": "Bybit public candles", "source_url": "https://example.invalid/bybit",
+            "received_at": datetime.now(timezone.utc).isoformat(),
+            "source_timestamp": server_time.isoformat(),
+            "source_timestamp_ms": int(server_time.timestamp() * 1000),
+            "source_age_ms": 100, "timestamp_semantics": "exchange server time",
+            "data_status": "timestamped_candles", "live_verified": False,
+            "candles": candles, "fallback": None,
+        }
 
     def bybit_trade(symbol, max_age_seconds=30, category="spot"):
         received = datetime.now(timezone.utc)
