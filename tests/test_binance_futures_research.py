@@ -481,6 +481,8 @@ def test_futures_scalping_candidate_universe_is_cached_and_validates_limit():
     assert second["cache_status"] == "cached"
     with pytest.raises(ValueError):
         adapter.get_scalping_candidates(limit=21)
+    with pytest.raises(ValueError):
+        adapter.get_scalping_candidates(min_quote_volume=True)
 
 
 def test_futures_scalping_candidate_cache_drops_tickers_that_become_stale():
