@@ -115,7 +115,7 @@ async function loadHourlyResearch(force=false){
   try{
    const history=await get(HOURLY_HISTORY_URL+"?t="+stamp+refreshQuery,{timeoutMs:30000});
    const runs=Array.isArray(history.reports)?history.reports.slice(-6).reverse():[];
-   $("research-history").innerHTML=runs.length?runs.map(run=>'<div class="research-history-row"><span>'+safe(researchDate(run.generated_at))+'</span><b class="'+(run.status==="completed"?"positive":run.status==="partial"?"warn":"negative")+'">'+safe(String(run.status||"unknown").toUpperCase())+'</b><small>'+safe(run.symbols_completed)+' completed · '+safe(run.symbols_failed)+' unavailable · '+safe(run.generation_mode||"publisher mode unknown")+'</small></div>').join(""):'<span class="muted">No published research runs recorded yet.</span>';
+   $("research-history").innerHTML=runs.length?runs.map(run=>'<div class="research-history-row"><span>'+safe(researchDate(run.generated_at))+'</span><b class="'+(run.status==="completed"?"positive":run.status==="partial"?"warn":"negative")+'">'+safe(String(run.status||"unknown").toUpperCase())+'</b><small>'+safe(run.symbols_completed)+' completed · '+safe(run.symbols_failed)+' unavailable · venues '+safe(Array.isArray(run.sources)?run.sources.join(", "):"unknown")+(run.fallback_used?" · fallback used":"")+' · '+safe(run.generation_mode||"publisher mode unknown")+'</small></div>').join(""):'<span class="muted">No published research runs recorded yet.</span>';
   }catch(historyError){
    $("research-history").innerHTML='<span class="muted">Persisted report history is unavailable: '+safe(historyError.message)+'</span>';
   }
