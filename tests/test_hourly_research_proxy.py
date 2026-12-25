@@ -129,6 +129,30 @@ def test_hourly_report_exposes_stale_observation_without_promoting_to_fresh(monk
     assert body["last_complete_scan_at"] is None
 
 
+def test_hourly_latest_returns_bounded_retry_after_when_another_scan_holds_lock(monkeypatch):
+    monkeypatch.setattr(main, "HOURLY_RESEARCH_LOCK_WAIT_SECONDS", 0.01)
+    assert main._hourly_research_lock.acquire(blocking=False)
+    try:
+        response = client.get("/api/v1/research/hourly/latest")
+    finally:
+        main._hourly_research_lock.release()
+    assert response.status_code == 503
+    assert response.headers["retry-after"] == "5"
+    assert response.json()["detail"]["data_status"] == "unavailable"
+
+
+def test_hourly_history_returns_bounded_retry_after_during_scan(monkeypatch):
+    monkeypatch.setattr(main, "HOURLY_RESEARCH_LOCK_WAIT_SECONDS", 0.01)
+    assert main._hourly_research_lock.acquire(blocking=False)
+    try:
+        response = client.get("/api/v1/research/hourly/history")
+    finally:
+        main._hourly_research_lock.release()
+    assert response.status_code == 503
+    assert response.headers["retry-after"] == "5"
+    assert response.json()["detail"]["data_status"] == "unavailable"
+
+
 def test_hourly_research_latest_is_cached_and_history_is_process_local(monkeypatch):
     _reset_cache(monkeypatch)
     calls = []
