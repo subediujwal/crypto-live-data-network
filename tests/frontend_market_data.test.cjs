@@ -476,7 +476,7 @@ test("scanner persists results by snapshot, shows evidence reasons, and opens Bi
   assert.notEqual(start, -1);
   assert.notEqual(end, -1);
   const scannerSource = source.slice(start, end);
-  const create = vm.runInNewContext("(function($,get,safe,fmt,compactUsd,researchDate,sessionStorage,window){" + scannerSource + ";return {loadAllMarketScreen,runScannerNextBatch,getState:()=>({scannerOffset,scannerFinished,scannerResults})};})");
+  const create = vm.runInNewContext("(function($,get,safe,fmt,compactUsd,researchDate,sessionStorage,window){" + scannerSource + ";return {loadAllMarketScreen,runScannerNextBatch,getState:()=>({scannerOffset,scannerFinished,scannerResults})};})",{URLSearchParams});
   const makeElements = () => {
     const ids = ["scanner-refresh","scanner-next-batch","scanner-reset","scanner-status","scanner-coverage","scanner-market-rows","scanner-provenance"];
     const elements = new Map(ids.map(id => [id, {innerHTML:"",textContent:"",disabled:false,listeners:{},addEventListener(name,fn){this.listeners[name]=fn;}}]));
