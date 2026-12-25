@@ -463,6 +463,8 @@ test("scanner client has one implementation and opens each Binance pair in a sep
   assert.equal((source.match(/async function loadAllMarketScreen/g)||[]).length, 1);
   assert.equal((source.match(/id:"all-market-scanner"/g)||[]).length, 1);
   assert.match(source, /data-scanner-symbol=/);
+  assert.match(source, /\/api\/v1\/candles\/\"\+encodeURIComponent\(symbol\)/);
+  assert.match(source, /venue===\"BINANCE SPOT\"\?symbol:product/);
   assert.match(source, /window\\.open\\("\/coin\/"\+encodeURIComponent\(symbol\),"_blank","noopener,noreferrer"\)/);
   assert.match(cssForTest, /\\.scanner-pair-link/);
 });
