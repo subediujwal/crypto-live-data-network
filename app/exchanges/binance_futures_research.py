@@ -35,6 +35,8 @@ class BinanceFuturesResearchAdapter:
     cache_ttl_seconds = 60
     max_cache_entries = 128
     intervals_ms = {
+        "1m": 60 * 1000,
+        "5m": 5 * 60 * 1000,
         "15m": 15 * 60 * 1000,
         "1h": 60 * 60 * 1000,
         "4h": 4 * 60 * 60 * 1000,
@@ -157,6 +159,10 @@ class BinanceFuturesResearchAdapter:
     def _source_timestamp_ms(cls, name: str, payload):
         if name == "server_time":
             return payload.get("serverTime") if isinstance(payload, dict) else None
+        if name == "recent_trade":
+            values = [row.get("time") for row in payload if isinstance(row, dict)]
+            valid = [int(value) for value in values if str(value or "").isdigit()]
+            return max(valid) if valid else None
         if name in ("mark_funding", "open_interest"):
             return payload.get("time") if isinstance(payload, dict) else None
         if name == "funding_history":
@@ -404,6 +410,151 @@ class BinanceFuturesResearchAdapter:
                 lock = threading.Lock()
                 self._key_locks[cache_key] = lock
             return lock
+
+    def get_scalping_research(self, symbol: str) -> dict:
+        """Fetch bounded 1m/5m/15m Futures evidence for a scalping research run."""
+        normalized = self._validate_symbol(symbol)
+        if not normalized.endswith("USDT") or len(normalized) <= 4:
+            raise ValueError("Scalping research currently supports Binance USD-M USDT perpetual symbols.")
+        cache_key = (normalized, "scalping", 0)
+        with self._lock_for_key(cache_key):
+            now = time.monotonic()
+            with self._cache_lock:
+                cached = self._cache.get(cache_key)
+                if cached and now - cached[0] < 15:
+                    return {**deepcopy(cached[1]), "cache_status": "cached",
+                            "cache_age_seconds": round(now - cached[0], 2)}
+
+            sections = {}
+            sections["server_time"] = self._section(
+                "server_time", "/fapi/v1/time", expected_type=dict,
+                max_age_ms=self.max_age_ms["server_time"])
+            sections["mark_funding"] = self._section(
+                "mark_funding", "/fapi/v1/premiumIndex", {"symbol": normalized},
+                expected_type=dict, max_age_ms=self.max_age_ms["mark_funding"])
+            sections["open_interest"] = self._section(
+                "open_interest", "/fapi/v1/openInterest", {"symbol": normalized},
+                expected_type=dict, max_age_ms=self.max_age_ms["open_interest"])
+            sections["order_book"] = self._section(
+                "order_book", "/fapi/v1/depth", {"symbol": normalized, "limit": 20},
+                expected_type=dict, max_age_ms=self.max_age_ms["order_book"])
+            sections["recent_trade"] = self._section(
+                "recent_trade", "/fapi/v1/trades", {"symbol": normalized, "limit": 10},
+                expected_type=list, max_age_ms=30_000)
+
+            server_time = sections["server_time"].get("data")
+            server_time_ms = (
+                self._source_timestamp_ms("server_time", server_time)
+                if sections["server_time"].get("status") == "available" and isinstance(server_time, dict)
+                else None
+            )
+            timeframes = []
+            for interval in ("1m", "5m", "15m"):
+                params = {"symbol": normalized, "interval": interval, "limit": 100}
+                query = urlencode(params)
+                request_url = f"{self.base_url}/fapi/v1/klines?{query}"
+                try:
+                    payload, source_url = self._get_json("/fapi/v1/klines", params)
+                    received = datetime.now(timezone.utc).isoformat()
+                    candle_section = self._closed_candles(
+                        payload, server_time_ms, interval, received,
+                        finality_reference="binance_server_time" if server_time_ms is not None else None)
+                    candle_section["source_url"] = source_url
+                except BinanceFuturesResearchError as exc:
+                    received = datetime.now(timezone.utc).isoformat()
+                    candle_section = {
+                        "status": "unavailable", "source": self.source, "source_url": request_url,
+                        "source_timestamp": None, "received_at": received,
+                        "finality_reference": None,
+                        "freshness": {"status": "unavailable", "age_ms": None},
+                        "data": None, "error": {"message": str(exc), "upstream_status": exc.status_code,
+                                                "retry_after": exc.retry_after},
+                    }
+                timeframes.append({
+                    "timeframe": interval, "exchange": self.exchange, "symbol": normalized,
+                    "status": candle_section.get("status"), "source": candle_section.get("source"),
+                    "source_url": candle_section.get("source_url"),
+                    "source_timestamp": candle_section.get("source_timestamp"),
+                    "received_at": candle_section.get("received_at"),
+                    "finality_reference": candle_section.get("finality_reference"),
+                    "freshness": candle_section.get("freshness"),
+                    "candles": candle_section.get("data"),
+                    "error": candle_section.get("error"),
+                })
+
+            trade_section = sections["recent_trade"]
+            trade_rows = trade_section.get("data")
+            latest_trade = max(
+                (row for row in trade_rows if isinstance(row, dict)),
+                key=lambda row: int(row.get("time", 0)) if str(row.get("time", "")).isdigit() else 0,
+                default=None,
+            ) if isinstance(trade_rows, list) else None
+            trade = None
+            if latest_trade:
+                trade = {
+                    "exchange": self.exchange, "symbol": normalized,
+                    "status": trade_section.get("status"), "price": latest_trade.get("price"),
+                    "quantity": latest_trade.get("qty"), "trade_id": latest_trade.get("id"),
+                    "source": self.source, "source_url": trade_section.get("source_url"),
+                    "source_timestamp": self._iso_from_ms(latest_trade.get("time")),
+                    "received_at": trade_section.get("received_at"),
+                    "freshness": trade_section.get("freshness"),
+                }
+
+            book_section = sections["order_book"]
+            book_data = book_section.get("data")
+            spread_bps = None
+            if isinstance(book_data, dict):
+                bids, asks = book_data.get("bids") or [], book_data.get("asks") or []
+                try:
+                    bid = self._finite(bids[0][0]) if bids else None
+                    ask = self._finite(asks[0][0]) if asks else None
+                    if bid and ask and bid > 0 and ask >= bid:
+                        spread_bps = (ask - bid) / ((ask + bid) / 2) * 10_000
+                except (IndexError, TypeError):
+                    spread_bps = None
+            book = {
+                "status": book_section.get("status"), "source": book_section.get("source"),
+                "source_url": book_section.get("source_url"),
+                "source_timestamp": book_section.get("source_timestamp"),
+                "received_at": book_section.get("received_at"),
+                "spread_bps": spread_bps,
+            }
+
+            mark_section = sections["mark_funding"]
+            mark_data = mark_section.get("data")
+            mark = {
+                "status": mark_section.get("status"), "source": mark_section.get("source"),
+                "source_url": mark_section.get("source_url"),
+                "source_timestamp": mark_section.get("source_timestamp"),
+                "received_at": mark_section.get("received_at"),
+                "mark_price": mark_data.get("markPrice") if isinstance(mark_data, dict) else None,
+                "index_price": mark_data.get("indexPrice") if isinstance(mark_data, dict) else None,
+                "funding_rate": mark_data.get("lastFundingRate") if isinstance(mark_data, dict) else None,
+                "next_funding_time": self._iso_from_ms(mark_data.get("nextFundingTime")) if isinstance(mark_data, dict) else None,
+            }
+            result = {
+                "schema_version": "1.0", "research_type": "binance_usdm_futures_scalping_evidence",
+                "exchange": self.exchange, "symbol": normalized,
+                "contract_type": "USD-M perpetual", "generated_at": datetime.now(timezone.utc).isoformat(),
+                "source": self.source, "timeframes": timeframes, "recent_trade": trade,
+                "order_book": book, "mark_funding": mark,
+                "open_interest": sections["open_interest"],
+                "server_time": sections["server_time"],
+                "request_count": 8, "cache_status": "fresh", "cache_age_seconds": 0,
+                "limitations": [
+                    "Only completed 1m, 5m and 15m Binance USD-M Futures candles are considered.",
+                    "Candle completion requires Binance server time; no local-clock fallback is eligible.",
+                    "Public recent trades, order book and mark/funding data are read-only observations.",
+                    "No account, position, leverage, margin or order endpoints are accessed.",
+                ],
+            }
+            with self._cache_lock:
+                self._cache[cache_key] = (time.monotonic(), deepcopy(result))
+                while len(self._cache) > self.max_cache_entries:
+                    oldest = min(self._cache, key=lambda key: self._cache[key][0])
+                    self._cache.pop(oldest, None)
+            return result
 
     def get_research(self, symbol: str, interval: str = "1h", limit: int = 100) -> dict:
         normalized = self._validate_symbol(symbol)
