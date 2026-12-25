@@ -95,6 +95,30 @@ def test_bybit_retcode_rate_limits_and_access_restrictions_are_preserved():
         }
 
 
+def test_bybit_http_error_statuses_preserve_provider_response_and_retry_after(monkeypatch):
+    from io import BytesIO
+    from urllib.error import HTTPError
+    from app.exchanges import bybit as bybit_module
+
+    for status in (403, 429, 451, 500, 503):
+        body = json.dumps({"provider_status": status, "message": "upstream response"}).encode()
+
+        def fail(request, timeout, status_code=status, response_body=body):
+            raise HTTPError(
+                request.full_url, status_code, "Provider response",
+                {"Retry-After": "11"}, BytesIO(response_body),
+            )
+
+        monkeypatch.setattr(bybit_module, "urlopen", fail)
+        with pytest.raises(ExchangeDataError) as caught:
+            BybitAdapter().get_recent_trade("BTCUSDT")
+        assert caught.value.status_code == status
+        assert caught.value.retry_after == "11"
+        assert caught.value.response_detail == {
+            "provider_status": status, "message": "upstream response",
+        }
+
+
 def test_bybit_http_error_preserves_retry_after_and_upstream_body(monkeypatch):
     from io import BytesIO
     from urllib.error import HTTPError
