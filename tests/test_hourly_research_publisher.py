@@ -266,14 +266,41 @@ def test_stale_or_mismatched_trade_prevents_completed_scan():
     assert snapshot["last_complete_scan_at"] is None
 
 
-def test_rate_limit_http_error_is_not_retried(monkeypatch):
+def test_rate_limit_http_error_retries_after_retry_after(monkeypatch):
+    calls = []
+
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def read(self): return json.dumps(_valid_api_report()).encode("utf-8")
+
+    def fail_once_then_succeed(*args, **kwargs):
+        calls.append(True)
+        if len(calls) == 1:
+            raise HTTPError(
+                "https://example.invalid", 429, "Too Many Requests",
+                {"Retry-After": "20"}, BytesIO(b'{"error":"rate limited"}'),
+            )
+        return Response()
+
+    monkeypatch.setattr(publisher, "urlopen", fail_once_then_succeed)
+    sleeps = []
+    monkeypatch.setattr(publisher.time, "sleep", sleeps.append)
+    report = publisher.fetch_summary("https://example.invalid", "BTCUSDT")
+    assert report["report_type"] == "market_research_summary"
+    assert len(calls) == 2
+    assert len(sleeps) == 1
+    assert 20 <= sleeps[0] <= 20.5
+
+
+def test_rate_limit_http_error_does_not_retry_before_long_retry_after(monkeypatch):
     calls = []
 
     def fail(*args, **kwargs):
         calls.append(True)
         raise HTTPError(
             "https://example.invalid", 429, "Too Many Requests",
-            {"Retry-After": "20"}, BytesIO(b'{"error":"rate limited"}'),
+            {"Retry-After": "60"}, BytesIO(b'{"error":"rate limited"}'),
         )
 
     monkeypatch.setattr(publisher, "urlopen", fail)
@@ -282,8 +309,8 @@ def test_rate_limit_http_error_is_not_retried(monkeypatch):
     with pytest.raises(publisher.ResearchFetchError) as caught:
         publisher.fetch_summary("https://example.invalid", "BTCUSDT")
     assert caught.value.http_status == 429
-    assert caught.value.retry_after == "20"
-    assert caught.value.retryable is False
+    assert caught.value.retry_after == "60"
+    assert caught.value.retryable is True
     assert caught.value.attempts == 1
     assert calls == [True]
     assert sleeps == []
