@@ -72,7 +72,7 @@ function renderHourlyResearch(report){
   const generated=report.generated_at?new Date(report.generated_at):null;
   const validDate=generated&&!Number.isNaN(generated.getTime());
   const ageMs=validDate?Date.now()-generated.getTime():Infinity;
-  const cacheAge=Number(report.cache_age_seconds);
+  const cacheAge=finiteNumber(report.cache_age_seconds);
   const cacheLabel=report.cache_status==="cached"?" · server cache "+(Number.isFinite(cacheAge)?Math.round(cacheAge)+"s":"age unavailable"):report.cache_status==="fresh"?" · generated on request":" · cache status unavailable";
   $("research-generated-at").textContent=researchDate(report.generated_at)+" (local time)";
   $("research-next-at").textContent="On demand · no automatic schedule";
