@@ -1416,3 +1416,13 @@ Known gaps:
 - All overrides are scoped to `body:not([data-view])`; the existing individual research views retain their separate styling.
 - Added a frontend regression test for the dark homepage shell and mobile breakpoints.
 - Verification: `app/web/app.js` and `tests/frontend_market_data.test.cjs` parse successfully; CSS braces balanced (560/560); HTML has 101 unique IDs. This is static/syntax verification only. GitHub Actions test execution remains blocked by the previously recorded runner provisioning issue; no browser screenshot test was performed.
+
+
+## 2026-12-25 — Original homepage data-integrity follow-up (PR #100)
+- Scope: correct homepage rendering on subediujwal/crypto-live-data-network, branch feat/homepage-market-dashboard-20261225.
+- Finding: Number(null) converted unavailable 24h percentage changes into zero, causing a false 0.00% display and potentially misleading mover eligibility. Missing prices could similarly coerce to zero.
+- Implementation: renderHomeMarketBoard() now parses nullable 24h changes explicitly, displays unavailable values as an em dash, excludes missing/empty/non-finite prices, and reuses the validated parser for mover filters and sorting.
+- Regression coverage added for null 24h change, null price, stablecoin exclusion and expected positive/negative mover results.
+- Commits: app logic 9298296aac658868201c5adb9505d1129c1eeaff; frontend test 41b008c9c2a8f442c2175f54c3d712b8b1513cba.
+- Verification status: source-level review only. GitHub Actions runs 51763809552 and 51763802999 had zero executed steps (runner allocation failure); no automated tests ran. Attempted local clone was blocked by DNS/network resolution to github.com. Do not report tests as passed.
+- Safety: no main merge, production deployment, new provider, paid resource, credential, or trading functionality.
