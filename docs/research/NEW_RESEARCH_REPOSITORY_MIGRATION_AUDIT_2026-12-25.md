@@ -60,3 +60,8 @@ This preserves the website source as a subdirectory in the destination repositor
 Updated copied website tree: 28/28 files copied successfully. Exact-head tests for the migration PR are still pending; do not delete New-research until CI passes and the copied source is independently validated/build-tested from its new subdirectory.
 
 A root-level CI workflow `.github/workflows/migrated-futures-website.yml` was added to run `npm test` and `npm run build` from the copied website subdirectory. The website's original nested workflow is preserved as source but is not automatically active there.
+
+
+## Production deployment dependency
+
+New-research PR #9's description explicitly identifies `subediujwal/New-research`, branch `website`, as the repository/branch connected to the Render static website. Therefore, deleting New-research before a separately approved Render source migration would sever the known source-of-truth path for future website builds/deploys. The source has been copied into this repository, but Render still needs an intentional root-directory/repository/branch change and a verified deploy. No such production change was made or authorized as part of this file migration.
