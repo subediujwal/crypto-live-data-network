@@ -500,5 +500,6 @@ test("Technical Analysis distinguishes stale, restricted, rate-limited and unava
   assert.equal(analysisDisplay.analysisErrorState({ message: "latest completed candle is stale", status: 502 }), "STALE");
   assert.equal(analysisDisplay.analysisErrorState({ message: "Binance restricted", status: 451 }), "RESTRICTED");
   assert.equal(analysisDisplay.analysisErrorState({ message: "Too many requests", status: 429 }), "RATE LIMITED");
+  assert.equal(analysisDisplay.analysisErrorState({ message: "Upstream unavailable", status: 503, retryAfter: 30 }), "RATE LIMITED");
   assert.equal(analysisDisplay.analysisErrorState({ message: "Candle gap detected", status: 502 }), "UNAVAILABLE");
 });
