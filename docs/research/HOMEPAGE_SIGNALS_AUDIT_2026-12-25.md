@@ -65,3 +65,9 @@ No exchange credentials, account endpoints, trading orders, automated trading, p
 
 - PR #93 remains open/draft and GitHub reports it mergeable; branch is 79 commits ahead and 0 behind main at the latest comparison. The PR head is `2205a4e8b56c8c9db8511c6f170b5fbf19763722`.
 - The exact latest push and pull_request workflow runs (51744422501 and 51744426662) both failed with `steps=null`; no test steps ran. Do not merge based on this status.
+
+
+## Documentation-only follow-up checkpoint
+
+- Latest PR head at this checkpoint: `909bd0987c4ec116782ec8952fc531eca258bbb5`; the code/test files have not changed since the adaptive-cache application/test head described above.
+- Latest docs-only head Actions runs 51744573416 and 51744577619 also failed before steps were exposed. No test commands ran; the runner issue remains unresolved.
