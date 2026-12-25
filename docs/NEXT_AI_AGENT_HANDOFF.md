@@ -1514,3 +1514,10 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Before saving any batch, the frontend now validates next_offset bounds/progression, exact per-symbol outcome coverage (no missing/duplicate/unexpected symbols), allowed report statuses, and that finished=true reaches the end of the screen. Invalid responses do not advance the cursor or store partial results.
 - UI full-scan currently requests two symbols per batch every 15 seconds (~8 symbols/minute), below shared 6-request/minute batch quota. API supports max three per request.
 - Added invalid-coverage regression. Isolated V8 tests passed for invalid cursor rejection, full scan pacing, pause, state restore and profile/chart navigation. Full suite remains NOT VERIFIED.
+
+
+## 2026-12-25 — Full-scan and cursor guard CI checkpoint
+
+- Actions run 51779632844 for code head 0f9a50bd5b9ba429e284fd03cb32cae380cbd254 failed with job 160075812604 steps=null; logs 404 BlobNotFound. No test command ran; CI NOT VERIFIED.
+- Isolated V8 checks passed for two-batch full scan/pacing, pause, session restore, profile/chart navigation, evidence reasons and rejection of incomplete cursor coverage without progress.
+- PR stays draft; no merge/deploy. Production autoDeploy off.
