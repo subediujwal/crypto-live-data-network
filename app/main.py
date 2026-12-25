@@ -725,14 +725,39 @@ def get_multi_timeframe_analysis(
                     },
                 })
                 continue
+            completed_candles = [
+                candle for candle in market["candles"]
+                if isinstance(candle, dict) and candle.get("is_closed") is True
+            ]
+            latest_completed = completed_candles[-1] if completed_candles else None
+            source_timestamp = latest_completed.get("close_time") if latest_completed else None
+            completion_reference_ms = market.get("completion_time_timestamp_ms")
+            if completion_reference_ms is None and market.get("completion_time_timestamp"):
+                try:
+                    completion_reference_ms = int(datetime.fromisoformat(
+                        str(market["completion_time_timestamp"]).replace("Z", "+00:00")
+                    ).timestamp() * 1000)
+                except (TypeError, ValueError, OverflowError, OSError):
+                    completion_reference_ms = None
+            try:
+                latest_close_ms = int(datetime.fromisoformat(
+                    str(source_timestamp).replace("Z", "+00:00")
+                ).timestamp() * 1000) if source_timestamp else None
+            except (TypeError, ValueError, OverflowError, OSError):
+                latest_close_ms = None
+            source_age_ms = (
+                completion_reference_ms - latest_close_ms
+                if isinstance(completion_reference_ms, int) and latest_close_ms is not None
+                else None
+            )
             results.append({
                 "timeframe": interval, "exchange": market["exchange"],
                 "symbol": market.get("symbol"),
                 "source": market["source"], "source_url": market["source_url"],
-                "source_timestamp": market.get("source_timestamp") or next((candle.get("close_time") for candle in reversed(market["candles"]) if candle.get("is_closed") is True), None),
+                "source_timestamp": source_timestamp,
                 "source_timestamp_semantics": "last_completed_candle_close_time",
-                "completed_candle_count": sum(1 for candle in market["candles"] if candle.get("is_closed") is True),
-                "source_age_ms": market.get("source_age_ms"),
+                "completed_candle_count": len(completed_candles),
+                "source_age_ms": source_age_ms,
                 "received_at": market["received_at"], "candle_count": len(market["candles"]),
                 "analysis_candle_count": analysis.get("candle_count"),
                 "completed_candles_only": analysis.get("completed_candles_only", False),
