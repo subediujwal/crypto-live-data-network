@@ -570,7 +570,7 @@ async function savePrivateMemory(){
  const button=$("private-memory-save"),status=$("private-memory-save-status");
  if(!privateMemoryWorkspaceReady){status.textContent="Private memory storage is not ready.";return;}
  if(!title.value.trim()||!content.value.trim()){status.textContent="Enter a title and memory content.";return;}
- button.disabled=true;status.textContent="Encrypting and saving…";
+ button.disabled=true;status.textContent="Saving to encrypted storage…";
  try{
   const payload={title:title.value.trim(),content:content.value.trim(),tags:tags.value.split(",").map(value=>value.trim()).filter(Boolean)};
   await privateMemoryRequest("/entries",{method:"POST",body:payload});
