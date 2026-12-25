@@ -100,7 +100,8 @@ async function loadHomepageSignals(force=false){
  const status=$("home-market-signals-status");
  const results=$("home-market-signals-results");
  try{
-  const report=await get("/api/v1/analysis/homepage-signals",{timeoutMs:60000});
+  const endpoint=force?"/api/v1/analysis/homepage-signals?force_refresh=true":"/api/v1/analysis/homepage-signals";
+  const report=await get(endpoint,{timeoutMs:60000});
   if(report.report_type!=="homepage_multi_coin_signals"||!Array.isArray(report.results))throw new Error("The homepage research response has an unsupported format.");
   results.innerHTML=report.results.map(item=>{
    const candidate=["BUY","SELL","HOLD"].includes(String(item.signal||"").toUpperCase())?String(item.signal).toUpperCase():"HOLD";
