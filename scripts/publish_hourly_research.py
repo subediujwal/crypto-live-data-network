@@ -136,6 +136,7 @@ def _verified_recent_trade(payload: dict, symbol: str) -> bool:
         isinstance(age_ms, bool) or not isinstance(age_ms, (int, float))
         or isinstance(max_age_ms, bool) or not isinstance(max_age_ms, int)
         or not 1 <= max_age_ms <= 30_000
+        or not -5_000 <= age_ms <= max_age_ms
         or abs(age_ms - computed_age_ms) > 2_000
         or computed_age_ms > max_age_ms
     ):
