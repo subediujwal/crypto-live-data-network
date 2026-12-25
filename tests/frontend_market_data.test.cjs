@@ -127,6 +127,8 @@ test("hourly research dashboard loads persisted hourly reports and labels freshn
   assert.match(source, /provider detail/);
   assert.match(source, /cache_status/);
   assert.match(source, /cache_age_seconds/);
+  assert.match(source, /reportCacheAgeMs/);
+  assert.match(source, /effectiveEventAge/);
   assert.match(source, /candle_cache_status/);
   assert.match(source, /candle_cache_age_seconds/);
   assert.match(source, /Source venues:/);
