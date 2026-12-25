@@ -329,3 +329,23 @@ def test_research_summary_returns_retryable_status_for_transient_provider_failur
     detail = response.json()["detail"]
     assert detail["binance"]["upstream_status"] == 503
     assert detail["bybit"]["upstream_status"] == 502
+
+
+def test_research_summary_preserves_bybit_rate_limit_status(monkeypatch):
+    main._RESEARCH_SUMMARY_CANDLE_CACHE.clear()
+    from app.exchanges.binance import ExchangeDataError
+
+    def binance_failure(*args, **kwargs):
+        raise ExchangeDataError("Binance unavailable.", status_code=503, retry_after="8")
+
+    def bybit_rate_limit(*args, **kwargs):
+        raise ExchangeDataError("Bybit rate limited.", status_code=429, retry_after="17")
+
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", binance_failure)
+    monkeypatch.setattr(main.bybit_adapter, "get_klines", bybit_rate_limit)
+    response = client.get("/api/v1/research/summary/SOLUSDT?interval=1h&limit=100")
+    assert response.status_code == 429
+    assert response.headers["retry-after"] == "17"
+    detail = response.json()["detail"]
+    assert detail["binance"]["upstream_status"] == 503
+    assert detail["bybit"]["upstream_status"] == 429
