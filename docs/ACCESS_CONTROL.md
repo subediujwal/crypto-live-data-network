@@ -28,7 +28,7 @@ Do not place credentials in Git, source code, project documentation, browser URL
 - The browser displays the standard HTTP Basic authentication prompt.
 - API clients send an `Authorization: Basic` header.
 - The middleware protects HTML, static JavaScript/CSS, OpenAPI/docs and API paths; only the process-health path is exempt.
-- Failed authentication returns HTTP 401 with a Basic challenge and `Cache-Control: no-store`.
+- Failed authentication returns HTTP 401 with a Basic challenge and `Cache-Control: no-store`. Authentication attempts are limited to 8 failures per 60 seconds per ASGI peer; further failures receive HTTP 429 with `Retry-After`. A successful login clears that peer's failure window. The peer map is capped at 2,048 entries and resets with the process.
 - Credentials must be used over HTTPS. Render's hosted URL uses HTTPS.
 - Basic authentication is a shared-password access gate, not individual user accounts. Browsers may cache credentials; there is no custom logout page.
 
@@ -47,7 +47,7 @@ Therefore the current hosted service remains publicly reachable. The GitHub repo
 
 The owner-only memory workspace uses the same global HTTP Basic access gate; its API routes additionally return 404 unless APP_ACCESS_MODE=private. The encrypted snapshot is stored in a dedicated private GitHub branch and requires these server-side environment variables: AI_MEMORY_GITHUB_TOKEN, AI_MEMORY_ENCRYPTION_KEY, and optionally AI_MEMORY_GITHUB_REPOSITORY, AI_MEMORY_GITHUB_BRANCH, and AI_MEMORY_GITHUB_PATH. The fine-grained GitHub token should be restricted to this repository with Contents read/write only; it does not need workflow or administration permissions. The Fernet key must be generated and backed up by the owner outside Git. No credentials or plaintext memories belong in the repository.
 
-All memory API responses use Cache-Control: no-store. Mutating requests require X-CLDN-Memory-Request: 1 to reduce cross-site form/CSRF exposure. Reads are limited to 30/minute and writes to 12/minute using process-local shared budgets. GitHub file SHA optimistic concurrency detects competing writes and returns HTTP 409 rather than silently overwriting a newer snapshot. The service has no plaintext in-memory fallback. If credentials or the encrypted snapshot are unavailable or invalid, operations fail closed.
+Private-memory responses handled by the application middleware use `Cache-Control: no-store` and `Pragma: no-cache`, including auth, request-budget, CORS preflight, validation and handled storage-error responses. Unhandled server-level 500 behavior has not been runtime-verified. Mutating requests require X-CLDN-Memory-Request: 1 to reduce cross-site form/CSRF exposure. Reads are limited to 30/minute and writes to 12/minute using process-local shared budgets. GitHub file SHA optimistic concurrency detects competing writes and returns HTTP 409 rather than silently overwriting a newer snapshot. The service has no plaintext in-memory fallback. If credentials or the encrypted snapshot are unavailable or invalid, operations fail closed.
 
 Important retention limitation: GitHub stores each encrypted snapshot update as a commit. Deleting an entry removes it from the current snapshot but does not erase earlier encrypted snapshots from branch history. A party with the encryption key could decrypt historical commits; do not store information that requires guaranteed cryptographic erasure. Back up the encryption key securely; if it is lost, the data cannot be recovered. See docs/PRIVATE_AI_MEMORY.md.
 
@@ -65,14 +65,14 @@ The application applies bounded sliding-window budgets to selected expensive GET
 
 When exhausted, the API returns HTTP 429 with `Retry-After` and rate-limit headers. In private mode, access control runs before budget accounting, so rejected unauthenticated requests do not consume the shared allowance.
 
-Important limitations: one visitor can exhaust a route's shared budget for everyone; counters reset on process restart/sleep and are not shared across multiple workers or instances. These are coarse abuse/cost guards, not durable provider quotas, per-user fairness, or Basic-auth brute-force protection. Health, Top 10,000 status polling, cache-only snapshot reads and refresh endpoints with their own cooldowns are not included.
+Important limitations: one visitor can exhaust a route's shared budget for everyone; counters reset on process restart/sleep and are not shared across multiple workers or instances. These are coarse abuse/cost guards, not durable provider quotas or per-user fairness. The separate Basic-auth failure throttle is also process-local and peer-based, not distributed or identity-aware. Health, Top 10,000 status polling, cache-only snapshot reads and refresh endpoints with their own cooldowns are not included.
 
 ## Remaining security work
 
 - The owner must decide private versus public access before release.
 - For private mode, configure the environment variables in Render and verify the live health check plus authenticated dashboard/API access before deployment.
 - For public mode, retain the public setting only after provider licensing is resolved. Selected expensive routes now have shared process-local request budgets; durable quotas and per-client limits remain future work.
-- The Basic-auth middleware does not implement login brute-force protection. Shared route budgets protect selected expensive APIs but are not a substitute for authentication throttling or distributed quotas.
+- The Basic-auth middleware includes a coarse process-local failure throttle: 8 failed attempts per 60 seconds per ASGI peer, 2,048 peer-key cap, and HTTP 429 with Retry-After. It is not an account-wide or distributed lockout, MFA or identity provider; verify the hosting proxy's peer-address behavior before enabling private mode.
 - Production deployment still requires explicit owner approval.
 
 ## Private request-budget diagnostics
