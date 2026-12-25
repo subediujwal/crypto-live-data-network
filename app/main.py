@@ -143,22 +143,38 @@ _hourly_force_refresh_last_started_at: dict[str, float] = {}
 
 
 def _hourly_research_history_entry(report: dict) -> dict:
+    symbols = []
+    for item in report["reports"]:
+        request = item.get("request", {})
+        candle_window = item.get("candle_window", {})
+        analysis = item.get("technical_analysis", {})
+        quality = item.get("data_quality", {})
+        symbols.append({
+            "symbol": request.get("symbol"),
+            "exchange": candle_window.get("exchange") or request.get("exchange"),
+            "timeframe": candle_window.get("timeframe") or request.get("timeframe"),
+            "source": candle_window.get("source"),
+            "source_url": candle_window.get("source_url"),
+            "source_timestamp": candle_window.get("source_timestamp"),
+            "completion_time_reference": candle_window.get("completion_time_reference"),
+            "completion_time_timestamp": candle_window.get("completion_time_timestamp"),
+            "received_at": candle_window.get("received_at"),
+            "fallback_used": request.get("fallback_used", False),
+            "candle_cache_status": request.get("candle_cache_status"),
+            "candle_cache_age_seconds": request.get("candle_cache_age_seconds"),
+            "latest_close": analysis.get("latest_close"),
+            "trend": analysis.get("trend"),
+            "rsi_14": analysis.get("rsi_14"),
+            "recent_trade_live_verified": quality.get("recent_trade_live_verified", False),
+        })
     return {
         "generated_at": report["generated_at"],
         "status": report["status"],
         "symbols_completed": len(report["reports"]),
         "symbols_failed": len(report["errors"]),
-        "symbols": [
-            {
-                "symbol": item.get("request", {}).get("symbol"),
-                "exchange": item.get("request", {}).get("exchange"),
-                "latest_close": item.get("technical_analysis", {}).get("latest_close"),
-                "trend": item.get("technical_analysis", {}).get("trend"),
-                "rsi_14": item.get("technical_analysis", {}).get("rsi_14"),
-                "recent_trade_live_verified": item.get("data_quality", {}).get("recent_trade_live_verified", False),
-            }
-            for item in report["reports"]
-        ],
+        "sources": report.get("sources", []),
+        "fallback_used": report.get("fallback_used", False),
+        "symbols": symbols,
     }
 
 
