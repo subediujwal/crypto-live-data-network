@@ -1217,3 +1217,14 @@ PR #88 code head `91e08d081a9ba730de340be1b5a63d6d76bd5d07`; latest code change 
 ## 2026-12-25 — PR #90 Technical Analysis / Hourly Analysis checkpoint
 
 PR #90: https://github.com/subediujwal/crypto-live-data-network/pull/90, branch `feat/technical-hourly-data-integrity`. Public Binance technical analysis now requires server-time-bounded, contiguous fixed-interval candles; the AI research summary validates Binance candles and Bybit fallback candles with their own provider close-time conventions. Monthly 1M is explicitly unsupported rather than approximated. Completed-candle counts and close-boundary metadata are returned. Hourly UI now accurately describes on-demand cache generation; the GitHub Actions archive workflow is manual-only, and history/cache are process-local. Exact-head Actions run `51712848323` failed before runner allocation (runner_id=0, zero steps/logs); full tests remain unrun. Isolated Python continuity checks passed. PR remains draft and must not be merged/deployed until full test and smoke gates pass. Do not claim an automatic hourly schedule or durable history.
+
+
+## 2026-12-25 — Continue on canonical PR #90 only
+
+- Canonical API work: PR #90, https://github.com/subediujwal/crypto-live-data-network/pull/90, branch feat/technical-hourly-data-integrity.
+- A duplicate PR #91 was opened during the audit. Its unique frontend Technical Analysis button wiring, completed-candle UI guard, hourly source/last-close display, and licensing documentation have been transferred to PR #90. PR #91 should be closed as duplicate; do not continue both branches.
+- PR #90 now has an explicit Run Technical Analysis click handler and refreshes indicators when timeframe changes. UI rejects results without completed_candles_only=true and at least 34 completed candles, safely handles missing numeric values, and displays last completed close, exchange-clock reference/time, receipt and cache metadata.
+- Hourly report cards display actual candle venue and last completed close. The endpoint is on-demand/cache; the archive workflow is manual-only; history/cache are process-local. No scheduled hourly execution is currently implemented.
+- CoinLore API page and general ToS conflict on public redistribution. Written provider clarification is required before public website display. CoinPaprika Free is personal-use only and redistribution/customer-facing display is a separate licensing gate. No paid plan authorized.
+- PR #5 in New-research remains draft; its exact-head CI passed but browser smoke was skipped. Its CoinLore-backed public search must remain behind the licence gate.
+- Do not ask the user to run local commands; they have no computer. Keep PR #90 draft until exact-head CI actually executes, full tests pass and independent browser/API verification is possible. No production deployment authorized.
