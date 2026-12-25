@@ -1,0 +1,135 @@
+from datetime import datetime, timedelta, timezone
+
+from app import main
+from app.analysis.candles import continuity_error, ohlc_error
+from app.exchanges.binance import ExchangeDataError
+
+
+def _market(exchange, symbol, server_time, count=50):
+    interval = timedelta(hours=1)
+    start = server_time - interval * count
+    candles = []
+    for index in range(count):
+        opened = start + interval * index
+        closed = opened + interval - timedelta(milliseconds=1) if exchange == "binance" else opened + interval
+        candles.append({
+            "open_time": opened.isoformat(),
+            "close_time": closed.isoformat(),
+            "open": str(100 + index),
+            "high": str(102 + index),
+            "low": str(99 + index),
+            "close": str(101 + index),
+            "volume": "10",
+            "is_closed": closed <= server_time,
+        })
+    market = {
+        "exchange": exchange,
+        "symbol": symbol,
+        "timeframe": "1h",
+        "source": exchange + " public candles",
+        "source_url": "https://example.invalid/candles",
+        "received_at": datetime.now(timezone.utc).isoformat(),
+        "timestamp_semantics": "Exchange server time determines completed candle status.",
+        "data_status": "timestamped_candles",
+        "live_verified": False,
+        "candles": candles,
+        "fallback": None,
+    }
+    if exchange == "binance":
+        market.update({
+            "completion_time_reference": "exchange_server_time",
+            "completion_time_timestamp": server_time.isoformat(),
+        })
+    else:
+        market.update({
+            "source_timestamp": server_time.isoformat(),
+            "source_timestamp_ms": int(server_time.timestamp() * 1000),
+            "source_age_ms": 100,
+            "candle_count": len(candles),
+        })
+    return market
+
+
+def _reset_research_cache():
+    main._RESEARCH_SUMMARY_CANDLE_CACHE.clear()
+
+
+def test_candle_validators_reject_gaps_and_invalid_ohlcv():
+    server_time = datetime(2026, 12, 25, 12, 0, tzinfo=timezone.utc)
+    candles = _market("binance", "BTCUSDT", server_time)["candles"]
+    assert continuity_error(
+        candles, 3_600_000, require_close_time=True, close_time_inclusive=True,
+    ) is None
+    broken = [dict(item) for item in candles]
+    broken.pop(20)
+    assert "missing intervals" in continuity_error(
+        broken, 3_600_000, require_close_time=True, close_time_inclusive=True,
+    )
+    invalid = [dict(item) for item in candles]
+    invalid[0]["high"] = "1"
+    assert "inconsistent high/low" in ohlc_error(invalid)
+
+
+def test_candle_validator_supports_monday_aligned_weekly_windows():
+    start = datetime(2026, 12, 7, 0, 0, tzinfo=timezone.utc)
+    candles = []
+    for index in range(3):
+        opened = start + timedelta(weeks=index)
+        candles.append({
+            "open_time": opened.isoformat(),
+            "close_time": (opened + timedelta(weeks=1) - timedelta(milliseconds=1)).isoformat(),
+        })
+    assert continuity_error(
+        candles, 604_800_000, require_close_time=True,
+        close_time_inclusive=True, alignment_offset_ms=345_600_000,
+    ) is None
+
+
+def test_research_summary_uses_binance_server_time_and_validates_candles(monkeypatch):
+    _reset_research_cache()
+    server_time = datetime(2026, 12, 25, 12, 0, tzinfo=timezone.utc)
+    server_ms = int(server_time.timestamp() * 1000)
+    seen = {}
+
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: server_ms)
+
+    def binance_klines(symbol, interval, limit, **kwargs):
+        seen["server_time_ms"] = kwargs.get("server_time_ms")
+        return _market("binance", symbol, server_time, limit)
+
+    monkeypatch.setattr(main.binance_adapter, "get_klines", binance_klines)
+
+    def no_trade(symbol):
+        raise ExchangeDataError("Trade observation unavailable.")
+
+    monkeypatch.setattr(main.binance_adapter, "get_recent_trade", no_trade)
+    report = main.get_research_summary("BTCUSDT", interval="1h", limit=50)
+    assert seen["server_time_ms"] == server_ms
+    assert report["request"]["fallback_used"] is False
+    assert report["candle_window"]["exchange"] == "binance"
+    assert report["candle_window"]["completed_candles_only"] is True
+    assert report["candle_window"]["analysis_candle_count"] == 50
+
+
+def test_research_summary_falls_back_on_candle_integrity_failure(monkeypatch):
+    _reset_research_cache()
+    server_time = datetime(2026, 12, 25, 12, 0, tzinfo=timezone.utc)
+    server_ms = int(server_time.timestamp() * 1000)
+    primary = _market("binance", "ETHUSDT", server_time, 51)
+    primary["candles"].pop(25)  # preserve requested count but create a real missing-hour gap
+    calls = []
+
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: server_ms)
+    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda *a, **k: primary)
+
+    def bybit_klines(symbol, interval, limit, category="spot"):
+        calls.append((symbol, interval, category))
+        return _market("bybit", symbol, server_time, limit)
+
+    monkeypatch.setattr(main.bybit_adapter, "get_klines", bybit_klines)
+    report = main.get_research_summary("ETHUSDT", interval="1h", limit=50)
+    assert calls == [("ETHUSDT", "1h", "spot")]
+    assert report["request"]["fallback_used"] is True
+    assert report["candle_window"]["exchange"] == "bybit"
+    assert report["candle_window"]["completed_candles_only"] is True
+    assert report["data_quality"]["recent_trade_live_verified"] is False
