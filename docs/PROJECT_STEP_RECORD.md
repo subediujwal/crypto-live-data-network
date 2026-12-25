@@ -1395,3 +1395,11 @@ Known gaps:
 - Added an adapter-to-ranking integration fixture starting from raw CoinPaprika /tickers?quotes=USD-shaped rows, verifying that provider-reported percentage changes flow into the rankings and that stablecoin/ambiguous symbols remain excluded.
 - Exact-head Actions run 51741039794 for commit 65ecc679b322f7b81319a7d35d651ef4b909c5e3 failed without exposing job steps (steps=null); log retrieval returned BlobNotFound. No tests actually executed in the runner, so CI is neither a code failure nor a pass. No local full application test suite was run.
 - Remaining: diagnose/resolve GitHub runner availability without enabling paid spending; run exact-head backend/frontend/syntax tests; inspect raw live provider response and browser/mobile rendering; then open/review a PR. No merge or production deployment.
+
+
+## 2026-12-25 — Draft review PR opened
+
+- Opened draft PR #95: https://github.com/subediujwal/crypto-live-data-network/pull/95 (base main, head feat/top10-market-movers).
+- PR head at creation: 32fafc5ca8952b1a6fd00a4672a30a1775d3df65. GitHub reported mergeable=true, draft=true, and 12 changed files. No pull_request workflow run was present at the time of inspection.
+- Code/test head 65ecc679b322f7b81319a7d35d651ef4b909c5e3 had push run 51741039794; first attempt and one retry failed with no runner steps, no usable job logs. This is an infrastructure blocker; no tests are reported as passing.
+- PR remains draft and must not be merged until exact-head backend/frontend/syntax CI and independent review pass. No production deployment.
