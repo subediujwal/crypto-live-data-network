@@ -1600,3 +1600,11 @@ Known gaps:
 - Raw job `160126736108` reports `runner_id=0`, empty `runner_name`, and `steps=[]` for requested label `ubuntu-latest`. No test command executed on the current head.
 - The branch is still draft PR #107; all previous local checks remain targeted harness checks only.
 
+
+
+### 2026-12-25 — Fail-fast restriction handling and Binance API licence review
+
+- Source audit found scalping research kept requesting later endpoints after an upstream 403/418/429/451 restriction. Corrected the adapter to stop all subsequent endpoint requests immediately and preserve one original provider error. Added two regression tests covering a first-request HTTP 451 and a later mark/funding HTTP 403.
+- Automated verification remains blocked: exact-head push run `51795890770` / job `160127713382` failed before runner assignment with `steps=null` and `logs_url=null`. No tests executed. Public GitHub Status showed Actions Operational with no incident reported for 2026-12-25; private repository/org runner settings and entitlement are inaccessible through the connected GitHub permission set.
+- Reviewed Binance API Market Data Terms v1.0 (last updated 2026-12-04). Added `docs/BINANCE_MARKET_DATA_LICENSE_REVIEW.md`; public hosting/redistribution of live REST data and derived feeds is not cleared pending written clarification or qualified legal review. Separate Vision archive terms are not assumed to cover live REST API data.
+- Re-audited PR #107 and #111 file lists against main: no workflow, deployment, billing or secret changes in either branch. Both PRs remain draft and production unchanged.
