@@ -26,8 +26,15 @@ Direction: trend 3/3, momentum votes at least 5/6 (BUY: 50<RSI<75, MACD histogra
 - Fractional integers and inconsistent OHLC are rejected; Bybit parsing was tightened.
 - Candle rows now carry `symbol`. Without it every row was rejected and the route could only return HOLD.
 
+## Third pass
+- Unfetched windows report their own error instead of a server-time failure.
+- Prices that cannot be used as floats are rejected.
+
 ## Open
-- Continuity is not checked on the multi-timeframe, chart or analyst routes.
-- Bybit has no rate-limit cooldown; omitted kline symbol/category is accepted.
-- FastAPI integration tests and CI have not run.
-- No live endpoint checks were made.
+- FastAPI tests and CI have not run.
+- The private analyst route builds conditional scenarios (not BUY/SELL) without gap or server-time checks.
+- Continuity is checked only for signal requests (`require_server_time`), not chart or analyst routes.
+- Kline close times are not validated against open time plus interval.
+- Bybit has no rate-limit cooldown; kline responses omitting symbol/category are accepted. Bybit fallback cannot authorize a signal.
+- Provider timeouts apply per socket operation, so a slow response can outlast the 12-second bundle deadline (its window is then discarded).
+- No live provider or browser checks were made.

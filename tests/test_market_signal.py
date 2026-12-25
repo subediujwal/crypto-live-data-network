@@ -274,3 +274,14 @@ def test_rows_without_verified_continuity_return_hold(value):
     source = _report("bullish")
     source["timeframes"][2]["candle_continuity"] = value
     assert build_market_signal_report("BTCUSDT", source)["signal"] == "HOLD"
+
+
+def test_unfetched_window_reports_its_own_error_not_a_server_time_failure():
+    source = _report("bullish")
+    source["timeframes"][1] = {
+        "timeframe": "4h", "exchange": "binance", "data_status": "unavailable",
+        "insufficient_evidence": True, "error": "Candle history is missing intervals.",
+    }
+    reasons = build_market_signal_report("BTCUSDT", source)["data_quality"]["reasons"]
+    assert "4h: Candle history is missing intervals." in reasons
+    assert not any("server time" in reason for reason in reasons)

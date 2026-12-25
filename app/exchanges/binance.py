@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 import json
+from math import isfinite
 import re
 import threading
 import time
@@ -170,7 +171,10 @@ class BinanceSpotAdapter:
             number = Decimal(str(value))
         except (InvalidOperation, ValueError) as exc:
             raise ExchangeDataError(f"Binance response contains an invalid {field}.") from exc
-        if not number.is_finite() or (positive and number <= 0) or (not positive and number < 0):
+        # Indicators use floats: a value that overflows, or a price that rounds
+        # to zero, would break them after passing the Decimal checks.
+        if (not number.is_finite() or number < 0 or not isfinite(float(number))
+                or (positive and float(number) == 0)):
             raise ExchangeDataError(f"Binance response contains an invalid {field}.")
         return str(number)
 

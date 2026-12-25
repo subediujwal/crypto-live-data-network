@@ -1280,3 +1280,21 @@ Tests actually run:
 Limits: continuity is checked only on the signal route. Bybit 429/`retCode` rate limits have no cooldown. Bybit kline responses that omit symbol/category are still accepted. No live provider checks.
 
 Task A stays OPEN until the FastAPI tests and CI run and independent review passes. Task B has not started.
+
+
+## 2026-12-25 — Task A: third pass and verification status (PR #88, draft)
+
+- Fixed: gapped or short windows were also reported as failing server-time verification; Binance prices that round to zero or overflow as floats were accepted.
+- Documented the eligibility fields in `docs/DATA_CONTRACT.md`.
+- VERIFIED: 291 tests in the files that do not import `fastapi.testclient`; frontend 22/22; `node --check`; `compileall`.
+- BLOCKED: nine FastAPI test files (FastAPI not installed, package installs disabled). BUY/SELL/HOLD are NOT VERIFIED through a real FastAPI route.
+- BLOCKED: CI. Job annotations for runs 51704858086 and 51704862153 (commit 9b92591): the job was not started because recent account payments failed or the spending limit needs to be increased. No steps ran.
+- PR #88 is NOT ready for approval.
+
+Known gaps:
+- The private analyst route builds conditional scenarios (not BUY/SELL) without gap or server-time checks.
+- Continuity is checked only for signal requests (`require_server_time`), not chart or analyst routes.
+- Kline close times are not validated against open time plus interval.
+- Bybit has no rate-limit cooldown; kline responses omitting symbol/category are accepted. Bybit fallback cannot authorize a signal.
+- Provider timeouts apply per socket operation, so a slow response can outlast the 12-second bundle deadline (its window is then discarded).
+- No live provider or browser checks were made.

@@ -134,7 +134,11 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
         if not valid:
             all_valid = False
             reasons.append(f"{interval} requires at least {_REQUIRED_CANDLES} recent completed Binance Spot candles with matching symbol and source timestamps.")
-            if isinstance(row, dict) and row.get("completion_time_reference") != "exchange_server_time":
+            if isinstance(row, dict) and row.get("insufficient_evidence") is True:
+                reasons.append(f"{interval}: {row.get('error')}")
+            # Only fetched candle windows carry a completion reference.
+            if (isinstance(row, dict) and "completion_time_reference" in row
+                    and row["completion_time_reference"] != "exchange_server_time"):
                 reasons.append(f"{interval} candle completion was not verified against Binance server time.")
             if isinstance(row, dict) and row.get("restricted_provider") is True:
                 reasons.append(

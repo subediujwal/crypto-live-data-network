@@ -210,3 +210,13 @@ The hourly JSON files are currently written into a private GitHub repository. Pu
 - Bybit V5 kline responses carry an exchange response timestamp. Candle completion is classified against that timestamp; missing server time is rejected. Candle timestamps are bucket boundaries, not latest-trade timestamps, and `live_verified` remains false.
 - Technical analysis excludes incomplete candles. The current MACD(12,26,9) signal calculation requires at least 34 completed observations; fewer candles are unavailable rather than filled or extrapolated.
 - The hourly GitHub Actions workflow no longer runs on a cron schedule. It is available only through manual workflow dispatch for optional archival.
+
+## Conditional signal eligibility (`/api/v1/analysis/signal/{symbol}`)
+
+Candle windows are eligible only when all of these hold; otherwise the signal is HOLD:
+
+- Each internal row carries the venue-reported `symbol` and `candle_continuity: "verified"` (open times exactly one interval apart).
+- The newest completed candle closed no more than one interval plus 60 seconds ago.
+- Every support and resistance entry is a positive finite number.
+
+`/api/v1/analysis/multi-timeframe/{symbol}` rows include `symbol` and `candle_continuity` (`verified` when `require_server_time=true`, otherwise `not_checked`). A rejected window is returned with `data_status: "unavailable"`, `insufficient_evidence: true` and `error`.

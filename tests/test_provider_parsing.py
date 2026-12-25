@@ -102,3 +102,10 @@ def test_bybit_broken_read_raises_source_error(monkeypatch, error):
     monkeypatch.setattr(bybit, "urlopen", broken)
     with pytest.raises(ExchangeDataError):
         BybitAdapter().get_ticker("BTCUSDT")
+
+
+@pytest.mark.parametrize("price", ["1e-400", "1e400"])
+def test_binance_rejects_prices_that_cannot_be_used_as_floats(price):
+    row = binance_row(f1=price, f2=price, f3=price, f4=price)
+    with pytest.raises(ExchangeDataError):
+        client(BinanceSpotAdapter, [row]).get_klines("BTCUSDT", "1h")
