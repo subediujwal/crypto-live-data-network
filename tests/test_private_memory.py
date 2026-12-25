@@ -27,7 +27,8 @@ class FakeGitHubContents:
         assert url.startswith("https://api.github.com/repos/subediujwal/crypto-live-data-network/")
         assert "top-secret-token" not in url
         assert headers["Authorization"] == "Bearer top-secret-token"
-        assert parse_qs(urlsplit(url).query).get("ref") == ["private-ai-memory-store"]
+        if "/contents/" in url:
+            assert parse_qs(urlsplit(url).query).get("ref") == ["private-ai-memory-store"]
         if method == "GET" and "/branches/" in url:
             return 200, json.dumps({"name": "private-ai-memory-store"}).encode()
         if method == "GET":
