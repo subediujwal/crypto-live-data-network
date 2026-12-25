@@ -1,0 +1,54 @@
+# Homepage Multi-Market Signals — Implementation Audit (2026-12-25)
+
+## Scope
+
+Owner request: add the multi-market research signal to the original Crypto Live Data Network home page and continue hardening it until it is ready for use.
+
+Repository: `subediujwal/crypto-live-data-network`  
+Branch: `feat/homepage-multi-coin-signals`  
+Pull request: https://github.com/subediujwal/crypto-live-data-network/pull/93  
+Latest reviewed code head before this audit document: `44d1a06925cda96d8d2416afb3f1a52c328cc9f5`  
+PR base: `main` at `69e8e1dade2d06162cbd30a2266c88278c361121`.
+
+## Current implementation
+
+- The home page contains an "Analysed market watchlist" panel for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT.
+- It loads once when the original home route `/` is opened and when the user returns home; it can be manually refreshed and has no background polling loop.
+- Each market is analysed using completed Binance Spot 1h, 4h and 1d candles plus a separate fresh event-time-verified Binance public trade for the same pair. Incomplete, stale, wrong-symbol, wrong-venue or unverified evidence fails closed to HOLD.
+- BUY/SELL is explicitly labelled "CONDITIONAL BUY/SELL". The home card now shows the reference trigger, invalidation level, two targets and the completed-4h-candle activation condition. The setup is not active until that condition is met.
+- The compact API mapping now preserves scenario/evidence details, trade source and event timestamp instead of discarding the conditional setup data.
+- The UI retains HOLD reason text and displays price only when the separate trade observation is live-verified.
+- The API response is cached in process memory for five minutes. The home page refreshes on re-entry after its five-minute client-side interval; manual refresh is available. Process restart clears the cache.
+- The homepage endpoint's global request budget was raised from 6 to 60 requests per minute. This is a process-wide visitor limit; a five-minute backend cache and bounded refresh lock prevent each cached page view from causing a new five-market upstream scan. Added a regression for the configured limit.
+- The five symbol jobs now share one total monotonic deadline derived from the 12-second multi-timeframe candle bundle, Binance adapter timeout and a three-second margin. Each future receives only the remaining time; late results fail closed to HOLD/timeout. Added a deterministic fake-future test for decreasing remaining time and cancellation.
+
+## Changes in this continuation
+
+- `app/main.py`: return scenario/evidence/source metadata in the homepage summary; shared five-market deadline.
+- `app/web/app.js`: show the conditional badge, trigger, invalidation, targets and activation rule.
+- `app/web/styles.css`: compact responsive conditional setup details and mobile-safe badges.
+- `app/request_budget.py`: allow up to 60 cached homepage signal requests/minute rather than 6.
+- `tests/test_market_signal_api.py`: verify scenario/evidence preservation and realistic shared-deadline behavior.
+- `tests/frontend_market_data.test.cjs`: exercise the homepage signal renderer and verify the conditional details.
+- `tests/test_request_budget.py`: verify the homepage route budget configuration.
+
+## Verification status
+
+- Source-level review completed for the route, helper, HTML mount, home-page initialization, manual refresh handler, five-minute re-entry refresh, mobile styles, request budget and tests.
+- Exact-head Actions run `51743589583` for code/test head `de2d5c58f630b733bba13b51009306901c32d644` failed. The job record exposed `steps=null`; the step list was empty and job log retrieval returned `BlobNotFound`. A retry was requested; it also failed without exposing steps. No backend pytest, Node test, JavaScript syntax or compile command can be confirmed as executed. Treat CI as BLOCKED/UNVERIFIED, not as a source-code test failure and not as a pass.
+- A later code commit added the mobile badge adjustment and frontend assertion; exact-head CI must be rerun for the latest head after documentation updates.
+- No live Binance provider run or real browser/iPhone rendering test was completed in this continuation.
+- Render production service was not deployed. The production deploy is separately gated by explicit owner approval; do not deploy automatically.
+
+## Remaining readiness gates
+
+1. Restore GitHub Actions runner availability without upgrading or enabling paid spending. Then run the full workflow on the exact PR head: `python -m pip install -e ".[dev]"`, `node --check app/web/app.js`, `pytest -q`, and `node --test tests/frontend_market_data.test.cjs`.
+2. Review any test failures and fix them; rerun the complete exact-head suite.
+3. Verify live Binance source responses and confirm the endpoint respects server-time candle completion, fresh same-pair trade timestamps, rate limits and fail-closed behavior.
+4. Verify the home page on desktop and iPhone-sized viewport: initial load, BUY/SELL conditional display, HOLD, stale/unavailable states, manual refresh, re-entry refresh, and accessibility/status announcements.
+5. Complete independent review and update PR #93 from draft only after all checks pass.
+6. Merge only after tests and independent review pass. Production deployment remains a separate action requiring explicit owner approval.
+
+## Safety and cost boundaries
+
+No exchange credentials, account endpoints, trading orders, automated trading, paid services, subscriptions or Render plan changes were introduced. No production deployment was performed. The signals are deterministic research scenarios, not predictions, win-rate estimates, personal recommendations or executable orders.
