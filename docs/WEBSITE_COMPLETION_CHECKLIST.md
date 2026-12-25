@@ -756,3 +756,9 @@ Implementation branch is draft work only; the live site is unchanged.
 - [x] Added docs/THIRD_PARTY_MARKET_DATA_LICENSE_REVIEW.md and opened issue #114 for written provider clarification and safe path decisions.
 - [ ] Obtain written consent or remove each affected provider from the public/AI-facing path. Do not proxy, relabel, cache or otherwise evade provider restrictions. No paid licence purchases are authorized.
 - [ ] Complete Kraken-specific terms review and retain exact permission evidence before marking the network-wide provider licensing gate complete.
+
+
+### 2026-12-25 — Kraken public market-data terms check
+
+- [x] Reviewed Kraken Global Terms of Service (last updated 2026-12-02), section 8 (Our Content) and section 9 (third-party distribution, third-party apps, automation), plus Kraken's documentation confirming public REST market-data endpoints do not require API keys.
+- [ ] Kraken's reviewed terms do not clearly grant public redistribution or ChatGPT processing rights for unauthenticated public API responses. Obtain written clarification before marking Kraken cleared.
