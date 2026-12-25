@@ -102,6 +102,32 @@ def _retry_delay(attempt: int, retry_after: str | None) -> float | None:
     return min(MAX_RETRY_DELAY_SECONDS, (2 ** (attempt - 1)) + random.uniform(0.0, 0.5))
 
 
+def _verified_recent_trade(payload: dict, symbol: str) -> bool:
+    """Check same-venue identity, source event time and adapter freshness bounds."""
+    quality = payload.get("data_quality")
+    trade = payload.get("market_observation")
+    window = payload.get("candle_window")
+    if not isinstance(quality, dict) or quality.get("recent_trade_live_verified") is not True:
+        return False
+    if not isinstance(trade, dict) or not isinstance(window, dict):
+        return False
+    if (trade.get("live_verified") is not True
+            or trade.get("symbol") != symbol
+            or trade.get("exchange") != window.get("exchange")):
+        return False
+    if parse_utc_time(trade.get("source_timestamp")) is None:
+        return False
+    age_ms = None
+    freshness = trade.get("freshness")
+    if isinstance(freshness, dict):
+        age_ms = freshness.get("age_ms")
+    if age_ms is None:
+        age_ms = trade.get("source_age_ms")
+    if isinstance(age_ms, bool) or not isinstance(age_ms, (int, float)):
+        return False
+    return -5_000 <= age_ms <= 30_000
+
+
 def fetch_summary(base_url: str, symbol: str) -> dict:
     """Fetch one summary, retrying only transient failures with bounded backoff."""
     url = (base_url.rstrip("/") + "/api/v1/research/summary/"
@@ -176,6 +202,8 @@ def fetch_summary(base_url: str, symbol: str) -> dict:
                     raise ResearchFetchError("Bybit candle response lacks fresh exchange server-time provenance.", attempts=attempt)
             if not isinstance(quality.get("recent_trade_live_verified"), bool):
                 raise ResearchFetchError("Research API omitted the recent-trade verification status.", attempts=attempt)
+            if quality.get("recent_trade_live_verified") is True and not _verified_recent_trade(payload, symbol):
+                raise ResearchFetchError("API claimed a fresh trade without same-venue event-time evidence.", attempts=attempt)
             return payload
         except HTTPError as exc:
             retry_after = exc.headers.get("Retry-After") if exc.headers else None
@@ -210,7 +238,7 @@ def fetch_summary(base_url: str, symbol: str) -> dict:
 
 def build_snapshot(results: list[dict], errors: list[dict], generated_at: str,
                    started_at: str | None = None) -> dict:
-    """Build an honest coverage/status report; incomplete coverage is never completed."""
+    """Build an honest report; complete requires all five same-venue fresh trades."""
     requested_symbols = set(SYMBOLS)
     normalized_results = []
     successful_symbols = set()
@@ -218,7 +246,11 @@ def build_snapshot(results: list[dict], errors: list[dict], generated_at: str,
         request_info = item.get("request") if isinstance(item, dict) else None
         symbol = request_info.get("symbol") if isinstance(request_info, dict) else None
         if symbol in requested_symbols and symbol not in successful_symbols:
-            normalized_results.append(item)
+            report = {
+                **item,
+                "data_status": "fresh" if _verified_recent_trade(item, symbol) else "stale_or_unverified",
+            }
+            normalized_results.append(report)
             successful_symbols.add(symbol)
     scanned_symbols = successful_symbols
     normalized_errors = list(errors)
@@ -235,16 +267,10 @@ def build_snapshot(results: list[dict], errors: list[dict], generated_at: str,
         })
     requested = len(SYMBOLS)
     scanned = len(scanned_symbols)
-    # Every requested symbol without a valid report is unavailable.
     failed = len(requested_symbols - scanned_symbols)
-    fresh_verified = len({
-        item.get("request", {}).get("symbol")
-        for item in normalized_results
-        if isinstance(item.get("request"), dict)
-        and item.get("request", {}).get("symbol") in requested_symbols
-        and item.get("data_quality", {}).get("recent_trade_live_verified") is True
-    })
-    if scanned == requested and failed == 0:
+    fresh_verified = sum(1 for item in normalized_results if item["data_status"] == "fresh")
+    unverified_freshness = scanned - fresh_verified
+    if scanned == requested and failed == 0 and fresh_verified == requested:
         status = "completed"
     elif scanned:
         status = "partial"
@@ -259,14 +285,16 @@ def build_snapshot(results: list[dict], errors: list[dict], generated_at: str,
         1 for item in normalized_results if item.get("request", {}).get("fallback_used") is True
     )
     return {
-        "schema_version": "1.1",
+        "schema_version": "1.2",
         "report_type": "hourly_market_research",
         "status": status,
+        "data_status": "fresh" if status == "completed" else "partial_or_unavailable",
         "started_at": started_at or generated_at,
         "generated_at": generated_at,
         "last_attempted_at": generated_at,
         "last_successful_scan_at": generated_at if scanned else None,
         "last_complete_scan_at": generated_at if status == "completed" else None,
+        "last_successful_fresh_scan_at": generated_at if status == "completed" else None,
         "scheduled_interval_hours": 1,
         "source": "Crypto Live Data Network research API; actual venue recorded per symbol",
         "sources": sources,
@@ -278,13 +306,24 @@ def build_snapshot(results: list[dict], errors: list[dict], generated_at: str,
             "symbols_scanned_successfully": scanned,
             "symbols_failed": failed,
             "symbols_with_verified_recent_trade": fresh_verified,
+            "symbols_with_unverified_freshness": unverified_freshness,
             "fallback_symbols": fallback_count,
         },
         "reports": normalized_results,
         "errors": normalized_errors,
+        "freshness_warnings": [
+            {
+                "symbol": item.get("request", {}).get("symbol"),
+                "data_status": "stale_or_unverified",
+                "reason": item.get("data_quality", {}).get("recent_trade_error")
+                or "No verified fresh same-venue event-time observation was returned.",
+            }
+            for item in normalized_results if item["data_status"] != "fresh"
+        ],
         "limitations": [
             "Coverage is limited to the five named USDT pairs; it is not a scan of every listed cryptocurrency.",
-            "A successful candle analysis does not mean a latest trade was verified; see symbols_with_verified_recent_trade.",
+            "Candle retrieval success and recent-trade freshness are separate; stale/unverified events prevent a completed report.",
+            "Fresh trade evidence must match the candle venue and symbol and include exchange event-time metadata.",
             "Indicators describe historical OHLCV candles and are not predictions or trading instructions.",
             "The hourly GitHub Actions schedule may be delayed or skipped by GitHub runner availability.",
         ],
@@ -307,6 +346,7 @@ def _history_entry(snapshot: dict) -> dict:
                 "trend": item.get("technical_analysis", {}).get("trend"),
                 "rsi_14": item.get("technical_analysis", {}).get("rsi_14"),
                 "recent_trade_live_verified": item.get("data_quality", {}).get("recent_trade_live_verified", False),
+                "data_status": item.get("data_status", "stale_or_unverified"),
             }
             for item in snapshot["reports"]
         ],
