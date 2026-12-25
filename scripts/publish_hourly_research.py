@@ -182,7 +182,7 @@ def _history_entry(snapshot: dict) -> dict:
         "generation_mode": snapshot.get("generation_mode", "unknown"),
         "sources": snapshot.get("sources", []),
         "fallback_used": snapshot.get("fallback_used", False),
-        "symbols_completed": len(snapshot["reports"]),
+        "symbols_completed": len(snapshot["reports"]) - len(snapshot.get("partial_symbols", [])),
         "symbols_failed": len(snapshot["errors"]),
         "symbols_partial": len(snapshot.get("partial_symbols", [])),
         "symbols": [
