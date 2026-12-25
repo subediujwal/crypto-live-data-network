@@ -278,3 +278,14 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 - Current PR documentation head: `fd8b8f026b521c75e0ed79df7f284ae6dec8011a`; exact-head Actions run `51780207225` failed. Job `160077660707` returned `steps=null`; log download returned 404 BlobNotFound. No workflow steps or test commands executed.
 - Static source checks on this head confirm both scanner API routes, mandatory screen token, provider restriction fields, one full-scan loop and pause handler, cursor outcome integrity guard, profile-first/chart fallback, UI controls and request budgets. Isolated V8 frontend regression callbacks pass; these do not substitute for Python/Node suites or browser tests.
 - PR #103 remains open/draft and mergeable. No merge or deployment. Render production configuration remains autoDeploy disabled; production commit remains fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11.
+
+
+## 2026-12-25 — Provider restriction early-stop safeguard
+
+- Code review found that the research-batch API detected Binance 403/418/429/451 restrictions but continued attempting the remaining symbol(s) in the same batch. That could make extra upstream requests after the venue had already signaled a restriction.
+- Updated `get_binance_spot_research_batch` to stop immediately on the first provider restriction and return explicit `not_attempted_after_provider_restriction` unavailable outcomes for the remainder of the selected slice. This preserves exact per-symbol cursor-interval coverage while preventing further calls in the restricted batch.
+- Added `test_research_batch_stops_after_first_provider_restriction`, asserting only the first symbol is requested, the remaining symbol is explicitly unattempted, the response retains `provider_restricted`, and retry guidance is returned.
+- Commits: implementation `1b20f75749143e471922c54c1f3a983b8778e1d1`; regression `7a0c5dd4d80acc4fd587cd2696ba69c97d284d29`.
+- Exact-head push workflow run `51782680218` for `7a0c5dd4d80acc4fd587cd2696ba69c97d284d29` failed before steps; job `160085522498` returned `steps=null`. Log retrieval returned GitHub Actions storage 404 `BlobNotFound` (2026-12-25T12:08:03Z). No Python or Node test command ran. Tests remain NOT VERIFIED.
+- Local clone attempt also failed before checkout because the runtime could not resolve `github.com` (`Could not resolve host: github.com`). Do not interpret either infrastructure failure as a source-code test failure or pass.
+- PR #103 remains draft/open; no merge or deployment. Production remains unchanged and Render auto-deploy remains disabled.
