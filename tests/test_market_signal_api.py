@@ -441,3 +441,37 @@ def test_homepage_signal_status_and_cache_ttl_shorten_for_partial_or_unavailable
     assert partial_response.status_code == 200
     assert partial_response.json()["status"] == "partial"
     assert partial_response.json()["cache_ttl_seconds"] == 60
+
+
+
+def test_homepage_unavailable_cache_expires_after_its_short_ttl(monkeypatch):
+    from types import SimpleNamespace
+
+    calls = []
+    monkeypatch.setattr(main, "time", SimpleNamespace(monotonic=lambda: 100.0))
+    monkeypatch.setattr(main, "_homepage_signal_lock", main.threading.Lock())
+    monkeypatch.setattr(main, "_homepage_signal_cache", {
+        "cached_at": 80.0,
+        "report": {
+            "cache_ttl_seconds": 15,
+            "report_type": "homepage_multi_coin_signals",
+            "status": "unavailable",
+            "results": [],
+        },
+    })
+
+    def fake_signal(symbol):
+        calls.append(symbol)
+        return {
+            "symbol": symbol, "signal": "HOLD", "research_status": "no_opportunity",
+            "price": None, "quote_currency": "USDT", "live_verified": False,
+            "source_timestamp": None, "generated_at": datetime.now(timezone.utc).isoformat(),
+            "data_quality": {"reasons": ["No eligible setup."]},
+        }
+
+    monkeypatch.setattr(main, "_homepage_signal_for_symbol", fake_signal)
+    response = client.get("/api/v1/analysis/homepage-signals")
+
+    assert response.status_code == 200
+    assert response.json()["cache_status"] == "fresh"
+    assert len(calls) == 5
