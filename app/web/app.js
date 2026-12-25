@@ -651,6 +651,36 @@ async function loadFuturesResearch(){
   if(button){button.disabled=false;button.textContent="Load Futures research ↗";}
  }
 }
+function renderFuturesScalpingCandidates(report){
+ const host=$("futures-scalping-candidates");
+ if(!host)return;
+ const rows=Array.isArray(report.candidates)?report.candidates:[];
+ if(!rows.length){
+  host.innerHTML='<div class="empty">No eligible fresh USDT perpetual candidates met the minimum 24h quote-volume filter. No pair will be guessed.</div>';
+  return;
+ }
+ host.innerHTML='<div class="section-head"><div><h3>Highest-volume eligible Futures pairs</h3><p class="muted">Candidate discovery only · not a directional signal</p></div><span class="muted">'+safe(report.cache_status||"fresh")+' · '+safe(report.received_at||"time unavailable")+'</span></div>'+
+  '<div class="table-wrap signal-table-wrap"><table><thead><tr><th>PAIR</th><th>LAST PRICE</th><th>24H CHANGE</th><th>24H QUOTE VOLUME</th><th>DATA AGE</th><th>RESEARCH</th></tr></thead><tbody>'+
+  rows.map(row=>'<tr><td><b>'+safe(row.symbol)+'</b></td><td>'+signalPrice(row.last_price,"USDT")+'</td><td>'+signalPrice(row.price_change_24h_pct,"%")+'</td><td>'+safe(Number(row.quote_volume_24h).toLocaleString("en-US",{maximumFractionDigits:0}))+' USDT</td><td>'+safe(row.source_age_ms??"—")+' ms</td><td><button class="outline" type="button" data-futures-scalping-pair="'+safe(row.symbol)+'">Analyze pair ↗</button></td></tr>').join("")+
+  '</tbody></table></div><p class="notice">Source: '+safe(report.source||"Binance USD-M Futures")+'. Ranked by 24h quote volume; not by expected return. Each pair must pass the separate 1m/5m/15m research gates before a LONG/SHORT scenario is possible.</p>';
+}
+async function loadFuturesScalpingCandidates(){
+ const button=$("futures-scalping-scan"),status=$("futures-scalping-status");
+ if(button){button.disabled=true;button.textContent="Scanning liquid pairs…";}
+ status.textContent="Checking tradable Binance USD-M USDT perpetual contracts and fresh 24-hour quote volume. No directional signal is inferred from volume.";
+ try{
+  const report=await get("/api/v1/analysis/futures-scalping-candidates?limit=10",{timeoutMs:30000});
+  if(report.research_type!=="binance_usdm_futures_scalping_candidate_universe"||report.exchange!=="binance_futures")throw new Error("Unsupported Futures candidate response.");
+  renderFuturesScalpingCandidates(report);
+  status.textContent=(report.returned_candidates??0)+" eligible candidates · "+(report.cache_status||"fresh")+" cache · received "+(report.received_at?new Date(report.received_at).toLocaleString():"time unavailable");
+ }catch(error){
+  const message=error?.status===429?"Shared candidate-scan limit reached. Wait for Retry-After.":"Candidate scan unavailable: "+String(error?.message||error);
+  status.textContent=message;
+  $("futures-scalping-candidates").innerHTML='<div class="empty">'+safe(message)+'</div>';
+ }finally{
+  if(button){button.disabled=false;button.textContent="Scan liquid Futures ↗";}
+ }
+}
 function renderFuturesScalpingReport(report){
  const status=$("futures-scalping-status"),summary=$("futures-scalping-summary"),levels=$("futures-scalping-levels"),rows=$("futures-scalping-timeframes"),quality=$("futures-scalping-quality");
  if(!status||!summary||!levels||!rows||!quality)return;
@@ -693,6 +723,7 @@ async function loadFuturesScalping(){
  try{
   const report=await get("/api/v1/analysis/futures-scalping/"+encodeURIComponent(symbol),{timeoutMs:90000});
   if(report.report_type!=="binance_usdm_futures_scalping_research"||report.symbol!==symbol)throw new Error("The API returned an unsupported report or different Futures contract.");
+  if(report.execution_enabled!==false||report.is_trading_signal!==false)throw new Error("The API response does not satisfy the read-only research contract.");
   if(report.execution_enabled!==false||report.is_trading_signal!==false)throw new Error("The API response does not satisfy the read-only research contract.");
   renderFuturesScalpingReport(report);
  }catch(error){
@@ -789,6 +820,8 @@ function openResource(id){
 }
 if($("futures-run"))$("futures-run").addEventListener("click",loadFuturesResearch);
 if($("futures-scalping-run"))$("futures-scalping-run").addEventListener("click",loadFuturesScalping);
+if($("futures-scalping-scan"))$("futures-scalping-scan").addEventListener("click",loadFuturesScalpingCandidates);
+if($("futures-scalping-candidates"))$("futures-scalping-candidates").addEventListener("click",event=>{const button=event.target.closest("[data-futures-scalping-pair]");if(!button)return;const input=$("futures-scalping-symbol");if(input)input.value=button.dataset.futuresScalpingPair;loadFuturesScalping();});
 if($("futures-scalping-symbol"))$("futures-scalping-symbol").addEventListener("keydown",event=>{if(event.key==="Enter")loadFuturesScalping();});
 if($("futures-symbol"))$("futures-symbol").addEventListener("keydown",event=>{if(event.key==="Enter")loadFuturesResearch();});
 function goHome(){
