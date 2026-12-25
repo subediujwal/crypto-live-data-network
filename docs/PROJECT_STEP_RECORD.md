@@ -1520,7 +1520,7 @@ Known gaps:
 
 ### 2026-12-25 — Local partial verification and regression correction
 - Ran `python -m py_compile` against a local copy of the exact `app/analysis/futures_scalping.py`; syntax passed.
-- Ran 12 local isolated scalping-engine tests using the copied engine and indicator logic; all 12 passed (LONG, SHORT, HOLD gates, candle gap, stale trade/book/mark/OI, symbol/venue mismatch, and invalid pair).
+- Ran 13 local isolated scalping-engine tests using the copied engine and indicator logic; all 12 passed (LONG, SHORT, HOLD gates, candle gap, stale trade/book/mark/OI, symbol/venue mismatch, and invalid pair).
 - Ran Node v22.16 `node --check` on the newly added Futures scalping UI functions and event handlers; syntax passed.
 - During local execution, the candle-gap test itself was found to mutate only open time, producing an invalid candle boundary before the intended gap check. Fixed the regression fixture to shift both open and close timestamps, preserving candle boundary validity; the 12-case local engine test then passed.
 - These are targeted local checks of copied source/snippets, **not** the full repository test suite or exact-commit CI. Adapter, API, request-budget, full frontend regression and integration tests remain unverified until Actions can allocate a runner.
