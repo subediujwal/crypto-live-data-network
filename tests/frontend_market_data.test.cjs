@@ -354,3 +354,13 @@ test("hourly research displays the actual venue and completed candle close bound
   assert.match(source, /candles\.exchange\|\|item\.request\?\.exchange/);
   assert.match(source, /Last completed candle close:/);
 });
+
+
+test("CoinGecko asset directory uses slug-based profile links and attribution", () => {
+  assert.ok(source.includes('if(!/^[a-z0-9-]{1,120}$/.test(id))return;'));
+  assert.ok(source.includes('window.location.pathname.match(/^\\/asset\\/([a-z0-9-]{1,120})$/)'));
+  assert.ok(source.includes('const sourceCredit=\'<a class="provider-attribution" href="https://www.coingecko.com/en/api"'));
+  assert.ok(html.includes('Data provided by CoinGecko'));
+  assert.ok(!html.includes('Powered by CoinPaprika'));
+  assert.ok(source.includes('CoinGecko aggregated USD OHLC; no volume supplied; not live-verified.'));
+});
