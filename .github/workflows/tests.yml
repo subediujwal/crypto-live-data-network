@@ -2,7 +2,7 @@ name: Tests
 
 on:
   push:
-    branches: [main, 'feat/**']
+    branches: [main, 'feat/**', 'fix/hourly-research-scheduled-pipeline-v2']
   pull_request:
     branches: [main, 'fix/technical-analysis-server-time']
 
