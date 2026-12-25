@@ -257,3 +257,10 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 ## 2026-12-25 — Latest documentation-head CI confirmation
 
 - Latest PR head `4d41c24dbedfadeb7317b683f49a5a5d1da6060b` also triggered Actions run `51779732438`, which failed; job `160076132934` returned `steps=null`, log download returned 404 BlobNotFound. No workflow command ran. This confirms the runner issue persists even on the docs successor; full test suite remains NOT VERIFIED.
+
+
+## 2026-12-25 — Provider restriction stop behavior
+
+- Research-batch API now surfaces `provider_restricted` and numeric `retry_after_seconds` when a per-symbol HTTP exception reports Binance 403/418/429/451. Per-symbol unavailable entries preserve the original upstream status and Retry-After value.
+- The browser stops the user-started full scan on provider restrictions, keeps the current batch cursor (so unavailable symbols can be retried later), stores visible per-symbol outcomes, and instructs the user to wait or wait until source access recovers. No automatic retry or venue bypass.
+- Added API regression for 429 + Retry-After and frontend regression for stopping full scan while retaining cursor. Isolated frontend test callbacks pass; complete pytest/Node suite remains blocked by Actions runner failure.
