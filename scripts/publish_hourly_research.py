@@ -285,7 +285,7 @@ def publish(snapshot: dict, output_dir: Path) -> None:
     # Preserve the last fully successful five-symbol snapshot across outages.
     if snapshot["status"] == "completed":
         last_successful_path.write_text(
-            json.dumps(snapshot, indent=2, ensure_ascii=False) + "\\n",
+            json.dumps(snapshot, indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",
         )
 
