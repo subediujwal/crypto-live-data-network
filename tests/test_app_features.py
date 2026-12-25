@@ -309,6 +309,32 @@ def test_analysis_endpoint_returns_source_aware_indicators(monkeypatch):
     assert body["completed_candles"] == 60
     assert body["last_completed_candle_close_time"] == candles[-1]["close_time"]
 
+def test_static_site_origin_cors_preflight_is_allowed():
+    response = client.options(
+        "/api/v1/coins",
+        headers={
+            "Origin": "https://new-research-market-dashboard.onrender.com",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "accept",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "https://new-research-market-dashboard.onrender.com"
+    assert "GET" in response.headers["access-control-allow-methods"]
+    assert response.headers.get("access-control-allow-credentials") is None
+
+
+def test_unlisted_browser_origin_is_not_granted_cors():
+    response = client.options(
+        "/api/v1/coins",
+        headers={
+            "Origin": "https://unlisted.example",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+    assert response.headers.get("access-control-allow-origin") is None
+
+
 def test_analysis_endpoint_passes_server_time_and_rejects_gapped_windows(monkeypatch):
     from app import main
 
