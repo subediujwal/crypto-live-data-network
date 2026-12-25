@@ -441,3 +441,5 @@ The repository currently has ten open PRs. Classification and release decision:
 - No PR has been merged, no branch force-pushed, no production configuration changed, and no deployment triggered during this takeover.
 
 - Final exact-head CI checkpoint after the last audit and Bybit API-test commits: PR #123 run `51827424630` and PR #124 run `51827677722` both completed `failure` with `steps=null` and `logs_url=null`. No test command executed; the precise runner failure reason remains unavailable.
+
+- PR #126 final frontend regression: a targeted V8 run found and fixed a null `cache_age_seconds` conversion that would have displayed `0s`. The renderer now uses `finiteNumber`, and a regression test asserts `age unavailable`. Rechecked the updated `app.js` and test file: both compile; 13 targeted formatter/render/cache/refresh assertions pass. Full Node/browser/mobile tests remain unexecuted.
