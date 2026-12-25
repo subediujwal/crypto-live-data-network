@@ -1,8 +1,8 @@
 """Public, read-only three-timeframe signal scenarios.
 
-Requires complete Binance Spot candles for 1h, 4h and 1d plus a fresh
-event-time-verified Binance trade. Scores are evidence weights, not
-probabilities. No executable orders are created.
+Requires complete same-venue Binance or Bybit Spot candles for 1h, 4h and 6h
+plus a fresh event-time-verified trade from that same venue. Scores are
+evidence weights, not probabilities. No executable orders are created.
 """
 from __future__ import annotations
 
@@ -10,8 +10,8 @@ from datetime import datetime, timezone
 import math
 import re
 
-TIMEFRAMES = ("1h", "4h", "1d")
-_INTERVAL_MS = {"1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}
+TIMEFRAMES = ("1h", "4h", "6h")
+_INTERVAL_MS = {"1h": 3_600_000, "4h": 14_400_000, "6h": 21_600_000}
 _REQUIRED_CANDLES = 34
 
 
@@ -83,6 +83,10 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
     if generated is None:
         raise ValueError("generated_at must be an ISO-8601 timestamp with timezone.")
 
+    source_exchange = market_report.get("exchange") if isinstance(market_report, dict) else None
+    source_exchange = source_exchange if source_exchange in {"binance", "bybit"} else None
+    source_label = {"binance": "Binance Spot", "bybit": "Bybit Spot"}.get(source_exchange, "selected Spot")
+    server_time_label = {"binance": "Binance server time", "bybit": "Bybit server time"}.get(source_exchange, "the selected exchange server time")
     rows = market_report.get("timeframes") if isinstance(market_report, dict) else None
     rows = rows if isinstance(rows, list) else []
     by_interval = {}
@@ -108,7 +112,8 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
         receipt_age_ms = (generated - received_time).total_seconds() * 1000 if received_time else None
         event_to_receipt_ms = (received_time - source_time).total_seconds() * 1000 if received_time and source_time else None
         valid = bool(
-            isinstance(row, dict) and row.get("exchange") == "binance" and row.get("symbol") == normalized
+            isinstance(row, dict) and source_exchange is not None
+            and row.get("exchange") == source_exchange and row.get("symbol") == normalized
             and row.get("completion_time_reference") == "exchange_server_time"
             and row.get("completed_candles_only") is True and isinstance(analysis, dict)
             and analysis.get("completed_candles_only") is True and sample is not None and sample >= _REQUIRED_CANDLES
@@ -119,9 +124,9 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
         )
         if not valid:
             all_valid = False
-            reasons.append(f"{interval} requires at least {_REQUIRED_CANDLES} recent completed Binance Spot candles with matching symbol and source timestamps.")
+            reasons.append(f"{interval} requires at least {_REQUIRED_CANDLES} recent completed {source_label} candles with matching symbol and source timestamps.")
             if isinstance(row, dict) and row.get("completion_time_reference") != "exchange_server_time":
-                reasons.append(f"{interval} candle completion was not verified against Binance server time.")
+                reasons.append(f"{interval} candle completion was not verified against {server_time_label}.")
             if isinstance(row, dict) and row.get("restricted_provider") is True:
                 reasons.append(
                     f"{interval} was unavailable after Binance HTTP {row.get('upstream_status')}; "
@@ -140,6 +145,7 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
             "error": row.get("error") if isinstance(row, dict) else None,
             "upstream_status": row.get("upstream_status") if isinstance(row, dict) else None,
             "retry_after": row.get("retry_after") if isinstance(row, dict) else None,
+            "fallback": row.get("fallback") if isinstance(row, dict) and isinstance(row.get("fallback"), dict) else None,
             "restricted_provider": row.get("restricted_provider") is True if isinstance(row, dict) else False,
             "deadline_exceeded": row.get("deadline_exceeded") is True if isinstance(row, dict) else False,
             "completed_candles_only": row.get("completed_candles_only") is True if isinstance(row, dict) else False,
@@ -160,9 +166,10 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
     trade_event_to_receipt_ms = (trade_received - trade_time).total_seconds() * 1000 if trade_received and trade_time else None
     price = _number(trade.get("price"))
     trade_valid = bool(
-        isinstance(market_report, dict) and market_report.get("exchange") == "binance"
-        and market_report.get("fallback_used") is False and market_report.get("symbol") == normalized
-        and trade.get("exchange") == "binance" and trade.get("symbol") == normalized
+        isinstance(market_report, dict) and source_exchange is not None
+        and market_report.get("symbol") == normalized
+        and market_report.get("fallback_used") is (source_exchange == "bybit")
+        and trade.get("exchange") == source_exchange and trade.get("symbol") == normalized
         and trade.get("data_status") == "verified_recent_trade" and trade.get("live_verified") is True
         and price is not None and price > 0 and trade_time is not None and trade_received is not None
         and trade_age_ms is not None and -5_000 <= trade_age_ms <= 30_000
@@ -170,7 +177,7 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
         and trade_event_to_receipt_ms is not None and -5_000 <= trade_event_to_receipt_ms <= 30_000
     )
     if not trade_valid:
-        reasons.append("A fresh event-time-verified Binance trade for the same pair is required, with a recent receipt and consistent event/receipt timestamps; ticker or candle receipt time is not a substitute.")
+        reasons.append(f"A fresh event-time-verified {source_label} trade for the same pair is required, with a recent receipt and consistent event/receipt timestamps; ticker or candle receipt time is not a substitute.")
 
     signal, direction = "HOLD", None
     evidence, scenarios = {}, {"bullish": None, "bearish": None}
@@ -188,11 +195,11 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
                 macd_value = _number(analyses[tf].get("macd_histogram"))
                 momentum_votes += int(rsi_value is not None and rsi_test(rsi_value))
                 momentum_votes += int(macd_value is not None and macd_test(macd_value))
-            support = sum(analyses[tf].get("breakout") == breakout or analyses[tf].get("market_structure") == structure for tf in ("4h", "1d"))
+            support = sum(analyses[tf].get("breakout") == breakout or analyses[tf].get("market_structure") == structure for tf in ("4h", "6h"))
             opposition = sum(
                 analyses[tf].get("breakout") == ("bearish" if candidate == "bullish" else "bullish")
                 or analyses[tf].get("market_structure") == ("lower_highs_lower_lows" if candidate == "bullish" else "higher_highs_higher_lows")
-                for tf in ("4h", "1d")
+                for tf in ("4h", "6h")
             )
             score = round(30*trend_votes/3 + 30*momentum_votes/6 + 20*support/2 + 20)
             evidence[candidate] = {
@@ -218,13 +225,13 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
 
     return {
         "schema_version": "1.0", "report_type": "three_timeframe_conditional_market_signal",
-        "symbol": normalized, "exchange": "binance", "product_type": "spot",
+        "symbol": normalized, "exchange": source_exchange, "product_type": "spot",
         "generated_at": generated.isoformat(),
         "research_status": "conditional_scenario" if direction else "no_opportunity",
         "signal": signal, "signal_direction": direction,
         "current_market": {
             "price": price if trade_valid else None, "quote_currency": _quote(normalized),
-            "exchange": "binance", "source": trade.get("source") if trade_valid else None,
+            "exchange": source_exchange, "source": trade.get("source") if trade_valid else None,
             "source_url": trade.get("source_url") if trade_valid else None,
             "source_timestamp": trade.get("source_timestamp") if trade_valid else None,
             "received_at": trade.get("received_at") if trade_valid else None,
@@ -238,16 +245,20 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
             "trade_reference": "fresh_verified" if trade_valid else "unavailable_or_stale",
             "reasons": reasons,
             "fallback_used": market_report.get("fallback_used") is True if isinstance(market_report, dict) else False,
+            "fallback_details": [
+                row.get("fallback") for row in normalized_rows
+                if isinstance(row.get("fallback"), dict) and row["fallback"].get("used") is True
+            ],
             "restricted_provider": market_report.get("restricted_provider") is True if isinstance(market_report, dict) else False,
             "server_time_error": market_report.get("server_time_error") if isinstance(market_report, dict) else None,
-            "source": "Binance Spot OHLCV plus a separate fresh Binance public trade event.",
+            "source": f"{source_label} OHLCV plus a separate fresh {source_label} public trade event.",
         },
         "is_trading_signal": False, "execution_enabled": False,
         "limitations": [
             "This is a deterministic research scenario, not a prediction, probability, win-rate estimate or personalized recommendation.",
             "A BUY or SELL scenario is conditional and remains inactive until its completed 4h candle trigger is met.",
-            "Only 1h, 4h and 1d Binance Spot candles are used; mixed-venue fallback data is ineligible.",
-            "A fresh Binance public trade is required for the reference price; candle close or ticker receipt time is not substituted.",
+            "Only 1h, 4h and 6h candles from one verified Spot venue are eligible; mixed-venue fallback data is ineligible.",
+            "A fresh public trade from the same selected venue is required for the reference price; candle close or ticker receipt time is not substituted.",
             "No account endpoints, API keys, order placement or automated trading are used.",
         ],
     }

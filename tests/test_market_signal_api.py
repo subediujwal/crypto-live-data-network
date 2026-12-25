@@ -12,7 +12,7 @@ client = TestClient(main.app)
 def _market_report():
     now = datetime.now(timezone.utc)
     rows = []
-    for interval in ("1h", "4h", "1d"):
+    for interval in ("1h", "4h", "6h"):
         rows.append({
             "timeframe": interval, "exchange": "binance", "symbol": "BTCUSDT",
             "source": "Binance Spot OHLCV",
@@ -64,31 +64,47 @@ def test_public_signal_route_rejects_unsupported_quote_before_provider_fetch(mon
     assert calls == []
 
 
+
 def test_signal_multi_timeframe_fetch_uses_one_exchange_server_time(monkeypatch):
-    server_time_ms = 1_700_000_000_000
+    main._MULTI_TIMEFRAME_CANDLE_CACHE.clear()
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
     calls = []
 
     def fake_klines(symbol, interval, limit, *, server_time_ms=None, timeout_seconds=None):
         calls.append((interval, server_time_ms, timeout_seconds))
-        now = datetime.now(timezone.utc)
+        interval_ms = {"1h": 3_600_000, "4h": 14_400_000, "6h": 21_600_000}[interval]
+        anchor_ms = (server_time_ms // interval_ms) * interval_ms
+        candles = []
+        for index in range(limit):
+            opened_ms = anchor_ms - interval_ms * (limit - index)
+            closed_ms = opened_ms + interval_ms - 1
+            opened = datetime.fromtimestamp(opened_ms / 1000, timezone.utc)
+            closed = datetime.fromtimestamp(closed_ms / 1000, timezone.utc)
+            candles.append({
+                "open_time": opened.isoformat(), "close_time": closed.isoformat(),
+                "open": "100", "high": "102", "low": "99", "close": "101",
+                "volume": "10", "is_closed": closed_ms < server_time_ms,
+            })
+        received = datetime.now(timezone.utc)
+        server_time = datetime.fromtimestamp(server_time_ms / 1000, timezone.utc)
         return {
             "exchange": "binance", "symbol": symbol, "timeframe": interval,
             "source": "Binance Spot OHLCV",
             "source_url": "https://data-api.binance.vision/api/v3/klines",
-            "received_at": now.isoformat(),
-            "completion_time_reference": "exchange_server_time" if server_time_ms else "local_receipt_time",
-            "completion_time_timestamp": now.isoformat(),
-            "candles": [{"is_closed": True, "close_time": (now - timedelta(minutes=1)).isoformat()}],
-            "data_status": "timestamped_candles", "live_verified": False,
+            "received_at": received.isoformat(),
+            "completion_time_reference": "exchange_server_time",
+            "completion_time_timestamp": server_time.isoformat(),
+            "candles": candles, "data_status": "timestamped_candles", "live_verified": False,
         }
 
     monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda timeout_seconds=None: server_time_ms)
     monkeypatch.setattr(main.binance_adapter, "get_klines", fake_klines)
     monkeypatch.setattr(main, "analyze_candles", lambda candles: {
-        "candle_count": 1, "sample_size": 1, "completed_candles_only": True,
+        "candle_count": len(candles), "sample_size": len(candles), "completed_candles_only": True,
     })
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol: {
-        "exchange": "binance", "symbol": symbol, "live_verified": True,
+        "exchange": "binance", "symbol": symbol, "data_status": "verified_recent_trade",
+        "live_verified": True,
     })
 
     report = main.get_multi_timeframe_analysis(
@@ -98,70 +114,79 @@ def test_signal_multi_timeframe_fetch_uses_one_exchange_server_time(monkeypatch)
     assert len(calls) == 3
     assert {value for _, value, _ in calls} == {server_time_ms}
     assert all(0 < timeout <= main.MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS for _, _, timeout in calls)
-    assert {row["completion_time_reference"] for row in report["timeframes"]} == {
-        "exchange_server_time"
-    }
+    assert {row["completion_time_reference"] for row in report["timeframes"]} == {"exchange_server_time"}
+    assert {row["candle_count"] for row in report["timeframes"]} == {100}
     assert report["server_time_error"] is None
 
 
-def test_signal_multi_timeframe_records_server_time_failure_and_local_clock_reference(monkeypatch):
+def test_signal_multi_timeframe_never_uses_local_clock_when_binance_server_time_fails(monkeypatch):
+    monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", True)
+    main._MULTI_TIMEFRAME_CANDLE_CACHE.clear()
+    binance_candle_calls = []
+    bybit_calls = []
+
     def fail_server_time(timeout_seconds=None):
         raise main.ExchangeDataError("Binance server time unavailable", status_code=503)
 
-    def fake_klines(symbol, interval, limit, *, server_time_ms=None, timeout_seconds=None):
-        now = datetime.now(timezone.utc)
-        assert server_time_ms is None
-        return {
-            "exchange": "binance", "symbol": symbol, "timeframe": interval,
-            "source": "Binance Spot OHLCV",
-            "source_url": "https://data-api.binance.vision/api/v3/klines",
-            "received_at": now.isoformat(),
-            "completion_time_reference": "local_receipt_time",
-            "completion_time_timestamp": now.isoformat(),
-            "candles": [{"is_closed": True, "close_time": (now - timedelta(minutes=1)).isoformat()}],
-            "data_status": "timestamped_candles", "live_verified": False,
-        }
+    def forbidden_binance_klines(*args, **kwargs):
+        binance_candle_calls.append(args)
+        raise AssertionError("Binance candles must not be trusted without its exchange server time.")
+
+    def unavailable_bybit(symbol, interval, limit, category="spot", timeout_seconds=None):
+        bybit_calls.append((symbol, interval, category))
+        raise main.ExchangeDataError("Bybit temporarily unavailable", status_code=503)
 
     monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", fail_server_time)
-    monkeypatch.setattr(main.binance_adapter, "get_klines", fake_klines)
-    monkeypatch.setattr(main, "analyze_candles", lambda candles: {
-        "candle_count": 1, "sample_size": 1, "completed_candles_only": True,
-    })
-    monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol: {
-        "exchange": "binance", "symbol": symbol, "live_verified": True,
-    })
+    monkeypatch.setattr(main.binance_adapter, "get_klines", forbidden_binance_klines)
+    monkeypatch.setattr(main.bybit_adapter, "get_klines", unavailable_bybit)
 
-    report = main.get_multi_timeframe_analysis(
-        "SERVERDOWNUSDT", limit=100, require_server_time=True
-    )
+    with pytest.raises(main.HTTPException) as error:
+        main.get_multi_timeframe_analysis(
+            "SERVERDOWNUSDT", limit=100, require_server_time=True
+        )
 
-    assert report["server_time_error"]["upstream_status"] == 503
-    assert {row["completion_time_reference"] for row in report["timeframes"]} == {
-        "local_receipt_time"
-    }
+    assert error.value.status_code == 503
+    assert error.value.detail["server_time_error"]["upstream_status"] == 503
+    assert binance_candle_calls == []
+    assert [item[1] for item in bybit_calls] == ["1h", "4h", "6h"]
 
 
 def test_signal_candle_bundle_stops_at_aggregate_deadline(monkeypatch):
     import time
     import pytest
 
+    main._MULTI_TIMEFRAME_CANDLE_CACHE.clear()
     monkeypatch.setattr(main, "MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS", 0.02)
-    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda timeout_seconds=None: 1_700_000_000_000)
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda timeout_seconds=None: server_time_ms)
     calls = []
 
     def slow_klines(symbol, interval, limit, *, server_time_ms=None, timeout_seconds=None):
         calls.append((interval, timeout_seconds))
         time.sleep(0.05)
-        now = datetime.now(timezone.utc)
+        interval_ms = {"1h": 3_600_000, "4h": 14_400_000, "6h": 21_600_000}[interval]
+        anchor_ms = (server_time_ms // interval_ms) * interval_ms
+        candles = []
+        for index in range(limit):
+            opened_ms = anchor_ms - interval_ms * (limit - index)
+            closed_ms = opened_ms + interval_ms - 1
+            opened = datetime.fromtimestamp(opened_ms / 1000, timezone.utc)
+            closed = datetime.fromtimestamp(closed_ms / 1000, timezone.utc)
+            candles.append({
+                "open_time": opened.isoformat(), "close_time": closed.isoformat(),
+                "open": "100", "high": "102", "low": "99", "close": "101",
+                "volume": "10", "is_closed": closed_ms < server_time_ms,
+            })
+        received = datetime.now(timezone.utc)
+        source_time = datetime.fromtimestamp(server_time_ms / 1000, timezone.utc)
         return {
             "exchange": "binance", "symbol": symbol, "timeframe": interval,
             "source": "Binance Spot OHLCV",
             "source_url": "https://data-api.binance.vision/api/v3/klines",
-            "received_at": now.isoformat(),
+            "received_at": received.isoformat(),
             "completion_time_reference": "exchange_server_time",
-            "completion_time_timestamp": now.isoformat(),
-            "candles": [{"is_closed": True, "close_time": (now - timedelta(minutes=1)).isoformat()}],
-            "data_status": "timestamped_candles", "live_verified": False,
+            "completion_time_timestamp": source_time.isoformat(),
+            "candles": candles, "data_status": "timestamped_candles", "live_verified": False,
         }
 
     monkeypatch.setattr(main.binance_adapter, "get_klines", slow_klines)
@@ -176,7 +201,6 @@ def test_signal_candle_bundle_stops_at_aggregate_deadline(monkeypatch):
     assert all(row["deadline_exceeded"] is True for row in rows)
     assert len(calls) == 1
     assert 0 < calls[0][1] <= 0.02
-
 
 def test_signal_route_fails_closed_without_bypassing_binance_http_451(monkeypatch):
     def restricted_server_time(timeout_seconds=None):
@@ -199,7 +223,7 @@ def test_signal_route_fails_closed_without_bypassing_binance_http_451(monkeypatc
     assert any("HTTP 451" in reason for reason in report["data_quality"]["reasons"])
 
 
-@pytest.mark.parametrize("status_code", [403, 418, 429, 451])
+@pytest.mark.parametrize("status_code", [403, 429, 451])
 def test_signal_route_does_not_fallback_after_binance_access_or_rate_restriction(monkeypatch, status_code):
     monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda timeout_seconds=None: 1_700_000_000_000)
     calls = []
@@ -246,3 +270,185 @@ def test_signal_handler_returns_hold_for_stale_recent_trade(monkeypatch):
     assert report["signal"] == "HOLD"
     assert report["current_market"]["price"] is None
     assert report["current_market"]["live_verified"] is False
+
+
+def test_multi_timeframe_uses_bybit_after_binance_418_without_mixing_trade_sources(monkeypatch):
+    monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", True)
+    main._MULTI_TIMEFRAME_CANDLE_CACHE.clear()
+    now = datetime.now(timezone.utc)
+    binance_calls = []
+    bybit_calls = []
+
+    def binance_banned(*args, **kwargs):
+        raise main.ExchangeDataError(
+            "Binance IP ban; respect Retry-After.", status_code=418, retry_after="120",
+        )
+
+    def binance_klines(symbol, interval, limit, *, server_time_ms=None, timeout_seconds=None):
+        binance_calls.append(interval)
+        raise main.ExchangeDataError(
+            "Binance IP ban cooldown.", status_code=418, retry_after="120",
+        )
+
+    def bybit_klines(symbol, interval, limit, category="spot", timeout_seconds=None):
+        bybit_calls.append(("candles", interval, category))
+        interval_seconds = {"1h": 3600, "4h": 14400, "6h": 21600}[interval]
+        interval_ms = interval_seconds * 1000
+        server_time = now - timedelta(milliseconds=100)
+        server_time_ms = int(server_time.timestamp() * 1000)
+        anchor_ms = (server_time_ms // interval_ms) * interval_ms
+        candles = []
+        for index in range(limit):
+            opened_ms = anchor_ms - interval_ms * (limit - index)
+            closed_ms = opened_ms + interval_ms
+            opened = datetime.fromtimestamp(opened_ms / 1000, timezone.utc)
+            closed = datetime.fromtimestamp(closed_ms / 1000, timezone.utc)
+            candles.append({
+                "is_closed": closed_ms <= server_time_ms, "open_time": opened.isoformat(),
+                "close_time": closed.isoformat(),
+                "open": "100", "high": "102", "low": "99", "close": "101", "volume": "10",
+            })
+        return {
+            "exchange": "bybit", "symbol": symbol, "timeframe": interval,
+            "source": "Bybit public candles", "source_url": "https://example.invalid/bybit",
+            "received_at": now.isoformat(), "source_timestamp": server_time.isoformat(),
+            "source_timestamp_ms": server_time_ms, "source_age_ms": int((now-server_time).total_seconds()*1000),
+            "completion_time_reference": "exchange_server_time",
+            "candles": candles, "candle_count": len(candles), "data_status": "timestamped_candles",
+        }
+
+    def bybit_trade(symbol, max_age_seconds=30, category="spot"):
+        bybit_calls.append(("trade", category))
+        return {
+            "exchange": "bybit", "symbol": symbol, "price": "101", "size": "1",
+            "source_timestamp": (now - timedelta(milliseconds=250)).isoformat(),
+            "received_at": now.isoformat(), "source_age_ms": 250,
+            "freshness": {"age_ms": 250, "max_age_ms": max_age_seconds * 1000},
+            "data_status": "verified_recent_trade", "live_verified": True,
+            "category": category,
+        }
+
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", binance_banned)
+    monkeypatch.setattr(main.binance_adapter, "get_klines", binance_klines)
+    monkeypatch.setattr(main.bybit_adapter, "get_klines", bybit_klines)
+    monkeypatch.setattr(main.bybit_adapter, "get_recent_trade", bybit_trade)
+    monkeypatch.setattr(main, "analyze_candles", lambda candles: {
+        "candle_count": len(candles), "sample_size": len(candles),
+        "completed_candles_only": True, "trend": "neutral",
+    })
+
+    report = main.get_multi_timeframe_analysis(
+        "BTCUSDT", limit=100, require_server_time=True,
+    )
+
+    assert report["exchanges"] == ["bybit"]
+    assert report["fallback_used"] is True
+    assert report["restricted_provider"] is True
+    assert report["market_observation"]["exchange"] == "bybit"
+    assert report["market_observation"]["live_verified"] is True
+    assert report["market_observation_error"] is None
+    signal = main.build_market_signal_report("BTCUSDT", report)
+    assert signal["exchange"] == "bybit"
+    assert signal["current_market"]["exchange"] == "bybit"
+    assert signal["data_quality"]["candle_coverage"] == "complete"
+    assert signal["data_quality"]["trade_reference"] == "fresh_verified"
+    assert signal["data_quality"]["fallback_used"] is True
+    assert signal["data_quality"]["fallback_details"][0]["primary_upstream_status"] == 418
+    assert signal["data_quality"]["fallback_details"][0]["primary_retry_after"] == "120"
+    assert signal["data_quality"]["source"].startswith("Bybit Spot")
+    assert signal["current_market"]["exchange"] == "bybit"
+    assert signal["current_market"]["live_verified"] is True
+    assert binance_calls == []  # HTTP 418 at server-time fetch prevents all later Binance requests.
+    assert bybit_calls == [
+        ("candles", "1h", "spot"), ("candles", "4h", "spot"),
+        ("candles", "6h", "spot"), ("trade", "spot"),
+    ]
+
+
+
+def test_multi_timeframe_rejects_discontinuous_bybit_fallback_after_binance_418(monkeypatch):
+    monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", True)
+    main._MULTI_TIMEFRAME_CANDLE_CACHE.clear()
+    now = datetime.now(timezone.utc)
+    server_time = now - timedelta(milliseconds=100)
+    server_time_ms = int(server_time.timestamp() * 1000)
+    bybit_requests = []
+    binance_candle_requests = []
+    trade_requests = []
+
+    def banned_binance_time(timeout_seconds=None):
+        raise main.ExchangeDataError(
+            "Binance IP ban; honor Retry-After.", status_code=418, retry_after="120",
+        )
+
+    def should_not_fetch_binance(*args, **kwargs):
+        binance_candle_requests.append(args)
+        raise AssertionError("No Binance candle request is allowed during its 418 cooldown.")
+
+    def bybit_with_gap(symbol, interval, limit, category="spot", timeout_seconds=None):
+        bybit_requests.append((symbol, interval, category))
+        interval_ms = {"1h": 3_600_000, "4h": 14_400_000, "6h": 21_600_000}[interval]
+        anchor_ms = (server_time_ms // interval_ms) * interval_ms
+        candles = []
+        for index in range(limit):
+            opened_ms = anchor_ms - interval_ms * (limit - index)
+            if index == limit // 2:
+                opened_ms += 1_000
+            closed_ms = opened_ms + interval_ms
+            opened = datetime.fromtimestamp(opened_ms / 1000, timezone.utc)
+            closed = datetime.fromtimestamp(closed_ms / 1000, timezone.utc)
+            candles.append({
+                "open_time": opened.isoformat(), "close_time": closed.isoformat(),
+                "open": "100", "high": "102", "low": "99", "close": "101",
+                "volume": "10", "is_closed": closed_ms <= server_time_ms,
+            })
+        return {
+            "exchange": "bybit", "symbol": symbol, "timeframe": interval,
+            "source": "Bybit Spot public candles",
+            "source_url": "https://example.invalid/bybit",
+            "received_at": now.isoformat(), "source_timestamp": server_time.isoformat(),
+            "source_timestamp_ms": server_time_ms,
+            "source_age_ms": int((now-server_time).total_seconds()*1000),
+            "candles": candles, "candle_count": len(candles),
+            "data_status": "timestamped_candles",
+        }
+
+    def unexpected_trade(*args, **kwargs):
+        trade_requests.append(args)
+        raise AssertionError("A trade must not be fetched when all candle windows fail validation.")
+
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", banned_binance_time)
+    monkeypatch.setattr(main.binance_adapter, "get_klines", should_not_fetch_binance)
+    monkeypatch.setattr(main.bybit_adapter, "get_klines", bybit_with_gap)
+    monkeypatch.setattr(main.bybit_adapter, "get_recent_trade", unexpected_trade)
+
+    with pytest.raises(main.HTTPException) as error:
+        main.get_multi_timeframe_analysis("GAPTESTUSDT", limit=50, require_server_time=True)
+
+    assert error.value.status_code == 503
+    assert len(error.value.detail["results"]) == 3
+    assert all(row["data_status"] == "unavailable" for row in error.value.detail["results"])
+    assert all("Candle continuity validation failed" in row["error"] for row in error.value.detail["results"])
+    assert [item[1] for item in bybit_requests] == ["1h", "4h", "6h"]
+    assert binance_candle_requests == []
+    assert trade_requests == []
+
+
+def test_multi_timeframe_418_does_not_attempt_bybit_when_provider_access_is_disabled(monkeypatch):
+    main._MULTI_TIMEFRAME_CANDLE_CACHE.clear()
+    monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", False)
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda timeout_seconds=None: (_ for _ in ()).throw(
+        main.ExchangeDataError("Binance IP ban", status_code=418, retry_after="120")
+    ))
+    monkeypatch.setattr(main.bybit_adapter, "get_klines", lambda *a, **k: (_ for _ in ()).throw(
+        AssertionError("Bybit must not be called while provider access is disabled.")
+    ))
+
+    with pytest.raises(main.HTTPException) as error:
+        main.get_multi_timeframe_analysis("GUARDEDUSDT", limit=100, require_server_time=True)
+
+    assert error.value.status_code == 503
+    assert error.value.headers["Retry-After"] == "120"
+    assert len(error.value.detail["results"]) == 3
+    assert all(row["data_status"] == "unavailable" for row in error.value.detail["results"])
+    assert all("Bybit fallback is disabled" in row["error"] for row in error.value.detail["results"])

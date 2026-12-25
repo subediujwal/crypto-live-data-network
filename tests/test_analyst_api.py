@@ -64,6 +64,8 @@ def _trade(exchange, symbol, price, event_time):
 
 
 def _install_analyst_fakes(monkeypatch, *, missing_timeframe=None, missing_same_quote_trades=False):
+    monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", True)
+    monkeypatch.setattr(main, "COINBASE_DATA_ACCESS_ENABLED", True)
     received_at = datetime.now(timezone.utc).isoformat()
     event_time = datetime.now(timezone.utc).isoformat()
     candle_calls = []
@@ -188,6 +190,7 @@ def test_analyst_api_rejects_unsupported_quote_suffix(monkeypatch):
 
 
 def test_analyst_api_reuses_fifteen_second_candle_cache_but_fetches_trades_fresh(monkeypatch):
+    monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", True)
     headers = _private_headers(monkeypatch)
     main._BINANCE_ANALYSIS_CACHE.clear()
     candle_calls = []
@@ -257,3 +260,19 @@ def test_analyst_api_queries_coinbase_only_for_usd_quote(monkeypatch):
     assert response.status_code == 200
     assert sorted(trade_calls) == ["binance", "bybit", "coinbase"]
     assert response.json()["api_contract"]["trade_observations"] == ["binance", "bybit", "coinbase"]
+
+
+def test_analyst_api_skips_unapproved_trade_providers_when_access_is_disabled(monkeypatch):
+    headers = _private_headers(monkeypatch)
+    _, trade_calls = _install_analyst_fakes(monkeypatch)
+    monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", False)
+    monkeypatch.setattr(main, "COINBASE_DATA_ACCESS_ENABLED", False)
+
+    response = client.get("/api/v1/analysis/analyst/BTCUSD", headers=headers)
+
+    assert response.status_code == 200
+    report = response.json()
+    assert trade_calls == ["binance"]
+    assert report["api_contract"]["trade_observations"] == ["binance"]
+    assert report["api_contract"]["disabled_trade_sources"] == ["bybit", "coinbase"]
+    assert report["current_market"]["source"] == "binance"
