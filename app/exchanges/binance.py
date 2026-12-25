@@ -75,7 +75,7 @@ class BinanceSpotAdapter:
             with urlopen(request, timeout=timeout) as response:
                 return response.read()
         except HTTPError as exc:
-            retry_after = exc.headers.get("Retry-After")
+            retry_after = exc.headers.get("Retry-After") if exc.headers else None
             if exc.code in (418, 429):
                 raise ExchangeDataError(
                     "Binance rate limit or IP restriction response.",
@@ -83,7 +83,9 @@ class BinanceSpotAdapter:
                     retry_after=retry_after,
                 ) from exc
             raise ExchangeDataError(
-                f"Binance returned HTTP {exc.code}.", status_code=exc.code
+                f"Binance returned HTTP {exc.code}.",
+                status_code=exc.code,
+                retry_after=retry_after,
             ) from exc
         except URLError as exc:
             raise ExchangeDataError("Unable to reach Binance public market-data host.") from exc
