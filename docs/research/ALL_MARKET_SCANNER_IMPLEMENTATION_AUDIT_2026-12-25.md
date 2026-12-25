@@ -289,3 +289,13 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 - Exact-head push workflow run `51782680218` for `7a0c5dd4d80acc4fd587cd2696ba69c97d284d29` failed before steps; job `160085522498` returned `steps=null`. Log retrieval returned GitHub Actions storage 404 `BlobNotFound` (2026-12-25T12:08:03Z). No Python or Node test command ran. Tests remain NOT VERIFIED.
 - Local clone attempt also failed before checkout because the runtime could not resolve `github.com` (`Could not resolve host: github.com`). Do not interpret either infrastructure failure as a source-code test failure or pass.
 - PR #103 remains draft/open; no merge or deployment. Production remains unchanged and Render auto-deploy remains disabled.
+
+## 2026-12-25 — Frontend cursor regression contract and isolated V8 checks
+
+- Rechecked the frontend regression test against the hardened cursor-validation implementation. The test still expected the earlier direct assignment `scannerOffset=batch.cursor?.next_offset`, while the current UI correctly parses `nextOffset`, validates it and only then assigns `scannerOffset=nextOffset`. Updated the regression to assert the validated pattern rather than weakening the implementation.
+- Commit: `131e31349dff22e98880ef2340fee942e62c0129`.
+- Fetched current `app/web/app.js` and `tests/frontend_market_data.test.cjs`; verified the stale assertion is absent and the new parsed/validated cursor assertions match the source.
+- Executed the actual scanner client section in an isolated V8 harness with mocked screen/batch responses. PASS: two-symbol batch completion, incomplete/HOLD reason rendering, provider-restriction cursor retention and wait guidance, malformed batch rejection without cursor/result advancement, and exact BTC base-symbol CoinLore profile opening in a separate tab.
+- Full `app/web/app.js` and isolated scanner section parse successfully in V8. These are isolated checks only, not the repository's full Node/Python test suites or real browser/API checks.
+- Exact-head Actions runs for code/test commit `131e31349dff22e98880ef2340fee942e62c0129`: push run `51782952112` and PR run `51782956402` both failed before steps; jobs `160086402057` and `160086416875` returned `steps=null`. No test command ran; suites remain NOT VERIFIED.
+- Local clone remains blocked by DNS resolution for github.com. Do not merge or deploy until full suites and browser/live API verification are completed.
