@@ -102,7 +102,7 @@ These four items were explicitly added by the owner and are urgent. Inspect the 
 
 ### Step 3 — Make research discovery and coin coverage dependable (P1)
 - [ ] Test global search across common names, tickers, provider IDs, ambiguous tickers, pagination and zero-result queries.
-  - In progress: PR #86 adds exact numeric provider-ID lookup via CoinLore `/price/?ids=...` and fixtures for name/ticker/slug/ID/ambiguous/zero results. Exact-head CI is pending because GitHub Actions failed before runner allocation; keep this checkbox open.
+  - Implemented and merged: PR #86 added exact numeric provider-ID lookup via CoinLore `/price/?ids=...`; main now contains the adapter/API implementation and fixtures for name/ticker/slug/ID/ambiguous/zero results. PR #86 exact-head Actions run `51687850163` failed before runner allocation (zero steps, no logs), so the tests are present but unexecuted. Do not reimplement this feature; keep the verification checkbox open until the exact current main head is tested and search behavior is verified end-to-end.
 - [ ] Verify search result identity and profile routing cannot silently map a ticker to the wrong asset.
 - [ ] Verify each profile labels provider, market venue, quote currency, timestamp, history interval and missing fields.
 - [ ] Test the profile's daily candlestick chart, empty state, range selector, resize behaviour and keyboard accessibility.
