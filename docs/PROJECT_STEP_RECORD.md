@@ -1481,3 +1481,14 @@ Known gaps:
 - Known limitation: this initial ruleset has no historical out-of-sample evaluation, fees/slippage/funding backtest, or evidence of profitability. It is research-only and no order/account/leverage endpoints are implemented.
 - Next: inspect final branch diff, run/repair exact-head CI, verify adapter and route against deterministic fixtures, review mobile UI and stale/restricted behavior, then document any unresolved blocker. Do not merge/deploy without the separate approval and licensing/access gates.
 
+
+
+### 2026-12-25 — Futures scalping candidate discovery added
+- Added `GET /api/v1/analysis/futures-scalping-candidates?limit=10` and `BinanceFuturesResearchAdapter.get_scalping_candidates()`.
+- Candidate source is Binance USD-M `/fapi/v1/exchangeInfo` plus `/fapi/v1/ticker/24hr`; includes only TRADING PERPETUAL USDT contracts, excludes stablecoin base assets, requires a fresh ticker observation and at least USD 10m 24h quote volume, and ranks by quote volume. The shortlist is not a directional signal.
+- Candidate route uses two public requests, a 30-second cache with freshness revalidation on cache reads, and a shared 2-per-60-second process-local budget.
+- Added a manual website Scan liquid Futures button and candidate table. Selecting Analyze pair fills the symbol and calls the separate 1m/5m/15m Futures research route. No background scanning or polling.
+- Added adapter, API, budget and frontend regressions for candidate discovery, filtering, cache freshness and UI behavior.
+- Current exact-head CI status must be rechecked; prior run 51792722927 failed before any steps executed (no steps/logs), and no test pass is claimed. Live endpoint access and iPhone layout remain unverified.
+- Public data licensing and display rights remain an independent release gate; non-commercial purpose alone does not clear redistribution rights.
+
