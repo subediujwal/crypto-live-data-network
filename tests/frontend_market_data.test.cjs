@@ -331,3 +331,15 @@ test("Top 100 provider credits use the distinct compliant attribution style", ()
   assert.match(source, /Data provided by CoinLore/);
   assert.match(cssForTest, /\.provider-attribution\{font-size:13\.333px!important/);
 });
+
+
+
+test("Top 10 market movers reuse the Top 100 snapshot and expose separate gainers and losers", () => {
+  assert.match(html, /id="market-gainers-list"/);
+  assert.match(html, /id="market-losers-list"/);
+  assert.match(source, /function renderTopMarketMovers\(/);
+  assert.match(source, /renderTopMarketMovers\(data\.market_movers/);
+  assert.match(source, /provider timestamps/);
+  assert.match(cssForTest, /\.market-movers-grid/);
+  assert.match(cssForTest, /\.market-mover-row/);
+});
