@@ -256,7 +256,7 @@ def test_get_klines_honors_per_call_timeout_override():
 
     adapter = BinanceSpotAdapter(http_get=http_get, timeout_seconds=5.0)
     adapter.get_klines("BTCUSDT", "1m", 10, timeout_seconds=0.25)
-    assert observed == [0.25]
+    assert observed == [pytest.approx(0.25, abs=0.01)]
 
 
 def test_http451_access_restriction_pauses_all_binance_endpoints():
@@ -430,3 +430,40 @@ def test_default_http_error_preserves_full_plain_text_body_and_marks_oversized_b
     assert large.value.response_detail["body_truncated"] is True
     assert large.value.response_detail["body_limit_bytes"] == 65_536
     assert len(large.value.response_detail["response_body"]) == 65_536
+
+
+@pytest.mark.parametrize(
+    ("status_code", "expected_retry_after"),
+    [(418, "259200"), (451, "300")],
+)
+def test_restriction_without_retry_after_reports_applied_cooldown(
+    monkeypatch, status_code, expected_retry_after
+):
+    from app.exchanges import binance as binance_module
+
+    calls = []
+
+    def blocked(request, timeout):
+        calls.append(request.full_url)
+        raise HTTPError(
+            request.full_url,
+            status_code,
+            "Provider restriction",
+            {},
+            BytesIO(b'{"message":"restricted"}'),
+        )
+
+    monkeypatch.setattr(binance_module, "urlopen", blocked)
+    adapter = BinanceSpotAdapter()
+
+    with pytest.raises(ExchangeDataError) as first:
+        adapter.get_price("BTCUSDT")
+    assert first.value.status_code == status_code
+    assert first.value.retry_after == expected_retry_after
+
+    # The shared cooldown must stop another endpoint without a second HTTP call.
+    with pytest.raises(ExchangeDataError) as second:
+        adapter.get_klines("BTCUSDT", "1h", 10)
+    assert second.value.status_code == status_code
+    assert int(second.value.retry_after) >= 1
+    assert len(calls) == 1

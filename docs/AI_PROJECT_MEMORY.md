@@ -1,6 +1,6 @@
 # AI Project Memory — Crypto Live Data Network
 
-Last updated: 2026-12-25
+Last updated: 2026-12-26
 
 ## Mission and restrictions
 Build a reliable, secure cryptocurrency market-data and research workspace for ChatGPT decision support. Research only: no automated trading or order placement. Never spend money, create paid resources, expose secrets, weaken security, or merge/deploy production without explicit owner approval. Never claim stale, fallback, cached, simulated or incomplete data is verified live.
@@ -103,3 +103,21 @@ Build a reliable, secure cryptocurrency market-data and research workspace for C
 - Verification limitation: GitHub Actions exact-head run 51766287625 failed before runner allocation; job 160032903888 has steps=null. Automated tests were NOT executed and must not be reported as passed. Prior source-level syntax/static checks remain the only local verification.
 - Post-deploy discrepancy requiring follow-up: the web retrieval inspection of the public root URL still returned the previous research-first homepage content even after Render reported the new commit live. This may be retrieval/cache staleness, but end-user browser rendering has not yet been independently confirmed. Ask owner to hard-refresh / use a private tab and capture screenshot if old view persists; then inspect actual response/cache/static asset paths before further changes.
 - Do not redeploy for documentation-only commits; Render autoDeploy is off. Do not modify the separate New-research repository.
+
+
+## 2026-12-26 — Current continuation snapshot (P0 research reliability)
+
+- Authoritative repository: `subediujwal/crypto-live-data-network`. Production/default branch remains `main` at `f68c0899146cceadf22e15695b90d58fb5ed0d92`. This work is isolated on `fix/pr121-test-failures`; draft PR #129 targets the separate draft PR #121 branch `fix/research-scan-reliability` (base head `0277198ed50e9a7f1b447f254bb562c87a570f44`). Neither PR is merged.
+- PR #129's latest head after this continuation is `52c671fdf9576425ca34db29c17aa9d3e2f86a3f`. Added regression coverage for Binance 418/451 responses that omit Retry-After (including the applied default cooldown and no-second-request behavior), and for invoking the hourly publisher script by absolute path from outside the repository working directory.
+- Fixed a CI coverage gap: `.github/workflows/tests.yml` now triggers on `fix/**` pushes and targets `fix/**` pull requests as well as existing main/feat branches. Before this, PR #129's branch pattern was excluded from both trigger filters.
+- Exact-head Actions were triggered on commit `52c671f...`: push run `51837427735` / job `160260101144`, PR run `51837433152` / job `160260117892`. Both completed as failure before job execution with `steps=null` and no logs. **No checkout, dependency install, JavaScript check, pytest, or frontend test ran. Full suite remains NOT VERIFIED/BLOCKED, not failed by assertions and not passed.**
+- The PR author's prior local result (Python 3.13 without FastAPI) was 233 passed / 1 failed, while 10 modules could not import; the latest timestamp expectation was changed after that run and was not rerun. That local partial run is not full-suite evidence.
+- Current provider status remains NOT VERIFIED: owner supplied the prior Binance HTTP 418 / zero-candle evidence for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT across 1h/4h/1d. No current Bybit candles or same-venue fresh trades were verified here. Do not probe a known restricted Binance endpoint or enable Bybit/Coinbase gates without permission.
+- GitHub hourly schedule is only on the unmerged #121 feature branch; main is manual-dispatch-only. No successful scheduled run on main is verified. The in-process Binance cooldown is not restart-durable. Issue #120 remains open.
+- Render production remains on `f36c456d9daba2ee373a981953fba6f6c0f85a5e` (deploy `dep-dcn6puks728c73dd8d2g`), Free plan, auto-deploy disabled. No production setting, deployment, merge, paid resource, secret, or trade was changed.
+- Private AI memory workspace remains draft PR #116 and NOT VERIFIED by test execution. Its code/security work is a separate follow-on review after the P0 research scan can be tested; no token or Fernet key is configured, and no hosted write has been attempted.
+
+**Next:** obtain a functioning no-cost Actions runner or an owner-authorized local checkout/runtime; rerun the full exact-head workflow; then sequence/reconcile #129/#121 and overlapping #119/#118/#117, verify independently permitted live provider evidence, verify a real default-branch scheduled run, and only then request release approval. Keep PRs draft and production unchanged until those gates pass.
+
+---
+

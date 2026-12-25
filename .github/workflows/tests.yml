@@ -2,11 +2,11 @@ name: Tests
 
 on:
   push:
-    branches: [main, 'feat/**']
+    branches: [main, 'feat/**', 'fix/**']
     paths-ignore:
       - "docs/research/**"
   pull_request:
-    branches: [main]
+    branches: [main, 'fix/**']
 
 permissions:
   contents: read

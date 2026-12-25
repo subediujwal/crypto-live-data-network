@@ -183,7 +183,8 @@ class BinanceSpotAdapter:
                         self._cooldown_status = exc.status_code
                     raise ExchangeDataError(
                         str(exc), status_code=exc.status_code,
-                        retry_after=exc.retry_after,
+                        # Keep the server's value; if it sent none, report the cooldown applied.
+                        retry_after=exc.retry_after or str(max(1, int(delay + 0.999))),
                         response_detail=exc.response_detail,
                     ) from exc
                 raise
