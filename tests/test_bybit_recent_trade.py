@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 import json
+import threading
 import time
 
 import pytest
@@ -199,3 +200,21 @@ def test_request_lock_contention_expires_within_bybit_request_deadline():
     assert caught.value.retry_after == "1"
     assert caught.value.response_detail["failure_class"] == "request_queue_timeout"
     assert calls == []
+
+
+def test_bybit_http_timeout_includes_time_spent_waiting_for_request_slot():
+    observed_timeouts = []
+    adapter = BybitAdapter(
+        http_get=lambda url, timeout: observed_timeouts.append(timeout) or b'{}',
+        timeout_seconds=0.4,
+    )
+    assert adapter._request_lock.acquire(blocking=False)
+    release = threading.Timer(0.05, adapter._request_lock.release)
+    release.start()
+    try:
+        assert adapter._request_bytes("https://example.invalid/test", 0.4) == b'{}'
+    finally:
+        release.join(timeout=1)
+
+    assert len(observed_timeouts) == 1
+    assert 0.1 < observed_timeouts[0] < 0.39
