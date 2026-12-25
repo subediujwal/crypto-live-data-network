@@ -189,7 +189,7 @@ Every tool must return source, symbol, venue, timeframe, source timestamp, recei
 
 - Main-head push runs `51817737583` and `51814950347` completed as failures.
 - Their jobs returned `steps=null`; no test command executed.
-- PR #123 exact-head runs `51821337259`, `51823438515`, `51823443782`, `51824827960` (push), and `51824830437` (pull request) failed with `steps=null` and no job logs. PR #124 run `51824220282`, PR #125 run `51823934429`, PR #126 run `51824198074`, and PR #127 run `51824397794` have the same no-step/no-log failure. These match the previously documented runner-allocation blocker in issue #112; no test assertion has run.
+- PR #123 exact-head runs `51821337259`, `51823438515`, `51823443782`, `51824827960` (push), and `51824830437` (pull request) failed with `steps=null` and no job logs. PR #124 run `51824978144`, PR #126 consolidated-head run `51825137398`, and PR #127 expanded-head run `51825024559` have the same no-step/no-log failure. PR #125 run `51823934429` and earlier PR #126 run `51824198074` also failed before steps; PR #125 is now closed as superseded. These match the previously documented runner-allocation blocker in issue #112; no test assertion has run.
 - These results are runner provisioning/allocation failures, not test assertion failures. They are **not** evidence that tests pass or fail.
 
 ### Local execution
@@ -214,9 +214,9 @@ No pull request was merged or closed during this audit.
 | #123 | Required for deadline | Keep draft; review and test dedicated Bybit 1h/4h/6h path, strict setup classification and activation trigger; live and licence gates remain |
 
 | #124 | Required audit record | Draft takeover audit and release-gate documentation; no production change |
-| #125 | Required frontend recovery | Draft homepage process-health refresh and truthful on-demand hourly research UI |
-| #126 | Required frontend recovery | Draft null-safe Technical Analysis indicators and regression tests |
-| #127 | Required data-integrity hardening | Draft strict Bybit response symbol/category and recent-trade identity validation |
+| #125 | Superseded | Closed unmerged after its homepage/status and hourly-research changes were consolidated into PR #126 |
+| #126 | Required frontend recovery | Draft consolidated homepage process-health refresh, truthful on-demand research UI, and null-safe Technical Analysis indicators/tests |
+| #127 | Required data-integrity hardening | Draft strict Bybit response identity plus shared OHLCV validation before indicator calculations |
 | #115 | Required / useful | Review for Technical Analysis server-time finality, candle continuity and null-safe UI |
 | #90 | Useful, overlapping | Compare with #115/#117; consolidate only after exact diff review |
 | #88 | Useful | Reuse fail-closed signal hardening where compatible |
@@ -309,6 +309,6 @@ These are separate draft pull requests against the same main baseline; none is m
 - The Technical Analysis renderer directly called `.toFixed()` on RSI, MACD, MACD signal, ATR, momentum and realized-volatility values, and dereferenced nested Bollinger/support/resistance fields without null checks. PR #126 replaces these paths with null-safe formatters and missing-field handling. The new regression cases are committed but not executed.
 
 ### Additional data-integrity issue found during source review
-The main-branch Bybit adapter validates individual OHLCV bounds but accepts kline result payloads without requiring the response-level symbol/category and accepts recent-trade rows with a missing symbol. PR #127 adds fail-closed identity validation and fixtures. This is a source-level fix only; exact-head CI is blocked and no live Bybit response has been verified.
+The main-branch Bybit adapter validates individual OHLCV bounds but accepts kline result payloads without requiring the response-level symbol/category and accepts recent-trade rows with a missing symbol. PR #127 adds fail-closed identity validation and fixtures, and extends the shared indicator engine to reject missing/null/boolean/non-finite OHLCV, negative volume, non-positive prices, and inconsistent high/low bounds. This is a source-level fix only; exact-head CI is blocked and no live Bybit response has been verified.
 
 The existing Binance Spot adapter validates positive OHLC prices and non-negative volume but does not independently enforce the full candle relation (high must bound open/close/low and low must bound open/close/high). The Bybit primary path revalidates OHLCV in its builder; the Binance Technical Analysis path remains secondary and should receive equivalent validation if it is retained. This is not a reason to bypass Binance restrictions.
