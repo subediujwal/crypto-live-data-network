@@ -1467,3 +1467,12 @@ Known gaps:
 - Render confirms the new instance started, passed `/api/v1/health` checks, and returned HTTP 200 for its root-page health request. No user-originated request for the new fingerprinted asset URLs has yet appeared in the logs, so actual client-side rendering remains pending confirmation.
 - GitHub Actions run `51767951275` failed before runner allocation: job `160038259784` has `steps=[]`, `runner_id=0`, and no runner name. Automated tests were NOT executed; do not claim they passed. The regression test is committed at `tests/test_homepage_cache_busting.py`.
 - Next verification: owner should open the production homepage once after this release. Check Render logs for HTTP 200 on the two fingerprinted static asset URLs; if they appear, the browser fetched the new CSS and JavaScript. Ask the owner whether the redesigned dark dashboard is now visible. Do not make another deployment unless evidence shows a remaining defect.
+
+
+## 2026-12-25 18:06 NPT — production and branch continuation audit
+- Verified canonical private repository and current main state. Main head: `5d42ccd68e4ba2438d3725806db827869e391809`; latest app deployment commit: `fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11`.
+- Render service `srv-dcme15bl550s738dak50`: Free plan, one instance, Singapore region, `main`, auto-deploy disabled. Latest deploy `dep-dcn40vkipgvc73b8d8ng` reports `live`. No production action was performed.
+- Re-fetched homepage HTML from main and confirmed content-fingerprinted asset URLs for CSS and JS. Render request logs for the post-deploy window returned no matching requests; public URL inspection was inaccessible through the web retrieval path. This leaves actual user-browser rendering unresolved; no inference of outage or successful rendering is justified.
+- Reviewed open work: PR #103 scanner and PR #102 migration remain drafts. PR #90 Technical Analysis/Hourly changes remain draft with no exact-head full suite and with unresolved provider redistribution rights. The Gainers/Losers candidate branch is materially stale (18 ahead / 288 behind main) and must not be merged.
+- This is a documentation-only audit checkpoint. No application files, secrets, Render configuration, deployment, paid resources, or trading actions changed.
+- Next: proceed from the completion checklist, port only necessary work to fresh main-based branches, and keep all release gates closed until automated tests, source rights and browser/runtime evidence are established.
