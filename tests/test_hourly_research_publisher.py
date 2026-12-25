@@ -105,7 +105,7 @@ def test_publisher_rejects_insufficient_sample_and_naive_close_timestamp():
         validate_summary(report, "BTCUSDT")
     report["candle_window"]["completed_candle_count"] = 100
     report["technical_analysis"]["sample_size"] = 100
-    with pytest.raises(ValueError, match="no timezone"):
+    with pytest.raises(ValueError, match="must include timezones"):
         validate_summary(report, "BTCUSDT")
 
 
