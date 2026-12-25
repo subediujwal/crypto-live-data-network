@@ -204,9 +204,12 @@ The hourly JSON files are currently written into a private GitHub repository. Pu
 
 
 ## On-demand hourly market research
-- `GET /api/v1/research/hourly/latest` generates the five-symbol hourly report on demand without a private GitHub token. Complete snapshots cache for 3600 seconds; partial snapshots for 300 seconds; unavailable snapshots for 60 seconds.
-- `GET /api/v1/research/hourly/history` returns at most 24 process-local run summaries. This history is lost when the Render Free service sleeps or restarts; the optional archival workflow is manual only.
-- Binance Spot candles are primary. If a Binance candle request fails, Bybit Spot candles may be used as a separately attributed fallback. Never combine a Binance trade observation with Bybit candles, and never present mixed-venue timeframes as one synchronized series.
-- Bybit V5 kline responses carry an exchange response timestamp. Candle completion is classified against that timestamp; missing server time is rejected. Candle timestamps are bucket boundaries, not latest-trade timestamps, and `live_verified` remains false.
-- Technical analysis excludes incomplete candles. The current MACD(12,26,9) signal calculation requires at least 34 completed observations; fewer candles are unavailable rather than filled or extrapolated.
-- The hourly GitHub Actions workflow no longer runs on a cron schedule. It is available only through manual workflow dispatch for optional archival.
+- `GET /api/v1/research/hourly/latest` builds a five-symbol 1-hour research snapshot for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT. It does not require a private GitHub token. A complete report is cached for 3600 seconds, a partial report for 300 seconds and an unavailable report for 60 seconds.
+- `GET /api/v1/research/hourly/history` returns up to 24 process-local run summaries. Each per-symbol history item preserves actual candle venue, timeframe, source URL, source timestamp, completion-time reference/timestamp, receipt time, fallback state and candle-cache metadata. This history is lost when Render Free sleeps or restarts.
+- Binance Spot is the primary candle venue. The server fetches Binance exchange time and passes it into candle normalization; `completion_time_reference=exchange_server_time` and `completion_time_timestamp` identify the finality clock used.
+- Binance HTTP 403/418/429/451 restrictions are propagated and do not trigger Bybit fallback. For other Binance availability failures, Bybit Spot may be used as a separately attributed fallback. Bybit candle completion uses the Bybit V5 response server timestamp and is labelled `bybit_response_server_time`. A Bybit restriction is surfaced with its own source/status and Retry-After.
+- A Binance trade observation is never combined with Bybit candle data. The current UI identifies each candle source and only displays/verifies a trade if both the symbol and exchange match the candle window. Historical candles always remain `live_verified=false`.
+- Complete/partial/unavailable cache TTLs are server-side. The browser rechecks at cache expiry only while the Hourly Research view is open and the browser is visible; it pauses when the user navigates away or the tab is hidden. This is not a continuous background poll or guaranteed hourly scheduler.
+- The optional GitHub Actions archive publisher is manual-only (`workflow_dispatch`) and has no cron schedule. It is separate from the on-demand API snapshot cache.
+- Indicators exclude incomplete candles. MACD(12,26,9) requires at least 34 completed observations; shorter windows are unavailable rather than filled or extrapolated.
+- Full implementation evidence and outstanding verification: `docs/research/HOURLY_RESEARCH_AUDIT_2026-12-25.md`.
