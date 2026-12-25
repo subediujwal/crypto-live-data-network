@@ -1351,3 +1351,14 @@ Known gaps:
 - Exact-head Actions run `51710218500` failed before any steps; zero steps and no retrievable logs.
 - Isolated logic checks passed, but full repository pytest and FastAPI BUY/SELL/HOLD route integration remain unverified.
 - PR #88 remains draft; no merge or production deploy.
+
+
+## 2026-12-25 — Technical Analysis / Hourly Research implementation checkpoint
+
+- Backend/API PR #91: `fix/technical-analysis-hourly-ui`, code head `07e00c37f8b66277b497f66c5832f42450499f29` before documentation updates.
+- Corrected the Technical Analysis button wiring and timeframe refresh. Frontend now refuses indicator display unless completed-candle metadata is true and sample size is at least 34; missing values are safely rendered and source/completion/cache provenance is visible.
+- Binance single-timeframe analysis and Binance primary hourly research now obtain Binance exchange server time before candle finality classification. Existing Bybit fallback remains separately attributed. Added actual last-candle-close metadata to the hourly summary.
+- Hourly UI wording corrected from misleading automatic/scheduled descriptions to actual on-demand cache behavior. The existing GitHub archive workflow is manual dispatch only; process-local API history is not durable across service restarts.
+- Added backend regression tests in `tests/test_technical_analysis_finality.py` and frontend source regressions in `tests/frontend_market_data.test.cjs`.
+- CI attempts on exact PR #91 heads failed before runner steps (latest run `51713252258`, zero steps/no logs). No test result is claimed. Keep PR #91 draft.
+- No live browser/iPhone verification or deployment. Do not spend money or create paid scheduler resources.
