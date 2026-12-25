@@ -421,7 +421,7 @@ function drawCoinResearchCandles(section){
  for(let i=0;i<=4;i++){
   const value=max-span*i/4,yy=pad.top+plotH*i/4;
   ctx.strokeStyle="rgba(128,145,170,.22)";ctx.beginPath();ctx.moveTo(pad.left,yy);ctx.lineTo(width-pad.right,yy);ctx.stroke();
-  ctx.fillStyle="#64748b";ctx.fillText(value.toLocaleString("en-US",{maximumSignificantDigits:7}),width-pad.right+7,yy+4);
+  ctx.fillStyle="#93a4bb";ctx.fillText(value.toLocaleString("en-US",{maximumSignificantDigits:7}),width-pad.right+7,yy+4);
  }
  const step=plotW/candles.length,body=Math.max(2,Math.min(13,step*.62));
  candles.forEach((candle,index)=>{
@@ -848,13 +848,13 @@ async function loadChart(){
   ctx.font="11px monospace";ctx.textAlign="left";ctx.lineWidth=1;
   for(let i=0;i<=4;i++){
    const value=max-range*i/4,yy=pad.top+pricePlotH*i/4;
-   ctx.strokeStyle="#e2e8f0";ctx.beginPath();ctx.moveTo(pad.left,yy);ctx.lineTo(width-pad.right,yy);ctx.stroke();
-   ctx.fillStyle="#64748b";ctx.fillText(value.toLocaleString("en-US",{maximumFractionDigits:2}),width-pad.right+7,yy+4);
+   ctx.strokeStyle="rgba(128,145,170,.22)";ctx.beginPath();ctx.moveTo(pad.left,yy);ctx.lineTo(width-pad.right,yy);ctx.stroke();
+   ctx.fillStyle="#93a4bb";ctx.fillText(value.toLocaleString("en-US",{maximumFractionDigits:2}),width-pad.right+7,yy+4);
   }
   const step=plotW/candles.length;const body=Math.max(2,Math.min(13,step*.62));
   const maxVolume=Math.max(0,...candles.map(c=>Number(c.volume)||0));
-  ctx.strokeStyle="#e2e8f0";ctx.beginPath();ctx.moveTo(pad.left,volumeTop-6);ctx.lineTo(width-pad.right,volumeTop-6);ctx.stroke();
-  ctx.fillStyle="#64748b";ctx.font="9px monospace";ctx.fillText("VOLUME",pad.left,volumeTop+10);
+  ctx.strokeStyle="rgba(128,145,170,.22)";ctx.beginPath();ctx.moveTo(pad.left,volumeTop-6);ctx.lineTo(width-pad.right,volumeTop-6);ctx.stroke();
+  ctx.fillStyle="#93a4bb";ctx.font="9px monospace";ctx.fillText("VOLUME",pad.left,volumeTop+10);
   candles.forEach((c,i)=>{
    const volume=Number(c.volume)||0;const barHeight=maxVolume>0?volume/maxVolume*Math.max(0,volumePlotH-14):0;
    const x=pad.left+step*(i+.5);ctx.fillStyle=Number(c.close)>=Number(c.open)?"#16a34a":"#dc2626";ctx.globalAlpha=.48;
