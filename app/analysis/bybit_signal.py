@@ -266,7 +266,7 @@ def build_bybit_signal_report(symbol, markets, trade, generated_at=None):
         "is_trading_signal": False, "execution_enabled": False,
         "limitations": [
             "Research only; no orders are placed and this is not a prediction, probability or win-rate estimate.",
-            "BUY/SELL scenarios are conditional and inactive until the completed 4h candle trigger is met.",
+            "BUY/SELL research signals require the completed 4h candle trigger and current trade to remain beyond it; no historical validation is available.",
             "All candles and the recent trade must come from Bybit Spot for the exact same symbol.",
             "Any stale, incomplete, malformed, mixed-venue or insufficient evidence forces HOLD.",
         ],
