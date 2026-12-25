@@ -971,6 +971,10 @@ def get_research_summary(
                 "first_candle_open": completed_candles[0]["open_time"] if completed_candles else None,
                 "last_candle_open": completed_candles[-1]["open_time"] if completed_candles else None,
                 "last_completed_candle_close_time": completed_candles[-1]["close_time"] if completed_candles else None,
+                "completion_time_reference": market.get("completion_time_reference") or (
+                    "exchange_server_time" if market.get("source_timestamp_ms") and market.get("source_timestamp") else None
+                ),
+                "completion_time_timestamp": market.get("completion_time_timestamp") or market.get("source_timestamp"),
                 "timestamp_semantics": market["timestamp_semantics"],
                 "data_status": market["data_status"], "live_verified": False,
                 "fallback": {
