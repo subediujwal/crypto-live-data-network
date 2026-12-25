@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.analysis.indicators import analyze_candles
+from app.analysis.candles import continuity_error, interval_config
 from app.analysis.analyst import TIMEFRAMES, build_analyst_report
 from app.analysis.market_signal import build_market_signal_report
 from app.cache import TTLCache
@@ -794,7 +795,7 @@ def get_multi_timeframe_analysis(
         "timeframes": results,
         "limitations": [
             "Each timeframe is fetched independently and can have a different receipt time.",
-            "Candle analysis may be served from a 15-second process-local cache; original source and receipt timestamps are preserved.",
+            "Candle analysis may be served from a 15-second process-local cache; original source, completion-reference and receipt timestamps are preserved.",
             "The latest-trade observation is fetched on every request and is never cached with historical candles.",
             "Eligible transient Binance interval failures may be retried on Bybit Spot; HTTP 403/418/429/451 access or rate restrictions are never bypassed through fallback.",
             "No candle series is blended across exchanges. Mixed-venue timeframes must not be treated as one synchronized signal.",
@@ -831,21 +832,40 @@ def get_research_summary(
     limit: int = Query(default=100, ge=50, le=500),
 ) -> dict:
     """Return a reproducible, provenance-rich research snapshot for AI clients."""
+    interval_ms, alignment_offset_ms = interval_config(interval)
+
     def load_candle_analysis():
         fallback_used = False
         try:
-            market = binance_adapter.get_klines(symbol, interval, limit)
+            server_time_ms = binance_adapter.get_server_time_ms()
+            market = binance_adapter.get_klines(
+                symbol, interval, limit, server_time_ms=server_time_ms
+            )
+            gap = continuity_error(
+                market["candles"], interval_ms,
+                alignment_offset_ms=alignment_offset_ms,
+                require_close_time=True, close_time_inclusive=True,
+            )
+            if gap:
+                raise ExchangeDataError("Binance candle window failed continuity validation: " + gap)
         except ValueError:
             raise
         except ExchangeDataError as primary_error:
             try:
                 market = bybit_adapter.get_klines(symbol, interval, limit, category="spot")
+                gap = continuity_error(
+                    market["candles"], interval_ms,
+                    alignment_offset_ms=alignment_offset_ms,
+                    require_close_time=True, close_time_inclusive=False,
+                )
+                if gap:
+                    raise ExchangeDataError("Bybit candle window failed continuity validation: " + gap)
                 fallback_used = True
             except ValueError:
                 raise
             except ExchangeDataError as fallback_error:
                 raise HTTPException(status_code=503, detail={
-                    "error": "Neither Binance nor Bybit returned the requested candle window.",
+                    "error": "Neither Binance nor Bybit returned a complete, interval-aligned candle window.",
                     "binance": {"error": str(primary_error), "upstream_status": primary_error.status_code,
                                 "retry_after": primary_error.retry_after},
                     "bybit": {"error": str(fallback_error), "upstream_status": fallback_error.status_code,
@@ -976,12 +996,31 @@ h1{{font-size:1.5rem}}.meta{{color:#aab6c5}}pre{{white-space:pre-wrap;overflow-w
     )
 
 
-def _get_binance_analysis_payload(symbol: str, interval: str, limit: int):
-    """Shared candle-analysis cache used by the single-timeframe and analyst APIs."""
+def _get_binance_analysis_payload(
+    symbol: str, interval: str, limit: int, *, server_time_ms: int | None = None
+):
+    """Cache only a validated, server-time-bounded Binance candle analysis."""
+    interval_ms, alignment_offset_ms = interval_config(interval)
+
     def load_candles():
-        market = binance_adapter.get_klines(symbol, interval, limit)
+        reference_time_ms = server_time_ms
+        if reference_time_ms is None:
+            reference_time_ms = binance_adapter.get_server_time_ms()
+        market = binance_adapter.get_klines(
+            symbol, interval, limit, server_time_ms=reference_time_ms
+        )
+        gap = continuity_error(
+            market["candles"], interval_ms,
+            alignment_offset_ms=alignment_offset_ms,
+            require_close_time=True, close_time_inclusive=True,
+        )
+        if gap:
+            raise ExchangeDataError("Binance candle window failed continuity validation: " + gap)
         analysis = analyze_candles(market["candles"])
-        return {"market": market, "analysis": analysis}
+        return {
+            "market": market, "analysis": analysis,
+            "server_time_ms": reference_time_ms,
+        }
 
     return _BINANCE_ANALYSIS_CACHE.get_or_create(
         (symbol.strip().upper(), interval, limit), load_candles
@@ -1002,13 +1041,16 @@ def get_binance_analysis(
             "exchange": market["exchange"], "symbol": market["symbol"],
             "timeframe": market["timeframe"], "source": market["source"],
             "source_url": market["source_url"], "received_at": market["received_at"],
+            "completion_time_reference": market.get("completion_time_reference"),
+            "completion_time_timestamp": market.get("completion_time_timestamp"),
             "data_status": market["data_status"], "live_verified": False,
             "input_candles": len(market["candles"]), "analysis": payload["analysis"],
             "candle_cache_status": cache_status,
             "candle_cache_age_seconds": cache_age,
             "limitations": [
-                "Indicators describe the returned historical candle window.",
+                "Indicators use only completed candles from a server-time-verified, contiguous fixed-interval window.",
                 "Candle analysis may be served from a 15-second process-local cache; original source and receipt timestamps are preserved.",
+                "Calendar-month (1M) candles are not supported by this strict fixed-interval analysis route.",
                 "No trading recommendation or price prediction is produced.",
             ],
         }
@@ -1029,7 +1071,7 @@ def _analyst_quote_and_base(symbol: str):
 def _load_analyst_timeframe(symbol: str, interval: str) -> dict:
     try:
         payload, cache_status, cache_age = _get_binance_analysis_payload(
-            symbol, interval, ANALYST_CANDLE_LIMIT
+            symbol, interval, ANALYST_CANDLE_LIMIT, server_time_ms=server_time_ms
         )
         market = payload["market"]
         analysis = payload["analysis"]
