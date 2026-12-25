@@ -79,6 +79,31 @@ Owner-confirmed purpose (2026-12-25): this project is non-commercial. It exists 
 
 This purpose does not make every provider's terms automatically permissive. Distinguish private/internal AI research use from data displayed or redistributed to the public. Confirm the intended exposure and each source's licence before enabling or claiming public redistribution rights. Treat exchange-origin data, aggregator-derived rankings, reference rates, and analytics as separate source classes with independent attribution, freshness, and licensing rules.
 
+
+## Provider rights release gate — authoritative status as of 2026-12-25
+
+The service is publicly accessible and does not currently authenticate market-data API consumers by default. Provider API availability, attribution, and non-commercial intent do not by themselves authorize public display, redistribution, or AI use. The following restrictions override older descriptive sections below until the owner provides written permission or the architecture changes:
+
+| Provider | Current rights assessment | Operational rule |
+|---|---|---|
+| Coinbase Market Data | Terms prohibit third-party display/redistribution outside the user's organization and expressly prohibit AI/ML, chatbot, agent, or automated-system use absent written consent. | Do not use Coinbase observations for ChatGPT research or public display/redistribution until written consent is documented. |
+| Bybit API | APIA §6.7 prohibits repackaging/reselling the API or Service Data. A project-owned public wrapper returning raw Bybit candles/trades is not cleared by non-commercial status alone. | Do not enable or expose project-owned Bybit market-data endpoints until written permission or a clearly applicable licence is obtained. |
+| Binance Market Data | The official API Market Data Terms permit specified non-commercial research but prohibit hosting the datasets or derivative real-time/historical data feeds; rate-limit/access restrictions must not be circumvented. | Do not host a public Binance feed without written permission. Never retry through another venue to bypass 403/418/429/451. |
+| CoinPaprika Free | Described as personal use; public display/redistribution requires Enterprise under published pricing/terms. | Do not treat attribution as public-display permission. |
+| CoinLore | API docs describe attributed free access, while the Terms of Use restrict copying/redistribution without express written consent. | Public catalogue/profile redistribution remains not cleared pending written consent. |
+| Coin Metrics Community | Possible source for selected non-commercial metrics under a Creative Commons licence; not a drop-in source for full exchange candles or rankings. | Evaluate only metric-by-metric; verify current licence and coverage before implementation. |
+
+Official references:
+- Coinbase Market Data Terms: https://www.coinbase.com/legal/market_data
+- Bybit API Terms: https://www.bybit.com/common-static/compliance/legal/BYBIT/df1923006718fbba8ba70d7d762b9866.pdf
+- Binance API Market Data Terms (version 1.0, 2026-12-04): https://bin.bnbstatic.com/static/cms/cg08ou2ak0tn7mcplvfg/file/357e770240217327e18cb0709bffb5012253c00efaa7b52eb96add4d2fdb99c9.pdf
+- CoinPaprika: https://coinpaprika.com/api/pricing and https://coinpaprika.com/terms-api
+- CoinLore: https://dev.coinlore.com/terms-of-use
+
+Bybit separately documents a provider-operated read-only AI integration for ChatGPT that queries public market data without account authentication and states the integration does not use data for model training: https://agent.bybit.com/mcp/privacy. This first-party route is not a licence for this project to repackage Bybit API data, is not integrated into this application, and has not been tested in the owner's ChatGPT client.
+
+**Release decision:** no provider is currently cleared for a public project-hosted raw market-data feed to ChatGPT. Until rights are confirmed, treat all public provider feeds as a release/licensing blocker. Keep source failures visible; do not claim live data, provider health, or ChatGPT integration based only on code presence. The public service must not be made private or reconfigured without explicit owner approval.
+
 ## Provider licensing and public display gate
 
 Provider API availability and attribution do not by themselves establish permission to redistribute provider data on a public website. The current published terms require review before public exposure:
@@ -137,6 +162,8 @@ This bridge is intended to test whether browser-based AI clients can retrieve th
 - CMC's published commercial terms limit the license to one registered product, with end users using the product for personal, non-commercial purposes; data may appear only as part of the product, not as a standalone data feed. Prominent attribution is required. The owner must register/accept the current terms for the website before enabling public data display.
 
 ## Hourly published research
+
+The publisher/reader architecture described below is historical implementation documentation, not a licence grant. Binance/Bybit provider data must not be publicly hosted or exposed to ChatGPT until the provider-rights gate above is cleared. The current main branch does not have a verified project-specific ChatGPT connector.
 
 The dashboard consumes `docs/research/latest.json` and `docs/research/history.json`, generated by `scripts/publish_hourly_research.py` from the existing `GET /api/v1/research/summary/{symbol}?interval=1h&limit=100` API. Coverage is BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT on Binance Spot. The collector retains each API report's `generated_at`, `request`, `market_observation`, `candle_window`, `technical_analysis`, `data_quality` and limitations. A top-level status is `completed`, `partial` or `unavailable`; individual failed symbols are listed in `errors`. The history file retains the latest 24 run summaries.
 

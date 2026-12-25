@@ -1467,3 +1467,71 @@ Known gaps:
 - Render confirms the new instance started, passed `/api/v1/health` checks, and returned HTTP 200 for its root-page health request. No user-originated request for the new fingerprinted asset URLs has yet appeared in the logs, so actual client-side rendering remains pending confirmation.
 - GitHub Actions run `51767951275` failed before runner allocation: job `160038259784` has `steps=[]`, `runner_id=0`, and no runner name. Automated tests were NOT executed; do not claim they passed. The regression test is committed at `tests/test_homepage_cache_busting.py`.
 - Next verification: owner should open the production homepage once after this release. Check Render logs for HTTP 200 on the two fingerprinted static asset URLs; if they appear, the browser fetched the new CSS and JavaScript. Ask the owner whether the redesigned dark dashboard is now visible. Do not make another deployment unless evidence shows a remaining defect.
+
+
+## Emergency CTO takeover audit — 2026-12-25
+- Baseline: main `f68c0899146cceadf22e15695b90d58fb5ed0d92`; production API service `srv-dcme15bl550s738dak50` remains live on `f36c456d9daba2ee373a981953fba6f6c0f85a5e`; Render auto-deploy is disabled. No production deployment or settings change was made.
+- Added `docs/EMERGENCY_CTO_TAKEOVER_AUDIT_2026-12-25.md` with repository/deployment baseline, confirmed data/timeframe mismatch, provider availability and licensing assessment, ChatGPT integration status, CI blocker evidence, and triage of all open PRs.
+- Confirmed the public signal on main uses 1h/4h/1d; the required Bybit Spot 1h/4h/6h route remains draft PR #123. Bybit production connectivity and live same-venue signal payload are not verified.
+- Reviewed provider terms: Coinbase AI/ML and third-party redistribution restrictions; CoinPaprika Free personal-use/redistribution limits; CoinLore API-v2/generic-ToS conflict; Bybit repackaging restriction; Binance API Market Data Terms hosting restrictions; Kraken terms not yet reviewed. Public/AI-facing redistribution is not cleared.
+- CI runs 51817737583, 51814950347 and PR #123 run 51821337259 failed before runner allocation (jobs returned `steps=null`); no test steps ran. No local repository runtime was available; automated tests remain NOT VERIFIED.
+- Additional PR #123 hardening: isolated the Bybit signal route into its own 6-per-60-second process-local request budget and added a regression assertion. Commits `4d9e75b75efb015167162a8d0a996ec908555010` and `ee3686431b31e564d72a08ff796048ef4f9b6030`. Not executed in CI/local runtime.
+- External Render API retrieval was inaccessible from the available web reader. Render logs confirm process health and Coinbase requests, not Bybit availability. No deployment, paid resource, secret, or trading action was performed.
+- Next: get CI/local tests executing; verify live Bybit 1h/4h/6h plus same-symbol fresh trade; resolve provider rights; then complete actual ChatGPT custom-MCP client test. Keep public signal on HOLD until all required evidence is verified.
+
+- Follow-up CI evidence after the Bybit budget-isolation commits: push run `51823438515` failed before runner allocation; its job returned `steps=null`. The new regression test has still not executed.
+
+- PR #123 pull-request workflow run `51823443782` also failed before runner allocation (`steps=null`); the request-budget regression remains unexecuted. Updated audit triage to avoid treating PR #111 as already merged.
+
+
+## Follow-up recovery fixes — 2026-12-25
+- PR #125: fixed homepage health staleness with a visible-page 30-second process-only refresh and visibility wake-up; clarified provider health remains not checked; corrected Hourly Research to on-demand/manual, server-cache-backed semantics. Exact-head CI run `51823934429` failed before runner allocation (`steps=null`); not tested locally.
+- PR #126: fixed null/undefined/non-finite indicator rendering in Technical Analysis, including nested Bollinger/support/resistance fields; corrected null RSI/momentum display in hourly research; added dynamic frontend regression tests and docs. No exact-head CI run was observed at last check; not executed locally.
+- Confirmed main homepage displays top five gainers/losers within the Top 100 snapshot, not a dedicated Top 10 full-market movers workspace. PRs #94/#95 overlap; defer until licensing and data provenance are resolved.
+- PR #124 remains a draft documentation audit. None of PRs #124–#126 is merged or deployed. Render auto-deploy remains disabled.
+
+- PR #123 was hardened to emit BUY/SELL only after a completed 4h close and current Bybit Spot trade both remain beyond the prior 20-candle range trigger. Potential aligned setups remain HOLD with `potential_setup_awaiting_confirmation`; valid but unaligned evidence is `no_trade`; missing/stale/malformed evidence is `insufficient_data`. Added bullish/bearish potential/actionable and no-trade regression cases. Latest exact-head runs `51824827960` and `51824830437` failed with no steps/logs; tests did not run.
+- PR #127 adds strict Bybit kline response symbol/category checks and rejects recent-trade rows missing the requested symbol. Its exact-head run `51824397794` also failed with no steps/logs. Not tested locally.
+- PR #125 run `51823934429`, PR #126 run `51824198074`, and audit PR #124 run `51824220282` likewise failed before any test steps/logs; issue #112 documents earlier runner-allocation incidents; the precise cause of these current no-step/no-log failures is not exposed.
+
+- PR #125 was closed unmerged as superseded. Its homepage status refresh and truthful on-demand research changes were consolidated into PR #126, which now also contains null-safe Technical Analysis and hourly indicator rendering. Consolidated-head run `51825137398` failed with no steps/logs; no tests executed.
+- PR #127 now includes strict Bybit kline response identity and recent-trade symbol checks plus shared `analyze_candles` OHLCV validation (required fields, finite non-boolean numbers, positive OHLC, non-negative volume, and valid high/low bounds). Exact-head run `51825024559` failed with no steps/logs; no tests executed.
+- PR #124 latest audit-doc run `51824978144` also failed with no steps/logs. All draft PRs remain unmerged/unreleased; production service remains untouched.
+
+- Latest post-hardening CI checks: PR #127 run `51825286330` and PR #124 run `51825250702` both failed with no job steps or logs. PR #126 consolidated-head run `51825137398` likewise produced no steps/logs. No tests were executed by these runs.
+
+- Latest exact-head workflow evidence: PR #123 push `51825482844` and pull-request `51825487591`, PR #127 `51825523022`, and PR #124 `51825422855` all failed with `steps=null` and `logs_url=null`. No tests executed. PR #126 remains at run `51825137398`, also with no steps/logs.
+
+- PR #123 now exposes `historical_validation.status=not_performed` and describes its evidence-strength score as a heuristic, not a probability/win rate. No profitability claim is made.
+- PR #127 adds consistent boolean finality-metadata validation to the shared indicator engine; mixed/missing/non-boolean finality flags now fail closed rather than being silently dropped.
+- Latest PR #123 Actions runs `51825482844` and `51825487591`, and PR #127 run `51825523022`, failed with no job steps/logs. No tests executed.
+
+- Read-only Render inspection: production service `srv-dcme15bl550s738dak50` is configured on `main`, free plan, one Singapore instance, auto-deploy off; latest live deploy commit is `f36c456d9daba2ee373a981953fba6f6c0f85a5e`. Service-level environment key listing is empty (linked groups not included). Logs show internal health GETs returning 200 until a graceful shutdown at `2026-12-25T17:50:21Z`; no matching event/restart reason or later app logs found. HTTP metrics empty. Exact current external availability remains unverified. No production setting or deployment was changed.
+
+- Official licensing review found Coinbase Market Data Terms (2026-08-07) expressly prohibit third-party display/redistribution and AI/ML use absent written consent; Bybit APIA 6.7 prohibits repackaging/reselling API/Service Data, although Bybit separately offers a first-party read-only AI integration for ChatGPT; Binance's official 2026-12-04 API Market Data Terms include hosting/redistribution restrictions and prohibit bypassing rate limits. Public project-hosted provider feeds remain BLOCKED pending written rights confirmation. Sources and clauses recorded in the takeover audit.
+- PR #121 detailed review: do not merge wholesale. It has good default-off provider gates and candle helper, but mismatched 1h/4h/1d timeframe, premature BUY/SELL before activation, no historical validation, a scheduled main-writing workflow, an unverified extra CORS origin, and a very broad overlapping diff. Extract only safe components later.
+
+- Render app logs: Coinbase BTC-USD 1h candle endpoint returned HTTP 200 to external requests on 2026-12-24 (freshness/licence not established); Binance last-trade/analysis/24h-stats endpoints returned HTTP 503 to external requests on 2026-12-24/25 (underlying provider reason not logged). Explicit 418 text and Bybit retrieval records were not found. No provider probe was performed.
+
+- Targeted local test harness (exact source files fetched from PR branches) ran `tests/test_indicators.py` (13), `tests/test_bybit_signal.py` (16), and six additional Bybit adapter contract cases: **35 passed in 0.14s**. Harness used a minimal `ExchangeDataError` stub; no exchange network calls. Full repository and frontend suites remain unrun.
+- Latest PR #123 Actions runs `51826605456` (push) and `51826607297` (pull request), plus PR #124 run `51826350543`, all failed with `steps=null` and `logs_url=null`; no tests executed by CI.
+
+- PR #126 targeted V8 checks passed: `app.js` and frontend test file syntax compile; null/undefined/boolean/NaN handling, valid zero formatting, null hourly RSI/momentum rendering, and 30-second visible/home-only refresh with visibility-restoration were exercised using mocks. Full Node suite and real mobile/browser tests remain unrun.
+
+- Expanded targeted local test harness: **49 passed in 0.44s** — 13 indicator tests, 16 Bybit signal tests, 2 FastAPI route tests, 12 request-budget regression cases, and 6 adapter identity/freshness cases. No external exchange requests were made; full repository/CI/frontend suites remain unverified.
+
+- Added successful source-aware Bybit signal API test (potential setup remains HOLD); targeted local harness now totals **50 passed in 0.38s** across indicators, signal builder, API route, request budget, and adapter contract cases.
+
+- Compared Render's deployed commit `f36c456d9daba2ee373a981953fba6f6c0f85a5e` with current main `f68c0899146cceadf22e15695b90d58fb5ed0d92`: 4 commits ahead, all documentation-only; no application-code drift found.
+
+- Security review: Render service is public; `APP_ACCESS_MODE` defaults to `public` and no service-level environment keys were listed. Optional HTTP Basic private mode exists but was not enabled. CORS includes an external origin not verified for this authorized project. No database/private AI-memory store is present in production `main.py`; no trading execution found in Bybit research endpoint. Linked env-group secrets remain unverified. No production settings changed.
+
+- Reviewed all 10 currently open PRs (#90, #115, #117, #118, #119, #121, #123, #124, #126, #127). Consolidation decision and individual classifications recorded in section 18 of the emergency takeover audit. No PR merged.
+
+- Final exact-head Actions check: PR #123 run `51827424630` and PR #124 run `51827677722` both failed before job steps/logs (`steps=null`, `logs_url=null`). No CI tests executed; cause not exposed.
+
+- PR #126 follow-up fixed a discovered null-cache-age bug: missing `cache_age_seconds` now displays `age unavailable`, not `0s`. Added a regression test. Updated app.js/test file compiled; 13 targeted V8 checks passed. Full Node/mobile/browser suites remain unrun.
+
+- Latest exact-head Actions runs after the data-contract and cache-age fixes: PR #124 run `51827959965` and PR #126 run `51827862704` both failed with `steps=null` and `logs_url=null`; no CI tests executed.
+
+- GitHub Status API checked at `2026-12-25T14:49:14Z`: `All Systems Operational`. Repository/org Actions settings and hosted-runner entitlement remain inaccessible/unverified; public status does not rule out account-specific runner policy.
