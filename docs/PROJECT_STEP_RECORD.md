@@ -1467,3 +1467,17 @@ Known gaps:
 - Render confirms the new instance started, passed `/api/v1/health` checks, and returned HTTP 200 for its root-page health request. No user-originated request for the new fingerprinted asset URLs has yet appeared in the logs, so actual client-side rendering remains pending confirmation.
 - GitHub Actions run `51767951275` failed before runner allocation: job `160038259784` has `steps=[]`, `runner_id=0`, and no runner name. Automated tests were NOT executed; do not claim they passed. The regression test is committed at `tests/test_homepage_cache_busting.py`.
 - Next verification: owner should open the production homepage once after this release. Check Render logs for HTTP 200 on the two fingerprinted static asset URLs; if they appear, the browser fetched the new CSS and JavaScript. Ask the owner whether the redesigned dark dashboard is now visible. Do not make another deployment unless evidence shows a remaining defect.
+
+
+### 2026-12-25 — Hourly research provider provenance and refresh semantics
+
+- [x] Re-audited the actual API, Binance/Bybit candle adapters, browser workspace, process-local cache/history and manual archival workflow. The live report is generated on demand; complete snapshots cache 3600 seconds, partial 300 seconds, unavailable 60 seconds. The GitHub archive workflow is manual-only with no cron schedule.
+- [x] Binance Spot candles now use Binance server time for completed-candle classification and include the finality reference/timestamp. HTTP 403/418/429/451 do not trigger Bybit fallback.
+- [x] Bybit Spot can be used only for other Binance availability failures, remains separately attributed, and uses its own Bybit response server time. Bybit 403/418/429/451 restrictions retain their own status, Retry-After and primary-source failure details.
+- [x] Hourly report cards use actual candle venue and only display a trade observation when both venue and symbol match the candle window. Historical candles remain live_verified=false.
+- [x] Browser refresh is a single TTL-based recheck while the Hourly Research view remains open and browser visible; it pauses off-view/hidden. UI, README and data-contract wording now say on-demand/cache rather than automatic/scheduled.
+- [x] Per-symbol history records actual venue, source URL, source timestamp, finality reference/time, receipt time, fallback state and cache metadata. Added mixed-venue history tests.
+- [x] Added backend regressions for exchange-clock forwarding, no-fallback on Binance restrictions, Bybit fallback restriction preservation; frontend regressions for venue matching/no cross-venue trade, TTL scheduling and manual-only workflow; hourly history tests for mixed sources.
+- [x] Added docs/research/HOURLY_RESEARCH_AUDIT_2026-12-25.md, updated README and DATA_CONTRACT, and updated Priority 4 in the website completion checklist.
+- [ ] Exact-head tests remain NOT VERIFIED. Latest push run 51803858409 / job 160153040752 failed before runner allocation: runner_id=0, empty runner_name, steps=[]. No pytest, JavaScript syntax or frontend test ran.
+- [ ] Live Binance/Bybit data and desktop/iPhone rendering remain NOT VERIFIED. No deployment, merge, paid service, secret or trading feature was used.
