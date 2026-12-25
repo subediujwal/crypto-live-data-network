@@ -1507,3 +1507,10 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 
 - Added Run full research / Pause controls. Full scan is user-started in the browser, processes up to three pairs per batch every 15 seconds (~4 batches/minute), and stops on provider error, stale snapshot, cursor non-advancement or pause. Keep the tab open; manual batch remains available. No server-side background worker or auto-start.
 - Added regression test for two-batch completion, 15-second pacing and pause. Actual scanner UI test callbacks pass in isolated V8 harness; full test suites still unverified because Actions runner jobs have steps=null and local clone DNS fails.
+
+
+## 2026-12-25 — Batch coverage and cursor integrity
+
+- Before saving any batch, the frontend now validates next_offset bounds/progression, exact per-symbol outcome coverage (no missing/duplicate/unexpected symbols), allowed report statuses, and that finished=true reaches the end of the screen. Invalid responses do not advance the cursor or store partial results.
+- UI full-scan currently requests two symbols per batch every 15 seconds (~8 symbols/minute), below shared 6-request/minute batch quota. API supports max three per request.
+- Added invalid-coverage regression. Isolated V8 tests passed for invalid cursor rejection, full scan pacing, pause, state restore and profile/chart navigation. Full suite remains NOT VERIFIED.
