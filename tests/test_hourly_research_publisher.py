@@ -12,10 +12,18 @@ from scripts import publish_hourly_research as publisher
 def _report(symbol, *, verified=True, exchange="binance", fallback=False):
     return {
         "report_type": "market_research_summary",
-        "request": {"symbol": symbol, "timeframe": "1h", "fallback_used": fallback},
+        "request": {
+            "symbol": symbol, "exchange": exchange, "timeframe": "1h",
+            "requested_candles": publisher.CANDLE_LIMIT, "fallback_used": fallback,
+        },
+        "market_observation": ({
+            "exchange": exchange, "symbol": symbol,
+            "source_timestamp": "2026-12-24T11:59:59+00:00",
+            "live_verified": True, "freshness": {"age_ms": 100},
+        } if verified and exchange == "binance" else None),
         "candle_window": {"exchange": exchange, "live_verified": False},
         "technical_analysis": {"latest_close": "100", "trend": "bullish", "rsi_14": 55.0},
-        "data_quality": {"recent_trade_live_verified": verified},
+        "data_quality": {"recent_trade_live_verified": verified and exchange == "binance"},
     }
 
 
