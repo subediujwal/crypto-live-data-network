@@ -104,7 +104,8 @@ def _upstream_http_error(exc: ExchangeDataError, source: str) -> HTTPException:
     status_code = (
         451 if exc.status_code == 451
         else 403 if exc.status_code == 403
-        else 503 if exc.status_code in (418, 429)
+        else exc.status_code if exc.status_code in (418, 429)
+        else 503 if exc.status_code in (500, 502, 503, 504)
         else 502
     )
     return HTTPException(
@@ -112,6 +113,7 @@ def _upstream_http_error(exc: ExchangeDataError, source: str) -> HTTPException:
         detail={
             "source": source, "error": str(exc),
             "upstream_status": exc.status_code,
+            "upstream_detail": exc.response_detail,
             "retry_after": exc.retry_after, "data_status": "unavailable",
             "retry_policy": "Honor the source Retry-After value and use backoff; do not retry in a tight loop.",
         },
@@ -936,7 +938,9 @@ def get_research_summary(
         except ExchangeDataError as primary_error:
             # Do not attempt a second venue when Binance explicitly denies access
             # or reports a legal/regional restriction. Respect the restriction.
-            if primary_error.status_code in (403, 451):
+            if primary_error.status_code in (403, 418, 429, 451):
+                # Explicit access, legal, and rate-limit responses are never
+                # bypassed by retrying the same market on another venue.
                 headers = {"Retry-After": primary_error.retry_after} if primary_error.retry_after else None
                 raise HTTPException(
                     status_code=primary_error.status_code,
@@ -944,6 +948,7 @@ def get_research_summary(
                         "source": "binance",
                         "error": str(primary_error),
                         "upstream_status": primary_error.status_code,
+                        "upstream_detail": primary_error.response_detail,
                         "retry_after": primary_error.retry_after,
                         "data_status": "unavailable",
                         "fallback_attempted": False,
@@ -971,8 +976,10 @@ def get_research_summary(
                 raise HTTPException(status_code=status_code, detail={
                     "error": "Neither Binance nor Bybit returned a valid contiguous candle window.",
                     "binance": {"error": str(primary_error), "upstream_status": primary_error.status_code,
+                                "upstream_detail": primary_error.response_detail,
                                 "retry_after": primary_error.retry_after},
                     "bybit": {"error": str(fallback_error), "upstream_status": fallback_error.status_code,
+                              "upstream_detail": fallback_error.response_detail,
                               "retry_after": fallback_error.retry_after},
                     "data_status": "unavailable",
                     "retry_after": retry_after,
@@ -989,19 +996,23 @@ def get_research_summary(
         fallback_used = candle_payload["fallback_used"]
         trade = None
         trade_error = None
-        if fallback_used:
+        trade_adapter = bybit_adapter if fallback_used else binance_adapter
+        trade_source = "bybit" if fallback_used else "binance"
+        try:
+            # Refresh event-time observations on every request, from the same
+            # venue as the candle window. Never combine cross-venue evidence.
+            trade = (
+                trade_adapter.get_recent_trade(symbol, category="spot")
+                if fallback_used
+                else trade_adapter.get_recent_trade(symbol)
+            )
+        except ExchangeDataError as exc:
             trade_error = {
-                "source": "binance",
-                "error": "Binance trade observations are not combined with Bybit candle data.",
-                "note": "Bybit candle data is preserved as a separately attributed fallback.",
+                "source": trade_source, "error": str(exc),
+                "upstream_status": exc.status_code,
+                "upstream_detail": exc.response_detail,
+                "retry_after": exc.retry_after,
             }
-        else:
-            try:
-                # Refresh the trade observation on every request; only historical candles are cached.
-                trade = binance_adapter.get_recent_trade(symbol)
-            except ExchangeDataError as exc:
-                trade_error = {"source": "binance", "error": str(exc), "upstream_status": exc.status_code,
-                               "retry_after": exc.retry_after}
         generated_at = datetime.now(timezone.utc).isoformat()
         return {
             "schema_version": "1.0",
@@ -1014,7 +1025,7 @@ def get_research_summary(
                 "candle_cache_status": cache_status,
                 "candle_cache_age_seconds": cache_age,
             },
-            "market_observation": trade if market["exchange"] == "binance" else None,
+            "market_observation": trade,
             "candle_window": {
                 "exchange": market["exchange"], "symbol": market["symbol"],
                 "timeframe": market["timeframe"], "source": market["source"],
@@ -1037,9 +1048,12 @@ def get_research_summary(
             "technical_analysis": analysis,
             "data_quality": {
                 "recent_trade_live_verified": bool(trade and trade["live_verified"]),
+                "recent_trade_source": trade_source,
+                "recent_trade_source_timestamp": trade.get("source_timestamp") if trade else None,
+                "recent_trade_age_ms": trade.get("freshness", {}).get("age_ms") if trade and trade.get("freshness") else trade.get("source_age_ms") if trade else None,
                 "recent_trade_error": trade_error,
                 "candle_live_verified": False,
-                "status": "recent_trade_verified_candles_unverified" if trade and trade["live_verified"] else "bybit_candles_unverified" if fallback_used else "market_event_not_freshly_verified",
+                "status": "fresh" if trade and trade.get("live_verified") is True else "stale_or_unverified",
             },
             "limitations": [
                 "The candle window is historical OHLCV context; candle boundaries do not prove latest-trade freshness.",
@@ -1047,7 +1061,7 @@ def get_research_summary(
                 "The latest-trade observation is fetched on every request and is never cached with historical candles.",
                 "Technical indicators are descriptive and are not predictions or trading instructions.",
                 "When Binance candles are unavailable, Bybit Spot candles are used as a separately attributed fallback.",
-                "A Binance trade observation is never combined with Bybit candle data.",
+                "Recent-trade freshness is verified against the event timestamp from the same venue as the candles.",
                 "This report is an on-demand snapshot and is not persisted as a research record.",
             ],
         }
