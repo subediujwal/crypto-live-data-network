@@ -323,3 +323,18 @@ def test_recent_trade_honors_timeout_override():
     adapter.get_recent_trade("BTCUSDT", timeout_seconds=0.25)
     assert len(observed) == 1
     assert 0 < observed[0] <= 0.25
+
+
+def test_server_time_cache_lock_wait_is_bounded_by_timeout():
+    import time
+    from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
+
+    adapter = BinanceSpotAdapter(http_get=lambda url, timeout: pytest.fail("HTTP must not run while cache lock is held"))
+    adapter._server_time_cache_lock.acquire()
+    started = time.monotonic()
+    try:
+        with pytest.raises(ExchangeDataError, match="server-time cache wait exceeded"):
+            adapter.get_server_time_ms(timeout_seconds=0.01)
+    finally:
+        adapter._server_time_cache_lock.release()
+    assert time.monotonic() - started < 0.25
