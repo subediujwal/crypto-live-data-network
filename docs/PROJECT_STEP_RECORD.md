@@ -1499,3 +1499,5 @@ Known gaps:
 - PR #124 latest audit-doc run `51824978144` also failed with no steps/logs. All draft PRs remain unmerged/unreleased; production service remains untouched.
 
 - Latest post-hardening CI checks: PR #127 run `51825286330` and PR #124 run `51825250702` both failed with no job steps or logs. PR #126 consolidated-head run `51825137398` likewise produced no steps/logs. No tests were executed by these runs.
+
+- Latest exact-head workflow evidence: PR #123 push `51825482844` and pull-request `51825487591`, PR #127 `51825523022`, and PR #124 `51825422855` all failed with `steps=null` and `logs_url=null`. No tests executed. PR #126 remains at run `51825137398`, also with no steps/logs.
