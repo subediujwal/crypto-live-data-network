@@ -450,12 +450,12 @@ class BinanceFuturesResearchAdapter:
                     return {**refreshed, "cache_status": "cached",
                             "cache_age_seconds": round(now - cached[0], 2)}
 
-            server_time, server_time_url = self._get_json("/fapi/v1/time")
-            server_time_ms = self._source_timestamp_ms("server_time", server_time)
-            if not isinstance(server_time, dict) or not isinstance(server_time_ms, int):
-                raise BinanceFuturesResearchError("Binance server time is unavailable for Futures candidate freshness verification.")
             exchange_info, exchange_info_url = self._get_json("/fapi/v1/exchangeInfo")
             ticker_rows, ticker_url = self._get_json("/fapi/v1/ticker/24hr")
+            server_time, server_time_url = self._get_json("/fapi/v1/time")
+            server_time_ms = self._source_timestamp_ms("server_time", server_time)
+            if not isinstance(server_time, dict) or not isinstance(server_time_ms, int) or server_time_ms <= 0:
+                raise BinanceFuturesResearchError("Binance server time is unavailable for Futures candidate freshness verification.")
             received_at = datetime.now(timezone.utc)
             if not isinstance(exchange_info, dict) or not isinstance(exchange_info.get("symbols"), list):
                 raise BinanceFuturesResearchError("Binance returned an invalid Futures exchangeInfo response.")
