@@ -10,7 +10,8 @@ from collections import defaultdict
 from datetime import datetime
 import math
 
-SUPPORTED_HORIZONS = frozenset({"1h", "4h", "24h", "7d"})
+HORIZON_SECONDS = {"1h": 3600, "4h": 14400, "24h": 86400, "7d": 604800}
+SUPPORTED_HORIZONS = frozenset(HORIZON_SECONDS)
 BUCKET_COUNT = 10
 
 
@@ -88,7 +89,7 @@ def build_calibration_report(
             or probability is None
             or direction == "invalid"
             or forecast_time is None or resolved_time is None
-            or resolved_time <= forecast_time
+            or (resolved_time - forecast_time).total_seconds() < HORIZON_SECONDS[horizon]
         ):
             rejected += 1
             continue
@@ -129,12 +130,15 @@ def build_calibration_report(
             "observed_up_rate": round(observed_rate, 6),
             "absolute_calibration_gap": round(gap, 6),
             "calibrated_probability_up": (
-                round(observed_rate, 6) if n >= min_bucket_samples else None
+                round(observed_rate, 6) if count >= min_samples and n >= min_bucket_samples else None
             ),
-            "calibration_status": "eligible" if n >= min_bucket_samples else "insufficient_bucket_samples",
+            "calibration_status": (
+                "eligible" if count >= min_samples and n >= min_bucket_samples
+                else "insufficient_total_or_bucket_samples"
+            ),
         }
         bins.append(item)
-        if n >= min_bucket_samples:
+        if count >= min_samples and n >= min_bucket_samples:
             calibrated_bins[index] = round(observed_rate, 6)
 
     enough = count >= min_samples
