@@ -811,14 +811,26 @@ async function runScannerNextBatch(){
  let succeeded=false;
  try{
   const batch=await get("/api/v1/scanner/binance-spot/research-batch?offset="+scannerOffset+"&batch_size=2&screen_generated_at="+encodeURIComponent(scannerScreen.generated_at),{timeoutMs:60000});
-  for(const item of batch.reports||[]){
+  const reports=Array.isArray(batch.reports)?batch.reports:[];
+  const unavailableRows=Array.isArray(batch.unavailable)?batch.unavailable:[];
+  const previousOffset=scannerOffset;
+  const nextOffset=Number(batch.cursor?.next_offset);
+  const expectedSymbols=scannerMarkets.slice(previousOffset,nextOffset).map(market=>market.symbol);
+  const receivedSymbols=[...reports,...unavailableRows].map(item=>item.symbol);
+  const receivedSet=new Set(receivedSymbols);
+  if(!Number.isInteger(nextOffset)||nextOffset<=previousOffset||nextOffset>scannerMarkets.length
+    ||receivedSymbols.length!==expectedSymbols.length||receivedSet.size!==expectedSymbols.length
+    ||expectedSymbols.some(symbol=>!receivedSet.has(symbol))){
+   throw new Error("Research batch returned incomplete or invalid cursor coverage; no cursor progress was saved.");
+  }
+  for(const item of reports){
    scannerResults[item.symbol]={status:item.status,signal:item.signal||item.report?.signal||"HOLD",reason:Array.isArray(item.report?.data_quality?.reasons)?item.report.data_quality.reasons.join(" "):""};
   }
-  for(const item of batch.unavailable||[]){
+  for(const item of unavailableRows){
    scannerResults[item.symbol]={status:"unavailable",signal:"—",reason:typeof item.reason==="string"?item.reason:JSON.stringify(item.reason)};
   }
-  scannerOffset=batch.cursor?.next_offset??scannerOffset;
-  scannerFinished=batch.cursor?.finished===true;
+  scannerOffset=nextOffset;
+  scannerFinished=batch.cursor?.finished===true||scannerOffset>=scannerMarkets.length;
   scannerSaveState();renderScannerMarkets();
   const complete=batch.coverage?.detailed_analysis_complete_this_batch||0;
   const incomplete=batch.coverage?.detailed_analysis_incomplete_this_batch||0;
