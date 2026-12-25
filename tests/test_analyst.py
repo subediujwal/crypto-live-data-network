@@ -253,14 +253,17 @@ def test_timeframe_summary_preserves_candle_source_and_event_receipt_timestamps(
     assert report["data_quality"]["source_timestamp_coverage"] == "complete"
 
 
-def test_missing_candle_source_timestamp_is_reported_as_partial_provenance():
+def test_timeframe_without_source_timestamp_is_excluded_from_directional_evidence():
+    from app.analysis.analyst import _normalize_timeframes
+
     rows = _timeframes()
     rows[0]["source_timestamp"] = None
-    rows[0]["latest_completed_candle_close_time"] = None
-    report = build_analyst_report(
-        "BTCUSDT", rows,
-        [_trade("binance", "USDT", 100)],
-        generated_at=GENERATED,
-    )
-    assert report["data_quality"]["source_timestamp_coverage"] == "partial"
-    assert report["data_quality"]["source_timestamped_timeframes"] == 4
+    normalized, successful, missing, duplicates, warnings = _normalize_timeframes(rows, "BTCUSDT")
+    assert "15m" in missing
+    assert all(row["timeframe"] != "15m" for row in successful)
+    assert any("source timestamp" in warning.lower() for warning in warnings)
+    unavailable = next(row for row in normalized if row["timeframe"] == "15m")
+    assert unavailable["completed_candles_only"] is False
+    assert unavailable["analysis"] is None
+
+
