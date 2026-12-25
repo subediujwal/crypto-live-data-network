@@ -920,3 +920,40 @@ def test_bybit_and_coinbase_are_disabled_by_default(monkeypatch):
     assert main.BYBIT_DATA_ACCESS_ENABLED is False
     assert main.COINBASE_DATA_ACCESS_ENABLED is False
 
+
+
+@pytest.mark.parametrize("status_code", [403, 418, 429, 451])
+def test_research_summary_never_falls_back_after_binance_restriction(monkeypatch, status_code):
+    from app import main
+    from app.exchanges.binance import ExchangeDataError
+
+    monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", True)
+    bybit_calls = []
+
+    def restricted(*args, **kwargs):
+        raise ExchangeDataError(
+            "Binance access restricted",
+            status_code=status_code,
+            retry_after="30",
+            response_detail={"message": "restricted by upstream"},
+        )
+
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", restricted)
+    monkeypatch.setattr(
+        main.bybit_adapter,
+        "get_klines",
+        lambda *args, **kwargs: bybit_calls.append((args, kwargs)),
+    )
+
+    symbol = f"RESTRICT{status_code}USDT"
+    response = client.get(
+        f"/api/v1/research/summary/{symbol}?interval=1h&limit=50"
+    )
+
+    assert response.status_code == status_code
+    detail = response.json()["detail"]
+    assert detail["source"] == "binance"
+    assert detail["upstream_status"] == status_code
+    assert detail["fallback_attempted"] is False
+    assert bybit_calls == []
+    assert response.headers["retry-after"] == "30"
