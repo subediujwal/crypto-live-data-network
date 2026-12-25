@@ -1374,3 +1374,10 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Render auto-deploy remains disabled; no additional resources or paid services were created.
 - Remaining verification caveats: GitHub Actions runner provisioning prevented automated tests from running; browser/device rendering and actual client asset fetches are not independently confirmed because the available web retrieval client cannot access the Render host. Ask the owner to open the website and hard-refresh, then use request logs to confirm fingerprinted CSS/JS requests if needed.
 - Do not claim CI tests passed. Eight static source checks passed before merge; these are not a substitute for test execution.
+
+
+## 2026-12-25 — clean dark theme synchronization
+
+- The old draft PR #105 was based on stale commit `5d42ccd...` and diverged from current main (`69b7a359...`). Do not merge that stale branch.
+- A clean replacement branch `fix/unified-dark-theme-main-sync` was created from current main. It ports the all-pages dark CSS overrides, updates the CSS cache key to `unified-dark-ai-20261225`, and adds frontend regression assertions for dark in-app views.
+- Exact-head CI and real desktop/iPhone visual review remain required. No production deployment or merge has occurred.
