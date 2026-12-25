@@ -1542,3 +1542,6 @@ Known gaps:
 - Raw job `160123945556` reports `runner_id=0`, empty `runner_name`, `runner_group_id=0`, and `steps=[]`. No test step executed on the current exact PR head.
 - This confirms the Actions runner allocation blocker persists after the shared-budget changes. The earlier local engine/candidate harness checks and JS snippet syntax check remain partial only.
 
+
+- Ran one isolated adapter-to-engine integration harness using mocked Binance server-time, mark/funding, open-interest, depth, trades and 1m/5m/15m kline responses; the constructed snapshot passed all evidence gates and produced a conditional report. This validates the copied orchestration logic with synthetic fixtures only, not real Binance connectivity or the full adapter implementation.
+
