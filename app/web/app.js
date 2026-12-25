@@ -155,13 +155,13 @@ async function loadTopCoins(){
   topCoinsData=data.coins;
   renderTopCoins();
   const cache=data.cache_status==="cached"?" · cached "+Number(data.cache_age_seconds||0).toFixed(0)+"s":" · refreshed";
-  $("top-coins-updated").textContent=(data.source||"CoinPaprika")+" · "+(data.received_at?new Date(data.received_at).toLocaleString():"receipt time unavailable")+cache;
+  $("top-coins-updated").textContent=(data.source||"CoinGecko")+" · "+(data.received_at?new Date(data.received_at).toLocaleString():"receipt time unavailable")+cache;
   const sourceDescription=data.fallback_for
    ?"CoinLore fallback used because CoinPaprika was unavailable. "+safe(data.fallback_reason)+" · "+safe(data.data_status)+" · live_verified=false. Aggregated observations are not exchange-specific trades or executable liquidity."
    :safe(data.source)+" · top 100 ordered by reported USD market capitalization · "+safe(data.data_status)+" · live_verified=false. Aggregated market capitalization and prices are not exchange-specific trades or executable liquidity.";
   const sourceCredit=data.fallback_for
-   ?'<a class="provider-attribution" href="https://www.coinlore.com/" target="_blank" rel="noopener noreferrer">Data provided by CoinLore</a>'
-   :'<a class="provider-attribution" href="https://coinpaprika.com/api" target="_blank" rel="noopener noreferrer">Powered by CoinPaprika</a> · Free API is for personal use.';
+   ?'<a class="provider-attribution" href="https://www.coingecko.com/" target="_blank" rel="noopener noreferrer">Data provided by CoinLore</a>'
+   :'<a class="provider-attribution" href="https://docs.coingecko.com/reference/introduction" target="_blank" rel="noopener noreferrer">Powered by CoinPaprika</a> · Public display requires attribution; non-commercial research only.';
   $("top-coins-source").innerHTML=sourceDescription+" · "+sourceCredit;
  }catch(e){
   topCoinsData=[];
@@ -192,7 +192,7 @@ async function loadGlobalCoins(){
  coinsLoading=true;
  const body=$("global-coin-rows");
  body.innerHTML='<tr><td colspan="6" class="empty">Loading asset catalogue and USD prices…</td></tr>';
- $("coin-source-status").textContent="Connecting to CoinLore keyless global asset catalogue…";
+ $("coin-source-status").textContent="Connecting to CoinGecko global asset catalogue…";
  try{
   const params=new URLSearchParams({page:String(coinPage),limit:"50"});
   if(coinSearch)params.set("search",coinSearch);
@@ -403,15 +403,15 @@ function drawCoinResearchCandles(section){
  const firstDate=new Date(candles[0].time),lastDate=new Date(last.time);
  const received=section.received_at?new Date(section.received_at):null;
  const source=section.source_timestamp||"not supplied by provider";
- meta.textContent=candles.length+" daily candles · "+firstDate.toLocaleDateString()+" — "+lastDate.toLocaleDateString()+" · source timestamp "+source+" · service received "+(received&&!Number.isNaN(received.getTime())?received.toLocaleString():"not supplied")+" · CoinLore aggregated USD OHLCV; not live-verified.";
+ meta.textContent=candles.length+" daily candles · "+firstDate.toLocaleDateString()+" — "+lastDate.toLocaleDateString()+" · source timestamp "+source+" · service received "+(received&&!Number.isNaN(received.getTime())?received.toLocaleString():"not supplied")+" · CoinGecko aggregated USD OHLC; volume is not supplied and candles are not live-verified.";
 }
 async function loadCoinResearch(assetId,rank=0){
  if(coinResearchLoading){coinResearchPending={assetId:String(assetId),rank:Number(rank)||0};return;}
  coinResearchLoading=true;
  coinResearchAssetId=String(assetId);
  coinResearchRank=Number(rank)||coinResearchRank||0;
- $("coin-research-title").textContent="Coin provider ID "+coinResearchAssetId;
- $("coin-research-status").textContent="Loading available CoinLore research sections…";
+ $("coin-research-title").textContent="CoinGecko asset ID "+coinResearchAssetId;
+ $("coin-research-status").textContent="Loading attributed CoinGecko profile, aggregated quote and daily OHLC…";
  $("coin-research-overview").innerHTML='<div class="empty">Loading quote, project profile, markets, liquidity, social data, history and analytics. This may take several seconds because provider requests are deliberately paced.</div>';
  $("coin-research-sections").innerHTML="";
  syncCoinResearchNavigation();
@@ -431,7 +431,7 @@ async function loadCoinResearch(assetId,rank=0){
   const count=(data.available_sections||[]).length;
   $("coin-research-status").textContent=count+" of 12 research sections available · "+(data.data_status||"unknown").toUpperCase();
   $("coin-research-overview").innerHTML=
-   researchMetric("USD price",price===null?"—":fmt(price),"CoinLore aggregated quote")+
+   researchMetric("USD price",price===null?"—":fmt(price),"CoinGecko aggregated quote")+
    researchMetric("Market capitalization",marketCap===null?"—":compactUsd(marketCap),"USD · provider quote")+
    researchMetric("24-hour volume",volume===null?"—":compactUsd(volume),"USD · provider quote")+
    researchMetric("24-hour change",change===null?"—":(Number(change)>0?"+":"")+Number(change).toFixed(2)+"%","provider-reported change")+
@@ -441,7 +441,7 @@ async function loadCoinResearch(assetId,rank=0){
    researchMetric("1-hour change",researchValue(quote,["percent_change_1h","change_1h"])===null?"—":String(researchValue(quote,["percent_change_1h","change_1h"]))+"%","provider-reported")+
    researchMetric("7-day change",researchValue(quote,["percent_change_7d","change_7d"])===null?"—":String(researchValue(quote,["percent_change_7d","change_7d"]))+"%","provider-reported")+
    researchMetric("Provider search rank",coinResearchRank||"—","Provider rank supplied with the global catalogue result","coin-research-directory-rank-value")+
-   researchMetric("Provider-reported rank",researchValue(quote,["rank","market_cap_rank"])??"—","Raw CoinLore ticker field; may be null")+
+   researchMetric("Provider-reported rank",researchValue(quote,["rank","market_cap_rank"])??"—","CoinGecko market-cap rank; may be null")+
    researchMetric("Research coverage",count+"/12","Sections with a provider response")+
    researchMetric("Verification","NOT LIVE-VERIFIED","Aggregated source; not an exchange trade");
   drawCoinResearchCandles(sections.history||{status:"unavailable"});
