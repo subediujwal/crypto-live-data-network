@@ -1544,3 +1544,12 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 
 - PR head fd8b8f026b521c75e0ed79df7f284ae6dec8011a; Actions run 51780207225 failed with job 160077660707 steps=null and log 404 BlobNotFound. No tests ran; CI remains NOT VERIFIED.
 - Static source checks and isolated V8 frontend callbacks pass, but full Python/Node suites, browser desktop/mobile and live API verification are still outstanding. PR #103 remains draft; production unchanged.
+
+
+## 2026-12-25 — Provider restriction early-stop safeguard
+- During source review, found that the batch endpoint continued with the next symbol after detecting Binance 403/418/429/451. Fixed this: after the first restriction, it stops calling the provider and marks remaining symbols in the selected slice `not_attempted_after_provider_restriction` so response coverage remains explicit.
+- Added regression test `test_research_batch_stops_after_first_provider_restriction`; it verifies no second upstream call is made and the skipped symbol is reported accurately.
+- Commits: `1b20f75749143e471922c54c1f3a983b8778e1d1` and `7a0c5dd4d80acc4fd587cd2696ba69c97d284d29`.
+- Exact-head workflow run `51782680218` failed before job steps; job `160085522498` had `steps=null`; log retrieval returned 404 `BlobNotFound`. No test command ran. Local `git clone` also failed because `github.com` DNS could not resolve. Full Python/Node tests remain NOT VERIFIED.
+- Continue by restoring a functioning GitHub Actions runner or executing the exact branch in a local environment with network/package access. Required commands: `python -m pip install -e ".[dev]"`, `node --check app/web/app.js`, `pytest -q`, and `node --test tests/frontend_market_data.test.cjs`. Capture full logs and exact HEAD SHA. Do not use paid runners or upgrade plans.
+- After tests, complete browser desktop/mobile and live API checks, including full screen coverage, batch continuation and 409 cursor handling, Binance restriction stop behavior, representative exact CoinLore base-symbol profile matching, and Binance Spot candlestick fallback. Keep PR #103 draft until these checks pass; no merge/deployment. Render autoDeploy remains disabled.
