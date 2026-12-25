@@ -12,17 +12,20 @@ from scripts.publish_hourly_research import (
 def _report(symbol):
     return {
         "report_type": "market_research_summary",
-        "request": {"symbol": symbol, "timeframe": "1h"},
+        "request": {"symbol": symbol, "timeframe": "1h", "fallback_used": False},
         "technical_analysis": {"latest_close": 100.0, "trend": "bullish", "rsi_14": 55.0},
         "data_quality": {"recent_trade_live_verified": True},
-        "candle_window": {"live_verified": False},
+        "candle_window": {"live_verified": False, "exchange": "binance"},
     }
 
 
 def test_hourly_snapshot_labels_complete_and_preserves_candle_quality():
-    snapshot = build_snapshot([_report("BTCUSDT")], [], "2026-12-24T12:00:00+00:00")
+    snapshot = build_snapshot([_report("BTCUSDT")], [], "2026-12-24T12:00:00+00:00", generation_mode="github_actions_scheduled")
     assert snapshot["status"] == "completed"
     assert snapshot["scheduled_interval_hours"] == 1
+    assert snapshot["generation_mode"] == "github_actions_scheduled"
+    assert snapshot["sources"] == ["binance"]
+    assert snapshot["fallback_used"] is False
     assert snapshot["coverage"] == list(SYMBOLS)
     assert snapshot["reports"][0]["candle_window"]["live_verified"] is False
     assert any("not latest-trade verification" in item for item in snapshot["limitations"])
@@ -46,3 +49,31 @@ def test_publish_keeps_latest_and_only_last_24_history_entries(tmp_path):
     assert len(history["reports"]) == HISTORY_LIMIT
     assert history["reports"][-1]["generated_at"] == latest["generated_at"]
     assert history["reports"][0]["symbols"][0]["symbol"] == "BTCUSDT"
+
+
+def test_publish_preserves_last_successful_report_when_latest_attempt_is_unavailable(tmp_path):
+    out = tmp_path / "research"
+    successful = build_snapshot([_report("BTCUSDT")], [], "2026-12-24T12:00:00+00:00")
+    publish(successful, out)
+    saved = json.loads((out / "last-successful.json").read_text())
+
+    unavailable = build_snapshot([], [{"symbol": "BTCUSDT", "error": "API unavailable"}],
+                                 "2026-12-24T13:00:00+00:00")
+    publish(unavailable, out)
+
+    latest = json.loads((out / "latest.json").read_text())
+    preserved = json.loads((out / "last-successful.json").read_text())
+    assert latest["status"] == "unavailable"
+    assert preserved == saved
+    assert preserved["generated_at"] == "2026-12-24T12:00:00+00:00"
+
+
+def test_hourly_snapshot_records_real_venue_and_fallback_usage():
+    bybit = _report("BTCUSDT")
+    bybit["request"]["fallback_used"] = True
+    bybit["candle_window"]["exchange"] = "bybit"
+    snapshot = build_snapshot([bybit], [], "2026-12-24T12:00:00+00:00")
+    assert snapshot["sources"] == ["bybit"]
+    assert snapshot["fallback_used"] is True
+    assert snapshot["source"].startswith("Binance Spot primary")
+    assert snapshot["generation_mode"] == "github_actions_manual"
