@@ -1473,7 +1473,7 @@ Known gaps:
 - Owner request: make the current website support short-term/scalping research using the Crypto Live Data Network itself.
 - Branch: `feat/binance-futures-scalping-research`, created from `main`; isolated from existing draft PR #88.
 - Added `app/analysis/futures_scalping.py`: fail-closed LONG/SHORT/HOLD research engine with 1m/5m/15m EMA, MACD, ATR and volume checks; same-symbol Binance USD-M provenance; completed, contiguous candle validation; source/receipt freshness checks; fresh recent trade, mark/funding and order-book checks; spread ceiling 10 bps; ATR-derived indicative stop and 1R/2R targets.
-- Extended `app/exchanges/binance_futures_research.py` with a dedicated 8-request public Futures snapshot, server-time-only candle finality and 15-second cache. No mark-time/local-clock fallback is eligible for candle completion.
+- Extended `app/exchanges/binance_futures_research.py` with a dedicated Futures snapshot with up to eight public endpoint attempts, server-time-only candle finality and 15-second cache. No mark-time/local-clock fallback is eligible for candle completion.
 - Added `GET /api/v1/analysis/futures-scalping/{symbol}`, a shared 6-per-60-second process-local budget, data-quality inventory, and manual website workspace in `app/web/index.html` / `app/web/app.js`.
 - Added deterministic engine, adapter, API, budget and frontend tests.
 - Documentation updated: README, architecture, website completion checklist and next-agent handoff.
