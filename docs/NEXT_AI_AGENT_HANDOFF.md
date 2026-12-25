@@ -2,6 +2,14 @@
 
 **Current status — 2026-12-25 (verified from GitHub main)**
 
+**Market search and Technical Analysis audit — 2026-12-25**
+
+- The original website's Global Coin Search is already integrated inside section#markets. It supports CoinLore text search and numeric provider-ID lookup, pagination, loading/empty/error states, and separate-tab research profiles. Avoid building a duplicate search component. Ambiguous-ticker correctness still needs a dedicated regression fixture.
+- The Technical Analysis flow is traced. The main issue is that /api/v1/analysis/binance/{symbol} does not pass Binance server time into get_klines, so candle finality uses local receipt time. The API also omits latest completed candle close/finality metadata, and the frontend hides source/cache/freshness details.
+- PR #88 already includes candle-continuity work relevant to this path; inspect and reuse it rather than duplicating validation. PR #88 remains draft/unmerged and its CI is unverified.
+- Full audit: docs/research/MARKET_SEARCH_AND_TECHNICAL_ANALYSIS_AUDIT_2026-12-25.md. No application code changed in this audit.
+
+
 **Latest requested homepage change — PR #93 (feature branch; not merged or deployed)**
 
 - User requested that the Top 10,000 browser be removed from the homepage while retaining backend research capability, and that analysed coins with BUY/SELL symbols be listed on the homepage.
