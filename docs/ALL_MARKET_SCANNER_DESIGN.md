@@ -1,6 +1,6 @@
 # All-market signal scanner — implementation plan
 
-**Status:** partial API implementation on the feature branch; not yet production released or fully verified.
+**Status:** API and responsive scanner UI implemented on the feature branch; not production released and not fully verified.
 
 ## Initial market universe
 
@@ -15,14 +15,15 @@ The universe is discovered from Binance at runtime. The exact venue symbol is pr
 
 1. `GET /api/v1/scanner/binance-spot/universe` — dynamic point-in-time eligible universe and exclusion reasons.
 2. `GET /api/v1/scanner/binance-spot/screen` — obtains one Binance venue-wide `/api/v3/ticker/24hr` snapshot, joins it to every eligible universe symbol, reports missing ticker rows, and ranks matched pairs by rolling 24-hour quote volume.
-3. `GET /api/v1/scanner/binance-spot/research-batch?offset=N&batch_size=2` — runs existing strict three-timeframe signal research over a bounded slice of the ranked screen. Batch size is capped at three. The response includes a caller-managed `next_offset` cursor, per-symbol report or unavailable reason, and batch coverage.
+3. `GET /api/v1/scanner/binance-spot/research-batch?offset=N&batch_size=2&screen_generated_at=<generated_at>` — runs existing strict three-timeframe signal research over a bounded slice of the ranked screen. Batch size is capped at three. The exact `screen_generated_at` token is required (missing token -> HTTP 422; stale token -> HTTP 409). The response includes a caller-managed `next_offset` cursor, per-symbol report or unavailable reason, and batch coverage.
 
 The ticker adapter validates rows, skips malformed/duplicate symbols, preserves source URL and receipt time, and explicitly marks rolling ticker statistics as `live_verified=false`. The 24-hour screen is activity ranking, not a directional signal.
 
 ## Remaining implementation and release work
 
-- The feature branch now includes a responsive scanner workspace with coverage cards, ranked market rows, per-symbol ticker gaps, user-triggered research batches, and a sessionStorage-backed cursor. The user advances batches explicitly; there is no automatic full-universe loop.
-- Improve cross-tab/restart recovery and aggregate scan-run coverage. Current API cursor is stateless/caller-managed; the UI sessionStorage state is per browser tab session, and no durable server-side checkpoint exists.
+- The feature branch now includes a responsive scanner workspace with ranked market rows, ticker gaps, distinct complete/incomplete/unavailable/pending coverage cards, per-symbol evidence reasons, and user-triggered research batches. Pair selection opens a separate `/coin/{symbol}` tab; USDT pair charts use Binance Spot candles and USD pair charts use Coinbase.
+- The UI aggregates outcomes across batches and restores cursor/results from sessionStorage only when the exact same screen snapshot is returned. This is browser-tab session persistence, not cross-tab or durable server storage. The user advances batches explicitly; there is no automatic full-universe loop or background worker.
+- Shared process-local request budgets bound public load: screen endpoint 2 requests/minute and research-batch endpoint 6 requests/minute. Honor Retry-After; no tight-loop retries.
 - Add aggregate scan-run status/coverage across multiple batch calls, including durable last-success time if an allowed free-tier mechanism is feasible.
 - Review leveraged-token classification against exchange metadata.
 - Add more exchanges only with distinct venue-native identities and attribution.
@@ -45,3 +46,13 @@ The ticker adapter validates rows, skips malformed/duplicate symbols, preserves 
 - Full backend pytest and frontend tests on the exact PR head.
 - Browser-smoke test at mobile and desktop widths.
 - Verify all public endpoints against the live Render deployment before claiming live market coverage.
+
+
+## Latest implementation checkpoint — 2026-12-25
+
+- Scanner UI duplicate-definition defect was found and removed. One scanner state/render/load implementation and one navigation entry remain.
+- Added per-symbol incomplete HOLD reasons and separate coverage totals for complete, incomplete, unavailable and pending outcomes. Session restore clamps offsets to the current screen size.
+- Pair rows open the venue pair chart in a separate tab; USDT pairs use Binance Spot candles. USD pairs retain Coinbase candles.
+- Research-batch now requires the screen timestamp. Shared process-local budgets are 2/minute for screen and 6/minute for batches.
+- Static JavaScript syntax and an isolated scanner UI logic harness passed. Exact Actions run 51778314992 for code head b59173906ec7a47603d168e23b78c77b341b06c3 failed without steps or logs (steps=null, log 404 BlobNotFound); full test suites remain NOT VERIFIED. Browser checks and live endpoint checks remain pending.
+- No merge or production deployment. Render autoDeploy remains disabled.
