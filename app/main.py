@@ -208,8 +208,14 @@ def _fetch_hourly_published_file(filename: str, *, cache_bust: bool = False) -> 
             raise RuntimeError(f"Published hourly report has unexpected symbol coverage in {filename}.")
         if payload.get("timeframe") != "1h" or payload.get("requested_candles") != HOURLY_RESEARCH_CANDLES:
             raise RuntimeError(f"Published hourly report has an unexpected candle window in {filename}.")
-        if filename == "last-successful.json" and not payload.get("reports"):
-            raise RuntimeError("Published last-successful report contains no successful market reports.")
+        if payload.get("status") not in {"completed", "partial", "unavailable"}:
+            raise RuntimeError(f"Published hourly report has an invalid status in {filename}.")
+        if (payload.get("status") == "unavailable" and payload.get("reports")) or (
+            payload.get("status") in {"completed", "partial"} and not payload.get("reports")
+        ):
+            raise RuntimeError(f"Published hourly report status does not match its report list in {filename}.")
+        if filename == "last-successful.json" and payload.get("status") not in {"completed", "partial"}:
+            raise RuntimeError("Published last-successful report is not a successful or partial run.")
     elif payload.get("schema_version") != "1.0":
         raise RuntimeError("Published hourly history has an unsupported schema version.")
     return payload
