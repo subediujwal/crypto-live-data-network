@@ -1,0 +1,38 @@
+# AI Project Memory — Crypto Live Data Network
+
+Last updated: 2026-12-25
+
+## Mission and restrictions
+Build a reliable, secure cryptocurrency market-data and research workspace for ChatGPT decision support. Research only: no automated trading or order placement. Never spend money, create paid resources, expose secrets, weaken security, or merge/deploy production without explicit owner approval. Never claim stale, fallback, cached, simulated or incomplete data is verified live.
+
+## Current production baseline
+- Main branch: `main`; repository: `subediujwal/crypto-live-data-network`.
+- Website is served by FastAPI with native HTML/CSS/JavaScript.
+- Existing Top 100 endpoint: `GET /api/v1/coins/top-market-cap` (aggregated CoinPaprika with labelled CoinLore fallback).
+- Existing venue-native BTC/ETH price endpoints: `GET /api/v1/last-trade/coinbase/{product_id}?max_age_seconds=30`.
+- Existing homepage previously showed only a workspace introduction. Existing research sections include Global Coin Search, Top 100, Coinbase candles, exchange comparison, Technical Analysis, Futures research and conditional BUY/SELL/HOLD scenarios.
+- Existing conditional signal evidence scores are not probabilities. The homepage must not imply predictive accuracy.
+
+## Owner priority: homepage redesign
+- Feature branch: `feat/homepage-market-dashboard-20261225` based on main.
+- Dark, responsive market-dashboard layout inspired by owner screenshots from CoinMarketCap, Binance, Kraken and Polymarket.
+- Displays Coinbase BTC/ETH latest-trade prices and status labels; Top 100 market leaders; Top 100-scoped 24h gainers/losers; research, charts and search shortcuts.
+- Market movers use the existing Top 100 aggregated response only, exclude known stablecoins, and show source/receipt time. They are not represented as universal market movers or executable exchange prices.
+- No total global market-cap figure is invented; no hardcoded sample prices; no new provider/API key; no background polling or trading features.
+- Modified: app/web/index.html, app/web/app.js, app/web/styles.css, tests/frontend_market_data.test.cjs, plus project docs.
+- Frontend regression tests are authored but exact-head execution remains pending. Do not call them passed until CI or local test execution proves it.
+- No production merge/deployment performed.
+
+## Existing unresolved work
+- Hourly research page previously returned HTTP 503 / not scheduled in owner screenshots; production still requires separate diagnosis.
+- Top 10,000 page previously stuck at 0/100; its browser UI is retired in current main. Do not restore the heavyweight directory.
+- Technical Analysis candle finality metadata needs server-time verification and better provenance UI.
+- GitHub Actions has previously failed before runner allocation with empty steps; if repeated, document as infrastructure failure, not test failure.
+- Public data redistribution/licensing must be cleared before commercial/public release.
+
+## Next steps
+1. Inspect exact homepage feature diff and run node --check, frontend test suite, and full backend pytest on the exact branch head.
+2. Fix any test or UI regressions; add test evidence to this memory, checklist and handoff.
+3. Perform browser smoke checks at iPhone and desktop widths, including provider failures and stale data.
+4. Create/update a draft PR for owner review. Keep production merge/deployment blocked until explicit approval.
+5. Resume other website checklist items sequentially after homepage review.
