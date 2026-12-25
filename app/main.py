@@ -54,7 +54,6 @@ _MULTI_TIMEFRAME_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_S
 MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS = 12.0
 _RESEARCH_SUMMARY_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=256)
 WEB_DIR = Path(__file__).parent / "web"
-app.add_middleware(PrivateMemoryNoStoreMiddleware)
 app.add_middleware(GlobalRequestBudgetMiddleware)
 app.add_middleware(AccessControlMiddleware)
 app.add_middleware(
@@ -69,6 +68,8 @@ app.add_middleware(
     allow_credentials=False,
     max_age=600,
 )
+# Keep this outermost so auth, rate-limit, CORS and validation errors are also non-cacheable.
+app.add_middleware(PrivateMemoryNoStoreMiddleware)
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 app.include_router(private_memory_router)
 
