@@ -51,3 +51,19 @@ Remaining release gates:
 6. Close Issue #120 only after live scan and deployed behavior are verified.
 
 No paid services, secrets, production configuration, or trading actions were used.
+
+## Additional adapter/API hardening — 2026-12-25
+
+The PR branch was extended after reviewing the complete upstream error path:
+- The research-summary route now preserves HTTP 451 and 403 instead of flattening regional/access restrictions into a generic 503. Transient provider failures remain retryable server errors.
+- When both candle venues fail, the route includes both venue-specific statuses and error messages, plus a top-level `Retry-After` header when either venue supplied one.
+- Binance's HTTP adapter now retains `Retry-After` for non-rate-limit HTTP errors as well, including 403/451; its existing shared cooldown still prevents repeated requests during a restriction window.
+- Added route tests for regional restriction propagation and transient provider retry metadata, and an adapter test for Binance 451 Retry-After preservation.
+- The tests workflow now ignores pushes that change only `docs/research/**`, preventing hourly report commits from triggering the entire backend/frontend suite. Pull-request checks remain enabled.
+
+Latest verification attempt for the updated branch:
+- Workflow run `51808283627` (head `c0431fa8c82aecbb27dc5b0053505e116ba59f25`) completed as failure before tests started.
+- Its job record has `runner_id=0`, empty runner name, and no steps. No Python or JavaScript test was executed.
+- Live Render DNS lookup from the current execution container remains unavailable; API health and all five symbol results therefore remain unverified.
+
+The changes remain in draft PR #121 and are not deployed.
