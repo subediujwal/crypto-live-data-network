@@ -564,3 +564,15 @@ Known gaps:
 - A later main-branch commit f6346c2a38aa9b7961b088c3597ec7f65549f819 explicitly paused the hourly schedule. The current workflow is workflow_dispatch only (manual); there is no active hourly schedule.
 - The publisher filters to same-symbol Binance Spot rows with exchange_server_time finality, completed_candles_only=true and at least 34 completed candles. The currently deployed API commit predates PR #90's strict server-time/candle-continuity changes, so re-enabling the schedule before API verification could produce no eligible archive rows.
 - Keep the schedule paused until PR #90 passes exact-head tests, is merged and separately deployed with authorization, and a manual live archive run confirms eligible data and correct source/licence provenance. Do not describe hourly automation as currently active.
+
+
+## 2026-12-25 — PR #90 follow-up source audit and regression fix
+
+- PR #90 latest reviewed code head: `8707ea662070a96635ecb84a83f7b54163f87bfd`. The PR remains draft and must not be merged or deployed until its exact-head test suite passes and release gates are cleared.
+- A second source review found an additional defect in `/api/v1/analysis/multi-timeframe/{symbol}`: the successful result builder referenced `fallback_used` before it was assigned inside the loader, and duplicated completion timestamp keys. This could raise an exception for an otherwise successful candle response.
+- Fixed the result builder to derive fallback provenance from the per-timeframe primary error, preserve the provider's completion-time reference, and avoid duplicate dictionary keys.
+- Corrected timestamp semantics: provider response/server timestamps are now kept distinct from the last completed candle close. The response exposes `last_completed_candle_close_time` separately and retains the provider's own timestamp semantics instead of labelling a server clock as a candle close.
+- Added regression assertions for Binance primary and Bybit fallback timestamp provenance, completion references, and last completed candle close. These tests were added but have NOT yet executed.
+- Exact-head Actions run `51714374721` failed before any steps executed; the job returned no steps/logs. This is not a code test result. The previous exact-head run `51714127478` also failed before runner allocation.
+- Static source review only; full backend pytest, frontend Node tests, compile checks, browser/provider verification and iPhone verification remain outstanding. Keep PR #90 draft.
+- No schedule was enabled, no paid services were used, no secrets/trading/orders were introduced, and no production deployment occurred.
