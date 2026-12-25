@@ -1349,3 +1349,15 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Local clone was unavailable because github.com DNS resolution failed. PR comment `8064380082` records this evidence. Next agent should recheck exact-head Actions and attempt focused tests when execution is available before further expansion or merge.
 
 - Latest PR #103 branch head after recording the CI blocker is `7d32519ea850dac33cef00145b63ffd7116e2f78`. Run `51775885864` was for prior code head `cfd482766cd8303dac003f3e540331d7c472c15f`; no later exact-head workflow run was returned after docs-only commits. Re-run CI or otherwise verify exact latest head before considering the PR ready.
+
+
+## 2026-12-25 — All-market scanner implementation expanded
+
+- Continue on feat/dynamic-all-market-signal-scanner-20261225; draft PR #103 remains open against main.
+- Added BinanceSpotAdapter.get_all_24h_stats() to obtain and validate one venue-wide Binance Spot rolling 24-hour ticker snapshot. It preserves provenance and explicitly does not claim latest-trade verification.
+- Added GET /api/v1/scanner/binance-spot/screen: dynamically discovers eligible Binance Spot USDT markets, matches every eligible symbol to the all-symbol 24h ticker snapshot, reports missing ticker rows, and ranks by quote volume.
+- Added GET /api/v1/scanner/binance-spot/research-batch?offset=N&batch_size=2: advances strict existing 1h/4h/1d Binance Spot plus fresh same-symbol trade analysis in batches capped at 3. It returns next_offset for caller-managed resumption and distinguishes complete evidence from incomplete HOLD reports and provider-unavailable symbols. A HOLD can be a complete research outcome only when the three timeframe candle coverage is complete and the same-symbol trade is fresh/verified.
+- Added tests in tests/test_binance_adapter.py and tests/test_market_signal_api.py; updated README, design and implementation audit.
+- Important: this is not complete. Homepage UI integration and automatic client iteration through batches remain outstanding. Cursor is stateless/caller-managed; no durable server checkpoint or background worker exists. Screen cache is process-local 60 seconds. Initial universe is Binance Spot USDT only. No production changes.
+- Test status remains NOT VERIFIED until Actions executes on the exact latest PR head and outputs real test steps/results. Prior run 51775885864 was for an older code head and cannot verify this work. Do not merge or deploy until reviewed and verified.
+- Next steps: (1) finish/verify test code and exact-head Actions; (2) build responsive UI showing full screen, per-symbol status/reasons, coverage and pagination; (3) persist cursor client-side and loop batches with explicit user/server request budgets; (4) aggregate scan-run coverage; (5) browser test desktop/mobile; (6) verify production endpoints only after a separately authorized release. Keep autoDeploy=false.
