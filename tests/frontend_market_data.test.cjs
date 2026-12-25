@@ -466,4 +466,6 @@ test("Futures scalping candidate discovery is manual and keeps volume ranking se
   assert.match(source, /data-futures-scalping-pair/);
   assert.match(source, /Candidate discovery only · not a directional signal/);
   assert.match(source, /Analyze pair/);
+  assert.match(source, /futures-scalping-candidates"\)\.addEventListener\("click",event=>\{const button=event\.target\.closest\("\[data-futures-scalping-pair\]"\)/);
+  assert.match(source, /input\.value=button\.dataset\.futuresScalpingPair;loadFuturesScalping\(\)/);
 });
