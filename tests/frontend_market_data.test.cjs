@@ -246,7 +246,10 @@ test("cryptocurrency logos appear in all directories with resilient fallbacks", 
 
 test("Global search results open individual coin research profiles", () => {
   assert.match(source, /function openAssetResearchInNewTab/);
-  assert.ok(source.includes('window.open("/coin/"+encodeURIComponent(symbol),"_blank","noopener,noreferrer")'));
+  assert.ok(source.includes('const assetSymbol=symbol.endsWith("USDT")?symbol.slice(0,-4):symbol;'));
+  assert.ok(source.includes('tab.location.replace("/asset/"+encodeURIComponent(exact.id))'));
+  assert.ok(source.includes('tab.location.replace("/coin/"+encodeURIComponent(symbol))'));
+  assert.ok(source.includes('assetSymbol&&/^\\d{1,20}$/.test(String(coin.id||""))'));
   assert.match(source, /openAssetResearchInNewTab\(row\.dataset\.coinId/);
   assert.match(source, /openAssetResearchInNewTab\(coin\.dataset\.searchCoinId/);
   assert.match(html, /Global Coin Search/);
@@ -458,7 +461,7 @@ test("all-market scanner UI screens dynamically and advances detailed research i
 });
 
 
-test("scanner client has one implementation and opens each Binance pair in a separate chart tab", () => {
+test("scanner client has one implementation and opens CoinLore research with Binance pair-chart fallback", () => {
   assert.equal((source.match(/let scannerMarkets=/g)||[]).length, 1);
   assert.equal((source.match(/function renderScannerCoverage/g)||[]).length, 1);
   assert.equal((source.match(/async function loadAllMarketScreen/g)||[]).length, 1);
@@ -471,7 +474,7 @@ test("scanner client has one implementation and opens each Binance pair in a sep
 });
 
 
-test("scanner persists results by snapshot, shows evidence reasons, and opens Binance pair charts", async () => {
+test("scanner persists results, displays reasons, and opens a detailed profile or pair chart", async () => {
   const start = source.indexOf("const SCANNER_STATE_KEY");
   const end = source.indexOf("function openResource(id){", start);
   assert.notEqual(start, -1);
@@ -491,9 +494,11 @@ test("scanner persists results by snapshot, shows evidence reasons, and opens Bi
   const compactUsd = value => String(value);
   const researchDate = value => String(value);
   const opened = [];
-  const window = {open:(...args)=>opened.push(args)};
+  const navigated = [];
+  const window = {open:(...args)=>{opened.push(args);return {opener:{},document:{title:"",body:{textContent:""}},location:{replace:url=>navigated.push(url)}};}};
+  let coinMatches = [{symbol:"BTC",id:"1",market_cap_rank:1}];
   let ui = makeElements();
-  const get = async url => url.includes("/screen") ? screen : batch;
+  const get = async url => url.includes("/screen") ? screen : url.includes("/api/v1/coins?") ? {coins:coinMatches} : batch;
   const scanner = create(ui.$,get,safe,fmt,compactUsd,researchDate,storage,window);
   await scanner.loadAllMarketScreen();
   await scanner.runScannerNextBatch();
@@ -512,8 +517,12 @@ test("scanner persists results by snapshot, shows evidence reasons, and opens Bi
   assert.equal(restored.getState().scannerOffset,2);
   assert.equal(restored.getState().scannerFinished,true);
   assert.equal(ui.elements.get("scanner-next-batch").disabled,true);
-  ui.elements.get("scanner-market-rows").listeners.click({target:{closest:()=>({dataset:{scannerSymbol:"BTCUSDT"}})}});
-  assert.deepEqual(opened,[["/coin/BTCUSDT","_blank","noopener,noreferrer"]]);
+  await ui.elements.get("scanner-market-rows").listeners.click({target:{closest:()=>({dataset:{scannerSymbol:"BTCUSDT"}})}});
+  assert.deepEqual(opened,[["about:blank","_blank"]]);
+  assert.deepEqual(navigated,["/asset/1"]);
+  coinMatches = [];
+  await ui.elements.get("scanner-market-rows").listeners.click({target:{closest:()=>({dataset:{scannerSymbol:"ETHUSDT"}})}});
+  assert.deepEqual(navigated,["/asset/1","/coin/ETHUSDT"]);
 });
 
 
