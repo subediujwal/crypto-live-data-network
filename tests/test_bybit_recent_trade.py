@@ -36,6 +36,20 @@ def test_bybit_recent_trade_preserves_execution_time_and_verifies_freshness():
     assert "recent-trade" in requested[0]
 
 
+def test_bybit_recent_trade_rejects_missing_or_mismatched_symbol():
+    for source_symbol in (None, "ETHUSDT"):
+        row = {
+            "execId": "trade-1", "price": "100", "size": "1",
+            "side": "Buy", "time": str(int(datetime.now(timezone.utc).timestamp() * 1000)),
+        }
+        if source_symbol is not None:
+            row["symbol"] = source_symbol
+        payload = json.dumps({"retCode": 0, "result": {"list": [row]}}).encode()
+        adapter = BybitAdapter(http_get=lambda url, timeout, body=payload: body)
+        with pytest.raises(ExchangeDataError, match="omitted or mismatched"):
+            adapter.get_recent_trade("BTCUSDT")
+
+
 def test_bybit_recent_trade_marks_old_execution_event_stale():
     event_ms = int(datetime.now(timezone.utc).timestamp() * 1000) - 60_000
     payload = json.dumps({
