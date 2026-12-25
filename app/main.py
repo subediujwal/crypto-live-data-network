@@ -916,6 +916,8 @@ def get_research_summary(
                 }) from fallback_error
 
     def validate_window(market, server_time_ms, close_time_inclusive):
+        if isinstance(server_time_ms, bool) or not isinstance(server_time_ms, int) or server_time_ms <= 0:
+            raise ExchangeDataError("Research exchange server time is missing or invalid.")
         if (market.get("exchange") not in {"binance", "bybit"}
                 or market.get("symbol") != normalized
                 or market.get("timeframe") != interval):
