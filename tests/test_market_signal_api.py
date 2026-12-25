@@ -285,3 +285,16 @@ def test_homepage_signal_endpoint_returns_five_source_gated_markets_and_caches(m
     assert second.status_code == 200
     assert second.json()["cache_status"] == "cached"
     assert len(calls) == 5
+
+
+
+def test_homepage_signal_endpoint_fails_fast_when_another_refresh_holds_lock():
+    assert main._homepage_signal_lock.acquire(blocking=False)
+    try:
+        response = client.get("/api/v1/analysis/homepage-signals")
+    finally:
+        main._homepage_signal_lock.release()
+
+    assert response.status_code == 503
+    assert response.headers["retry-after"] == "1"
+    assert response.json()["detail"]["data_status"] == "temporarily_unavailable"
