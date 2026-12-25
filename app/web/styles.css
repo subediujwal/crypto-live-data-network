@@ -217,7 +217,7 @@ body[data-view="coin-research"] #coin-research{display:block}
 .home-market-signal-card{min-width:0;padding:12px;border:1px solid var(--line);border-radius:9px;background:#fff}
 .home-market-signal-top{display:flex;justify-content:space-between;align-items:center;gap:7px}
 .home-market-signal-top>b{font:750 12px ui-monospace,monospace;color:var(--ink)}
-.home-market-signal-badge{display:inline-flex;align-items:center;justify-content:center;min-width:48px;padding:4px 7px;border-radius:5px;font:800 10px system-ui;letter-spacing:.04em}
+.home-market-signal-badge{display:inline-flex;align-items:center;justify-content:center;min-width:48px;padding:4px 7px;border-radius:5px;font:800 8px system-ui;letter-spacing:.035em;white-space:nowrap}
 .home-market-signal-badge.buy{color:#166534;background:#dcfce7}
 .home-market-signal-badge.sell{color:#991b1b;background:#fee2e2}
 .home-market-signal-badge.hold{color:#475569;background:#f1f5f9}
