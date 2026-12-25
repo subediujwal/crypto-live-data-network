@@ -34,9 +34,9 @@
 
 ### CoinLore — REST API v2 and hosted MCP
 
-- Sources: [CoinLore API v2 documentation and FAQ](https://dev.coinlore.com/cryptocurrency-data-api), [CoinLore API Terms](https://coinpaprika.com/terms-api), [CoinLore Terms of Use](https://dev.coinlore.com/terms-of-use), [CoinLore API methodology](https://dev.coinlore.com/methodology).
+- Sources: [CoinLore API v2 documentation and FAQ](https://dev.coinlore.com/cryptocurrency-data-api), [CoinLore Terms of Use](https://dev.coinlore.com/terms-of-use), [CoinLore API methodology](https://dev.coinlore.com/methodology).
 - The API v2 documentation/FAQ says the API is free for personal and commercial projects, including websites, mobile apps, trading tools and research, and asks for a visible link back to CoinLore (“Data provided by CoinLore”). It also says AI assistants can use the CoinLore MCP server.
-- However, the published API Terms limit further distribution to the stated API integration purpose, and the generic Terms of Use prohibit copying/redistributing CoinLore content without express written consent. These texts create an ambiguity about public display/redistribution of the project's own API responses and derived reports.
+- However, CoinLore's generic Terms of Use prohibit copying, redistributing or commercially using CoinLore content without express written consent, and also prohibit automated bots, data mining or scraping of its website. The API v2 documentation/FAQ appears to grant separate API-use permissions, including websites and AI assistants, but the relationship between those API-specific statements and the generic Terms of Use is not sufficiently clear for this public website/API use. This creates an unresolved ambiguity about public display/redistribution of the project's own API responses and derived reports.
 - **Status: PARTIALLY DOCUMENTED, NOT CLEARED for public redistribution.** The existing attribution is good practice but does not settle the conflicting terms. Ask CoinLore to confirm in writing that this exact non-monetized public website/API and ChatGPT research processing are permitted under the current API v2 plan/terms.
 
 ### Bybit — public Spot market data and candle fallback
