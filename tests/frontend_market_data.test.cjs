@@ -110,7 +110,7 @@ test("top-100 section loads paginated aggregated market-cap rankings and labels 
 });
 
 
-test("hourly research dashboard loads persisted hourly reports and labels freshness", () => {
+test("hourly research dashboard labels on-demand snapshots and cache freshness", () => {
   assert.ok(source.includes('const HOURLY_RESEARCH_URL="/api/v1/research/hourly/latest";'));
   assert.ok(source.includes('const HOURLY_HISTORY_URL="/api/v1/research/hourly/history";'));
   assert.match(source, /loadHourlyResearch\(\)/);
@@ -120,7 +120,12 @@ test("hourly research dashboard loads persisted hourly reports and labels freshn
   assert.match(source, /Candle data is historical/);
   assert.match(html, /id="hourly-research"/);
   assert.match(html, /id="research-generated-at"/);
-  assert.match(html, /id="research-next-at"/);
+  assert.match(html, /id="research-cache-window"/);
+  assert.match(html, /ON-DEMAND RESEARCH/);
+  assert.match(html, /manual-only/);
+  assert.doesNotMatch(html, /AUTOMATIC RESEARCH|Next scheduled check|scheduled report/i);
+  assert.match(source, /Latest on-demand snapshot completed/);
+  assert.match(source, /SNAPSHOT STALE/);
   assert.match(html, /id="research-results"/);
   assert.match(html, /BTC · ETH · BNB · XRP · SOL/);
   assert.ok(cssForTest.includes(".research-grid"));
