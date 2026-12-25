@@ -249,6 +249,7 @@ def test_signal_handler_returns_hold_for_stale_recent_trade(monkeypatch):
 
 
 def test_multi_timeframe_uses_bybit_after_binance_418_without_mixing_trade_sources(monkeypatch):
+    main._MULTI_TIMEFRAME_CANDLE_CACHE.clear()
     now = datetime.now(timezone.utc)
     binance_calls = []
     bybit_calls = []
