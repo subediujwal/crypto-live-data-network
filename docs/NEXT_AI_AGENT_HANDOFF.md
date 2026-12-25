@@ -1607,3 +1607,8 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Re-ran isolated V8 frontend callbacks after the asset-token update: 37/37 PASS. Not official Node or backend pytest.
 - Render service `srv-dcme15bl550s738dak50` verified still tracks `main`, free plan, `autoDeploy=no`, `autoDeployTrigger=off`; latest live deploy remains `fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11`. No deploy/settings changed.
 - PR #103 remains draft/open/unmerged. At checkpoint head `473b0ef46d619d9c6cd5de2802ddec0d7613d419`, Actions runs `51784394159` and `51784396539` were queued; poll and record result.
+
+## 2026-12-25 — Latest PR head and CI failure
+- PR #103 head `b181b4944f8258169f7d4fd7d44c7be582f8cc26`; open/draft/unmerged/mergeable. Compare main: 228 ahead, 0 behind, 21 changed files.
+- Exact-head push run `51784444234` and PR run `51784448941` failed before steps; jobs `160091203114` and `160091217900` returned `steps=null`. No test commands ran.
+- 37/37 isolated V8 frontend callbacks passed, but official Python/Node suites and browser/live API checks remain NOT VERIFIED. Keep PR draft; no merge/deploy. Render production stays on main commit `fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11`, autoDeploy off.
