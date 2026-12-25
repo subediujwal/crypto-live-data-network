@@ -4,7 +4,7 @@
 
 **Next Market feature audit — Top 10 Gainers / Losers**
 
-- Initial audit and feature implementation are on branch feat/top10-market-movers. The original Market Leaders section now has separate Top 10 Gainers and Top 10 Losers panels on this branch.
+- Initial audit and feature implementation are on branch feat/top10-market-movers-20261225. The original Market Leaders section now has separate Top 10 Gainers and Top 10 Losers panels on this branch.
 - The backend adds source-freshness and duplicate/invalid/stablecoin filtering to the existing Top 100 response for both CoinPaprika primary and attributed CoinLore fallback. The frontend reuses the one existing Top 100 request; no additional market polling was added.
 - Tests cover ranking edge cases, fallback behavior and frontend integration. Exact-head CI and browser/runtime verification remain outstanding; branch is not merged or deployed.
 - Audit and implementation notes: docs/research/TOP10_MARKET_MOVERS_AUDIT_2026-12-25.md.
