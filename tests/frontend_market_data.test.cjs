@@ -442,7 +442,7 @@ assert.notEqual(analysisHelpersStart, -1, "safe analysis display helpers must ex
 assert.notEqual(analysisHelpersEnd, -1, "analysis display helpers must be complete");
 const analysisHelpersSource = source.slice(analysisHelpersStart, analysisHelpersEnd);
 const analysisDisplay = vm.runInNewContext(
-  "(function(){" + analysisHelpersSource + ";return {analysisIndicatorRows,analysisMetadataText};})()"
+  "(function(){" + analysisHelpersSource + ";return {analysisIndicatorRows,analysisMetadataText,analysisErrorState};})()"
 );
 
 test("Technical Analysis exposes its own symbol/timeframe controls and source freshness", () => {
@@ -493,4 +493,12 @@ test("Technical Analysis provenance reports Binance clock, source/receipt age an
   assert.match(metadata, /source age 900 ms/);
   assert.match(metadata, /receipt age 1200 ms/);
   assert.match(metadata, /cached \(4\.500 s\)/);
+});
+
+
+test("Technical Analysis distinguishes stale, restricted, rate-limited and unavailable states", () => {
+  assert.equal(analysisDisplay.analysisErrorState({ message: "latest completed candle is stale", status: 502 }), "STALE");
+  assert.equal(analysisDisplay.analysisErrorState({ message: "Binance restricted", status: 451 }), "RESTRICTED");
+  assert.equal(analysisDisplay.analysisErrorState({ message: "Too many requests", status: 429 }), "RATE LIMITED");
+  assert.equal(analysisDisplay.analysisErrorState({ message: "Candle gap detected", status: 502 }), "UNAVAILABLE");
 });
