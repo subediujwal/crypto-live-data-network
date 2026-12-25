@@ -21,7 +21,10 @@ def _test_interval_ms(interval):
 
 def _valid_test_candles(interval="1h", limit=60, *, inclusive=True):
     interval_ms = _test_interval_ms(interval)
-    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    current_bucket_open_ms = (TEST_SERVER_TIME_MS // interval_ms) * interval_ms
+    latest_completed_open_ms = current_bucket_open_ms - interval_ms
+    start_ms = latest_completed_open_ms - (limit - 1) * interval_ms
+    start = datetime.fromtimestamp(start_ms / 1000, timezone.utc)
     candles = []
     for index in range(limit):
         opened = start + timedelta(milliseconds=index * interval_ms)
@@ -258,6 +261,11 @@ def test_analysis_endpoint_returns_source_aware_indicators(monkeypatch):
     assert body["analysis"]["trend"] == "bullish"
     assert body["completed_candles"] == 60
     assert body["last_completed_candle_close_time"] == candles[-1]["close_time"]
+    assert body["source_timestamp"] == candles[-1]["close_time"]
+    assert body["source_timestamp_semantics"] == "last_completed_candle_close_time"
+    assert body["source_age_ms"] >= 0
+    assert body["source_age_ms"] <= body["max_source_age_ms"]
+    assert body["candle_freshness_status"] == "fresh"
 
 def test_static_site_origin_cors_preflight_is_allowed():
     response = client.options(
@@ -863,3 +871,33 @@ def test_request_budget_metrics_endpoint_requires_private_auth(monkeypatch):
     assert "coin-research" in body["budgets"]
     assert "analysis-candles" in body["budgets"]
     assert body["budgets"]["coin-research"]["allowed_total"] >= 0
+
+
+
+def test_analysis_endpoint_rejects_stale_completed_candle_window(monkeypatch):
+    from app import main
+    interval_ms = _test_interval_ms("1h")
+    candles = _valid_test_candles("1h", 60)
+    shifted = []
+    for candle in candles:
+        opened = datetime.fromisoformat(candle["open_time"]) - timedelta(hours=2)
+        closed = datetime.fromisoformat(candle["close_time"]) - timedelta(hours=2)
+        shifted.append({
+            **candle, "open_time": opened.isoformat(),
+            "close_time": closed.isoformat(), "is_closed": True,
+        })
+
+    monkeypatch.setattr(
+        main.binance_adapter, "get_klines",
+        lambda symbol, interval, limit, **kwargs: {
+            "exchange": "binance", "symbol": symbol, "timeframe": interval,
+            "source": "test", "source_url": "https://example.invalid",
+            "received_at": datetime.now(timezone.utc).isoformat(),
+            "data_status": "timestamped_candles", "live_verified": False,
+            "candles": shifted[:limit],
+        },
+    )
+    response = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1h&limit=60")
+
+    assert response.status_code == 502
+    assert "candle window is stale" in response.json()["detail"]["error"]
