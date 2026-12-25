@@ -1457,3 +1457,11 @@ Known gaps:
 - Added tests for the 15-second unavailable cache expiry and 60-second client refresh interval.
 - Corrected README's earlier statement that the landing page made no market-data request; it now documents the bounded cached five-market watchlist and clarifies that there is no background polling.
 - Latest exact-head Actions runs 51744230240 and 51744236163 on head c844b947a19ef1a1e948a0390565e3557700f68d failed without steps; retry also failed without steps. CI is still not a test pass/failure. No live provider or browser/device verification yet.
+
+
+## 2026-12-25 — Latest homepage signal PR checkpoint
+
+- PR #93 latest head 2205a4e8b56c8c9db8511c6f170b5fbf19763722, open/draft, mergeable=true; 79 commits ahead, 0 behind.
+- Latest exact-head push and PR workflow runs 51744422501 and 51744426662 failed before exposing steps. No automated tests executed or passed.
+- Focused V8 syntax parsing and direct renderer fixture check passed; these do not replace pytest or Node test suite.
+- Remain blocked on Actions runner, live provider and real-browser checks; do not merge/deploy.
