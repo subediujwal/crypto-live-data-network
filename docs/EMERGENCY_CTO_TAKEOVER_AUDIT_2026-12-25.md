@@ -276,16 +276,16 @@ Do not trigger a production deploy, change Render settings, add paid resources, 
 |---|---|
 | Repository ownership/access | VERIFIED |
 | Production API service metadata | VERIFIED |
-| Production app health | VERIFIED (health only) |
+| Production app health | PARTIALLY VERIFIED (internal health checks returned 200; external availability after graceful shutdown is unverified) |
 | Current Binance feed | BLOCKED / not live-verified |
 | Bybit Spot 1h/4h/6h production feed | UNVERIFIED |
 | Bybit same-venue signal endpoint on main | NOT IMPLEMENTED |
-| Bybit signal candidate PR | PARTIALLY VERIFIED; draft and CI blocked |
+| Bybit signal candidate PR | PARTIALLY VERIFIED (16 builder + 3 API route tests passed locally); draft, live feed unverified, and licensing blocked |
 | Technical Analysis exchange-clock finality | INCOMPLETE |
-| Data-quality configured/not-checked reporting | VERIFIED in source; live provider checks absent |
+| Data-quality configured/not-checked reporting | PARTIALLY VERIFIED in PR #126 source; not deployed, live provider checks absent |
 | Provider rights for public/AI feed | BLOCKED / NOT CLEARED |
 | ChatGPT MCP integration | NOT IMPLEMENTED / NOT VERIFIED |
-| Full automated tests | BLOCKED before runner allocation |
+| Full automated tests | PARTIALLY VERIFIED (50 targeted local tests passed); full repository CI blocked before job steps |
 | Browser/mobile end-to-end | UNVERIFIED |
 | Production deployment | VERIFIED at `f36c456`; no new deployment made |
 
@@ -413,3 +413,29 @@ Using the fetched PR #126 source in a local V8 harness:
 - Render's service-level environment-variable list is empty; linked environment groups were not visible in that listing, so inherited secrets remain unverified. No secret values were exposed.
 - No automatic trade execution was found in the Bybit research endpoint; it explicitly sets `execution_enabled=false` and `is_trading_signal=false`. No trading credentials were found in the service-level environment listing.
 - Security status: PARTIALLY VERIFIED. Production access is public; private-mode behavior is implemented but not configured. No production access-control, CORS, secret, or deployment setting was changed.
+
+
+## 18. Complete open pull-request triage (current GitHub open list)
+
+The repository currently has ten open PRs. Classification and release decision:
+
+| PR | Classification | Decision |
+|---:|---|---|
+| #90 | DUPLICATE / UNSAFE TO MERGE WHOLESALE | Broad candle/server-time/Hourly Research changes overlap #115, #117 and #119. Contains an extra CORS origin not verified for the authorized frontend and archive/scheduling dependencies outside the current approved scope. Extract only reviewed candle-finality logic; do not merge the full branch. |
+| #115 | USEFUL | Focused Binance server-time finality and single-timeframe Technical Analysis hardening. Overlaps #90/#119 and remains untested on exact head; retain as a source for later consolidation, not a separate merge. |
+| #117 | DUPLICATE | Useful on-demand research provenance/cache semantics, but overlaps #90 and #126, and its existing timeframe/data-provider flow is not the required Bybit-only 1h/4h/6h path. Prefer the smaller #126 UI correction and selected server-time logic only. |
+| #118 | UNSAFE / OBSOLETE FOR THIS RELEASE | Adds a scheduled persistent publisher, GitHub write workflow, server-side read token and archive proxy. Conflicts with the on-demand-only release model and requires secret setup/ongoing workflow use. Do not merge or enable without explicit owner approval and a licensing-cleared source. |
+| #119 | USEFUL | Private Binance analyst candle-finality/provenance hardening. It covers 15m/1h/4h/6h/1d rather than the primary 1h/4h/6h workflow, depends on Binance data rights and has no executed exact-head suite. Keep draft; extract only if the private analyst workflow remains in scope. |
+| #121 | DUPLICATE / UNSAFE TO MERGE WHOLESALE | Provider gates and candle helper are useful, but the signal uses 1h/4h/1d, emits BUY/SELL before activation, adds an hourly main-writing workflow and an unverified CORS origin. PR #123 supersedes its signal logic. |
+| #123 | REQUIRED FOR THE DESIRED 1h/4h/6h RESEARCH CONTRACT, BUT BLOCKED | Best-aligned Bybit Spot 1h/4h/6h signal endpoint; 16 builder tests, 3 API tests and 12 budget cases passed in targeted local harness. Do not merge/deploy until Bybit APIA §6.7 rights are cleared or the project switches to a separately approved first-party integration. |
+| #124 | REQUIRED DOCUMENTATION | Emergency takeover audit, evidence ledger and step record. Documentation-only; no code or production change. Keep draft until owner review/branch policy permits merge. |
+| #126 | REQUIRED UI STABILIZATION | Corrects stale process-health display, false hourly schedule claims and null-indicator crashes. Targeted V8 syntax/formatter/renderer/refresh checks passed; full Node suite and mobile browser remain unverified. |
+| #127 | REQUIRED DATA-INTEGRITY HARDENING | Fails closed on Bybit response identity mismatch and malformed OHLCV/finality metadata. 13 indicator tests plus six adapter contract cases passed locally. Full suite/live Bybit connectivity and data rights remain unverified. |
+
+### Consolidation decision
+
+- Keep #123 as the single candidate for the required 1h/4h/6h research contract, subject to licensing.
+- Keep #126 for the UI fixes and #127 for data integrity; do not merge until full exact-head tests can run and the licensing gate is resolved.
+- Do not merge #90, #115, #117, #118, #119 or #121 wholesale. Reuse only reviewed, non-duplicated pieces when the target release actually needs them.
+- Keep #124 as the documentation handoff.
+- No PR has been merged, no branch force-pushed, no production configuration changed, and no deployment triggered during this takeover.
