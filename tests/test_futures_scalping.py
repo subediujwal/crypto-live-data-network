@@ -175,3 +175,15 @@ def test_scalping_rejects_open_interest_from_wrong_venue():
     assert report["signal"] == "HOLD"
     assert report["scenario"] is None
     assert report["derivatives"]["open_interest"] is None
+
+
+def test_scalping_report_preserves_provider_restriction_without_fallback():
+    snapshot = _snapshot()
+    snapshot["provider_errors"] = [{
+        "component": "order_book", "message": "Region restricted",
+        "upstream_status": 451, "retry_after": None,
+    }]
+    report = build_futures_scalping_report("BTCUSDT", snapshot)
+    assert report["signal"] == "HOLD"
+    assert report["data_quality"]["provider_errors"][0]["upstream_status"] == 451
+    assert any("region-restricted" in reason for reason in report["data_quality"]["reasons"])
