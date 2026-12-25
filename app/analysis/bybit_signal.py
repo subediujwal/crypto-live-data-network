@@ -98,6 +98,9 @@ def _valid_window(market, symbol, interval, now):
     analysis = analyze_candles(completed)
     if analysis.get("completed_candles_only") is not True or analysis.get("sample_size", 0) < MIN_COMPLETED:
         raise ValueError("Indicator input did not contain enough completed candles.")
+    prior_window = completed[-21:-1]
+    prior_high = max(float(candle["high"]) for candle in prior_window)
+    prior_low = min(float(candle["low"]) for candle in prior_window)
     return {
         "timeframe": interval, "exchange": "bybit", "symbol": symbol,
         "data_status": "available", "source": market.get("source"),
@@ -106,41 +109,56 @@ def _valid_window(market, symbol, interval, now):
         "server_time": server.isoformat(), "server_time_age_ms": round(server_age),
         "received_at": received.isoformat(), "receipt_age_ms": round(receipt_age),
         "completed_candles_only": True,
+        "breakout_levels": {"prior_20_high": prior_high, "prior_20_low": prior_low},
         "analysis": analysis, "sample_size": analysis["sample_size"],
         "latest_completed_candle_age_ms": round(age),
     }
 
 
-def _scenario(direction, price, analysis, score):
-    atr = _number(analysis.get("atr_14"))
-    if atr is None or atr <= 0:
+def _scenario(direction, price, timeframe_row, score):
+    analysis = timeframe_row.get("analysis") if isinstance(timeframe_row, dict) else None
+    levels = timeframe_row.get("breakout_levels") if isinstance(timeframe_row, dict) else None
+    if not isinstance(analysis, dict) or not isinstance(levels, dict):
         return None
-    supports = [v for v in (_number(x) for x in analysis.get("support_levels", [])) if v is not None and 0 < v < price]
-    resistances = [v for v in (_number(x) for x in analysis.get("resistance_levels", [])) if v is not None and v > price]
+    atr = _number(analysis.get("atr_14"))
+    trigger = _number(levels.get("prior_20_high" if direction == "bullish" else "prior_20_low"))
+    latest_close = _number(analysis.get("latest_close"))
+    if atr is None or atr <= 0 or trigger is None or trigger <= 0 or latest_close is None:
+        return None
+    supports = [v for v in (_number(x) for x in analysis.get("support_levels", [])) if v is not None and 0 < v < trigger]
+    resistances = [v for v in (_number(x) for x in analysis.get("resistance_levels", [])) if v is not None and v > trigger]
     if direction == "bullish":
-        trigger = min(resistances) if resistances else price + .5 * atr
-        invalidation = max(supports) if supports else price - .5 * atr
+        invalidation = max(supports) if supports else trigger - .5 * atr
         targets = [trigger + 1.5 * atr, trigger + 3 * atr]
-        activation = "A completed 4h candle closes above the reference trigger."
+        activation_confirmed = analysis.get("breakout") == "bullish" and latest_close > trigger and price >= trigger
+        activation_condition = "A completed 4h candle closes above the prior 20-candle high and the current Bybit trade remains above that trigger."
     else:
-        trigger = max(supports) if supports else price - .5 * atr
-        invalidation = min(resistances) if resistances else price + .5 * atr
+        invalidation = min(resistances) if resistances else trigger + .5 * atr
         targets = [trigger - 1.5 * atr, trigger - 3 * atr]
-        activation = "A completed 4h candle closes below the reference trigger."
+        activation_confirmed = analysis.get("breakout") == "bearish" and latest_close < trigger and price <= trigger
+        activation_condition = "A completed 4h candle closes below the prior 20-candle low and the current Bybit trade remains below that trigger."
     risk = abs(trigger - invalidation)
     entry = [trigger - .15 * atr, trigger + .15 * atr]
     if risk <= 0 or not all(math.isfinite(x) and x > 0 for x in [trigger, invalidation, *targets, *entry]):
         return None
     return {
-        "direction": direction, "status": "conditional",
+        "direction": direction,
+        "status": "verified_actionable_setup" if activation_confirmed else "potential_setup_awaiting_confirmation",
         "entry_reference_range": {"low": entry[0], "high": entry[1], "trigger": trigger},
         "invalidation_level": invalidation, "targets": targets,
         "risk_reward": {"target_1": round(abs(targets[0]-trigger)/risk, 3), "target_2": round(abs(targets[1]-trigger)/risk, 3)},
-        "activation_condition": activation,
+        "activation_condition": activation_condition,
+        "activation_evidence": {
+            "confirmed": activation_confirmed,
+            "timeframe": "4h",
+            "completed_candle_close": latest_close,
+            "completed_candle_timestamp": timeframe_row.get("source_timestamp"),
+            "prior_20_candle_trigger": trigger,
+            "current_trade_price": price,
+        },
         "confidence": {"score": score, "label": "high" if score >= 85 else "moderate", "meaning": "Evidence-weight score, not a probability or win rate."},
-        "methodology": "Levels use a fresh Bybit Spot trade, completed 4h ATR and nearest 4h pivot. Conditional only; no orders are placed.",
+        "methodology": "Levels use a fresh Bybit Spot trade, completed 4h ATR and the prior 20 completed 4h candle range. A directional signal is actionable only after a completed 4h breakout close and a current trade that remains beyond the trigger. No orders are placed.",
     }
-
 
 def build_bybit_signal_report(symbol, markets, trade, generated_at=None):
     normalized = str(symbol or "").strip().upper()
@@ -180,9 +198,14 @@ def build_bybit_signal_report(symbol, markets, trade, generated_at=None):
         reasons.append("A fresh, event-time-verified Bybit Spot trade for the same symbol is required.")
     all_valid = all(row.get("data_status") == "available" for row in rows)
     signal, direction = "HOLD", None
+    setup_classification = "insufficient_data"
+    selected_actionable = False
+    selected_score = -1
     evidence, scenarios = {}, {"bullish": None, "bearish": None}
     if all_valid and trade_valid:
-        analyses = {row["timeframe"]: row["analysis"] for row in rows}
+        setup_classification = "no_trade"
+        rows_by_timeframe = {row["timeframe"]: row for row in rows}
+        analyses = {tf: row["analysis"] for tf, row in rows_by_timeframe.items()}
         for candidate, trend, rsi_test, macd_test, breakout, structure in (
             ("bullish", "bullish", lambda x: 50 < x < 75, lambda x: x > 0, "bullish", "higher_highs_higher_lows"),
             ("bearish", "bearish", lambda x: 25 < x < 50, lambda x: x < 0, "bearish", "lower_highs_lower_lows"),
@@ -203,12 +226,21 @@ def build_bybit_signal_report(symbol, markets, trade, generated_at=None):
             evidence[candidate] = {"trend_votes": trend_votes, "momentum_votes": momentum_votes,
                 "structure_confirmations": support, "structure_conflicts": opposition, "score": score}
             if trend_votes == 3 and momentum_votes >= 5 and support >= 1 and opposition == 0:
-                candidate_scenario = _scenario(candidate, price, analyses["4h"], score)
-                if candidate_scenario and (direction is None or score > evidence[direction]["score"]):
+                candidate_scenario = _scenario(candidate, price, rows_by_timeframe["4h"], score)
+                if candidate_scenario:
                     scenarios[candidate] = candidate_scenario
-                    direction = candidate
-        if direction:
+                    candidate_actionable = candidate_scenario["activation_evidence"]["confirmed"]
+                    if (direction is None or (candidate_actionable and not selected_actionable)
+                            or (candidate_actionable == selected_actionable and score > selected_score)):
+                        direction = candidate
+                        selected_actionable = candidate_actionable
+                        selected_score = score
+        if direction and selected_actionable:
             signal = "BUY" if direction == "bullish" else "SELL"
+            setup_classification = "verified_actionable_setup"
+        elif direction:
+            setup_classification = "potential_setup_awaiting_confirmation"
+            reasons.append("Trend and momentum align, but the completed 4h breakout trigger is not confirmed.")
         else:
             reasons.append("The three timeframes do not meet the trend, momentum and structure alignment rules.")
 
@@ -216,7 +248,7 @@ def build_bybit_signal_report(symbol, markets, trade, generated_at=None):
         "schema_version": "1.0", "report_type": "bybit_spot_1h_4h_6h_conditional_signal",
         "symbol": normalized, "exchange": "bybit", "product_type": "spot",
         "generated_at": generated.isoformat(), "timeframes_used": list(TIMEFRAMES),
-        "research_status": "conditional_scenario" if direction else "no_opportunity",
+        "research_status": setup_classification, "setup_classification": setup_classification,
         "signal": signal, "signal_direction": direction,
         "current_market": {"price": price if trade_valid else None, "exchange": "bybit",
             "source": trade.get("source") if trade_valid else None,
