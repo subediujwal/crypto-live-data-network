@@ -63,3 +63,51 @@ def test_bybit_recent_trade_marks_old_execution_event_stale():
 def test_bybit_recent_trade_rejects_invalid_or_mismatched_records(payload, expected):
     with pytest.raises(ExchangeDataError, match=expected):
         BybitAdapter(http_get=lambda url, timeout: json.dumps(payload).encode()).get_recent_trade("BTCUSDT")
+
+
+
+def test_bybit_retcode_rate_limits_and_access_restrictions_are_preserved():
+    payloads = [
+        (10006, 429),
+        (10018, 429),
+        (10009, 403),
+        (10010, 403),
+        (10024, 403),
+        (10016, 503),
+    ]
+    for ret_code, expected_status in payloads:
+        payload = {
+            "retCode": ret_code,
+            "retMsg": f"provider failure {ret_code}",
+            "result": {"list": []},
+        }
+        adapter = BybitAdapter(
+            http_get=lambda url, timeout, body=json.dumps(payload).encode(): body
+        )
+        with pytest.raises(ExchangeDataError) as caught:
+            adapter.get_klines("BTCUSDT", "1h", 100)
+        assert caught.value.status_code == expected_status
+        assert caught.value.response_detail == {
+            "retCode": ret_code, "retMsg": f"provider failure {ret_code}",
+        }
+
+
+def test_bybit_http_error_preserves_retry_after_and_upstream_body(monkeypatch):
+    from io import BytesIO
+    from urllib.error import HTTPError
+    from app.exchanges import bybit as bybit_module
+
+    body = b'{"retCode":10006,"retMsg":"Too many visits"}'
+
+    def fail(request, timeout):
+        raise HTTPError(
+            request.full_url, 429, "Too Many Requests",
+            {"Retry-After": "17"}, BytesIO(body),
+        )
+
+    monkeypatch.setattr(bybit_module, "urlopen", fail)
+    with pytest.raises(ExchangeDataError) as caught:
+        BybitAdapter().get_recent_trade("BTCUSDT")
+    assert caught.value.status_code == 429
+    assert caught.value.retry_after == "17"
+    assert caught.value.response_detail == {"retCode": 10006, "retMsg": "Too many visits"}
