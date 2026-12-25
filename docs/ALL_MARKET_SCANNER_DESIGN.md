@@ -1,6 +1,6 @@
 # All-market signal scanner — implementation plan
 
-**Status:** implementation in progress; this document is not evidence of a completed scanner or production release.
+**Status:** partial API implementation on the feature branch; not yet production released or fully verified.
 
 ## Initial market universe
 
@@ -9,49 +9,39 @@ The first supported universe is every Binance Spot market that is:
 - permitted for Spot trading;
 - quoted in USDT.
 
-The universe must be discovered from the venue at runtime and refreshed periodically. Do not maintain a hard-coded coin list. Exclude inactive, delisted, leveraged-token, and non-USDT markets from the initial scanner unless they are explicitly classified and supported later. Preserve the exact venue symbol; do not merge assets or quote currencies across venues.
+The universe is discovered from Binance at runtime. The exact venue symbol is preserved. Inactive, non-USDT and Spot-restricted markets are excluded. Leveraged-token suffix exclusions (UP/DOWN/BULL/BEAR) remain a naming heuristic and require provider metadata review.
 
-## Scan design
+## Implemented API layers
 
-1. Discover the current eligible symbol universe and retain the source timestamp.
-2. Obtain a venue-wide 24-hour ticker snapshot and perform a broad first-pass screen for every eligible symbol.
-3. Rank deeper-analysis candidates using transparent liquidity/activity filters. The broad screen must clearly distinguish screening observations from verified trade events.
-4. Run the existing strict three-timeframe research (completed 1h/4h/1d Binance Spot candles plus a fresh same-symbol Binance trade) in bounded, resumable batches. Keep a cursor/checkpoint so a timeout or process restart does not silently skip symbols.
-5. Expose coverage counts: total eligible, screened, detailed-analysis complete, pending, unavailable, excluded, and last successful scan time.
-6. Show per-symbol reasons. Missing, stale, restricted, mixed-venue or incomplete data must remain HOLD/unavailable; never fabricate BUY/SELL.
-7. Cache provider snapshots and results, respect Binance shared cooldown/Retry-After, use bounded concurrency and request budgets, and stop on 403/418/429/451. Never bypass a restriction through another venue.
-8. Do not run the entire universe synchronously inside one homepage request. The free Render web service is not a durable worker; if persistent background scheduling is required, design a restart-safe free-tier-compatible checkpoint mechanism and document limitations before enabling it.
+1. `GET /api/v1/scanner/binance-spot/universe` — dynamic point-in-time eligible universe and exclusion reasons.
+2. `GET /api/v1/scanner/binance-spot/screen` — obtains one Binance venue-wide `/api/v3/ticker/24hr` snapshot, joins it to every eligible universe symbol, reports missing ticker rows, and ranks matched pairs by rolling 24-hour quote volume.
+3. `GET /api/v1/scanner/binance-spot/research-batch?offset=N&batch_size=2` — runs existing strict three-timeframe signal research over a bounded slice of the ranked screen. Batch size is capped at three. The response includes a caller-managed `next_offset` cursor, per-symbol report or unavailable reason, and batch coverage.
 
-## Product and safety constraints
+The ticker adapter validates rows, skips malformed/duplicate symbols, preserves source URL and receipt time, and explicitly marks rolling ticker statistics as `live_verified=false`. The 24-hour screen is activity ranking, not a directional signal.
 
-- Research only. No exchange credentials, account endpoints, order placement, or automated trading.
-- No paid APIs, paid infrastructure, or spending.
-- Do not claim that every coin has a full directional signal merely because it was included in the broad screen.
-- Keep provider attribution, source/event timestamps, receipt timestamps, and data-quality reasons visible.
-- Keep production merge/deployment separate; no production deployment is performed by this implementation branch.
+## Remaining implementation and release work
+
+- Add an actual website UI that displays screen coverage, ranked coins, HOLD/unavailable reasons, and repeatedly requests research batches until the caller chooses to stop or the universe is complete.
+- Add client-side cursor persistence and robust resume behavior. Current API cursor is stateless/caller-managed; no durable server-side checkpoint exists.
+- Add aggregate scan-run status/coverage across multiple batch calls, including durable last-success time if an allowed free-tier mechanism is feasible.
+- Review leveraged-token classification against exchange metadata.
+- Add more exchanges only with distinct venue-native identities and attribution.
+- Execute exact-head CI, full backend/frontend tests, browser checks, and real production-region endpoint checks before release.
+
+## Safety, limits and operational behavior
+
+- Research only: no exchange credentials, account endpoints, orders or automated trading.
+- No paid APIs, infrastructure, spending, or plan upgrades.
+- Binance requests share the adapter's serialized request gate and cooldown. 403/418/429/451 restrictions must stop requests; never bypass a restriction through another venue.
+- The screen uses process-local 60-second caching; it is not durable across restarts or multiple instances.
+- The detailed research endpoint is request-driven, not a background worker. It processes at most three symbols per request to bound provider load and response duration. The caller must persist and submit the cursor to resume.
+- Existing signal eligibility remains strict: completed Binance Spot 1h/4h/1d candles plus a fresh same-symbol Binance trade. Incomplete evidence remains HOLD/unavailable; never fabricate BUY/SELL.
+- Do not claim all coins have verified directional signals merely because they were included in the broad screen.
+- No production merge/deployment is performed by this implementation branch.
 
 ## Required verification before release
 
-- Unit tests for dynamic universe filtering, malformed exchange metadata, duplicate symbols, inactive markets, quote filtering, pagination/checkpoint recovery, rate-limit cooldown, partial failures, and honest coverage counts.
-- Integration tests with mocked exchange responses for a complete scan cycle.
-- Run JavaScript syntax/frontend tests and full backend pytest on the exact branch head.
+- Unit tests for dynamic universe filtering, malformed/duplicate ticker rows, missing ticker coverage, ranking, cursor progression, batch bounds, partial provider failures, rate-limit cooldown and honest coverage.
+- Full backend pytest and frontend tests on the exact PR head.
 - Browser-smoke test at mobile and desktop widths.
-- Verify the public endpoint from the actual Render region before claiming live market coverage.
-
-
-## Implementation progress — first vertical slice (2026-12-25)
-
-Implemented on `feat/dynamic-all-market-signal-scanner-20261225`:
-- Binance adapter now exposes public `/api/v3/exchangeInfo` metadata with source URL, receipt time and an explicit non-live-verified status.
-- A pure eligibility filter discovers all metadata rows that are `TRADING`, USDT-quoted and explicitly Spot-permitted; it excludes malformed rows, duplicate symbols and known leveraged-token suffixes with reason codes.
-- `GET /api/v1/scanner/binance-spot/universe` exposes the dynamic point-in-time universe with eligible/excluded counts, source provenance and a 60-second process-local cache.
-- Focused tests cover eligibility, exclusions, malformed metadata, adapter contract, endpoint output and provider failure without cross-venue fallback.
-
-Not implemented yet:
-- Broad 24-hour ticker collection and liquidity/activity screening.
-- Bounded resumable multi-timeframe analysis batches.
-- Persistent checkpoints, scan status/coverage API and coin detail UI integration.
-- Additional exchanges.
-- CI execution, full test suite and browser/live production verification.
-
-The endpoint must not be described as an all-market signal scanner. It is only the first universe-discovery layer. The cache is process-local and not durable across Render restarts or multiple instances. Known leveraged tokens are filtered by base-asset suffix convention (UP/DOWN/BULL/BEAR), which is a heuristic and should be reviewed against provider metadata before release.
+- Verify all public endpoints against the live Render deployment before claiming live market coverage.
