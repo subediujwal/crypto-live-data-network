@@ -1,0 +1,48 @@
+# Technical Analysis and Hourly Analysis audit — 2026-12-25
+
+## Scope and current code
+
+API repository: `subediujwal/crypto-live-data-network`
+Branch: `feat/technical-hourly-data-integrity`
+PR: https://github.com/subediujwal/crypto-live-data-network/pull/90
+
+### Technical Analysis findings
+
+The public `GET /api/v1/analysis/binance/{symbol}` route previously fetched candles without first obtaining exchange server time and did not reject a gapped or interval-misaligned candle window before calculating indicators. The AI research-summary route had a Binance-to-Bybit candle fallback, but did not independently validate the provider-specific candle close convention and continuity.
+
+Implemented in PR #90:
+- Fixed-length interval map with UTC alignment offsets (including Monday-aligned weekly candles).
+- Calendar-month `1M` rejected with an explicit 422 until calendar-varying month boundaries are supported.
+- Binance server time fetched before candle retrieval and passed to `get_klines`.
+- Binance candles validated for timezone-aware open/close boundaries, interval alignment, exact inclusive close boundary, strict chronological order and no missing intervals.
+- Bybit fallback validated separately with its exchange response timestamp and exclusive close boundary.
+- Invalid candle windows fail closed; no silent filtering of missing intervals.
+- Technical-analysis and research-summary responses expose completion-time reference, completed-candle count and last completed candle close time.
+- Shared analysis helper used by the private analyst path also receives server-time context and strict continuity validation.
+
+### Hourly Analysis findings
+
+The API's hourly report endpoint is an on-demand generator with a process-local cache. The separate GitHub Actions archive workflow uses only `workflow_dispatch`; there is no hourly cron schedule. The old UI incorrectly called this “automatic research,” displayed a speculative “next scheduled check,” and reported a “schedule delayed” state. The publisher metadata also advertised a scheduled interval that did not exist.
+
+Implemented in PR #90:
+- API and manual archive metadata no longer claim a scheduled interval.
+- UI now displays on-demand snapshot status, cache TTL and cache age instead of a next-run estimate.
+- History copy explicitly identifies the last 24 records as process-local and subject to Render Free sleep/restart clearing.
+- Manual archive workflow remains manual-only; no new schedule or paid service was added.
+
+### Verification
+
+- Isolated Python checks passed for contiguous Binance candles, Bybit exclusive close boundaries, missing intervals, misaligned open times, weekly UTC alignment and rejection of calendar-month intervals.
+- Exact-head GitHub Actions run `51712848323` failed before runner allocation. Job had `runner_id=0`, zero executed steps and no logs. This is not a code test result.
+- Full backend pytest, FastAPI integration, frontend Node tests and live browser/provider verification remain unverified.
+
+### Remaining risks and next steps
+
+1. Obtain a functioning no-cost test runner for the private API repository; run full pytest, frontend Node tests and compile checks on the exact final head.
+2. Inspect any test failures and fix implementation or fixtures without weakening tests.
+3. Verify server-time and completed-candle metadata against actual Binance/Bybit read-only public responses where permitted.
+4. Verify Technical Analysis and Hourly Analysis in browser after API deployment authorization.
+5. Decide whether durable hourly report history/scheduling is actually required. Current cache/history are process-local and the archive workflow is manual-only; do not imply otherwise.
+6. Verify provider licensing, API CORS and Render deployment/access gates before public release.
+
+No paid services, secrets, account endpoints, trading, orders or production deployment were introduced.
