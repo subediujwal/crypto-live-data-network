@@ -1351,3 +1351,12 @@ Known gaps:
 - Exact-head Actions run `51710218500` failed before any steps; zero steps and no retrievable logs.
 - Isolated logic checks passed, but full repository pytest and FastAPI BUY/SELL/HOLD route integration remain unverified.
 - PR #88 remains draft; no merge or production deploy.
+
+
+## 2026-12-25 — Technical Analysis and Hourly Analysis implementation
+
+- PR #90 created for server-time-verified, contiguous candle validation on the public technical-analysis and AI research-summary routes, including separate Binance/Bybit close-time conventions.
+- Added fixed-interval continuity helper and regression tests; monthly 1M candles fail closed.
+- Hourly report UI and archive metadata corrected: generation is on demand; GitHub Actions archive workflow is manual-only; cache/history are process-local.
+- Exact-head CI run `51712848323` failed before runner allocation with zero steps and no logs. Full tests not verified; isolated Python continuity checks passed.
+- PR #90 remains draft. No production deployment.
