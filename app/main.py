@@ -1016,9 +1016,11 @@ def _get_binance_analysis_payload(
                 ) from exc
         return {"market": market, "analysis": analysis}
 
-    return _BINANCE_ANALYSIS_CACHE.get_or_create(
-        (symbol.strip().upper(), interval, limit), load_candles
-    )
+    # The server-clocked route calculates indicators only after its own
+    # finality/continuity checks. Keep that raw payload separate from analyst
+    # cache entries, which still require a precomputed analysis object.
+    cache_key = (symbol.strip().upper(), interval, limit, server_time_ms is None)
+    return _BINANCE_ANALYSIS_CACHE.get_or_create(cache_key, load_candles)
 
 
 @app.get("/api/v1/analysis/binance/{symbol}", tags=["analysis"])
