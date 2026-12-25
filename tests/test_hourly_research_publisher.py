@@ -505,3 +505,22 @@ def test_publisher_accepts_consistent_bybit_fallback_provenance(monkeypatch):
     report = publisher.fetch_summary("https://example.invalid", "BTCUSDT")
     assert report["request"]["fallback_used"] is True
     assert report["candle_window"]["exchange"] == "bybit"
+
+
+def test_publisher_cli_help_imports_when_invoked_by_path_outside_repo(tmp_path):
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    script = Path(__file__).resolve().parents[1] / "scripts" / "publish_hourly_research.py"
+    result = subprocess.run(
+        [sys.executable, str(script), "--help"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "--base-url" in result.stdout
+    assert "--output-dir" in result.stdout
