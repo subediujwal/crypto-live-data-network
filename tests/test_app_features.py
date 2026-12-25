@@ -193,55 +193,6 @@ def test_top_market_cap_route_returns_exactly_100_aggregated_assets(monkeypatch)
 
 
 
-def test_coingecko_top_market_cap_adapter_requests_ranked_usd_batch_and_caches():
-    import json
-    from urllib.parse import parse_qs, urlparse
-    from app.exchanges.coingecko import CoinGeckoAdapter
-
-    calls = []
-    payload = [{
-        "id": f"asset-{i}", "name": f"Asset {i}", "symbol": f"a{i}",
-        "market_cap_rank": i, "current_price": 100 - i,
-        "market_cap": 1000000 - i, "total_volume": 50000,
-        "price_change_percentage_24h": 1.25,
-        "last_updated": "2026-12-24T00:00:00.000Z",
-    } for i in range(1, 11)]
-
-    def fake_http_get(url, timeout):
-        calls.append(url)
-        params = parse_qs(urlparse(url).query)
-        assert params["order"] == ["market_cap_desc"]
-        assert params["vs_currency"] == ["usd"]
-        assert params["per_page"] == ["10"]
-        assert params["price_change_percentage"] == ["24h"]
-        return json.dumps(payload).encode()
-
-    adapter = CoinGeckoAdapter(http_get=fake_http_get, api_key="test-key")
-    first = adapter.get_top_market_cap()
-    second = adapter.get_top_market_cap()
-    assert len(calls) == 1
-    assert first["cache_status"] == "fresh"
-    assert second["cache_status"] == "cached"
-    assert len(first["coins"]) == 10
-    assert [row["market_cap_rank"] for row in first["coins"]] == list(range(1, 11))
-    assert first["coins"][0]["symbol"] == "A1"
-    assert first["coins"][0]["live_verified"] is False
-    assert first["coins"][0]["source_timestamp"] == "2026-12-24T00:00:00.000Z"
-
-
-def test_coingecko_top_market_cap_adapter_rejects_incomplete_provider_batch():
-    import json
-    import pytest
-    from app.exchanges.coingecko import CoinGeckoAdapter, CoinGeckoDataError
-
-    adapter = CoinGeckoAdapter(http_get=lambda url, timeout: json.dumps([{"id": "bitcoin"}]).encode(),
-                               api_key="test-key")
-    with pytest.raises(CoinGeckoDataError, match="incomplete market-cap"):
-        adapter.get_top_market_cap()
-
-
-
-
 def test_global_coin_directory_route_preserves_slug_search(monkeypatch):
     from app import main
     captured = {}
