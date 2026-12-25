@@ -23,6 +23,8 @@ jobs:
           ref: main
           fetch-depth: 1
       - name: Collect hourly research from the read-only API
+        id: collect
+        continue-on-error: true
         run: python scripts/publish_hourly_research.py
       - name: Publish latest attempt, last successful report and bounded history
         run: |
@@ -39,3 +41,9 @@ jobs:
             git pull --rebase origin main
             git push origin HEAD:main
           fi
+
+      - name: Mark an all-unavailable publisher result as failed
+        if: steps.collect.outcome == 'failure'
+        run: |
+          echo "The hourly report was saved, but all requested markets were unavailable."
+          exit 1
