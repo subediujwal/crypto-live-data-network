@@ -481,7 +481,7 @@ test("Technical Analysis provenance reports Binance clock, source/receipt age an
     source: "Binance Spot REST API", symbol: "BTCUSDT", timeframe: "1h",
     freshness: { status: "fresh", source_age_ms: 900, receipt_age_ms: 1200 },
     latest_completed_candle_close_time: "2026-12-25T12:00:00.000Z",
-    completion_time_reference: "exchange_server_time",
+    completion_time_reference: "exchange_server_time", candle_continuity: "verified",
     completion_time_timestamp: "2026-12-25T12:00:01.000Z",
     received_at: "2026-12-25T12:00:00.100Z",
     candle_cache_status: "cached", candle_cache_age_seconds: 4.5,
@@ -490,6 +490,7 @@ test("Technical Analysis provenance reports Binance clock, source/receipt age an
   assert.match(metadata, /Binance Spot REST API/);
   assert.match(metadata, /FRESH/);
   assert.match(metadata, /server-time verified/);
+  assert.match(metadata, /continuity verified/);
   assert.match(metadata, /source age 900 ms/);
   assert.match(metadata, /receipt age 1200 ms/);
   assert.match(metadata, /cached \(4\.500 s\)/);
