@@ -1525,3 +1525,5 @@ Known gaps:
 - During local execution, the candle-gap test itself was found to mutate only open time, producing an invalid candle boundary before the intended gap check. Fixed the regression fixture to shift both open and close timestamps, preserving candle boundary validity; the 12-case local engine test then passed.
 - These are targeted local checks of copied source/snippets, **not** the full repository test suite or exact-commit CI. Adapter, API, request-budget, full frontend regression and integration tests remain unverified until Actions can allocate a runner.
 
+
+- Ran four isolated local candidate-discovery adapter harness tests against the copied method: ranking/filtering, server-time validation, caching, stale-cache rejection and parameter validation; all four passed. These are targeted harness checks, not the full adapter or application test suite.
