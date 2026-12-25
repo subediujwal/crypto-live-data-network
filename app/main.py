@@ -1,6 +1,6 @@
 """Versioned API and responsive web application."""
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import html
 import json
@@ -946,6 +946,22 @@ def get_research_summary(
             else market.get("source_timestamp")
         )
         source_time = parse_utc_time(source_time_value)
+        if source_time is None:
+            raise ExchangeDataError("The exchange server-time reference is missing or invalid.")
+        for candle in candles:
+            opened = parse_utc_time(candle.get("open_time"))
+            closed = parse_utc_time(candle.get("close_time"))
+            if opened is None or closed is None:
+                raise ExchangeDataError("A candle is missing a valid timezone-aware timestamp.")
+            if opened > source_time + timedelta(milliseconds=5_000):
+                raise ExchangeDataError("The candle window contains a future-dated candle open.")
+            expected_closed = (
+                closed < source_time
+                if market.get("exchange") == "binance"
+                else closed <= source_time
+            )
+            if candle.get("is_closed") is not expected_closed:
+                raise ExchangeDataError("Candle finality metadata disagrees with exchange server time.")
         latest_closed = next((item for item in reversed(candles) if item.get("is_closed") is True), None)
         latest_close = parse_utc_time(latest_closed.get("close_time")) if latest_closed else None
         if source_time is None or latest_close is None:
