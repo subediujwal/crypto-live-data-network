@@ -47,10 +47,12 @@ def _snapshot(direction="LONG"):
         "order_book": {
             "status": "available", "spread_bps": 2.0,
             "source_timestamp": _iso(now - timedelta(seconds=1)),
+            "received_at": _iso(now),
         },
         "mark_funding": {
             "status": "available", "mark_price": "104" if direction == "LONG" else "106",
             "source_timestamp": _iso(now - timedelta(seconds=1)),
+            "received_at": _iso(now),
         },
     }
 
@@ -112,3 +114,13 @@ def test_scalping_requires_binance_server_time_finality_and_matching_symbol():
 def test_scalping_rejects_invalid_symbol():
     with pytest.raises(ValueError):
         build_futures_scalping_report("BTCEUR", _snapshot())
+
+
+def test_scalping_rejects_stale_receipt_even_when_book_and_mark_event_times_are_fresh():
+    snapshot = _snapshot()
+    old_receipt = datetime.now(timezone.utc) - timedelta(minutes=1)
+    snapshot["order_book"]["received_at"] = _iso(old_receipt)
+    snapshot["mark_funding"]["received_at"] = _iso(old_receipt)
+    report = build_futures_scalping_report("BTCUSDT", snapshot)
+    assert report["signal"] == "HOLD"
+    assert report["scenario"] is None
