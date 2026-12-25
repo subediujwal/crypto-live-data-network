@@ -1228,3 +1228,13 @@ PR #90: https://github.com/subediujwal/crypto-live-data-network/pull/90, branch 
 - CoinLore API page and general ToS conflict on public redistribution. Written provider clarification is required before public website display. CoinPaprika Free is personal-use only and redistribution/customer-facing display is a separate licensing gate. No paid plan authorized.
 - PR #5 in New-research remains draft; its exact-head CI passed but browser smoke was skipped. Its CoinLore-backed public search must remain behind the licence gate.
 - Do not ask the user to run local commands; they have no computer. Keep PR #90 draft until exact-head CI actually executes, full tests pass and independent browser/API verification is possible. No production deployment authorized.
+
+
+## 2026-12-25 — PR #90 exact-head CI and UI follow-up
+
+- Current PR #90 head: d1d646208f9427416fbc35c9cb5f8bded5d1cac9. GitHub reports structurally mergeable=true; PR remains draft.
+- Latest exact-head Actions run: 51713861370. It failed before runner steps; job contains zero steps and no retrievable logs. No repository tests ran. Earlier run 51712848323 also failed before runner allocation.
+- Additional UI fixes now present on PR #90 branch: Run Technical Analysis button is wired; changing timeframe refreshes both chart and indicators; UI requires completed_candles_only=true and at least 34 completed candles; missing indicator values are rendered safely; source/completion/cache provenance is shown.
+- Hourly report cards now show the actual source venue and last completed candle close. These changes are covered by new frontend source regressions, but those tests have not run due runner allocation failure.
+- Duplicate PR #91 is closed, unmerged; its unique useful changes were transferred into PR #90. Continue only on PR #90.
+- Keep PR #90 draft. No merge/deploy until no-cost exact-head CI executes and passes; no paid resources.
