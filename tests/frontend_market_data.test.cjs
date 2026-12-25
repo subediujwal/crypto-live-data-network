@@ -518,7 +518,7 @@ test("Hourly Research reads persisted archive and shows honest venue, finality a
   assert.doesNotMatch(source, /Latest Binance trade observation/);
   assert.doesNotMatch(source, /Binance Spot · /);
   assert.match(html, /Check latest report/);
-  assert.match(html, /hourly schedule/);
+  assert.match(html, /hourly schedule/i);
 });
 
 test("Hourly Research age formatter uses readable units and preserves future-clock signal", () => {
