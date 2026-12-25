@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from decimal import Decimal, InvalidOperation
 import json
+import threading
+import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -19,6 +22,66 @@ class BybitAdapter:
     def __init__(self, http_get=None, timeout_seconds: float = 6.0):
         self._http_get = http_get or self._default_http_get
         self.timeout_seconds = timeout_seconds
+        self._request_lock = threading.Lock()
+        self._cooldown_until = 0.0
+        self._cooldown_status = None
+
+    @staticmethod
+    def _retry_delay(value: str | None, status_code: int) -> float:
+        """Parse Retry-After and apply a conservative venue-wide cooldown."""
+        if value:
+            try:
+                return max(1.0, min(86_400.0, float(value.strip())))
+            except (TypeError, ValueError):
+                try:
+                    retry_at = parsedate_to_datetime(value)
+                    if retry_at.tzinfo is None:
+                        retry_at = retry_at.replace(tzinfo=timezone.utc)
+                    return max(1.0, min(
+                        86_400.0,
+                        (retry_at - datetime.now(timezone.utc)).total_seconds(),
+                    ))
+                except (TypeError, ValueError, OverflowError):
+                    pass
+        return 300.0 if status_code in (403, 451) else 120.0 if status_code == 418 else 60.0
+
+    def _request_bytes(self, url: str, timeout: float) -> bytes:
+        """Serialize venue calls and enforce shared access/rate-limit cooldowns."""
+        with self._request_lock:
+            remaining = self._cooldown_until - time.monotonic()
+            if remaining > 0:
+                raise ExchangeDataError(
+                    "Bybit requests paused by the shared access/rate-limit cooldown.",
+                    status_code=self._cooldown_status,
+                    retry_after=str(max(1, int(remaining + 0.999))),
+                )
+            try:
+                return self._http_get(url, timeout)
+            except ExchangeDataError as exc:
+                if exc.status_code not in (403, 418, 429, 451):
+                    raise
+                delay = self._retry_delay(exc.retry_after, exc.status_code)
+                self._cooldown_until = time.monotonic() + delay
+                self._cooldown_status = exc.status_code
+                raise ExchangeDataError(
+                    str(exc), status_code=exc.status_code,
+                    retry_after=str(max(1, int(delay + 0.999))),
+                    response_detail=exc.response_detail,
+                ) from exc
+
+    def _raise_api_error(self, payload: dict, endpoint: str):
+        error = self._api_error(payload, endpoint)
+        if error.status_code in (403, 418, 429, 451):
+            with self._request_lock:
+                delay = self._retry_delay(error.retry_after, error.status_code)
+                self._cooldown_until = time.monotonic() + delay
+                self._cooldown_status = error.status_code
+            raise ExchangeDataError(
+                str(error), status_code=error.status_code,
+                retry_after=str(max(1, int(delay + 0.999))),
+                response_detail=error.response_detail,
+            ) from error
+        raise error
 
     @staticmethod
     def _http_error_detail(exc: HTTPError):
@@ -87,7 +150,7 @@ class BybitAdapter:
             raise ValueError("category must be spot, linear, or inverse.")
         url = f"{self.base_url}/v5/market/tickers?{urlencode({'category': category, 'symbol': normalized})}"
         try:
-            payload = json.loads(self._http_get(url, self.timeout_seconds).decode("utf-8"))
+            payload = json.loads(self._request_bytes(url, self.timeout_seconds).decode("utf-8"))
         except ExchangeDataError:
             raise
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -95,7 +158,7 @@ class BybitAdapter:
         if not isinstance(payload, dict):
             raise ExchangeDataError("Bybit returned a non-object ticker response.")
         if payload.get("retCode") != 0:
-            raise self._api_error(payload, "ticker endpoint")
+            raise self._raise_api_error(payload, "ticker endpoint")
         rows = payload.get("result", {}).get("list", [])
         if not isinstance(rows, list) or not rows or rows[0].get("symbol") != normalized:
             raise ExchangeDataError("Bybit returned no ticker for the requested symbol.")
@@ -140,7 +203,7 @@ class BybitAdapter:
         if not isinstance(payload, dict):
             raise ExchangeDataError("Bybit returned a non-object recent-trade response.")
         if payload.get("retCode") != 0:
-            raise self._api_error(payload, "recent-trade endpoint")
+            raise self._raise_api_error(payload, "recent-trade endpoint")
         result = payload.get("result")
         rows = result.get("list") if isinstance(result, dict) else None
         if not isinstance(rows, list) or not rows:
@@ -221,7 +284,7 @@ class BybitAdapter:
         provider_interval, interval_seconds = intervals[interval]
         url = f"{self.base_url}/v5/market/kline?{urlencode({'category': category, 'symbol': normalized, 'interval': provider_interval, 'limit': limit})}"
         try:
-            payload = json.loads(self._http_get(url, self.timeout_seconds if timeout_seconds is None else timeout_seconds).decode("utf-8"))
+            payload = json.loads(self._request_bytes(url, self.timeout_seconds if timeout_seconds is None else timeout_seconds).decode("utf-8"))
         except ExchangeDataError:
             raise
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -229,7 +292,7 @@ class BybitAdapter:
         if not isinstance(payload, dict):
             raise ExchangeDataError("Bybit returned a non-object kline response.")
         if payload.get("retCode") != 0:
-            raise self._api_error(payload, "kline endpoint")
+            raise self._raise_api_error(payload, "kline endpoint")
         result = payload.get("result")
         rows = result.get("list") if isinstance(result, dict) else None
         if not isinstance(rows, list) or not rows:
