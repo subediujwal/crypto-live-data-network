@@ -108,3 +108,12 @@ def test_analysis_rejects_missing_ohlcv_fields():
     del candles[10]["open"]
     with pytest.raises(ValueError, match="complete OHLCV fields"):
         analyze_candles(candles)
+
+
+def test_analysis_rejects_non_mapping_rows_even_when_finality_metadata_is_present():
+    candles = _valid_ohlcv_candles()
+    for candle in candles:
+        candle["is_closed"] = True
+    candles[20] = None
+    with pytest.raises(ValueError, match="Every candle must be a mapping"):
+        analyze_candles(candles)
