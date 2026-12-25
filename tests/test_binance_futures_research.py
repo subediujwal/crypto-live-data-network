@@ -679,3 +679,20 @@ def test_futures_scalping_candidate_universe_rejects_boolean_market_numbers(fiel
     result = BinanceFuturesResearchAdapter(http_get=http_get).get_scalping_candidates(limit=5)
     assert result["candidates"] == []
     assert result["stale_or_invalid_tickers_excluded"] == 1
+
+
+
+def test_futures_scalping_endpoint_attempt_count_excludes_shared_cooldown_rejections():
+    calls = []
+
+    def http_get(url, timeout):
+        calls.append(url)
+        raise BinanceFuturesResearchError("temporary upstream failure", status_code=503)
+
+    result = BinanceFuturesResearchAdapter(http_get=http_get).get_scalping_research("BTCUSDT")
+
+    # The first actual request receives HTTP 503 and activates the adapter cooldown.
+    # Later logical endpoint lookups are rejected locally and must not inflate this count.
+    assert len(calls) == 1
+    assert result["endpoint_attempt_count"] == len(calls)
+    assert result["signal"] if "signal" in result else result["research_type"] == "binance_usdm_futures_scalping_evidence"
