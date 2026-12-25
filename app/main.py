@@ -1061,7 +1061,9 @@ def get_binance_analysis(
                 f"Binance candle analysis could not be computed: {exc}"
             ) from exc
 
-        market = payload["market"]
+        market = payload.get("market") if isinstance(payload, dict) else None
+        if not isinstance(market, dict):
+            raise ExchangeDataError("Binance returned an invalid candle response object.")
         if market.get("exchange") != "binance" or market.get("symbol") != normalized:
             raise ExchangeDataError("Binance returned a mismatched exchange or symbol.")
         if market.get("timeframe") != interval:
