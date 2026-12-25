@@ -277,6 +277,57 @@ class BinanceSpotAdapter:
             "fallback": None,
         }
 
+
+    def get_all_24h_stats(self) -> dict:
+        """Fetch the venue-wide rolling 24-hour ticker snapshot in one public request.
+
+        Binance does not attach a latest-trade event timestamp to these rolling
+        statistics. This is screening evidence only, never live-trade verification.
+        """
+        url = f"{self.base_url}/api/v3/ticker/24hr"
+        payload = self._get_json(url)
+        if not isinstance(payload, list):
+            raise ExchangeDataError("Binance returned an invalid all-symbol 24-hour ticker payload.")
+        received = datetime.now(timezone.utc)
+        rows = []
+        seen = set()
+        for item in payload:
+            if not isinstance(item, dict):
+                continue
+            symbol = item.get("symbol")
+            if not isinstance(symbol, str) or not re.fullmatch(r"[A-Z0-9]{5,30}", symbol):
+                continue
+            if symbol in seen:
+                continue
+            seen.add(symbol)
+            try:
+                quote_volume = self._decimal(item.get("quoteVolume"), "quote volume")
+                last_price = self._decimal(item.get("lastPrice"), "last price", positive=True)
+                change_percent = Decimal(str(item.get("priceChangePercent")))
+                trade_count = int(item.get("count"))
+                if not change_percent.is_finite() or trade_count < 0:
+                    continue
+            except (ExchangeDataError, InvalidOperation, TypeError, ValueError, OverflowError):
+                continue
+            rows.append({
+                "symbol": symbol,
+                "quote_volume": quote_volume,
+                "last_price": last_price,
+                "price_change_percent": str(change_percent),
+                "trade_count": trade_count,
+                "data_status": "rolling_24h_statistics_unverified",
+                "live_verified": False,
+            })
+        rows.sort(key=lambda row: row["symbol"])
+        return {
+            "exchange": self.exchange, "source": self.source, "source_url": url,
+            "received_at": received.isoformat(), "source_timestamp": None,
+            "data_status": "rolling_24h_ticker_snapshot",
+            "live_verified": False, "symbol_count": len(rows), "symbols": rows,
+            "fallback": None,
+        }
+
+
     def get_price(self, symbol: str) -> dict:
         normalized = self._validate_symbol(symbol)
         url = f"{self.base_url}/api/v3/ticker/price?{urlencode({'symbol': normalized})}"
