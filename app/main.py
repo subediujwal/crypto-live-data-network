@@ -577,12 +577,14 @@ def get_multi_timeframe_analysis(
     require_server_time: bool = False,
 ) -> dict:
     """Compare separate Binance timeframes, caching candles but refreshing the trade."""
+    request_deadline = (
+        time.monotonic() + MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS
+        if require_server_time else None
+    )
+
     def load_candle_bundle():
         results = []
-        deadline = (
-            time.monotonic() + MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS
-            if require_server_time else None
-        )
+        deadline = request_deadline
         server_time_ms = None
         server_time_error = None
         restricted_error = None
@@ -777,9 +779,32 @@ def get_multi_timeframe_analysis(
             "deadline_exceeded": any(item.get("deadline_exceeded") is True for item in results),
         }
 
-    bundle, cache_status, cache_age = _MULTI_TIMEFRAME_CANDLE_CACHE.get_or_create(
-        (symbol.strip().upper(), limit, require_server_time), load_candle_bundle
-    )
+    try:
+        cache_timeout = None
+        if request_deadline is not None:
+            cache_timeout = request_deadline - time.monotonic()
+            if cache_timeout <= 0:
+                raise TimeoutError("Multi-timeframe request deadline expired before cache access.")
+        bundle, cache_status, cache_age = _MULTI_TIMEFRAME_CANDLE_CACHE.get_or_create(
+            (symbol.strip().upper(), limit, require_server_time), load_candle_bundle,
+            timeout_seconds=cache_timeout,
+        )
+    except TimeoutError:
+        deadline_rows = [{
+            "timeframe": interval, "exchange": "binance",
+            "data_status": "unavailable", "live_verified": False,
+            "error": "Multi-timeframe request deadline expired while waiting for the shared candle load.",
+            "deadline_exceeded": True,
+            "fallback": {"used": False, "from": None, "primary_error": None,
+                         "primary_upstream_status": None},
+        } for interval in ("1h", "4h", "1d")]
+        bundle = {
+            "results": deadline_rows, "exchanges": [], "fallback_used": False,
+            "server_time_error": {"source": "binance", "error": "Request deadline expired before the candle bundle became available.",
+                                  "upstream_status": None, "retry_after": None},
+            "restricted_provider": False, "deadline_exceeded": True,
+        }
+        cache_status, cache_age = "deadline_exceeded", None
     results = bundle["results"]
     exchanges = bundle["exchanges"]
     fallback_used = bundle["fallback_used"]
@@ -788,12 +813,23 @@ def get_multi_timeframe_analysis(
     market_observation_error = None
     if len(successful) == 3 and exchanges == ["binance"]:
         try:
-            # The trade is intentionally fetched on every request; it is never cached with historical candles.
-            market_observation = binance_adapter.get_recent_trade(symbol)
+            # The fresh trade shares the same request deadline and is never cached.
+            if request_deadline is not None:
+                remaining = request_deadline - time.monotonic()
+                if remaining <= 0:
+                    raise ExchangeDataError(
+                        "Multi-timeframe request deadline expired before the fresh trade observation."
+                    )
+                market_observation = binance_adapter.get_recent_trade(
+                    symbol, timeout_seconds=min(binance_adapter.timeout_seconds, remaining)
+                )
+            else:
+                market_observation = binance_adapter.get_recent_trade(symbol)
         except ExchangeDataError as exc:
             market_observation_error = {
                 "exchange": "binance", "error": str(exc),
                 "upstream_status": exc.status_code, "retry_after": exc.retry_after,
+                "deadline_exceeded": "deadline expired" in str(exc).lower(),
             }
     else:
         market_observation_error = {
@@ -822,6 +858,10 @@ def get_multi_timeframe_analysis(
             MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS if require_server_time else None
         ),
         "candle_bundle_deadline_exceeded": bundle.get("deadline_exceeded", False),
+        "request_deadline_exceeded": (
+            bundle.get("deadline_exceeded", False)
+            or bool(isinstance(market_observation_error, dict) and market_observation_error.get("deadline_exceeded"))
+        ),
         "live_verified": trade_verified,
         "timeframes": results,
         "limitations": [
