@@ -546,6 +546,41 @@ def test_futures_scalping_candidate_cache_refreshes_when_cached_server_time_is_i
     assert len(calls) == 3
 
 
+def test_futures_scalping_candidate_cache_refreshes_when_candidate_container_is_malformed():
+    calls = []
+    now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+
+    def http_get(url, timeout):
+        calls.append(url)
+        path = urlparse(url).path
+        if path.endswith("exchangeInfo"):
+            payload = {"symbols": [
+                {"symbol": "BTCUSDT", "status": "TRADING", "contractType": "PERPETUAL", "baseAsset": "BTC", "quoteAsset": "USDT"},
+                {"symbol": "ETHUSDT", "status": "TRADING", "contractType": "PERPETUAL", "baseAsset": "ETH", "quoteAsset": "USDT"},
+            ]}
+        elif path.endswith("ticker/24hr"):
+            payload = [{
+                "symbol": "ETHUSDT", "quoteVolume": "50000000", "lastPrice": "100",
+                "priceChangePercent": "1.5", "closeTime": now_ms,
+            }]
+        else:
+            payload = {"serverTime": now_ms}
+        return json.dumps(payload).encode()
+
+    adapter = BinanceFuturesResearchAdapter(http_get=http_get)
+    adapter._cache[("FUTURES_SCALPING_CANDIDATES", "USDT:10000000", 5)] = (time.monotonic(), {
+        "server_time": datetime.now(timezone.utc).isoformat(),
+        "candidates": None,
+        "returned_candidates": 0, "stale_or_invalid_tickers_excluded": 0,
+    })
+
+    report = adapter.get_scalping_candidates(limit=5)
+    assert report["cache_status"] == "fresh"
+    assert [row["symbol"] for row in report["candidates"]] == ["ETHUSDT"]
+    assert report["returned_candidates"] == 1
+    assert len(calls) == 3
+
+
 def test_futures_scalping_candidate_universe_stops_if_server_time_is_unavailable():
     calls = []
 
