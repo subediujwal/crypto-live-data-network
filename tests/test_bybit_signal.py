@@ -1,0 +1,86 @@
+from datetime import datetime, timedelta, timezone
+
+from app.analysis.bybit_signal import build_bybit_signal_report, TIMEFRAMES, INTERVAL_MS
+
+
+def _iso(value):
+    return value.isoformat()
+
+
+def _market(symbol, interval, now):
+    step = INTERVAL_MS[interval]
+    now_ms = int(now.timestamp() * 1000)
+    latest_open_ms = (now_ms // step) * step - step
+    candles = []
+    for index in range(60):
+        open_ms = latest_open_ms - (59-index) * step
+        opened = datetime.fromtimestamp(open_ms / 1000, timezone.utc)
+        closed = opened + timedelta(milliseconds=step)
+        base = 100 + index * 0.2 + (index % 5) * 0.08
+        candles.append({
+            "open_time": _iso(opened), "close_time": _iso(closed),
+            "open": str(base - 0.05), "high": str(base + 0.4),
+            "low": str(base - 0.4), "close": str(base),
+            "volume": "10", "is_closed": closed <= now,
+        })
+    return {
+        "exchange": "bybit", "category": "spot", "symbol": symbol,
+        "timeframe": interval, "source": "Bybit Spot OHLCV",
+        "source_url": "https://api.bybit.com/v5/market/kline",
+        "source_timestamp": _iso(now), "source_age_ms": 0,
+        "received_at": _iso(now), "candles": candles,
+    }
+
+
+def _trade(symbol, now):
+    event = now - timedelta(seconds=2)
+    return {
+        "exchange": "bybit", "category": "spot", "symbol": symbol,
+        "price": "112", "source": "Bybit Spot recent public trade",
+        "source_url": "https://api.bybit.com/v5/market/recent-trade",
+        "source_timestamp": _iso(event), "received_at": _iso(now),
+        "data_status": "verified_recent_trade", "live_verified": True,
+    }
+
+
+def test_bybit_report_uses_exactly_1h_4h_6h_and_same_venue_trade():
+    now = datetime.now(timezone.utc)
+    symbol = "BTCUSDT"
+    markets = {tf: _market(symbol, tf, now) for tf in TIMEFRAMES}
+    report = build_bybit_signal_report(symbol, markets, _trade(symbol, now), _iso(now))
+    assert report["timeframes_used"] == ["1h", "4h", "6h"]
+    assert [row["timeframe"] for row in report["timeframes"]] == ["1h", "4h", "6h"]
+    assert all(row["exchange"] == "bybit" and row["data_status"] == "available" for row in report["timeframes"])
+    assert report["current_market"]["live_verified"] is True
+    assert report["execution_enabled"] is False
+
+
+def test_missing_six_hour_window_forces_hold():
+    now = datetime.now(timezone.utc)
+    symbol = "BTCUSDT"
+    markets = {tf: _market(symbol, tf, now) for tf in TIMEFRAMES if tf != "6h"}
+    report = build_bybit_signal_report(symbol, markets, _trade(symbol, now), _iso(now))
+    assert report["signal"] == "HOLD"
+    assert report["data_quality"]["candle_coverage"] == "incomplete"
+    assert report["timeframes"][2]["data_status"] == "unavailable"
+
+
+def test_wrong_venue_trade_forces_hold():
+    now = datetime.now(timezone.utc)
+    symbol = "BTCUSDT"
+    markets = {tf: _market(symbol, tf, now) for tf in TIMEFRAMES}
+    trade = {**_trade(symbol, now), "exchange": "binance"}
+    report = build_bybit_signal_report(symbol, markets, trade, _iso(now))
+    assert report["signal"] == "HOLD"
+    assert report["current_market"]["live_verified"] is False
+
+
+def test_stale_bybit_trade_forces_hold():
+    now = datetime.now(timezone.utc)
+    symbol = "BTCUSDT"
+    markets = {tf: _market(symbol, tf, now) for tf in TIMEFRAMES}
+    trade = _trade(symbol, now)
+    trade["source_timestamp"] = _iso(now - timedelta(minutes=2))
+    report = build_bybit_signal_report(symbol, markets, trade, _iso(now))
+    assert report["signal"] == "HOLD"
+    assert report["current_market"]["live_verified"] is False
