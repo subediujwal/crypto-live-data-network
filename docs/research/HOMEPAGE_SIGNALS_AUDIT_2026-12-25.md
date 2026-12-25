@@ -85,3 +85,10 @@ No exchange credentials, account endpoints, trading orders, automated trading, p
 - The frontend manual reload now calls /api/v1/analysis/homepage-signals?force_refresh=true. The backend honours the force flag only after min(cached report TTL, 60 seconds) has elapsed; during cooldown it returns the cached report and labels cache_status=cached.
 - Added backend test test_homepage_manual_refresh_bypasses_cache_after_cooldown and frontend test manual homepage reload requests a rate-limited fresh scan. The endpoint's limitations text now documents the 300/60/15-second adaptive cache periods.
 - Current app/test head after these changes is recorded in the project handoff; full CI remains blocked by Actions jobs with no exposed steps.
+
+
+## Concurrent refresh availability
+
+- Found that a request arriving while another refresh held the lock always received 503, even if a valid cached report was available. The lock-contention path now serves the still-valid cache immediately; it returns 503 only when there is no usable cached report. This keeps the home page available to concurrent visitors without waiting on the upstream scan.
+- Added regression test test_homepage_signal_serves_valid_cache_during_another_refresh, checking cached response and cache age under lock contention.
+- Manual refresh UI also displays the cached/fresh status returned by the server; force refresh remains protected by the cooldown.
