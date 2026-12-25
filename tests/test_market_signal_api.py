@@ -246,3 +246,105 @@ def test_signal_handler_returns_hold_for_stale_recent_trade(monkeypatch):
     assert report["signal"] == "HOLD"
     assert report["current_market"]["price"] is None
     assert report["current_market"]["live_verified"] is False
+
+
+
+def test_homepage_signal_endpoint_returns_five_source_gated_markets_and_caches(monkeypatch):
+    monkeypatch.setattr(main, "HOMEPAGE_SIGNAL_SYMBOLS", ("BTCUSDT", "ETHUSDT", "BNBUSDT", "XRPUSDT", "SOLUSDT"))
+    calls = []
+
+    def fake_signal(symbol):
+        calls.append(symbol)
+        return {
+            "symbol": symbol,
+            "signal": "BUY" if symbol == "BTCUSDT" else "HOLD",
+            "research_status": "conditional_scenario" if symbol == "BTCUSDT" else "no_opportunity",
+            "price": 100.0 if symbol == "BTCUSDT" else None,
+            "quote_currency": "USDT",
+            "live_verified": symbol == "BTCUSDT",
+            "source_timestamp": datetime.now(timezone.utc).isoformat() if symbol == "BTCUSDT" else None,
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "data_quality": {"reasons": [] if symbol == "BTCUSDT" else ["No eligible setup."]},
+        }
+
+    monkeypatch.setattr(main, "_homepage_signal_for_symbol", fake_signal)
+    monkeypatch.setattr(main, "_homepage_signal_cache", {"cached_at": 0.0, "report": None})
+
+    first = client.get("/api/v1/analysis/homepage-signals")
+    assert first.status_code == 200
+    payload = first.json()
+    assert payload["report_type"] == "homepage_multi_coin_signals"
+    assert payload["coverage"] == ["BTCUSDT", "ETHUSDT", "BNBUSDT", "XRPUSDT", "SOLUSDT"]
+    assert [item["symbol"] for item in payload["results"]] == payload["coverage"]
+    assert [item["signal"] for item in payload["results"]] == ["BUY", "HOLD", "HOLD", "HOLD", "HOLD"]
+    assert payload["results"][0]["live_verified"] is True
+    assert payload["results"][1]["price"] is None
+    assert len(calls) == 5
+
+    second = client.get("/api/v1/analysis/homepage-signals")
+    assert second.status_code == 200
+    assert second.json()["cache_status"] == "cached"
+    assert len(calls) == 5
+
+
+
+def test_homepage_signal_endpoint_fails_fast_when_another_refresh_holds_lock():
+    assert main._homepage_signal_lock.acquire(blocking=False)
+    try:
+        response = client.get("/api/v1/analysis/homepage-signals")
+    finally:
+        main._homepage_signal_lock.release()
+
+    assert response.status_code == 503
+    assert response.headers["retry-after"] == "1"
+    assert response.json()["detail"]["data_status"] == "temporarily_unavailable"
+
+
+
+def test_homepage_signal_uses_one_shared_deadline_for_all_five_markets(monkeypatch):
+    from types import SimpleNamespace
+
+    clock = [100.0]
+    timeouts = []
+    cancelled = []
+
+    class FakeFuture:
+        def __init__(self, symbol):
+            self.symbol = symbol
+
+        def result(self, timeout):
+            timeouts.append(timeout)
+            clock[0] += 10.0
+            return {
+                "symbol": self.symbol, "signal": "HOLD",
+                "research_status": "no_opportunity", "price": None,
+                "quote_currency": "USDT", "live_verified": False,
+                "source_timestamp": None, "generated_at": datetime.now(timezone.utc).isoformat(),
+                "data_quality": {"reasons": ["No eligible setup."]},
+            }
+
+        def cancel(self):
+            cancelled.append(self.symbol)
+            return True
+
+    class FakeExecutor:
+        def submit(self, function, symbol):
+            return FakeFuture(symbol)
+
+    monkeypatch.setattr(main, "_homepage_signal_lock", main.threading.Lock())
+    monkeypatch.setattr(main, "_homepage_signal_cache", {"cached_at": 0.0, "report": None})
+    monkeypatch.setattr(main, "_ANALYST_FETCH_EXECUTOR", FakeExecutor())
+    monkeypatch.setattr(main, "HOMEPAGE_SIGNAL_SYMBOLS", ("BTCUSDT", "ETHUSDT", "BNBUSDT", "XRPUSDT", "SOLUSDT"))
+    monkeypatch.setattr(main, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+
+    response = client.get("/api/v1/analysis/homepage-signals")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "partial"
+    assert len(payload["results"]) == 5
+    assert timeouts == [25.0, 15.0, 5.0]
+    assert cancelled == ["XRPUSDT", "SOLUSDT"]
+    assert [item["research_status"] for item in payload["results"]] == [
+        "no_opportunity", "no_opportunity", "no_opportunity", "timeout", "timeout",
+    ]
