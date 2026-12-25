@@ -1467,3 +1467,13 @@ Known gaps:
 - Render confirms the new instance started, passed `/api/v1/health` checks, and returned HTTP 200 for its root-page health request. No user-originated request for the new fingerprinted asset URLs has yet appeared in the logs, so actual client-side rendering remains pending confirmation.
 - GitHub Actions run `51767951275` failed before runner allocation: job `160038259784` has `steps=[]`, `runner_id=0`, and no runner name. Automated tests were NOT executed; do not claim they passed. The regression test is committed at `tests/test_homepage_cache_busting.py`.
 - Next verification: owner should open the production homepage once after this release. Check Render logs for HTTP 200 on the two fingerprinted static asset URLs; if they appear, the browser fetched the new CSS and JavaScript. Ask the owner whether the redesigned dark dashboard is now visible. Do not make another deployment unless evidence shows a remaining defect.
+
+
+## 2026-12-26 — Homepage research scheduling copy corrected
+
+- Draft PR #128 branch `fix/homepage-market-leaders` now describes the research workspace as on-demand, removes the estimated "next scheduled check", and changes empty/error labels to avoid claiming an active hourly schedule.
+- The source-of-truth code was rechecked: `.github/workflows/hourly-research.yml` on production `main` has only `workflow_dispatch`; it does not define a cron schedule. `/api/v1/research/hourly/latest` generates a report on demand and caches complete results for up to one hour in process memory; history is process-local (max 24) and resets when Render Free restarts/sleeps.
+- README now reflects that actual architecture, distinguishes the legacy route name from automatic scheduling, and states PR #121's 1h/4h/6h proposal is still draft/unverified while current main remains 1h/4h/1d.
+- Added frontend regression test that rejects automatic/hourly schedule labels, next-check output, delayed-schedule state, and scheduled-success copy.
+- PR #128 branch head after UI/test changes: `fc8c3aafa0286500b4092df30f62519186880395`. Push run `51840533916` / job `160270016398` and PR run `51840524848` / job `160269986783` both failed before steps (`steps=null`, no logs). No frontend tests, JavaScript syntax check, backend tests, browser checks, or production verification ran.
+- The homepage market-leaders rendering fix is also in this draft PR; it has no verified browser run and is not deployed. No production deployment or merge was performed.

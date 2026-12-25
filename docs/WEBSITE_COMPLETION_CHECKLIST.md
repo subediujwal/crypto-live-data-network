@@ -660,3 +660,13 @@ Implementation branch is draft work only; the live site is unchanged.
 - [ ] End-user browser verification of the rendered dark theme and fingerprinted CSS/JS responses is still pending. The available web retrieval client cannot access this Render host; ask owner to open the site and hard-refresh once, then inspect Render request logs for the new asset URLs if further proof is needed.
 - [ ] GitHub Actions runner allocation remains unavailable; automated pytest/CI checks were not executed. Eight independent source-level static checks passed earlier, but must not be represented as automated tests.
 - Note: production release was intentionally made at the owner's explicit request despite the disclosed CI and browser-visual verification gaps.
+
+
+## 2026-12-26 — Homepage research scheduling copy corrected
+
+- Draft PR #128 branch `fix/homepage-market-leaders` now describes the research workspace as on-demand, removes the estimated "next scheduled check", and changes empty/error labels to avoid claiming an active hourly schedule.
+- The source-of-truth code was rechecked: `.github/workflows/hourly-research.yml` on production `main` has only `workflow_dispatch`; it does not define a cron schedule. `/api/v1/research/hourly/latest` generates a report on demand and caches complete results for up to one hour in process memory; history is process-local (max 24) and resets when Render Free restarts/sleeps.
+- README now reflects that actual architecture, distinguishes the legacy route name from automatic scheduling, and states PR #121's 1h/4h/6h proposal is still draft/unverified while current main remains 1h/4h/1d.
+- Added frontend regression test that rejects automatic/hourly schedule labels, next-check output, delayed-schedule state, and scheduled-success copy.
+- PR #128 branch head after UI/test changes: `fc8c3aafa0286500b4092df30f62519186880395`. Push run `51840533916` / job `160270016398` and PR run `51840524848` / job `160269986783` both failed before steps (`steps=null`, no logs). No frontend tests, JavaScript syntax check, backend tests, browser checks, or production verification ran.
+- The homepage market-leaders rendering fix is also in this draft PR; it has no verified browser run and is not deployed. No production deployment or merge was performed.

@@ -347,8 +347,8 @@ test("dark homepage dashboard renders only provider-backed prices and Top 100 mo
   assert.match(source, /renderHomeMarketBoard\(data\)/);
   assert.match(source, /24h movers are ranked only within this returned Top 100 dataset/);
   assert.match(source, /const stable=new Set\(\["USDT","USDC","DAI"/);
-  assert.match(source, /\.sort\(\(a,b\)=>Number\(b\.change_24h_pct\)-Number\(a\.change_24h_pct\)\)/);
-  assert.match(source, /\.sort\(\(a,b\)=>Number\(a\.change_24h_pct\)-Number\(b\.change_24h_pct\)\)/);
+  assert.match(source, /\.sort\(\(a,b\)=>changeOf\(b\)-changeOf\(a\)\)/);
+  assert.match(source, /\.sort\(\(a,b\)=>changeOf\(a\)-changeOf\(b\)\)/);
   assert.match(source, /homePrice\)homePrice\.textContent=fmt\(trade\.price,"USD"\)/);
   assert.match(source, /homeStatus\)homeStatus\.textContent=status/);
   assert.match(cssForTest, /body:not\(\[data-view\]\)\{--bg:#0b1019/);
@@ -433,4 +433,22 @@ test("homepage treats missing 24h changes as unavailable and excludes them from 
   assert.doesNotMatch(elements.get("home-gainers").innerHTML, /BTC|USDT|MISS/);
   assert.match(elements.get("home-losers").innerHTML, /BET/);
   assert.doesNotMatch(elements.get("home-losers").innerHTML, /BTC|USDT|MISS/);
+});
+
+
+test("homepage describes research as on-demand and does not imply an active hourly schedule", () => {
+  assert.match(html, /ON-DEMAND RESEARCH/);
+  assert.match(html, /<h2>Market research<\/h2>/);
+  assert.match(html, /The report is generated on demand by the research API/);
+  assert.doesNotMatch(html, /AUTOMATIC RESEARCH|HOURLY TARGET|Next scheduled check|scheduled GitHub Actions workflow/i);
+  assert.doesNotMatch(html, /id="research-next-at"/);
+  const rendererStart = source.indexOf("function renderHourlyResearch(report){");
+  const rendererEnd = source.indexOf("\nasync function loadHourlyResearch", rendererStart);
+  assert.notEqual(rendererStart, -1);
+  assert.notEqual(rendererEnd, -1);
+  const renderer = source.slice(rendererStart, rendererEnd);
+  assert.doesNotMatch(renderer, /research-next-at|SCHEDULE DELAYED|scheduled research completed|hourly schedule appears overdue/i);
+  assert.match(renderer, /Latest research report loaded/);
+  assert.match(renderer, /REPORT STALE/);
+  assert.match(source, /title:"Market Research",description:"On-demand BTC/);
 });

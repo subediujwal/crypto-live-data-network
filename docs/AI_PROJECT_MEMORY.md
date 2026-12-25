@@ -103,3 +103,13 @@ Build a reliable, secure cryptocurrency market-data and research workspace for C
 - Verification limitation: GitHub Actions exact-head run 51766287625 failed before runner allocation; job 160032903888 has steps=null. Automated tests were NOT executed and must not be reported as passed. Prior source-level syntax/static checks remain the only local verification.
 - Post-deploy discrepancy requiring follow-up: the web retrieval inspection of the public root URL still returned the previous research-first homepage content even after Render reported the new commit live. This may be retrieval/cache staleness, but end-user browser rendering has not yet been independently confirmed. Ask owner to hard-refresh / use a private tab and capture screenshot if old view persists; then inspect actual response/cache/static asset paths before further changes.
 - Do not redeploy for documentation-only commits; Render autoDeploy is off. Do not modify the separate New-research repository.
+
+
+## 2026-12-26 — Homepage research scheduling copy corrected
+
+- Draft PR #128 branch `fix/homepage-market-leaders` now describes the research workspace as on-demand, removes the estimated "next scheduled check", and changes empty/error labels to avoid claiming an active hourly schedule.
+- The source-of-truth code was rechecked: `.github/workflows/hourly-research.yml` on production `main` has only `workflow_dispatch`; it does not define a cron schedule. `/api/v1/research/hourly/latest` generates a report on demand and caches complete results for up to one hour in process memory; history is process-local (max 24) and resets when Render Free restarts/sleeps.
+- README now reflects that actual architecture, distinguishes the legacy route name from automatic scheduling, and states PR #121's 1h/4h/6h proposal is still draft/unverified while current main remains 1h/4h/1d.
+- Added frontend regression test that rejects automatic/hourly schedule labels, next-check output, delayed-schedule state, and scheduled-success copy.
+- PR #128 branch head after UI/test changes: `fc8c3aafa0286500b4092df30f62519186880395`. Push run `51840533916` / job `160270016398` and PR run `51840524848` / job `160269986783` both failed before steps (`steps=null`, no logs). No frontend tests, JavaScript syntax check, backend tests, browser checks, or production verification ran.
+- The homepage market-leaders rendering fix is also in this draft PR; it has no verified browser run and is not deployed. No production deployment or merge was performed.
