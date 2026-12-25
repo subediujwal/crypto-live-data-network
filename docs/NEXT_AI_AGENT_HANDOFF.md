@@ -1478,3 +1478,8 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - No tests executed. Candidate-cache refresh/backfill and website selection-handler regressions are present in the branch but remain unexecuted.
 - Production `main` was directly checked and does not contain either scalping API route or the AI Future Trade section; feature branch contains them. Keep PR draft and do not deploy until tests, provider permissions, validation and separate deployment approval are resolved.
 
+
+
+### Latest Actions recheck
+- Exact PR #107 head `e9a7acbe4a6d119b664f76a052e5071b778f97d5` run `51797025695` / job `160131293164` failed before steps; `steps=null`, `logs_url=null`. No runner allocated and no test executed.
+- Continue to treat CI as NOT VERIFIED. The coin-picker implementation remains on the feature branch only; the live `main` deployment does not contain it.
