@@ -1478,3 +1478,11 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Re-read Render service `srv-dcme15bl550s738dak50`: branch main, autoDeploy=no, autoDeployTrigger=off. Latest live deployment commit is `fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11`. No scanner code is in production.
 - No Render settings, deployment, paid resource or plan were changed. Keep this guard until explicit release authorization.
 - Feature branch head at this checkpoint: 0f5f14e6d05e7c02faa02dcef1bbb03e7512126c. Exact-head CI, browser, and API verification remain unresolved.
+
+
+## 2026-12-25 — CI runner blocker: exact evidence and help needed
+
+- Scanner code head 67104096765bbd92091a4e294000c32a7cd793dd; workflow `.github/workflows/tests.yml` runs checkout, Python 3.12, `python -m pip install -e ".[dev]"`, `node --check app/web/app.js`, `pytest -q`, and `node --test tests/frontend_market_data.test.cjs` on ubuntu-latest.
+- Exact-head Actions run 51779034237 failed; job 160073871343 returned steps=null and logs 404 BlobNotFound. No test command ran. Local clone also fails on github.com DNS. CI remains NOT VERIFIED.
+- Help needed: ask another agent/operator to inspect hosted Actions runner availability/provisioning without upgrading or spending; or run the exact workflow commands in an already available environment and return complete output. Do not bypass or skip tests.
+- Isolated V8 syntax/UI checks pass, but no full suites/browser/live endpoint checks. Keep PR #103 draft; production stays unchanged and autoDeploy off.
