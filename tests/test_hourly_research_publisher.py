@@ -107,3 +107,24 @@ def test_publisher_rejects_insufficient_sample_and_naive_close_timestamp():
     report["technical_analysis"]["sample_size"] = 100
     with pytest.raises(ValueError, match="no timezone"):
         validate_summary(report, "BTCUSDT")
+
+
+def test_unavailable_attempt_preserves_last_successful_latest_report(tmp_path):
+    out = tmp_path / "research"
+    successful = build_snapshot([_report("BTCUSDT")], [], "2026-12-24T12:00:00+00:00")
+    publish(successful, out)
+
+    unavailable = build_snapshot(
+        [],
+        [{"symbol": symbol, "error": "upstream unavailable"} for symbol in SYMBOLS],
+        "2026-12-24T13:00:00+00:00",
+    )
+    publish(unavailable, out)
+
+    latest = json.loads((out / "latest.json").read_text())
+    history = json.loads((out / "history.json").read_text())
+    assert latest["generated_at"] == successful["generated_at"]
+    assert latest["status"] == "completed"
+    assert history["reports"][-1]["status"] == "unavailable"
+    assert history["reports"][-1]["symbols_completed"] == 0
+    assert history["reports"][-1]["symbols_failed"] == len(SYMBOLS)
