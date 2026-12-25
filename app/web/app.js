@@ -650,6 +650,60 @@ async function loadFuturesResearch(){
   if(button){button.disabled=false;button.textContent="Load Futures research ↗";}
  }
 }
+function renderFuturesScalpingReport(report){
+ const status=$("futures-scalping-status"),summary=$("futures-scalping-summary"),levels=$("futures-scalping-levels"),rows=$("futures-scalping-timeframes"),quality=$("futures-scalping-quality");
+ if(!status||!summary||!levels||!rows||!quality)return;
+ const signal=String(report.signal||"HOLD").toUpperCase(),market=report.current_market||{},scenario=report.scenario;
+ status.textContent=String(report.research_status||"unknown").replaceAll("_"," ").toUpperCase()+" · generated "+(report.generated_at?new Date(report.generated_at).toLocaleString():"time unavailable");
+ summary.innerHTML='<div class="signal-summary-grid">'+
+  '<article><span>RESEARCH STATE</span><b class="signal-pill '+(signal==="LONG"?"buy":signal==="SHORT"?"sell":"hold")+'">'+safe(signal)+'</b><small>Binance USD-M Futures</small></article>'+
+  '<article><span>LAST TRADE</span><b>'+signalPrice(market.price,"USDT")+'</b><small>'+(market.live_verified===true?"Event-time verified":"Not verified")+' · '+safe(market.source_timestamp||"timestamp unavailable")+'</small></article>'+
+  '<article><span>ORDER-BOOK SPREAD</span><b>'+signalPrice(report.derivatives?.spread_bps,"")+' bps</b><small>Fresh public depth snapshot</small></article>'+
+  '<article><span>MARK PRICE</span><b>'+signalPrice(report.derivatives?.mark_price,"USDT")+'</b><small>Separate from last trade</small></article></div>';
+ if(scenario){
+  levels.innerHTML='<article class="signal-scenario '+(signal==="LONG"?"buy":"sell")+'"><div class="signal-scenario-head"><h3>'+safe(signal)+' conditional setup</h3><span class="tag">Research only</span></div><div class="signal-level-grid">'+
+   '<div><span>ENTRY REFERENCE RANGE</span><b>'+signalPrice(scenario.entry_range?.low,"USDT")+' – '+signalPrice(scenario.entry_range?.high,"USDT")+'</b></div>'+
+   '<div><span>REFERENCE PRICE</span><b>'+signalPrice(scenario.reference_price,"USDT")+'</b></div>'+
+   '<div><span>STOP LOSS</span><b>'+signalPrice(scenario.stop_loss,"USDT")+'</b></div>'+
+   '<div><span>TAKE PROFIT 1</span><b>'+signalPrice(scenario.take_profit?.[0],"USDT")+'</b></div>'+
+   '<div><span>TAKE PROFIT 2</span><b>'+signalPrice(scenario.take_profit?.[1],"USDT")+'</b></div>'+
+   '<div><span>RISK / REWARD</span><b>1R / 2R</b></div></div>'+
+   '<p class="signal-activation">'+safe(scenario.activation_condition||"Activation condition unavailable.")+'</p><p class="fine-print">'+safe(scenario.invalidation||"Invalidation unavailable.")+'</p></article>';
+ }else{
+  levels.innerHTML='<article class="signal-scenario unavailable"><h3>HOLD · no eligible setup</h3><p>No directional setup passed every short-timeframe, liquidity and freshness gate. Do not force a trade.</p></article>';
+ }
+ const timeframeRows=Array.isArray(report.timeframes)?report.timeframes:[];
+ rows.innerHTML=timeframeRows.length?'<div class="table-wrap signal-table-wrap"><table><thead><tr><th>TIMEFRAME</th><th>STATUS</th><th>VENUE / SYMBOL</th><th>COMPLETED CANDLES</th><th>LAST CANDLE CLOSE</th><th>FINALITY</th><th>RECEIVED</th></tr></thead><tbody>'+
+  timeframeRows.map(row=>'<tr><td>'+safe(row.timeframe)+'</td><td>'+safe(row.status||"unavailable")+'</td><td>'+safe(row.exchange||"—")+' · '+safe(row.symbol||"—")+'</td><td>'+safe(row.completed_candles??0)+'</td><td>'+safe(row.source_timestamp?new Date(row.source_timestamp).toLocaleString():"Unavailable")+'</td><td>'+safe(row.finality_reference||"Unavailable")+'</td><td>'+safe(row.received_at?new Date(row.received_at).toLocaleString():"Unavailable")+'</td></tr>').join("")+
+  '</tbody></table></div>':'<div class="empty">No Futures timeframe evidence returned.</div>';
+ const reasons=Array.isArray(report.data_quality?.reasons)?report.data_quality.reasons:[];
+ quality.textContent="All required evidence valid: "+(report.data_quality?.all_required_evidence_valid===true?"yes":"no")+". "+(reasons.length?reasons.join(" "):"All source-quality and setup checks passed.")+" No execution is available.";
+}
+async function loadFuturesScalping(){
+ const input=$("futures-scalping-symbol"),button=$("futures-scalping-run"),status=$("futures-scalping-status");
+ const symbol=String(input?.value||"").trim().toUpperCase();
+ if(!/^[A-Z0-9]{5,20}USDT$/.test(symbol)){status.textContent="Enter a Binance USD-M USDT perpetual symbol such as BTCUSDT.";return;}
+ button.disabled=true;button.textContent="Checking 1m · 5m · 15m…";
+ status.textContent="Checking Binance Futures server time, completed candles, latest trade, mark price and order-book spread.";
+ $("futures-scalping-summary").innerHTML='<div class="empty">Loading same-contract Futures evidence…</div>';
+ $("futures-scalping-levels").innerHTML="";
+ $("futures-scalping-timeframes").textContent="Loading timeframe evidence…";
+ $("futures-scalping-quality").textContent="";
+ try{
+  const report=await get("/api/v1/analysis/futures-scalping/"+encodeURIComponent(symbol),{timeoutMs:90000});
+  if(report.report_type!=="binance_usdm_futures_scalping_research"||report.symbol!==symbol)throw new Error("The API returned an unsupported report or different Futures contract.");
+  renderFuturesScalpingReport(report);
+ }catch(error){
+  const message=error?.status===429?"Shared Futures scalping research limit reached. Wait for Retry-After.":"Scalping research unavailable: "+String(error?.message||error);
+  status.textContent=message;
+  $("futures-scalping-summary").innerHTML='<div class="empty">'+safe(message)+'</div>';
+  $("futures-scalping-levels").innerHTML="";
+  $("futures-scalping-timeframes").textContent="Unavailable";
+  $("futures-scalping-quality").textContent="";
+ }finally{
+  button.disabled=false;button.textContent="Find scalping setup ↗";
+ }
+}
 function signalPrice(value,quote){
  const number=Number(value);
  if(value===null||value===undefined||value===""||!Number.isFinite(number))return "Unavailable";
@@ -731,6 +785,8 @@ function openResource(id){
  if(id==="chart"&&!chartLoading)loadChart();
 }
 if($("futures-run"))$("futures-run").addEventListener("click",loadFuturesResearch);
+if($("futures-scalping-run"))$("futures-scalping-run").addEventListener("click",loadFuturesScalping);
+if($("futures-scalping-symbol"))$("futures-scalping-symbol").addEventListener("keydown",event=>{if(event.key==="Enter")loadFuturesScalping();});
 if($("futures-symbol"))$("futures-symbol").addEventListener("keydown",event=>{if(event.key==="Enter")loadFuturesResearch();});
 function goHome(){
  closeResourceMenu();
