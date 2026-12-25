@@ -13,6 +13,9 @@ import re
 TIMEFRAMES = ("1h", "4h", "1d")
 _INTERVAL_MS = {"1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}
 _REQUIRED_CANDLES = 34
+# The newest completed candle closed less than one interval ago. The grace
+# covers the 15-second candle cache and provider publication delay.
+_CANDLE_GRACE_MS = 60_000
 
 
 def _number(value):
@@ -23,6 +26,14 @@ def _number(value):
     except (TypeError, ValueError, OverflowError):
         return None
     return parsed if math.isfinite(parsed) else None
+
+
+def _levels(value):
+    """True when every support/resistance entry is a positive finite number."""
+    return isinstance(value, list) and all(
+        not isinstance(x, str) and (number := _number(x)) is not None and number > 0
+        for x in value
+    )
 
 
 def _time(value):
@@ -112,15 +123,22 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
             and row.get("completion_time_reference") == "exchange_server_time"
             and row.get("completed_candles_only") is True and isinstance(analysis, dict)
             and analysis.get("completed_candles_only") is True and sample is not None and sample >= _REQUIRED_CANDLES
+            and sample.is_integer()
+            and _levels(analysis.get("support_levels")) and _levels(analysis.get("resistance_levels"))
+            and row.get("candle_continuity") == "verified"
             and source_time is not None and received_time is not None and age_ms is not None
-            and -5_000 <= age_ms <= _INTERVAL_MS[interval] * 2
+            and -5_000 <= age_ms <= _INTERVAL_MS[interval] + _CANDLE_GRACE_MS
             and receipt_age_ms is not None and -5_000 <= receipt_age_ms <= 30_000
-            and event_to_receipt_ms is not None and -5_000 <= event_to_receipt_ms <= _INTERVAL_MS[interval] * 2
+            and event_to_receipt_ms is not None and -5_000 <= event_to_receipt_ms <= _INTERVAL_MS[interval] + _CANDLE_GRACE_MS
         )
         if not valid:
             all_valid = False
             reasons.append(f"{interval} requires at least {_REQUIRED_CANDLES} recent completed Binance Spot candles with matching symbol and source timestamps.")
-            if isinstance(row, dict) and row.get("completion_time_reference") != "exchange_server_time":
+            if isinstance(row, dict) and row.get("insufficient_evidence") is True:
+                reasons.append(f"{interval}: {row.get('error')}")
+            # Only fetched candle windows carry a completion reference.
+            if (isinstance(row, dict) and "completion_time_reference" in row
+                    and row["completion_time_reference"] != "exchange_server_time"):
                 reasons.append(f"{interval} candle completion was not verified against Binance server time.")
             if isinstance(row, dict) and row.get("restricted_provider") is True:
                 reasons.append(
@@ -174,7 +192,13 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
 
     signal, direction = "HOLD", None
     evidence, scenarios = {}, {"bullish": None, "bearish": None}
-    if all_valid and trade_valid:
+    restricted = isinstance(market_report, dict) and market_report.get("restricted_provider") is True
+    deadline_exceeded = isinstance(market_report, dict) and market_report.get("request_deadline_exceeded") is True
+    if restricted:
+        reasons.append("Binance reported an access or rate restriction, so no directional signal is eligible.")
+    if deadline_exceeded:
+        reasons.append("The aggregate request deadline expired before all required market evidence was safely obtained.")
+    if all_valid and trade_valid and not restricted and not deadline_exceeded:
         analyses = {row["timeframe"]: row["analysis"] for row in normalized_rows}
         candidates = (
             ("bullish", "bullish", lambda x: 50 < x < 75, lambda x: x > 0, "bullish", "higher_highs_higher_lows"),

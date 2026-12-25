@@ -63,3 +63,54 @@ def test_bybit_recent_trade_marks_old_execution_event_stale():
 def test_bybit_recent_trade_rejects_invalid_or_mismatched_records(payload, expected):
     with pytest.raises(ExchangeDataError, match=expected):
         BybitAdapter(http_get=lambda url, timeout: json.dumps(payload).encode()).get_recent_trade("BTCUSDT")
+
+
+def test_bybit_rate_limit_cooldown_is_shared_across_endpoints():
+    calls = []
+
+    def rate_limited(url, timeout):
+        calls.append(url)
+        raise ExchangeDataError("Bybit rate limited", status_code=429, retry_after="30")
+
+    adapter = BybitAdapter(http_get=rate_limited)
+    with pytest.raises(ExchangeDataError) as first:
+        adapter.get_recent_trade("BTCUSDT")
+    assert first.value.status_code == 429
+    assert first.value.retry_after == "30"
+
+    with pytest.raises(ExchangeDataError) as second:
+        adapter.get_klines("BTCUSDT", "1h", 100)
+    assert second.value.status_code == 429
+    assert int(second.value.retry_after) > 0
+    assert len(calls) == 1
+
+
+def test_bybit_request_gate_respects_remaining_deadline():
+    calls = []
+    adapter = BybitAdapter(http_get=lambda url, timeout: calls.append(url) or b"{}")
+    adapter._request_lock.acquire()
+    try:
+        with pytest.raises(ExchangeDataError, match="deadline"):
+            adapter.get_klines("BTCUSDT", "1h", 100, timeout_seconds=0.01)
+    finally:
+        adapter._request_lock.release()
+    assert calls == []
+
+
+def test_bybit_api_level_rate_limit_code_starts_shared_cooldown():
+    calls = []
+
+    def api_limited(url, timeout):
+        calls.append(url)
+        return json.dumps({"retCode": 10006, "retMsg": "Too many visits"}).encode()
+
+    adapter = BybitAdapter(http_get=api_limited)
+    with pytest.raises(ExchangeDataError) as first:
+        adapter.get_recent_trade("BTCUSDT")
+    assert first.value.status_code == 429
+    assert first.value.retry_after == "60"
+
+    with pytest.raises(ExchangeDataError) as second:
+        adapter.get_klines("BTCUSDT", "1h", 100)
+    assert second.value.status_code == 429
+    assert len(calls) == 1

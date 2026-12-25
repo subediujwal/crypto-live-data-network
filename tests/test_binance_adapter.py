@@ -1,7 +1,10 @@
 import json
+from datetime import datetime, timezone
+from http.client import IncompleteRead
 
 import pytest
 
+from app.exchanges import binance
 from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
 
 
@@ -250,7 +253,8 @@ def test_get_klines_honors_per_call_timeout_override():
 
     adapter = BinanceSpotAdapter(http_get=http_get, timeout_seconds=5.0)
     adapter.get_klines("BTCUSDT", "1m", 10, timeout_seconds=0.25)
-    assert observed == [0.25]
+    assert len(observed) == 1
+    assert 0 < observed[0] <= 0.25
 
 
 def test_http451_access_restriction_pauses_all_binance_endpoints():
@@ -270,3 +274,67 @@ def test_http451_access_restriction_pauses_all_binance_endpoints():
         adapter.get_klines("BTCUSDT", "1h", 100)
     assert second.value.status_code == 451
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize("index,value", [
+    (0, float("inf")), (6, 10**20), (8, "many"), (8, None), (8, -1),
+])
+def test_malformed_kline_fields_raise_source_error_not_client_error(index, value):
+    row = sample_kline()
+    row[index] = value
+    adapter = BinanceSpotAdapter(http_get=fake_response([row]))
+    with pytest.raises(ExchangeDataError):
+        adapter.get_klines("BTCUSDT", "1h")
+
+
+@pytest.mark.parametrize("error", [ConnectionResetError(), IncompleteRead(b"")])
+def test_broken_response_read_raises_source_error(monkeypatch, error):
+    def broken(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(binance, "urlopen", broken)
+    with pytest.raises(ExchangeDataError):
+        BinanceSpotAdapter().get_server_time_ms()
+
+
+def test_request_gate_wait_is_bounded_by_per_call_timeout():
+    calls = []
+    adapter = BinanceSpotAdapter(http_get=lambda url, timeout: calls.append((url, timeout)) or fake_response([sample_kline()])(url, timeout))
+    adapter._request_lock.acquire()
+    try:
+        with pytest.raises(ExchangeDataError, match="deadline"):
+            adapter.get_klines("BTCUSDT", "1m", 10, timeout_seconds=0.01)
+    finally:
+        adapter._request_lock.release()
+    assert calls == []
+
+
+def test_recent_trade_honors_timeout_override():
+    now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    observed = []
+
+    def http_get(url, timeout):
+        observed.append(timeout)
+        return json.dumps([{
+            "id": 123, "price": "67000.25", "qty": "0.01", "time": now_ms,
+        }]).encode()
+
+    adapter = BinanceSpotAdapter(http_get=http_get, timeout_seconds=5.0)
+    adapter.get_recent_trade("BTCUSDT", timeout_seconds=0.25)
+    assert len(observed) == 1
+    assert 0 < observed[0] <= 0.25
+
+
+def test_server_time_cache_lock_wait_is_bounded_by_timeout():
+    import time
+    from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
+
+    adapter = BinanceSpotAdapter(http_get=lambda url, timeout: pytest.fail("HTTP must not run while cache lock is held"))
+    adapter._server_time_cache_lock.acquire()
+    started = time.monotonic()
+    try:
+        with pytest.raises(ExchangeDataError, match="server-time cache wait exceeded"):
+            adapter.get_server_time_ms(timeout_seconds=0.01)
+    finally:
+        adapter._server_time_cache_lock.release()
+    assert time.monotonic() - started < 0.25

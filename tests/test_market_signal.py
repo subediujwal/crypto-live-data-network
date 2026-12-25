@@ -31,7 +31,7 @@ def _report(direction="bullish", *, missing=None, stale_trade=False, fallback=Fa
             "source": "Binance Spot OHLCV", "source_url": "https://data-api.binance.vision/api/v3/klines",
             "source_timestamp": _iso(now - timedelta(minutes=1)), "received_at": _iso(now),
             "completion_time_reference": "exchange_server_time",
-            "completed_candles_only": True,
+            "completed_candles_only": True, "candle_continuity": "verified",
             "analysis": _analysis(
                 "bullish" if bullish else "bearish", 60.0 if bullish else 40.0,
                 1.0 if bullish else -1.0, "bullish" if bullish else "bearish",
@@ -221,3 +221,78 @@ def test_insufficient_completed_candle_sample_returns_hold():
     assert report["signal"] == "HOLD"
     assert report["timeframes"][0]["data_status"] == "unavailable"
     assert report["scenarios"]["bullish"] is None
+
+
+@pytest.mark.parametrize("field", ["support_levels", "resistance_levels"])
+@pytest.mark.parametrize("value", [None, 5, "110", {"110": 1}])
+def test_malformed_price_levels_return_hold(field, value):
+    source = _report("bullish")
+    source["timeframes"][1]["analysis"][field] = value
+    report = build_market_signal_report("BTCUSDT", source)
+    assert report["signal"] == "HOLD"
+    assert report["timeframes"][1]["data_status"] == "unavailable"
+
+
+def test_fractional_sample_size_returns_hold():
+    source = _report("bullish")
+    source["timeframes"][0]["analysis"]["sample_size"] = 34.5
+    assert build_market_signal_report("BTCUSDT", source)["signal"] == "HOLD"
+
+
+@pytest.mark.parametrize("index,hours", [(0, 1), (1, 4), (2, 24)])
+def test_candle_window_missing_the_latest_completed_candle_returns_hold(index, hours):
+    source = _report("bullish")
+    late = datetime.now(timezone.utc) - timedelta(hours=hours, minutes=2)
+    source["timeframes"][index]["source_timestamp"] = _iso(late)
+    assert build_market_signal_report("BTCUSDT", source)["signal"] == "HOLD"
+
+
+def test_provider_restriction_flag_overrides_complete_evidence():
+    source = _report("bullish")
+    source["restricted_provider"] = True
+    assert build_market_signal_report("BTCUSDT", source)["signal"] == "HOLD"
+
+
+def test_duplicate_timeframe_rows_return_hold():
+    source = _report("bullish")
+    source["timeframes"].append(dict(source["timeframes"][0]))
+    assert build_market_signal_report("BTCUSDT", source)["signal"] == "HOLD"
+
+
+@pytest.mark.parametrize("field", ["support_levels", "resistance_levels"])
+@pytest.mark.parametrize("bad", [None, "110", True, float("nan"), float("inf"), 0, -5, [], {}, 10**400])
+def test_one_malformed_level_among_valid_ones_returns_hold(field, bad):
+    source = _report("bullish")
+    source["timeframes"][1]["analysis"][field] = [90.0, bad, 110.0]
+    report = build_market_signal_report("BTCUSDT", source)
+    assert report["signal"] == "HOLD"
+    assert report["timeframes"][1]["data_status"] == "unavailable"
+
+
+@pytest.mark.parametrize("value", [None, "not_checked"])
+def test_rows_without_verified_continuity_return_hold(value):
+    source = _report("bullish")
+    source["timeframes"][2]["candle_continuity"] = value
+    assert build_market_signal_report("BTCUSDT", source)["signal"] == "HOLD"
+
+
+def test_unfetched_window_reports_its_own_error_not_a_server_time_failure():
+    source = _report("bullish")
+    source["timeframes"][1] = {
+        "timeframe": "4h", "exchange": "binance", "data_status": "unavailable",
+        "insufficient_evidence": True, "error": "Candle history is missing intervals.",
+    }
+    reasons = build_market_signal_report("BTCUSDT", source)["data_quality"]["reasons"]
+    assert "4h: Candle history is missing intervals." in reasons
+    assert not any("server time" in reason for reason in reasons)
+
+
+def test_aggregate_request_deadline_forces_hold_with_clear_reason():
+    source = _report("bullish")
+    source["request_deadline_exceeded"] = True
+
+    report = build_market_signal_report("BTCUSDT", source)
+
+    assert report["signal"] == "HOLD"
+    assert report["scenarios"] == {"bullish": None, "bearish": None}
+    assert any("aggregate request deadline expired" in reason for reason in report["data_quality"]["reasons"])

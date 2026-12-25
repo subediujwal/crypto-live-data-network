@@ -9,10 +9,12 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 import json
+from math import isfinite
 import re
 import threading
 import time
 from email.utils import parsedate_to_datetime
+from http.client import HTTPException as HTTPProtocolError
 from typing import Callable
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -27,6 +29,15 @@ class ExchangeDataError(RuntimeError):
         super().__init__(message)
         self.status_code = status_code
         self.retry_after = retry_after
+
+
+def strict_int(value) -> int:
+    """Parse an integer or digit string; never truncate a float."""
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    if isinstance(value, str) and value.isascii() and value.isdigit():
+        return int(value)
+    raise ValueError("Expected a whole number.")
 
 
 class BinanceSpotAdapter:
@@ -89,13 +100,22 @@ class BinanceSpotAdapter:
             raise ExchangeDataError("Unable to reach Binance public market-data host.") from exc
         except TimeoutError as exc:
             raise ExchangeDataError("Binance request timed out.") from exc
+        except (OSError, HTTPProtocolError) as exc:
+            raise ExchangeDataError("Binance connection failed while reading the response.") from exc
 
     def _get_json(self, url: str, timeout_seconds: float | None = None):
-        # Serialize Binance REST calls per process and enforce one adapter-wide
-        # cooldown, so a 429/418 on one endpoint pauses every endpoint.
-        with self._request_lock:
-            now = time.monotonic()
-            remaining = self._cooldown_until - now
+        # The request-gate wait and upstream request share one deadline.
+        budget = self.timeout_seconds if timeout_seconds is None else timeout_seconds
+        if isinstance(budget, bool) or not isinstance(budget, (int, float)) or budget <= 0:
+            raise ValueError("timeout_seconds must be positive.")
+        started = time.monotonic()
+        if not self._request_lock.acquire(timeout=budget):
+            raise ExchangeDataError("Binance request deadline expired while waiting for the shared request gate.")
+        try:
+            remaining_budget = budget - (time.monotonic() - started)
+            if remaining_budget <= 0:
+                raise ExchangeDataError("Binance request deadline expired before upstream IO.")
+            remaining = self._cooldown_until - time.monotonic()
             if remaining > 0:
                 retry_after = str(max(1, int(remaining + 0.999)))
                 raise ExchangeDataError(
@@ -104,7 +124,7 @@ class BinanceSpotAdapter:
                     retry_after=retry_after,
                 )
             try:
-                raw = self._http_get(url, self.timeout_seconds if timeout_seconds is None else timeout_seconds)
+                raw = self._http_get(url, remaining_budget)
             except ExchangeDataError as exc:
                 if exc.status_code in (403, 418, 429, 451):
                     delay = self._retry_delay(exc.retry_after, exc.status_code)
@@ -115,6 +135,8 @@ class BinanceSpotAdapter:
                         retry_after=str(max(1, int(delay + 0.999))),
                     ) from exc
                 raise
+        finally:
+            self._request_lock.release()
 
         try:
             return json.loads(raw.decode("utf-8"))
@@ -122,21 +144,29 @@ class BinanceSpotAdapter:
             raise ExchangeDataError("Binance returned malformed JSON.") from exc
 
     def get_server_time_ms(self, timeout_seconds: float | None = None) -> int:
-        """Return Binance server time in milliseconds, cached briefly to bound requests."""
-        if timeout_seconds is not None and (
-            isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)) or timeout_seconds <= 0
+        """Return Binance server time in milliseconds, with a bounded cache-lock wait."""
+        budget = self.timeout_seconds if timeout_seconds is None else timeout_seconds
+        if (
+            isinstance(budget, bool) or not isinstance(budget, (int, float))
+            or not isfinite(float(budget)) or budget <= 0
         ):
-            raise ValueError("timeout_seconds must be positive when provided.")
-        with self._server_time_cache_lock:
+            raise ValueError("timeout_seconds must be a positive finite number.")
+        started = time.monotonic()
+        if not self._server_time_cache_lock.acquire(timeout=budget):
+            raise ExchangeDataError("Binance server-time cache wait exceeded the request deadline.")
+        try:
+            remaining_budget = budget - (time.monotonic() - started)
+            if remaining_budget <= 0:
+                raise ExchangeDataError("Binance server-time deadline expired before upstream IO.")
             now = time.monotonic()
             if self._server_time_cache_ms is not None and now - self._server_time_cache_at < 5:
                 return self._server_time_cache_ms
             url = f"{self.base_url}/api/v3/time"
-            payload = self._get_json(url, timeout_seconds=timeout_seconds)
-            if not isinstance(payload, dict) or isinstance(payload.get("serverTime"), bool):
+            payload = self._get_json(url, timeout_seconds=remaining_budget)
+            if not isinstance(payload, dict):
                 raise ExchangeDataError("Binance returned an invalid server-time response.")
             try:
-                server_time_ms = int(payload["serverTime"])
+                server_time_ms = strict_int(payload["serverTime"])
             except (KeyError, TypeError, ValueError, OverflowError) as exc:
                 raise ExchangeDataError("Binance returned an invalid server-time value.") from exc
             if server_time_ms <= 0:
@@ -144,6 +174,8 @@ class BinanceSpotAdapter:
             self._server_time_cache_ms = server_time_ms
             self._server_time_cache_at = time.monotonic()
             return server_time_ms
+        finally:
+            self._server_time_cache_lock.release()
 
     @staticmethod
     def _validate_symbol(symbol: str) -> str:
@@ -158,18 +190,21 @@ class BinanceSpotAdapter:
             number = Decimal(str(value))
         except (InvalidOperation, ValueError) as exc:
             raise ExchangeDataError(f"Binance response contains an invalid {field}.") from exc
-        if not number.is_finite() or (positive and number <= 0) or (not positive and number < 0):
+        # Indicators use floats: a value that overflows, or a price that rounds
+        # to zero, would break them after passing the Decimal checks.
+        if (not number.is_finite() or number < 0 or not isfinite(float(number))
+                or (positive and float(number) == 0)):
             raise ExchangeDataError(f"Binance response contains an invalid {field}.")
         return str(number)
 
-    def get_recent_trade(self, symbol: str, max_age_seconds: int = 30) -> dict:
+    def get_recent_trade(self, symbol: str, max_age_seconds: int = 30, *, timeout_seconds: float | None = None) -> dict:
         """Fetch the latest public trade and verify freshness against its event time."""
         normalized = self._validate_symbol(symbol)
         if not isinstance(max_age_seconds, int) or isinstance(max_age_seconds, bool) or not 1 <= max_age_seconds <= 300:
             raise ValueError("max_age_seconds must be between 1 and 300")
         params = urlencode({"symbol": normalized, "limit": 1})
         url = f"{self.base_url}/api/v3/trades?{params}"
-        payload = self._get_json(url)
+        payload = self._get_json(url, timeout_seconds=timeout_seconds)
         if not isinstance(payload, list) or not payload:
             raise ExchangeDataError("Binance returned no recent trade records.")
         trade = payload[-1]
@@ -177,11 +212,9 @@ class BinanceSpotAdapter:
             raise ExchangeDataError("Binance returned a malformed trade record.")
         if trade.get("symbol") not in (None, normalized):
             raise ExchangeDataError("Binance trade response did not match the requested symbol.")
-        if isinstance(trade.get("time"), bool) or isinstance(trade.get("id"), bool):
-            raise ExchangeDataError("Binance returned invalid trade metadata.")
         try:
-            event_ms = int(trade["time"])
-            trade_id = int(trade["id"])
+            event_ms = strict_int(trade["time"])
+            trade_id = strict_int(trade["id"])
         except (KeyError, TypeError, ValueError, OverflowError) as exc:
             raise ExchangeDataError("Binance returned invalid trade metadata.") from exc
         if event_ms <= 0 or trade_id < 0:
@@ -224,9 +257,9 @@ class BinanceSpotAdapter:
             return str(number)
 
         try:
-            window_start = int(payload["openTime"])
-            window_end = int(payload["closeTime"])
-            trade_count = int(payload["count"])
+            window_start = strict_int(payload["openTime"])
+            window_end = strict_int(payload["closeTime"])
+            trade_count = strict_int(payload["count"])
         except (KeyError, TypeError, ValueError) as exc:
             raise ExchangeDataError("Binance returned invalid 24-hour window metadata.") from exc
         if window_start < 0 or window_end < window_start or trade_count < 0:
@@ -312,22 +345,31 @@ class BinanceSpotAdapter:
             if not isinstance(row, list) or len(row) < 11:
                 raise ExchangeDataError("Binance returned a malformed kline record.")
             try:
-                open_ms, close_ms = int(row[0]), int(row[6])
-            except (TypeError, ValueError) as exc:
-                raise ExchangeDataError("Binance returned invalid kline timestamps.") from exc
-            if open_ms < 0 or close_ms < open_ms or (previous_open is not None and open_ms <= previous_open):
-                raise ExchangeDataError("Binance kline timestamps are invalid or not chronological.")
+                open_ms, close_ms, trade_count = (strict_int(row[i]) for i in (0, 6, 8))
+                open_time = datetime.fromtimestamp(open_ms / 1000, timezone.utc).isoformat()
+                close_time = datetime.fromtimestamp(close_ms / 1000, timezone.utc).isoformat()
+            except (TypeError, ValueError, OverflowError, OSError) as exc:
+                raise ExchangeDataError("Binance returned invalid kline timestamps or trade count.") from exc
+            if trade_count < 0 or open_ms < 0 or close_ms < open_ms or (previous_open is not None and open_ms <= previous_open):
+                raise ExchangeDataError("Binance kline record is invalid or not chronological.")
             previous_open = open_ms
+            opened, high, low, closed = (
+                self._decimal(row[i], name, positive=True)
+                for i, name in ((1, "open"), (2, "high"), (3, "low"), (4, "close"))
+            )
+            if (Decimal(high) < max(Decimal(opened), Decimal(closed), Decimal(low))
+                    or Decimal(low) > min(Decimal(opened), Decimal(closed))):
+                raise ExchangeDataError("Binance kline OHLC values are inconsistent.")
             candles.append({
-                "open_time": datetime.fromtimestamp(open_ms / 1000, timezone.utc).isoformat(),
-                "close_time": datetime.fromtimestamp(close_ms / 1000, timezone.utc).isoformat(),
-                "open": self._decimal(row[1], "open", positive=True),
-                "high": self._decimal(row[2], "high", positive=True),
-                "low": self._decimal(row[3], "low", positive=True),
-                "close": self._decimal(row[4], "close", positive=True),
+                "open_time": open_time,
+                "close_time": close_time,
+                "open": opened,
+                "high": high,
+                "low": low,
+                "close": closed,
                 "volume": self._decimal(row[5], "base volume"),
                 "quote_volume": self._decimal(row[7], "quote volume"),
-                "trade_count": int(row[8]),
+                "trade_count": trade_count,
                 "taker_buy_base_volume": self._decimal(row[9], "taker buy base volume"),
                 "taker_buy_quote_volume": self._decimal(row[10], "taker buy quote volume"),
                 "is_closed": close_ms < completion_time_ms,

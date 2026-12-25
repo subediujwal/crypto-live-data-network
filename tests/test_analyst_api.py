@@ -63,9 +63,36 @@ def _trade(exchange, symbol, price, event_time):
     }
 
 
-def _install_analyst_fakes(monkeypatch, *, missing_timeframe=None, missing_same_quote_trades=False):
+def _interval_ms(interval):
+    return {
+        "15m": 900_000, "1h": 3_600_000, "4h": 14_400_000,
+        "6h": 21_600_000, "1d": 86_400_000,
+    }[interval]
+
+
+def _sample_candles(interval, server_time_ms, count=250):
+    step = _interval_ms(interval)
+    current_open = server_time_ms - server_time_ms % step
+    last_open = current_open - step
+    rows = []
+    for index in range(count):
+        open_ms = last_open - (count - 1 - index) * step
+        close_ms = open_ms + step - 1
+        close = 100.0 + index * 0.1
+        rows.append({
+            "open_time": datetime.fromtimestamp(open_ms / 1000, timezone.utc).isoformat(),
+            "close_time": datetime.fromtimestamp(close_ms / 1000, timezone.utc).isoformat(),
+            "open": close - 0.05, "high": close + 0.1,
+            "low": close - 0.15, "close": close,
+            "volume": 100.0 + index, "is_closed": True,
+        })
+    return rows
+
+
+def _install_analyst_fakes(monkeypatch, *, missing_timeframe=None, missing_same_quote_trades=False, gapped_timeframe=None):
     received_at = datetime.now(timezone.utc).isoformat()
     event_time = datetime.now(timezone.utc).isoformat()
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
     candle_calls = []
     trade_calls = []
 
@@ -74,6 +101,9 @@ def _install_analyst_fakes(monkeypatch, *, missing_timeframe=None, missing_same_
         if interval == missing_timeframe:
             from app.exchanges.binance import ExchangeDataError
             raise ExchangeDataError("temporary candle source failure")
+        candles = _sample_candles(interval, server_time_ms, limit)
+        if interval == gapped_timeframe:
+            candles.pop(len(candles) // 2)
         market = {
             "exchange": "binance",
             "symbol": symbol,
@@ -82,7 +112,7 @@ def _install_analyst_fakes(monkeypatch, *, missing_timeframe=None, missing_same_
             "source_url": "https://data-api.binance.vision/api/v3/klines",
             "received_at": received_at,
             "data_status": "historical_ohlcv",
-            "candles": [{"is_closed": True, "close_time": 1766667599999}],
+            "candles": candles,
         }
         return {"market": market, "analysis": _analysis()}, "fresh", 0.0
 
@@ -105,6 +135,7 @@ def _install_analyst_fakes(monkeypatch, *, missing_timeframe=None, missing_same_
         return _trade("coinbase", product_id, 99.9, event_time)
 
     monkeypatch.setattr(main, "_get_binance_analysis_payload", fake_candle_payload)
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", fake_binance)
     monkeypatch.setattr(main.bybit_adapter, "get_recent_trade", fake_bybit)
     monkeypatch.setattr(main.coinbase_adapter, "get_recent_trade", fake_coinbase)
@@ -139,7 +170,8 @@ def test_analyst_api_requires_basic_auth_and_returns_five_timeframe_report(monke
     assert report["current_market"]["quote_currency"] == "USDT"
     assert report["current_market"]["source"] == "binance"
     assert report["timeframes"][0]["source_url"] == "https://data-api.binance.vision/api/v3/klines"
-    assert report["timeframes"][0]["latest_completed_candle_close_time"] == 1766667599999
+    assert isinstance(report["timeframes"][0]["latest_completed_candle_close_time"], int)
+    assert report["timeframes"][0]["source_timestamp"] == report["timeframes"][0]["latest_completed_candle_close_time"]
     assert report["timeframes"][0]["completed_candles_only"] is True
     assert report["data_quality"]["source_timestamp_coverage"] == "complete"
     assert report["data_quality"]["source_timestamped_timeframes"] == 5
@@ -194,17 +226,7 @@ def test_analyst_api_reuses_fifteen_second_candle_cache_but_fetches_trades_fresh
     trade_calls = []
     received_at = datetime.now(timezone.utc).isoformat()
     event_time = datetime.now(timezone.utc).isoformat()
-    candles = []
-    for index in range(250):
-        close = 100.0 + index * 0.1
-        candles.append({
-            "open": close - 0.05,
-            "high": close + 0.1,
-            "low": close - 0.15,
-            "close": close,
-            "volume": 100.0 + index,
-            "is_closed": True,
-        })
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
 
     def fake_klines(symbol, interval, limit):
         candle_calls.append((symbol, interval, limit))
@@ -216,10 +238,7 @@ def test_analyst_api_reuses_fifteen_second_candle_cache_but_fetches_trades_fresh
             "source_url": "https://data-api.binance.vision/api/v3/klines",
             "received_at": received_at,
             "data_status": "historical_ohlcv",
-            "candles": [
-                {**candle, "close_time": 1766667599999 + index}
-                for index, candle in enumerate(candles)
-            ],
+            "candles": _sample_candles(interval, server_time_ms, limit),
         }
 
     def fake_binance(symbol, max_age_seconds=30):
@@ -234,6 +253,7 @@ def test_analyst_api_reuses_fifteen_second_candle_cache_but_fetches_trades_fresh
         trade_calls.append("coinbase")
         return _trade("coinbase", product_id, 99.9, event_time)
 
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
     monkeypatch.setattr(main.binance_adapter, "get_klines", fake_klines)
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", fake_binance)
     monkeypatch.setattr(main.bybit_adapter, "get_recent_trade", fake_bybit)
@@ -247,7 +267,6 @@ def test_analyst_api_reuses_fifteen_second_candle_cache_but_fetches_trades_fresh
     assert len(candle_calls) == 5
     assert len(trade_calls) == 4
 
-
 def test_analyst_api_queries_coinbase_only_for_usd_quote(monkeypatch):
     headers = _private_headers(monkeypatch)
     _, trade_calls = _install_analyst_fakes(monkeypatch)
@@ -257,3 +276,37 @@ def test_analyst_api_queries_coinbase_only_for_usd_quote(monkeypatch):
     assert response.status_code == 200
     assert sorted(trade_calls) == ["binance", "bybit", "coinbase"]
     assert response.json()["api_contract"]["trade_observations"] == ["binance", "bybit", "coinbase"]
+
+
+def test_private_analyst_fails_closed_when_exchange_server_time_is_unavailable(monkeypatch):
+    headers = _private_headers(monkeypatch)
+    _install_analyst_fakes(monkeypatch)
+
+    def fail_server_time():
+        from app.exchanges.binance import ExchangeDataError
+        raise ExchangeDataError("Binance server time unavailable", status_code=503)
+
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", fail_server_time)
+    response = client.get("/api/v1/analysis/analyst/BTCUSDT", headers=headers)
+
+    assert response.status_code == 200
+    report = response.json()
+    assert report["research_status"] == "no_opportunity"
+    assert report["scenarios"] == {"bullish": None, "bearish": None}
+    assert all(row["data_status"] == "unavailable" for row in report["timeframes"])
+    assert all("server time" in row["error"].lower() for row in report["timeframes"])
+
+
+def test_private_analyst_rejects_gapped_4h_candle_history(monkeypatch):
+    headers = _private_headers(monkeypatch)
+    _install_analyst_fakes(monkeypatch, gapped_timeframe="4h")
+
+    response = client.get("/api/v1/analysis/analyst/BTCUSDT", headers=headers)
+
+    assert response.status_code == 200
+    report = response.json()
+    four_hour = next(row for row in report["timeframes"] if row["timeframe"] == "4h")
+    assert four_hour["data_status"] == "unavailable"
+    assert "missing intervals" in four_hour["error"]
+    assert report["research_status"] == "no_opportunity"
+    assert report["scenarios"] == {"bullish": None, "bearish": None}
