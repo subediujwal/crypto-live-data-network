@@ -209,6 +209,50 @@ def _hourly_research_history_entry(report: dict) -> dict:
     }
 
 
+def _hourly_cached_report_has_fresh_trade_events(report: dict) -> bool:
+    """Never serve a cached 'fresh' event after its 30-second source-age limit."""
+    now = datetime.now(timezone.utc)
+    for item in report.get("reports", []):
+        quality = item.get("data_quality") if isinstance(item, dict) else None
+        if not isinstance(quality, dict) or quality.get("recent_trade_live_verified") is not True:
+            continue
+        trade = item.get("market_observation")
+        candles = item.get("candle_window")
+        if not isinstance(trade, dict) or not isinstance(candles, dict):
+            return False
+        if (
+            trade.get("live_verified") is not True
+            or trade.get("data_status") != "verified_recent_trade"
+            or trade.get("symbol") != item.get("request", {}).get("symbol")
+            or trade.get("exchange") != candles.get("exchange")
+        ):
+            return False
+        event_time = parse_utc_time(trade.get("source_timestamp"))
+        received_time = parse_utc_time(trade.get("received_at"))
+        if event_time is None or received_time is None:
+            return False
+        age_ms = (now - event_time).total_seconds() * 1000
+        receipt_age_ms = (now - received_time).total_seconds() * 1000
+        if not -5_000 <= age_ms <= 30_000 or receipt_age_ms < -5_000:
+            return False
+        freshness = trade.get("freshness")
+        if isinstance(freshness, dict):
+            declared_age = freshness.get("age_ms")
+            max_age = freshness.get("max_age_ms")
+        else:
+            declared_age = trade.get("source_age_ms")
+            max_age = 30_000
+        if (
+            isinstance(declared_age, bool) or not isinstance(declared_age, (int, float))
+            or isinstance(max_age, bool) or not isinstance(max_age, int)
+            or not 1 <= max_age <= 30_000
+            or not -5_000 <= age_ms <= max_age
+            or abs((received_time - event_time).total_seconds() * 1000 - declared_age) > 2_000
+        ):
+            return False
+    return True
+
+
 def _generate_hourly_research_snapshot() -> dict:
     started_at = datetime.now(timezone.utc).isoformat()
     scan_started = time.monotonic()
@@ -375,7 +419,7 @@ def get_hourly_research_report(report_name: str, force: bool = Query(default=Fal
         if cached_report is not None:
             age = max(0.0, now - cached_at)
             ttl = int(cached_report.get("cache_ttl_seconds", 3600))
-            if age < ttl and not force:
+            if age < ttl and not force and _hourly_cached_report_has_fresh_trade_events(cached_report):
                 return {
                     **cached_report, "cache_status": "cached",
                     "cache_age_seconds": round(age, 2),
