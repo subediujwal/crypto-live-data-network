@@ -188,3 +188,12 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 - Actions run 51778807847 targeted the preceding exact code head and failed again after rerunning failed jobs. Latest job 160073257049 concluded failure; job steps were null (no runner step records). This provides no test command output. Full pytest and Node suites remain NOT VERIFIED.
 - No exact-head Actions run is currently confirmed for aef4c3258e47ecceccbc16936c6455187558b049. Do not infer a test failure from the missing runner step records; treat the test gate as unresolved.
 - PR #103 remains draft. No merge/deployment. Render autoDeploy remains disabled; production is unchanged.
+
+
+## 2026-12-25 — Verified profile-first scanner navigation on latest code head
+
+- Scanner pair click now strips the USDT quote before CoinLore lookup (BTCUSDT -> BTC), requires exact base-symbol match and a numeric provider ID, then opens the detailed asset profile in a new tab. If no exact profile is available, it falls back to `/coin/{symbol}` with Binance Spot candlestick data. This fixes the previous full-pair search mismatch.
+- `/coin/{symbol}` validation, chart symbol validation and chart input length now support up to 30 characters, matching the scanner universe's symbol limit.
+- On latest code head `c58acd4e19017786cb0c9884403c08a75a5cbf45`, JavaScript syntax checks passed and the actual scanner frontend regression test callbacks passed in the isolated V8 harness: structural uniqueness, session restore, incomplete HOLD reasons, unavailable reasons, coverage breakdown, CoinLore base-asset resolution and pair-chart fallback.
+- This is not execution of the repository's complete Node/Python test suites or a real browser test. No Actions run is currently returned for the latest docs-successor head. Previous exact code-head run 51778812969 (head 565dd8ab1fb5fe63b32de9b6337ae9abf12f04c9) failed with steps=null and log 404 BlobNotFound. Full CI remains NOT VERIFIED.
+- No merge or production deployment. Render remains on main commit fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11 with autoDeploy disabled.
