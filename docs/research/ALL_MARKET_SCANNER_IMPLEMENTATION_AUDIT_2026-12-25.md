@@ -264,3 +264,10 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 - Research-batch API now surfaces `provider_restricted` and numeric `retry_after_seconds` when a per-symbol HTTP exception reports Binance 403/418/429/451. Per-symbol unavailable entries preserve the original upstream status and Retry-After value.
 - The browser stops the user-started full scan on provider restrictions, keeps the current batch cursor (so unavailable symbols can be retried later), stores visible per-symbol outcomes, and instructs the user to wait or wait until source access recovers. No automatic retry or venue bypass.
 - Added API regression for 429 + Retry-After and frontend regression for stopping full scan while retaining cursor. Isolated frontend test callbacks pass; complete pytest/Node suite remains blocked by Actions runner failure.
+
+
+## 2026-12-25 — Provider-restriction regression and latest CI result
+
+- Added backend response fields `provider_restricted` and `retry_after_seconds` for Binance 403/418/429/451. The frontend stops the full scan, retains the current batch cursor and reports the retry guidance; pending coverage is computed from the validated cursor so restricted outcomes are not misreported as completed progress.
+- Added API regression for Binance 429 + Retry-After and frontend regression for stopping the full scan while retaining the cursor. Isolated V8 syntax and frontend regression callbacks pass on code head `6c80434fc985854ad0bae304307a3d54654695ba`.
+- Exact-head Actions run `51780120395` failed. Job `160077385974` has an empty steps array; log download returned 404 BlobNotFound. No test command executed. Full Python/Node suites remain NOT VERIFIED.
