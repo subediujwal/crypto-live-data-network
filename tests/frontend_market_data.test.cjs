@@ -336,3 +336,21 @@ test("Top 100 provider credits use the distinct compliant attribution style", ()
   assert.match(source, /Data provided by CoinLore/);
   assert.match(cssForTest, /\.provider-attribution\{font-size:13\.333px!important/);
 });
+
+test("technical analysis button and timeframe controls run only completed-candle analysis", () => {
+  assert.match(source, /async function loadAnalysis\(\)/);
+  assert.match(source, /if\(\$\("analyze"\)\)\$\("analyze"\)\.addEventListener\("click",loadAnalysis\)/);
+  assert.match(source, /chart-interval"\)\.addEventListener\("change",\(\)=>\{loadChart\(\);loadAnalysis\(\);\}\)/);
+  assert.match(source, /completed_candles_only!==true/);
+  assert.match(source, /completed_candles\)<34/);
+  assert.match(source, /last_completed_candle_close_time/);
+  assert.match(source, /completion_time_reference/);
+  assert.match(html, /id="analysis-meta"/);
+  assert.match(html, /id="analyze"/);
+});
+
+test("hourly research displays the actual venue and completed candle close boundary", () => {
+  assert.match(source, /candles\.last_completed_candle_close_time/);
+  assert.match(source, /candles\.exchange\|\|item\.request\?\.exchange/);
+  assert.match(source, /Last completed candle close:/);
+});
