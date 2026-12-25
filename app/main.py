@@ -1,5 +1,6 @@
 """Versioned API and responsive web application."""
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
+from copy import deepcopy
 from datetime import datetime, timezone
 from pathlib import Path
 import html
@@ -1120,34 +1121,39 @@ def _analyst_quote_and_base(symbol: str):
 
 def _load_analyst_timeframe(symbol: str, interval: str) -> dict:
     try:
+        # A valid exchange clock is mandatory for this route. Local receipt time
+        # and the older unclocked analysis cache are never eligible here.
+        server_time_ms = binance_adapter.get_server_time_ms()
+        if isinstance(server_time_ms, bool) or not isinstance(server_time_ms, int) or server_time_ms <= 0:
+            raise ExchangeDataError("Binance server time is unavailable; analyst candle completion cannot be verified.")
         payload, cache_status, cache_age = _get_binance_analysis_payload(
-            symbol, interval, ANALYST_CANDLE_LIMIT
+            symbol, interval, ANALYST_CANDLE_LIMIT, server_time_ms=server_time_ms
         )
         market = payload["market"]
         analysis = payload["analysis"]
-        candles = market.get("candles") if isinstance(market.get("candles"), list) else []
-        completed = [
-            candle for candle in candles
-            if isinstance(candle, dict) and candle.get("is_closed") is True
-        ]
-        latest_completed = completed[-1] if completed else None
-        latest_close_time = latest_completed.get("close_time") if latest_completed else None
+        latest_close_ms = market["last_completed_candle_close_time_ms"]
         return {
             "timeframe": interval,
-            "exchange": market.get("exchange", "binance"),
-            "symbol": market.get("symbol", symbol),
-            "data_status": market["data_status"],
-            "source": market["source"],
+            "exchange": "binance",
+            "symbol": symbol,
+            "data_status": "historical_ohlcv",
+            "exchange_data_status": market.get("data_status"),
+            "source": market.get("source", "Binance Spot OHLCV"),
             "source_url": market.get("source_url"),
-            "source_timestamp": latest_close_time,
+            "source_timestamp": latest_close_ms,
             "source_timestamp_semantics": "last_completed_candle_close_time_ms",
-            "latest_completed_candle_close_time": latest_close_time,
-            "completed_candles_only": bool(analysis.get("completed_candles_only", False)),
+            "latest_completed_candle_close_time": latest_close_ms,
+            "completion_time_reference": "exchange_server_time",
+            "completion_time_timestamp": market["completion_time_timestamp"],
+            "source_age_ms": market["source_age_ms"],
+            "receipt_age_ms": market["receipt_age_ms"],
             "received_at": market["received_at"],
-            "analysis_candle_count": analysis.get("sample_size", 0),
+            "completed_candles_only": analysis.get("completed_candles_only") is True,
+            "analysis_candle_count": market["analysis_candle_count"],
             "analysis": analysis,
             "candle_cache_status": cache_status,
             "candle_cache_age_seconds": cache_age,
+            "live_verified": False,
         }
     except (ValueError, ExchangeDataError) as exc:
         return {
@@ -1160,13 +1166,18 @@ def _load_analyst_timeframe(symbol: str, interval: str) -> dict:
             "source_timestamp": None,
             "source_timestamp_semantics": "last_completed_candle_close_time_ms",
             "latest_completed_candle_close_time": None,
-            "completed_candles_only": False,
+            "completion_time_reference": None,
+            "completion_time_timestamp": None,
+            "source_age_ms": None,
+            "receipt_age_ms": None,
             "received_at": datetime.now(timezone.utc).isoformat(),
+            "completed_candles_only": False,
             "analysis_candle_count": 0,
             "analysis": None,
+            "upstream_status": getattr(exc, "status_code", None),
+            "retry_after": getattr(exc, "retry_after", None),
             "error": str(exc),
         }
-
 
 def _load_analyst_trade(exchange: str, symbol: str, quote_currency: str, adapter, request_symbol: str) -> dict:
     try:
