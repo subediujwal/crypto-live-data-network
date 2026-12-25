@@ -434,3 +434,85 @@ test("homepage treats missing 24h changes as unavailable and excludes them from 
   assert.match(elements.get("home-losers").innerHTML, /BET/);
   assert.doesNotMatch(elements.get("home-losers").innerHTML, /BTC|USDT|MISS/);
 });
+
+test("hourly research cards preserve the actual candle venue and fallback provenance", () => {
+  const start = source.indexOf("function renderHourlyResearch(report){");
+  const end = source.indexOf("\nasync function loadHourlyResearch", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const ids = ["research-generated-at", "research-next-at", "research-status", "research-message",
+    "research-results", "research-provenance"];
+  const elements = new Map(ids.map(id => [id, { textContent: "", innerHTML: "" }]));
+  const context = {
+    $: id => elements.get(id),
+    safe: value => String(value ?? "").replace(/[<>&"]/g, ""),
+    fmt: (value, quote) => value == null ? "—" : String(value) + (quote ? " " + quote : ""),
+    researchDate: value => value ? String(value) : "Timestamp unavailable",
+    Date, Number, String, Array, Set,
+  };
+  const render = vm.runInNewContext("(" + source.slice(start, end) + ")", context);
+  render({
+    report_type: "hourly_market_research",
+    status: "completed",
+    generated_at: "2026-12-25T12:00:00+00:00",
+    cache_status: "fresh",
+    cache_age_seconds: 0,
+    cache_ttl_seconds: 300,
+    coverage: ["BTCUSDT"],
+    requested_candles: 100,
+    sources: ["bybit"],
+    reports: [{
+      request: { symbol: "BTCUSDT", timeframe: "1h", exchange: "bybit", fallback_used: true },
+      candle_window: {
+        exchange: "bybit", source: "Bybit Spot public API",
+        received_at: "2026-12-25T12:00:01+00:00",
+        completion_time_reference: "bybit_response_server_time",
+      },
+      market_observation: null,
+      technical_analysis: { latest_close: 123.45, trend: "bullish", rsi_14: 60, momentum_pct: { "20_candles": 1.2 } },
+      data_quality: { recent_trade_live_verified: false },
+    }],
+    errors: [],
+    limitations: [],
+  });
+  assert.match(elements.get("research-results").innerHTML, /Bybit Spot/);
+  assert.match(elements.get("research-results").innerHTML, /fallback source/);
+  assert.match(elements.get("research-results").innerHTML, /Bybit response server time/);
+  assert.doesNotMatch(elements.get("research-results").innerHTML, /Binance Spot/);
+  assert.match(elements.get("research-provenance").textContent, /Actual candle sources: Bybit Spot/);
+  assert.match(html, /ON-DEMAND RESEARCH · HOURLY CACHE TARGET/);
+  assert.match(html, /Check latest report/);
+  assert.doesNotMatch(html, /published by a scheduled GitHub Actions workflow/);
+});
+
+test("hourly research schedules its next request from the API cache TTL", () => {
+  const start = source.indexOf("function scheduleHourlyResearchRefresh(report){");
+  const end = source.indexOf("\nfunction renderHourlyResearch", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  let scheduledDelay = null;
+  let scheduledCallback = null;
+  let loads = 0;
+  const context = {
+    hourlyResearchRefreshTimer: null,
+    hourlyResearchNextRefreshAt: 0,
+    hourlyResearchLoaded: true,
+    hourlyResearchLoading: false,
+    clearTimeout: () => {},
+    setTimeout: (callback, delay) => {
+      scheduledCallback = callback;
+      scheduledDelay = delay;
+      return 1;
+    },
+    document: { visibilityState: "visible", body: { dataset: { view: "hourly-research" } } },
+    loadHourlyResearch: () => { loads += 1; },
+    Date, Number, Math,
+  };
+  const schedule = vm.runInNewContext(source.slice(start, end) + "; scheduleHourlyResearchRefresh", context);
+  schedule({ cache_ttl_seconds: 300, cache_age_seconds: 120 });
+  assert.equal(scheduledDelay, 180000);
+  scheduledCallback();
+  assert.equal(context.hourlyResearchLoaded, false);
+  assert.equal(loads, 1);
+  assert.match(source, /document\.addEventListener\("visibilitychange"/);
+});
