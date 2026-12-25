@@ -368,7 +368,9 @@ test("home price cards mirror only the verified Coinbase response state", async 
 });
 
 test("homepage does not hardcode market prices or claim global market cap", () => {
-  const home = html.slice(html.indexOf('<section id="app-home"'), html.indexOf('</section>', html.indexOf('<section id="app-home"')) + 10);
+  const homeStart = html.indexOf('<section id="app-home"');
+  const homeEnd = html.indexOf('\n<section class="hero"', homeStart);
+  const home = html.slice(homeStart, homeEnd);
   assert.doesNotMatch(home, /\$[0-9]{2,}|[0-9]+\.[0-9]{2}%/);
   assert.doesNotMatch(home, /Global market cap|Total market capitalization/i);
   assert.match(home, /Aggregated rankings are not exchange-verified trades/);
