@@ -210,7 +210,7 @@ def test_analyst_api_reuses_fifteen_second_candle_cache_but_fetches_trades_fresh
         from app.analysis.candles import interval_config
         candle_calls.append((symbol, interval, limit))
         interval_ms, alignment_offset_ms = interval_config(interval)
-        base_ms = int(datetime(2026, 1, 5, tzinfo=timezone.utc).timestamp() * 1000)
+        base_ms = int(datetime(2025, 1, 6, tzinfo=timezone.utc).timestamp() * 1000)
         base_ms += (alignment_offset_ms - base_ms) % interval_ms
         valid_candles = []
         for index, candle in enumerate(candles):
