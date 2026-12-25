@@ -67,3 +67,17 @@ Latest verification attempt for the updated branch:
 - Live Render DNS lookup from the current execution container remains unavailable; API health and all five symbol results therefore remain unverified.
 
 The changes remain in draft PR #121 and are not deployed.
+
+## Restriction-safe fallback policy — 2026-12-25
+
+A further review found that the original route attempted Bybit after any Binance candle error, including explicit 403/451 access or regional restrictions. That could circumvent a provider restriction. The PR now fails closed on Binance 403/451 and returns the restriction status and Retry-After without calling Bybit. Temporary provider failures may still use the separately attributed Bybit fallback. When both venues fail, the route preserves both venue errors and emits a top-level Retry-After when available.
+
+Added regression coverage:
+- A Binance 451 response must not call the Bybit adapter.
+- Transient Binance/Bybit failures must retain upstream status and Retry-After.
+- Binance's HTTP adapter must retain Retry-After for 451 responses.
+- Publisher must not mark missing, duplicate, or unrequested symbols as successful coverage.
+
+Latest branch head: `9d60439bedb0a492a3da5b8fb6a46a50832b9e99`.
+
+The exact-head Actions run `51808432778` initially failed before any step with runner_id 0. One rerun was requested; attempt 2 is still queued without an allocated runner at the time of this note. This is not a test result.
