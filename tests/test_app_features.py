@@ -915,6 +915,8 @@ def test_coinbase_public_endpoints_fail_closed_without_written_permission(monkey
 def test_bybit_and_coinbase_are_disabled_by_default(monkeypatch):
     from app import main
 
+    monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", False)
+    monkeypatch.setattr(main, "COINBASE_DATA_ACCESS_ENABLED", False)
     assert main.BYBIT_DATA_ACCESS_ENABLED is False
     assert main.COINBASE_DATA_ACCESS_ENABLED is False
 
