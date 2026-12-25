@@ -885,7 +885,11 @@ def get_homepage_market_signals() -> dict:
         now = time.monotonic()
         cached = _homepage_signal_cache.get("report")
         cached_at = _homepage_signal_cache.get("cached_at", 0.0)
-        if cached is not None and now - cached_at < HOMEPAGE_SIGNAL_CACHE_TTL_SECONDS:
+        cached_ttl = (
+            cached.get("cache_ttl_seconds", HOMEPAGE_SIGNAL_CACHE_TTL_SECONDS)
+            if isinstance(cached, dict) else HOMEPAGE_SIGNAL_CACHE_TTL_SECONDS
+        )
+        if cached is not None and now - cached_at < cached_ttl:
             return {
                 **cached, "cache_status": "cached",
                 "cache_age_seconds": round(max(0.0, now - cached_at), 2),
