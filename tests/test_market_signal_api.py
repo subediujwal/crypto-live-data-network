@@ -330,3 +330,18 @@ def test_research_batch_marks_provider_failures_unavailable_and_bounds_batch(mon
     assert report["cursor"]["next_offset"] == 3
     assert report["cursor"]["finished"] is False
     assert client.get("/api/v1/scanner/binance-spot/research-batch?batch_size=4").status_code == 422
+
+
+def test_research_batch_rejects_cursor_from_a_different_screen_snapshot(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setattr(main, "get_binance_spot_market_screen", lambda: {
+        "generated_at": "2026-12-25T12:00:00+00:00",
+        "coverage": {"eligible_total": 1, "screened": 1},
+        "ranked_markets": [{"symbol": "BTCUSDT"}],
+    })
+    response = client.get(
+        "/api/v1/scanner/binance-spot/research-batch?offset=0&batch_size=1"
+        "&screen_generated_at=2026-12-25T11%3A00%3A00%2B00%3A00"
+    )
+    assert response.status_code == 409
+    assert response.json()["detail"]["data_status"] == "cursor_snapshot_mismatch"
