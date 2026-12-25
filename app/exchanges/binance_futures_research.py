@@ -605,6 +605,7 @@ class BinanceFuturesResearchAdapter:
                 except (IndexError, TypeError):
                     spread_bps = None
             book = {
+                "exchange": self.exchange, "symbol": normalized,
                 "status": book_section.get("status"), "source": book_section.get("source"),
                 "source_url": book_section.get("source_url"),
                 "source_timestamp": book_section.get("source_timestamp"),
@@ -615,6 +616,7 @@ class BinanceFuturesResearchAdapter:
             mark_section = sections["mark_funding"]
             mark_data = mark_section.get("data")
             mark = {
+                "exchange": self.exchange, "symbol": normalized,
                 "status": mark_section.get("status"), "source": mark_section.get("source"),
                 "source_url": mark_section.get("source_url"),
                 "source_timestamp": mark_section.get("source_timestamp"),
