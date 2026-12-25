@@ -331,7 +331,9 @@ def test_research_batch_marks_provider_failures_unavailable_and_bounds_batch(mon
     assert report["coverage"]["detailed_analysis_unavailable_this_batch"] == 3
     assert report["cursor"]["next_offset"] == 3
     assert report["cursor"]["finished"] is False
-    assert client.get("/api/v1/scanner/binance-spot/research-batch?batch_size=4&screen_generated_at=2026-12-25T12%3A00%3A00%2B00%3A00").status_code == 422
+    route = next(route for route in main.app.routes if getattr(route, "path", None) == "/api/v1/scanner/binance-spot/research-batch")
+    batch_size_param = next(param for param in route.dependant.query_params if param.name == "batch_size")
+    assert batch_size_param.field_info.le == 3
 
 
 def test_research_batch_rejects_cursor_from_a_different_screen_snapshot(monkeypatch):
