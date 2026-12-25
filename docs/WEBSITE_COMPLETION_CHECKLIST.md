@@ -699,3 +699,14 @@ Implementation branch is draft work only; the live site is unchanged.
 ## Merge sequencing note — research scanner
 
 PRs #117/#118/#119 overlap PR #121 across `app/main.py`, exchange adapters, candle validation, tests, publisher or schedule. #118 is stacked on `fix/technical-analysis-server-time`; #117/#119 are based on an older main SHA; #121 is based on current main. Do not merge or retarget any of them until runner allocation, exact-head tests and live API verification are resolved. See `docs/research/RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md` for the path-level overlap and recommended sequence.
+
+
+## Latest scanner verification — 2026-12-25 16:22 UTC
+
+Supersedes the earlier 25-test local checkpoint: the isolated copied-source harness now reports **32 passed in 0.17s** after publisher fallback-provenance, candle sample-count, permanent restriction (403/418/451), and transient HTTP 500 retry tests were included. This is not the full repository suite or exact-head CI.
+
+Latest PR #121 head at this checkpoint: `91557fb1fad21fb3b780d36aa27cc9e94aa71698`. Exact-head Actions still fails before steps with runner/group ID 0, empty names and `steps=[]` (run `51813542497` on previous code head `d27c015a3682fc29a02ec7b6e7da2268ce6c1382`; latest DNS/log path also blocks live verification).
+
+Direct DNS resolution failed for the Render API host, Binance `data-api.binance.vision`, and Bybit `api.bybit.com`. Web retrieval also could not open the research-summary and exchange-time URLs. This proves only this execution environment cannot reach them, not that the services are down.
+
+Issue #120 remains open. Current five-symbol scans remain unverified; main's workflow remains manual-dispatch-only; cron is only on PR #121. Production stays on the previous live commit, with auto-deploy disabled and no deployment performed.
