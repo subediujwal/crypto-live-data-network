@@ -197,3 +197,10 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 - On latest code head `c58acd4e19017786cb0c9884403c08a75a5cbf45`, JavaScript syntax checks passed and the actual scanner frontend regression test callbacks passed in the isolated V8 harness: structural uniqueness, session restore, incomplete HOLD reasons, unavailable reasons, coverage breakdown, CoinLore base-asset resolution and pair-chart fallback.
 - This is not execution of the repository's complete Node/Python test suites or a real browser test. No Actions run is currently returned for the latest docs-successor head. Previous exact code-head run 51778812969 (head 565dd8ab1fb5fe63b32de9b6337ae9abf12f04c9) failed with steps=null and log 404 BlobNotFound. Full CI remains NOT VERIFIED.
 - No merge or production deployment. Render remains on main commit fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11 with autoDeploy disabled.
+
+
+## 2026-12-25 — Production release boundary rechecked
+
+- Render service `srv-dcme15bl550s738dak50` is on branch `main`, with `autoDeploy=no` and `autoDeployTrigger=off`. Latest live deployment remains `fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11`; the all-market scanner feature branch is not deployed.
+- This preserves the existing free single-instance service and avoids an unintended production release. No service configuration, plan, or deployment was changed.
+- Current feature branch head when recorded: 0f5f14e6d05e7c02faa02dcef1bbb03e7512126c. Exact-head full test output, browser tests and development/live endpoint checks are still unavailable; do not mark complete.
