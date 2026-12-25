@@ -632,3 +632,29 @@ body[data-view] .signal-scenario.unavailable{border-color:#4b5563}
  body[data-view] .app-topbar{background:#0b1019f7}
  body[data-view] main{background:transparent}
 }
+
+
+/* Authenticated private memory workspace. */
+.private-memory-workspace .private-memory-layout{display:grid;grid-template-columns:minmax(260px,.72fr) minmax(0,1.28fr);gap:18px;align-items:start}
+.private-memory-form,.private-memory-list{min-width:0;padding:16px;border:1px solid #d6dce6;border-radius:12px;background:#fff}
+.private-memory-form{display:grid;gap:12px}
+.private-memory-form h3,.private-memory-list h3{margin:0 0 8px}
+.private-memory-form label{display:grid;gap:6px;font-weight:600}
+.private-memory-form input,.private-memory-form textarea,.private-memory-search input{width:100%;min-width:0;padding:10px 12px;border:1px solid #ccd4e0;border-radius:8px;font:inherit}
+.private-memory-form textarea{resize:vertical;line-height:1.5}
+.private-memory-list-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.private-memory-search{display:flex;gap:8px;min-width:min(100%,280px)}
+.private-memory-entry{padding:14px 0;border-top:1px solid #d6dce6;overflow-wrap:anywhere}
+.private-memory-entry-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.private-memory-entry h4{margin:0 0 4px;font-size:16px}
+.private-memory-entry small{color:#64748b}
+.private-memory-entry p{line-height:1.55;white-space:normal;margin:10px 0}
+.private-memory-tags{display:flex;gap:6px;flex-wrap:wrap}
+.private-memory-tag{padding:3px 8px;border-radius:999px;background:#e8edf5;color:#334155;font-size:12px}
+.private-memory-delete{flex:none}
+body[data-view] .private-memory-form,body[data-view] .private-memory-list{background:#111a27;border-color:#334155;color:#e2e8f0}
+body[data-view] .private-memory-form input,body[data-view] .private-memory-form textarea,body[data-view] .private-memory-search input{background:#0b121d;border-color:#39465b;color:#e2e8f0}
+body[data-view] .private-memory-entry{border-color:#334155}
+body[data-view] .private-memory-entry small{color:#aab6c8}
+body[data-view] .private-memory-tag{background:#263448;color:#dbe4f2}
+@media(max-width:760px){.private-memory-workspace .private-memory-layout{grid-template-columns:1fr}.private-memory-search{width:100%}}
