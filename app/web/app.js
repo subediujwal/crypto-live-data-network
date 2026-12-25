@@ -34,7 +34,7 @@ function researchDate(value){
 function renderHourlyResearch(report){
  const generated=report.generated_at?new Date(report.generated_at):null;
  const validDate=generated&&!Number.isNaN(generated.getTime());
- const ageMs=validDate?Date.now()-generated.getTime():Infinity;
+ 
  const ttlSeconds=Number(report.cache_ttl_seconds);
  const cacheSeconds=Number(report.cache_age_seconds);
  const next=validDate&&Number.isFinite(ttlSeconds)&&ttlSeconds>0?new Date(generated.getTime()+ttlSeconds*1000):null;
@@ -58,7 +58,7 @@ function renderHourlyResearch(report){
   const breakout=String(analysis.breakout||"not available").replace(/_/g," ");
   const structure=String(analysis.market_structure||"not available").replace(/_/g," ");
   const candleTime=researchDate(candles.received_at);
-  const candleSourceTime=researchDate(candles.completion_time_timestamp||candles.source_timestamp);
+  const candleSourceTime=researchDate(candles.last_candle_close);
   const candleSource=String(candles.exchange||item.request?.exchange||"Source unavailable").toUpperCase();
   const eventTime=trade?.source_timestamp?researchDate(trade.source_timestamp):"No verified trade timestamp";
   return '<article class="research-card"><div class="research-card-head"><div><b>'+safe(item.request?.symbol||"Unknown pair")+'</b><small>'+safe(candleSource)+' · '+safe(item.request?.timeframe||"1h")+' candles</small></div><span class="research-pill '+(verified?"verified":"unverified")+'">'+(verified?"TRADE VERIFIED":"TRADE UNVERIFIED")+'</span></div><strong class="research-price">'+fmt(price,"USDT")+'</strong><small class="research-price-label">'+priceLabel+'</small><div class="research-metrics"><div><span>TREND</span><b>'+safe(trend)+'</b></div><div><span>RSI · 14</span><b>'+(Number.isFinite(rsi)?rsi.toFixed(1):"—")+'</b></div><div><span>20-CANDLE MOMENTUM</span><b class="'+(momentum>0?"positive":momentum<0?"negative":"")+'">'+(Number.isFinite(momentum)?(momentum>0?"+":"")+momentum.toFixed(2)+"%":"—")+'</b></div><div><span>BREAKOUT</span><b>'+safe(breakout)+'</b></div></div><div class="research-card-foot"><span>Trade event: '+safe(eventTime)+'</span><span>Last candle boundary: '+safe(candleSourceTime)+'</span><span>Candles received: '+safe(candleTime)+'</span><span>Historical candle analysis · not a prediction</span></div></article>';
