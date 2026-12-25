@@ -312,6 +312,7 @@ def test_multi_timeframe_uses_bybit_after_binance_418_without_mixing_trade_sourc
 
     assert report["exchanges"] == ["bybit"]
     assert report["fallback_used"] is True
+    assert report["restricted_provider"] is True
     assert report["market_observation"]["exchange"] == "bybit"
     assert report["market_observation"]["live_verified"] is True
     assert report["market_observation_error"] is None
