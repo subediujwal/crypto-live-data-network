@@ -2,21 +2,40 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#ffffff"><meta name="description" content="Crypto Live Data Network — source-aware cryptocurrency market research and analytics.">
+<meta name="theme-color" content="#0b1019"><meta name="description" content="Crypto Live Data Network — source-aware cryptocurrency market research and analytics.">
 <title>Crypto Live Data Network</title><link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
 <header class="topbar app-topbar"><button id="resource-menu-toggle" class="menu-toggle" type="button" aria-label="Open website menu" aria-controls="resource-menu" aria-expanded="false">⋮</button><a class="brand" href="/" data-home><span class="brand-mark">CL</span><span>CRYPTO <b>LIVE DATA</b><small>NETWORK</small></span></a><div class="global-search-wrap"><span class="search-glyph" aria-hidden="true">⌕</span><input id="global-search" type="search" placeholder="Search coins, markets, research, exchanges…" autocomplete="off" aria-label="Search all website resources"><button id="global-search-clear" type="button" aria-label="Clear search">×</button><div id="global-search-results" class="global-search-results" role="listbox" aria-label="Search results" hidden></div></div><button class="home-top-button" type="button" data-home>Home</button><span class="status-pill"><i></i> API STATUS</span></header>
 <div id="resource-menu-backdrop" class="resource-menu-backdrop" hidden></div><aside id="resource-menu" class="resource-menu" aria-label="Website resources" aria-hidden="true"><div class="resource-menu-head"><div><b>Explore</b><small>All website sections</small></div><button id="resource-menu-close" type="button" aria-label="Close website menu">×</button></div><div id="resource-menu-items" class="resource-menu-items"></div></aside>
 <main>
-<section id="app-home" class="app-home" aria-label="Website home">
- <div class="home-welcome"><p class="eyebrow">CRYPTO LIVE DATA NETWORK</p><h1>Explore your crypto workspace.</h1><p>Search the global crypto asset catalogue and open individual coin research profiles.</p><div class="home-quick-links"><button class="primary" type="button" data-open-view="markets">Global Coin Search ↗</button><button class="outline" type="button" data-open-view="market-signals">Market Research & BUY/SELL Scenarios ↗</button></div></div>
- <section class="home-signal-panel" aria-labelledby="home-signal-title">
-  <div class="home-signal-head"><div><p class="eyebrow">RESEARCH-FIRST WORKSPACE</p><h2 id="home-signal-title">Start with evidence, not noise.</h2><p class="muted">Open the latest scheduled market research or investigate an individual asset across its available source data.</p></div></div>
-  <div class="home-quick-links"><button class="primary" type="button" data-open-view="market-signals">Market Research & Signals ↗</button><button class="outline" type="button" data-open-view="markets">Global Coin Search</button><button class="outline" type="button" data-open-view="hourly-research">Open hourly research</button></div>
-  <p class="notice">Market snapshots, charts and exchange comparisons are loaded only when opened. No background market polling or automated trading runs in the browser.</p>
+<section id="app-home" class="app-home" aria-label="Crypto market dashboard">
+ <div class="home-market-hero">
+  <div class="home-market-heading"><p class="eyebrow">CRYPTO LIVE DATA NETWORK · MARKET OVERVIEW</p><h1>Crypto markets, <span>clearly.</span></h1><p>Track market leaders, compare 24-hour moves and open evidence-backed research. Prices and rankings keep their source and freshness labels.</p></div>
+  <div class="home-market-actions"><button class="primary" type="button" data-open-view="markets">Search all coins ↗</button><button class="home-action-secondary" type="button" data-open-view="market-signals">Research a market ↗</button></div>
+ </div>
+ <section class="home-live-strip" aria-label="Live exchange prices">
+  <article class="home-live-card"><div class="home-live-title"><span class="home-coin-badge btc">₿</span><span>Bitcoin <small>BTC · Coinbase</small></span></div><strong id="home-btc-price">—</strong><small id="home-btc-status">Waiting for a fresh exchange trade</small></article>
+  <article class="home-live-card"><div class="home-live-title"><span class="home-coin-badge eth">◆</span><span>Ethereum <small>ETH · Coinbase</small></span></div><strong id="home-eth-price">—</strong><small id="home-eth-status">Waiting for a fresh exchange trade</small></article>
+  <article class="home-live-card home-integrity-card"><div class="home-live-title"><span class="home-coin-badge status">✓</span><span>Data integrity <small>Source and freshness</small></span></div><strong id="home-market-status">Checking sources</strong><small id="home-market-updated">Aggregated rankings are not exchange-verified trades</small></article>
  </section>
- <div class="home-footnote"><span class="home-status-dot"></span> Data quality labels are preserved. Aggregated market snapshots are not presented as exchange-verified trades.</div>
+ <section class="home-market-section" aria-labelledby="home-leaders-title">
+  <div class="home-section-heading"><div><p class="eyebrow">MARKET LEADERS</p><h2 id="home-leaders-title">Top cryptocurrencies</h2></div><button class="home-text-link" type="button" data-open-view="top-coins">View Top 100 ↗</button></div>
+  <div id="home-market-leaders" class="home-asset-list"><div class="home-empty">Loading market rankings…</div></div>
+ </section>
+ <section class="home-market-section" aria-labelledby="home-movers-title">
+  <div class="home-section-heading"><div><p class="eyebrow">24-HOUR PERFORMANCE</p><h2 id="home-movers-title">Market movers</h2></div><span id="home-movers-updated" class="home-hint">Awaiting provider data</span></div>
+  <div class="home-movers-grid">
+   <article class="home-movers-panel"><h3><span class="mover-dot positive-dot"></span>Top gainers</h3><div id="home-gainers" class="home-mover-list"><div class="home-empty">Waiting for rankings…</div></div></article>
+   <article class="home-movers-panel"><h3><span class="mover-dot negative-dot"></span>Top losers</h3><div id="home-losers" class="home-mover-list"><div class="home-empty">Waiting for rankings…</div></div></article>
+  </div>
+  <p class="home-data-note" id="home-market-provenance">Market rankings are aggregated provider observations, not executable exchange prices. Source and receipt times will be shown after a successful response.</p>
+ </section>
+ <section class="home-research-band">
+  <div><p class="eyebrow">RESEARCH WORKSPACE</p><h2>Go beyond the price.</h2><p>Inspect conditional scenarios, technical indicators, exchange candles and individual coin research—only when you request them.</p></div>
+  <div class="home-research-actions"><button class="primary" type="button" data-open-view="market-signals">Market research ↗</button><button class="home-action-secondary" type="button" data-open-view="chart">Open charts ↗</button><button class="home-action-secondary" type="button" data-open-view="hourly-research">Hourly research ↗</button></div>
+ </section>
+ <div class="home-footnote"><span class="home-status-dot"></span> Research only · no automated trading or order execution. Missing, stale or unverified data remains clearly labelled.</div>
 </section>
 <section class="hero"><div class="hero-copy"><p class="eyebrow">CRYPTO LIVE DATA NETWORK</p><h1>Cryptocurrency prices<br><em>by market cap.</em></h1><p class="sub">Explore the global crypto market with transparent rankings, exchange snapshots and research tools. Aggregated market data stays clearly separated from venue-specific trading data.</p><div class="hero-actions"><a class="primary" href="#markets">Search global coins <span>↗</span></a><a class="secondary" href="#chart">Open price chart</a><button class="outline" type="button" data-open-view="futures-research">Binance Futures Research ↗</button></div></div><div class="hero-card"><div class="card-head"><span>PLATFORM STATUS</span><span class="live-dot">● SOURCE CHECK</span></div><div class="big-status" id="network-status">Checking sources…</div><p id="status-copy">Application health is separate from market-data verification.</p><div class="status-line"><span>API process</span><b id="api-health">Checking</b></div><div class="status-line"><span>Live verification</span><b class="warn">Not verified</b></div><div class="status-line"><span>Configured sources</span><b id="venue-count">—</b></div></div></section>
 <section class="section research-section" id="hourly-research">
