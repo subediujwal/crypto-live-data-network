@@ -43,6 +43,14 @@ The inspected Render service currently has:
 
 Therefore the current hosted service remains publicly reachable. The GitHub repository being private does not make the Render service private.
 
+## Encrypted private AI memory
+
+The owner-only memory workspace uses the same global HTTP Basic access gate; its API routes additionally return 404 unless APP_ACCESS_MODE=private. The encrypted snapshot is stored in a dedicated private GitHub branch and requires these server-side environment variables: AI_MEMORY_GITHUB_TOKEN, AI_MEMORY_ENCRYPTION_KEY, and optionally AI_MEMORY_GITHUB_REPOSITORY, AI_MEMORY_GITHUB_BRANCH, and AI_MEMORY_GITHUB_PATH. The fine-grained GitHub token should be restricted to this repository with Contents read/write only; it does not need workflow or administration permissions. The Fernet key must be generated and backed up by the owner outside Git. No credentials or plaintext memories belong in the repository.
+
+All memory API responses use Cache-Control: no-store. Mutating requests require X-CLDN-Memory-Request: 1 to reduce cross-site form/CSRF exposure. Reads are limited to 30/minute and writes to 12/minute using process-local shared budgets. GitHub file SHA optimistic concurrency detects competing writes and returns HTTP 409 rather than silently overwriting a newer snapshot. The service has no plaintext in-memory fallback. If credentials or the encrypted snapshot are unavailable or invalid, operations fail closed.
+
+Important retention limitation: GitHub stores each encrypted snapshot update as a commit. Deleting an entry removes it from the current snapshot but does not erase earlier encrypted snapshots from branch history. A party with the encryption key could decrypt historical commits; do not store information that requires guaranteed cryptographic erasure. Back up the encryption key securely; if it is lost, the data cannot be recovered. See docs/PRIVATE_AI_MEMORY.md.
+
 ## Shared global request budgets
 
 The application applies bounded sliding-window budgets to selected expensive GET routes. These budgets are process-local and shared across all visitors; they do not use client IP or forwarded headers.
