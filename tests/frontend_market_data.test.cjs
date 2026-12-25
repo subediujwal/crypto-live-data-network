@@ -15,7 +15,7 @@ assert.notEqual(end, -1, "dashboard price loader must be complete");
 const loaderSource = source.slice(start, end + 2);
 
 function harness(get) {
-  const elements = new Map(["btc-price", "btc-meta", "eth-price", "eth-meta"].map(id => [id, { textContent: "" }]));
+  const elements = new Map(["btc-price", "btc-meta", "eth-price", "eth-meta", "home-btc-price", "home-btc-status", "home-eth-price", "home-eth-status"].map(id => [id, { textContent: "" }]));
   const context = {
     pricesLoading: false,
     nextPriceRefreshAt: 0,
@@ -330,4 +330,107 @@ test("Top 100 provider credits use the distinct compliant attribution style", ()
   assert.match(source, /Powered by CoinPaprika/);
   assert.match(source, /Data provided by CoinLore/);
   assert.match(cssForTest, /\.provider-attribution\{font-size:13\.333px!important/);
+});
+
+
+test("dark homepage dashboard renders only provider-backed prices and Top 100 movers", () => {
+  assert.match(html, /id="app-home"[^>]*aria-label="Crypto market dashboard"/);
+  assert.match(html, /id="home-btc-price"/);
+  assert.match(html, /id="home-eth-price"/);
+  assert.match(html, /id="home-market-leaders"/);
+  assert.match(html, /id="home-gainers"/);
+  assert.match(html, /id="home-losers"/);
+  assert.match(html, /id="home-market-provenance"/);
+  assert.match(html, /data-open-view="market-signals"/);
+  assert.match(html, /data-open-view="chart"/);
+  assert.match(source, /if\(!document\.body\.dataset\.view\)\{loadHealth\(\);loadPrices\(\);loadTopCoins\(\);\}/);
+  assert.match(source, /renderHomeMarketBoard\(data\)/);
+  assert.match(source, /24h movers are ranked only within this returned Top 100 dataset/);
+  assert.match(source, /const stable=new Set\(\["USDT","USDC","DAI"/);
+  assert.match(source, /\.sort\(\(a,b\)=>Number\(b\.change_24h_pct\)-Number\(a\.change_24h_pct\)\)/);
+  assert.match(source, /\.sort\(\(a,b\)=>Number\(a\.change_24h_pct\)-Number\(b\.change_24h_pct\)\)/);
+  assert.match(source, /homePrice\)homePrice\.textContent=fmt\(trade\.price,"USD"\)/);
+  assert.match(source, /homeStatus\)homeStatus\.textContent=status/);
+  assert.match(cssForTest, /body:not\(\[data-view\]\)\{--bg:#0b1019/);
+  assert.match(cssForTest, /\.home-market-hero/);
+  assert.match(cssForTest, /\.home-movers-grid/);
+  assert.match(cssForTest, /@media\(max-width:760px\)[\s\S]*?\.home-live-strip\{grid-template-columns:repeat\(2/);
+  assert.match(cssForTest, /\.mobile-bottom-nav button\.bottom-nav-active\{color:#91a8ff\}/);
+});
+
+test("home price cards mirror only the verified Coinbase response state", async () => {
+  const h = harness(async url => freshTrade(url.includes("BTC-USD") ? "67500" : "3600", url.includes("BTC-USD") ? "BTC-USD" : "ETH-USD"));
+  await h.loadPrices();
+  assert.equal(h.elements.get("home-btc-price").textContent, "67500 USD");
+  assert.equal(h.elements.get("home-eth-price").textContent, "3600 USD");
+  assert.match(h.elements.get("home-btc-status").textContent, /LIVE-VERIFIED/);
+  assert.match(h.elements.get("home-eth-status").textContent, /LIVE-VERIFIED/);
+});
+
+test("homepage does not hardcode market prices or claim global market cap", () => {
+  const homeStart = html.indexOf('<section id="app-home"');
+  const homeEnd = html.indexOf('\n<section class="hero"', homeStart);
+  const home = html.slice(homeStart, homeEnd);
+  assert.doesNotMatch(home, /\$[0-9]{2,}|[0-9]+\.[0-9]{2}%/);
+  assert.doesNotMatch(home, /Global market cap|Total market capitalization/i);
+  assert.match(home, /Aggregated rankings are not exchange-verified trades/);
+  assert.match(home, /no automated trading or order execution/i);
+});
+
+
+test("homepage CoinPaprika slugs resolve to numeric CoinLore research IDs before opening profiles", () => {
+  assert.match(source, /async function openHomeAssetResearch\(row\)/);
+  assert.match(source, /if\(\/\^\\d\{1,20\}\$\/\.test\(providerId\)\)/);
+  assert.match(source, /new URLSearchParams\(\{search:ticker,page:"1",limit:"20"\}\)/);
+  assert.match(source, /String\(c\.symbol\|\|""\)\.toUpperCase\(\)===ticker/);
+  assert.match(source, /tab\.location\.replace\("\/asset\/"\+encodeURIComponent\(exact\.id\)/);
+  assert.match(source, /No matching CoinLore research profile was found/);
+  assert.match(source, /tab\.close\(\)/);
+});
+
+
+test("homepage uses a dark responsive market-terminal shell without recoloring research views", () => {
+  assert.match(cssForTest, /body:not\(\[data-view\]\) \.app-topbar\{[\s\S]*?background:#0b1019f2/);
+  assert.match(cssForTest, /body:not\(\[data-view\]\) \.global-search-wrap\{[\s\S]*?background:#151d2a/);
+  assert.match(cssForTest, /body:not\(\[data-view\]\) \.home-live-card\{[\s\S]*?border-radius:15px/);
+  assert.match(cssForTest, /body:not\(\[data-view\]\) \.home-movers-grid/);
+  assert.match(cssForTest, /@media\(max-width:760px\)[\s\S]*?body:not\(\[data-view\]\) \.home-movers-grid\{grid-template-columns:1fr/);
+  assert.match(cssForTest, /@media\(max-width:380px\)/);
+  assert.match(cssForTest, /body\[data-view\] main>\.section/);
+});
+
+
+test("homepage treats missing 24h changes as unavailable and excludes them from movers", () => {
+  const boardStart = source.indexOf("function renderHomeMarketBoard(data){");
+  const boardEnd = source.indexOf("\nasync function loadTopCoins", boardStart);
+  assert.notEqual(boardStart, -1);
+  assert.notEqual(boardEnd, -1);
+  const boardSource = source.slice(boardStart, boardEnd);
+  const ids = ["home-market-leaders", "home-gainers", "home-losers", "home-market-status", "home-market-updated", "home-movers-updated", "home-market-provenance"];
+  const elements = new Map(ids.map(id => [id, { innerHTML: "", textContent: "" }]));
+  const context = {
+    $: id => elements.get(id),
+    safe: value => String(value ?? "").replace(/[<>&"]/g, ""),
+    coinLogo: () => "",
+    fmt: value => String(value),
+    Date,
+    Number,
+    String,
+    Set,
+  };
+  const render = vm.runInNewContext("(" + boardSource + ")", context);
+  render({ source: "CoinPaprika", received_at: "2026-12-25T10:00:00Z", coins: [
+    { id: "bitcoin", name: "Bitcoin", symbol: "BTC", price_usd: 90000, change_24h_pct: null, market_cap_rank: 1 },
+    { id: "alpha", name: "Alpha", symbol: "ALP", price_usd: 2, change_24h_pct: 2, market_cap_rank: 50 },
+    { id: "beta", name: "Beta", symbol: "BET", price_usd: 1, change_24h_pct: -3, market_cap_rank: 60 },
+    { id: "tether", name: "Tether", symbol: "USDT", price_usd: 1, change_24h_pct: 0.1, market_cap_rank: 3 },
+    { id: "missing-price", name: "Missing Price", symbol: "MISS", price_usd: null, change_24h_pct: 4, market_cap_rank: 70 },
+  ] });
+  assert.match(elements.get("home-market-leaders").innerHTML, /Bitcoin/);
+  assert.match(elements.get("home-market-leaders").innerHTML, /—/);
+  assert.doesNotMatch(elements.get("home-market-leaders").innerHTML, /0\.00%/);
+  assert.match(elements.get("home-gainers").innerHTML, /ALP/);
+  assert.doesNotMatch(elements.get("home-gainers").innerHTML, /BTC|USDT|MISS/);
+  assert.match(elements.get("home-losers").innerHTML, /BET/);
+  assert.doesNotMatch(elements.get("home-losers").innerHTML, /BTC|USDT|MISS/);
 });

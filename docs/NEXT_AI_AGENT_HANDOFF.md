@@ -1230,3 +1230,74 @@ See `docs/research/MANUAL_CONTINUATION_AUDIT_2026-12-25.md` for the exact read-o
 - Main workflow `51734113747` and later inspected attempt `51735822010` both failed before runner allocation (`runner_id=0`, empty steps). PR #88 head attempts `51710422441` and `51710416607` show the same. These are infrastructure/no-runner outcomes, not executed test failures or passes. Owner should inspect Actions allowance/billing; do not upgrade or spend money without authorization.
 - PR #88 remains draft, head `50f4692e0f0b788f6411a3603abe634d481ab1cb`, base current main, structurally mergeable. Manual review confirms it bounds single-flight cache waiting by the remaining 12-second signal request deadline and adds candle continuity/strict provider parsing. These changes remain unverified by automated tests; do not merge or deploy.
 - Next: restore free Actions runner availability, run full exact-head checks, independently review PR #88, then continue Technical Analysis and Hourly Analysis audits. Provider licensing remains a public-release gate.
+
+
+## 2026-12-25 — Homepage market-dashboard redesign (owner priority)
+- Owner supplied reference screenshots from CoinMarketCap, Binance, Kraken and Polymarket and explicitly requested the homepage redesign before other work.
+- New feature branch: `feat/homepage-market-dashboard-20261225` (based on current main). Replaced the minimal workspace landing page with a dark, mobile-first market dashboard: Coinbase BTC/ETH latest-trade cards, Top 100 market leaders, Top 100-scoped 24h gainers/losers, research shortcuts and provenance notes.
+- Uses existing `GET /api/v1/last-trade/coinbase/{BTC-USD,ETH-USD}?max_age_seconds=30` and `GET /api/v1/coins/top-market-cap`; no new provider, key, cost, polling loop or order endpoint. Movers are ranked only inside the returned Top 100 snapshot; known stablecoins are excluded. Source and service receipt timestamps are disclosed.
+- Added homepage CSS overrides scoped to `body:not([data-view])`; secondary research pages retain their existing styling. Homepage data loads on initial visit; existing explicit section navigation remains unchanged.
+- Changed: `app/web/index.html`, `app/web/app.js`, `app/web/styles.css`, `tests/frontend_market_data.test.cjs`.
+- Tests added for homepage structure, responsive styling, Coinbase state mirroring and no hardcoded market values. Exact-head CI has not yet been checked; no tests may be called passed until the workflow executes.
+- No production merge, deployment, paid resource or trading functionality.
+
+Next: inspect the exact diff; run JavaScript syntax, frontend regression, full pytest and browser/mobile smoke checks. Fix any failure, then update this handoff and the project memory. Do not deploy without explicit owner approval.
+
+
+## PR #100 and CI runner status — 2026-12-25
+- Draft PR #100 opened: https://github.com/subediujwal/crypto-live-data-network/pull/100 (head `87e1b21a83268c1081332842b4ef028d2a7650cd`, base main). It is not merged and production is unchanged.
+- Exact-head Actions runs `51762760339` and `51762862028` completed as failure with job `steps: null`; run `51762892983` also initially failed with zero steps. These failures occurred before test execution. A retry of the latest run was queued as of this checkpoint (`job 160022169106`, status queued); recheck before reporting a final result.
+- Therefore JavaScript syntax, frontend regression tests and full backend pytest are NOT VERIFIED. Do not infer pass/fail of source tests from a runner allocation failure.
+- Browser validation on iPhone Safari/desktop and live endpoint verification remain pending. No deployment or merge.
+
+
+## CI retry result — 2026-12-25
+- Retry of run `51762892983` finished as failure; job `160022169106` again exposed `steps: null` / no executed steps. This confirms the run did not reach checkout, Node syntax validation, frontend tests or pytest. It is a GitHub runner/setup blocker, not a test assertion failure.
+- Automated verification remains NOT VERIFIED. Request owner to inspect free GitHub Actions runner availability if this continues; no paid upgrade is authorized.
+
+
+## Homepage coin-profile navigation audit — 2026-12-25
+- Additional source review found a real integration mismatch: the primary CoinPaprika Top 100 uses slug-style provider IDs, while the existing `/asset/{id}` research page and CoinLore research endpoint require numeric CoinLore IDs. The initial homepage row click handler silently rejected slug IDs.
+- Fixed in `app/web/app.js`: homepage row clicks now open a blank tab synchronously (to preserve the user gesture), resolve the exact ticker through the existing keyless CoinLore directory search, require a numeric matching CoinLore ID, and then navigate to the existing detailed research profile. If no exact match exists or search fails, the tab closes and the dashboard shows an explicit unavailable status. Numeric CoinLore fallback IDs continue to open directly.
+- Added regression assertions in `tests/frontend_market_data.test.cjs` for the slug-to-numeric profile resolution and safe no-match handling.
+- This improves best-effort navigation but does not guarantee every CoinPaprika asset has a CoinLore profile; unsupported assets must be reported unavailable, never silently misrouted.
+- Source audit and tests are updated; automated execution is still blocked because Actions jobs terminate with runner ID 0 and zero steps.
+
+
+## Latest verification checkpoint — 2026-12-25
+- JavaScript parse check performed against the exact branch source using the available V8 parser: `app/web/app.js` syntax OK; `tests/frontend_market_data.test.cjs` syntax OK. This is syntax validation only, not test execution.
+- Latest PR Actions run `51763429200` failed before starting a runner. Its job payload reports `runner_id: 0`, empty `runner_name`, and `steps: []`; no checkout/install/Node/pytest command ran. The blocker is runner provisioning/account-level GitHub Actions infrastructure, not a failing assertion.
+- Source-level structural checks remain: 101 unique HTML IDs, 18 balanced section open/close pairs, CSS brace balance zero, existing Coinbase and Top 100 endpoint references, homepage bootstrap, and responsive theme selectors.
+- Added a follow-up fix for CoinPaprika slug IDs: homepage coin rows resolve exact symbols to numeric CoinLore research IDs through the existing search endpoint before opening `/asset/{id}`; unmatched profiles are explicitly unavailable. Tests were added, but execution remains blocked.
+- PR #100 remains draft and unmerged. No production deployment. Browser visual validation and real production endpoint checks remain outstanding.
+
+
+## Homepage responsive visual refinement — 2026-12-25
+- Updated `app/web/styles.css` with a scoped dark market-terminal visual system aligned with the user's CoinMarketCap/Binance/Kraken/Polymarket reference screenshots: dark top bar/search, high-contrast market cards, improved asset rows, dark gainers/losers panels, dark footer and mobile bottom navigation.
+- Added phone-specific layout rules: two-column BTC/ETH live cards, full-width data-integrity strip, compact market leader rows, stacked movers, responsive research actions, safe-area bottom navigation, and narrow-screen adjustments down to 380px.
+- All overrides are scoped to `body:not([data-view])`; the existing individual research views retain their separate styling.
+- Added a frontend regression test for the dark homepage shell and mobile breakpoints.
+- Verification: `app/web/app.js` and `tests/frontend_market_data.test.cjs` parse successfully; CSS braces balanced (560/560); HTML has 101 unique IDs. This is static/syntax verification only. GitHub Actions test execution remains blocked by the previously recorded runner provisioning issue; no browser screenshot test was performed.
+
+
+## 2026-12-25 — Original homepage market-data integrity follow-up
+- Correct repository is subediujwal/crypto-live-data-network; do not use the separate subediujwal/New-research repository for this mission.
+- Original homepage redesign is PR #100: https://github.com/subediujwal/crypto-live-data-network/pull/100, branch feat/homepage-market-dashboard-20261225, base main. The branch is draft/unmerged; Render production has not been updated.
+- Reviewed renderHomeMarketBoard() and found a correctness issue: Number(null) equals zero, so absent 24h changes could be shown as 0.00%. A missing price could also be coerced to zero before validation.
+- Updated app/web/app.js to treat null/undefined/empty/non-finite 24h changes as unavailable, exclude invalid/missing prices, and apply the same parser to mover eligibility and ordering.
+- Added a focused regression test in tests/frontend_market_data.test.cjs for missing 24h change, missing price, stablecoin exclusion and positive/negative movers.
+- Latest homepage code changes: app/web/app.js commit 9298296aac658868201c5adb9505d1129c1eeaff; frontend regression test commit 41b008c9c2a8f442c2175f54c3d712b8b1513cba.
+- CI remains NOT VERIFIED. Existing PR #100 Actions runs 51763809552 and 51763802999 failed with zero job steps; no test command ran. Retry on the updated exact head is required. Local clone was unavailable because the execution environment could not resolve github.com; do not claim local tests ran.
+- Next: inspect latest PR head and retry GitHub Actions; if runner provisioning still fails, record the exact failure and request owner help rather than upgrading/spending. Do not merge or deploy without explicit approval.
+
+
+## Exact-head CI result after homepage integrity follow-up — 2026-12-25
+- Updated feature head: 71ed79b8f58bb76b6d557bf9581250e3c5cf23f1.
+- Push workflow run 51766064172 completed as failure; its job 160032180353 has steps=null and no runner execution. No dependency installation, JavaScript syntax check, frontend test or backend pytest ran.
+- This is another runner provisioning/infrastructure failure, not a code test failure. Exact-head automated verification remains NOT VERIFIED.
+- Do not spend money or upgrade Actions. Keep PR #100 draft and production unchanged until the owner approves release and CI can execute.
+
+
+- Follow-up exact-head push run 51766162647 on commit 19ff69b2351881a6d17bd70a643b09998dd31a09 also terminated before runner allocation; job 160032497461 returned steps=null. No commands ran. Automated tests remain NOT VERIFIED.
+
+- Documentation-only head 9996dd3a1c3ef162bbfe456a714518979ea08e87 also triggered workflow 51766230563; job 160032717007 completed failure with steps=null. This confirms runner allocation remains unavailable; no tests ran.
