@@ -679,3 +679,11 @@ Implementation branch is draft work only; the live site is unchanged.
 - [ ] Verify the live Binance/Bybit public endpoints from a permitted environment and inspect the dashboard on desktop/iPhone.
 - [ ] Resolve provider display/AI-processing licensing and persistence requirements before public release.
 - [ ] Do not adopt the separate scheduled archive PR #118 until free quota/cost implications are verified; no schedule or deployment is active.
+
+
+
+### Exact-head verification checkpoint — 2026-12-25
+- Latest PR #117 head after the memory/handoff/checklist/audit updates: `ffb1d6429c3526b03f4492cfc80760670ace6a29`.
+- Exact-head PR Actions run `51807615154` / job `160164986742` completed failure before runner allocation: `runner_id=0`, `steps=[]`. No checkout, dependency installation, pytest, Node syntax check or frontend test ran.
+- The earlier code-head run `51807377977` / job `160164252926` had the same no-runner result. No test pass is claimed.
+- The on-demand hourly source-integrity implementation is committed, but remains draft and unmerged. Provider licensing, live public-endpoint verification, desktop/iPhone visual review and exact-head test execution remain open.
