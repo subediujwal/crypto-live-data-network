@@ -97,7 +97,7 @@ def asset_research_page(coin_id: str):
 @app.get("/coin/{symbol}", include_in_schema=False)
 def coin_page(symbol: str):
     """Serve a shareable venue-pair research page for a validated Binance symbol."""
-    if not re.fullmatch(r"[A-Z0-9]{5,20}", symbol.upper()):
+    if not re.fullmatch(r"[A-Z0-9]{5,30}", symbol.upper()):
         raise HTTPException(status_code=404, detail="Unknown or invalid market pair.")
     return FileResponse(WEB_DIR / "index.html")
 
