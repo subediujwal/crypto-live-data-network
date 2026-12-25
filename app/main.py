@@ -100,7 +100,12 @@ def coin_page(symbol: str):
 
 def _upstream_http_error(exc: ExchangeDataError, source: str) -> HTTPException:
     headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
-    status_code = 503 if exc.status_code in (418, 429) else 502
+    status_code = (
+        451 if exc.status_code == 451
+        else 403 if exc.status_code == 403
+        else 503 if exc.status_code in (418, 429)
+        else 502
+    )
     return HTTPException(
         status_code=status_code,
         detail={
@@ -844,14 +849,26 @@ def get_research_summary(
             except ValueError:
                 raise
             except ExchangeDataError as fallback_error:
-                raise HTTPException(status_code=503, detail={
+                upstream_statuses = {primary_error.status_code, fallback_error.status_code}
+                if 451 in upstream_statuses:
+                    status_code = 451
+                elif 403 in upstream_statuses:
+                    status_code = 403
+                elif upstream_statuses.intersection({418, 429, 500, 502, 503, 504}):
+                    status_code = 503
+                else:
+                    status_code = 502
+                retry_after = fallback_error.retry_after or primary_error.retry_after
+                headers = {"Retry-After": retry_after} if retry_after else None
+                raise HTTPException(status_code=status_code, detail={
                     "error": "Neither Binance nor Bybit returned the requested candle window.",
                     "binance": {"error": str(primary_error), "upstream_status": primary_error.status_code,
                                 "retry_after": primary_error.retry_after},
                     "bybit": {"error": str(fallback_error), "upstream_status": fallback_error.status_code,
                               "retry_after": fallback_error.retry_after},
                     "data_status": "unavailable",
-                }) from fallback_error
+                    "retry_after": retry_after,
+                }, headers=headers) from fallback_error
         analysis = analyze_candles(market["candles"])
         return {"market": market, "analysis": analysis, "fallback_used": fallback_used}
 
