@@ -701,12 +701,19 @@ def get_multi_timeframe_analysis(
                 analysis = analyze_candles(market["candles"])
             except ValueError as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
+            completed_candles = [
+                candle for candle in market["candles"]
+                if isinstance(candle, dict) and candle.get("is_closed") is True
+            ]
             results.append({
                 "timeframe": interval, "exchange": market["exchange"],
                 "source": market["source"], "source_url": market["source_url"],
-                "source_timestamp": market.get("source_timestamp") or next((candle.get("close_time") for candle in reversed(market["candles"]) if candle.get("is_closed") is True), None),
-                "source_timestamp_semantics": "last_completed_candle_close_time",
-                "completed_candle_count": sum(1 for candle in market["candles"] if candle.get("is_closed") is True),
+                "source_timestamp": market.get("source_timestamp"),
+                "source_timestamp_semantics": market.get("timestamp_semantics") or "provider_source_timestamp",
+                "last_completed_candle_close_time": (
+                    completed_candles[-1].get("close_time") if completed_candles else None
+                ),
+                "completed_candle_count": len(completed_candles),
                 "source_age_ms": market.get("source_age_ms"),
                 "completion_time_reference": market.get("completion_time_reference") or (
                     "bybit_response_server_time" if primary_error is not None
