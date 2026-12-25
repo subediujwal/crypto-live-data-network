@@ -108,8 +108,10 @@ async function loadHomepageSignals(force=false){
    const cls=signal==="BUY"?"buy":signal==="SELL"?"sell":"hold";
    const price=item.live_verified===true&&item.price!=null?fmt(item.price,item.quote_currency||"USDT"):"Price unavailable";
    const reason=(candidate!=="HOLD"&&!eligible)?"Directional result withheld because a fresh same-pair trade is not verified.":(Array.isArray(item.data_quality?.reasons)&&item.data_quality.reasons.length?item.data_quality.reasons[0]:(signal==="HOLD"?"No eligible directional setup.":"All source checks passed."));
-   const trade=item.live_verified===true?"Fresh trade verified · "+(item.source_timestamp?researchDate(item.source_timestamp):"event timestamp unavailable"):"Trade not verified";
-   return '<article class="home-market-signal-card"><div class="home-market-signal-top"><b>'+safe(item.symbol||"Unknown")+'</b><span class="home-market-signal-badge '+cls+'">'+signal+'</span></div><strong class="home-market-signal-price">'+safe(price)+'</strong><small>'+safe(trade)+'</small><p>'+safe(reason)+'</p></article>';
+   const trade=item.live_verified===true?"Fresh "+(item.source||"Binance Spot")+" trade verified · "+(item.source_timestamp?researchDate(item.source_timestamp):"event timestamp unavailable"):"Trade not verified";
+   const scenario=item.scenario&&eligible?item.scenario:null;
+   const scenarioMarkup=scenario?'<div class="home-market-signal-scenario"><b>Conditional setup · not active</b><small>Trigger: '+safe(fmt(scenario.entry_reference_range?.trigger,item.quote_currency||"USDT"))+' · Invalidation: '+safe(fmt(scenario.invalidation_level,item.quote_currency||"USDT"))+'</small><small>Targets: '+safe((scenario.targets||[]).map(value=>fmt(value,item.quote_currency||"USDT")).join(" / ")||"Unavailable")+'</small><p>'+safe(scenario.activation_condition||"Wait for the completed 4h candle trigger.")+'</p></div>':"";
+   return '<article class="home-market-signal-card"><div class="home-market-signal-top"><b>'+safe(item.symbol||"Unknown")+'</b><span class="home-market-signal-badge '+cls+'">'+signal+'</span></div><strong class="home-market-signal-price">'+safe(price)+'</strong><small>'+safe(trade)+'</small><p>'+safe(reason)+'</p>'+scenarioMarkup+'</article>';
   }).join("")||'<div class="empty">No market results were returned.</div>';
   const when=report.generated_at?researchDate(report.generated_at):"time unavailable";
   status.textContent=(report.status||"unknown").toUpperCase()+" · "+when+" · "+(report.cache_status||"fresh");
