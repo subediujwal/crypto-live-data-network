@@ -564,10 +564,10 @@ test("hourly research renders null indicators as unavailable rather than zero", 
 
 test("hourly cached report with missing cache age does not display zero seconds", () => {
   const helperStart = source.indexOf("const finiteNumber =");
-  const helperEnd = source.indexOf(";\\nconst safe", helperStart) + 1;
+  const helperEnd = source.indexOf(";\nconst safe", helperStart) + 1;
   const finiteNumber = vm.runInNewContext("(()=>{" + source.slice(helperStart, helperEnd) + "; return finiteNumber;})()");
   const start = source.indexOf("function renderHourlyResearch(report){");
-  const end = source.indexOf("\\nasync function loadHourlyResearch", start);
+  const end = source.indexOf("\nasync function loadHourlyResearch", start);
   const renderSource = source.slice(start, end);
   const ids = ["research-generated-at","research-next-at","research-status","research-message","research-results","research-provenance"];
   const elements = new Map(ids.map(id => [id, { textContent: "", innerHTML: "" }]));
