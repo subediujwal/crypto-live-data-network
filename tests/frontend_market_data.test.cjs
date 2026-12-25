@@ -454,7 +454,8 @@ test("all-market scanner UI screens dynamically and advances detailed research i
   assert.match(source, /\/api\/v1\/scanner\/binance-spot\/research-batch\?offset=/);
   assert.match(source, /scannerSaveState\(\)/);
   assert.match(source, /scannerRestoreState\(screen\)/);
-  assert.match(source, /const nextOffset=Number\(batch\.cursor\?\.next_offset\)/);\n  assert.match(source, /scannerOffset=nextOffset/);
+  assert.match(source, /const nextOffset=Number\(batch\.cursor\?\.next_offset\)/);
+  assert.match(source, /scannerOffset=nextOffset/);
   assert.match(source, /batch_size=2/);
   assert.match(source, /screen_generated_at=/);
   assert.match(source, /if\(id==="all-market-scanner"&&!scannerScreen\)loadAllMarketScreen\(\)/);
