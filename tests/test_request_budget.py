@@ -92,7 +92,9 @@ def test_private_access_control_rejects_before_budget_is_consumed(monkeypatch):
 def test_default_budgets_cover_expensive_routes_not_health_or_status():
     expected = {
         ("coin-research", "/api/v1/coin-research/"),
-        ("futures-research", "/api/v1/research/binance-futures/"),
+        ("futures-analysis", "/api/v1/research/binance-futures/"),
+        ("futures-analysis", "/api/v1/analysis/futures-scalping/"),
+        ("futures-scalping-candidates", "/api/v1/analysis/futures-scalping-candidates"),
         ("market-signal", "/api/v1/analysis/signal/"),
         ("analysis-candles", "/api/v1/analysis/binance/"),
         ("analysis-candles", "/api/v1/analysis/multi-timeframe/"),
@@ -102,6 +104,9 @@ def test_default_budgets_cover_expensive_routes_not_health_or_status():
         ("coin-directory-search", "/api/v1/coins"),
         ("coinpaprika-top100", "/api/v1/coins/top-market-cap"),
     }
+    futures_rules = [rule for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS if rule.name == "futures-analysis"]
+    assert len(futures_rules) == 2
+    assert {(rule.limit, rule.window_seconds) for rule in futures_rules} == {(12, 60)}
     actual = {(rule.name, rule.path) for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS}
     assert expected.issubset(actual)
     assert all(not rule.matches("/api/v1/health", "GET") for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS)

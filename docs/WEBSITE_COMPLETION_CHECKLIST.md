@@ -2,8 +2,10 @@
 
 **Last updated:** 2026-12-25  
 **Repository:** `subediujwal/crypto-live-data-network`  
-**Active development branch:** `main`  
+**Active development branch:** `feat/binance-futures-scalping-research` (draft PR #107; not merged)  
 **Purpose:** The single durable source of truth for unfinished website work. Read this file before every website task, verify the current repository state, complete items in order, run audits/tests, then update this file and `docs/NEXT_AI_AGENT_HANDOFF.md` before moving to the next item.
+
+**Repository boundary:** Work only in `subediujwal/crypto-live-data-network`. Any legacy mention of `New-research` below is historical/out of scope; never inspect, modify, merge, deploy, or use that repository as a source of truth.
 
 ## Completion standard
 
@@ -32,32 +34,36 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 
 ## Owner-priority tasks — requested for 2026-12-25
 
-These four items were explicitly added by the owner and are urgent. Inspect the actual New-research frontend and API before changing anything; distinguish existing but misplaced/hidden functionality from missing or broken functionality. Do not mark complete based on code presence alone.
+These four items were explicitly added by the owner and are urgent. Inspect only the current project repository frontend and API before changing anything; distinguish existing but misplaced/hidden functionality from missing or broken functionality. Do not mark complete based on code presence alone.
 
 ### Priority 1 — Restore/fix Top 10 Gainers and Top 10 Losers in Market
-- [ ] Inspect the current Market section, existing ranking components, API endpoints and provider payloads; identify why the Gainers/Losers section is missing or broken.
-- [ ] Implement or repair separate Top 10 Gainers and Top 10 Losers lists inside the Market section.
-- [ ] Use a clearly defined, consistent 24-hour percentage-change calculation and sort descending for gainers / ascending for losers.
-- [ ] Show symbol, coin name, price, 24-hour percentage change, source and last-updated/freshness state.
-- [ ] Handle stablecoins, duplicate assets, missing values, stale data, ties, zero/negative prices and provider errors safely.
-- [ ] Verify rankings against raw provider data and test empty, partial, stale and failed responses.
-- [ ] Keep this lightweight; do not reintroduce the retired Top 10,000 browser directory or excessive polling.
+- [x] Inspected the current Market section, ranking components, API route and provider payloads. The homepage had only Top 5 movers; the Market view had no mover panels. Existing Top 100 rows contain the needed per-asset 24h change and timestamps.
+- [x] Added separate Top 10 Gainers and Top 10 Losers panels inside the Market view, reusing the existing Top 100 snapshot.
+- [x] Use the provider's per-row `change_24h_pct`; gainers sort descending, losers ascending, with market-cap rank and name as deterministic tie-breakers.
+- [x] Rows show symbol, name, USD price, 24h change and per-row source timestamp; the panel header shows provider source, snapshot receipt time and freshness state.
+- [x] Exclude common stablecoins, duplicate provider IDs, missing/non-finite changes, invalid/non-positive prices or market caps, stale/future source times; show deterministic tie order and explicit stale/partial/unavailable states.
+- [x] Added deterministic regression cases for ordering, ties, stablecoins, duplicates, missing/invalid values, stale/future timestamps and empty snapshots. An isolated Node v22.16.0 harness of the ranking helper passed; this is not the full repository test suite.
+- [ ] Run the frontend suite on the exact head and compare the displayed rankings against raw provider rows. Latest push run 51797356023 / job 160132351090 failed before runner allocation (steps=null, logs_url=null); no test step ran.
+- [x] Reuses the already-loaded Top 100 response; no new provider endpoint, Top 10,000 browser directory, polling timer or additional upstream request was introduced.
 
 ### Priority 2 — Put Global Coin Search inside the Market section
-- [ ] Inspect the current Global Coin Search implementation and the New-research Market navigation/layout.
-- [x] Integrate the existing global search into the original website's Market section; it already exists at section#markets, so avoid creating a duplicate search implementation. (The separate New-research site remains distinct and was not modified.)
+- [x] Inspected the current repository's Global Coin Search and Market navigation/layout only; no other repository was inspected.
+- [x] Integrate the existing global search into the original website's Market section; it already exists at section#markets, so avoid creating a duplicate search implementation. (Do not inspect or modify any other repository.)
 - [x] Search across the supported CoinLore global coin catalogue by name, ticker, slug/contract text and numeric provider ID where supported.
 - [x] Preserve identity disambiguation with name/symbol/provider ID, pagination, loading/error/empty states and separate-tab profile navigation.
-- [ ] Verify search results resolve to the correct coin and profile, including ambiguous tickers and numeric IDs.
+- [x] Verified numeric provider IDs use CoinLore's exact /price/?ids lookup; existing adapter tests cover exact IDs, unknown/mismatched IDs and ambiguous ticker matches. Fixed the home Top 100 resolver to match exact name + symbol and fail closed on multiple exact matches; added frontend tests for ambiguous identity and non-numeric IDs.
+- [ ] Execute backend/frontend tests and manually click through Market search and profiles in a browser on the exact tested commit; full CI/browser verification remains blocked.
 
 ### Priority 3 — Repair Technical Analysis
 - [x] Trace the complete technical-analysis flow from UI controls through frontend requests, API routes, adapters, candle normalization and indicator calculations; see docs/research/MARKET_SEARCH_AND_TECHNICAL_ANALYSIS_AUDIT_2026-12-25.md.
-- [ ] Identify and fix the actual failure(s); do not replace missing data with invented values or static demo output.
-- [ ] Verify supported indicators, timeframe selection, candle ordering/completeness, symbol/venue identity, numeric validation and source timestamps.
-- [ ] Ensure calculations use consistent OHLCV data and do not include unfinished candles where completed candles are required.
-- [ ] Display explicit loading, unavailable, stale, partial and error states with source/freshness information.
-- [ ] Add unit/API/frontend regression tests for normal, malformed, insufficient, stale and unavailable market data.
-- [ ] Verify technical-analysis values against independently calculated fixture examples.
+- [x] Fix the single-timeframe route's candle-finality defect in draft [PR #115](https://github.com/subediujwal/crypto-live-data-network/pull/115): it now obtains Binance server time before the kline path, revalidates cached candles on every response, rejects stale/malformed/gapped windows and never substitutes demo data.
+- [x] Implement fixed-interval validation for supported Binance intervals; weekly/monthly are deliberately excluded until their alignment conventions are handled. Validate exact open-time spacing, Binance inclusive close-time boundaries, OHLC bounds, finite values, non-negative volume, receipt age, source age and symbol/timeframe identity.
+- [x] Recompute indicator input finality from \`close_time < Binance server_time_ms\`; only completed candles reach \`analyze_candles\`. The response now exposes latest completed close, source timestamp semantics, exchange-clock reference, source/receipt ages, completed/input counts, continuity state and cache status/age.
+- [x] Add dedicated symbol/timeframe controls and explicit loading, fresh/partial, stale, restricted, rate-limited and unavailable UI states. Missing indicator values render as unavailable instead of throwing; source, finality and cache metadata are visible.
+- [x] Add candle helper, API and frontend regression cases for normal, malformed, insufficient, stale, partial, gap, OHLC, upstream restriction, cache revalidation and UI provenance behavior.
+- [x] Add independent fixture assertions for RSI, latest close, sample size and EMA-20 recurrence. Isolated local validation: 16 Python candle-integrity tests passed; isolated Node indicator/provenance/error-state checks passed. These are not the full repository suites.
+- [ ] Execute the full Python suite, \`node --check\`, frontend regression suite and route/API tests on the exact PR #115 head. PR #115 run \`51799089009\` / job \`160137837941\` failed before runner allocation (\`steps=null\`, \`logs_url=null\`); no CI test step ran. Issue #112 tracks the blocker.
+- [ ] Perform permitted read-only live Binance verification and desktop/iPhone browser checks after exact-head tests can execute. Do not merge/deploy until release gates and explicit owner approval.
 
 ### Priority 4 — Restore and verify Hourly Analysis
 - [ ] Trace the Hourly Analysis UI, API route, data provider, schedule/refresh mechanism and any stored report/history.
@@ -129,6 +135,24 @@ These four items were explicitly added by the owner and are urgent. Inspect the 
 - [ ] Add a clear HOLD state and explain exactly which evidence is missing or conflicting.
 - [ ] Add an uncertainty/disclaimer panel and distinguish a conditional research setup from an executable signal.
 - [ ] Do not optimize thresholds against a single recent market period.
+
+### Scalping-specific implementation — in progress (2026-12-25)
+
+- [x] Add a separate Binance USD-M Futures research path rather than relabeling the Spot signal.
+- [x] Request completed 1m/5m/15m Futures candles, exchange server time, same-contract recent trades, mark/funding, open interest and order-book depth.
+- [x] Require same-symbol/venue provenance, Binance server-time candle finality, contiguous intervals, minimum 50-candle windows, freshness limits, a fresh trade, fresh mark/funding, positive fresh same-symbol open interest, and a fresh same-symbol Binance Futures order book with spread no greater than 10 bps.
+- [x] Add a conditional LONG/SHORT rule requiring 5m/15m EMA trend agreement and a 1m EMA/MACD/volume trigger; otherwise return HOLD with reasons.
+- [x] Add a dedicated website workspace showing Futures contract, 1m/5m/15m provenance, trade/mark reference, spread, entry range, stop and two ATR-derived targets. No leverage is assumed and no order action exists.
+- [x] Name the workspace AI Future Trade and disclose in the UI that the current decision engine is deterministic/rules-based, not a generative AI prediction model.
+- [x] Add a manual candidate-discovery endpoint and UI shortlist of up to 10 fresh, active USDT perpetuals ranked by 24h quote volume; candidate ranking is explicitly not a directional signal, and selected pairs require separate scalping analysis.
+- [x] Add a shared process-local 12-per-minute budget across Futures research routes and a 15-second per-symbol cache.
+- [ ] Run new deterministic engine, adapter, API, request-budget and frontend regression tests on the exact branch head.
+- [ ] Verify the route against live public Binance Futures endpoints where accessible; do not bypass regional/provider restrictions.
+- [ ] Historical out-of-sample evaluation including fees, spread, slippage and funding; no profitability claim before this gate passes.
+- [ ] Review mobile/iPhone Safari layout, accessibility and stale/error/restricted states.
+- [ ] Merge and deploy only after exact-head CI, independent review, licensing/access review and separate owner deployment approval.
+
+**Current limitation:** this is an initial rule-based research feature, not a validated profitable scalping strategy. A LONG/SHORT scenario is conditional research only. The API is not live-verified until a request returns current, passing provenance/freshness evidence. The new branch is separate from the existing draft PR #88; do not merge PR #88 or deploy as part of this work.
 
 ### Step 6 — Historical validation and honest performance reporting (P1)
 - [ ] Build a deterministic historical evaluation harness using timestamp-aligned, completed-candle data.
@@ -285,7 +309,7 @@ Latest main verification attempt: HEAD `998b54d9e32b6d1c2e549ade6c8a1fccf21adabe
 - [x] Merge API global CoinLore numeric provider-ID search PR #86, with exact returned-ID validation.
 - [x] Add Global Coin Search integration to New-research PR #4; exact-head CI passed npm test and npm run build.
 - [ ] Deploy API main to Render and verify CORS/API routes from the production website origin.
-- [ ] Merge/deploy New-research PR #4 after API deployment and browser-origin smoke test.
+- [ ] OUT OF SCOPE / PROHIBITED: New-research PR #4 belongs to a different repository. Do not inspect, merge, deploy or use that repository; continue only in crypto-live-data-network.
 - [ ] Verify global search by name, ticker, slug, numeric provider ID and empty result; verify profile opens in a new tab.
 - [ ] Verify the live Research Insights and conditional BUY/SELL/HOLD panels, including the 1d confirmation, fresh-trade requirement and no-signal states.
 - [ ] Complete live-site mobile/desktop smoke, data-source attribution, freshness and restricted-provider checks.
@@ -660,3 +684,141 @@ Implementation branch is draft work only; the live site is unchanged.
 - [ ] End-user browser verification of the rendered dark theme and fingerprinted CSS/JS responses is still pending. The available web retrieval client cannot access this Render host; ask owner to open the site and hard-refresh once, then inspect Render request logs for the new asset URLs if further proof is needed.
 - [ ] GitHub Actions runner allocation remains unavailable; automated pytest/CI checks were not executed. Eight independent source-level static checks passed earlier, but must not be represented as automated tests.
 - Note: production release was intentionally made at the owner's explicit request despite the disclosed CI and browser-visual verification gaps.
+
+
+### AI Future Trade section — 2026-12-25
+- [x] Add a dedicated homepage entry and resource-menu section named `AI Future Trade`.
+- [x] Connect the section to the existing dedicated Binance USD-M Futures 1m/5m/15m research engine and candidate discovery without duplicating API logic.
+- [x] Explain the rules-based engine accurately; do not imply a generative AI model or autonomous trader exists.
+- [x] Add frontend regression assertions for section title, navigation and honest capability disclosure.
+- [ ] Run exact-head frontend and full backend tests successfully.
+- [ ] Verify live Binance Futures evidence where accessible, without bypassing regional/provider restrictions.
+- [ ] Complete historical out-of-sample evaluation including fees, spread, slippage and funding.
+- [ ] Review desktop and iPhone layout and accessibility.
+- [ ] Merge/deploy only after review, licensing/access gates, CI and separate owner approval.
+
+
+### 2026-12-25 CI continuation evidence
+
+- Exact-head attempts `51794938331` (PR #107 preceding head `7a923a99f03ca1d4609cd2af66fb8330891fd0d7`), `51794930639` (head `17532b3839bbfe2b4a7d10d685912edaf99c32a5`), and retried PR #111 run `51794336262` all completed as failures before a workflow step was recorded. Jobs reported `steps=null` and `logs_url=null`; no test command ran.
+- Issue #112 records the additional run/job evidence. Treat this as GitHub Actions runner allocation/infrastructure failure, not an assertion failure and not a passing test result.
+- Source-only review of `app/analysis/futures_scalping.py` and the relevant adapter path found the expected fail-closed data gates, but does not close any test, live-data, backtesting, mobile, licensing or release checkbox.
+- PR #107 and PR #111 remain draft. Re-fetch their current heads because commits may arrive concurrently. Do not merge or deploy while exact-head CI and the separate P0 release gates remain open.
+
+
+
+### Owner continuation request — keep working until completion (2026-12-25)
+
+- [ ] Continue this project from the first incomplete checklist item in every continuation; inspect the latest repository/PR state before changing files, avoid duplicating completed work, and update this checklist after each meaningful verified task.
+- [ ] Resolve GitHub Actions runner allocation before relying on CI: inspect repository/org Actions enablement, hosted-runner entitlement/usage limits, policy restrictions and GitHub service health; obtain a functioning no-cost runner path or a user-provided local checkout/runtime. Do not change billing, enable paid capacity, create paid runners, or alter secrets.
+- [ ] After runner access is restored, run the workflow on the exact current heads of PR #107 and PR #111. Confirm checkout, dependency install, JavaScript syntax, backend pytest and frontend regression steps actually start; capture logs and fix any real test failures.
+- [ ] Avoid repeated blind reruns while jobs continue to terminate before runner assignment; retry only after a plausible infrastructure change or a meaningful interval, and record exact run/job IDs.
+- [ ] Re-audit PR #107 and #111 diffs against current main after any concurrent commits; verify no accidental workflow, production configuration, secret, billing or deployment changes.
+- [ ] Continue the remaining AI Future Trade gates in order: adapter/API/request-budget integration tests; permitted read-only live Binance endpoint evidence; historical out-of-sample validation with fees/spread/slippage/funding; desktop and iPhone Safari visual/accessibility review; provider terms and access-boundary review.
+- [ ] Keep PRs draft and do not merge/deploy until their exact heads have passing tests, independent review and release gates; production deployment still requires separate explicit owner authorization.
+
+### 2026-12-25 — Latest Actions runner recheck
+
+- PR #107 head checked: `127fdd9012656b09efc047be1188939dd983ac2d`.
+- Exact-head runs `51795313758` and `51795306367` both completed as failures; jobs `160125856674` and `160125831562` returned `steps=null` and `logs_url=null`. No test command executed.
+- Inspected `.github/workflows/tests.yml`: it requests the standard `ubuntu-latest` hosted runner and then runs checkout, Python 3.12 setup, editable dev dependency install, Node syntax check, `pytest -q`, and the frontend regression suite. No custom self-hosted runner label or unusual runner provisioning configuration is present in that workflow. This source inspection cannot establish the repository's Actions entitlement/settings or GitHub service health.
+- Issue #112 remains the durable infrastructure blocker. Repeated pre-step failures mean CI status is unverified, not a test failure. Do not keep generating documentation-only commits or blind reruns just to trigger more identical jobs.
+
+
+### 2026-12-25 — Futures provider-restriction fail-fast correction
+
+- [x] Re-audited the current PR #107 adapter and found that get_scalping_research() continued requesting later Binance endpoints after a 403/418/429/451 response, contrary to the documented no-fallback/stop-on-restriction policy.
+- [x] Updated the adapter to stop issuing upstream requests immediately after the first access/rate restriction, mark unrequested sections unavailable, and preserve the original provider error without duplicating it across synthetic unavailable sections.
+- [x] Added regression tests for a regional restriction on the first server-time request (HTTP 451) and a restriction on the subsequent mark/funding request (HTTP 403); both assert that no later endpoint is called.
+- [ ] Execute the new regression tests and full suite on the exact current head. The new push run 51795890770 on befe4283123beaea855d80acda1747b5db6b4050 failed before runner allocation; job 160127713382 has steps=null and logs_url=null. The preceding intermediate run 51795822132 / job 160127492508 failed the same way. No test command ran.
+- [x] Re-audited current PR file lists against main: PR #107 changes 16 application/test/documentation files and does not modify workflows, deployment configuration or secrets; PR #111 changes six theme/documentation/test files and does not modify backend/API behavior or workflows.
+- [ ] Keep automated verification NOT VERIFIED until a runner actually executes the test steps. Keep both PRs draft; no merge or deployment.
+
+
+### 2026-12-25 — Candidate shortlist cache integrity
+- [x] Prevent stale cached top-N candidates from producing an incomplete shortlist: stale/malformed cached rows or invalid cached server time now evict the shortlist and trigger a fresh Binance universe request.
+- [x] Add regressions for stale candidate cache refresh and invalid cached server-time refresh.
+- [ ] Run the new regressions and complete backend/frontend suites on the exact current head; GitHub Actions still fails before runner assignment even when the standard hosted label is changed from `ubuntu-latest` to `ubuntu-22.04`.
+- [ ] Verify actual live candidate discovery on the deployed service only after the Binance public-display licence gate and separate deployment authorization are resolved.
+
+### 2026-12-25 — Binance live market-data licence review
+
+- [x] Located and reviewed Binance API Market Data Terms v1.0 (last updated 2026-12-04), including scope over developer-documentation datasets and derived analytics, non-commercial licence conditions, the restriction on hosting datasets/derivative real-time or historical feeds, attribution and technical-access requirements.
+- [x] Distinguished the API Market Data Terms from the separate Binance Vision Dataset Terms v1.1 (last updated 2026-12-21). Do not assume the Vision archive terms' AI-processor clause or FAQ publication guidance applies to the live REST API.
+- [x] Added docs/BINANCE_MARKET_DATA_LICENSE_REVIEW.md with source URLs, project-specific implications and the exact written clarification required.
+- [ ] Obtain written Binance clarification or qualified legal review for this non-monetized public website/API and derived real-time research display. Until then, public redistribution clearance remains NOT CLEARED; non-commercial intent alone is insufficient.
+- [ ] Review Coinbase, CoinPaprika, CoinLore and other provider terms independently before marking the complete network licensing gate clear.
+
+
+### 2026-12-25 — Actions infrastructure scope narrowed
+
+- [x] Checked the public GitHub Status page after the latest runner-allocation failures: Actions was listed Operational and the status page reported no incidents for 2026-12-25 at the time checked.
+- [ ] Repository/organization Actions settings, hosted-runner entitlement and usage/billing restrictions remain unverified. The connected GitHub integration does not expose the required private administration/settings endpoints; its generic fetch rejected the Actions permissions/workflows settings endpoints as unsupported. No billing or secrets changes were attempted.
+- [ ] Because the public status page is green while this repository's jobs still have runner_id=0 / steps=null / logs_url=null, do not attribute the failure to a confirmed GitHub-wide outage. The cause remains unresolved and may be repository/account-specific or a runner provisioning issue.
+- [ ] Required owner-side check: open repository Settings → Actions → General and verify Actions is enabled and the selected workflow permissions allow this workflow; check the account/org Actions usage and hosted-runner availability without purchasing capacity. If settings are correct, provide an approved no-cost local checkout/runtime or restore GitHub-hosted runner allocation.
+
+
+### 2026-12-25 — Multi-provider licence review (public display and AI processing)
+
+- [x] Audited main-branch code paths: Coinbase powers homepage trade cards/charts and is included in the private analyst route; CoinPaprika powers the Top 100 public ranking; CoinLore powers the global directory, profiles/MCP and fallback; Bybit powers public comparison/fallback and private analysis; Kraken is included in public exchange comparison.
+- [x] Reviewed Coinbase Market Data Terms (2026-08-07): clause 2 limits use to personal/research and excludes applications for other end users; clause 3.2 restricts third-party display/redistribution of data and derived work; clause 3.5 prohibits use for AI/ML/chatbot/agent development or operation without express written consent. Coinbase data is NOT CLEARED for the public website or ChatGPT-facing pipeline.
+- [x] Reviewed CoinPaprika API Terms/pricing/licensing: Free is personal-use only; customer-facing display/redistribution requires Enterprise rights. No paid plan is authorized. The public Top 100 route is NOT CLEARED without written permission or an approved alternative.
+- [x] Reviewed CoinLore API v2 docs/FAQ and generic Terms of Use: API docs describe free website/commercial use with visible attribution and AI-assistant use, while generic ToS prohibit copying/redistribution without express written consent and prohibit scraping/bots. This conflict requires written clarification; do not mark public display cleared based on attribution alone.
+- [x] Reviewed Bybit API Terms: clauses 6.5/6.7 restrict product replication and repackaging/reselling API or Service Data; public display/third-party access remains NOT CLEARED. Kraken terms are not yet reviewed.
+- [x] Added docs/THIRD_PARTY_MARKET_DATA_LICENSE_REVIEW.md and opened issue #114 for written provider clarification and safe path decisions.
+- [ ] Obtain written consent or remove each affected provider from the public/AI-facing path. Do not proxy, relabel, cache or otherwise evade provider restrictions. No paid licence purchases are authorized.
+- [ ] Complete Kraken-specific terms review and retain exact permission evidence before marking the network-wide provider licensing gate complete.
+
+
+### 2026-12-25 — Kraken public market-data terms check
+
+- [x] Reviewed Kraken Global Terms of Service (last updated 2026-12-02), section 8 (Our Content) and section 9 (third-party distribution, third-party apps, automation), plus Kraken's documentation confirming public REST market-data endpoints do not require API keys.
+- [ ] Kraken's reviewed terms do not clearly grant public redistribution or ChatGPT processing rights for unauthenticated public API responses. Obtain written clarification before marking Kraken cleared.
+
+### 2026-12-25 — AI Future Trade numeric input integrity
+
+- [x] Reject JSON/Python boolean values in the shared Binance Futures numeric parser; do not coerce `true`/`false` into market prices, volume, rates or indicators.
+- [x] Add direct parser regressions for both boolean values.
+- [x] Add candidate-discovery regressions proving boolean `lastPrice` and `priceChangePercent` fields are excluded instead of emitted as valid market observations.
+- [ ] Execute focused adapter tests, full backend pytest and frontend regressions on the exact updated feature-branch commit. Latest observed CI job `160137744369` failed before runner allocation (`runner_id=0`, no steps); do not mark test execution complete.
+- [ ] Continue with independently executed adapter/API/request-budget integration tests, then permitted live evidence, out-of-sample testing and desktop/iPhone review. Provider licensing and deployment approval remain separate release gates.
+ 
+### 2026-12-25 — Exact-head CI result after AI Future Trade numeric hardening
+
+- Commit under test: `a1828bf4021d917a383bb7327c187b6054c5fe44`.
+- PR workflow run `51799424126` / job `160138909362` and push run `51799420055` / job `160138895512` both completed as failure before runner allocation.
+- Raw job records show `runner_id=0`, empty `runner_name`, `runner_group_id=0`, `ubuntu-latest`, and `steps=[]`. No checkout, dependency install, pytest, Node syntax or frontend test ran. Automated verification is **NOT VERIFIED**, not a test assertion failure.
+- Updated issue #112 with these exact-head run/job IDs and the no-cost help required. The next useful unblock is owner-side confirmation of repository/account Actions enablement and hosted-runner availability/usage policy, or an authorized local checkout/runtime (Python 3.11+ and Node 22). Do not purchase runner capacity or change billing/secrets.
+- PR #107 remains draft and production unchanged. Provider permissions, historical out-of-sample validation, visual review and explicit deployment approval remain separate release gates.
+
+
+### 2026-12-25 — AI Future Trade stricter candle freshness
+- Tightened per-timeframe source-age limits in `app/analysis/futures_scalping.py` from two intervals (120s/600s/1800s) to one full interval plus 15 seconds (75s/315s/915s) for 1m/5m/15m evidence. This reflects the normal maximum age of the latest completed candle while reducing acceptance of an additional stale interval in a scalping workflow.
+- Added parameterized tests shifting each timeframe's completed candle window beyond the new bound; expected result is HOLD, no scenario, and unavailable timeframe quality.
+- Commit: `aad88c9fcdc5e2250cb04f40531f471d4a7d22ed` on `feat/binance-futures-scalping-research`, draft PR #107 remains open/unmerged.
+- Exact-head push run `51802837076` / job `160149796787` was queued at last check with no runner assigned and no test steps executed. This is NOT a pass or failure; recheck before claiming execution. Full tests remain NOT VERIFIED.
+- Evidence and next-step note posted to GitHub issue #112. No account/order APIs, automatic trading, spending, merge or deployment.
+
+
+### 2026-12-25 — AI Future Trade endpoint-attempt provenance
+- Replaced hard-coded `endpoint_attempt_count: 8` in Binance USD-M Futures scalping research with a counter incremented only immediately before an actual upstream endpoint request. If a provider restriction stops follow-up calls, the returned count now reflects the actual attempts instead of overstating them.
+- Extended restriction tests to assert attempt count equals observed HTTP calls (one for a first-endpoint restriction; two for a restriction on the second endpoint). Full-success fixture continues to expect eight calls.
+- Commit: `711e80f9690703f80224d3bcf2ccb83bd3a23c32` on `feat/binance-futures-scalping-research`, draft PR #107.
+- Exact-head Actions result was not visible at documentation time. Earlier branch runs failed before runner allocation; no test pass is claimed. Full test verification remains NOT VERIFIED.
+- Finding and blocker recorded in issue #112. No account/order endpoints, trading, merge, deployment or spending.
+
+
+### Exact-head CI result — AI Future Trade provenance fix (2026-12-25)
+- Code head `711e80f9690703f80224d3bcf2ccb83bd3a23c32` was tested by push run `51803235516` / job `160151069762` and PR run `51803240685` / job `160151086421`.
+- Both jobs failed before runner allocation: `runner_id=0`, empty runner name, `steps=[]`. No checkout, dependency installation, pytest or Node test executed. Automated verification remains NOT VERIFIED; this is an infrastructure failure, not an assertion failure.
+- Exact evidence recorded in issue #112. No paid runner, merge, deployment, spending, secrets or trading actions.
+
+
+
+### 2026-12-25 — AI Future Trade actual network-attempt accounting
+- Found a provenance edge case in `endpoint_attempt_count`: the counter was incremented before the adapter's shared cooldown check, so local cooldown rejections (for example after an HTTP 5xx) could be counted as upstream requests even though no HTTP request was sent.
+- Added an optional `on_request` callback to the adapter request/section path. The Futures scalping counter now increments only after the cooldown check, immediately before invoking the actual HTTP transport.
+- Added a regression using a first-endpoint HTTP 503: the shared cooldown blocks subsequent endpoint lookups locally, and both the returned attempt count and fake transport call count must equal one.
+- Commits: `79604121a822e8b8a3f21426cc8d83fb471d77fe` (adapter), `bd2446bb1caceded505abe21ff806d682e8f1772` (regression), `a4b0922bd42d0ac6a06b0841010fe3786fed8234` (assertion cleanup), on `feat/binance-futures-scalping-research`; draft PR #107.
+- Exact-head push run `51804022918` / job `160153562391` and PR run `51804027881` / job `160153578733` both failed before runner allocation: runner_id=0, empty runner name and steps=[]. No test command executed; this regression remains NOT VERIFIED.
+- No live provider requests were made by this source audit; no trading, paid resources, merge or production deployment.

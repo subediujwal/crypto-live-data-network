@@ -632,3 +632,16 @@ body[data-view] .signal-scenario.unavailable{border-color:#4b5563}
  body[data-view] .app-topbar{background:#0b1019f7}
  body[data-view] main{background:transparent}
 }
+
+
+/* Market-section Top 10 movers: reuse the existing bounded Top 100 snapshot. */
+.market-movers-section{margin:0 0 24px;padding:16px;background:#101925;border:1px solid #283548;border-radius:12px}
+.market-movers-section .section-head{margin-bottom:12px}
+.market-movers-section .section-head h3{margin:0;color:#eef2f8;font:700 20px system-ui;letter-spacing:-.35px}
+.market-mover-asset{flex:1;min-width:0}
+.market-mover-price{display:grid!important;gap:3px!important;justify-items:end;min-width:100px;text-align:right}
+.market-mover-price b{font:650 11px system-ui;color:#dbe4f2}
+.market-mover-price small{max-width:150px!important}
+.market-mover-row strong{min-width:62px;text-align:right}
+.market-movers-section .home-data-note{margin-top:12px}
+@media(max-width:480px){.market-movers-section{padding:11px}.market-mover-price{min-width:78px}.market-mover-price small{max-width:100px!important}.market-mover-row{gap:5px}}

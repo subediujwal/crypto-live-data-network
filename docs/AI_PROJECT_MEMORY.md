@@ -103,3 +103,53 @@ Build a reliable, secure cryptocurrency market-data and research workspace for C
 - Verification limitation: GitHub Actions exact-head run 51766287625 failed before runner allocation; job 160032903888 has steps=null. Automated tests were NOT executed and must not be reported as passed. Prior source-level syntax/static checks remain the only local verification.
 - Post-deploy discrepancy requiring follow-up: the web retrieval inspection of the public root URL still returned the previous research-first homepage content even after Render reported the new commit live. This may be retrieval/cache staleness, but end-user browser rendering has not yet been independently confirmed. Ask owner to hard-refresh / use a private tab and capture screenshot if old view persists; then inspect actual response/cache/static asset paths before further changes.
 - Do not redeploy for documentation-only commits; Render autoDeploy is off. Do not modify the separate New-research repository.
+
+## 2026-12-25 — ChatGPT takeover and AI Future Trade input-integrity correction
+
+- Primary repository remains `subediujwal/crypto-live-data-network`; no work is authorized in or performed on `subediujwal/New-research`.
+- Current continuation branch: `feat/binance-futures-scalping-research`, draft PR #107. The AI Future Trade workspace, candidate-discovery API, Binance USD-M Futures 1m/5m/15m evidence path, and conditional LONG/SHORT/HOLD research engine are present on this branch; they are not merged into production.
+- Re-read the repository instructions, project memory, checklist, handoff, PR #107 source and tests before continuing. The branch uses public market-data endpoints only and does not access accounts or place orders.
+- Found an input-integrity defect in the shared Futures adapter number parser: Python converts JSON booleans to floats (`True` to 1 and `False` to 0). A malformed boolean `lastPrice` or `priceChangePercent` could therefore be treated as a numeric ticker field. The parser now rejects booleans before float conversion, and regression tests cover the helper plus candidate exclusion for boolean price/change fields.
+- **Verification:** code/test/documentation changes are recorded in the current feature branch. Full pytest and frontend tests remain NOT VERIFIED because GitHub Actions jobs are still failing before runner allocation; the latest observed run is `51799058169`, whose job `160137744369` has `runner_id=0` and no steps. No test command ran.
+- **AI memory workspace status:** `docs/AI_PROJECT_MEMORY.md` is currently the durable project memory record, not an application-backed private memory service. The app has opt-in shared HTTP Basic access control, but no dedicated persistent private-memory API/store is implemented. Production access remains publicly configured; do not claim the hosted app is private. Assess a safe private-memory design next, including authentication, encryption/key ownership, persistence semantics and Render Free ephemeral-storage limits before implementing.
+- **Release gates:** provider permissions for public redistribution/AI processing remain NOT CLEARED; historical scalping performance validation and desktop/iPhone visual checks remain outstanding. No spending, secrets, production settings, merge or deployment changes were made.
+ 
+### 2026-12-25 — Exact-head CI result after AI Future Trade numeric hardening
+
+- Commit under test: `a1828bf4021d917a383bb7327c187b6054c5fe44`.
+- PR workflow run `51799424126` / job `160138909362` and push run `51799420055` / job `160138895512` both completed as failure before runner allocation.
+- Raw job records show `runner_id=0`, empty `runner_name`, `runner_group_id=0`, `ubuntu-latest`, and `steps=[]`. No checkout, dependency install, pytest, Node syntax or frontend test ran. Automated verification is **NOT VERIFIED**, not a test assertion failure.
+- Updated issue #112 with these exact-head run/job IDs and the no-cost help required. The next useful unblock is owner-side confirmation of repository/account Actions enablement and hosted-runner availability/usage policy, or an authorized local checkout/runtime (Python 3.11+ and Node 22). Do not purchase runner capacity or change billing/secrets.
+- PR #107 remains draft and production unchanged. Provider permissions, historical out-of-sample validation, visual review and explicit deployment approval remain separate release gates.
+
+
+### 2026-12-25 — AI Future Trade stricter candle freshness
+- Tightened per-timeframe source-age limits in `app/analysis/futures_scalping.py` from two intervals (120s/600s/1800s) to one full interval plus 15 seconds (75s/315s/915s) for 1m/5m/15m evidence. This reflects the normal maximum age of the latest completed candle while reducing acceptance of an additional stale interval in a scalping workflow.
+- Added parameterized tests shifting each timeframe's completed candle window beyond the new bound; expected result is HOLD, no scenario, and unavailable timeframe quality.
+- Commit: `aad88c9fcdc5e2250cb04f40531f471d4a7d22ed` on `feat/binance-futures-scalping-research`, draft PR #107 remains open/unmerged.
+- Exact-head push run `51802837076` / job `160149796787` was queued at last check with no runner assigned and no test steps executed. This is NOT a pass or failure; recheck before claiming execution. Full tests remain NOT VERIFIED.
+- Evidence and next-step note posted to GitHub issue #112. No account/order APIs, automatic trading, spending, merge or deployment.
+
+
+### 2026-12-25 — AI Future Trade endpoint-attempt provenance
+- Replaced hard-coded `endpoint_attempt_count: 8` in Binance USD-M Futures scalping research with a counter incremented only immediately before an actual upstream endpoint request. If a provider restriction stops follow-up calls, the returned count now reflects the actual attempts instead of overstating them.
+- Extended restriction tests to assert attempt count equals observed HTTP calls (one for a first-endpoint restriction; two for a restriction on the second endpoint). Full-success fixture continues to expect eight calls.
+- Commit: `711e80f9690703f80224d3bcf2ccb83bd3a23c32` on `feat/binance-futures-scalping-research`, draft PR #107.
+- Exact-head Actions result was not visible at documentation time. Earlier branch runs failed before runner allocation; no test pass is claimed. Full test verification remains NOT VERIFIED.
+- Finding and blocker recorded in issue #112. No account/order endpoints, trading, merge, deployment or spending.
+
+
+### Exact-head CI result — AI Future Trade provenance fix (2026-12-25)
+- Code head `711e80f9690703f80224d3bcf2ccb83bd3a23c32` was tested by push run `51803235516` / job `160151069762` and PR run `51803240685` / job `160151086421`.
+- Both jobs failed before runner allocation: `runner_id=0`, empty runner name, `steps=[]`. No checkout, dependency installation, pytest or Node test executed. Automated verification remains NOT VERIFIED; this is an infrastructure failure, not an assertion failure.
+- Exact evidence recorded in issue #112. No paid runner, merge, deployment, spending, secrets or trading actions.
+
+
+
+### 2026-12-25 — AI Future Trade actual network-attempt accounting
+- Found a provenance edge case in `endpoint_attempt_count`: the counter was incremented before the adapter's shared cooldown check, so local cooldown rejections (for example after an HTTP 5xx) could be counted as upstream requests even though no HTTP request was sent.
+- Added an optional `on_request` callback to the adapter request/section path. The Futures scalping counter now increments only after the cooldown check, immediately before invoking the actual HTTP transport.
+- Added a regression using a first-endpoint HTTP 503: the shared cooldown blocks subsequent endpoint lookups locally, and both the returned attempt count and fake transport call count must equal one.
+- Commits: `79604121a822e8b8a3f21426cc8d83fb471d77fe` (adapter), `bd2446bb1caceded505abe21ff806d682e8f1772` (regression), `a4b0922bd42d0ac6a06b0841010fe3786fed8234` (assertion cleanup), on `feat/binance-futures-scalping-research`; draft PR #107.
+- Exact-head push run `51804022918` / job `160153562391` and PR run `51804027881` / job `160153578733` both failed before runner allocation: runner_id=0, empty runner name and steps=[]. No test command executed; this regression remains NOT VERIFIED.
+- No live provider requests were made by this source audit; no trading, paid resources, merge or production deployment.

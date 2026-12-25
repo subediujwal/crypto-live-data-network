@@ -210,3 +210,12 @@ The hourly JSON files are currently written into a private GitHub repository. Pu
 - Bybit V5 kline responses carry an exchange response timestamp. Candle completion is classified against that timestamp; missing server time is rejected. Candle timestamps are bucket boundaries, not latest-trade timestamps, and `live_verified` remains false.
 - Technical analysis excludes incomplete candles. The current MACD(12,26,9) signal calculation requires at least 34 completed observations; fewer candles are unavailable rather than filled or extrapolated.
 - The hourly GitHub Actions workflow no longer runs on a cron schedule. It is available only through manual workflow dispatch for optional archival.
+
+
+## Market-section Top 10 Gainers and Top 10 Losers
+
+The Market view derives separate Top 10 positive and negative 24-hour movers from the same existing Top 100 market-cap snapshot returned by GET /api/v1/coins/top-market-cap. It does not make a second provider request or scan the entire global asset universe. Rankings use each row's finite change_24h_pct; gainers sort descending and losers ascending, with market-cap rank and asset name as deterministic tie-breakers.
+
+Eligibility rules: exclude common stablecoin symbols; require a named/symbolled asset, positive finite USD price, positive finite USD market cap, finite 24-hour change, and a valid source_timestamp no more than 15 minutes old. The snapshot received_at must be valid and no more than 10 minutes old. Timestamps more than five minutes in the future are rejected. Duplicate provider IDs (or symbol/name fallback keys when IDs are absent), missing fields, invalid/non-positive prices/caps, stale timestamps and future timestamps are excluded. If all rows are stale, rankings are withheld with a STALE state; partial input yields PARTIAL; no eligible data yields UNAVAILABLE. Source and receipt times are shown separately.
+
+These movers are limited to the provider's returned Top 100 market-cap universe; they are not global all-asset rankings, exchange-specific latest trades, executable liquidity or trading recommendations. Aggregated data remains live_verified=false. Provider licensing is separately NOT CLEARED for unrestricted public redistribution; see docs/THIRD_PARTY_MARKET_DATA_LICENSE_REVIEW.md and issue #114 before public release.

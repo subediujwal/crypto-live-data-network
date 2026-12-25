@@ -147,6 +147,63 @@ function renderTopCoins(){
  $("top-coins-prev").disabled=topCoinsPage<=1;
  $("top-coins-next").disabled=topCoinsPage>=pages;
 }
+function buildMarketMoverLists(data,limit=10,now=Date.now()){
+ const maxSourceAgeMs=15*60*1000,maxReceiptAgeMs=10*60*1000,futureToleranceMs=5*60*1000;
+ const stable=new Set(["USDT","USDC","DAI","FDUSD","TUSD","USDE","USDS","USDD","PYUSD","USDP","FRAX","USTC","USD1","RLUSD","EURC","EURT","GUSD","LUSD","USDX","USDF"]);
+ const coins=Array.isArray(data?.coins)?data.coins:[];
+ const source=typeof data?.source==="string"?data.source:"Market data provider";
+ const receivedAt=data?.received_at||null,receivedMs=Date.parse(receivedAt||"");
+ const receivedAgeMs=now-receivedMs;
+ const safeLimit=Math.min(20,Math.max(1,Number.isInteger(Number(limit))?Number(limit):10));
+ const empty={source,receivedAt,eligibleCount:0,staleCount:0,invalidCount:0,stablecoinsExcluded:0,duplicatesExcluded:0,gainers:[],losers:[],reason:String(data?.error||data?.message||"No market snapshot is available.")};
+ if(!coins.length)return {...empty,status:"unavailable"};
+ if(!Number.isFinite(receivedMs)||receivedAgeMs < -futureToleranceMs||receivedAgeMs>maxReceiptAgeMs)
+  return {...empty,status:"stale",reason:"The market snapshot receipt is missing, in the future or older than 10 minutes."};
+ const seen=new Set(),eligible=[];
+ let staleCount=0,invalidCount=0,stablecoinsExcluded=0,duplicatesExcluded=0;
+ for(const coin of coins){
+  if(!coin||typeof coin!=="object"){invalidCount++;continue;}
+  const id=String(coin.id||"").trim(),name=String(coin.name||"").trim(),symbol=String(coin.symbol||"").trim().toUpperCase();
+  const priceRaw=coin.price_usd,capRaw=coin.market_cap_usd,changeRaw=coin.change_24h_pct;
+  if(!name||!symbol||priceRaw===null||priceRaw===undefined||priceRaw===""||capRaw===null||capRaw===undefined||capRaw===""||changeRaw===null||changeRaw===undefined||changeRaw===""){
+   invalidCount++;continue;
+  }
+  const price=Number(priceRaw),marketCap=Number(capRaw),change=Number(changeRaw);
+  if(!Number.isFinite(price)||price<=0||!Number.isFinite(marketCap)||marketCap<=0||!Number.isFinite(change)){
+   invalidCount++;continue;
+  }
+  if(stable.has(symbol)){stablecoinsExcluded++;continue;}
+  const sourceMs=Date.parse(coin.source_timestamp||""),sourceAgeMs=now-sourceMs;
+  if(!Number.isFinite(sourceMs)||sourceAgeMs < -futureToleranceMs||sourceAgeMs>maxSourceAgeMs){staleCount++;continue;}
+  const key=(id||symbol+":"+name).toLowerCase();
+  if(seen.has(key)){duplicatesExcluded++;continue;}
+  seen.add(key);
+  eligible.push({...coin,_moverChange:change,_moverSourceAgeMs:Math.max(0,sourceAgeMs)});
+ }
+ const rankOf=coin=>{const rank=Number(coin.market_cap_rank);return Number.isFinite(rank)&&rank>0?rank:Number.MAX_SAFE_INTEGER;};
+ const byGainer=(a,b)=>b._moverChange-a._moverChange||rankOf(a)-rankOf(b)||String(a.name).localeCompare(String(b.name));
+ const byLoser=(a,b)=>a._moverChange-b._moverChange||rankOf(a)-rankOf(b)||String(a.name).localeCompare(String(b.name));
+ const status=eligible.length===0?(staleCount>0?"stale":"unavailable"):(staleCount>0||invalidCount>0?"partial":"fresh");
+ const reason=eligible.length===0?(staleCount>0?"All candidate rows were excluded because source timestamps are stale or invalid.":"No rows met the mover eligibility checks."):(staleCount>0||invalidCount>0?"Partial snapshot; incomplete or stale rows were excluded.":"");
+ return {...empty,status,reason,eligibleCount:eligible.length,staleCount,invalidCount,stablecoinsExcluded,duplicatesExcluded,
+  gainers:eligible.filter(coin=>coin._moverChange>0).sort(byGainer).slice(0,safeLimit),
+  losers:eligible.filter(coin=>coin._moverChange<0).sort(byLoser).slice(0,safeLimit)};
+}
+function marketMoverMarkup(coin){
+ const change=Number(coin._moverChange??coin.change_24h_pct),updated=coin.source_timestamp?new Date(coin.source_timestamp).toLocaleString():"source time unavailable";
+ return '<div class="home-mover-row market-mover-row"><span class="market-mover-asset">'+coinLogo(coin)+'<span><b>'+safe(String(coin.symbol||"").toUpperCase())+'</b><small>'+safe(coin.name)+' · rank #'+safe(coin.market_cap_rank??"—")+'</small></span></span><span class="market-mover-price"><b>'+fmt(coin.price_usd)+'</b><small>Source: '+safe(updated)+'</small></span><strong class="'+(change>0?"positive":"negative")+'">'+(change>0?"+":"")+change.toFixed(2)+'%</strong></div>';
+}
+function renderMarketMoverBoard(data){
+ const gainersNode=$("market-gainers"),losersNode=$("market-losers"),updatedNode=$("market-movers-updated"),provenanceNode=$("market-movers-provenance");
+ if(!gainersNode||!losersNode||!updatedNode||!provenanceNode)return;
+ const result=buildMarketMoverLists(data,10),received=result.receivedAt&&Number.isFinite(Date.parse(result.receivedAt))?new Date(result.receivedAt).toLocaleString():"receipt time unavailable";
+ const status=result.status.toUpperCase();
+ updatedNode.textContent=result.source+" · "+status+" · received "+received;
+ const emptyMessage=result.status==="stale"?"STALE: rankings withheld until fresh source timestamps are available.":result.status==="unavailable"?result.reason:"No eligible movers in this direction in this snapshot.";
+ gainersNode.innerHTML=result.gainers.map(marketMoverMarkup).join("")||'<div class="home-empty">'+emptyMessage+'</div>';
+ losersNode.innerHTML=result.losers.map(marketMoverMarkup).join("")||'<div class="home-empty">'+emptyMessage+'</div>';
+ provenanceNode.textContent=result.source+" · ranked within the returned Top 100 market-cap snapshot only, not the entire crypto market. Stablecoins are excluded; only positive-price, positive-market-cap assets with finite 24-hour change and source timestamps no older than 15 minutes are eligible. "+result.eligibleCount+" eligible assets; "+result.staleCount+" stale rows and "+result.invalidCount+" incomplete/invalid rows excluded. Aggregated observations are not exchange-specific trades or executable liquidity.";
+}
 function renderHomeMarketBoard(data){
  const leaders=$("home-market-leaders"),gainersNode=$("home-gainers"),losersNode=$("home-losers");
  if(!leaders||!gainersNode||!losersNode)return;
@@ -160,15 +217,15 @@ function renderHomeMarketBoard(data){
  const seen=new Set();const unique=valid.filter(c=>{const id=String(c.id||c.symbol).toLowerCase();if(seen.has(id))return false;seen.add(id);return true;});
  const assetMarkup=c=>{
   const change=changeOf(c);
-  return '<div class="home-asset-row" role="button" tabindex="0" data-home-asset="'+safe(c.id||"")+'" data-home-rank="'+safe(c.market_cap_rank||"")+'">'+coinLogo(c)+'<span class="home-asset-name"><b>'+safe(c.name)+'</b><small>'+safe(String(c.symbol).toUpperCase())+' · #'+safe(c.market_cap_rank??"—")+'</small></span><span class="home-asset-price">'+fmt(c.price_usd)+'</span><span class="home-asset-change '+(change>0?"positive":change<0?"negative":"")+'">'+(Number.isFinite(change)?((change>0?"+":"")+change.toFixed(2)+"%"):"—")+'</span></div>';
+  return '<div class="home-asset-row" role="button" tabindex="0" data-home-asset="'+safe(c.id||"")+'" data-home-rank="'+safe(c.market_cap_rank||"")+'" data-home-name="'+safe(c.name)+'" data-home-symbol="'+safe(String(c.symbol||"").toUpperCase())+'">'+coinLogo(c)+'<span class="home-asset-name"><b>'+safe(c.name)+'</b><small>'+safe(String(c.symbol).toUpperCase())+' · #'+safe(c.market_cap_rank??"—")+'</small></span><span class="home-asset-price">'+fmt(c.price_usd)+'</span><span class="home-asset-change '+(change>0?"positive":change<0?"negative":"")+'">'+(Number.isFinite(change)?((change>0?"+":"")+change.toFixed(2)+"%"):"—")+'</span></div>';
  };
- const stable=new Set(["USDT","USDC","DAI","FDUSD","TUSD","USDE","USDS","USDD","PYUSD","USDP","FRAX","USTC"]);
- const movers=unique.filter(c=>!stable.has(String(c.symbol).toUpperCase())&&Number.isFinite(changeOf(c)));
- const gainers=movers.filter(c=>changeOf(c)>0).sort((a,b)=>changeOf(b)-changeOf(a)).slice(0,5);
- const losers=movers.filter(c=>changeOf(c)<0).sort((a,b)=>changeOf(a)-changeOf(b)).slice(0,5);
- const moverMarkup=c=>'<div class="home-mover-row"><span>'+coinLogo(c)+'<span><b>'+safe(c.symbol.toUpperCase())+'</b><small>'+safe(c.name)+'</small></span></span><strong class="'+(Number(c.change_24h_pct)>0?"positive":"negative")+'">'+(Number(c.change_24h_pct)>0?"+":"")+Number(c.change_24h_pct).toFixed(2)+'%</strong></div>';
- gainersNode.innerHTML=gainers.map(moverMarkup).join("")||'<div class="home-empty">No eligible positive movers in this snapshot.</div>';
- losersNode.innerHTML=losers.map(moverMarkup).join("")||'<div class="home-empty">No eligible negative movers in this snapshot.</div>';
+ const homeMoverResult=buildMarketMoverLists(data,5);
+ const gainers=homeMoverResult.gainers,losers=homeMoverResult.losers;
+ const moverMarkup=c=>'<div class="home-mover-row"><span>'+coinLogo(c)+'<span><b>'+safe(c.symbol.toUpperCase())+'</b><small>'+safe(c.name)+'</small></span></span><strong class="'+(Number(c._moverChange)>0?"positive":"negative")+'">'+(Number(c._moverChange)>0?"+":"")+Number(c._moverChange).toFixed(2)+'%</strong></div>';
+ const emptyMessage=homeMoverResult.status==="stale"?"STALE: rankings withheld until fresh source timestamps are available.":"No eligible positive or negative movers in this snapshot.";
+ gainersNode.innerHTML=gainers.map(moverMarkup).join("")||'<div class="home-empty">'+emptyMessage+'</div>';
+ losersNode.innerHTML=losers.map(moverMarkup).join("")||'<div class="home-empty">'+emptyMessage+'</div>';
+ renderMarketMoverBoard(data);
  const source=data.source||"Market data provider";
  const received=data.received_at?new Date(data.received_at).toLocaleString():"receipt timestamp unavailable";
  const fallback=data.fallback_for?" · fallback source":"";
@@ -198,7 +255,7 @@ async function loadTopCoins(){
   $("top-coins-source").innerHTML=sourceDescription+" · "+sourceCredit;
  }catch(e){
   topCoinsData=[];
-  renderHomeMarketBoard({coins:[]});
+  renderHomeMarketBoard({coins:[],source:"Top 100 provider",error:e.message});
   $("home-market-status").textContent="Rankings unavailable";$("home-market-updated").textContent=e.message;
   body.innerHTML='<tr><td colspan="6" class="empty">Top-100 market data unavailable. '+safe(e.message)+(e.setup?"<br>"+safe(e.setup):"")+'</td></tr>';
   $("top-coins-updated").textContent="Rankings unavailable";
@@ -498,10 +555,11 @@ window.addEventListener("resize",()=>{if(document.body.dataset.view==="coin-rese
 const RESOURCE_ITEMS=[
  {id:"hourly-research",title:"Hourly Research",description:"Scheduled BTC, ETH, BNB, XRP and SOL reports",icon:"◷",keywords:"hourly background research report"},
  {id:"futures-research",title:"Binance Futures Research",description:"Funding, open interest, taker flow and order-book evidence",icon:"⌁",keywords:"binance futures funding open interest taker flow derivatives research"},
+ {id:"futures-scalping",title:"AI Future Trade",description:"Rules-based AI-assisted 1m / 5m / 15m Binance Futures research",icon:"↗",keywords:"ai future trade futures scalping long short setup 1m 5m 15m entry stop loss take profit"},
  {id:"overview",title:"Market Overview",description:"Bitcoin, Ethereum and platform status",icon:"◫",keywords:"overview price snapshot status"},
  {id:"market-signals",title:"Market Research & Signals",description:"Three-timeframe conditional BUY / SELL scenarios",icon:"◈",keywords:"buy sell signals market research technical analysis"},
  {id:"top-coins",title:"Top 100 Coins",description:"Leading assets by market capitalization",icon:"★",keywords:"top assets market cap"},
- {id:"markets",title:"Global Coin Search",description:"Search the global asset catalogue",icon:"⌕",keywords:"search catalogue crypto tokens"},
+ {id:"markets",title:"Market",description:"Top 10 movers and global coin search",icon:"⌕",keywords:"market movers gainers losers search catalogue crypto tokens"},
  {id:"chart",title:"Price Charts",description:"Coinbase candles and timeframes",icon:"▥",keywords:"chart candles price graph"},
  {id:"exchange-comparison",title:"Exchange Comparison",description:"Separate Bybit and Kraken snapshots",icon:"⇄",keywords:"exchange compare bybit kraken"},
  {id:"analysis",title:"Technical Analysis",description:"RSI, MACD, EMA and market structure",icon:"⌁",keywords:"indicators technical research rsi macd"},
@@ -526,6 +584,16 @@ if($("resource-menu-close"))$("resource-menu-close").addEventListener("click",cl
 if(menuBackdrop)menuBackdrop.addEventListener("click",closeResourceMenu);
 document.addEventListener("keydown",event=>{if(event.key==="Escape")closeResourceMenu();});
 
+function matchExactCoinProfile(candidates,name,symbol){
+ const expectedName=String(name||"").trim().toLowerCase(),expectedSymbol=String(symbol||"").trim().toUpperCase();
+ if(!expectedName||!expectedSymbol)return {status:"not_found",coin:null,count:0};
+ const matches=(Array.isArray(candidates)?candidates:[]).filter(coin=>
+  coin&&typeof coin==="object"&&/^\d{1,20}$/.test(String(coin.id||""))&&
+  String(coin.name||"").trim().toLowerCase()===expectedName&&
+  String(coin.symbol||"").trim().toUpperCase()===expectedSymbol
+ );
+ return {status:matches.length===1?"exact":matches.length>1?"ambiguous":"not_found",coin:matches.length===1?matches[0]:null,count:matches.length};
+}
 function openAssetResearchInNewTab(assetId,rank=0){
  const id=String(assetId||"");
  if(!/^\d{1,20}$/.test(id))return;
@@ -539,17 +607,18 @@ async function openHomeAssetResearch(row){
  const providerId=String(row.dataset.homeAsset||"");
  const rank=Number(row.dataset.homeRank)||0;
  if(/^\d{1,20}$/.test(providerId)){openAssetResearchInNewTab(providerId,rank);return;}
- const ticker=String(row.querySelector(".home-asset-name small")?.textContent||"").split("·")[0].trim().toUpperCase();
- if(!/^[A-Z0-9]{2,15}$/.test(ticker)){return;}
+ const name=String(row.dataset.homeName||"").trim(),symbol=String(row.dataset.homeSymbol||"").trim().toUpperCase();
+ if(!name||!/^[A-Z0-9]{2,15}$/.test(symbol))return;
  const tab=window.open("about:blank","_blank");
  if(!tab){$("home-market-status").textContent="Allow pop-ups to open coin research";return;}
  try{
   tab.opener=null;
-  const params=new URLSearchParams({search:ticker,page:"1",limit:"20"});
+  const params=new URLSearchParams({search:name,page:"1",limit:"20"});
   const result=await get("/api/v1/coins?"+params.toString());
-  const matches=Array.isArray(result.coins)?result.coins.filter(c=>String(c.symbol||"").toUpperCase()===ticker&&/^\d{1,20}$/.test(String(c.id||""))):[];
-  const exact=matches.sort((a,b)=>Number(a.market_cap_rank||a.provider_rank||999999)-Number(b.market_cap_rank||b.provider_rank||999999))[0];
-  if(!exact)throw new Error("No matching CoinLore research profile was found for "+ticker+".");
+  const resolution=matchExactCoinProfile(result.coins,name,symbol);
+  if(resolution.status==="ambiguous")throw new Error("Multiple exact name/symbol matches were found. Use Market search to choose the correct provider ID.");
+  if(resolution.status!=="exact")throw new Error("No exact name/symbol match was found. Use Market search to choose the correct provider ID.");
+  const exact=resolution.coin;
   tab.location.replace("/asset/"+encodeURIComponent(exact.id)+(rank?"?rank="+rank:""));
  }catch(error){
   tab.close();
@@ -650,6 +719,95 @@ async function loadFuturesResearch(){
   if(button){button.disabled=false;button.textContent="Load Futures research ↗";}
  }
 }
+function renderFuturesScalpingCandidates(report){
+ const host=$("futures-scalping-candidates");
+ if(!host)return;
+ const rows=Array.isArray(report.candidates)?report.candidates:[];
+ if(!rows.length){
+  host.innerHTML='<div class="empty">No eligible fresh USDT perpetual candidates met the minimum 24h quote-volume filter. No pair will be guessed.</div>';
+  return;
+ }
+ host.innerHTML='<div class="section-head"><div><h3>Highest-volume eligible Futures pairs</h3><p class="muted">Candidate discovery only · not a directional signal</p></div><span class="muted">'+safe(report.cache_status||"fresh")+' · '+safe(report.received_at||"time unavailable")+'</span></div>'+
+  '<div class="table-wrap signal-table-wrap"><table><thead><tr><th>PAIR</th><th>24H TICKER PRICE</th><th>24H CHANGE</th><th>24H QUOTE VOLUME</th><th>DATA AGE</th><th>RESEARCH</th></tr></thead><tbody>'+
+  rows.map(row=>'<tr><td><b>'+safe(row.symbol)+'</b></td><td>'+signalPrice(row.last_price,"USDT")+'</td><td>'+signalPrice(row.price_change_24h_pct,"%")+'</td><td>'+safe(Number(row.quote_volume_24h).toLocaleString("en-US",{maximumFractionDigits:0}))+' USDT</td><td>'+safe(row.source_age_ms??"—")+' ms</td><td><button class="outline" type="button" data-futures-scalping-pair="'+safe(row.symbol)+'">Analyze pair ↗</button></td></tr>').join("")+
+  '</tbody></table></div><p class="notice">Source: '+safe(report.source||"Binance USD-M Futures")+'. This is a 24h ticker snapshot, not an event-time-verified live trade (live_verified=false); price and volume are for candidate discovery only. Ranking is by 24h quote volume, not expected return. Analyze each pair separately to verify a fresh trade, completed 1m/5m/15m candles, spread and derivatives before any conditional setup is considered.</p>';
+}
+async function loadFuturesScalpingCandidates(){
+ const button=$("futures-scalping-scan"),status=$("futures-scalping-status");
+ if(button){button.disabled=true;button.textContent="Scanning liquid pairs…";}
+ status.textContent="Checking tradable Binance USD-M USDT perpetual contracts and fresh 24-hour quote volume. No directional signal is inferred from volume.";
+ try{
+  const report=await get("/api/v1/analysis/futures-scalping-candidates?limit=10",{timeoutMs:30000});
+  if(report.research_type!=="binance_usdm_futures_scalping_candidate_universe"||report.exchange!=="binance_futures")throw new Error("Unsupported Futures candidate response.");
+  renderFuturesScalpingCandidates(report);
+  status.textContent=(report.returned_candidates??0)+" eligible candidates · "+(report.cache_status||"fresh")+" cache · received "+(report.received_at?new Date(report.received_at).toLocaleString():"time unavailable");
+ }catch(error){
+  const message=error?.status===429?"Shared candidate-scan limit reached. Wait for Retry-After.":"Candidate scan unavailable: "+String(error?.message||error);
+  status.textContent=message;
+  $("futures-scalping-candidates").innerHTML='<div class="empty">'+safe(message)+'</div>';
+ }finally{
+  if(button){button.disabled=false;button.textContent="Scan liquid Futures ↗";}
+ }
+}
+function renderFuturesScalpingReport(report){
+ const status=$("futures-scalping-status"),summary=$("futures-scalping-summary"),levels=$("futures-scalping-levels"),rows=$("futures-scalping-timeframes"),quality=$("futures-scalping-quality");
+ if(!status||!summary||!levels||!rows||!quality)return;
+ const signal=String(report.signal||"HOLD").toUpperCase(),market=report.current_market||{},scenario=report.scenario;
+ status.textContent=String(report.research_status||"unknown").replaceAll("_"," ").toUpperCase()+" · generated "+(report.generated_at?new Date(report.generated_at).toLocaleString():"time unavailable")+" · "+safe(report.cache_status||"unknown")+" cache ("+safe(report.cache_age_seconds??"—")+"s)";
+ summary.innerHTML='<div class="signal-summary-grid">'+
+  '<article><span>RESEARCH STATE</span><b class="signal-pill '+(signal==="LONG"?"buy":signal==="SHORT"?"sell":"hold")+'">'+safe(signal)+'</b><small>Binance USD-M Futures</small></article>'+
+  '<article><span>LAST TRADE</span><b>'+signalPrice(market.price,"USDT")+'</b><small>'+(market.live_verified===true?"Event-time verified":"Not verified")+' · '+safe(market.source_timestamp||"timestamp unavailable")+'</small></article>'+
+  '<article><span>ORDER-BOOK SPREAD</span><b>'+signalPrice(report.derivatives?.spread_bps,"")+' bps</b><small>Fresh public depth snapshot</small></article>'+
+  '<article><span>MARK PRICE</span><b>'+signalPrice(report.derivatives?.mark_price,"USDT")+'</b><small>Separate from last trade</small></article>'+
+  '<article><span>FUNDING RATE</span><b>'+signalPrice(report.derivatives?.funding_rate==null?null:Number(report.derivatives.funding_rate)*100,"%")+'</b><small>Next funding '+safe(report.derivatives?.next_funding_time?new Date(report.derivatives.next_funding_time).toLocaleString():"Unavailable")+'</small></article>'+
+  '<article><span>OPEN INTEREST</span><b>'+signalPrice(report.derivatives?.open_interest,"")+'</b><small>'+safe(report.derivatives?.open_interest_status||"unavailable")+'</small></article></div>';
+ if(scenario){
+  levels.innerHTML='<article class="signal-scenario '+(signal==="LONG"?"buy":"sell")+'"><div class="signal-scenario-head"><h3>'+safe(signal)+' conditional setup</h3><span class="tag">Research only</span></div><div class="signal-level-grid">'+
+   '<div><span>ENTRY REFERENCE RANGE</span><b>'+signalPrice(scenario.entry_range?.low,"USDT")+' – '+signalPrice(scenario.entry_range?.high,"USDT")+'</b></div>'+
+   '<div><span>REFERENCE PRICE</span><b>'+signalPrice(scenario.reference_price,"USDT")+'</b></div>'+
+   '<div><span>STOP LOSS</span><b>'+signalPrice(scenario.stop_loss,"USDT")+'</b></div>'+
+   '<div><span>TAKE PROFIT 1</span><b>'+signalPrice(scenario.take_profit?.[0],"USDT")+'</b></div>'+
+   '<div><span>TAKE PROFIT 2</span><b>'+signalPrice(scenario.take_profit?.[1],"USDT")+'</b></div>'+
+   '<div><span>RISK / REWARD</span><b>1R / 2R</b></div></div>'+
+   '<p class="signal-activation">'+safe(scenario.activation_condition||"Activation condition unavailable.")+'</p><p class="fine-print">'+safe(scenario.invalidation||"Invalidation unavailable.")+'</p></article>';
+ }else{
+  levels.innerHTML='<article class="signal-scenario unavailable"><h3>HOLD · no eligible setup</h3><p>No directional setup passed every short-timeframe, liquidity and freshness gate. Do not force a trade.</p></article>';
+ }
+ const timeframeRows=Array.isArray(report.timeframes)?report.timeframes:[];
+ rows.innerHTML=timeframeRows.length?'<div class="table-wrap signal-table-wrap"><table><thead><tr><th>TIMEFRAME</th><th>STATUS</th><th>VENUE / SYMBOL</th><th>COMPLETED CANDLES</th><th>LAST CANDLE CLOSE</th><th>FINALITY</th><th>RECEIVED</th></tr></thead><tbody>'+
+  timeframeRows.map(row=>'<tr><td>'+safe(row.timeframe)+'</td><td>'+safe(row.status||"unavailable")+'</td><td>'+safe(row.exchange||"—")+' · '+safe(row.symbol||"—")+'</td><td>'+safe(row.completed_candles??0)+'</td><td>'+safe(row.source_timestamp?new Date(row.source_timestamp).toLocaleString():"Unavailable")+'</td><td>'+safe(row.finality_reference||"Unavailable")+'</td><td>'+safe(row.received_at?new Date(row.received_at).toLocaleString():"Unavailable")+'</td></tr>').join("")+
+  '</tbody></table></div>':'<div class="empty">No Futures timeframe evidence returned.</div>';
+ const reasons=Array.isArray(report.data_quality?.reasons)?report.data_quality.reasons:[];
+ const providerErrors=Array.isArray(report.data_quality?.provider_errors)?report.data_quality.provider_errors:[];
+ const providerText=providerErrors.map(error=>String(error.component||"provider")+": "+String(error.message||"data unavailable")+(error.upstream_status?" (HTTP "+error.upstream_status+")":"")).join(" ");
+ quality.textContent="All required evidence valid: "+(report.data_quality?.all_required_evidence_valid===true?"yes":"no")+". "+(reasons.length?reasons.join(" "):"All source-quality and setup checks passed.")+" "+providerText+" No execution is available.";
+}
+async function loadFuturesScalping(){
+ const input=$("futures-scalping-symbol"),button=$("futures-scalping-run"),status=$("futures-scalping-status");
+ const symbol=String(input?.value||"").trim().toUpperCase();
+ if(!/^[A-Z0-9]{2,16}USDT$/.test(symbol)){status.textContent="Enter a Binance USD-M USDT perpetual symbol such as BTCUSDT.";return;}
+ button.disabled=true;button.textContent="Checking 1m · 5m · 15m…";
+ status.textContent="Checking Binance Futures server time, completed candles, latest trade, mark/funding, open interest and order-book spread.";
+ $("futures-scalping-summary").innerHTML='<div class="empty">Loading same-contract Futures evidence…</div>';
+ $("futures-scalping-levels").innerHTML="";
+ $("futures-scalping-timeframes").textContent="Loading timeframe evidence…";
+ $("futures-scalping-quality").textContent="";
+ try{
+  const report=await get("/api/v1/analysis/futures-scalping/"+encodeURIComponent(symbol),{timeoutMs:90000});
+  if(report.report_type!=="binance_usdm_futures_scalping_research"||report.symbol!==symbol)throw new Error("The API returned an unsupported report or different Futures contract.");
+  if(report.execution_enabled!==false||report.is_trading_signal!==false)throw new Error("The API response does not satisfy the read-only research contract.");
+  renderFuturesScalpingReport(report);
+ }catch(error){
+  const message=error?.status===429?"Shared Futures scalping research limit reached. Wait for Retry-After.":"Scalping research unavailable: "+String(error?.message||error);
+  status.textContent=message;
+  $("futures-scalping-summary").innerHTML='<div class="empty">'+safe(message)+'</div>';
+  $("futures-scalping-levels").innerHTML="";
+  $("futures-scalping-timeframes").textContent="Unavailable";
+  $("futures-scalping-quality").textContent="";
+ }finally{
+  button.disabled=false;button.textContent="Analyze pair ↗";
+ }
+}
 function signalPrice(value,quote){
  const number=Number(value);
  if(value===null||value===undefined||value===""||!Number.isFinite(number))return "Unavailable";
@@ -724,13 +882,18 @@ function openResource(id){
  if(id==="hourly-research")loadHourlyResearch();
  if(id==="futures-research"){$("futures-research-status").textContent="Ready. Press Load Futures research to request a fresh snapshot; no data is fetched automatically.";}
  if(id==="market-signals")$("market-signal-status").textContent="Ready. Enter a Binance Spot pair and request a source-verified three-timeframe report.";
- if(id==="markets")loadGlobalCoins();
+ if(id==="futures-scalping")$("futures-scalping-status").textContent="AI Future Trade ready. Enter a Binance USD-M USDT perpetual symbol and request a rules-based research run.";
+ if(id==="markets"){loadGlobalCoins();if(!topCoinsData.length&&!topCoinsLoading)loadTopCoins();}
  if(id==="top-coins")loadTopCoins();
  if(id==="overview"){loadHealth();loadPrices();}
  if(id==="exchange-comparison")loadExchangeSnapshots();
  if(id==="chart"&&!chartLoading)loadChart();
 }
 if($("futures-run"))$("futures-run").addEventListener("click",loadFuturesResearch);
+if($("futures-scalping-run"))$("futures-scalping-run").addEventListener("click",loadFuturesScalping);
+if($("futures-scalping-scan"))$("futures-scalping-scan").addEventListener("click",loadFuturesScalpingCandidates);
+if($("futures-scalping-candidates"))$("futures-scalping-candidates").addEventListener("click",event=>{const button=event.target.closest("[data-futures-scalping-pair]");if(!button)return;const input=$("futures-scalping-symbol");if(input)input.value=button.dataset.futuresScalpingPair;loadFuturesScalping();});
+if($("futures-scalping-symbol"))$("futures-scalping-symbol").addEventListener("keydown",event=>{if(event.key==="Enter")loadFuturesScalping();});
 if($("futures-symbol"))$("futures-symbol").addEventListener("keydown",event=>{if(event.key==="Enter")loadFuturesResearch();});
 function goHome(){
  closeResourceMenu();
@@ -747,7 +910,7 @@ function searchResultsMarkup(term,assets=[]){
  const resources=RESOURCE_ITEMS.filter(item=>(item.title+" "+item.description+" "+item.keywords).toLowerCase().includes(q)).slice(0,5);
  const rows=[];
  resources.forEach(item=>rows.push('<button class="search-result" type="button" role="option" data-search-resource="'+item.id+'"><span class="search-result-icon">'+item.icon+'</span><span><b>'+safe(item.title)+'</b><small>'+safe(item.description)+'</small></span></button>'));
- assets.forEach(coin=>rows.push('<button class="search-result" type="button" role="option" data-search-coin-id="'+safe(coin.id)+'" data-search-rank="'+safe(coin.market_cap_rank??coin.provider_rank??"")+'"><span class="search-result-icon">'+safe(String(coin.symbol||"?").slice(0,3).toUpperCase())+'</span><span><b>'+safe(coin.name)+' · '+safe(coin.symbol)+'</b><small>Global catalogue · provider rank '+safe(coin.market_cap_rank??coin.provider_rank??"unranked")+'</small></span></button>'));
+ assets.forEach(coin=>rows.push('<button class="search-result" type="button" role="option" data-search-coin-id="'+safe(coin.id)+'" data-search-rank="'+safe(coin.market_cap_rank??coin.provider_rank??"")+'"><span class="search-result-icon">'+safe(String(coin.symbol||"?").slice(0,3).toUpperCase())+'</span><span><b>'+safe(coin.name)+' · '+safe(coin.symbol)+'</b><small>CoinLore ID '+safe(coin.id)+' · provider rank '+safe(coin.market_cap_rank??coin.provider_rank??"unranked")+'</small></span></button>'));
  if(!rows.length)rows.push('<div class="search-empty">No matching workspace or coin. Press Enter to search the global asset catalogue.</div>');
  return rows.join("");
 }
