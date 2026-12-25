@@ -33,7 +33,7 @@ The ticker adapter validates rows, skips malformed/duplicate symbols, preserves 
 - Research only: no exchange credentials, account endpoints, orders or automated trading.
 - No paid APIs, infrastructure, spending, or plan upgrades.
 - Binance requests share the adapter's serialized request gate and cooldown. 403/418/429/451 restrictions must stop requests; never bypass a restriction through another venue.
-- The screen uses process-local 60-second caching; it is not durable across restarts or multiple instances.
+- The screen snapshot is cached for up to six hours in process memory to keep paged research on one stable ranking; it is not durable across restarts or multiple instances. Each batch submits the screen generated_at value; the API returns HTTP 409 if the snapshot changed, preventing silent cursor drift.
 - The detailed research endpoint is request-driven, not a background worker. It processes at most three symbols per request to bound provider load and response duration. The caller must persist and submit the cursor to resume.
 - Existing signal eligibility remains strict: completed Binance Spot 1h/4h/1d candles plus a fresh same-symbol Binance trade. Incomplete evidence remains HOLD/unavailable; never fabricate BUY/SELL.
 - Do not claim all coins have verified directional signals merely because they were included in the broad screen.
