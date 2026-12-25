@@ -1510,3 +1510,9 @@ Created the first functional universe-discovery layer on `feat/dynamic-all-marke
 
 - Added user-started Run full research and Pause buttons. Browser loop sends batches of up to three pairs every 15 seconds (~4/min, under shared six/min API limit), and stops on error, stale snapshot, no cursor progress or pause. Manual next batch remains. No server background scan; browser tab must remain open.
 - Added regression test for two-batch completion, delay and pause; isolated V8 test callback passed. Full Node/Python suites remain NOT VERIFIED.
+
+
+## 2026-12-25 — Latest scanner CI and isolated verification
+
+- Code head 0f9a50bd5b9ba429e284fd03cb32cae380cbd254; Actions run 51779632844 failed with steps=null and 404 BlobNotFound logs. No test commands ran; suite NOT VERIFIED.
+- Isolated V8 tests passed for full scan, pause, 15-second pacing, cursor/session integrity, CoinLore profile resolution, Binance chart fallback and invalid batch rejection. No merge/deploy.
