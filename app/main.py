@@ -667,6 +667,14 @@ def get_multi_timeframe_analysis(
                     if remaining <= 0:
                         append_deadline_row(interval)
                         continue
+                    if server_time_ms is None:
+                        clock_error = server_time_error or {}
+                        raise ExchangeDataError(
+                            "Binance exchange server time is unavailable; local receipt-time fallback is disabled. "
+                            + str(clock_error.get("error") or "No valid server timestamp was returned."),
+                            status_code=clock_error.get("upstream_status"),
+                            retry_after=clock_error.get("retry_after"),
+                        )
                     market = binance_adapter.get_klines(
                         symbol, interval, limit, server_time_ms=server_time_ms,
                         timeout_seconds=min(binance_adapter.timeout_seconds, remaining),
@@ -805,7 +813,8 @@ def get_multi_timeframe_analysis(
         "restricted_provider": bundle.get("restricted_provider", False),
         "candle_completion_time_reference": (
             "exchange_server_time" if require_server_time and bundle.get("server_time_error") is None
-            else "local_receipt_time" if require_server_time else "not_required"
+            else "per_exchange_server_time" if require_server_time and successful
+            else "unavailable" if require_server_time else "not_required"
         ),
         "candle_bundle_deadline_seconds": (
             MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS if require_server_time else None

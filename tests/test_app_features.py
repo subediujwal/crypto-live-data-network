@@ -391,7 +391,7 @@ def test_ai_research_summary_contains_reproducible_provenance(monkeypatch):
     from app import main
     server_time_ms = int(datetime(2026, 12, 25, 12, 30, tzinfo=timezone.utc).timestamp() * 1000)
     candles = _research_hourly_candles(server_time_ms, 60)
-    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda **kwargs: server_time_ms)
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol: {
         "exchange":"binance","symbol":symbol,"price":"159","live_verified":True,
         "data_status":"verified_recent_trade","source_timestamp":"2026-01-01T00:00:00+00:00",
@@ -1161,3 +1161,68 @@ def test_multi_timeframe_analysis_rejects_local_receipt_time_mode():
     )
     assert response.status_code == 422
     assert "Exchange server time is mandatory" in response.json()["detail"]
+
+
+def test_multi_timeframe_analysis_rejects_local_receipt_time_mode():
+    response = client.get("/api/v1/analysis/multi-timeframe/BTCUSDT?require_server_time=false")
+    assert response.status_code == 422
+    assert "Exchange server time is mandatory" in response.json()["detail"]
+
+
+def test_multi_timeframe_uses_bybit_server_clock_if_binance_clock_is_unavailable(monkeypatch):
+    from app import main
+    from app.exchanges.binance import ExchangeDataError
+
+    server_time_ms = int(datetime(2026, 12, 25, 12, 30, tzinfo=timezone.utc).timestamp() * 1000)
+    binance_calls = []
+    monkeypatch.setattr(
+        main.binance_adapter, "get_server_time_ms",
+        lambda **kwargs: (_ for _ in ()).throw(ExchangeDataError("Binance time endpoint unavailable", status_code=502)),
+    )
+    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda *args, **kwargs: binance_calls.append((args, kwargs)))
+    monkeypatch.setattr(
+        main.bybit_adapter, "get_klines",
+        lambda symbol, interval, limit, **kwargs: {
+            "exchange": "bybit", "symbol": symbol, "timeframe": interval,
+            "source": "Bybit Spot OHLCV", "source_url": "https://example.invalid",
+            "received_at": "2026-12-25T12:30:01+00:00",
+            "source_timestamp_ms": server_time_ms,
+            "timestamp_semantics": "Bybit server timestamp",
+            "data_status": "timestamped_candles", "live_verified": False,
+            "candles": [{"open": "1", "high": "2", "low": "0.5", "close": "1.5",
+                         "volume": "10", "open_time": str(i), "close_time": str(i+1),
+                         "is_closed": True} for i in range(60)],
+        },
+    )
+
+    response = client.get("/api/v1/analysis/multi-timeframe/BTCUSDT?limit=60")
+
+    assert response.status_code == 200
+    assert binance_calls == []
+    body = response.json()
+    assert body["fallback_used"] is True
+    assert body["exchanges"] == ["bybit"]
+    assert body["candle_completion_time_reference"] == "per_exchange_server_time"
+    assert all(row["exchange"] == "bybit" for row in body["timeframes"] if "analysis" in row)
+
+
+def test_multi_timeframe_does_not_fallback_after_binance_clock_rate_limit(monkeypatch):
+    from app import main
+    from app.exchanges.binance import ExchangeDataError
+
+    calls = []
+    monkeypatch.setattr(
+        main.binance_adapter, "get_server_time_ms",
+        lambda **kwargs: (_ for _ in ()).throw(ExchangeDataError("Binance rate limited", status_code=429, retry_after="15")),
+    )
+    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda *args, **kwargs: calls.append("binance"))
+    monkeypatch.setattr(main.bybit_adapter, "get_klines", lambda *args, **kwargs: calls.append("bybit"))
+
+    response = client.get("/api/v1/analysis/multi-timeframe/BTCUSDT?limit=60")
+
+    assert response.status_code == 200
+    assert calls == []
+    body = response.json()
+    assert body["restricted_provider"] is True
+    assert body["candle_completion_time_reference"] == "unavailable"
+    assert all(row.get("restricted_provider") is True for row in body["timeframes"])
