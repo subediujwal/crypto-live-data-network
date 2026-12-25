@@ -1426,3 +1426,10 @@ Known gaps:
 - Commits: app logic 9298296aac658868201c5adb9505d1129c1eeaff; frontend test 41b008c9c2a8f442c2175f54c3d712b8b1513cba.
 - Verification status: source-level review only. GitHub Actions runs 51763809552 and 51763802999 had zero executed steps (runner allocation failure); no automated tests ran. Attempted local clone was blocked by DNS/network resolution to github.com. Do not report tests as passed.
 - Safety: no main merge, production deployment, new provider, paid resource, credential, or trading functionality.
+
+
+## Exact-head CI result after homepage integrity follow-up — 2026-12-25
+- Updated feature head: 71ed79b8f58bb76b6d557bf9581250e3c5cf23f1.
+- Push workflow run 51766064172 completed as failure; its job 160032180353 has steps=null and no runner execution. No dependency installation, JavaScript syntax check, frontend test or backend pytest ran.
+- This is another runner provisioning/infrastructure failure, not a code test failure. Exact-head automated verification remains NOT VERIFIED.
+- Do not spend money or upgrade Actions. Keep PR #100 draft and production unchanged until the owner approves release and CI can execute.
