@@ -272,7 +272,10 @@ class PrivateMemoryNoStoreMiddleware:
     async def __call__(self, scope, receive, send):
         if (
             scope.get("type") != "http"
-            or not scope.get("path", "").startswith("/api/v1/private-memory/")
+            or not (
+                scope.get("path", "") == "/api/v1/private-memory"
+                or scope.get("path", "").startswith("/api/v1/private-memory/")
+            )
         ):
             await self.app(scope, receive, send)
             return
