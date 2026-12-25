@@ -434,3 +434,23 @@ test("homepage treats missing 24h changes as unavailable and excludes them from 
   assert.match(elements.get("home-losers").innerHTML, /BET/);
   assert.doesNotMatch(elements.get("home-losers").innerHTML, /BTC|USDT|MISS/);
 });
+
+
+test("all-market scanner UI screens dynamically and advances detailed research in user-triggered resumable batches", () => {
+  assert.match(html, /id="all-market-scanner"/);
+  assert.match(html, /id="scanner-refresh"/);
+  assert.match(html, /id="scanner-next-batch"/);
+  assert.match(html, /id="scanner-reset"/);
+  assert.match(html, /id="scanner-coverage"/);
+  assert.match(html, /id="scanner-market-rows"/);
+  assert.match(source, /\/api\/v1\/scanner\/binance-spot\/screen/);
+  assert.match(source, /\/api\/v1\/scanner\/binance-spot\/research-batch\?offset=/);
+  assert.match(source, /scannerSaveState\(\)/);
+  assert.match(source, /scannerRestoreState\(screen\)/);
+  assert.match(source, /scannerOffset=batch\.cursor\?\.next_offset/);
+  assert.match(source, /batch_size=2/);
+  assert.match(source, /if\(id==="all-market-scanner"&&!scannerScreen\)loadAllMarketScreen\(\)/);
+  assert.match(cssForTest, /\.scanner-coverage/);
+  assert.match(cssForTest, /@media\(max-width:760px\)\{\.scanner-coverage/);
+  assert.doesNotMatch(source, /setInterval\([^)]*runScannerNextBatch/);
+});
