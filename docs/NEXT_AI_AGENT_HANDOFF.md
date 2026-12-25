@@ -2,15 +2,15 @@
 
 **Current status — 2026-12-25 (verified from GitHub main)**
 
-**Latest requested homepage change — PR #93 (feature branch; not merged or deployed)**
+**Latest requested homepage change — PR #96 (feature branch; not merged or deployed)**
 
 - User requested that the Top 10,000 browser be removed from the homepage while retaining backend research capability, and that analysed coins with BUY/SELL symbols be listed on the homepage.
 - The Top 10,000 browser directory is already retired on main; optional backend snapshot/status/refresh routes remain. Do not reintroduce the large browser directory.
-- PR #93: https://github.com/subediujwal/crypto-live-data-network/pull/93; branch `feat/homepage-multi-coin-signals`.
+- PR #96: https://github.com/subediujwal/crypto-live-data-network/pull/93; branch `feat/homepage-multi-coin-signals-20261225`.
 - Added a backend cached homepage scan for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT. It reuses the strict same-venue completed 1h/4h/1d Binance Spot candle and fresh event-time trade eligibility checks. Missing, stale, mixed-venue, restricted or timed-out evidence maps to HOLD; price is displayed only for a verified fresh trade.
 - Homepage displays five compact BUY / SELL / HOLD cards. Backend cache is process-local for five minutes; one homepage endpoint call is bounded by a shared request budget. No automatic trading, order execution, paid service or new secret.
-- Tests cover API output/cache, homepage rendering and a new concurrency regression. Manual review found that concurrent homepage requests could wait indefinitely behind the refresh lock; the route now bounds lock acquisition to 250 ms and returns HTTP 503 with Retry-After when another scan is in progress. The new regression asserts this fail-fast response. Exact-head Actions run 51739741262 failed with no exposed steps (steps=null) and no runner execution evidence; this is not a test assertion failure or a pass. Full tests remain unverified.
-- Latest PR #93 head after the bounded-lock fix and regression test: 95ca6ebd7302d6dab46a6d2f9199e3c6d1c512b0. The PR branch is 16 commits ahead and 4 behind current main; the four main-only commits are documentation updates and must be synchronized/reviewed before merge. PR #93 remains draft, not merged, and not deployed. Production Render deployment remains separately gated; do not trigger it without explicit deployment authorization.
+- Tests cover API output/cache, homepage rendering and a new concurrency regression. Manual review found that concurrent homepage requests could wait indefinitely behind the refresh lock; the route now bounds lock acquisition to 250 ms and returns HTTP 503 with Retry-After when another scan is in progress. The new regression asserts this fail-fast response. Exact-head Actions run 51741699373 failed with no exposed steps (steps=null) and no runner execution evidence; this is not a test assertion failure or a pass. Full tests remain unverified.
+- Latest PR #96 head after the bounded-lock fix and regression test: 810ec92ae32a5484530e531be374c51533d87d4d. The PR branch is 16 commits ahead and 4 behind current main; the four main-only commits are documentation updates and must be synchronized/reviewed before merge. PR #96 remains draft, not merged, and not deployed. Production Render deployment remains separately gated; do not trigger it without explicit deployment authorization.
 
 - Repository: `subediujwal/crypto-live-data-network`; active branch: `main`.
 - Latest completed website stabilization: PR #75 merged as `0e824bc1812378bb3fa7cc7d148483065f5a7151`. Exact-head CI run `51682692783` passed. Global Coin Search, separate-tab profiles, Top 100, and conditional BUY/SELL/HOLD workspace remain; Top 10,000 and Gainers/Losers frontend paths are retired.
