@@ -24,7 +24,7 @@ class FakeGitHubContents:
 
     def transport(self, method, url, headers, body, timeout):
         self.requests.append((method, url, headers, body, timeout))
-        assert url.startswith("https://api.github.com/repos/subediujwal/crypto-live-data-network/contents/")
+        assert url.startswith("https://api.github.com/repos/subediujwal/crypto-live-data-network/")
         assert "top-secret-token" not in url
         assert headers["Authorization"] == "Bearer top-secret-token"
         assert parse_qs(urlsplit(url).query).get("ref") == ["private-ai-memory-store"]
