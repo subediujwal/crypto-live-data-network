@@ -1,3 +1,4 @@
+import base64
 import json
 
 import pytest
@@ -176,6 +177,7 @@ def test_hourly_research_rejects_unknown_report_name():
 def test_published_archive_fetch_validates_contract_and_uses_cache_bust(monkeypatch):
     _reset_cache()
     payload = _report()
+    monkeypatch.setenv("GITHUB_RESEARCH_READ_TOKEN", "test-token")
     calls = []
 
     class Response:
@@ -186,23 +188,26 @@ def test_published_archive_fetch_validates_contract_and_uses_cache_bust(monkeypa
             return False
 
         def read(self):
-            return json.dumps(payload).encode("utf-8")
+            encoded = base64.b64encode(json.dumps(payload).encode("utf-8")).decode("ascii")
+            return json.dumps({"encoding": "base64", "content": encoded}).encode("utf-8")
 
     def fake_urlopen(request, timeout):
-        calls.append((request.full_url, timeout, request.get_header("Cache-control")))
+        calls.append((request.full_url, timeout, request.get_header("Cache-control"), request.get_header("Authorization")))
         return Response()
 
     monkeypatch.setattr(main, "urlopen", fake_urlopen)
     result = main._fetch_hourly_published_file("latest.json", cache_bust=True)
     assert result["report_type"] == "hourly_market_research"
-    assert "cacheBust=" in calls[0][0]
+    assert "/contents/docs/research/latest.json?ref=main" in calls[0][0]
     assert calls[0][1] == main.HOURLY_PUBLISHED_REPORT_TIMEOUT_SECONDS
-    assert calls[0][2] == "no-cache"
+    assert calls[0][2] == "no-cache, no-store"
+    assert calls[0][3] == "Bearer test-token"
 
 
 def test_published_archive_rejects_wrong_hourly_symbol_coverage(monkeypatch):
     payload = _report()
     payload["coverage"] = ["BTCUSDT"]
+    monkeypatch.setenv("GITHUB_RESEARCH_READ_TOKEN", "test-token")
 
     class Response:
         def __enter__(self):
@@ -212,8 +217,19 @@ def test_published_archive_rejects_wrong_hourly_symbol_coverage(monkeypatch):
             return False
 
         def read(self):
-            return json.dumps(payload).encode("utf-8")
+            encoded = base64.b64encode(json.dumps(payload).encode("utf-8")).decode("ascii")
+            return json.dumps({"encoding": "base64", "content": encoded}).encode("utf-8")
 
     monkeypatch.setattr(main, "urlopen", lambda request, timeout: Response())
     with pytest.raises(RuntimeError, match="unexpected symbol coverage"):
+        main._fetch_hourly_published_file("latest.json")
+
+
+def test_private_archive_fetch_fails_closed_without_server_side_read_token(monkeypatch):
+    monkeypatch.delenv("GITHUB_RESEARCH_READ_TOKEN", raising=False)
+    monkeypatch.setattr(
+        main, "urlopen",
+        lambda request, timeout: (_ for _ in ()).throw(AssertionError("must not make an unauthenticated request")),
+    )
+    with pytest.raises(RuntimeError, match="GITHUB_RESEARCH_READ_TOKEN is not configured"):
         main._fetch_hourly_published_file("latest.json")
