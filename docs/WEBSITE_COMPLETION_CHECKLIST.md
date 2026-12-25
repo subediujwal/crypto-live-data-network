@@ -42,7 +42,8 @@ These four items were explicitly added by the owner and are urgent. Inspect only
 - [x] Use the provider's per-row `change_24h_pct`; gainers sort descending, losers ascending, with market-cap rank and name as deterministic tie-breakers.
 - [x] Rows show symbol, name, USD price, 24h change and per-row source timestamp; the panel header shows provider source, snapshot receipt time and freshness state.
 - [x] Exclude common stablecoins, duplicate provider IDs, missing/non-finite changes, invalid/non-positive prices or market caps, stale/future source times; show deterministic tie order and explicit stale/partial/unavailable states.
-- [ ] Deterministic regression cases added for ordering, ties, stablecoins, duplicates, missing/invalid values, stale/future timestamps and empty snapshots. Exact-head test execution and live raw-provider comparison remain pending because the Actions runner has not been allocated.
+- [x] Added deterministic regression cases for ordering, ties, stablecoins, duplicates, missing/invalid values, stale/future timestamps and empty snapshots. An isolated Node v22.16.0 harness of the ranking helper passed; this is not the full repository test suite.
+- [ ] Run the frontend suite on the exact head and compare the displayed rankings against raw provider rows. Latest push run 51797356023 / job 160132351090 failed before runner allocation (steps=null, logs_url=null); no test step ran.
 - [x] Reuses the already-loaded Top 100 response; no new provider endpoint, Top 10,000 browser directory, polling timer or additional upstream request was introduced.
 
 ### Priority 2 — Put Global Coin Search inside the Market section
@@ -50,7 +51,8 @@ These four items were explicitly added by the owner and are urgent. Inspect only
 - [x] Integrate the existing global search into the original website's Market section; it already exists at section#markets, so avoid creating a duplicate search implementation. (Do not inspect or modify any other repository.)
 - [x] Search across the supported CoinLore global coin catalogue by name, ticker, slug/contract text and numeric provider ID where supported.
 - [x] Preserve identity disambiguation with name/symbol/provider ID, pagination, loading/error/empty states and separate-tab profile navigation.
-- [ ] Verify search results resolve to the correct coin and profile, including ambiguous tickers and numeric IDs.
+- [x] Verified numeric provider IDs use CoinLore's exact /price/?ids lookup; existing adapter tests cover exact IDs, unknown/mismatched IDs and ambiguous ticker matches. Fixed the home Top 100 resolver to match exact name + symbol and fail closed on multiple exact matches; added frontend tests for ambiguous identity and non-numeric IDs.
+- [ ] Execute backend/frontend tests and manually click through Market search and profiles in a browser on the exact tested commit; full CI/browser verification remains blocked.
 
 ### Priority 3 — Repair Technical Analysis
 - [x] Trace the complete technical-analysis flow from UI controls through frontend requests, API routes, adapters, candle normalization and indicator calculations; see docs/research/MARKET_SEARCH_AND_TECHNICAL_ANALYSIS_AUDIT_2026-12-25.md.
