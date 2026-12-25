@@ -451,7 +451,7 @@ def previous_success_timestamps(output_dir: Path) -> tuple[str | None, str | Non
 
     successful_scan_candidates = [
         latest.get("last_successful_scan_at"),
-        last_good.get("generated_at"),
+        last_good.get("generated_at") if last_good.get("status") == "completed" else None,
     ]
     complete_scan_candidates = [
         latest.get("last_complete_scan_at"),
