@@ -1425,3 +1425,11 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Current code/test commit for the fixture correction: `6f0ef5572e5a09229c86da0a4faf8181681af530` on `fix/technical-analysis-server-time`, draft PR #115. This branch also contains the concurrent analyst finality work documented above.
 - Exact-head PR run `51804915657` / job `160156413398` failed before runner allocation: `runner_id=0`, empty runner name, `steps=[]`. No pytest, Node syntax or frontend test executed. All full-suite verification remains NOT VERIFIED; this is the same GitHub Actions infrastructure blocker, not a code-test failure.
 - Static source re-fetch confirms the new routes, weekly interval helper, on-demand UI copy and updated test fixture are present. No live provider call, merge, deployment, paid runner or trading action.
+
+
+
+### 2026-12-25 — Analyst contract requires explicit Binance exchange-clock finality
+- Hardened the pure analyst report normalizer so a timeframe is not counted as successful merely because its analysis contains 34+ samples. It now requires both `completed_candles_only=true` and `finality_reference=binance_server_time`; rows based on local receipt time or missing finality metadata are excluded and listed as missing.
+- The aggregate quality summary now exposes `exchange_clock_finality_timeframes`, allowing downstream consumers to verify the number of accepted timeframes with explicit exchange-clock provenance.
+- Added unit regressions for false completed-candle metadata, local-receipt finality and missing finality references; added API regressions for stale/gapped cached analyst candle windows.
+- Latest exact feature head `979c40cb4219b8741b4bde750c254201d526f8b5`; PR run `51805142319` / job `160157122074` failed before runner allocation (`runner_id=0`, `steps=[]`). No test command ran. The stricter analyst contract remains NOT TEST-VERIFIED.
