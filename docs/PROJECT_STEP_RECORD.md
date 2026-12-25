@@ -1334,3 +1334,12 @@ Known gaps:
 - No Actions run was returned for the exact code head. Last observed prior-head run had no executed steps/logs.
 - Isolated candle continuity/interval, analyst evidence eligibility and TTLCache timeout checks passed; not full repository tests.
 - Full backend pytest, FastAPI integration, BUY/SELL/HOLD route verification, frontend checks and compile checks remain open.
+
+
+## 2026-12-25 — Latest Task A CI result
+
+- PR #88 code head `903fd727bdb916bf828913b0cba02d2cb2b8cf6e`.
+- Exact-head Actions run `51709687389` failed before any steps; job had zero steps and no retrievable logs. The specific reason was not available for this run.
+- Full backend pytest and FastAPI BUY/SELL/HOLD route integration remain unverified. Isolated candle continuity, analyst eligibility, cache timeout and Binance price-range checks passed; these are not repository tests.
+- Signal builder now fails closed to HOLD whenever aggregate deadline flag is true.
+- PR #88 remains draft; do not merge or deploy.
