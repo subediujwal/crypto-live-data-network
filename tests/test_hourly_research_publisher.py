@@ -1,22 +1,46 @@
 from datetime import datetime, timezone
 import json
 
+import pytest
+
 from scripts.publish_hourly_research import (
     HISTORY_LIMIT,
     SYMBOLS,
     build_snapshot,
     publish,
     run,
+    validate_summary,
 )
 
 
-def _report(symbol):
+def _report(symbol, exchange="binance", fallback_used=False):
+    close_time = "2026-12-25T12:00:00+00:00"
     return {
         "report_type": "market_research_summary",
-        "request": {"symbol": symbol, "timeframe": "1h", "fallback_used": False},
-        "technical_analysis": {"latest_close": 100.0, "trend": "bullish", "rsi_14": 55.0},
-        "data_quality": {"recent_trade_live_verified": True},
-        "candle_window": {"live_verified": False, "exchange": "binance"},
+        "request": {
+            "symbol": symbol, "timeframe": "1h", "requested_candles": 100,
+            "exchange": exchange, "fallback_used": fallback_used,
+        },
+        "technical_analysis": {
+            "latest_close": 100.0, "trend": "bullish", "rsi_14": 55.0,
+            "sample_size": 99, "completed_candles_only": True,
+        },
+        "data_quality": {
+            "recent_trade_live_verified": True, "candle_integrity_verified": True,
+        },
+        "candle_window": {
+            "live_verified": False, "exchange": exchange,
+            "completion_time_reference": "exchange_server_time",
+            "source_timestamp_semantics": "last_completed_candle_close_time",
+            "source_timestamp": close_time, "latest_completed_candle_close_time": close_time,
+            "completed_candles_only": True, "candle_continuity": "verified",
+            "completed_candle_count": 99, "candle_count": 100,
+            "source_age_ms": 1000, "max_source_age_ms": 3615000,
+            "receipt_age_ms": 500, "max_receipt_age_ms": 30000,
+        },
+        "market_observation": {
+            "exchange": exchange, "live_verified": True, "price": "100",
+        },
     }
 
 
@@ -71,8 +95,7 @@ def test_publish_preserves_last_successful_report_when_latest_attempt_is_unavail
 
 def test_hourly_snapshot_records_real_venue_and_fallback_usage():
     bybit = _report("BTCUSDT")
-    bybit["request"]["fallback_used"] = True
-    bybit["candle_window"]["exchange"] = "bybit"
+    bybit = _report("BTCUSDT", exchange="bybit", fallback_used=True)
     snapshot = build_snapshot([bybit], [], "2026-12-24T12:00:00+00:00")
     assert snapshot["sources"] == ["bybit"]
     assert snapshot["fallback_used"] is True
@@ -92,3 +115,23 @@ def test_run_labels_scheduled_event_and_publishes_all_five_markets(monkeypatch, 
     assert len(snapshot["reports"]) == len(SYMBOLS)
     saved = json.loads((tmp_path / "latest.json").read_text())
     assert saved["generation_mode"] == "github_actions_scheduled"
+
+
+def test_publisher_validates_completed_candle_contract_and_same_venue_trade():
+    valid = _report("BTCUSDT")
+    assert validate_summary(valid, "BTCUSDT") is valid
+
+    bad_finality = _report("BTCUSDT")
+    bad_finality["candle_window"]["completion_time_reference"] = "local_clock"
+    with pytest.raises(ValueError, match="exchange server time"):
+        validate_summary(bad_finality, "BTCUSDT")
+
+    mixed_venue = _report("BTCUSDT", exchange="bybit", fallback_used=True)
+    mixed_venue["market_observation"]["exchange"] = "binance"
+    with pytest.raises(ValueError, match="mixed trade and candle venues"):
+        validate_summary(mixed_venue, "BTCUSDT")
+
+    wrong_sample = _report("BTCUSDT")
+    wrong_sample["technical_analysis"]["sample_size"] = 100
+    with pytest.raises(ValueError, match="sample size"):
+        validate_summary(wrong_sample, "BTCUSDT")
