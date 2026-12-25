@@ -497,6 +497,11 @@ def build_analyst_report(
             "source_timestamped_timeframes": sum(
                 row.get("source_timestamp") is not None for row in successful
             ),
+            "exchange_clock_finality_timeframes": sum(
+                row.get("finality_reference") == "binance_server_time"
+                and row.get("completed_candles_only") is True
+                for row in successful
+            ),
             "source_timestamp_coverage": (
                 "complete" if successful and all(row.get("source_timestamp") is not None for row in successful)
                 else "partial" if any(row.get("source_timestamp") is not None for row in successful)
