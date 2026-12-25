@@ -873,6 +873,20 @@ def get_homepage_market_signals(force_refresh: bool = Query(default=False)) -> d
     """Return cached, source-gated BUY/SELL/HOLD research for the five homepage markets."""
     # Do not let concurrent homepage requests queue indefinitely behind a slow scan.
     if not _homepage_signal_lock.acquire(timeout=HOMEPAGE_SIGNAL_LOCK_TIMEOUT_SECONDS):
+        # Keep serving a still-valid snapshot while another request refreshes it.
+        # Do not turn normal concurrent home-page visits into 503s.
+        cached = _homepage_signal_cache.get("report")
+        cached_at = _homepage_signal_cache.get("cached_at", 0.0)
+        cached_ttl = (
+            cached.get("cache_ttl_seconds", HOMEPAGE_SIGNAL_CACHE_TTL_SECONDS)
+            if isinstance(cached, dict) else 0
+        )
+        cache_age = max(0.0, time.monotonic() - cached_at)
+        if cached is not None and cache_age < cached_ttl:
+            return {
+                **cached, "cache_status": "cached",
+                "cache_age_seconds": round(cache_age, 2),
+            }
         raise HTTPException(
             status_code=503,
             detail={
