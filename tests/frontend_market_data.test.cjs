@@ -491,8 +491,8 @@ test("Technical Analysis provenance reports Binance clock, source/receipt age an
   assert.match(metadata, /FRESH/);
   assert.match(metadata, /server-time verified/);
   assert.match(metadata, /continuity verified/);
-  assert.match(metadata, /source age 900 ms/);
-  assert.match(metadata, /receipt age 1200 ms/);
+  assert.match(metadata, /source age 0\.9 s/);
+  assert.match(metadata, /receipt age 1\.2 s/);
   assert.match(metadata, /cached \(4\.500 s\)/);
 });
 
