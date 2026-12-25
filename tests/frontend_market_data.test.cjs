@@ -451,3 +451,11 @@ test("private memory frontend avoids browser-local plaintext persistence", () =>
   assert.doesNotMatch(source, /localStorage\.(setItem|getItem).*private.memory/i);
   assert.doesNotMatch(source, /sessionStorage\.(setItem|getItem).*private.memory/i);
 });
+
+
+// Private memory UI must expose the complete create/read/update/delete workflow.
+assert.match(source, /data-memory-edit/);
+assert.match(source, /method:editingId\?"PATCH":"POST"/);
+assert.match(source, /private-memory-cancel-edit/);
+assert.match(source, /Memory updated in encrypted storage/);
+assert.match(source, /On-demand cached BTC, ETH, BNB, XRP and SOL reports/);
