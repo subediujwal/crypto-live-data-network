@@ -492,3 +492,13 @@ Known gaps:
 - No Actions run was returned for the exact code head. The last observed workflow on a prior head failed without executed steps/logs.
 - Isolated logic checks passed for candle interval/continuity rules, analyst evidence eligibility and TTLCache timeout behavior; these do not substitute for repository tests.
 - Full backend pytest, all FastAPI-dependent tests, actual BUY/SELL/HOLD route tests, exact-head frontend tests and compile checks remain outstanding. Keep PR #88 draft; do not merge or deploy.
+
+
+## 2026-12-25 — Latest exact-head CI result for Task A
+
+- Latest PR #88 code head: `903fd727bdb916bf828913b0cba02d2cb2b8cf6e`; current branch head also contains documentation-only audit updates.
+- Exact-head Actions run `51709687389` failed before any steps executed. The job record had zero steps and no retrievable logs. The reason for this specific run could not be retrieved; earlier runner failures had annotations indicating account payment/spending-limit restrictions.
+- No test results can be claimed from this run. Full backend pytest, FastAPI route integration, exact-head frontend tests and compile checks remain outstanding.
+- Isolated checks passed for candle interval/continuity, analyst eligibility, TTLCache single-flight timeout and Binance price float-range validation. These are not repository tests.
+- The deadline flag now forces HOLD in the signal builder even if other evidence fields appear valid; a regression test covers it.
+- Keep PR #88 draft. Do not merge or deploy until the full test gate and independent review pass.
