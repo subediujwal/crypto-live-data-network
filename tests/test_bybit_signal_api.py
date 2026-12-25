@@ -15,7 +15,7 @@ class UnavailableBybitAdapter:
 
 def test_public_bybit_signal_route_fails_closed_when_upstream_is_unavailable():
     app = FastAPI()
-    app.include_router(create_bybit_signal_router(UnavailableBybitAdapter()))
+    app.include_router(create_bybit_signal_router(UnavailableBybitAdapter(), provider_access_enabled=True))
     response = TestClient(app).get("/api/v1/analysis/bybit-signal/BTCUSDT")
     assert response.status_code == 200
     payload = response.json()
@@ -77,7 +77,7 @@ class ValidBybitAdapter:
 def test_public_bybit_signal_route_returns_source_aware_potential_setup():
     from datetime import datetime, timezone, timedelta
     app = FastAPI()
-    app.include_router(create_bybit_signal_router(ValidBybitAdapter()))
+    app.include_router(create_bybit_signal_router(ValidBybitAdapter(), provider_access_enabled=True))
     response = TestClient(app).get("/api/v1/analysis/bybit-signal/BTCUSDT")
     assert response.status_code == 200
     payload = response.json()
@@ -86,3 +86,24 @@ def test_public_bybit_signal_route_returns_source_aware_potential_setup():
     assert payload["api_contract"]["timeframes"] == ["1h", "4h", "6h"]
     assert payload["request_errors"] == []
     assert payload["current_market"]["live_verified"] is True
+
+
+class MustNotCallBybitAdapter:
+    def get_klines(self, *args, **kwargs):
+        raise AssertionError("Bybit candles must not be requested while provider permission is unverified.")
+
+    def get_recent_trade(self, *args, **kwargs):
+        raise AssertionError("Bybit trades must not be requested while provider permission is unverified.")
+
+
+def test_bybit_signal_route_is_disabled_by_default_without_provider_clearance(monkeypatch):
+    monkeypatch.delenv("BYBIT_SIGNAL_DATA_ACCESS_ENABLED", raising=False)
+    app = FastAPI()
+    app.include_router(create_bybit_signal_router(MustNotCallBybitAdapter()))
+    response = TestClient(app).get("/api/v1/analysis/bybit-signal/BTCUSDT")
+    assert response.status_code == 503
+    detail = response.json()["detail"]
+    assert detail["source"] == "bybit_spot"
+    assert detail["provider_access_enabled"] is False
+    assert detail["policy_gate"] == "provider_terms_review"
+    assert detail["terms_url"].endswith(".pdf")
