@@ -1497,3 +1497,10 @@ Created the first functional universe-discovery layer on `feat/dynamic-all-marke
 - Pair selection now resolves CoinLore profile using base asset ticker, opens exact numeric `/asset/{id}` in a new tab, and falls back to `/coin/{symbol}` Binance Spot chart. Pair symbol validation supports 30 characters.
 - Latest code head c58acd4e19017786cb0c9884403c08a75a5cbf45 passed JavaScript syntax and isolated frontend regression callbacks for snapshot persistence, evidence reasons, exact CoinLore lookup and chart fallback. Complete Node/Python suites and browser tests are still NOT VERIFIED.
 - Previous Actions run 51778812969 for head 565dd8ab1fb5fe63b32de9b6337ae9abf12f04c9 failed without steps/logs. No merge/deploy; Render autoDeploy disabled.
+
+
+## 2026-12-25 — CI runner blocker handoff
+
+- Workflow tests.yml requires ubuntu-latest and runs checkout, Python 3.12, install `.[dev]`, node syntax check, pytest -q and frontend node tests. Exact-head run 51779034237 on code head 67104096765bbd92091a4e294000c32a7cd793dd failed with steps=null; log 404 BlobNotFound. No test command ran.
+- Local clone blocked by github.com DNS. Ask Claude/another operator to investigate GitHub hosted-runner availability without spending or run the exact workflow commands in an existing environment. Do not skip tests.
+- Scanner isolated V8 checks pass; complete test suites, browser tests and live API verification remain blockers. No merge/deploy.
