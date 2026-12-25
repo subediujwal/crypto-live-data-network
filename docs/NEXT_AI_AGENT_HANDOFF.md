@@ -1265,3 +1265,12 @@ See `docs/research/MANUAL_CONTINUATION_AUDIT_2026-12-25.md` for the exact read-o
 - Updated README so its landing-page resource-policy description matches the homepage signal request.
 - Exact-head runs 51744230240 (push) and 51744236163 (pull_request) on code/test head c844b947a19ef1a1e948a0390565e3557700f68d both failed before exposing steps; retry of PR job also failed without steps. No commands confirmed executed. Recheck the latest branch head and rerun full CI when Actions runner allocation is restored.
 - Audit: docs/research/HOMEPAGE_SIGNALS_AUDIT_2026-12-25.md. PR #93 remains draft, unmerged and undeployed.
+
+
+## 2026-12-25 — Latest homepage signal CI and PR checkpoint
+
+- Latest PR #93 head: 2205a4e8b56c8c9db8511c6f170b5fbf19763722; PR remains open/draft, mergeable=true, 79 commits ahead and 0 behind main at last comparison.
+- Exact-head push run 51744422501 and pull_request run 51744426662 both failed with empty job steps (steps=null). No test command is confirmed to have run; CI remains blocked/unverified.
+- Focused local-to-session verification: app.js parsed in V8; the extracted homepage renderer was executed with a controlled response and verified conditional badge, trigger, invalidation, targets, activation rule, HOLD, partial status and 60-second retry interval. This is not the Node test suite.
+- Live Binance provider verification, desktop/iPhone browser verification, exact-head full CI, independent review and deployment remain open. Production deployment is still gated by explicit owner approval.
+- Audit: docs/research/HOMEPAGE_SIGNALS_AUDIT_2026-12-25.md.
