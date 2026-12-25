@@ -186,3 +186,42 @@ Separately, the old deployed /api/v1/research/hourly/latest and /history routes 
 ### Fixes that address the suspected failure mechanism
 
 PR #121 now records upstream HTTP details/Retry-After; applies bounded retry/backoff rather than an 8-second unconditional retry; exposes 418/429 distinctly; enforces venue-wide cooldowns; never uses Bybit to bypass Binance 403/418/429/451; and permits separately attributed fallback only for eligible non-restriction failures. The code changes are not yet deployed, and live provider behavior remains unverified.
+## Runner-allocation and free scheduling audit — 2026-12-25 16:13 UTC
+
+### Exact-head GitHub Actions evidence
+
+The latest observed PR-head run at this checkpoint is run `51812577070` for head `99d70e3bff6805f77b7130bd91007c931af2fc46`. Its only job is `160180785115` and the GitHub Jobs API reports:
+
+- `runner_id: 0`, `runner_name: ""`, `runner_group_id: 0`, `runner_group_name: ""`;
+- requested hosted-runner label `ubuntu-latest`;
+- started `2026-12-25T16:12:17Z`, completed `2026-12-25T16:12:26Z`;
+- `steps: []`, with no downloadable job log (`BlobNotFound`).
+
+A rerun of the prior exact-head job was also requested once: run `51812468402`, attempt 2, job `160180793436`; it likewise returned `runner_id: 0`, empty runner/group metadata and `steps: []`. The repeated failure occurs before checkout, setup-python, dependency installation, backend pytest, Node syntax check or frontend tests. These are not test assertion failures.
+
+At the same time, GitHub's public status page showed Actions operational and recorded no public incidents for 2026-12-25: https://www.githubstatus.com/. This makes a published global Actions outage less likely, but does not rule out a private account/repository billing budget, spending cap, policy restriction, or a backend runner-assignment issue. A similar `runner_id=0`/no-steps symptom has been reported by other users of private repositories in GitHub Community discussion #215971 (Dec 19, 2026): https://github.com/orgs/community/discussions/215971. That community discussion is anecdotal, not evidence of this account's specific cause.
+
+No repository workflow change can repair a runner allocation refusal when GitHub has not assigned a runner. The current workflow already uses the supported hosted label `ubuntu-latest`; no self-hosted runner, paid plan, new Actions budget, or billing change has been enabled. The GitHub integration does not expose account billing configuration or check-run annotations for the failed jobs, so the root reason behind `runner_id=0` remains unavailable to this audit.
+
+**Account-owner action required:** inspect GitHub account (or organization, if applicable) Billing & licensing / Actions usage and budgets for a spending cap, exhausted included minutes, payment problem or policy restriction. If no local cause is displayed, open a GitHub Support request and provide run `51812577070`, job `160180785115`, and the `runner_id=0`, empty runner group, `steps=[]`, and `BlobNotFound` evidence. No spending or upgrade is needed to perform this check.
+
+### Permitted no-cost scheduling alternatives considered
+
+- **Render Cron Job:** not eligible for this Free workspace. Render's Free documentation says service types other than web services, static sites, Postgres and Key Value do not support Free instances: https://render.com/docs/free. Render's Cron Jobs documentation states a minimum $1/month cron-job service charge: https://render.com/docs/cronjobs. Excluded because the user prohibits spending.
+- **External free HTTP scheduler (for example cron-job.org):** the provider says it is free and supports scheduled custom HTTP requests, but also says execution times can be delayed and are not guaranteed: https://cron-job.org/en/faq/. It can GET the public on-demand hourly API and thereby trigger an in-memory scan, but it cannot execute `scripts/publish_hourly_research.py`, commit `latest.json`/`history.json`/`last-successful.json` to this repository, or provide the repository's durable publication evidence. It is therefore not equivalent to the GitHub publisher and was not adopted as a replacement.
+- **Keep the Free Render web service awake with periodic pings:** not selected. Render notes that a ping every 15 minutes keeps a Free web service awake and uses about 720–744 of the workspace's 750 free instance hours in a 30–31 day month, leaving almost no allowance for other free instance usage: https://render.com/articles/do-render-apps-sleep-or-have-cold-starts. This adds a resource-usage risk and still does not provide the GitHub archive/publish step.
+
+Thus the only fully suitable no-cost durable scheduler identified remains GitHub Actions, once the private-account runner-allocation blocker is resolved. No external scheduler account was created or configured.
+
+### Local isolated regression subset re-run
+
+The isolated harness under `/tmp/cldn-check` was re-run after the cache-integrity additions: `python -m pytest -q` => **25 passed in 0.15s**. Collection included five TTL-cache tests (including concurrent single-flight behavior), three cached-report helper tests, and publisher tests for complete/partial/unavailable accounting, duplicate/missing symbols, Retry-After parsing, bounded 429 and 503 handling, permanent 451, invalid JSON, same-venue Bybit freshness, stale candle/trade rejection, history retention and last-successful preservation. The harness is manually assembled from copied source/test subsets; it is not the full repository test suite or an exact-head CI run.
+
+### Status at this checkpoint
+
+- PR #121 remains draft/open; latest observed head: `99d70e3bff6805f77b7130bd91007c931af2fc46`.
+- Issue #120 remains open.
+- `main` workflow remains `workflow_dispatch` only; the hourly cron declaration exists on PR #121 only and is not active until merge to the default branch plus a real scheduled run.
+- `main/docs/research/latest.json` remains the old 2026-12-24 report, 5 requested / 0 successful / 5 generic HTTP 503; no current live symbol result is available.
+- Render production remains on `f36c456d9daba2ee373a981953fba6f6c0f85a5e`, Free tier, auto-deploy disabled. No merge, deployment, paid resource, secret operation or trading action was performed.
+- The mission remains **NOT VERIFIED COMPLETE**.
