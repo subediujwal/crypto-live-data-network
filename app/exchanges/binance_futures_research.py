@@ -432,9 +432,9 @@ class BinanceFuturesResearchAdapter:
                         current_ms = int(cached_server_time.timestamp() * 1000 + (now - cached[0]) * 1000)
                     except (KeyError, AttributeError, TypeError, ValueError, OverflowError):
                         current_ms = None
-                    cached_rows = refreshed.get("candidates", [])
-                    if not isinstance(cached_rows, list):
-                        cached_rows = []
+                    cached_rows_raw = refreshed.get("candidates")
+                    cached_rows_valid = isinstance(cached_rows_raw, list)
+                    cached_rows = cached_rows_raw if cached_rows_valid else []
                     fresh_rows = []
                     for item in cached_rows:
                         if not isinstance(item, dict):
@@ -453,7 +453,7 @@ class BinanceFuturesResearchAdapter:
                     # contracts may have been omitted from the cached top-N result.
                     # If server time cannot be reconstructed or any cached row is stale,
                     # evict this entry and rebuild the candidate universe from Binance.
-                    if current_ms is not None and stale_count == 0:
+                    if current_ms is not None and cached_rows_valid and stale_count == 0:
                         refreshed["candidates"] = fresh_rows
                         refreshed["returned_candidates"] = len(fresh_rows)
                         return {**refreshed, "cache_status": "cached",
