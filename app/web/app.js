@@ -109,6 +109,7 @@ async function loadPrices(){
    if(!item.data){
     $(key+"-price").textContent="—";
     $(key+"-meta").textContent="Coinbase · UNAVAILABLE · "+(item.error?.message||"No trade response");
+    const homePrice=$("home-"+key+"-price"),homeStatus=$("home-"+key+"-status");if(homePrice)homePrice.textContent="—";if(homeStatus)homeStatus.textContent="UNAVAILABLE · "+(item.error?.message||"No trade response");
     continue;
    }
    const trade=item.data;
@@ -117,6 +118,7 @@ async function loadPrices(){
    const status=trade.live_verified===true?"LIVE-VERIFIED":trade.data_status==="stale_trade"?"STALE":"NOT LIVE-VERIFIED";
    $(key+"-price").textContent=fmt(trade.price,"USD");
    $(key+"-meta").textContent="Coinbase "+item.product+" · "+status+ageLabel+" · event "+(trade.source_timestamp||"timestamp unavailable")+" · received "+(trade.received_at||"time unavailable");
+   const homePrice=$("home-"+key+"-price"),homeStatus=$("home-"+key+"-status");if(homePrice)homePrice.textContent=fmt(trade.price,"USD");if(homeStatus)homeStatus.textContent=status+" · event age "+(Number.isFinite(ageMs)?Math.max(0,Math.round(ageMs/1000))+"s":"unavailable")+" · "+(trade.source_timestamp||"timestamp unavailable");
   }
  }finally{pricesLoading=false;}
 }
@@ -145,6 +147,29 @@ function renderTopCoins(){
  $("top-coins-prev").disabled=topCoinsPage<=1;
  $("top-coins-next").disabled=topCoinsPage>=pages;
 }
+function renderHomeMarketBoard(data){
+ const leaders=$("home-market-leaders"),gainersNode=$("home-gainers"),losersNode=$("home-losers");
+ if(!leaders||!gainersNode||!losersNode)return;
+ const coins=Array.isArray(data?.coins)?data.coins:[];
+ const valid=coins.filter(c=>Number.isFinite(Number(c.price_usd))&&Number(c.price_usd)>0&&c.name&&c.symbol);
+ const seen=new Set();const unique=valid.filter(c=>{const id=String(c.id||c.symbol).toLowerCase();if(seen.has(id))return false;seen.add(id);return true;});
+ const assetMarkup=c=>'<div class="home-asset-row" role="button" tabindex="0" data-home-asset="'+safe(c.id||"")+'" data-home-rank="'+safe(c.market_cap_rank||"")+'">'+coinLogo(c)+'<span class="home-asset-name"><b>'+safe(c.name)+'</b><small>'+safe(String(c.symbol).toUpperCase())+' · #'+safe(c.market_cap_rank??"—")+'</small></span><span class="home-asset-price">'+fmt(c.price_usd)+'</span><span class="home-asset-change '+(Number(c.change_24h_pct)>0?"positive":Number(c.change_24h_pct)<0?"negative":"")+'">'+(Number.isFinite(Number(c.change_24h_pct))?((Number(c.change_24h_pct)>0?"+":"")+Number(c.change_24h_pct).toFixed(2)+"%"):"—")+'</span></div>';
+ leaders.innerHTML=unique.slice(0,7).map(assetMarkup).join("")||'<div class="home-empty">Market leaders are unavailable.</div>';
+ const stable=new Set(["USDT","USDC","DAI","FDUSD","TUSD","USDE","USDS","USDD","PYUSD","USDP","FRAX","USTC"]);
+ const movers=unique.filter(c=>!stable.has(String(c.symbol).toUpperCase())&&Number.isFinite(Number(c.change_24h_pct)));
+ const gainers=movers.filter(c=>Number(c.change_24h_pct)>0).sort((a,b)=>Number(b.change_24h_pct)-Number(a.change_24h_pct)).slice(0,5);
+ const losers=movers.filter(c=>Number(c.change_24h_pct)<0).sort((a,b)=>Number(a.change_24h_pct)-Number(b.change_24h_pct)).slice(0,5);
+ const moverMarkup=c=>'<div class="home-mover-row"><span>'+coinLogo(c)+'<span><b>'+safe(c.symbol.toUpperCase())+'</b><small>'+safe(c.name)+'</small></span></span><strong class="'+(Number(c.change_24h_pct)>0?"positive":"negative")+'">'+(Number(c.change_24h_pct)>0?"+":"")+Number(c.change_24h_pct).toFixed(2)+'%</strong></div>';
+ gainersNode.innerHTML=gainers.map(moverMarkup).join("")||'<div class="home-empty">No eligible positive movers in this snapshot.</div>';
+ losersNode.innerHTML=losers.map(moverMarkup).join("")||'<div class="home-empty">No eligible negative movers in this snapshot.</div>';
+ const source=data.source||"Market data provider";
+ const received=data.received_at?new Date(data.received_at).toLocaleString():"receipt timestamp unavailable";
+ const fallback=data.fallback_for?" · fallback source":"";
+ $("home-market-status").textContent=unique.length+" assets loaded";
+ $("home-market-updated").textContent=source+fallback+" · received "+received;
+ $("home-movers-updated").textContent=source+" · top 100 snapshot";
+ $("home-market-provenance").textContent=source+" aggregated Top 100 market-cap snapshot · service received "+received+". 24h movers are ranked only within this returned Top 100 dataset; stablecoins are excluded. These are not exchange-specific latest trades or executable liquidity.";
+}
 async function loadTopCoins(){
  if(topCoinsLoading)return;
  topCoinsLoading=true;
@@ -154,6 +179,7 @@ async function loadTopCoins(){
   if(!Array.isArray(data.coins)||data.coins.length<1||data.coins.length>100)throw new Error("Provider returned an invalid Top 100 asset list.");
   topCoinsData=data.coins;
   renderTopCoins();
+  renderHomeMarketBoard(data);
   const cache=data.cache_status==="cached"?" · cached "+Number(data.cache_age_seconds||0).toFixed(0)+"s":" · refreshed";
   $("top-coins-updated").textContent=(data.source||"CoinPaprika")+" · "+(data.received_at?new Date(data.received_at).toLocaleString():"receipt time unavailable")+cache;
   const sourceDescription=data.fallback_for
@@ -165,6 +191,8 @@ async function loadTopCoins(){
   $("top-coins-source").innerHTML=sourceDescription+" · "+sourceCredit;
  }catch(e){
   topCoinsData=[];
+  renderHomeMarketBoard({coins:[]});
+  $("home-market-status").textContent="Rankings unavailable";$("home-market-updated").textContent=e.message;
   body.innerHTML='<tr><td colspan="6" class="empty">Top-100 market data unavailable. '+safe(e.message)+(e.setup?"<br>"+safe(e.setup):"")+'</td></tr>';
   $("top-coins-updated").textContent="Rankings unavailable";
   $("top-coins-page-label").textContent="Rankings unavailable";
@@ -499,6 +527,7 @@ function openAssetResearchInNewTab(assetId,rank=0){
  window.open(href,"_blank","noopener,noreferrer");
 }
 const globalCoinRows=$("global-coin-rows");
+const homeLeaderList=$("home-market-leaders");if(homeLeaderList){const openHomeAsset=row=>openAssetResearchInNewTab(row.dataset.homeAsset,Number(row.dataset.homeRank)||0);homeLeaderList.addEventListener("click",event=>{const row=event.target.closest("[data-home-asset]");if(row)openHomeAsset(row);});homeLeaderList.addEventListener("keydown",event=>{if(event.key!=="Enter"&&event.key!==" ")return;const row=event.target.closest("[data-home-asset]");if(row){event.preventDefault();openHomeAsset(row);}});}
 if(globalCoinRows){
  const openGlobalCoinRow=row=>openAssetResearchInNewTab(row.dataset.coinId,Number(row.dataset.coinRank)||0);
  globalCoinRows.addEventListener("click",event=>{const row=event.target.closest("tr.global-coin-row");if(row)openGlobalCoinRow(row);});
@@ -829,3 +858,4 @@ async function loadChart(){
  }
 }
 const coinMatch=window.location.pathname.match(/^\/coin\/([A-Z0-9]{5,20})$/i);if(coinMatch){document.body.dataset.view="chart";$("chart-symbol").value=coinMatch[1].toUpperCase();}function updateCoinPageLink(){const symbol=$("chart-symbol").value.trim().toUpperCase();$("coin-page-link").href="/coin/"+encodeURIComponent(symbol);}updateCoinPageLink();$("chart-symbol").addEventListener("input",updateCoinPageLink);$("chart-interval").addEventListener("change",loadChart);$("symbol-apply").addEventListener("click",()=>{loadChart();loadAnalysis();});$("chart-symbol").addEventListener("keydown",event=>{if(event.key==="Enter"){loadChart();loadAnalysis();}});window.addEventListener("resize",()=>{if(document.body.dataset.view==="chart"&&$("chart-interval"))loadChart();});if(coinMatch&&document.body.dataset.view==="chart")loadChart();if(coinMatch&&document.body.dataset.view==="analysis")loadAnalysis();
+if(!document.body.dataset.view){loadHealth();loadPrices();loadTopCoins();}
