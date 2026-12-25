@@ -354,12 +354,20 @@ class CoinGeckoAdapter:
         received_at = self._utc_now()
         rows = []
         for item in payload:
-            if not isinstance(item, dict) or not isinstance(item.get("id"), str):
+            if (
+                not isinstance(item, dict)
+                or not isinstance(item.get("id"), str)
+                or not item.get("id").strip()
+                or not isinstance(item.get("name"), str)
+                or not item.get("name").strip()
+                or not isinstance(item.get("symbol"), str)
+                or not item.get("symbol").strip()
+            ):
                 continue
-            rows.append({
-                "id": item.get("id"),
-                "name": item.get("name"),
-                "symbol": str(item.get("symbol") or "").upper(),
+            row = {
+                "id": item["id"].strip().lower(),
+                "name": item["name"].strip(),
+                "symbol": item["symbol"].strip().upper(),
                 "market_cap_rank": item.get("market_cap_rank"),
                 "price_usd": self._number(item.get("current_price")),
                 "market_cap_usd": self._number(item.get("market_cap")),
@@ -367,9 +375,23 @@ class CoinGeckoAdapter:
                 "change_24h_pct": self._number(item.get("price_change_percentage_24h")),
                 "source_timestamp": item.get("last_updated"),
                 "received_at": received_at,
-                "data_status": "aggregated_market_data",
                 "live_verified": False,
-            })
+            }
+            row["missing_fields"] = [
+                field for field, value in (
+                    ("market_cap_rank", row["market_cap_rank"]),
+                    ("price_usd", row["price_usd"]),
+                    ("market_cap_usd", row["market_cap_usd"]),
+                    ("volume_24h_usd", row["volume_24h_usd"]),
+                    ("change_24h_pct", row["change_24h_pct"]),
+                    ("source_timestamp", row["source_timestamp"]),
+                ) if value is None
+            ]
+            row["data_status"] = "aggregated_market_data" if not row["missing_fields"] else "partial_aggregated_market_data"
+            rows.append(row)
+        if len(rows) != limit:
+            raise CoinGeckoDataError("CoinGecko returned an incomplete or malformed market-cap response.")
+        partial_rows = [row for row in rows if row["missing_fields"]]
         result = {
             "schema_version": "1.0",
             "source": self.source,
@@ -382,12 +404,14 @@ class CoinGeckoAdapter:
             "received_at": received_at,
             "cache_status": "fresh",
             "cache_age_seconds": 0,
-            "data_status": "aggregated_not_exchange_specific",
+            "data_status": "partial_aggregated_not_exchange_specific" if partial_rows else "aggregated_not_exchange_specific",
+            "rows_with_missing_fields": len(partial_rows),
             "live_verified": False,
             "coins": rows,
             "limitations": [
                 "Rank and market capitalization are CoinGecko aggregated market-data observations.",
                 "Values are not exchange-specific prices or executable liquidity.",
+                "Rows with missing fields are marked partial; null values are not inferred.",
                 "Provider last_updated is distinct from service received_at.",
                 "Powered by CoinGecko; prominent attribution is required.",
             ],
