@@ -153,3 +153,36 @@ The connected Render workspace was checked read-only:
 Bybit recent-trade parsing now requires the response row to explicitly include the requested symbol; a missing or different symbol is rejected. This avoids assigning a queried symbol to malformed provider evidence. A specific regression test was added.
 
 At this check, PR #121 head was `382bb985876e57bb5fe06122d688ba323b356f6e`, open/draft and mergeable. Exact-head run `51811693376` concluded failure; its job `160177956786` had `steps: null` and no logs. The Python/backend/frontend tests remain unexecuted. The frontend files still pass static JavaScript parser checks only.
+
+## Historical Render request trace — 2026-12-24
+
+Additional Render application logs and the exact deployed source were inspected after the first audit draft.
+
+- Deploy dep-dcmlj7flot8c73a79us0 was live on b59541ace443f72e92504773c18f96427c7bc421 from 2026-12-24 17:43:34 UTC.
+- Between 17:52:11 and 17:52:54 UTC, Render's Uvicorn app logs recorded two HTTP 503 completions for each research-summary route, all five symbols. The second request for every symbol followed the first by about eight seconds, matching the deployed publisher's fixed 8-second retry.
+
+| Symbol | First 503 (UTC) | Retry 503 (UTC) |
+|---|---|---|
+| BTCUSDT | 17:52:11.577624 | 17:52:19.815280 |
+| ETHUSDT | 17:52:20.060902 | 17:52:28.806483 |
+| BNBUSDT | 17:52:29.035455 | 17:52:37.264740 |
+| XRPUSDT | 17:52:37.496894 | 17:52:45.721419 |
+| SOLUSDT | 17:52:45.957785 | 17:52:54.178081 |
+
+### Historical deployed code path
+
+Inspection at the exact deployed commit b59541ace443f72e92504773c18f96427c7bc421 establishes that the then-deployed get_research_summary route fetched a Binance recent trade and then Binance Spot klines. It had no Bybit candle fallback. The latest-trade failure was recorded as trade_error, but the subsequent kline request continued. Both requests used the same Binance adapter and its shared process-level cooldown.
+
+The same commit's _upstream_http_error mapped Binance HTTP 418 and 429 to public HTTP 503; other ExchangeDataError statuses mapped to 502. The historical Binance adapter classified 418/429 as rate-limit/IP-restriction responses and used a shared cooldown of 120 seconds for 418 or 60 seconds for 429 when Retry-After was absent. Thus a 418/429 on the first recent-trade request could have set the shared cooldown, causing the following kline and later symbol requests to fail with the same upstream status. The observed five-symbol 503 sequence within about 43 seconds and the eight-second retries are consistent with this mechanism.
+
+### Root-cause assessment
+
+**Strongest hypothesis: Binance HTTP 418 or 429 rate limiting/IP restriction triggered the shared adapter cooldown, and the old publisher retried far too early.** This explains the status mapping, all-five-symbol pattern, shared process cooldown, and observed 8-second retry interval better than the earlier assumption that the old deployed route tried both Binance and Bybit.
+
+This remains a hypothesis, not a confirmed provider response: the old publisher discarded response bodies and Retry-After, and Render logs retained only response status lines. The exact 418 versus 429 status, provider response body, and whether the first restriction was on the recent-trade or kline request cannot be recovered. Read-only error-level logs and text searches for Binance/Bybit/ExchangeDataError/Retry-After returned no additional entries.
+
+Separately, the old deployed /api/v1/research/hourly/latest and /history routes proxied private GitHub report files and could return 503 when GITHUB_RESEARCH_READ_TOKEN was missing or GitHub was unreachable/returned certain access/rate errors. Those hourly-report proxy 503s are a separate display/publication-path failure, not evidence about the five Binance candle requests. No secret values were read.
+
+### Fixes that address the suspected failure mechanism
+
+PR #121 now records upstream HTTP details/Retry-After; applies bounded retry/backoff rather than an 8-second unconditional retry; exposes 418/429 distinctly; enforces venue-wide cooldowns; never uses Bybit to bypass Binance 403/418/429/451; and permits separately attributed fallback only for eligible non-restriction failures. The code changes are not yet deployed, and live provider behavior remains unverified.
