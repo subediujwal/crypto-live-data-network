@@ -57,6 +57,7 @@ def _snapshot(direction="LONG"):
             "received_at": _iso(now),
         },
         "open_interest": {
+            "exchange": "binance_futures", "symbol": "BTCUSDT",
             "status": "available", "source_timestamp": _iso(now - timedelta(seconds=1)),
             "received_at": _iso(now),
             "data": {"symbol": "BTCUSDT", "openInterest": "12345.6"},
