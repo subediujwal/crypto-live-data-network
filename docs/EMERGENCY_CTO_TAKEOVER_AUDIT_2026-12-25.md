@@ -1,0 +1,287 @@
+# Emergency CTO Takeover Audit — 2026-12-25
+
+**Baseline:** `f68c0899146cceadf22e15695b90d58fb5ed0d92` on `main`  
+**Audit window:** 2026-12-25 UTC  
+**Deadline:** 2026-12-26 morning  
+**Scope:** `subediujwal/crypto-live-data-network` only  
+**Production changes:** None made  
+**Release posture:** NO-GO for a public market-data/ChatGPT release until the provider-rights and live-verification gates below are resolved.
+
+## 1. Executive assessment
+
+The repository contains a substantial FastAPI market-data application, exchange adapters, deterministic analysis modules, a browser dashboard, and a large regression suite. The production API service is live at the hosting-provider level. The project is **not yet verified as a dependable live-data service for ChatGPT**.
+
+The decisive gaps are not cosmetic:
+
+1. The public directional signal in `main` is Binance Spot **1h/4h/1d**, not the required Bybit Spot **1h/4h/6h**.
+2. Bybit Spot candle and recent-trade adapters exist, but current production Bybit connectivity and the required combined same-venue signal response have not been verified.
+3. A draft implementation for the required Bybit path exists in PR #123; its exact-head CI job failed before runner allocation, and its live API smoke test has not been performed.
+4. The available production evidence confirms application health and some Coinbase requests, not Bybit or Binance feed health.
+5. Provider terms materially restrict public redistribution and/or AI processing. Non-commercial intent alone does not resolve those restrictions.
+6. No project-owned MCP server or ChatGPT custom app is present in the repository. The existing HTML assistant bridge is not proof of an installed ChatGPT integration.
+7. GitHub Actions jobs are failing before any test steps execute. No current full test suite has been run successfully in this audit.
+
+**Conclusion:** Stabilize the data contract and obtain provider permissions before enabling any public/AI-facing feed. Until all three required Bybit windows and a fresh same-symbol Bybit Spot trade are retrieved and validated, the trading workflow must return HOLD / insufficient evidence.
+
+## 2. Repository and deployment baseline
+
+### Repository
+
+- Repository: `subediujwal/crypto-live-data-network`
+- Visibility: private
+- Default branch: `main`
+- Baseline main SHA: `f68c0899146cceadf22e15695b90d58fb5ed0d92`
+- Repository tree inspection: complete recursive tree; application, adapters, docs, scripts, tests and two GitHub Actions workflows are present.
+- The root contains `AGENTS.md`, `CLAUDE.md`, `README.md`, architecture/data-contract/frontend docs, project records, and dated audits. Repository instructions explicitly require tracked changes, no production edits through the dashboard, no costs, no credentials, and evidence-based reporting.
+
+The latest inspected main commits after the deployed SHA are documentation/audit commits. The production API is therefore on code commit `f36c456d9daba2ee373a981953fba6f6c0f85a5e`; main is at `f68c0899146cceadf22e15695b90d58fb5ed0d92`.
+
+### Render API service
+
+- Service: `crypto-live-data-network-api`
+- Service ID: `srv-dcme15bl550s738dak50`
+- URL: `https://crypto-live-data-network-api.onrender.com`
+- Plan: Free; region: Singapore; one instance
+- Auto-deploy: disabled
+- Latest inspected live deployment: `dep-dcn6puks728c73dd8d2g`
+- Deployed commit: `f36c456d9daba2ee373a981953fba6f6c0f85a5e`
+- Render reported build and deployment success at 2026-12-25 13:18:26Z.
+- Render health checks returned `GET /api/v1/health 200`.
+
+**Interpretation:** the service process is running. Health checks do not test any upstream exchange or confirm that a signal can be generated.
+
+### External retrieval limitation
+
+The available web retrieval client could not open either the production health URL or the candidate Bybit signal URL. This prevents a direct live response-body inspection in this audit. Render logs were inspected as a separate source of evidence. No production deploy was triggered.
+
+## 3. Market-data pipeline findings
+
+| Source | Code capability | Production evidence in this audit | Rights / release status |
+|---|---|---|---|
+| Binance Spot | ticker, recent trades, OHLCV, server time, signal | Historical access restrictions have been recorded; no current live candle bundle verified | **NOT CLEARED** for hosted/redistributed data feed; obtain written clarification |
+| Bybit Spot | 1h/4h/6h OHLCV and recent trade adapters | No successful Bybit request/response verified in the inspected production log window | **NOT CLEARED** for repackaging/public delivery; obtain written clarification |
+| Coinbase | recent trades and candles | Render logs contain successful Coinbase recent-trade/candle HTTP 200 requests | **NOT CLEARED** for third-party display or AI processing absent express written consent |
+| CoinPaprika | aggregated Top 100 market-cap feed | Configured in code; no live provider probe performed here | Free plan is personal-use; public redistribution/customer-facing use is not established |
+| CoinLore | global directory, quotes, profiles, research | Configured in code; no live provider probe performed here | API-specific docs now describe free website/research use with attribution, but generic ToS still prohibits copying/redistribution without written consent; clarification required |
+| Kraken | exchange adapter / comparison data | No live provider probe performed here | **NOT CLEARED** pending review of the exact API terms and intended use |
+
+### Bybit
+
+The main-branch adapter supports Bybit V5 Spot klines for 1h, 4h and 6h and a separate recent-trade endpoint. It preserves response-level exchange server time, local receipt time, candle boundaries, OHLCV, and the trade execution timestamp.
+
+That is useful code, not production proof. No Bybit live response was obtained. The public same-venue signal endpoint is not in main.
+
+PR #123 adds a dedicated endpoint:
+`GET /api/v1/analysis/bybit-signal/{symbol}`
+
+The draft implementation requires all three Bybit Spot windows and a fresh Bybit Spot trade for the exact same symbol, validates timestamps/finality/continuity/OHLCV, and fails closed to HOLD. It has no order execution. It remains draft pending test execution, live smoke verification, and licensing clearance.
+
+**Audit change on the PR branch:** isolated the Bybit signal route from the shared `analysis-candles` budget into a dedicated process-local budget of 6 requests per 60 seconds, and added a regression assertion. Commits:
+- `4d9e75b75efb015167162a8d0a996ec908555010` — budget isolation
+- `ee3686431b31e564d72a08ff796048ef4f9b6030` — regression test
+
+This prevents unrelated analysis routes from consuming the Bybit route's allowance. It does **not** solve the broader per-instance/all-visitors fairness limitation. The change has not been executed in CI or locally.
+
+### Binance restrictions
+
+The Binance adapter's restriction handling must remain fail-closed. HTTP 403/418/429/451 are access/rate restrictions, not invitations to rotate egress, proxy, or substitute another source invisibly. The public Binance signal route uses 1h/4h/1d and must not be relabelled as 1h/4h/6h.
+
+## 4. Signal and technical-analysis integrity
+
+### Confirmed contract mismatch
+
+- Public `/api/v1/analysis/signal/{symbol}` on main uses 1h/4h/1d Binance Spot windows.
+- Private `/api/v1/analysis/analyst/{symbol}` uses 15m/1h/4h/6h/1d and is private-mode-only; it is not the requested public same-venue Bybit 1h/4h/6h workflow.
+- A separate Bybit Spot 1h/4h/6h signal path is therefore required.
+
+### Technical Analysis
+
+The current handoff audit identifies that the single-timeframe Binance Technical Analysis route does not pass Binance server time into the candle loader. This means its candle-finality classification can rely on local receipt time rather than exchange-clock verification. PR #115 proposes server-time revalidation on cache hits, exclusion of forming candles, continuity/OHLCV checks, and null-safe UI provenance. It is draft and unverified.
+
+PR #90 also contains related candle-continuity and hourly research work. Reuse/review the strongest implementation; do not merge both overlapping branches without reconciling their diffs.
+
+### Signal labels
+
+A BUY/SELL scenario must remain conditional and evidence-backed. It is not an executable order or a probability. Missing/stale/malformed data, mixed venues, invalid indicators, incomplete windows, or an unavailable source clock must force HOLD/no-trade. The candidate Bybit report follows this fail-closed pattern at source level, but its complete route/test/live behavior is not verified.
+
+## 5. Website and API findings
+
+- `/api/v1/health` correctly describes process health separately from market-data health.
+- `/api/v1/data-quality` currently reports `configured_not_checked` and `live_verified=false`; this is truthful configuration reporting, not an active provider-health check.
+- The public dashboard's BTC/ETH overview uses Coinbase recent trades and Coinbase candles. Candles are not latest-trade verification.
+- The existing `/assistant/market/{symbol}` HTML bridge renders an existing research JSON snapshot; it is not an MCP server or a persistent ChatGPT connector.
+- Hourly research is on-demand and process-cache based. The checked-in `.github/workflows/hourly-research.yml` is `workflow_dispatch` only; its `scheduled_interval_hours` field is descriptive metadata, not an active schedule. The current cache/history are process-local and can be cleared by Render sleep/restart.
+- The dedicated Top Gainers/Top Losers navigation/workspace is retired on main. PRs #94 and #95 are overlapping attempts to restore it; this is secondary to verified data and licensing.
+- Homepage cache-busting was deployed, but end-user browser/iPhone rendering and fresh asset retrieval have not been independently confirmed in this audit.
+- The API's CORS allowlist is not authentication. The application defaults to public mode; opt-in private mode uses HTTP Basic and fails closed if configured without a sufficiently strong password. Health is intentionally exempt from the access middleware.
+- Request budgets are process-local and shared across all visitors on a single instance. They are not per-user or distributed quotas. A busy visitor can consume the allowance available to others.
+
+## 6. Provider licensing and privacy gate
+
+This is an engineering release gate, not legal advice. Obtain written permission or qualified legal review for the exact data path before enabling it.
+
+### Coinbase — BLOCKED for ChatGPT-facing use absent consent
+
+The Market Data Terms last updated 7 August 2026 restrict third-party redistribution/display of Market Data and derived works, and prohibit use of Market Data or Derived Works to develop, train, validate, benchmark or otherwise improve AI/ML models, chatbots, agents or other automated systems without prior express written consent.
+
+The production dashboard's Coinbase feed may be useful for its current display, but it must not be passed into the ChatGPT-facing research pipeline unless Coinbase grants written consent covering this use.
+
+Official terms: https://www.coinbase.com/legal/market_data
+
+### CoinPaprika — NOT CLEARED for public redistribution
+
+The Free API is personal-use only. CoinPaprika's current pricing/licensing pages say customer-facing redistribution requires Enterprise licensing. No paid service is authorized. Keep the current public Top 100 feed disabled or clearly unavailable until written permission or a separately authorized source is established.
+
+Official sources:
+- https://coinpaprika.com/terms-api
+- https://coinpaprika.com/api/pricing
+- https://coinpaprika.com/api/licensing
+
+### CoinLore — CLARIFICATION REQUIRED
+
+The API v2 page now says its free API can be used for personal and commercial websites/research with visible attribution and advertises an AI MCP server. Its generic Terms of Use still say copying/redistribution or commercial use of CoinLore content is prohibited without express written consent. These statements are not reconciled for this project's public API and ChatGPT-facing use. Obtain written clarification for the precise deployment/distribution model and retain it in the repository.
+
+Official sources:
+- https://dev.coinlore.com/cryptocurrency-data-api
+- https://dev.coinlore.com/terms-of-use
+- https://dev.coinlore.com/crypto-mcp-server
+
+### Bybit — CLARIFICATION REQUIRED
+
+Bybit API Terms grant a limited API-use licence and prohibit repackaging or reselling API/Service Data. The terms also define API Client broadly to include software, websites and systems. Obtain written clarification that covers a non-commercial owner-operated API, public/private access, AI-agent processing, retention/caching, and derived analysis before exposing Bybit data through a public ChatGPT-facing endpoint.
+
+Official terms: https://www.bybit.com/common-static/compliance/legal/BYBIT/df1923006718fbba8ba70d7d762b9866.pdf
+
+### Binance — CLARIFICATION REQUIRED
+
+The Binance API Market Data Terms version 1.0 (last updated 4 December 2026) cover market-data endpoints and derivative analytics. They grant a CC BY-NC-SA 4.0 non-commercial licence but prohibit hosting datasets or derivative real-time/historical data feeds, and impose attribution/share-alike requirements. Do not conflate these live API terms with the separate Binance Vision Dataset terms. Obtain written clarification for a private owner-only processing path versus public API/website redistribution.
+
+Official terms: https://bin.bnbstatic.com/static/cms/cg08ou2ak0tn7mcplvfg/file/357e770240217327e18cb0709bffb5012253c00efaa7b52eb96add4d2fdb99c9.pdf
+
+### Kraken — NOT CLEARED
+
+The exact terms for the current endpoint and intended use have not been reviewed. Do not claim clearance.
+
+## 7. ChatGPT integration status
+
+**Status: BLOCKED / NOT VERIFIED.**
+
+- No project-owned MCP server or ChatGPT app exists in the inspected repository tree.
+- The REST API and OpenAPI documentation are present in application code, but production endpoint retrieval was not possible in this audit.
+- The HTML assistant bridge is only a transport/rendering compatibility endpoint; it does not install a connector or guarantee ChatGPT access.
+- OpenAI's current documentation describes custom remote MCP server connections for ChatGPT Business and Enterprise/Edu on the web. They must be configured and tested in ChatGPT; mobile support is not documented as available.
+- Therefore, an MCP server is the most direct supported project-owned integration target, but implementation alone will not complete the integration. It requires a reachable HTTPS endpoint, read-only tools, provider permission, and an actual client connection test.
+
+Official OpenAI setup: https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt
+
+Recommended MCP tool surface after licensing is cleared:
+1. `get_market_observation(symbol, venue)`
+2. `get_candles(symbol, venue, timeframe, limit)` — strictly 1h/4h/6h for primary research
+3. `get_bybit_spot_signal(symbol)` — returns HOLD unless all three complete same-venue windows and fresh trade pass
+4. `get_data_quality()`
+5. `get_provider_status()`
+
+Every tool must return source, symbol, venue, timeframe, source timestamp, receipt timestamp, freshness, cache state, validation results and explicit errors. No write, wallet, order or execution tools.
+
+## 8. CI and test evidence
+
+### GitHub Actions
+
+- Main-head push runs `51817737583` and `51814950347` completed as failures.
+- Their jobs returned `steps=null`; no test command executed.
+- PR #123 exact-head run `51821337259` also failed with `steps=null`.
+- These results are runner provisioning/allocation failures, not test assertion failures. They are **not** evidence that tests pass or fail.
+
+### Local execution
+
+This audit environment can inspect GitHub source and hosting metadata but did not have a checked-out repository/runtime to execute the project's Python and Node test suites. No unit, API, integration, frontend, mobile, or security test is marked passed from this audit.
+
+### Required verification
+
+1. Obtain a functioning GitHub Actions runner or authorized local checkout/runtime.
+2. Run `python -m pip install -e ".[dev]"`, `pytest -q`, `node --check app/web/app.js`, and `node --test tests/frontend_market_data.test.cjs`.
+3. Run Bybit adapter and signal tests with malformed, stale, partial, future-dated, mismatched, gapped, restricted and timeout fixtures.
+4. Run read-only live Bybit Spot probes for BTCUSDT 1h/4h/6h and a recent trade; record raw HTTP status, source/server timestamps, receipt times, completed counts, and validation result.
+5. Verify the exact deployed commit and actual response from the public API after separate deployment authorization.
+6. Verify ChatGPT tool invocation from the supported web client after the connector is installed.
+
+## 9. Open pull-request triage
+
+No pull request was merged or closed during this audit.
+
+| PR | Classification | Takeover decision |
+|---:|---|---|
+| #123 | Required for deadline | Keep draft; review and test dedicated Bybit 1h/4h/6h path; live and licence gates remain |
+| #115 | Required / useful | Review for Technical Analysis server-time finality, candle continuity and null-safe UI |
+| #90 | Useful, overlapping | Compare with #115/#117; consolidate only after exact diff review |
+| #88 | Useful | Reuse fail-closed signal hardening where compatible |
+| #83 | Useful | Malformed-data regression; verify before merge |
+| #117 | Useful | Correct hourly provenance/on-demand refresh; reconcile with current source and #121 |
+| #97 | Useful | Clarifies hourly report is on-demand; preserve truthful cadence |
+| #71 | Useful | Capacity/request-budget audit documentation |
+| #60 | Useful | Provider strategy documentation; update with current terms |
+| #121 | Unsafe/incomplete | Adds a cron publisher that writes research to main; conflicts with current manual-only workflow and licensing gate; do not merge as-is |
+| #118 | Unsafe/incomplete | Persistent scheduled archive and publication require data-rights and write-path review; not deadline priority |
+| #119 | Useful but nonessential | Private analyst finality/provenance; not a substitute for public Bybit 1h/4h/6h |
+| #94 | Duplicate | Overlaps #95; do not merge both |
+| #95 | Duplicate/useful later | Prefer one source-aware implementation only after market-data rights are cleared |
+| #96 | Obsolete/duplicate | Homepage multi-coin signal uses the wrong timeframe contract for this owner requirement |
+| #93 | Duplicate/obsolete | Overlaps #96 and uses the wrong public signal timeframe contract |
+| #111 | Duplicate/obsolete | Theme work is already merged/deployed on main |
+| #104 | Useful documentation | Verify against current deploy state before retaining |
+| #98 | Duplicate documentation | Handoff/mandate content overlaps existing project records |
+| #99 | Useful later | Forecast calibration is optional; no priority over live data integrity |
+| #89 | Useful later | Risk metrics are optional; not a market-data recovery blocker |
+| #107 | Optional / risky | Futures scalping workspace is outside the required Spot 1h/4h/6h recovery path and has separate licensing/data requirements |
+| #103 | Optional / risky | Dynamic market scanner increases provider load; do not prioritize before provider rights and request budgets |
+| #92 | Unsafe/incomplete | TradingView widget adds another third-party source and licensing surface; not required |
+| #116 | Unsafe/nonessential | Private AI memory workspace is unrelated to live market-data recovery and adds sensitive-data/security scope |
+| #102 | Unsafe / out of scope | Migration work involving a prohibited project boundary; do not inspect, merge or use |
+| #4 | Obsolete | Older selected-coin/four-hour scanner workflow; review only if a concrete current requirement remains |
+| #2 | Obsolete | Missing-price-as-zero correction is already represented in current main frontend handling/tests |
+| #3 | Duplicate documentation | Continuous AI mandate already exists in repository instructions/docs |
+
+## 10. Prioritized delivery plan
+
+### P0 — before any signal is shown as tradable
+1. Resolve Bybit/Binance provider-rights questions for the intended owner-only and public/ChatGPT distribution paths.
+2. Finish review of PR #123; retain its isolated Bybit budget; add any missing regression tests.
+3. Get CI or a local runtime executing tests. Do not merge on source review alone.
+4. Verify live Bybit Spot 1h/4h/6h candles plus a fresh same-symbol Bybit trade.
+5. Ensure any unavailable or incomplete input returns HOLD and visible provenance/error details.
+
+### P1 — technical analysis and API integrity
+1. Review/consolidate PR #115 and #90 for exchange-clock candle finality and OHLCV/continuity validation.
+2. Audit every API response for source, symbol, timeframe, source timestamp, receipt timestamp, freshness and cache semantics.
+3. Keep data-quality status as configured/not-checked unless a live probe actually ran.
+4. Isolate route budgets where appropriate; document the remaining single-instance/all-visitors limitation.
+
+### P2 — UI and integration
+1. Verify homepage LIVE cards and mobile layout in a real browser/device.
+2. Keep the dedicated gainers/losers feature secondary until source rights and data freshness are resolved.
+3. Build a read-only project MCP server only after provider rights and deployment model are clear.
+4. Test tool discovery and actual data retrieval in an eligible ChatGPT web client.
+
+### Release gate
+Do not trigger a production deploy, change Render settings, add paid resources, or expose a new public provider feed until the owner has approved the production operation and the relevant licensing/verification gates pass.
+
+## 11. Current status summary
+
+| Area | Status |
+|---|---|
+| Repository ownership/access | VERIFIED |
+| Production API service metadata | VERIFIED |
+| Production app health | VERIFIED (health only) |
+| Current Binance feed | BLOCKED / not live-verified |
+| Bybit Spot 1h/4h/6h production feed | UNVERIFIED |
+| Bybit same-venue signal endpoint on main | NOT IMPLEMENTED |
+| Bybit signal candidate PR | PARTIALLY VERIFIED; draft and CI blocked |
+| Technical Analysis exchange-clock finality | INCOMPLETE |
+| Data-quality configured/not-checked reporting | VERIFIED in source; live provider checks absent |
+| Provider rights for public/AI feed | BLOCKED / NOT CLEARED |
+| ChatGPT MCP integration | NOT IMPLEMENTED / NOT VERIFIED |
+| Full automated tests | BLOCKED before runner allocation |
+| Browser/mobile end-to-end | UNVERIFIED |
+| Production deployment | VERIFIED at `f36c456`; no new deployment made |
+
+**Morning delivery objective:** produce a conservative, source-attributed Bybit Spot 1h/4h/6h research endpoint that returns a truthful HOLD when evidence is missing, plus executed test/live evidence where the infrastructure and provider permissions permit. If those gates remain blocked, the correct delivery is a documented no-trade state—not an invented signal.
