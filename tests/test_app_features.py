@@ -1123,7 +1123,7 @@ def test_analysis_route_marks_full_raw_window_partial_when_last_candle_is_formin
             _cache_test_market(symbol, interval, limit, server_time_ms),
     )
 
-    response = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1h&limit=60")
+    response = client.get("/api/v1/analysis/binance/WINDOWUSDT?interval=1h&limit=60")
 
     assert response.status_code == 200
     body = response.json()
