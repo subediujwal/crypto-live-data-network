@@ -1,6 +1,6 @@
 """Public, read-only three-timeframe signal scenarios.
 
-Requires complete same-venue Binance or Bybit Spot candles for 1h, 4h and 1d
+Requires complete same-venue Binance or Bybit Spot candles for 1h, 4h and 6h
 plus a fresh event-time-verified trade from that same venue. Scores are
 evidence weights, not probabilities. No executable orders are created.
 """
@@ -10,8 +10,8 @@ from datetime import datetime, timezone
 import math
 import re
 
-TIMEFRAMES = ("1h", "4h", "1d")
-_INTERVAL_MS = {"1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}
+TIMEFRAMES = ("1h", "4h", "6h")
+_INTERVAL_MS = {"1h": 3_600_000, "4h": 14_400_000, "6h": 21_600_000}
 _REQUIRED_CANDLES = 34
 
 
@@ -195,7 +195,7 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
                 macd_value = _number(analyses[tf].get("macd_histogram"))
                 momentum_votes += int(rsi_value is not None and rsi_test(rsi_value))
                 momentum_votes += int(macd_value is not None and macd_test(macd_value))
-            support = sum(analyses[tf].get("breakout") == breakout or analyses[tf].get("market_structure") == structure for tf in ("4h", "1d"))
+            support = sum(analyses[tf].get("breakout") == breakout or analyses[tf].get("market_structure") == structure for tf in ("4h", "6h"))
             opposition = sum(
                 analyses[tf].get("breakout") == ("bearish" if candidate == "bullish" else "bullish")
                 or analyses[tf].get("market_structure") == ("lower_highs_lower_lows" if candidate == "bullish" else "higher_highs_higher_lows")
@@ -257,7 +257,7 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
         "limitations": [
             "This is a deterministic research scenario, not a prediction, probability, win-rate estimate or personalized recommendation.",
             "A BUY or SELL scenario is conditional and remains inactive until its completed 4h candle trigger is met.",
-            "Only 1h, 4h and 1d candles from one verified Spot venue are eligible; mixed-venue fallback data is ineligible.",
+            "Only 1h, 4h and 6h candles from one verified Spot venue are eligible; mixed-venue fallback data is ineligible.",
             "A fresh public trade from the same selected venue is required for the reference price; candle close or ticker receipt time is not substituted.",
             "No account endpoints, API keys, order placement or automated trading are used.",
         ],
