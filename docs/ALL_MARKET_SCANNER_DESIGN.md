@@ -21,8 +21,8 @@ The ticker adapter validates rows, skips malformed/duplicate symbols, preserves 
 
 ## Remaining implementation and release work
 
-- Add an actual website UI that displays screen coverage, ranked coins, HOLD/unavailable reasons, and repeatedly requests research batches until the caller chooses to stop or the universe is complete.
-- Add client-side cursor persistence and robust resume behavior. Current API cursor is stateless/caller-managed; no durable server-side checkpoint exists.
+- The feature branch now includes a responsive scanner workspace with coverage cards, ranked market rows, per-symbol ticker gaps, user-triggered research batches, and a sessionStorage-backed cursor. The user advances batches explicitly; there is no automatic full-universe loop.
+- Improve cross-tab/restart recovery and aggregate scan-run coverage. Current API cursor is stateless/caller-managed; the UI sessionStorage state is per browser tab session, and no durable server-side checkpoint exists.
 - Add aggregate scan-run status/coverage across multiple batch calls, including durable last-success time if an allowed free-tier mechanism is feasible.
 - Review leveraged-token classification against exchange metadata.
 - Add more exchanges only with distinct venue-native identities and attribution.
