@@ -270,7 +270,7 @@ test("coin research renders provider arrays and extended supply metrics", () => 
 });
 
 
-test("coin directory opens profiles in a new tab and profiles render daily OHLCV candlesticks", () => {
+test("coin directory opens profiles in a new tab and profiles render daily OHLC candlesticks", () => {
   assert.match(source, /target="_blank" rel="noopener noreferrer"/);
   assert.match(html, /id="coin-research-candles"/);
   assert.match(html, /id="coin-research-chart-range"/);
