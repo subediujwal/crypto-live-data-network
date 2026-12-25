@@ -834,7 +834,10 @@ def get_research_summary(
     def load_candle_analysis():
         fallback_used = False
         try:
-            market = binance_adapter.get_klines(symbol, interval, limit)
+            server_time_ms = binance_adapter.get_server_time_ms()
+            market = binance_adapter.get_klines(
+                symbol, interval, limit, server_time_ms=server_time_ms
+            )
         except ValueError:
             raise
         except ExchangeDataError as primary_error:
@@ -979,7 +982,10 @@ h1{{font-size:1.5rem}}.meta{{color:#aab6c5}}pre{{white-space:pre-wrap;overflow-w
 def _get_binance_analysis_payload(symbol: str, interval: str, limit: int):
     """Shared candle-analysis cache used by the single-timeframe and analyst APIs."""
     def load_candles():
-        market = binance_adapter.get_klines(symbol, interval, limit)
+        server_time_ms = binance_adapter.get_server_time_ms()
+        market = binance_adapter.get_klines(
+            symbol, interval, limit, server_time_ms=server_time_ms
+        )
         analysis = analyze_candles(market["candles"])
         return {"market": market, "analysis": analysis}
 
