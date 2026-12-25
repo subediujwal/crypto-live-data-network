@@ -101,12 +101,19 @@ def test_default_budgets_cover_expensive_routes_not_health_or_status():
         ("analyst-report", "/api/v1/analysis/analyst/"),
         ("coin-directory-search", "/api/v1/coins"),
         ("coinpaprika-top100", "/api/v1/coins/top-market-cap"),
+        ("private-memory-read", "/api/v1/private-memory/"),
+        ("private-memory-write", "/api/v1/private-memory/"),
     }
     actual = {(rule.name, rule.path) for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS}
     assert expected.issubset(actual)
     assert all(not rule.matches("/api/v1/health", "GET") for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS)
     assert all(not rule.matches("/api/v1/coins/top-market-cap-10000/status", "GET") for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS)
     assert all(not rule.matches("/api/v1/coins/top-market-cap-10000/refresh", "POST") for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS)
+    memory_read = next(rule for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS if rule.name == "private-memory-read")
+    memory_write = next(rule for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS if rule.name == "private-memory-write")
+    assert memory_read.limit == 30 and memory_read.private_only
+    assert memory_write.limit == 12 and memory_write.private_only
+    assert memory_write.methods == ("POST", "PATCH", "DELETE")
 
 
 
