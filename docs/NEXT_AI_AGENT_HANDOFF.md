@@ -1,3 +1,14 @@
+## Latest checkpoint — Hourly Research PR #117 (2026-12-25)
+
+- Active branch: `feat/hourly-research-refresh-provenance-20261225`; draft PR #117: https://github.com/subediujwal/crypto-live-data-network/pull/117. Base `main` `69b7a359d9eedda99ad4870e6d3076c95fa8c687`; feature head at this checkpoint `85797ba7e45a9f850b9250e4374de3ccba10f520`; 24 commits ahead, 0 behind, 13 changed files. No merge/deployment.
+- Hourly summary requests Binance server time and applies it to the Binance 1h candle window. No Bybit fallback is made for Binance 403/418/429/451. Other availability failures may use Bybit Spot candles separately attributed and finalized against Bybit response time; Bybit restrictions retain their own source/status/Retry-After.
+- The current report and history record actual per-symbol exchange/source URL/source timestamp/completion reference+time/receipt/fallback/cache state. The UI labels actual venue and only uses trades matching both candle venue and symbol. It shows finality time and candle receipt time; historical candles remain unverified.
+- Actual operating model: on-demand cache 3600s complete, 300s partial, 60s unavailable. History/cache are process-local and lost on Render Free restart/sleep. GitHub Actions archival is manual-only. Browser rechecks at TTL expiry only while the Hourly Research view is open and browser visible; no background scheduler.
+- Added backend tests for exchange server-time forwarding and Binance/Bybit restriction no-bypass; hourly history test for mixed sources; frontend tests for cross-venue suppression, provenance labels, TTL scheduling and manual-only workflow. Full tests NOT VERIFIED.
+- Latest push run 51803980169 / job 160153425032 failed before runner assignment (`runner_id=0`, `steps=[]`). PR run 51804050531 queued at last check. No test step ran. Live providers and desktop/iPhone Safari remain NOT VERIFIED.
+- See `docs/research/HOURLY_RESEARCH_AUDIT_2026-12-25.md`. Next: recheck exact-head PR CI, run focused/full tests when a no-cost runner/local checkout is available, then live read-only provider and browser/device verification. Provider licensing remains separate release gate.
+- No production merge/deployment, Render environment changes, paid services, secrets or trade execution.
+
 # Current continuation checkpoint — 2026-12-25
 
 ## Active task: private AI memory workspace
