@@ -199,7 +199,7 @@ def test_signal_route_fails_closed_without_bypassing_binance_http_451(monkeypatc
     assert any("HTTP 451" in reason for reason in report["data_quality"]["reasons"])
 
 
-@pytest.mark.parametrize("status_code", [403, 418, 429, 451])
+@pytest.mark.parametrize("status_code", [403, 429, 451])
 def test_signal_route_does_not_fallback_after_binance_access_or_rate_restriction(monkeypatch, status_code):
     monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda timeout_seconds=None: 1_700_000_000_000)
     calls = []
@@ -246,3 +246,71 @@ def test_signal_handler_returns_hold_for_stale_recent_trade(monkeypatch):
     assert report["signal"] == "HOLD"
     assert report["current_market"]["price"] is None
     assert report["current_market"]["live_verified"] is False
+
+
+def test_multi_timeframe_uses_bybit_after_binance_418_without_mixing_trade_sources(monkeypatch):
+    now = datetime.now(timezone.utc)
+    binance_calls = []
+    bybit_calls = []
+
+    def binance_banned(*args, **kwargs):
+        raise main.ExchangeDataError(
+            "Binance IP ban; respect Retry-After.", status_code=418, retry_after="120",
+        )
+
+    def binance_klines(symbol, interval, limit, *, server_time_ms=None, timeout_seconds=None):
+        binance_calls.append(interval)
+        raise main.ExchangeDataError(
+            "Binance IP ban cooldown.", status_code=418, retry_after="120",
+        )
+
+    def bybit_klines(symbol, interval, limit, category="spot", timeout_seconds=None):
+        bybit_calls.append(("candles", interval, category))
+        candles = [{
+            "is_closed": True,
+            "open_time": (now - timedelta(hours=1)).isoformat(),
+            "close_time": now.isoformat(),
+            "open": "100", "high": "102", "low": "99", "close": "101", "volume": "10",
+        }]
+        return {
+            "exchange": "bybit", "symbol": symbol, "timeframe": interval,
+            "source": "Bybit public candles", "source_url": "https://example.invalid/bybit",
+            "received_at": now.isoformat(), "source_timestamp": now.isoformat(),
+            "source_age_ms": 100, "completion_time_reference": "exchange_server_time",
+            "candles": candles, "candle_count": 1, "data_status": "timestamped_candles",
+        }
+
+    def bybit_trade(symbol, max_age_seconds=30, category="spot"):
+        bybit_calls.append(("trade", category))
+        return {
+            "exchange": "bybit", "symbol": symbol, "price": "101", "size": "1",
+            "source_timestamp": (now - timedelta(milliseconds=250)).isoformat(),
+            "received_at": now.isoformat(), "source_age_ms": 250,
+            "freshness": {"age_ms": 250, "max_age_ms": max_age_seconds * 1000},
+            "data_status": "verified_recent_trade", "live_verified": True,
+            "category": category,
+        }
+
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", binance_banned)
+    monkeypatch.setattr(main.binance_adapter, "get_klines", binance_klines)
+    monkeypatch.setattr(main.bybit_adapter, "get_klines", bybit_klines)
+    monkeypatch.setattr(main.bybit_adapter, "get_recent_trade", bybit_trade)
+    monkeypatch.setattr(main, "analyze_candles", lambda candles: {
+        "candle_count": len(candles), "sample_size": len(candles),
+        "completed_candles_only": True, "trend": "neutral",
+    })
+
+    report = main.get_multi_timeframe_analysis(
+        "BTCUSDT", limit=100, require_server_time=True,
+    )
+
+    assert report["exchanges"] == ["bybit"]
+    assert report["fallback_used"] is True
+    assert report["market_observation"]["exchange"] == "bybit"
+    assert report["market_observation"]["live_verified"] is True
+    assert report["market_observation_error"] is None
+    assert binance_calls == ["1h", "4h", "1d"]
+    assert bybit_calls == [
+        ("candles", "1h", "spot"), ("candles", "4h", "spot"),
+        ("candles", "1d", "spot"), ("trade", "spot"),
+    ]
