@@ -434,3 +434,62 @@ test("homepage treats missing 24h changes as unavailable and excludes them from 
   assert.match(elements.get("home-losers").innerHTML, /BET/);
   assert.doesNotMatch(elements.get("home-losers").innerHTML, /BTC|USDT|MISS/);
 });
+
+
+const analysisHelpersStart = source.indexOf("function analysisNumber(");
+const analysisHelpersEnd = source.indexOf("\nasync function loadAnalysis()", analysisHelpersStart);
+assert.notEqual(analysisHelpersStart, -1, "safe analysis display helpers must exist");
+assert.notEqual(analysisHelpersEnd, -1, "analysis display helpers must be complete");
+const analysisHelpersSource = source.slice(analysisHelpersStart, analysisHelpersEnd);
+const analysisDisplay = vm.runInNewContext(
+  "(function(){" + analysisHelpersSource + ";return {analysisIndicatorRows,analysisMetadataText};})()"
+);
+
+test("Technical Analysis exposes its own symbol/timeframe controls and source freshness", () => {
+  assert.match(html, /id="analysis-symbol"/);
+  assert.match(html, /id="analysis-interval"/);
+  assert.match(html, /id="analysis-status"/);
+  assert.match(source, /\$\("analysis-symbol"\)/);
+  assert.match(source, /\$\("analysis-interval"\)/);
+  assert.match(source, /analysisMetadataText\(data\)/);
+  assert.match(source, /latest completed close/);
+  assert.match(source, /Binance server-time verified/);
+  assert.doesNotMatch(source, /a\.rsi_14\.toFixed/);
+  assert.match(cssForTest, /\.analysis-controls/);
+  assert.match(cssForTest, /\.analysis-status/);
+});
+
+test("Technical Analysis renders missing indicators as unavailable rather than throwing", () => {
+  const rows = analysisDisplay.analysisIndicatorRows({
+    rsi_14: null, macd: "not-a-number", trend: null,
+    bollinger_20: null, momentum_pct: null, support_levels: [],
+    resistance_levels: [], breakout: undefined, market_structure: null,
+  });
+  const values = Object.fromEntries(Array.from(rows, ([key, value]) => [key, value]));
+  assert.equal(values["RSI · 14"], "—");
+  assert.equal(values["MACD"], "—");
+  assert.equal(values["TREND"], "—");
+  assert.equal(values["BB · LOWER"], "—");
+  assert.equal(values["MOMENTUM · 5"], "—");
+  assert.equal(values["SUPPORT"], "—");
+  assert.equal(values["BREAKOUT"], "—");
+});
+
+test("Technical Analysis provenance reports Binance clock, source/receipt age and cache state", () => {
+  const metadata = analysisDisplay.analysisMetadataText({
+    source: "Binance Spot REST API", symbol: "BTCUSDT", timeframe: "1h",
+    freshness: { status: "fresh", source_age_ms: 900, receipt_age_ms: 1200 },
+    latest_completed_candle_close_time: "2026-12-25T12:00:00.000Z",
+    completion_time_reference: "exchange_server_time",
+    completion_time_timestamp: "2026-12-25T12:00:01.000Z",
+    received_at: "2026-12-25T12:00:00.100Z",
+    candle_cache_status: "cached", candle_cache_age_seconds: 4.5,
+    completed_candles: 99,
+  });
+  assert.match(metadata, /Binance Spot REST API/);
+  assert.match(metadata, /FRESH/);
+  assert.match(metadata, /server-time verified/);
+  assert.match(metadata, /source age 900 ms/);
+  assert.match(metadata, /receipt age 1200 ms/);
+  assert.match(metadata, /cached \(4\.500 s\)/);
+});
