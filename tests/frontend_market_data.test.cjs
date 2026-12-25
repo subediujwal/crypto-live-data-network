@@ -375,6 +375,7 @@ test("homepage signals render conditional trigger, invalidation, targets and act
     status: "completed",
     generated_at: "2026-12-25T00:00:00Z",
     cache_status: "fresh",
+    cache_ttl_seconds: 300,
     coverage: ["BTCUSDT", "ETHUSDT"],
     limitations: ["Research only."],
     results: [{
@@ -399,6 +400,7 @@ test("homepage signals render conditional trigger, invalidation, targets and act
     homepageSignalsLoaded: false,
     homepageSignalsLoadedAt: 0,
     HOMEPAGE_SIGNALS_REFRESH_MS: 300000,
+    homepageSignalsRefreshMs: 300000,
     Date,
     get: async () => report,
     $: id => elements.get(id),
