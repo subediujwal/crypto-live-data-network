@@ -2,6 +2,12 @@
 
 **Current status — 2026-12-25 (verified from GitHub main)**
 
+**Hourly Research schedule transparency — branch fix/hourly-research-transparency-20261225**
+
+- Traced the Hourly Research UI/API/workflow. The API is on-demand with a process-local cache; the GitHub archive workflow is manual-only (`workflow_dispatch`), not an hourly scheduler. Process-local history/cache clears on Render sleep/restart.
+- Corrected UI copy and next-refresh estimate on this branch so it describes on-demand cache TTL rather than promising a scheduled run. Added frontend regression coverage.
+- Audit: docs/research/HOURLY_RESEARCH_TRANSPARENCY_AUDIT_2026-12-25.md. True hourly scheduling and durable history remain open; do not add a schedule until free runner availability and persistence are verified.
+
 **Market search and Technical Analysis audit — 2026-12-25**
 
 - The original website's Global Coin Search is already integrated inside section#markets. It supports CoinLore text search and numeric provider-ID lookup, pagination, loading/empty/error states, and separate-tab research profiles. Avoid building a duplicate search component. Ambiguous-ticker correctness still needs a dedicated regression fixture.
