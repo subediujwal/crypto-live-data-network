@@ -60,13 +60,17 @@ These four items were explicitly added by the owner and are urgent. Inspect the 
 - [ ] Verify technical-analysis values against independently calculated fixture examples.
 
 ### Priority 4 — Restore and verify Hourly Analysis
-- [ ] Trace the Hourly Analysis UI, API route, data provider, schedule/refresh mechanism and any stored report/history.
-- [ ] Fix hourly candle retrieval, timezone/interval alignment, completed-candle handling and report generation.
-- [ ] Confirm the analysis refreshes at the intended hourly cadence without excessive repeated upstream requests.
-- [ ] Show the analysis timestamp, source, candle interval, freshness and any missing-data limitations.
-- [ ] Ensure the feature fails safely when the provider is unavailable or the hourly candle is incomplete.
-- [ ] Add deterministic tests for hourly boundary conditions, timezone handling, stale/missing candles, provider errors and successful report generation.
-- [ ] Verify the live website's hourly analysis manually after the exact audited commit is deployed with authorization.
+- [x] Trace the Hourly Research UI, API route, Binance primary provider, Bybit fallback, process-local cache/history and manual archive workflow; see docs/research/HOURLY_RESEARCH_AUDIT_2026-12-25.md.
+- [x] Ensure Binance candles are normalized against Binance server time and Bybit fallback candles against Bybit response server time; expose the completion-time reference and timestamp.
+- [x] Prevent provider fallback after Binance HTTP 403/418/429/451 restrictions. Preserve and surface restrictions from the Bybit fallback as well, including Retry-After.
+- [x] Preserve separate venue/source provenance and fallback state in report and run history. Never combine Binance trade observations with Bybit candle data; only a matching venue and symbol may display a trade price.
+- [x] Correct source labels on each report card, show the finality source/time and receipt time, and show server cache status/age and partial/unavailable market failures.
+- [x] Replace inaccurate scheduled/automatic workflow wording with the actual on-demand cache model. Browser rechecks at API cache expiry only while Hourly Research remains open and the browser is visible; archive workflow is manual-only, with no cron schedule or background browser polling.
+- [x] Add deterministic regression coverage for server-time forwarding, primary-provider restriction no-fallback, fallback-provider restriction preservation, mixed-venue report/history provenance, actual venue labels, cross-venue trade suppression, cache-TTL refresh scheduling and manual-only workflow configuration.
+- [ ] Execute exact-head backend, adapter/API and frontend tests. GitHub Actions currently fails before runner allocation (runner_id=0, steps=[]); no full test result is claimed.
+- [ ] Verify live Binance/Bybit timestamps and candle finality from a permitted environment; do not bypass access restrictions.
+- [ ] Review Hourly Research in desktop and iPhone Safari, including mixed-source, stale, partial, unavailable and timeout states.
+- [ ] Confirm provider licensing for public display/AI processing separately. No production deployment is authorized.
 
 ### Completion gate for the four owner-priority tasks
 - [ ] All four features are present in the intended Market/Analysis locations and work end-to-end on the exact tested commit.
