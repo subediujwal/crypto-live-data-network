@@ -554,6 +554,18 @@ def test_coin_research_api_returns_coingecko_source_sections(monkeypatch):
     assert response.json()["live_verified"] is False
 
 
+
+def test_coin_research_api_maps_provider_asset_not_found_to_404(monkeypatch):
+    from app import main
+    from app.exchanges.coingecko import CoinGeckoDataError
+    monkeypatch.setattr(
+        main.coingecko_adapter, "get_coin_research",
+        lambda coin_id: (_ for _ in ()).throw(CoinGeckoDataError("Asset not found", status_code=404)),
+    )
+    response = client.get("/api/v1/coin-research/not-a-real-coin")
+    assert response.status_code == 404
+    assert response.json()["detail"]["source"] == "coingecko"
+
 def test_coin_research_api_rejects_invalid_provider_slug():
     response = client.get("/api/v1/coin-research/Bitcoin!")
     assert response.status_code == 422
