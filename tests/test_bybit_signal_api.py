@@ -19,6 +19,7 @@ def test_public_bybit_signal_route_fails_closed_when_upstream_is_unavailable():
     assert response.status_code == 200
     payload = response.json()
     assert payload["signal"] == "HOLD"
+    assert payload["research_status"] == "insufficient_data"
     assert payload["timeframes_used"] == ["1h", "4h", "6h"]
     assert payload["data_quality"]["candle_coverage"] == "incomplete"
     assert payload["current_market"]["live_verified"] is False
