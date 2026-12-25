@@ -123,3 +123,9 @@ The current ChatGPT GitHub connector can read and update this project's private 
 - Added focused middleware regression tests for threshold behavior, independent peer buckets and successful-login reset in `tests/test_security.py`.
 - Source changes are committed on the feature branch; automated execution is NOT VERIFIED. The latest exact-head Actions run failed before runner allocation (runner_id=0, no steps), so neither these tests nor the full suite ran.
 - This does not replace MFA, distributed rate limiting, credential rotation or a managed identity provider. Keep the workspace owner-only and private mode disabled in production until review, test execution, credential configuration and separate deployment approval.
+
+
+### 2026-12-26 — Private memory response cache-control hardening
+- Static review found route handlers set `Cache-Control: no-store` through FastAPI's injected `Response`, but that does not guarantee the header survives exceptions raised by dependencies, validation or storage error handling.
+- Added an ASGI middleware scoped to `/api/v1/private-memory/` that replaces any cache directives with `Cache-Control: no-store` and `Pragma: no-cache` on every response start, including 404 hidden-route, 401/429 authentication, 422 validation, 409 conflicts and 503 storage errors.
+- Added API regressions for 422 validation, 503 storage-unavailable and public-mode 404 responses. The focused tests are authored but NOT EXECUTED; GitHub Actions runner allocation remains blocked.
