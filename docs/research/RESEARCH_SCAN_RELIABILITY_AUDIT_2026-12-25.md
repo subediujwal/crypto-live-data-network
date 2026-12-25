@@ -302,3 +302,13 @@ This independently confirms the current tool execution container cannot resolve 
 The current PR head at this checkpoint is `d27c015a3682fc29a02ec7b6e7da2268ce6c1382`. Actions run `51813542497`, job `160183853529`, ran from 16:19:59Z to 16:20:07Z and failed with `runner_id=0`, `runner_group_id=0`, empty runner/group names and `steps=[]`. No checkout or tests executed. This is a repeated hosted-runner allocation failure.
 
 PR #121 remains draft/open, Issue #120 remains open, main's hourly workflow remains manual-dispatch-only, and Render production remains on commit `f36c456d9daba2ee373a981953fba6f6c0f85a5e` with auto-deploy disabled. No merge, production deployment, spending, secret operation, or trade occurred. Mission status remains **NOT VERIFIED COMPLETE**.
+## Final checkpoint — 2026-12-25 16:22 UTC
+
+- Current PR #121 head after the documentation checkpoint: `dfffaf1ed8bb906e81a78fbce6c13b27b88f8261` (open, draft, unmerged).
+- Latest Actions run `51813814950`, job `160184708012`, failed from 16:22:08 to 16:22:14 UTC with `runner_id=0`, empty runner/group names, `runner_group_id=0`, and `steps=[]`. No test step executed. Its paired run `51813806824` also failed in the same pre-runner state.
+- The local isolated copied-source harness now passes **32 tests in 0.17s**, including publisher fallback-provenance and candle/indicator sample-count assertions, permanent HTTP 403/418/451 non-retry, transient HTTP 500 retry, bounded 429 Retry-After, cache integrity, report status/accounting and preservation tests. This remains a manually assembled copied-source subset, not a full repository test suite or exact-head Actions result.
+- Direct container DNS resolution and the web retrieval path both failed for Render, Binance and Bybit endpoints. Live responses for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT remain unverified.
+- The master completion checklist, AI handoff and project step record were refreshed with the 32-test evidence and current DNS/runner blockers. Issue #120 remains open.
+- `main` hourly workflow remains `workflow_dispatch` only; the cron schedule exists only on PR #121. Production remains unchanged on the prior `f36c456d9daba2ee373a981953fba6f6c0f85a5e` deploy; auto-deploy disabled.
+
+Final status: **NOT VERIFIED COMPLETE**. The code hardening, regression cases and durable audit records are present on the PR branch, but no full backend/frontend CI, current live-symbol scan, real scheduled archive run or production verification can be claimed. Do not merge/deploy/close Issue #120 until those release gates are passed.
