@@ -624,3 +624,11 @@ Implementation branch is draft work only; the live site is unchanged.
 - [ ] Obtain successful automated test run for the exact PR head.
 - [ ] Perform browser visual review on desktop, tablet and iPhone widths, including contrast/readability, chart canvas and resource menu.
 - [ ] Merge only after review and tests; production deployment remains separately approval-gated.
+
+
+## All-pages dark theme — follow-up audit 2026-12-25
+- [x] Re-audit full stylesheet for remaining light research surfaces.
+- [x] Add dark styling for signal panel, coin-research metric cards, futures research controls, and research preformatted blocks.
+- [ ] Confirm exact-head GitHub Actions workflow passes.
+- [ ] Verify every route/page in browser at desktop, tablet, and iPhone widths; include chart canvas, generated content, resource menu, forms, and footer.
+- [ ] Keep merge/deployment gated; no production change is authorized by this theme request.
