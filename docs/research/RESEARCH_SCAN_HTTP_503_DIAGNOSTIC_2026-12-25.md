@@ -173,3 +173,10 @@ The hourly publisher now treats HTTP 429 as retryable only under the bounded att
 3. Review overlapping drafts #119, #118 and #117 and sequence their shared-file changes before merging PR #121.
 4. Merge/activate the hourly schedule only after CI and review are satisfactory; verify an actual scheduled run and persisted latest/history report.
 5. Obtain explicit deployment approval before touching production; then verify exact deployed SHA and repeat the five-symbol live scan.
+
+
+## Final reliability audit pointer — 2026-12-25
+
+The full implementation and completion checklist are recorded in [RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md](RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md). That audit supersedes the intermediate branch-head and verification notes above.
+
+The latest PR-head Actions run `51811245580` (run number 3872) and rerun attempt 2 of `51811133037` both ended before any job step ran (`steps: null`, no logs). A static parser check succeeded for the changed frontend script and frontend test source, but this is not a test pass. The PR remains draft/open and mergeable; Issue #120 remains open. Render is still live on `f36c456d9daba2ee373a981953fba6f6c0f85a5e`, not the PR branch. No fresh five-symbol API result was obtained because DNS resolution of the Render and public exchange hosts is unavailable from this execution environment. Production remains unchanged and undeployed.
