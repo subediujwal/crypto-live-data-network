@@ -469,3 +469,100 @@ test("Futures scalping candidate discovery is manual and keeps volume ranking se
   assert.match(source, /futures-scalping-candidates"\)\.addEventListener\("click",event=>\{const button=event\.target\.closest\("\[data-futures-scalping-pair\]"\)/);
   assert.match(source, /input\.value=button\.dataset\.futuresScalpingPair;loadFuturesScalping\(\)/);
 });
+
+
+const moverStart = source.indexOf("function buildMarketMoverLists(");
+const moverEnd = source.indexOf("\n}\n", moverStart);
+assert.notEqual(moverStart, -1, "pure market mover ranking function must exist");
+assert.notEqual(moverEnd, -1, "market mover ranking function must be complete");
+const moverFunctionSource = source.slice(moverStart, moverEnd + 2);
+const buildMarketMoverLists = vm.runInNewContext("(" + moverFunctionSource + ")");
+
+function moverCoin(id, change, rank, now, overrides = {}) {
+  return {
+    id, name: "Asset " + id, symbol: ("A" + id).toUpperCase(),
+    price_usd: 1.25, market_cap_usd: 1000000 - rank,
+    change_24h_pct: change, market_cap_rank: rank,
+    source_timestamp: new Date(now - 60000).toISOString(),
+    ...overrides,
+  };
+}
+
+test("Market section renders Top 10 gainers and losers from the existing Top 100 snapshot", () => {
+  assert.match(html, /id="markets"/);
+  assert.match(html, /Top 10 Gainers &amp; Top 10 Losers/);
+  assert.match(html, /id="market-gainers"/);
+  assert.match(html, /id="market-losers"/);
+  assert.match(html, /id="market-movers-updated"/);
+  assert.match(html, /id="market-movers-provenance"/);
+  assert.match(source, /function buildMarketMoverLists\(data,limit=10,now=Date\.now\(\)\)/);
+  assert.match(source, /function renderMarketMoverBoard\(data\)/);
+  assert.match(source, /renderMarketMoverBoard\(data\)/);
+  assert.match(source, /if\(id==="markets"\)\{loadGlobalCoins\(\);if\(!topCoinsData\.length&&!topCoinsLoading\)loadTopCoins\(\);\}/);
+  assert.match(source, /Top 100 market-cap snapshot only/);
+  assert.match(source, /source timestamps/);
+  assert.match(cssForTest, /\.market-movers-section/);
+  assert.match(cssForTest, /\.market-mover-price/);
+});
+
+test("Top 10 movers sort by 24-hour change and use deterministic rank tie-breaks", () => {
+  const now = Date.parse("2026-12-25T12:00:00.000Z");
+  const coins = [];
+  for (let i = 0; i < 12; i++) coins.push(moverCoin("G" + i, 30 - i, i + 1, now));
+  for (let i = 0; i < 12; i++) coins.push(moverCoin("L" + i, -1 - i, i + 20, now));
+  coins.push(moverCoin("GTIE", 30, 1, now, { market_cap_rank: 1 }));
+  const result = buildMarketMoverLists({ source: "fixture", received_at: new Date(now).toISOString(), coins }, 10, now);
+  assert.equal(result.status, "fresh");
+  assert.equal(result.gainers.length, 10);
+  assert.equal(result.losers.length, 10);
+  assert.equal(result.gainers[0].id, "G0");
+  assert.equal(result.gainers[1].id, "GTIE");
+  assert.equal(result.losers[0].id, "L11");
+  assert.equal(result.losers[9].id, "L2");
+});
+
+test("movers exclude stablecoins, duplicates, missing values and non-positive prices", () => {
+  const now = Date.parse("2026-12-25T12:00:00.000Z");
+  const coins = [
+    moverCoin("ONE", 8, 1, now),
+    moverCoin("ONE", 7, 2, now),
+    moverCoin("USD", 4, 3, now, { symbol: "USDT" }),
+    moverCoin("NOCHANGE", 0, 4, now, { change_24h_pct: null }),
+    moverCoin("ZEROPRICE", 5, 5, now, { price_usd: 0 }),
+    moverCoin("STALE", -5, 6, now, { source_timestamp: new Date(now - 20 * 60 * 1000).toISOString() }),
+  ];
+  const result = buildMarketMoverLists({ source: "fixture", received_at: new Date(now).toISOString(), coins }, 10, now);
+  assert.equal(result.status, "partial");
+  assert.equal(result.eligibleCount, 1);
+  assert.equal(result.stablecoinsExcluded, 1);
+  assert.equal(result.duplicatesExcluded, 1);
+  assert.equal(result.staleCount, 1);
+  assert.equal(result.invalidCount, 2);
+  assert.deepEqual(Array.from(result.gainers, coin => coin.id), ["ONE"]);
+});
+
+test("stale snapshot receipt or stale source timestamps withhold mover rankings", () => {
+  const now = Date.parse("2026-12-25T12:00:00.000Z");
+  const oldReceipt = { source: "fixture", received_at: new Date(now - 11 * 60 * 1000).toISOString(), coins: [moverCoin("OLD", 9, 1, now)] };
+  const staleResult = buildMarketMoverLists(oldReceipt, 10, now);
+  assert.equal(staleResult.status, "stale");
+  assert.equal(staleResult.gainers.length, 0);
+  const oldSourceCoin = moverCoin("OLD-SOURCE", 9, 1, now, { source_timestamp: new Date(now - 16 * 60 * 1000).toISOString() });
+  const oldSource = buildMarketMoverLists({ source: "fixture", received_at: new Date(now).toISOString(), coins: [oldSourceCoin] }, 10, now);
+  assert.equal(oldSource.status, "stale");
+  assert.equal(oldSource.staleCount, 1);
+  assert.equal(oldSource.losers.length, 0);
+});
+
+test("missing/future source timestamps and empty snapshots never produce movers", () => {
+  const now = Date.parse("2026-12-25T12:00:00.000Z");
+  const coins = [
+    moverCoin("MISSING", 9, 1, now, { source_timestamp: null }),
+    moverCoin("FUTURE", -9, 2, now, { source_timestamp: new Date(now + 6 * 60 * 1000).toISOString() }),
+  ];
+  const result = buildMarketMoverLists({ source: "fixture", received_at: new Date(now).toISOString(), coins }, 10, now);
+  assert.equal(result.status, "stale");
+  assert.equal(result.staleCount, 2);
+  assert.equal(result.gainers.length, 0);
+  assert.equal(buildMarketMoverLists({ coins: [] }, 10, now).status, "unavailable");
+});
