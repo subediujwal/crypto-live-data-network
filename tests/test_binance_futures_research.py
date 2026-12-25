@@ -446,11 +446,14 @@ def test_futures_scalping_candidate_universe_ranks_only_fresh_tradable_usdt_perp
     def http_get(url, timeout):
         calls.append(url)
         path = urlparse(url).path
+        if path.endswith("/time"):
+            return json.dumps({"serverTime": now}).encode()
         return json.dumps(exchange_info if path.endswith("exchangeInfo") else tickers).encode()
 
     adapter = BinanceFuturesResearchAdapter(http_get=http_get)
     result = adapter.get_scalping_candidates(limit=2)
-    assert len(calls) == 2
+    assert len(calls) == 3
+    assert result["server_time"] is not None
     assert result["research_type"] == "binance_usdm_futures_scalping_candidate_universe"
     assert [row["symbol"] for row in result["candidates"]] == ["BTCUSDT", "ETHUSDT"]
     assert result["candidates"][0]["quote_volume_24h"] == 100_000_000
