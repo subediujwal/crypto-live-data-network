@@ -811,7 +811,7 @@ async function runScannerNextBatch(){
   const unavailable=batch.coverage?.detailed_analysis_unavailable_this_batch||0;
   renderScannerCoverage((scannerFinished?"Research pass finished":"Batch finished")+" · "+complete+" complete · "+incomplete+" incomplete · "+unavailable+" unavailable");
  }catch(error){
-  $("scanner-status").textContent="Batch paused: "+error.message+" Cursor remains at "+scannerOffset+". Retry when the source is available.";
+  $("scanner-status").textContent=error.status===409?"Market screen snapshot expired or changed. Refresh the screen; the cursor will reset to avoid skipping or duplicating coins.":"Batch paused: "+error.message+" Cursor remains at "+scannerOffset+". Retry when the source is available.";
  }finally{
   scannerBatchRunning=false;$("scanner-next-batch").textContent=scannerFinished?"Research pass finished":"Research next batch";
   renderScannerCoverage($("scanner-status").textContent);
