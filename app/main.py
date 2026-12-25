@@ -896,8 +896,11 @@ def get_multi_timeframe_analysis(
                 or isinstance(reported_age, bool)
                 or not isinstance(reported_age, int)
                 or not -5_000 <= reported_age <= 30_000
+                or abs(
+                    int(server_time.timestamp() * 1000) - market["source_timestamp_ms"]
+                ) > 1_000
             ):
-                raise ExchangeDataError("Bybit exchange server-time evidence is missing, stale, or invalid.")
+                raise ExchangeDataError("Bybit exchange server-time evidence is missing, stale, or inconsistent.")
             close_time_inclusive = False
         if server_time is None:
             raise ExchangeDataError(f"{venue} exchange server-time timestamp is missing or invalid.")
@@ -1215,6 +1218,11 @@ def get_multi_timeframe_analysis(
         trade_freshness.get("age_ms") if isinstance(trade_freshness, dict)
         else market_observation.get("source_age_ms") if isinstance(market_observation, dict) else None
     )
+    try:
+        trade_price = float(market_observation.get("price")) if isinstance(market_observation, dict) else float("nan")
+        trade_size = float(market_observation.get("size")) if isinstance(market_observation, dict) else float("nan")
+    except (TypeError, ValueError, OverflowError):
+        trade_price = trade_size = float("nan")
     trade_verified = bool(
         market_observation
         and market_observation.get("exchange") == (exchanges[0] if len(exchanges) == 1 else None)
@@ -1225,6 +1233,8 @@ def get_multi_timeframe_analysis(
         and trade_receipt_age_ms is not None and -5_000 <= trade_receipt_age_ms <= 30_000
         and isinstance(declared_trade_age_ms, (int, float)) and not isinstance(declared_trade_age_ms, bool)
         and abs((trade_received_time - trade_event_time).total_seconds() * 1000 - declared_trade_age_ms) <= 2_000
+        and trade_price > 0 and trade_price < float("inf")
+        and trade_size > 0 and trade_size < float("inf")
     )
     all_exchange_clocks = bool(successful) and all(
         item.get("completion_time_reference") == "exchange_server_time" for item in successful
