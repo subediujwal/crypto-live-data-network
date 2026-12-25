@@ -10,6 +10,7 @@ import json
 import os
 import re
 import threading
+import uuid
 from copy import deepcopy
 from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
@@ -199,7 +200,11 @@ class GitHubEncryptedMemoryStore:
 
     @staticmethod
     def _validate_document(document: object) -> dict:
-        if not isinstance(document, dict) or document.get("schema_version") != SCHEMA_VERSION:
+        if (
+            not isinstance(document, dict)
+            or isinstance(document.get("schema_version"), bool)
+            or document.get("schema_version") != SCHEMA_VERSION
+        ):
             raise MemoryStoreCorrupt("The encrypted memory snapshot has an unsupported format.")
         revision = document.get("revision")
         entries = document.get("entries")
@@ -359,7 +364,7 @@ class GitHubEncryptedMemoryStore:
                 raise MemoryStoreLimit("The private memory workspace has reached its entry limit.")
             now = _now()
             item = {
-                "id": __import__("uuid").uuid4().hex,
+                "id": uuid.uuid4().hex,
                 "title": title,
                 "content": content,
                 "tags": tags,
