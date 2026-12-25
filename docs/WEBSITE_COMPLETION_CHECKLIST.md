@@ -45,13 +45,13 @@ These four items were explicitly added by the owner and are urgent. Inspect the 
 
 ### Priority 2 — Put Global Coin Search inside the Market section
 - [ ] Inspect the current Global Coin Search implementation and the New-research Market navigation/layout.
-- [ ] Integrate the existing global search into the Market section so users can search from the market view; avoid creating a duplicate search implementation.
-- [ ] Search across the supported global coin catalogue by name, ticker, slug and provider ID where supported.
-- [ ] Preserve identity disambiguation, pagination, loading/error/empty states and separate-tab profile navigation.
+- [x] Integrate the existing global search into the original website's Market section; it already exists at section#markets, so avoid creating a duplicate search implementation. (The separate New-research site remains distinct and was not modified.)
+- [x] Search across the supported CoinLore global coin catalogue by name, ticker, slug/contract text and numeric provider ID where supported.
+- [x] Preserve identity disambiguation with name/symbol/provider ID, pagination, loading/error/empty states and separate-tab profile navigation.
 - [ ] Verify search results resolve to the correct coin and profile, including ambiguous tickers and numeric IDs.
 
 ### Priority 3 — Repair Technical Analysis
-- [ ] Trace the complete technical-analysis flow from UI controls through frontend requests, API routes, adapters, candle normalization and indicator calculations.
+- [x] Trace the complete technical-analysis flow from UI controls through frontend requests, API routes, adapters, candle normalization and indicator calculations; see docs/research/MARKET_SEARCH_AND_TECHNICAL_ANALYSIS_AUDIT_2026-12-25.md.
 - [ ] Identify and fix the actual failure(s); do not replace missing data with invented values or static demo output.
 - [ ] Verify supported indicators, timeframe selection, candle ordering/completeness, symbol/venue identity, numeric validation and source timestamps.
 - [ ] Ensure calculations use consistent OHLCV data and do not include unfinished candles where completed candles are required.
