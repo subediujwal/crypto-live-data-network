@@ -466,6 +466,9 @@ test("Futures scalping candidate discovery is manual and keeps volume ranking se
   assert.match(source, /futures-scalping-scan"\)\)\$\("futures-scalping-scan"\)\.addEventListener\("click",loadFuturesScalpingCandidates\)/);
   assert.match(source, /data-futures-scalping-pair/);
   assert.match(source, /Candidate discovery only · not a directional signal/);
+  assert.match(source, /24H TICKER PRICE/);
+  assert.match(source, /not an event-time-verified live trade \(live_verified=false\)/);
+  assert.match(source, /Analyze each pair separately to verify a fresh trade/);
   assert.match(source, /Analyze pair/);
   assert.match(source, /futures-scalping-candidates"\)\.addEventListener\("click",event=>\{const button=event\.target\.closest\("\[data-futures-scalping-pair\]"\)/);
   assert.match(source, /input\.value=button\.dataset\.futuresScalpingPair;loadFuturesScalping\(\)/);
