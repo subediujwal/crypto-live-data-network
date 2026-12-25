@@ -608,3 +608,12 @@ Known gaps:
 - PR #90 includes exact-origin CORS for `https://new-research-market-dashboard.onrender.com`, GET/OPTIONS only, no credentials, and Retry-After exposure.
 - Added tests that the deployed website origin's preflight is allowed and an unlisted origin is not granted CORS.
 - The currently deployed Render API commit `b59541ace443f72e92504773c18f96427c7bc421` does not include this middleware. Browser Global Coin Search remains blocked until PR #90 passes exact-head tests and is deployed with explicit authorization.
+
+
+## 2026-12-25 — Required server-time failure must not downgrade to local time
+
+- A further static audit of PR #90 found that `get_multi_timeframe_analysis(require_server_time=True)` could continue requesting Binance candles with `server_time_ms=None` after a non-restriction server-time error. The Binance adapter would then mark candle completion using local receipt time, violating the route's exchange-clock requirement.
+- Fixed the route to fail closed: when required Binance server time is unavailable, all three timeframe rows are marked unavailable, no Binance or Bybit candle request is made, and the 503 response includes the server-time error. Local receipt time is not accepted as a substitute.
+- Added a regression test for a Binance server-time HTTP 503; it asserts no candle/fallback calls, all three rows unavailable, and no fallback authorization. Test added but not executed.
+- Latest PR #90 code/test head: `ca47a494f157d558c06df437f0d2c3aae6bb74ca`. Actions runs `51715524827` and `51715522391` were queued at the time of this record; no test result is claimed.
+- PR remains draft. Full backend tests, frontend tests, compile checks and live verification remain open. No production deployment.
