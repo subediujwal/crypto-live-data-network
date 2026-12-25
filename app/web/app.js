@@ -94,7 +94,7 @@ function renderHourlyResearch(report){
   const failed=errors.map(error=>safe(error.symbol)+": "+safe(error.error)).join(" · ");
   $("research-message").textContent+=" Failed markets: "+failed;
  }
- const sources=Array.isArray(report.sources)&&report.sources.length?report.sources.join(", "):"venue not reported";
+ const sources=Array.isArray(report.sources)&&report.sources.length?report.sources.join(", "):String(report.source||"venue not reported");
  const modeLabel=scheduled?"GitHub Actions hourly schedule":mode==="github_actions_manual"?"GitHub Actions manual run":"published archive";
  const cacheLabel=report.cache_status?" · archive cache "+report.cache_status+" ("+researchAge(Number(report.cache_age_seconds)*1000)+")":"";
  const fallbackLabel=report.fallback_used?" · Bybit fallback used":"";
