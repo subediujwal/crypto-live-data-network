@@ -843,6 +843,22 @@ def get_research_summary(
         except ValueError:
             raise
         except ExchangeDataError as primary_error:
+            # Do not attempt a second venue when Binance explicitly denies access
+            # or reports a legal/regional restriction. Respect the restriction.
+            if primary_error.status_code in (403, 451):
+                headers = {"Retry-After": primary_error.retry_after} if primary_error.retry_after else None
+                raise HTTPException(
+                    status_code=primary_error.status_code,
+                    detail={
+                        "source": "binance",
+                        "error": str(primary_error),
+                        "upstream_status": primary_error.status_code,
+                        "retry_after": primary_error.retry_after,
+                        "data_status": "unavailable",
+                        "fallback_attempted": False,
+                    },
+                    headers=headers,
+                ) from primary_error
             try:
                 market = bybit_adapter.get_klines(symbol, interval, limit, category="spot")
                 fallback_used = True
