@@ -452,7 +452,7 @@ def test_futures_scalping_candidate_universe_ranks_only_fresh_tradable_usdt_perp
     assert result["research_type"] == "binance_usdm_futures_scalping_candidate_universe"
     assert [row["symbol"] for row in result["candidates"]] == ["BTCUSDT", "ETHUSDT"]
     assert result["candidates"][0]["quote_volume_24h"] == 100_000_000
-    assert all(row["data_status"] == "fresh" for row in result["candidates"])
+    assert all(row["data_status"] == "fresh_24h_ticker" and row["live_verified"] is False for row in result["candidates"])
     assert result["stale_or_invalid_tickers_excluded"] == 1
 
 
