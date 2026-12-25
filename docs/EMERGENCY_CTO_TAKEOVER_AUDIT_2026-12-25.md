@@ -401,3 +401,15 @@ Using the fetched PR #126 source in a local V8 harness:
 - `renderHourlyResearch` rendered null RSI and momentum as `—`, not numeric zero.
 - `startHomeHealthRefresh` was exercised with mocked browser objects: 30-second interval configured; refresh ran only while the page was visible and on the home view; tab visibility restoration triggered a refresh.
 - These are targeted V8 checks with mocks, not the full Node test suite, not a real browser session, and not a mobile-device layout test.
+
+
+## 17. Security, privacy and access-control assessment
+
+- The production Render service is publicly accessible. The application has an opt-in `AccessControlMiddleware`, but `APP_ACCESS_MODE` defaults to `public`; Render's service-level environment-variable listing was empty. Therefore private access control is not enabled in the inspected production configuration. The health endpoint is intentionally public.
+- The middleware supports HTTP Basic auth in private mode and fails closed when configured incorrectly, but switching production to private would block public website/API access. No such change was made; owner approval is required before changing the production access model.
+- CORS is not authentication. The current allowlist contains localhost plus an external origin whose ownership/need is not verified against the authorized project. Do not add further origins; review/remove the unverified one only with owner approval to avoid breaking a required client.
+- The API has no user identity or API-key separation in the inspected public mode. The request budgets are process-local and shared across all visitors, not per-user; they are an abuse/cost guard, not access control.
+- No database or persistent AI-memory store is referenced in the production `app/main.py`; the app uses in-process TTL caches. The private AI memory feature discussed in an unmerged draft PR is not deployed. There is no production private-memory data store to audit or isolate.
+- Render's service-level environment-variable list is empty; linked environment groups were not visible in that listing, so inherited secrets remain unverified. No secret values were exposed.
+- No automatic trade execution was found in the Bybit research endpoint; it explicitly sets `execution_enabled=false` and `is_trading_signal=false`. No trading credentials were found in the service-level environment listing.
+- Security status: PARTIALLY VERIFIED. Production access is public; private-mode behavior is implemented but not configured. No production access-control, CORS, secret, or deployment setting was changed.
