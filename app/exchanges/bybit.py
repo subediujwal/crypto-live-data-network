@@ -21,16 +21,63 @@ class BybitAdapter:
         self.timeout_seconds = timeout_seconds
 
     @staticmethod
+    def _http_error_detail(exc: HTTPError):
+        """Keep bounded upstream body evidence for HTTP failures."""
+        try:
+            raw = exc.read(4096).decode("utf-8", "replace")
+        except Exception:
+            return None
+        if not raw:
+            return None
+        try:
+            payload = json.loads(raw)
+        except json.JSONDecodeError:
+            return {"response_excerpt": raw[:1000]}
+        return payload if isinstance(payload, dict) else {"response": payload}
+
+    @staticmethod
+    def _api_error(payload: dict, endpoint: str) -> ExchangeDataError:
+        """Preserve Bybit V5 retCode/retMsg and classify documented throttling/restrictions."""
+        code = payload.get("retCode")
+        message = payload.get("retMsg")
+        if isinstance(code, bool):
+            code = None
+        try:
+            numeric_code = int(code)
+        except (TypeError, ValueError, OverflowError):
+            numeric_code = None
+        status = (
+            429 if numeric_code in {10006, 10018}
+            else 403 if numeric_code in {10005, 10009, 10010, 10024, 10027}
+            else 503 if numeric_code in {10000, 10016}
+            else None
+        )
+        safe_message = str(message)[:300] if message is not None else "unspecified provider error"
+        return ExchangeDataError(
+            f"Bybit {endpoint} returned retCode {numeric_code}: {safe_message}.",
+            status_code=status,
+            response_detail={"retCode": numeric_code, "retMsg": safe_message},
+        )
+
+    @staticmethod
     def _default_http_get(url: str, timeout: float) -> bytes:
         request = Request(url, headers={"User-Agent": "CryptoLiveDataNetwork/0.1"})
         try:
             with urlopen(request, timeout=timeout) as response:
                 return response.read()
         except HTTPError as exc:
-            raise ExchangeDataError(f"Bybit returned HTTP {exc.code}.", status_code=exc.code,
-                                    retry_after=exc.headers.get("Retry-After")) from exc
-        except (URLError, TimeoutError) as exc:
-            raise ExchangeDataError("Unable to reach Bybit public market-data host.") from exc
+            raise ExchangeDataError(
+                f"Bybit returned HTTP {exc.code}.", status_code=exc.code,
+                retry_after=exc.headers.get("Retry-After") if exc.headers else None,
+                response_detail=BybitAdapter._http_error_detail(exc),
+            ) from exc
+        except URLError as exc:
+            reason = getattr(exc, "reason", exc)
+            raise ExchangeDataError(
+                f"Unable to reach Bybit public market-data host ({type(reason).__name__}: {str(reason)[:200]})."
+            ) from exc
+        except TimeoutError as exc:
+            raise ExchangeDataError("Bybit public market-data request timed out.") from exc
 
     def get_ticker(self, symbol: str, category: str = "spot") -> dict:
         normalized = symbol.strip().upper()
@@ -45,8 +92,10 @@ class BybitAdapter:
             raise
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ExchangeDataError("Bybit returned malformed JSON.") from exc
-        if not isinstance(payload, dict) or payload.get("retCode") != 0:
-            raise ExchangeDataError("Bybit returned an unsuccessful market-data response.")
+        if not isinstance(payload, dict):
+            raise ExchangeDataError("Bybit returned a non-object ticker response.")
+        if payload.get("retCode") != 0:
+            raise self._api_error(payload, "ticker endpoint")
         rows = payload.get("result", {}).get("list", [])
         if not isinstance(rows, list) or not rows or rows[0].get("symbol") != normalized:
             raise ExchangeDataError("Bybit returned no ticker for the requested symbol.")
@@ -88,11 +137,10 @@ class BybitAdapter:
             raise
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ExchangeDataError("Bybit returned malformed recent-trade JSON.") from exc
-        if not isinstance(payload, dict) or payload.get("retCode") != 0:
-            message = payload.get("retMsg") if isinstance(payload, dict) else None
-            raise ExchangeDataError(
-                f"Bybit returned an unsuccessful recent-trade response{': ' + str(message) if message else ''}."
-            )
+        if not isinstance(payload, dict):
+            raise ExchangeDataError("Bybit returned a non-object recent-trade response.")
+        if payload.get("retCode") != 0:
+            raise self._api_error(payload, "recent-trade endpoint")
         result = payload.get("result")
         rows = result.get("list") if isinstance(result, dict) else None
         if not isinstance(rows, list) or not rows:
@@ -173,11 +221,10 @@ class BybitAdapter:
             raise
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ExchangeDataError("Bybit returned malformed kline JSON.") from exc
-        if not isinstance(payload, dict) or payload.get("retCode") != 0:
-            message = payload.get("retMsg") if isinstance(payload, dict) else None
-            raise ExchangeDataError(
-                f"Bybit returned an unsuccessful kline response{': ' + str(message) if message else ''}."
-            )
+        if not isinstance(payload, dict):
+            raise ExchangeDataError("Bybit returned a non-object kline response.")
+        if payload.get("retCode") != 0:
+            raise self._api_error(payload, "kline endpoint")
         result = payload.get("result")
         rows = result.get("list") if isinstance(result, dict) else None
         if not isinstance(rows, list) or not rows:
