@@ -459,6 +459,11 @@ def build_analyst_report(
             "completed_candles_only": bool(
                 row.get("completed_candles_only", analysis.get("completed_candles_only", False))
             ),
+            "completion_time_reference": row.get("completion_time_reference"),
+            "completion_time_timestamp": row.get("completion_time_timestamp"),
+            "candle_continuity": row.get("candle_continuity"),
+            "completed_candle_count": row.get("completed_candle_count"),
+            "source_age_ms": row.get("source_age_ms"),
             "received_at": row.get("received_at"),
             "candle_cache_status": row.get("candle_cache_status"),
             "candle_cache_age_seconds": row.get("candle_cache_age_seconds"),
@@ -507,6 +512,12 @@ def build_analyst_report(
             "status": coverage_status,
             "candle_coverage_status": coverage_status,
             "successful_timeframes": len(successful),
+            "server_time_verified_timeframes": sum(
+                row.get("completion_time_reference") == "exchange_server_time" for row in successful
+            ),
+            "continuous_timeframes": sum(
+                row.get("candle_continuity") == "verified" for row in successful
+            ),
             "required_timeframes": list(TIMEFRAMES),
             "missing_timeframes": missing,
             "duplicate_timeframes": duplicates,
@@ -553,5 +564,7 @@ def build_analyst_report(
             "Historical candle analysis is not live-trade verification.",
             "Cross-venue spread is reported only when event timestamps are within the configured skew window.",
             "A scenario activation requires a completed 4h candle close beyond its reference trigger.",
+            "Every eligible timeframe must have fresh source timestamps, contiguous candles, and candle finality verified against Binance server time.",
+            "A verified completed 4h timeframe is mandatory for conditional scenario construction.",
         ],
     }
