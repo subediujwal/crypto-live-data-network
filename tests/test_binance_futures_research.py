@@ -421,6 +421,7 @@ def test_futures_scalping_snapshot_does_not_use_mark_price_as_server_time_fallba
 
     result = BinanceFuturesResearchAdapter(http_get=http_get).get_scalping_research("BTCUSDT")
     assert result["server_time"]["status"] == "unavailable"
+    assert result["endpoint_attempt_count"] == len(calls) == 1
     assert all(row["status"] == "unavailable" for row in result["timeframes"])
     assert result["provider_errors"]
     assert result["provider_errors"][0]["component"] == "server_time"
@@ -639,6 +640,7 @@ def test_futures_scalping_snapshot_stops_after_restriction_on_later_endpoint():
     assert [urlparse(url).path for url in calls] == [
         "/fapi/v1/time", "/fapi/v1/premiumIndex",
     ]
+    assert result["endpoint_attempt_count"] == len(calls) == 2
     assert all(row["status"] == "unavailable" for row in result["timeframes"])
     assert len(result["provider_errors"]) == 1
     assert result["provider_errors"][0]["component"] == "mark_funding"

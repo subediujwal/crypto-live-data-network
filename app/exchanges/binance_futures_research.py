@@ -561,8 +561,10 @@ class BinanceFuturesResearchAdapter:
 
             sections = {}
             restriction = {"error": None}
+            endpoint_attempt_count = 0
 
             def load_section(name, path, params=None, expected_type=None, max_age_ms=None):
+                nonlocal endpoint_attempt_count
                 # Stop making upstream calls immediately after a provider access/rate restriction.
                 if restriction["error"] is not None:
                     query = urlencode(params or {})
@@ -573,6 +575,7 @@ class BinanceFuturesResearchAdapter:
                         "freshness": {"status": "unavailable", "age_ms": None, "max_age_ms": max_age_ms},
                         "data": None, "error": None,
                     }
+                endpoint_attempt_count += 1
                 result = self._section(name, path, params, expected_type, max_age_ms)
                 error = result.get("error")
                 if isinstance(error, dict) and error.get("upstream_status") in (403, 418, 429, 451):
@@ -618,6 +621,7 @@ class BinanceFuturesResearchAdapter:
                         "data": None, "error": None,
                     }
                 else:
+                    endpoint_attempt_count += 1
                     try:
                         payload, source_url = self._get_json("/fapi/v1/klines", params)
                         received = datetime.now(timezone.utc).isoformat()
@@ -720,7 +724,7 @@ class BinanceFuturesResearchAdapter:
                 "order_book": book, "mark_funding": mark,
                 "open_interest": sections["open_interest"],
                 "server_time": sections["server_time"], "provider_errors": provider_errors,
-                "endpoint_attempt_count": 8, "cache_status": "fresh", "cache_age_seconds": 0,
+                "endpoint_attempt_count": endpoint_attempt_count, "cache_status": "fresh", "cache_age_seconds": 0,
                 "limitations": [
                     "Only completed 1m, 5m and 15m Binance USD-M Futures candles are considered.",
                     "Candle completion requires Binance server time; no local-clock fallback is eligible.",
