@@ -2,6 +2,14 @@
 
 **Current status — 2026-12-25 (verified from GitHub main)**
 
+**Next Market feature audit — Top 10 Gainers / Losers**
+
+- Initial audit and feature implementation are on branch feat/top10-market-movers-20261225. The original Market Leaders section now has separate Top 10 Gainers and Top 10 Losers panels on this branch.
+- The backend adds source-freshness and duplicate/invalid/stablecoin filtering to the existing Top 100 response for both CoinPaprika primary and attributed CoinLore fallback. The frontend reuses the one existing Top 100 request; no additional market polling was added.
+- Tests cover ranking edge cases, fallback behavior and frontend integration. Draft PR #94: https://github.com/subediujwal/crypto-live-data-network/pull/94; current PR head a62fa4dfdfaa52e70b86c9c97f76de3021e52418. Exact-head Actions run 51741084719 and its rerun both failed before any steps were exposed (steps=null); no test result can be claimed. Browser/runtime verification remains outstanding; branch is not merged or deployed.
+- Audit and implementation notes: docs/research/TOP10_MARKET_MOVERS_AUDIT_2026-12-25.md.
+- Implementation must rank only within the Top 100 universe, exclude stale/missing/invalid/duplicate/ambiguous rows and known stablecoins, preserve provider attribution, and show aggregated-data limitations.
+
 - Repository: `subediujwal/crypto-live-data-network`; active branch: `main`.
 - Latest completed website stabilization: PR #75 merged as `0e824bc1812378bb3fa7cc7d148483065f5a7151`. Exact-head CI run `51682692783` passed. Global Coin Search, separate-tab profiles, Top 100, and conditional BUY/SELL/HOLD workspace remain; Top 10,000 and Gainers/Losers frontend paths are retired.
 - Latest Futures provenance correction: PR #77 merged as `a6ad9a0fa81254d55eb837ddc4e902c2ea29f8a8`; exact-head CI `51683051986` passed 243 backend tests / 1 warning and 22 frontend regressions. Receipt time is captured after the upstream response.

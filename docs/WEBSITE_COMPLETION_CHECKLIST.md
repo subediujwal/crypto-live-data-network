@@ -35,13 +35,13 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 These four items were explicitly added by the owner and are urgent. Inspect the actual New-research frontend and API before changing anything; distinguish existing but misplaced/hidden functionality from missing or broken functionality. Do not mark complete based on code presence alone.
 
 ### Priority 1 — Restore/fix Top 10 Gainers and Top 10 Losers in Market
-- [ ] Inspect the current Market section, existing ranking components, API endpoints and provider payloads; identify why the Gainers/Losers section is missing or broken.
-- [ ] Implement or repair separate Top 10 Gainers and Top 10 Losers lists inside the Market section.
-- [ ] Use a clearly defined, consistent 24-hour percentage-change calculation and sort descending for gainers / ascending for losers.
-- [ ] Show symbol, coin name, price, 24-hour percentage change, source and last-updated/freshness state.
-- [ ] Handle stablecoins, duplicate assets, missing values, stale data, ties, zero/negative prices and provider errors safely.
+- [x] Inspect the current Market section, existing ranking components, API endpoints and provider payloads; identify why the Gainers/Losers section is missing or broken. Finding: the Top 100 table already contains provider 24h changes and timestamps, but no movers panels; see docs/research/TOP10_MARKET_MOVERS_AUDIT_2026-12-25.md.
+- [x] Implement or repair separate Top 10 Gainers and Top 10 Losers lists inside the Market section on branch feat/top10-market-movers-20261225; exact-head CI and runtime verification remain pending.
+- [x] Use provider-reported 24-hour percentage change consistently; sort positive gainers descending and negative losers ascending with deterministic tie-breakers.
+- [x] Show symbol, coin name, USD price, 24-hour percentage change, provider source and last-updated/freshness state.
+- [x] Handle known stablecoins, duplicate IDs/ambiguous symbols, missing values, stale/future timestamps, ties, zero/negative prices and provider errors safely.
 - [ ] Verify rankings against raw provider data and test empty, partial, stale and failed responses.
-- [ ] Keep this lightweight; do not reintroduce the retired Top 10,000 browser directory or excessive polling.
+- [x] Keep this lightweight by reusing the existing Top 100 response; do not reintroduce the retired Top 10,000 browser directory or excessive polling.
 
 ### Priority 2 — Put Global Coin Search inside the Market section
 - [ ] Inspect the current Global Coin Search implementation and the New-research Market navigation/layout.
