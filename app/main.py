@@ -1006,6 +1006,7 @@ def get_multi_timeframe_analysis(
                     "from": "binance" if primary_error is not None else None,
                     "primary_error": str(primary_error) if primary_error is not None else None,
                     "primary_upstream_status": primary_error.status_code if primary_error is not None else None,
+                    "primary_retry_after": primary_error.retry_after if primary_error is not None else None,
                 },
             })
         successful = [item for item in results if "analysis" in item]
@@ -1209,6 +1210,8 @@ def get_research_summary(
     def load_candle_analysis():
         fallback_used = False
         fallback_reason = None
+        fallback_upstream_status = None
+        fallback_retry_after = None
         try:
             # Exchange server time, not the API host's wall clock, determines
             # whether the current candle is complete.
@@ -1221,6 +1224,8 @@ def get_research_summary(
             raise
         except ExchangeDataError as primary_error:
             fallback_reason = str(primary_error)
+            fallback_upstream_status = primary_error.status_code
+            fallback_retry_after = primary_error.retry_after
             # Do not attempt a second venue when Binance explicitly denies access
             # or reports a legal/regional restriction. Respect the restriction.
             if primary_error.status_code in (403, 429, 451):
@@ -1279,6 +1284,8 @@ def get_research_summary(
         return {
             "market": market, "analysis": analysis,
             "fallback_used": fallback_used, "fallback_reason": fallback_reason,
+            "fallback_upstream_status": fallback_upstream_status,
+            "fallback_retry_after": fallback_retry_after,
         }
 
     cache_key = (symbol.strip().upper(), interval, limit)
@@ -1321,6 +1328,8 @@ def get_research_summary(
         analysis = candle_payload["analysis"]
         fallback_used = candle_payload["fallback_used"]
         fallback_reason = candle_payload.get("fallback_reason")
+        fallback_upstream_status = candle_payload.get("fallback_upstream_status")
+        fallback_retry_after = candle_payload.get("fallback_retry_after")
         trade = None
         trade_error = None
         trade_adapter = bybit_adapter if fallback_used else binance_adapter
@@ -1349,6 +1358,8 @@ def get_research_summary(
                 "exchange": market["exchange"], "symbol": market["symbol"],
                 "timeframe": interval, "requested_candles": limit,
                 "primary_exchange": "binance", "fallback_used": fallback_used,
+                "primary_upstream_status": fallback_upstream_status,
+                "primary_retry_after": fallback_retry_after,
                 "candle_cache_status": cache_status,
                 "candle_cache_age_seconds": cache_age,
                 "candle_cache_age_applied_ms": cache_freshness["cache_age_ms"],
@@ -1377,6 +1388,8 @@ def get_research_summary(
                 "fallback": {
                     "used": fallback_used, "from": "binance" if fallback_used else None,
                     "reason": fallback_reason if fallback_used else None,
+                    "primary_upstream_status": fallback_upstream_status if fallback_used else None,
+                    "primary_retry_after": fallback_retry_after if fallback_used else None,
                 },
             },
             "technical_analysis": analysis,
