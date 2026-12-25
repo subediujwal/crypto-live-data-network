@@ -200,6 +200,7 @@ def _generate_hourly_research_snapshot() -> dict:
         "errors": errors,
         "limitations": [
             "The dashboard generates this snapshot on demand and caches it for up to one hour when all markets succeed; partial or unavailable snapshots retry sooner.",
+            "This endpoint runs only when requested; the separate GitHub Actions archive workflow is manual-only and does not run on an hourly schedule.",
             "Render Free sleep/restart clears the process-local cache. A new snapshot is generated when the service is awake and the dashboard requests it.",
             "Binance Spot is the primary candle source; failed intervals may use Bybit Spot as a separately attributed fallback. Venue identity is preserved per market.",
             "Trade observations are included only when they belong to the same exchange as the candle window; a Binance trade is never combined with Bybit candles.",
