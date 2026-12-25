@@ -310,7 +310,7 @@ class BinanceSpotAdapter:
                 if any(
                     isinstance(value, bool)
                     or not isinstance(value, (int, str))
-                    or (isinstance(value, str) and not re.fullmatch(r"\\d+", value))
+                    or (isinstance(value, str) and not re.fullmatch(r"\d+", value))
                     for value in integer_fields
                 ):
                     continue
