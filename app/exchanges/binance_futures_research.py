@@ -411,6 +411,97 @@ class BinanceFuturesResearchAdapter:
                 self._key_locks[cache_key] = lock
             return lock
 
+    def get_scalping_candidates(self, limit: int = 10, min_quote_volume: float = 10_000_000) -> dict:
+        """Return a fresh, liquidity-ranked universe of tradable USDT perpetuals."""
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 20:
+            raise ValueError("limit must be between 1 and 20")
+        minimum = self._finite(min_quote_volume)
+        if minimum is None or minimum < 0:
+            raise ValueError("min_quote_volume must be a finite non-negative number")
+        cache_key = ("FUTURES_SCALPING_CANDIDATES", "USDT", limit)
+        with self._lock_for_key(cache_key):
+            now = time.monotonic()
+            with self._cache_lock:
+                cached = self._cache.get(cache_key)
+                if cached and now - cached[0] < 30:
+                    return {**deepcopy(cached[1]), "cache_status": "cached",
+                            "cache_age_seconds": round(now - cached[0], 2)}
+
+            exchange_info, exchange_info_url = self._get_json("/fapi/v1/exchangeInfo")
+            ticker_rows, ticker_url = self._get_json("/fapi/v1/ticker/24hr")
+            received_at = datetime.now(timezone.utc)
+            if not isinstance(exchange_info, dict) or not isinstance(exchange_info.get("symbols"), list):
+                raise BinanceFuturesResearchError("Binance returned an invalid Futures exchangeInfo response.")
+            if not isinstance(ticker_rows, list):
+                raise BinanceFuturesResearchError("Binance returned an invalid Futures 24-hour ticker response.")
+
+            stable_bases = {"USDT", "USDC", "BUSD", "FDUSD", "TUSD", "USDP", "DAI", "USDE"}
+            eligible = {
+                row.get("symbol"): row
+                for row in exchange_info["symbols"]
+                if isinstance(row, dict)
+                and row.get("status") == "TRADING"
+                and row.get("contractType") == "PERPETUAL"
+                and row.get("quoteAsset") == "USDT"
+                and row.get("baseAsset") not in stable_bases
+                and isinstance(row.get("symbol"), str)
+            }
+            candidates = []
+            stale_or_invalid = 0
+            now_ms = int(received_at.timestamp() * 1000)
+            for row in ticker_rows:
+                if not isinstance(row, dict) or row.get("symbol") not in eligible:
+                    continue
+                quote_volume = self._finite(row.get("quoteVolume"))
+                last_price = self._finite(row.get("lastPrice"))
+                change_pct = self._finite(row.get("priceChangePercent"))
+                try:
+                    close_ms = int(row.get("closeTime"))
+                except (TypeError, ValueError, OverflowError):
+                    close_ms = None
+                age_ms = now_ms - close_ms if close_ms is not None else None
+                if (quote_volume is None or quote_volume < minimum or last_price is None or last_price <= 0
+                        or change_pct is None or age_ms is None or not -5_000 <= age_ms <= 60_000):
+                    stale_or_invalid += 1
+                    continue
+                contract = eligible[row["symbol"]]
+                candidates.append({
+                    "exchange": self.exchange, "symbol": row["symbol"],
+                    "base_asset": contract.get("baseAsset"), "quote_asset": "USDT",
+                    "contract_type": "USD-M perpetual",
+                    "last_price": last_price, "price_change_24h_pct": change_pct,
+                    "quote_volume_24h": quote_volume,
+                    "source": "Binance USD-M Futures 24-hour ticker",
+                    "source_url": ticker_url, "source_timestamp": self._iso_from_ms(close_ms),
+                    "received_at": received_at.isoformat(), "source_age_ms": age_ms,
+                    "data_status": "fresh",
+                })
+            candidates.sort(key=lambda item: item["quote_volume_24h"], reverse=True)
+            result = {
+                "schema_version": "1.0", "research_type": "binance_usdm_futures_scalping_candidate_universe",
+                "exchange": self.exchange, "quote_asset": "USDT",
+                "generated_at": received_at.isoformat(), "received_at": received_at.isoformat(),
+                "source": self.source, "exchange_info_source_url": exchange_info_url,
+                "ticker_source_url": ticker_url, "minimum_quote_volume_24h": minimum,
+                "requested_limit": limit, "eligible_contracts": len(eligible),
+                "returned_candidates": min(limit, len(candidates)),
+                "stale_or_invalid_tickers_excluded": stale_or_invalid,
+                "candidates": candidates[:limit],
+                "limitations": [
+                    "Candidates are ranked by 24-hour quote volume, not by a directional signal or expected return.",
+                    "Only TRADING USD-M PERPETUAL contracts quoted in USDT are included; stablecoin base assets are excluded.",
+                    "A candidate must pass a separate 1m/5m/15m scalping research run before any conditional LONG/SHORT scenario can be considered.",
+                    "No account, position, leverage, margin or order endpoints are used.",
+                ],
+                "cache_status": "fresh", "cache_age_seconds": 0,
+            }
+            with self._cache_lock:
+                self._cache[cache_key] = (time.monotonic(), deepcopy(result))
+                while len(self._cache) > self.max_cache_entries:
+                    oldest = min(self._cache, key=lambda key: self._cache[key][0])
+                    self._cache.pop(oldest, None)
+            return result
+
     def get_scalping_research(self, symbol: str) -> dict:
         """Fetch bounded 1m/5m/15m Futures evidence for a scalping research run."""
         normalized = self._validate_symbol(symbol)
