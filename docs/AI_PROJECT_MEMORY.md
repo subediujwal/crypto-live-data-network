@@ -72,3 +72,11 @@ Build a reliable, secure cryptocurrency market-data and research workspace for C
 - All overrides are scoped to `body:not([data-view])`; the existing individual research views retain their separate styling.
 - Added a frontend regression test for the dark homepage shell and mobile breakpoints.
 - Verification: `app/web/app.js` and `tests/frontend_market_data.test.cjs` parse successfully; CSS braces balanced (560/560); HTML has 101 unique IDs. This is static/syntax verification only. GitHub Actions test execution remains blocked by the previously recorded runner provisioning issue; no browser screenshot test was performed.
+
+
+## Homepage data-integrity follow-up — 2026-12-25
+- Reviewed the homepage market-board renderer on the correct feature branch.
+- Found that JavaScript numeric coercion treated a missing 24h percentage change (null) as zero, which could display a false 0.00% change and allow incomplete records into the movers pipeline.
+- Updated renderHomeMarketBoard() to treat null, undefined, empty and non-finite 24h changes as unavailable; missing-price rows are excluded rather than coerced to zero. Movers now use the same validated change parser for filtering and sorting.
+- Added a focused frontend regression test covering null change, null price, stablecoin exclusion and correct positive/negative movers.
+- Exact-head automated execution is still required; previous GitHub Actions failures occurred before runner allocation and did not execute tests. No merge or production deployment.
