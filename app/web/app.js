@@ -311,7 +311,7 @@ function researchArrayPreview(value){
  return '<div class="coin-research-table-wrap"><table class="coin-research-data-table">'+header+body+'</table></div><p class="coin-research-meta">Showing '+rows.length+' of '+value.length+' provider rows in original order. Open the complete raw response for every returned record.</p>';
 }
 function renderCoinResearchSection(name,section){
- const labels={quote:"Market quote",profile:"Project profile",markets:"Trading markets",liquidity:"Liquidity & market quality",social:"Social statistics",history:"Daily price history · OHLCV",intraday:"24-hour intraday price history",sparklines:"Multi-period price sparklines",technicals:"Technical indicators",performance:"Historical performance",forecast:"Provider forecast",mcp_research:"MCP research · key levels, correlation, forecast accuracy & news"};
+ const labels={quote:"Market quote",profile:"Project profile",markets:"Trading markets",liquidity:"Liquidity & market quality",social:"Social statistics",history:"Daily price history · OHLC",intraday:"24-hour intraday price history",sparklines:"Multi-period price sparklines",technicals:"Technical indicators",performance:"Historical performance",forecast:"Provider forecast",mcp_research:"MCP research · key levels, correlation, forecast accuracy & news"};
  const title=labels[name]||name;
  if(!section||!["available","partial"].includes(section.status)){
   const reason=(section?.error||section?.reason||(section?.status==="not_requested"?"Not requested because provider limits or availability stopped further calls.":"No data returned by provider."))+(section?.retry_after?" Retry-After: "+section.retry_after+".":"");
