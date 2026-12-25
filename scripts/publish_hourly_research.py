@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Collect hourly, provenance-preserving Binance research snapshots.
+"""Collect hourly, provenance-preserving market research snapshots.
 
-This script runs from GitHub Actions. It calls the existing public research API,
-then commits a compact latest report and a 24-run history to the repository.
-It never places trades and never creates market data or indicators itself.
+This script calls the existing read-only research API. It never places trades
+and never fabricates market data or indicators.
 """
 from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 import json
 from pathlib import Path
+import random
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
@@ -20,78 +21,217 @@ SYMBOLS = ("BTCUSDT", "ETHUSDT", "BNBUSDT", "XRPUSDT", "SOLUSDT")
 TIMEFRAME = "1h"
 CANDLE_LIMIT = 100
 HISTORY_LIMIT = 24
-REQUEST_TIMEOUT_SECONDS = 180
-ATTEMPTS = 2
+REQUEST_TIMEOUT_SECONDS = 45
+ATTEMPTS = 3
+MAX_RETRY_DELAY_SECONDS = 30
+RETRYABLE_HTTP_STATUSES = {408, 425, 429, 500, 502, 503, 504}
+
+
+class ResearchFetchError(RuntimeError):
+    """Structured failure from the research API, safe to store in a report."""
+
+    def __init__(self, message: str, *, http_status: int | None = None,
+                 retry_after: str | None = None, response_body: dict | None = None,
+                 retryable: bool = False, attempts: int = 1):
+        super().__init__(message)
+        self.http_status = http_status
+        self.retry_after = retry_after
+        self.response_body = response_body
+        self.retryable = retryable
+        self.attempts = attempts
+
+    def as_dict(self, symbol: str) -> dict:
+        return {
+            "symbol": symbol,
+            "error": str(self),
+            "http_status": self.http_status,
+            "retry_after": self.retry_after,
+            "upstream_detail": self.response_body,
+            "retryable": self.retryable,
+            "attempts": self.attempts,
+            "data_status": "unavailable",
+        }
 
 
 def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _parse_retry_after(value: str | None, now: datetime | None = None) -> float | None:
+    """Return Retry-After seconds for delta-seconds or HTTP-date values."""
+    if not value:
+        return None
+    try:
+        seconds = float(value.strip())
+        return max(0.0, seconds)
+    except (TypeError, ValueError):
+        pass
+    try:
+        target = parsedate_to_datetime(value)
+        if target.tzinfo is None:
+            target = target.replace(tzinfo=timezone.utc)
+        return max(0.0, (target - (now or utc_now())).total_seconds())
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _decode_error_body(exc: HTTPError) -> dict | None:
+    """Preserve bounded JSON error details without copying arbitrary HTML."""
+    try:
+        raw = exc.read(4096).decode("utf-8", "replace")
+    except Exception:
+        return None
+    if not raw:
+        return None
+    try:
+        parsed = json.loads(raw)
+        return parsed if isinstance(parsed, dict) else {"response": parsed}
+    except json.JSONDecodeError:
+        return {"response_excerpt": raw[:1000]}
+
+
+def _retry_delay(attempt: int, retry_after: str | None) -> float | None:
+    """Bound retries; never retry earlier than a server Retry-After directive."""
+    server_delay = _parse_retry_after(retry_after)
+    if server_delay is not None:
+        if server_delay > MAX_RETRY_DELAY_SECONDS:
+            return None
+        return min(MAX_RETRY_DELAY_SECONDS, server_delay + random.uniform(0.0, 0.5))
+    return min(MAX_RETRY_DELAY_SECONDS, (2 ** (attempt - 1)) + random.uniform(0.0, 0.5))
+
+
 def fetch_summary(base_url: str, symbol: str) -> dict:
-    """Fetch one existing research summary, retrying once for cold starts/transient errors."""
+    """Fetch one summary, retrying only transient failures with bounded backoff."""
     url = (base_url.rstrip("/") + "/api/v1/research/summary/"
            + quote(symbol, safe="") + f"?interval={TIMEFRAME}&limit={CANDLE_LIMIT}")
     request = Request(url, headers={
         "Accept": "application/json",
-        "User-Agent": "CryptoLiveDataNetwork-HourlyResearch/1.0",
+        "User-Agent": "CryptoLiveDataNetwork-HourlyResearch/2.0",
     })
     last_error = None
-    for attempt in range(ATTEMPTS):
+    for attempt in range(1, ATTEMPTS + 1):
         try:
             with urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
-                payload = json.loads(response.read().decode("utf-8"))
+                raw = response.read()
+            try:
+                payload = json.loads(raw.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise ResearchFetchError(
+                    "Research API returned malformed JSON.",
+                    attempts=attempt,
+                ) from exc
             if not isinstance(payload, dict) or payload.get("report_type") != "market_research_summary":
-                raise ValueError("Research API returned an unexpected report schema.")
-            if payload.get("request", {}).get("symbol") != symbol:
-                raise ValueError("Research API returned a different market symbol.")
+                raise ResearchFetchError("Research API returned an unexpected report schema.", attempts=attempt)
+            request_info = payload.get("request")
+            if not isinstance(request_info, dict) or request_info.get("symbol") != symbol:
+                raise ResearchFetchError("Research API returned a different or missing market symbol.", attempts=attempt)
+            if not isinstance(payload.get("candle_window"), dict) or not isinstance(payload.get("technical_analysis"), dict):
+                raise ResearchFetchError("Research API response is missing candle or analysis evidence.", attempts=attempt)
             return payload
-        except (HTTPError, URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
-            last_error = f"{type(exc).__name__}: {exc}"
-            if attempt + 1 < ATTEMPTS:
-                time.sleep(8)
-    raise RuntimeError(last_error or "Research request failed.")
+        except HTTPError as exc:
+            retry_after = exc.headers.get("Retry-After") if exc.headers else None
+            body = _decode_error_body(exc)
+            retryable = exc.code in RETRYABLE_HTTP_STATUSES
+            message = f"Research API returned HTTP {exc.code}."
+            last_error = ResearchFetchError(
+                message, http_status=exc.code, retry_after=retry_after,
+                response_body=body, retryable=retryable, attempts=attempt,
+            )
+            if not retryable or attempt >= ATTEMPTS:
+                break
+            delay = _retry_delay(attempt, retry_after)
+            if delay is None:
+                break
+            time.sleep(delay)
+        except (URLError, TimeoutError, OSError) as exc:
+            last_error = ResearchFetchError(
+                f"{type(exc).__name__}: {exc}", retryable=True, attempts=attempt,
+            )
+            if attempt >= ATTEMPTS:
+                break
+            time.sleep(_retry_delay(attempt, None))
+        except ResearchFetchError as exc:
+            # Schema/identity failures are permanent until the API response changes.
+            last_error = exc
+            break
+    if last_error is not None:
+        raise last_error
+    raise ResearchFetchError("Research request failed without an upstream response.")
 
 
-def build_snapshot(results: list[dict], errors: list[dict], generated_at: str, started_at: str | None = None) -> dict:
-    """Build a status-bearing hourly report without upgrading historical candles to live data."""
-    if results and not errors:
+def build_snapshot(results: list[dict], errors: list[dict], generated_at: str,
+                   started_at: str | None = None) -> dict:
+    """Build an honest coverage/status report; incomplete coverage is never completed."""
+    successful_symbols = {
+        item.get("request", {}).get("symbol")
+        for item in results if isinstance(item, dict) and isinstance(item.get("request"), dict)
+    }
+    successful_symbols.discard(None)
+    failed_symbols = {item.get("symbol") for item in errors if isinstance(item, dict)}
+    requested = len(SYMBOLS)
+    scanned = len(successful_symbols.intersection(SYMBOLS))
+    failed = len(failed_symbols.intersection(SYMBOLS))
+    fresh_verified = sum(
+        1 for item in results
+        if item.get("data_quality", {}).get("recent_trade_live_verified") is True
+    )
+    if scanned == requested and failed == 0:
         status = "completed"
-    elif results:
+    elif scanned:
         status = "partial"
     else:
         status = "unavailable"
+    sources = sorted({
+        str(item.get("candle_window", {}).get("exchange"))
+        for item in results
+        if item.get("candle_window", {}).get("exchange")
+    })
+    fallback_count = sum(
+        1 for item in results if item.get("request", {}).get("fallback_used") is True
+    )
     return {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "report_type": "hourly_market_research",
         "status": status,
         "started_at": started_at or generated_at,
         "generated_at": generated_at,
+        "last_attempted_at": generated_at,
         "scheduled_interval_hours": 1,
-        "source": "Binance Spot public REST API via the existing Crypto Live Data Network research API",
+        "source": "Crypto Live Data Network research API; actual venue recorded per symbol",
+        "sources": sources,
         "coverage": list(SYMBOLS),
         "timeframe": TIMEFRAME,
         "requested_candles": CANDLE_LIMIT,
+        "scan_counts": {
+            "symbols_requested": requested,
+            "symbols_scanned_successfully": scanned,
+            "symbols_failed": failed,
+            "symbols_with_verified_recent_trade": fresh_verified,
+            "fallback_symbols": fallback_count,
+        },
         "reports": results,
         "errors": errors,
         "limitations": [
-            "Coverage is limited to the five named Binance Spot USDT pairs; it is not a scan of every listed cryptocurrency.",
+            "Coverage is limited to the five named USDT pairs; it is not a scan of every listed cryptocurrency.",
+            "A successful candle analysis does not mean a latest trade was verified; see symbols_with_verified_recent_trade.",
             "Indicators describe historical OHLCV candles and are not predictions or trading instructions.",
-            "Candle data is not latest-trade verification. A recent trade is labelled verified only when its exchange event time passes the API freshness check.",
-            "The hourly GitHub Actions schedule can be delayed or skipped; the displayed next time is an estimate, not a guarantee.",
+            "The hourly GitHub Actions schedule may be delayed or skipped by GitHub runner availability.",
         ],
     }
 
 
 def _history_entry(snapshot: dict) -> dict:
+    counts = snapshot.get("scan_counts", {})
     return {
         "generated_at": snapshot["generated_at"],
         "status": snapshot["status"],
-        "symbols_completed": len(snapshot["reports"]),
-        "symbols_failed": len(snapshot["errors"]),
+        "symbols_completed": counts.get("symbols_scanned_successfully", len(snapshot["reports"])),
+        "symbols_failed": counts.get("symbols_failed", len(snapshot["errors"])),
+        "symbols_with_verified_recent_trade": counts.get("symbols_with_verified_recent_trade", 0),
         "symbols": [
             {
                 "symbol": item.get("request", {}).get("symbol"),
+                "exchange": item.get("candle_window", {}).get("exchange"),
                 "latest_close": item.get("technical_analysis", {}).get("latest_close"),
                 "trend": item.get("technical_analysis", {}).get("trend"),
                 "rsi_14": item.get("technical_analysis", {}).get("rsi_14"),
@@ -127,8 +267,13 @@ def run(base_url: str, output_dir: Path) -> dict:
     for symbol in SYMBOLS:
         try:
             results.append(fetch_summary(base_url, symbol))
-        except Exception as exc:  # A failed symbol must not erase successful research for others.
-            errors.append({"symbol": symbol, "error": str(exc), "data_status": "unavailable"})
+        except ResearchFetchError as exc:
+            errors.append(exc.as_dict(symbol))
+        except Exception as exc:
+            errors.append({
+                "symbol": symbol, "error": f"{type(exc).__name__}: {exc}",
+                "data_status": "unavailable", "retryable": False,
+            })
     generated_at = utc_now().isoformat()
     snapshot = build_snapshot(results, errors, generated_at, started_at)
     publish(snapshot, output_dir)
@@ -144,10 +289,9 @@ def main() -> int:
     print(json.dumps({
         "generated_at": snapshot["generated_at"],
         "status": snapshot["status"],
-        "symbols_completed": len(snapshot["reports"]),
-        "symbols_failed": len(snapshot["errors"]),
+        **snapshot["scan_counts"],
     }))
-    return 0
+    return 0 if snapshot["status"] == "completed" else 1
 
 
 if __name__ == "__main__":
