@@ -493,12 +493,12 @@ class BinanceFuturesResearchAdapter:
                     "source": "Binance USD-M Futures 24-hour ticker",
                     "source_url": ticker_url, "source_timestamp": self._iso_from_ms(close_ms),
                     "received_at": received_at.isoformat(), "source_age_ms": age_ms,
-                    "data_status": "fresh",
+                    "data_status": "fresh_24h_ticker", "live_verified": False,
                 })
             candidates.sort(key=lambda item: item["quote_volume_24h"], reverse=True)
             result = {
                 "schema_version": "1.0", "research_type": "binance_usdm_futures_scalping_candidate_universe",
-                "exchange": self.exchange, "quote_asset": "USDT",
+                "exchange": self.exchange, "quote_asset": "USDT", "live_verified": False,
                 "generated_at": received_at.isoformat(), "received_at": received_at.isoformat(),
                 "source": self.source, "exchange_info_source_url": exchange_info_url,
                 "ticker_source_url": ticker_url, "minimum_quote_volume_24h": minimum,
