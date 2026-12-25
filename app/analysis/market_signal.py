@@ -86,6 +86,7 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
     source_exchange = market_report.get("exchange") if isinstance(market_report, dict) else None
     source_exchange = source_exchange if source_exchange in {"binance", "bybit"} else None
     source_label = {"binance": "Binance Spot", "bybit": "Bybit Spot"}.get(source_exchange, "selected Spot")
+    server_time_label = {"binance": "Binance server time", "bybit": "Bybit server time"}.get(source_exchange, "the selected exchange server time")
     rows = market_report.get("timeframes") if isinstance(market_report, dict) else None
     rows = rows if isinstance(rows, list) else []
     by_interval = {}
@@ -125,7 +126,7 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
             all_valid = False
             reasons.append(f"{interval} requires at least {_REQUIRED_CANDLES} recent completed {source_label} candles with matching symbol and source timestamps.")
             if isinstance(row, dict) and row.get("completion_time_reference") != "exchange_server_time":
-                reasons.append(f"{interval} candle completion was not verified against the selected exchange server time.")
+                reasons.append(f"{interval} candle completion was not verified against {server_time_label}.")
             if isinstance(row, dict) and row.get("restricted_provider") is True:
                 reasons.append(
                     f"{interval} was unavailable after Binance HTTP {row.get('upstream_status')}; "
