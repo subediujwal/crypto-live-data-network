@@ -9,6 +9,7 @@
 - Archive comparison and source-review findings (candle-count completeness, future candle timestamp acceptance, MCP JSON-RPC/tool argument validation, URL-token exposure, and private-mode incompatibility) are recorded in `docs/audits/2026-12-25-archive-integration-review.md`.
 - Feature branch head reviewed: `ae8776667cd7070a8770651496f2c1b1cc799dcd`. Exact-head Actions run `51757192936` failed; retry attempt 2 also failed. Job steps/logs were unavailable, so the failure cause is NOT VERIFIED. No open PR was found.
 - No application code, merge, production setting, or deployment was changed by the archive review. Live exchange responses and ChatGPT account registration remain NOT VERIFIED.
+- Read-only Render cross-check: API service tracks `main`, auto-deploy OFF, Free/Singapore; latest listed live deploy is `b59541ace443f72e92504773c18f96427c7bc421`. Website static site tracks `website` with auto-deploy ON. The AI feature branch is not deployed.
 - Next: resolve exact-head CI, add tests/fixes for the identified AI snapshot/MCP edge cases, then review access/licensing before merge or deployment. Production deployment remains unauthorized.
 
 **Current status — 2026-12-25 (verified from GitHub main)**
