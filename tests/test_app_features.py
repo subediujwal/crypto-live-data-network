@@ -756,6 +756,8 @@ def test_research_summary_uses_bybit_candles_without_mixing_binance_trade(monkey
     assert body["candle_window"]["exchange"] == "bybit"
     assert body["candle_window"]["fallback"]["used"] is True
     assert body["candle_window"]["source_timestamp"] == "2026-01-01T00:59:59+00:00"
+    assert body["candle_window"]["completion_time_reference"] == "bybit_response_server_time"
+    assert body["candle_window"]["completion_time_timestamp"] == "2026-01-01T00:59:59+00:00"
     assert body["data_quality"]["recent_trade_live_verified"] is False
     assert body["data_quality"]["status"] == "bybit_candles_unverified"
 
