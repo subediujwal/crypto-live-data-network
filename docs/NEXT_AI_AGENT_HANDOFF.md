@@ -1207,3 +1207,8 @@ PR #88 code head `d1e227647eef6f624214990586078b652911afb9` now includes current
 ## 2026-12-25 latest Task A CI result
 
 Latest PR #88 code head is `903fd727bdb916bf828913b0cba02d2cb2b8cf6e`; latest Actions run `51709687389` failed before any steps ran, with zero steps and no retrievable logs. The specific reason was unavailable in the returned job record; earlier runs had account payment/spending-limit annotations. Full backend pytest and FastAPI BUY/SELL/HOLD route verification remain unrun. Isolated candle continuity, analyst eligibility, TTLCache timeout and Binance price-range checks passed but are not repository tests. The signal builder now explicitly forces HOLD if the aggregate request deadline flag is true. Keep PR #88 draft and do not merge/deploy until full exact-head verification.
+
+
+## 2026-12-25 latest Task A code/CI checkpoint
+
+PR #88 code head `91e08d081a9ba730de340be1b5a63d6d76bd5d07`; latest code change bounds Binance server-time cache-lock waiting within the caller deadline. Exact-head Actions run `51710218500` failed before steps (zero steps, no retrievable logs). Isolated candle, analyst eligibility, cache timeout and Binance price-range checks passed, but no repository test suite has run on this head. Full pytest, FastAPI BUY/SELL/HOLD routes, frontend tests and compile checks remain open. PR #88 stays draft; do not merge/deploy.
