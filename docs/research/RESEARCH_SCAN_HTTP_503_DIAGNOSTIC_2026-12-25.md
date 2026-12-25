@@ -101,7 +101,7 @@ Latest branch work includes commits through `35ab0c3d7441aa30d366d0a46b9e46feb5a
 
 ## Rate-limit policy correction — 2026-12-25
 
-The publisher's current retry policy includes HTTP 429 as transient and retries only within a bounded three-attempt budget. It honors delta-seconds and HTTP-date Retry-After values, adds small jitter, and stops without retrying early when the server delay exceeds the 30-second retry bound. HTTP 418 remains non-retryable; 403/451 remain permanent restrictions. The API propagates 418/429 and never attempts Bybit fallback after Binance 403/418/429/451, so the scanner does not evade provider access, regional or rate-limit restrictions.
+The publisher's current retry policy includes HTTP 429 as transient and retries only within a bounded three-attempt budget. It honors delta-seconds and HTTP-date Retry-After values, adds small jitter, and stops without retrying early when the server delay exceeds the 30-second retry bound. HTTP 418 remains non-retryable; 403/451 remain permanent restrictions. The API propagates Binance 418 as the upstream diagnostic and uses a separately attributed Bybit data request as an independent-source failover; it never retries Binance during the ban. Binance 403/429/451 remain fail-closed. The hourly publisher retries 429 only when its bounded Retry-After/backoff budget can honor the wait; it does not retry 418.
 
 ## Final technical audit additions — 2026-12-25
 
@@ -110,7 +110,7 @@ The research-summary route now uses exchange clocks and validates the candle win
 - Every candle's open/close timestamps and `is_closed` flag are cross-checked against the venue's server time. Future-dated opens are rejected.
 - Candle coverage, fixed-interval alignment, interval continuity, close-time convention, OHLC bounds, finite positive OHLC values, and non-negative volume are validated.
 - The latest completed candle must be within one requested interval plus a 15-second tolerance of exchange server time.
-- If primary candles fail validation, an independently attributed Bybit window may be used. Binance 403/418/429/451 errors fail closed and never trigger a Bybit attempt.
+- If primary candles fail validation, an independently attributed Bybit window may be used. Binance 403/429/451 errors fail closed. Binance 418 triggers an independent Bybit Spot failover while the Binance adapter remains in its IP-ban cooldown; no Binance retry or proxying is attempted.
 - The latest trade observation is requested from the same venue as the candle window. Binance candles are never paired with a Bybit trade or vice versa.
 - The publisher independently compares trade event time, adapter receipt time, report generation time, freshness age, max-age bound, symbol, venue, price and size before counting a symbol as freshly verified.
 - A scan is `completed` only when all five symbols have validated candles and a fresh same-venue trade event. Candle-only reports remain partial, with separate successful-candle and freshness counts.
@@ -152,7 +152,7 @@ Added deterministic tests for targeted cache deletion/refill and Binance/Bybit c
 
 ## Transient 429 retry correction — 2026-12-25
 
-The hourly publisher now treats HTTP 429 as retryable only under the bounded attempt/backoff policy. Retry-After is honoured when present; an indicated delay greater than the configured 30-second retry bound causes the publisher to stop and record the failure rather than retry early. HTTP 418 remains non-retryable, and the API adapter's shared cooldown continues to protect the venue. A regression test now covers a 429 followed by success, plus a long Retry-After that must not be retried inside the window.
+The hourly publisher now treats HTTP 429 as retryable only under the bounded attempt/backoff policy. Retry-After is honoured when present; an indicated delay greater than the configured 30-second retry bound causes the publisher to stop and record the failure rather than retry early. HTTP 418 remains non-retryable. The API adapter's shared cooldown continues to protect Binance. A 429 is retried only if the publisher can wait for the full Retry-After within its bounded retry budget; otherwise the attempt is recorded and stopped. Regression tests cover a 429 followed by success and a long Retry-After that must not be retried early.
 
 ## Independent verification checkpoint — 2026-12-25
 
@@ -241,3 +241,19 @@ Read-only error-level logs and text searches for Binance, Bybit, ExchangeDataErr
 ### Corrective work on PR #121
 
 The PR branch now preserves provider HTTP bodies/status/Retry-After, distinguishes 418/429 from transient 5xx, shares a venue-wide cooldown, fails closed instead of using Bybit to evade Binance 403/418/429/451, and uses Bybit only as a separately attributed fallback for eligible non-restriction failures. The publisher honours bounded Retry-After backoff. These changes address the likely failure mechanism, but current live API tests are still required to verify behavior.
+
+## Production 418 finding and independent-provider recovery — 2026-12-25
+
+The owner supplied a live Render UI audit (25 December 2026, local +05:45) showing Binance HTTP 418 for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT on each of 1h, 4h and 1d. All five rows had zero completed candles, no source, and unavailable/stale trade references; the UI suppressed fallback. The owner also observed fresh Coinbase BTC/ETH spot observations and a loaded CoinPaprika catalogue. Bybit's direct Render routes were not independently verified in that audit. These observations are owner-supplied production evidence, not an automated test performed by this PR.
+
+Interpretation: Binance 418 is a Binance egress-IP ban/rate-limit condition. The adapter must honor Retry-After, maintain a venue-wide cooldown, and make no further Binance network calls while the ban is active. Do not rotate IPs, disguise requests, or retry early. This does not require the entire research service to fail if another exchange is independently available and permitted. Bybit Spot can be queried as its own source, with its own timestamps, candles, trade event, validation, and attribution; it must never be used as a proxy for Binance data. Coinbase is a separate available observation source for supported products only and must not be assumed to support all five requested symbols.
+
+The PR now implements this distinction:
+- Binance 418 triggers independently attributed Bybit Spot candle failover in the 1h research-summary route.
+- The multi-timeframe route also permits Bybit candle failover after a Binance 418; Binance 403, 429 and 451 remain fail-closed and do not trigger alternate-provider access.
+- For Bybit candles, the latest trade must also come from Bybit. Cross-venue candle/trade mixing remains rejected.
+- The Binance adapter's shared 418 cooldown remains in force; subsequent symbols do not send more Binance requests during the ban.
+- If Bybit is unavailable, stale, incomplete, or rate-limited, the API returns unavailable/partial diagnostics and never claims fresh success.
+- Tests were added for 418-to-Bybit failover in both research-summary and multi-timeframe paths, including same-venue trade provenance. These tests are added but have not yet executed in CI.
+
+Owner-reported production coverage at audit time: 0/5 Binance scans fresh; 5/5 Binance requests returned 418; 2/2 Coinbase BTC/ETH spot observations were live-verified. Bybit status from Render remained unverified. No production deployment was performed.
