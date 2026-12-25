@@ -270,3 +270,29 @@ def test_http451_access_restriction_pauses_all_binance_endpoints():
         adapter.get_klines("BTCUSDT", "1h", 100)
     assert second.value.status_code == 451
     assert len(calls) == 1
+
+
+def test_get_exchange_info_returns_binance_spot_metadata_without_live_claim():
+    payload = {
+        "timezone": "UTC",
+        "serverTime": 1700000000000,
+        "symbols": [{
+            "symbol": "BTCUSDT", "status": "TRADING",
+            "baseAsset": "BTC", "quoteAsset": "USDT",
+            "isSpotTradingAllowed": True,
+        }],
+    }
+    adapter = BinanceSpotAdapter(http_get=fake_response(payload))
+    result = adapter.get_exchange_info()
+    assert result["exchange"] == "binance"
+    assert result["data_status"] == "exchange_symbol_metadata"
+    assert result["live_verified"] is False
+    assert result["source_timestamp"] is None
+    assert result["symbols"][0]["symbol"] == "BTCUSDT"
+    assert result["source_url"].endswith("/api/v3/exchangeInfo")
+
+
+def test_get_exchange_info_rejects_malformed_metadata():
+    adapter = BinanceSpotAdapter(http_get=fake_response({"symbols": "not-an-array"}))
+    with pytest.raises(ExchangeDataError, match="malformed exchange-info"):
+        adapter.get_exchange_info()
