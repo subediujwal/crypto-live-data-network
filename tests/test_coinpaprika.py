@@ -134,3 +134,34 @@ def test_top_100_normalizes_invalid_optional_metrics_and_unusable_timestamps():
     assert first["source_timestamp"] is None
     assert first["data_status"] == "partial_market_data"
     assert {"volume_24h", "change_24h"} <= set(first["missing_fields"])
+
+
+
+def test_market_mover_ranking_matches_raw_coinpaprika_ticker_values():
+    from datetime import datetime, timezone
+    from app.main import _build_top_market_movers
+
+    now = int(datetime.now(timezone.utc).timestamp())
+    payload = [_ticker(i, (101 - i) * 1000) for i in range(1, 101)]
+    for item in payload:
+        item["last_updated"] = now
+    payload[0]["quotes"]["USD"]["percent_change_24h"] = 15.0
+    payload[1]["quotes"]["USD"]["percent_change_24h"] = 10.0
+    payload[2]["quotes"]["USD"]["percent_change_24h"] = -9.0
+    payload[3]["quotes"]["USD"]["percent_change_24h"] = -20.0
+    payload[4]["symbol"] = "USDT"
+    payload[4]["quotes"]["USD"]["percent_change_24h"] = 50.0
+    payload[5]["symbol"] = "DUP"
+    payload[6]["symbol"] = "DUP"
+
+    provider = CoinPaprikaAdapter(
+        http_get=lambda url, timeout: json.dumps(payload).encode()
+    )
+    top_100 = provider.get_top_market_cap()
+    movers = _build_top_market_movers(top_100["coins"])
+
+    assert [row["symbol"] for row in movers["gainers"][:2]] == ["C1", "C2"]
+    assert [row["change_24h_pct"] for row in movers["losers"][:2]] == [-20.0, -9.0]
+    assert "USDT" not in [row["symbol"] for row in movers["gainers"] + movers["losers"]]
+    assert "DUP" not in [row["symbol"] for row in movers["gainers"] + movers["losers"]]
+    assert all(row["source_timestamp"].endswith("+00:00") for row in movers["gainers"] + movers["losers"])
