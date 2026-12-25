@@ -56,12 +56,14 @@ These four items were explicitly added by the owner and are urgent. Inspect only
 
 ### Priority 3 — Repair Technical Analysis
 - [x] Trace the complete technical-analysis flow from UI controls through frontend requests, API routes, adapters, candle normalization and indicator calculations; see docs/research/MARKET_SEARCH_AND_TECHNICAL_ANALYSIS_AUDIT_2026-12-25.md.
-- [ ] Identify and fix the actual failure(s); do not replace missing data with invented values or static demo output.
-- [ ] Verify supported indicators, timeframe selection, candle ordering/completeness, symbol/venue identity, numeric validation and source timestamps.
-- [ ] Ensure calculations use consistent OHLCV data and do not include unfinished candles where completed candles are required.
-- [ ] Display explicit loading, unavailable, stale, partial and error states with source/freshness information.
-- [ ] Add unit/API/frontend regression tests for normal, malformed, insufficient, stale and unavailable market data.
-- [ ] Verify technical-analysis values against independently calculated fixture examples.
+- [x] Fix the single-timeframe route's candle-finality defect in draft [PR #115](https://github.com/subediujwal/crypto-live-data-network/pull/115): it now obtains Binance server time before the kline path, revalidates cached candles on every response, rejects stale/malformed/gapped windows and never substitutes demo data.
+- [x] Implement fixed-interval validation for supported Binance intervals; weekly/monthly are deliberately excluded until their alignment conventions are handled. Validate exact open-time spacing, Binance inclusive close-time boundaries, OHLC bounds, finite values, non-negative volume, receipt age, source age and symbol/timeframe identity.
+- [x] Recompute indicator input finality from \`close_time < Binance server_time_ms\`; only completed candles reach \`analyze_candles\`. The response now exposes latest completed close, source timestamp semantics, exchange-clock reference, source/receipt ages, completed/input counts, continuity state and cache status/age.
+- [x] Add dedicated symbol/timeframe controls and explicit loading, fresh/partial, stale, restricted, rate-limited and unavailable UI states. Missing indicator values render as unavailable instead of throwing; source, finality and cache metadata are visible.
+- [x] Add candle helper, API and frontend regression cases for normal, malformed, insufficient, stale, partial, gap, OHLC, upstream restriction, cache revalidation and UI provenance behavior.
+- [x] Add independent fixture assertions for RSI, latest close, sample size and EMA-20 recurrence. Isolated local validation: 16 Python candle-integrity tests passed; isolated Node indicator/provenance/error-state checks passed. These are not the full repository suites.
+- [ ] Execute the full Python suite, \`node --check\`, frontend regression suite and route/API tests on the exact PR #115 head. PR #115 run \`51799089009\` / job \`160137837941\` failed before runner allocation (\`steps=null\`, \`logs_url=null\`); no CI test step ran. Issue #112 tracks the blocker.
+- [ ] Perform permitted read-only live Binance verification and desktop/iPhone browser checks after exact-head tests can execute. Do not merge/deploy until release gates and explicit owner approval.
 
 ### Priority 4 — Restore and verify Hourly Analysis
 - [ ] Trace the Hourly Analysis UI, API route, data provider, schedule/refresh mechanism and any stored report/history.
