@@ -51,7 +51,7 @@ _MULTI_TIMEFRAME_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_S
 MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS = 12.0
 _RESEARCH_SUMMARY_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=256)
 _BINANCE_SPOT_UNIVERSE_CACHE = TTLCache(ttl_seconds=60, max_entries=1)
-_BINANCE_SPOT_MARKET_SCREEN_CACHE = TTLCache(ttl_seconds=60, max_entries=1)
+_BINANCE_SPOT_MARKET_SCREEN_CACHE = TTLCache(ttl_seconds=21600, max_entries=1)
 WEB_DIR = Path(__file__).parent / "web"
 app.add_middleware(GlobalRequestBudgetMiddleware)
 app.add_middleware(AccessControlMiddleware)
@@ -580,9 +580,20 @@ def get_binance_spot_market_screen(refresh: bool = Query(default=False)) -> dict
 def get_binance_spot_research_batch(
     offset: int = Query(default=0, ge=0),
     batch_size: int = Query(default=2, ge=1, le=3),
+    screen_generated_at: str | None = Query(default=None),
 ) -> dict:
-    """Research a bounded slice of the ranked screen; offset is a resumable client cursor."""
+    """Research a bounded slice of one screen snapshot; reject stale cursors."""
     screen = get_binance_spot_market_screen()
+    if screen_generated_at and screen_generated_at != screen.get("generated_at"):
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "error": "The market-screen snapshot changed or expired. Refresh the screen before resuming.",
+                "expected_screen_generated_at": screen_generated_at,
+                "current_screen_generated_at": screen.get("generated_at"),
+                "data_status": "cursor_snapshot_mismatch",
+            },
+        )
     markets = screen.get("ranked_markets", [])
     total = len(markets)
     selected = markets[offset:offset + batch_size]
