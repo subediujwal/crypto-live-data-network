@@ -1202,3 +1202,8 @@ Known gaps:
 ## 2026-12-25 — PR #88 main synchronization checkpoint
 
 PR #88 code head `d1e227647eef6f624214990586078b652911afb9` now includes current main ancestry; GitHub reports mergeable=true. PR remains draft. The PR body was corrected so earlier Claude-reported 291 backend tests and 22/22 frontend results are explicitly marked as earlier-head results, not current-head verification. No Actions run was returned for the exact code head; the last observed prior-head job failed without executed steps/logs. Isolated candle continuity, analyst eligibility and cache-timeout checks passed, but the complete repository suite and FastAPI BUY/SELL/HOLD route integration remain unverified. Do not merge or deploy.
+
+
+## 2026-12-25 latest Task A CI result
+
+Latest PR #88 code head is `903fd727bdb916bf828913b0cba02d2cb2b8cf6e`; latest Actions run `51709687389` failed before any steps ran, with zero steps and no retrievable logs. The specific reason was unavailable in the returned job record; earlier runs had account payment/spending-limit annotations. Full backend pytest and FastAPI BUY/SELL/HOLD route verification remain unrun. Isolated candle continuity, analyst eligibility, TTLCache timeout and Binance price-range checks passed but are not repository tests. The signal builder now explicitly forces HOLD if the aggregate request deadline flag is true. Keep PR #88 draft and do not merge/deploy until full exact-head verification.
