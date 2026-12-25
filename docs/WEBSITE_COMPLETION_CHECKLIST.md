@@ -729,6 +729,12 @@ Implementation branch is draft work only; the live site is unchanged.
 - [ ] Keep automated verification NOT VERIFIED until a runner actually executes the test steps. Keep both PRs draft; no merge or deployment.
 
 
+### 2026-12-25 — Candidate shortlist cache integrity
+- [x] Prevent stale cached top-N candidates from producing an incomplete shortlist: stale/malformed cached rows or invalid cached server time now evict the shortlist and trigger a fresh Binance universe request.
+- [x] Add regressions for stale candidate cache refresh and invalid cached server-time refresh.
+- [ ] Run the new regressions and complete backend/frontend suites on the exact current head; GitHub Actions still fails before runner assignment even when the standard hosted label is changed from `ubuntu-latest` to `ubuntu-22.04`.
+- [ ] Verify actual live candidate discovery on the deployed service only after the Binance public-display licence gate and separate deployment authorization are resolved.
+
 ### 2026-12-25 — Binance live market-data licence review
 
 - [x] Located and reviewed Binance API Market Data Terms v1.0 (last updated 2026-12-04), including scope over developer-documentation datasets and derived analytics, non-commercial licence conditions, the restriction on hosting datasets/derivative real-time or historical feeds, attribution and technical-access requirements.
