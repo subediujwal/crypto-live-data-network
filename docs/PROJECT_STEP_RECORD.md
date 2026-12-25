@@ -1509,3 +1509,10 @@ Known gaps:
 - Specific help needed: restore GitHub Actions runner availability for this private repository, or provide an already-authorized no-cost test runner. Do not add paid services or upgrade plans to work around it.
 - Continue source review and deterministic test authoring, but do not merge or deploy until CI actually executes on the exact PR head and passes.
 
+
+
+### 2026-12-25 — AI Future Trade website section
+- Added a dedicated `AI Future Trade` section entry to the homepage hero and resource menu, reusing the existing read-only Binance USD-M Futures scalping route and UI rather than duplicating data-fetching logic.
+- The section presents 1m/5m/15m evidence, candidate discovery, conditional LONG/SHORT/HOLD, indicative levels and evidence-quality reasons. It explicitly states that the current engine is deterministic and rules-based, not a generative AI model.
+- Updated frontend regression coverage for the section title, hero navigation, resource menu entry and honest engine description.
+- Verification remains pending on the exact branch head. No tests are claimed as passed; no merge, deployment, exchange account access or order execution occurred.
