@@ -659,6 +659,13 @@ class BinanceFuturesResearchAdapter:
                 "funding_rate": mark_data.get("lastFundingRate") if isinstance(mark_data, dict) else None,
                 "next_funding_time": self._iso_from_ms(mark_data.get("nextFundingTime")) if isinstance(mark_data, dict) else None,
             }
+            provider_errors = []
+            for component, section in sections.items():
+                if isinstance(section, dict) and isinstance(section.get("error"), dict):
+                    provider_errors.append({"component": component, **section["error"]})
+            for row in timeframes:
+                if isinstance(row.get("error"), dict):
+                    provider_errors.append({"component": f"candles_{row['timeframe']}", **row["error"]})
             result = {
                 "schema_version": "1.0", "research_type": "binance_usdm_futures_scalping_evidence",
                 "exchange": self.exchange, "symbol": normalized,
@@ -666,7 +673,7 @@ class BinanceFuturesResearchAdapter:
                 "source": self.source, "timeframes": timeframes, "recent_trade": trade,
                 "order_book": book, "mark_funding": mark,
                 "open_interest": sections["open_interest"],
-                "server_time": sections["server_time"],
+                "server_time": sections["server_time"], "provider_errors": provider_errors,
                 "endpoint_attempt_count": 8, "cache_status": "fresh", "cache_age_seconds": 0,
                 "limitations": [
                     "Only completed 1m, 5m and 15m Binance USD-M Futures candles are considered.",
