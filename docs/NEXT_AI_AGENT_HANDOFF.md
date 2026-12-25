@@ -1241,3 +1241,17 @@ See `docs/research/MANUAL_CONTINUATION_AUDIT_2026-12-25.md` for the exact read-o
 - Main workflow `51734113747` and later inspected attempt `51735822010` both failed before runner allocation (`runner_id=0`, empty steps). PR #88 head attempts `51710422441` and `51710416607` show the same. These are infrastructure/no-runner outcomes, not executed test failures or passes. Owner should inspect Actions allowance/billing; do not upgrade or spend money without authorization.
 - PR #88 remains draft, head `50f4692e0f0b788f6411a3603abe634d481ab1cb`, base current main, structurally mergeable. Manual review confirms it bounds single-flight cache waiting by the remaining 12-second signal request deadline and adds candle continuity/strict provider parsing. These changes remain unverified by automated tests; do not merge or deploy.
 - Next: restore free Actions runner availability, run full exact-head checks, independently review PR #88, then continue Technical Analysis and Hourly Analysis audits. Provider licensing remains a public-release gate.
+
+
+## 2026-12-25 — Homepage Multi-Market Signals continuation (PR #93)
+
+- Owner's active task is the homepage signal feature, not Top 10 market movers. Keep those PRs/tasks separate.
+- PR #93 remains open/draft: https://github.com/subediujwal/crypto-live-data-network/pull/93. Branch `feat/homepage-multi-coin-signals`; base main at `69e8e1dade2d06162cbd30a2266c88278c361121`.
+- The original home route already mounts the five-market signal panel and loads it on initial `/` navigation, home re-entry, or manual refresh. Five symbols: BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT, SOLUSDT. No browser background polling.
+- Improved the homepage card: directional labels now read CONDITIONAL BUY/SELL; when eligible, the card includes the reference trigger, invalidation, targets and completed-4h-candle activation condition. It explicitly says the setup is not active. The backend summary preserves scenario/evidence, source and event timestamp.
+- Added a single shared deadline for the five parallel symbol scans; remaining future wait shrinks by elapsed time and late results become HOLD/timeout. Deadline is derived from the 12-second candle bundle timeout, Binance adapter timeout and a 3-second margin.
+- Raised the global homepage route budget from 6 to 60 requests/minute to avoid throttling ordinary cached home-page visitors; the five-minute process cache and refresh lock still bound upstream scans. Added a budget regression.
+- Added regression tests for the shared deadline, scenario/evidence mapping and browser rendering of conditional setup details; mobile badge sizing was tightened.
+- Audit: `docs/research/HOMEPAGE_SIGNALS_AUDIT_2026-12-25.md`.
+- Exact-head Actions run 51743589583 and its retry failed with `steps=null`; the step list was empty and log retrieval returned BlobNotFound. No backend pytest, Node tests, JS syntax check or compile step is confirmed to have executed. Latest exact branch head must be rechecked and the full workflow rerun when runner availability is restored.
+- Live Binance provider checks and desktop/iPhone browser rendering remain outstanding. PR stays draft. No merge or production deployment; production deployment requires separate explicit owner approval. No paid resources or spending.
