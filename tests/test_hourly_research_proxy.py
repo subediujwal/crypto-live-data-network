@@ -1,3 +1,6 @@
+import json
+
+import pytest
 from fastapi.testclient import TestClient
 
 from app import main
@@ -168,3 +171,49 @@ def test_archive_fetch_failure_without_any_cached_report_returns_503(monkeypatch
 def test_hourly_research_rejects_unknown_report_name():
     response = client.get("/api/v1/research/hourly/unknown")
     assert response.status_code == 404
+
+
+def test_published_archive_fetch_validates_contract_and_uses_cache_bust(monkeypatch):
+    _reset_cache()
+    payload = _report()
+    calls = []
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, traceback):
+            return False
+
+        def read(self):
+            return json.dumps(payload).encode("utf-8")
+
+    def fake_urlopen(request, timeout):
+        calls.append((request.full_url, timeout, request.get_header("Cache-control")))
+        return Response()
+
+    monkeypatch.setattr(main, "urlopen", fake_urlopen)
+    result = main._fetch_hourly_published_file("latest.json", cache_bust=True)
+    assert result["report_type"] == "hourly_market_research"
+    assert "cacheBust=" in calls[0][0]
+    assert calls[0][1] == main.HOURLY_PUBLISHED_REPORT_TIMEOUT_SECONDS
+    assert calls[0][2] == "no-cache"
+
+
+def test_published_archive_rejects_wrong_hourly_symbol_coverage(monkeypatch):
+    payload = _report()
+    payload["coverage"] = ["BTCUSDT"]
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, traceback):
+            return False
+
+        def read(self):
+            return json.dumps(payload).encode("utf-8")
+
+    monkeypatch.setattr(main, "urlopen", lambda request, timeout: Response())
+    with pytest.raises(RuntimeError, match="unexpected symbol coverage"):
+        main._fetch_hourly_published_file("latest.json")
