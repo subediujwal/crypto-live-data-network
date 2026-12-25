@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from app.analysis.indicators import analyze_candles
 from app.analysis.analyst import TIMEFRAMES, build_analyst_report
 from app.analysis.market_signal import build_market_signal_report
+from app.analysis.futures_scalping import build_futures_scalping_report
 from app.cache import TTLCache
 from app.security import AccessControlMiddleware
 from app.request_budget import GlobalRequestBudgetMiddleware
@@ -274,6 +275,25 @@ def get_binance_futures_research(
     """Fetch a cached, read-only USD-M Futures market research snapshot on demand."""
     try:
         return binance_futures_research_adapter.get_research(symbol, interval=interval, limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except BinanceFuturesResearchError as exc:
+        status = 451 if exc.status_code == 451 else 403 if exc.status_code == 403 else 503 if exc.status_code in (418, 429) else 502
+        headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
+        raise HTTPException(status_code=status, detail={
+            "source": "binance_futures", "error": str(exc),
+            "upstream_status": exc.status_code, "retry_after": exc.retry_after,
+            "data_status": "unavailable",
+        }, headers=headers) from exc
+
+
+@app.get("/api/v1/analysis/futures-scalping/{symbol}", tags=["analysis"])
+def get_futures_scalping_research(symbol: str) -> dict:
+    """Return fail-closed Binance USD-M Futures scalping research; never place orders."""
+    normalized = symbol.strip().upper()
+    try:
+        snapshot = binance_futures_research_adapter.get_scalping_research(normalized)
+        return build_futures_scalping_report(normalized, snapshot)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except BinanceFuturesResearchError as exc:
