@@ -519,3 +519,23 @@ def test_futures_scalping_candidate_universe_stops_if_server_time_is_unavailable
         adapter.get_scalping_candidates(limit=5)
     assert len(calls) == 3
     assert urlparse(calls[-1]).path == "/fapi/v1/time"
+
+
+def test_futures_scalping_snapshot_stops_followup_requests_after_provider_restriction():
+    calls = []
+
+    def http_get(url, timeout):
+        calls.append(url)
+        if urlparse(url).path == "/fapi/v1/time":
+            raise BinanceFuturesResearchError("region restricted", status_code=451)
+        raise AssertionError("No upstream request should follow a provider restriction.")
+
+    adapter = BinanceFuturesResearchAdapter(http_get=http_get)
+    result = adapter.get_scalping_research("BTCUSDT")
+
+    assert len(calls) == 1
+    assert urlparse(calls[0]).path == "/fapi/v1/time"
+    assert result["server_time"]["status"] == "unavailable"
+    assert all(row["status"] == "unavailable" for row in result["timeframes"])
+    assert result["provider_errors"]
+    assert all(error["upstream_status"] == 451 for error in result["provider_errors"])
