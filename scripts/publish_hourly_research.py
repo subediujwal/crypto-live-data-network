@@ -37,10 +37,14 @@ def validate_summary(payload: dict, symbol: str) -> None:
     analysis = payload.get("technical_analysis")
     if not isinstance(request, dict) or request.get("symbol") != symbol:
         raise ValueError("Research API returned a different market symbol.")
+    if request.get("exchange") != "binance" or request.get("fallback_used") is not False:
+        raise ValueError("Hourly archive only accepts Binance Spot primary data; Bybit fallback is not eligible.")
     if request.get("timeframe") != TIMEFRAME:
         raise ValueError("Research API returned a different timeframe.")
     if not isinstance(window, dict) or not isinstance(analysis, dict):
         raise ValueError("Research API omitted the candle window or technical analysis.")
+    if window.get("exchange") != "binance":
+        raise ValueError("Hourly archive only accepts Binance Spot candle windows.")
     if window.get("completion_time_reference") != "exchange_server_time":
         raise ValueError("Candle finality is not verified against exchange server time.")
     if window.get("completed_candles_only") is not True or analysis.get("completed_candles_only") is not True:
