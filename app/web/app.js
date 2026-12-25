@@ -732,9 +732,9 @@ function scannerRestoreState(screen){
  try{
   const saved=JSON.parse(sessionStorage.getItem(SCANNER_STATE_KEY)||"null");
   if(saved&&saved.generated_at===screen.generated_at){
-   scannerOffset=Math.max(0,Number(saved.offset)||0);
-   scannerFinished=saved.finished===true;
-   scannerResults=saved.results&&typeof saved.results==="object"?saved.results:{};
+   scannerOffset=Math.min(screen.ranked_markets.length,Math.max(0,Number(saved.offset)||0));
+   scannerFinished=saved.finished===true&&scannerOffset>=screen.ranked_markets.length;
+   scannerResults=saved.results&&typeof saved.results==="object"&&!Array.isArray(saved.results)?saved.results:{};
    return true;
   }
  }catch{}
@@ -742,13 +742,20 @@ function scannerRestoreState(screen){
 }
 function renderScannerCoverage(extra=""){
  const coverage=scannerScreen?.coverage||{};
+ const outcomes=Object.values(scannerResults);
+ const complete=outcomes.filter(x=>x.status==="complete").length;
+ const incomplete=outcomes.filter(x=>x.status==="incomplete").length;
+ const unavailable=outcomes.filter(x=>x.status==="unavailable").length;
+ const pending=Math.max(0,scannerMarkets.length-outcomes.length);
  $("scanner-coverage").innerHTML=[
   ["Eligible pairs",coverage.eligible_total??"—"],
   ["Screened",coverage.screened??"—"],
   ["Ticker unavailable",coverage.ticker_unavailable??"—"],
   ["Excluded",coverage.excluded??"—"],
-  ["Detailed research complete",Object.values(scannerResults).filter(x=>x.status==="complete").length],
-  ["Research incomplete / unavailable",Object.values(scannerResults).filter(x=>x.status!=="complete").length],
+  ["Research complete",complete],
+  ["Incomplete · HOLD",incomplete],
+  ["Research unavailable",unavailable],
+  ["Research pending",pending],
   ["Research cursor",scannerOffset+"/"+(scannerMarkets.length||0)]
  ].map(([label,value])=>'<article><span>'+safe(label)+'</span><b>'+safe(value)+'</b></article>').join("");
  if(extra)$("scanner-status").textContent=extra;
