@@ -1212,3 +1212,8 @@ Latest PR #88 code head is `903fd727bdb916bf828913b0cba02d2cb2b8cf6e`; latest Ac
 ## 2026-12-25 latest Task A code/CI checkpoint
 
 PR #88 code head `91e08d081a9ba730de340be1b5a63d6d76bd5d07`; latest code change bounds Binance server-time cache-lock waiting within the caller deadline. Exact-head Actions run `51710218500` failed before steps (zero steps, no retrievable logs). Isolated candle, analyst eligibility, cache timeout and Binance price-range checks passed, but no repository test suite has run on this head. Full pytest, FastAPI BUY/SELL/HOLD routes, frontend tests and compile checks remain open. PR #88 stays draft; do not merge/deploy.
+
+
+## 2026-12-25 — PR #90 Technical Analysis / Hourly Analysis checkpoint
+
+PR #90: https://github.com/subediujwal/crypto-live-data-network/pull/90, branch `feat/technical-hourly-data-integrity`. Public Binance technical analysis now requires server-time-bounded, contiguous fixed-interval candles; the AI research summary validates Binance candles and Bybit fallback candles with their own provider close-time conventions. Monthly 1M is explicitly unsupported rather than approximated. Completed-candle counts and close-boundary metadata are returned. Hourly UI now accurately describes on-demand cache generation; the GitHub Actions archive workflow is manual-only, and history/cache are process-local. Exact-head Actions run `51712848323` failed before runner allocation (runner_id=0, zero steps/logs); full tests remain unrun. Isolated Python continuity checks passed. PR remains draft and must not be merged/deployed until full test and smoke gates pass. Do not claim an automatic hourly schedule or durable history.
