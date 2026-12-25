@@ -52,8 +52,12 @@ def _valid_window(market, symbol, interval, now):
     if not -5_000 <= server_age <= 30_000:
         raise ValueError("Bybit exchange server-time evidence is stale or clock-skewed.")
     reported_age = market.get("source_age_ms")
-    if isinstance(reported_age, bool) or not isinstance(reported_age, int) or abs(server_age - reported_age) > 2_000:
-        raise ValueError("Bybit server-time age does not match its receipt timestamp.")
+    server_ms = market.get("source_timestamp_ms")
+    if (isinstance(reported_age, bool) or not isinstance(reported_age, int)
+            or abs(server_age - reported_age) > 2_000
+            or isinstance(server_ms, bool) or not isinstance(server_ms, int)
+            or abs(int(server.timestamp() * 1000) - server_ms) > 1_000):
+        raise ValueError("Bybit server-time evidence does not match its receipt timestamp or millisecond value.")
 
     step = INTERVAL_MS[interval]
     previous_open = None
@@ -68,6 +72,8 @@ def _valid_window(market, symbol, interval, now):
         opened_ms = int(opened.timestamp() * 1000)
         if opened_ms % step or int((closed - opened).total_seconds() * 1000) != step:
             raise ValueError("Bybit candle boundaries do not match the requested interval.")
+        if opened > server + timedelta(seconds=5):
+            raise ValueError("Bybit candle window contains a future-dated open time.")
         if previous_open is not None and opened_ms - previous_open != step:
             raise ValueError("Bybit candle history is duplicated, out of order, or missing intervals.")
         previous_open = opened_ms
