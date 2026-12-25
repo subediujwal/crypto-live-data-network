@@ -163,7 +163,7 @@ function renderTopMarketMovers(movers,source){
    const age=Number(coin.age_seconds);
    const ageLabel=Number.isFinite(age)?(age<60?age+"s":Math.floor(age/60)+"m")+" old":"age unavailable";
    const sourceTime=coin.source_timestamp?new Date(coin.source_timestamp).toLocaleString():"provider timestamp unavailable";
-   return '<article class="market-mover-row"><span class="market-mover-rank">#'+(index+1)+'</span><span class="market-mover-asset"><b>'+safe(coin.symbol)+'</b><small>'+name+'</small></span><span class="market-mover-values"><b class="'+(change>0?"positive":"negative")+'">'+(change>0?"+":"")+change.toFixed(2)+'%</b><small>'+safe(fmt(coin.price_usd))+'</small><small>Source: '+safe(sourceTime)+' · '+safe(ageLabel)+'</small></span></article>';
+   return '<article class="market-mover-row"><span class="market-mover-rank">#'+(index+1)+'</span><span class="market-mover-asset"><b>'+safe(coin.symbol)+'</b><small>'+name+'</small></span><span class="market-mover-values"><b class="'+(change>0?"positive":"negative")+'">'+(change>0?"+":"")+change.toFixed(2)+'%</b><small>'+safe(fmt(coin.price_usd))+'</small><small>Source: '+safe(source||"aggregated provider")+' · '+safe(sourceTime)+' · '+safe(ageLabel)+'</small></span></article>';
   }).join("");
  };
  if(!movers||!Array.isArray(movers.gainers)||!Array.isArray(movers.losers)){
