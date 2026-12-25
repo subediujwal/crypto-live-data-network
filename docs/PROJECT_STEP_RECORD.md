@@ -1673,3 +1673,11 @@ Known gaps:
 - [ ] Repository pytest and frontend suite remain unexecuted. Exact-head PR run `51797153470` / job `160131700404` on code head `5a4314b5db3bb718d15819740543f23feda4f232` failed before runner allocation (`runner_id=0`, no runner name, `steps=[]`); no test step ran.
 - [ ] PR #107 remains draft; production remains on `main` with auto-deploy disabled. No merge/deploy. Binance data-publication rights remain a release gate.
 
+
+
+### 2026-12-25 — Candidate cache lock safety and ticker freshness disclosure
+- [x] Candidate cache audit found malformed/missing candidate containers could be treated as empty cached lists and stale-cache eviction attempted to reacquire the already-held non-reentrant lock. Both issues fixed; malformed candidate containers now trigger full refresh, and eviction uses the enclosing lock.
+- [x] Added malformed-cache regression test. Targeted isolated Python harness passed stale-list refresh, malformed candidate-container refresh, invalid server-time refresh, and valid cache reuse.
+- [x] Candidate UI now labels the displayed price as a 24h ticker snapshot and explicitly discloses it is not an event-time-verified live trade (`live_verified=false`). The per-pair analysis must verify fresh trade, completed 1m/5m/15m candles, spread and derivatives. Added frontend regression assertions; full Node suite is not executed.
+- [ ] Exact-head CI remains blocked before runner allocation. Code head `c49617d18289263b93a46542666326ba354a24f9`, push run `51797343009` / job `160132308094`, failed with `runner_id=0`, empty runner name and `steps=[]`. No tests ran.
+- [ ] PR #107 remains draft; Render production remains on `main`, auto-deploy and PR previews off. No merge/deploy, spending, secrets or trading actions.
