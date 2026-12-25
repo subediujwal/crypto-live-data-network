@@ -16,8 +16,8 @@ Branch: `fix/hourly-research-scheduled-pipeline`, stacked on draft PR #115.
 
 - The GitHub Actions workflow now declares an hourly UTC schedule (`0 * * * *`) and retains manual dispatch. It publishes the latest attempt, a last-successful report, and bounded 24-run history.
 - `latest.json` records completed, partial or unavailable attempts. `last-successful.json` is updated only when at least one market succeeds, so an all-unavailable run cannot erase the last usable report. `history.json` records venue, fallback and generation mode.
-- The dashboard now reads the persistent GitHub archive through same-origin API proxy endpoints. The API proxy uses a 60-second read cache and can serve a last-good stale fallback if the archive host is temporarily unavailable.
-- Public `force=true` now means “bypass the archive read cache”; it does not invoke Binance or Bybit and does not trigger a report generation. This is safe for the public refresh button and avoids extra provider traffic.
+- The dashboard now reads the persistent private-repository archive through same-origin API proxy endpoints. The API proxy uses a 60-second read cache and can serve a last-good stale fallback if the GitHub API is temporarily unavailable.
+- `force=true` now means “bypass the archive read cache”; it does not invoke Binance or Bybit and does not trigger a report generation. The proxy reads the private repository through the server-side `GITHUB_RESEARCH_READ_TOKEN` and never exposes that token to the browser or response.
 - When the latest attempt has no successful markets, the API returns the last-successful report marked stale, with latest-attempt timestamp/status/errors attached. If no successful report has ever been published, the latest unavailable status is returned honestly.
 - The dashboard now labels actual per-market venue, fallback usage, latest completed candle close, source age, candle finality, schedule/manual generation mode, archive cache state and stale status. The refresh control is labelled “Check latest report”; it reloads the published archive and does not promise to trigger a new market scan.
 - The per-symbol research API now verifies candle continuity and completed-candle finality against the correct venue server clock on every response, including cache hits. Binance uses inclusive close times; Bybit uses exclusive bucket boundaries. Recent trade data is fetched from the same venue as the candle window.
@@ -25,7 +25,7 @@ Branch: `fix/hourly-research-scheduled-pipeline`, stacked on draft PR #115.
 ## Access and safety
 
 - Reading the public archive and checking for a newer published report are public read-only operations.
-- No API token or GitHub secret is required to read the public raw archive.
+- The source repository is private. A server-side fine-grained `GITHUB_RESEARCH_READ_TOKEN` with Contents: read access to this repository is required; the value must remain in the Render environment and must never be logged, returned or placed in frontend code.
 - The publisher's repository write permission is limited to the existing GitHub Actions workflow, which commits only generated report JSON files.
 - The scheduled workflow is in a draft PR and will not run on the default branch until the owner approves and merges it. No manual dispatch was triggered during this audit.
 - No paid runner, billing change, production deployment, trade, order or account access was used.
