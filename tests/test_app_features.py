@@ -259,6 +259,31 @@ def test_coinbase_candle_endpoint_rejects_bad_granularity():
     assert response.status_code == 422
 
 
+def test_server_clocked_and_analyst_payloads_use_distinct_cache_entries(monkeypatch):
+    clock_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    calls = []
+
+    def fake_klines(symbol, interval, limit, *, server_time_ms=None):
+        calls.append(server_time_ms)
+        return _cache_test_market(symbol, interval, limit, server_time_ms)
+
+    monkeypatch.setattr(main_module.binance_adapter, "get_klines", fake_klines)
+
+    raw_payload, raw_status, _raw_age = main_module._get_binance_analysis_payload(
+        "DOGEUSDT", "1h", 60, server_time_ms=clock_ms
+    )
+    analyst_payload, analyst_status, _analyst_age = main_module._get_binance_analysis_payload(
+        "DOGEUSDT", "1h", 60
+    )
+
+    assert raw_status == "fresh"
+    assert raw_payload["analysis"] is None
+    assert analyst_status == "fresh"
+    assert isinstance(analyst_payload["analysis"], dict)
+    assert analyst_payload["analysis"]["completed_candles_only"] is True
+    assert calls == [clock_ms, None]
+
+
 def test_analysis_endpoint_returns_source_aware_indicators(monkeypatch):
     server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
     monkeypatch.setattr(main_module.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
