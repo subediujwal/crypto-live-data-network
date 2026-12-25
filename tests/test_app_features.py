@@ -433,6 +433,8 @@ def test_multi_timeframe_analysis_keeps_each_timeframe_separate(monkeypatch):
     assert all("analysis" in item for item in body["timeframes"])
     assert all(item["completion_time_reference"] == "local_receipt_time" for item in body["timeframes"])
     assert all(item["completion_time_timestamp"] is None for item in body["timeframes"])
+    assert all(item["source_timestamp_semantics"].startswith("open_time and close_time") for item in body["timeframes"])
+    assert all(item["last_completed_candle_close_time"] == candles[-1]["close_time"] for item in body["timeframes"])
     assert body["market_observation"]["live_verified"] is True
     assert body["live_verified"] is True
 
@@ -656,6 +658,8 @@ def test_multi_timeframe_uses_bybit_only_for_failed_binance_interval(monkeypatch
     assert body["timeframes"][1]["source_timestamp"] == "2026-01-01T00:00:00+00:00"
     assert body["timeframes"][1]["completion_time_reference"] == "bybit_response_server_time"
     assert body["timeframes"][1]["completion_time_timestamp"] == "2026-01-01T00:00:00+00:00"
+    assert "exchange server timestamp" in body["timeframes"][1]["source_timestamp_semantics"]
+    assert body["timeframes"][1]["last_completed_candle_close_time"] is None
     assert all(item["live_verified"] is False for item in body["timeframes"])
 
 def test_research_summary_rejects_calendar_month_interval():
