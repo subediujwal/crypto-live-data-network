@@ -356,3 +356,66 @@ test("homepage shows a compact five-market BUY SELL HOLD watchlist from the back
   assert.match(cssForTest, /\.home-market-signal-badge\.hold/);
   assert.doesNotMatch(source, /setInterval\(/);
 });
+
+
+test("homepage signals render conditional trigger, invalidation, targets and activation rule", async () => {
+  const start = source.indexOf("async function loadHomepageSignals(force=false){");
+  const end = source.indexOf("\n}\n\nlet pricesLoading", start);
+  assert.notEqual(start, -1, "homepage signal loader must exist");
+  assert.notEqual(end, -1, "homepage signal loader must be complete");
+  const loaderSource = source.slice(start, end + 2);
+  const elements = new Map([
+    ["home-market-signals-refresh", { disabled: false }],
+    ["home-market-signals-status", { textContent: "" }],
+    ["home-market-signals-results", { innerHTML: "" }],
+    ["home-market-signals-note", { textContent: "" }],
+  ]);
+  const report = {
+    report_type: "homepage_multi_coin_signals",
+    status: "completed",
+    generated_at: "2026-12-25T00:00:00Z",
+    cache_status: "fresh",
+    coverage: ["BTCUSDT", "ETHUSDT"],
+    limitations: ["Research only."],
+    results: [{
+      symbol: "BTCUSDT", signal: "BUY", research_status: "conditional_scenario",
+      price: 90000, quote_currency: "USDT", live_verified: true,
+      source: "Binance Spot", source_timestamp: "2026-12-25T00:00:00Z",
+      data_quality: { reasons: [] },
+      scenario: {
+        entry_reference_range: { trigger: 90500 },
+        invalidation_level: 89000,
+        targets: [92750, 95000],
+        activation_condition: "A completed 4h candle closes above the reference trigger.",
+      },
+    }, {
+      symbol: "ETHUSDT", signal: "HOLD", research_status: "no_opportunity",
+      price: null, quote_currency: "USDT", live_verified: false,
+      data_quality: { reasons: ["No eligible directional setup."] },
+    }],
+  };
+  const context = {
+    homepageSignalsLoading: false,
+    homepageSignalsLoaded: false,
+    homepageSignalsLoadedAt: 0,
+    HOMEPAGE_SIGNALS_REFRESH_MS: 300000,
+    Date,
+    get: async () => report,
+    $: id => elements.get(id),
+    safe: value => String(value ?? ""),
+    fmt: (value, quote) => value == null ? "—" : String(value) + " " + quote,
+    researchDate: value => String(value),
+  };
+  const load = vm.runInNewContext("(" + loaderSource + ")", context);
+  await load();
+  const rendered = elements.get("home-market-signals-results").innerHTML;
+  assert.match(rendered, /BUY/);
+  assert.match(rendered, /Conditional setup · not active/);
+  assert.match(rendered, /Trigger: 90500 USDT/);
+  assert.match(rendered, /Invalidation: 89000 USDT/);
+  assert.match(rendered, /Targets: 92750 USDT \/ 95000 USDT/);
+  assert.match(rendered, /completed 4h candle closes above/);
+  assert.match(rendered, /HOLD/);
+  assert.match(elements.get("home-market-signals-status").textContent, /COMPLETED/);
+  assert.match(elements.get("home-market-signals-note").textContent, /Research only/);
+});
