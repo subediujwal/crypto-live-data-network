@@ -181,3 +181,33 @@ def test_analyst_timeframe_fetches_exchange_clock_before_binance_candles(monkeyp
     assert row["source_timestamp"] == row["latest_completed_candle_close_time"]
     assert len(clock_calls) == 1
     assert candle_calls == [(symbol, "15m", now_ms)]
+
+def test_analyst_report_rejects_indicator_sample_count_mismatch():
+    from app.analysis.analyst import _normalize_timeframes
+
+    generated = "2026-12-25T12:00:00+00:00"
+    server_time_ms = int(datetime.fromisoformat(generated).timestamp() * 1000)
+    source_time_ms = server_time_ms - 1_000
+    row = {
+        "timeframe": "15m",
+        "exchange": "binance",
+        "symbol": "BTCUSDT",
+        "data_status": "historical_ohlcv",
+        "source": "Binance Spot public REST API",
+        "source_url": "https://example.invalid/binance/klines",
+        "received_at": generated,
+        "source_timestamp": source_time_ms,
+        "latest_completed_candle_close_time": source_time_ms,
+        "completion_time_reference": "exchange_server_time",
+        "completion_time_timestamp": generated,
+        "source_age_ms": 1_000,
+        "receipt_age_ms": 0,
+        "completed_candles_only": True,
+        "analysis_candle_count": 59,
+        "analysis": {"sample_size": 60, "completed_candles_only": True},
+    }
+    normalized, successful, missing, duplicates, warnings = _normalize_timeframes([row], "BTCUSDT")
+    assert successful == []
+    assert "15m" in missing
+    assert any("sample count" in warning.lower() for warning in warnings)
+    assert normalized[0]["analysis"] is None
