@@ -6,8 +6,18 @@ from statistics import pstdev
 
 
 def _values(values, minimum=1):
-    result = [float(v) for v in values]
-    if len(result) < minimum or any(not isfinite(v) for v in result):
+    result = []
+    for value in values:
+        if value is None or isinstance(value, bool):
+            raise ValueError("Indicator inputs must contain finite numeric observations.")
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError("Indicator inputs must contain finite numeric observations.") from exc
+        if not isfinite(number):
+            raise ValueError("Indicator inputs must contain finite numeric observations.")
+        result.append(number)
+    if len(result) < minimum:
         raise ValueError(f"At least {minimum} finite observations are required.")
     return result
 
@@ -112,10 +122,19 @@ def analyze_candles(candles):
     # Enforce that true minimum after incomplete candles have been removed.
     if len(candles) < 34:
         raise ValueError("At least 34 completed candles are required for the analysis summary.")
+    required = ("open", "high", "low", "close", "volume")
+    if any(not isinstance(candle, dict) or any(field not in candle for field in required) for candle in candles):
+        raise ValueError("Every candle must contain complete OHLCV fields.")
+    opens = _values([c["open"] for c in candles], 34)
+    highs = _values([c["high"] for c in candles], 34)
+    lows = _values([c["low"] for c in candles], 34)
     closes = _values([c["close"] for c in candles], 34)
-    highs = [float(c["high"]) for c in candles]
-    lows = [float(c["low"]) for c in candles]
-    volumes = [float(c["volume"]) for c in candles]
+    volumes = _values([c["volume"] for c in candles], 34)
+    for opened, high, low, close, volume in zip(opens, highs, lows, closes, volumes):
+        if min(opened, high, low, close) <= 0 or volume < 0:
+            raise ValueError("OHLC prices must be positive and volume must be non-negative.")
+        if high < max(opened, low, close) or low > min(opened, high, close):
+            raise ValueError("Candle OHLC bounds are inconsistent.")
     latest = closes[-1]
     rsi_values = rsi(closes, 14)
     macd_values = macd(closes)
