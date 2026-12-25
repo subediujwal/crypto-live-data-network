@@ -1388,3 +1388,11 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Render auto-deploy remains disabled; no additional resources or paid services were created.
 - Remaining verification caveats: GitHub Actions runner provisioning prevented automated tests from running; browser/device rendering and actual client asset fetches are not independently confirmed because the available web retrieval client cannot access the Render host. Ask the owner to open the website and hard-refresh, then use request logs to confirm fingerprinted CSS/JS requests if needed.
 - Do not claim CI tests passed. Eight static source checks passed before merge; these are not a substitute for test execution.
+
+
+## 2026-12-25 — Futures scalping evidence-gate correction
+
+- The scalping evaluator now requires positive, fresh Binance USD-M open interest for the exact requested symbol. It also requires explicit Binance Futures venue/symbol identity on mark/funding and order-book observations; the adapter adds those identifiers. Missing, stale, or mismatched evidence returns HOLD and suppresses risk levels.
+- Regression fixtures now include all required evidence; new tests cover wrong-symbol/stale open interest and wrong venue/symbol mark/order-book evidence.
+- Latest exact-head Actions run `51793161091` failed before runner allocation (`steps=null`, no logs), including a retry. Tests remain unexecuted/unverified. Check current branch head and Actions before proceeding; do not claim success from runner setup failures.
+- PR #107 remains draft. No production merge/deploy is authorized. Live Binance Futures endpoint verification, historical out-of-sample testing, provider rights review and mobile/browser verification remain outstanding.
