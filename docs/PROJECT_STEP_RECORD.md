@@ -1371,3 +1371,12 @@ Known gaps:
 - PR #88 already includes candle continuity validation; avoid duplicating it. PR #88 remains draft/unmerged and exact-head CI is unverified.
 - Audit report: docs/research/MARKET_SEARCH_AND_TECHNICAL_ANALYSIS_AUDIT_2026-12-25.md (commit ad892852af5aeac66654bc635343546ebc166914).
 - No application code, paid resources, secrets or production configuration changed in this audit.
+
+
+## 2026-12-25 — Bybit refusal handling (claude/integrated-feed-reliability)
+
+- Changed `app/exchanges/bybit.py`: a 403 or 429 now pauses all Bybit calls (Retry-After, else 600 s / 60 s); malformed ticker payloads raise a source error instead of crashing. Added `tests/test_bybit_resilience.py`.
+- VERIFIED: adapter-level tests run locally. NOT VERIFIED: the eight FastAPI test modules (FastAPI not installed in this environment), live Bybit/Binance connectivity, Render configuration. No deployment.
+- Bybit documents HTTP 403 for US IP addresses. Whether the Render service runs from a US region is NOT VERIFIED.
+- Open: `/api/v1/candles/{symbol}` judges candle finality by local receipt time; recent Actions runs on feature branches fail within seconds (earlier records report zero steps).
+- The separate website repository `New-research` has its own branch of the same name with freshness and reliability fixes.

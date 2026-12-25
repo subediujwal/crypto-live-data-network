@@ -4,6 +4,8 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 import json
+import threading
+import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -19,6 +21,34 @@ class BybitAdapter:
     def __init__(self, http_get=None, timeout_seconds: float = 6.0):
         self._http_get = http_get or self._default_http_get
         self.timeout_seconds = timeout_seconds
+        # One pause shared by every Bybit endpoint on this adapter instance.
+        self._cooldown_lock = threading.Lock()
+        self._cooldown_until = 0.0
+        self._cooldown_status = 429
+
+    def _fetch(self, url: str, timeout: float) -> bytes:
+        """Fetch from Bybit, pausing after a refusal (403 block or 429 limit)."""
+        with self._cooldown_lock:
+            remaining = self._cooldown_until - time.monotonic()
+            status = self._cooldown_status
+        if remaining > 0:
+            raise ExchangeDataError("Bybit requests paused after a refusal.", status_code=status,
+                                    retry_after=str(max(1, int(remaining + 0.999))))
+        try:
+            return self._http_get(url, timeout)
+        except ExchangeDataError as exc:
+            if exc.status_code not in (403, 429):
+                raise
+            try:
+                delay = max(1.0, min(86400.0, float(exc.retry_after)))
+            except (TypeError, ValueError):
+                # Bybit documents a 403 for restricted (including US) IP addresses.
+                delay = 600.0 if exc.status_code == 403 else 60.0
+            with self._cooldown_lock:
+                self._cooldown_until = time.monotonic() + delay
+                self._cooldown_status = exc.status_code
+            raise ExchangeDataError(str(exc), status_code=exc.status_code,
+                                    retry_after=str(int(delay + 0.999))) from exc
 
     @staticmethod
     def _default_http_get(url: str, timeout: float) -> bytes:
@@ -40,15 +70,17 @@ class BybitAdapter:
             raise ValueError("category must be spot, linear, or inverse.")
         url = f"{self.base_url}/v5/market/tickers?{urlencode({'category': category, 'symbol': normalized})}"
         try:
-            payload = json.loads(self._http_get(url, self.timeout_seconds).decode("utf-8"))
+            payload = json.loads(self._fetch(url, self.timeout_seconds).decode("utf-8"))
         except ExchangeDataError:
             raise
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ExchangeDataError("Bybit returned malformed JSON.") from exc
         if not isinstance(payload, dict) or payload.get("retCode") != 0:
             raise ExchangeDataError("Bybit returned an unsuccessful market-data response.")
-        rows = payload.get("result", {}).get("list", [])
-        if not isinstance(rows, list) or not rows or rows[0].get("symbol") != normalized:
+        result = payload.get("result")
+        rows = result.get("list") if isinstance(result, dict) else None
+        if (not isinstance(rows, list) or not rows or not isinstance(rows[0], dict)
+                or rows[0].get("symbol") != normalized):
             raise ExchangeDataError("Bybit returned no ticker for the requested symbol.")
         row = rows[0]
         def number(field, allow_negative=False):
@@ -83,7 +115,7 @@ class BybitAdapter:
 
         url = f"{self.base_url}/v5/market/recent-trade?{urlencode({'category': category, 'symbol': normalized, 'limit': 1})}"
         try:
-            payload = json.loads(self._http_get(url, self.timeout_seconds).decode("utf-8"))
+            payload = json.loads(self._fetch(url, self.timeout_seconds).decode("utf-8"))
         except ExchangeDataError:
             raise
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -168,7 +200,7 @@ class BybitAdapter:
         provider_interval, interval_seconds = intervals[interval]
         url = f"{self.base_url}/v5/market/kline?{urlencode({'category': category, 'symbol': normalized, 'interval': provider_interval, 'limit': limit})}"
         try:
-            payload = json.loads(self._http_get(url, self.timeout_seconds if timeout_seconds is None else timeout_seconds).decode("utf-8"))
+            payload = json.loads(self._fetch(url, self.timeout_seconds if timeout_seconds is None else timeout_seconds).decode("utf-8"))
         except ExchangeDataError:
             raise
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
