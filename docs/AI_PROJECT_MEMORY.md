@@ -103,3 +103,15 @@ Build a reliable, secure cryptocurrency market-data and research workspace for C
 - Verification limitation: GitHub Actions exact-head run 51766287625 failed before runner allocation; job 160032903888 has steps=null. Automated tests were NOT executed and must not be reported as passed. Prior source-level syntax/static checks remain the only local verification.
 - Post-deploy discrepancy requiring follow-up: the web retrieval inspection of the public root URL still returned the previous research-first homepage content even after Render reported the new commit live. This may be retrieval/cache staleness, but end-user browser rendering has not yet been independently confirmed. Ask owner to hard-refresh / use a private tab and capture screenshot if old view persists; then inspect actual response/cache/static asset paths before further changes.
 - Do not redeploy for documentation-only commits; Render autoDeploy is off. Do not modify the separate New-research repository.
+
+
+## Continuation verification — 2026-12-25 18:06 NPT
+- Re-identified the canonical repository from the installed GitHub account: `subediujwal/crypto-live-data-network` (private; default branch `main`). The previously assumed `subediujwal/crypto-live-data` repository does not exist.
+- Current main head at inspection: `5d42ccd68e4ba2438d3725806db827869e391809`; latest application release commit remains `fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11`.
+- Render service `srv-dcme15bl550s738dak50` is the existing Free Python web service, tracks `main`, region Singapore, one instance, auto-deploy disabled. Latest deployment `dep-dcn40vkipgvc73b8d8ng` is marked `live` on the cache-busting commit. No deployment was triggered in this continuation.
+- Main HTML references fingerprinted assets `/static/styles.css?v=60017fdc7fbdd293` and `/static/app.js?v=113d338b550fe325`. Render request-log queries after the deployment returned no matching request records, so actual browser asset fetch/render remains unverified. The public URL could not be retrieved by the web inspection client; this is not evidence that the service is down.
+- PR #102 (New-research asset migration) and PR #103 (dynamic Binance Spot scanner) are open drafts. PR #103 still needs exact-head CI, browser/live endpoint verification and coverage validation; do not merge or deploy it.
+- The candidate Top 10 Gainers/Losers branch `feat/top-gainers-losers-dashboard` is 288 commits behind main and diverged (18 ahead / 288 behind); do not merge it as-is. Port only after fresh main-based review.
+- Technical Analysis / Hourly candidate PR #90 remains draft and has no verified full test run. Its record also identifies unresolved provider redistribution/licensing gates. Do not treat public Binance/CoinLore redistribution as cleared or enable the hourly archive.
+- No app code, production settings, secrets, paid resources, or trading functionality changed during this audit.
+- Next: continue from the authoritative checklist, use a fresh main-based branch for any port, and obtain real browser/network evidence for the deployed cache-busting assets before marking the homepage display gate complete.

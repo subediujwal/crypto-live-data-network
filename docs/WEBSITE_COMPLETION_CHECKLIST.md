@@ -612,3 +612,13 @@ Implementation branch is draft work only; the live site is unchanged.
 - Verification limitation: GitHub Actions exact-head run 51766287625 failed before runner allocation; job 160032903888 has steps=null. Automated tests were NOT executed and must not be reported as passed. Prior source-level syntax/static checks remain the only local verification.
 - Post-deploy discrepancy requiring follow-up: the web retrieval inspection of the public root URL still returned the previous research-first homepage content even after Render reported the new commit live. This may be retrieval/cache staleness, but end-user browser rendering has not yet been independently confirmed. Ask owner to hard-refresh / use a private tab and capture screenshot if old view persists; then inspect actual response/cache/static asset paths before further changes.
 - Do not redeploy for documentation-only commits; Render autoDeploy is off. Do not modify the separate New-research repository.
+
+
+## 2026-12-25 continuation audit checkpoint
+- [x] Reconfirm canonical private repository, main head, Render service identity and latest deployment record.
+- [x] Verify main homepage HTML references fingerprinted CSS and JavaScript assets after the cache-busting release.
+- [ ] Confirm actual end-user browser requests and rendering of those fingerprinted assets. Render logs queried for the post-deploy window returned no matching requests; external web retrieval could not access the public Render URL. This remains unverified, not passed.
+- [ ] Do not merge stale Gainers/Losers candidate branch `feat/top-gainers-losers-dashboard` (18 ahead / 288 behind main); port the feature to a fresh main-based branch after source review.
+- [ ] Keep PR #90 Technical Analysis/Hourly work draft until exact-head full tests and independent review pass; provider redistribution/licensing remains an explicit release gate.
+- [ ] Keep PR #103 dynamic scanner draft until exact-head CI, live endpoints, browser workflow, profile coverage and resumability limitations are reviewed.
+- [ ] Keep PR #102 migration draft until the copied website build/tests and long-term production ownership are reviewed.
