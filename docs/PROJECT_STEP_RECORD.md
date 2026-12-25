@@ -1693,12 +1693,12 @@ Known gaps:
 
 ### 2026-12-25 — Technical Analysis server-time repair (draft PR #115)
 
-- Created clean current-main branch `fix/technical-analysis-server-time` and draft PR https://github.com/subediujwal/crypto-live-data-network/pull/115; exact audited head `542d2d5849b0351ba9513f79c8d553c8b0a9931c`.
+- Created clean current-main branch `fix/technical-analysis-server-time` and draft PR https://github.com/subediujwal/crypto-live-data-network/pull/115; exact audited head `663f5fb54aea24ce8dee3ef43c4531a452814532`.
 - Added candle integrity helpers for fixed-interval alignment/continuity, no gaps/duplicates/out-of-order rows, timezone-aware timestamps, Binance inclusive close time, OHLC bounds, finite positive OHLC, non-negative volume and exact integer epoch milliseconds.
 - Single-timeframe Technical Analysis now uses Binance server time on every response including cache hits, recomputes candle completion, analyzes completed candles only, checks source/receipt freshness and emits source/finality/cache metadata. Unsupported weekly/monthly intervals fail with 422. Upstream 403/451 are preserved.
 - UI has dedicated symbol/timeframe controls, null-safe indicator rendering and explicit loading/fresh/partial/stale/restricted/rate-limited/unavailable states with source/receipt/cache details.
 - Added API/helper/frontend regression tests, including independently calculated EMA-20 fixture. Isolated local tests: 16 Python candle helper tests passed; isolated Node formatting/provenance/error-state checks passed. Full repository tests remain unexecuted.
-- CI run `51799089009` / job `160137837941` failed before runner allocation (`steps=null`, `logs_url=null`). Issue #112 updated. No test step ran.
+- CI run `51799527994` / job `160139243497` failed before runner allocation (`steps=null`, `logs_url=null`). Issue #112 updated. No test step ran.
 - Remaining gates: exact-head full Python/API/frontend tests and `node --check`, permitted read-only Binance verification, desktop/iPhone Safari, independent review. Private multi-timeframe analyst route remains separate follow-up. No merge/deploy.
 
 ### 2026-12-25 — AI Future Trade malformed numeric input hardening
