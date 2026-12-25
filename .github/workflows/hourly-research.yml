@@ -39,3 +39,18 @@ jobs:
             git pull --rebase origin main
             git push origin HEAD:main
           fi
+
+      - name: Mark incomplete research as an unsuccessful collection run
+        run: |
+          python - <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          report = json.loads(Path("docs/research/latest.json").read_text(encoding="utf-8"))
+          status = report.get("status")
+          counts = report.get("scan_counts", {})
+          print(json.dumps({"status": status, "scan_counts": counts}))
+          if status != "completed":
+              sys.exit("Hourly research did not complete all five requested symbols.")
+          PY
