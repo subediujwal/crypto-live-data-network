@@ -1351,3 +1351,16 @@ Known gaps:
 - Exact-head Actions run `51710218500` failed before any steps; zero steps and no retrievable logs.
 - Isolated logic checks passed, but full repository pytest and FastAPI BUY/SELL/HOLD route integration remain unverified.
 - PR #88 remains draft; no merge or production deploy.
+
+
+## 2026-12-25 — Homepage multi-market signal watchlist (PR #93)
+
+- Owner requested two changes: keep the 10,000-coin browser off the homepage while retaining backend access, and show analysed coin symbols with BUY/SELL results on the homepage.
+- Baseline audit confirmed the Top 10,000 browser directory and Gainers/Losers UI/request paths were already retired on main. The optional backend snapshot, status and explicit refresh endpoints remain; no changes were needed to restore or move those capabilities.
+- Branch: `feat/homepage-multi-coin-signals`; PR #93: https://github.com/subediujwal/crypto-live-data-network/pull/93; base main commit `31360f508b113958b7a7010fd2c3761efe1fe781`.
+- Added `GET /api/v1/analysis/homepage-signals`, a five-market cached scan for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT. It reuses the existing strict signal builder and server-time verified Binance Spot candle/trade eligibility logic. It never infers a directional result from incomplete, stale, mixed-venue or unavailable data; those rows are HOLD.
+- The homepage renders compact BUY / SELL / HOLD cards, shows price only when the latest same-pair trade is live-verified, and explains data quality. Backend cache is process-local for five minutes; route requests have a shared budget. The full 10,000-coin browser has not been restored.
+- Added backend API/cache regression coverage and frontend markup/loader/CSS assertions.
+- Verification status: NOT GREEN. Actions runs 51735917113 (commit 28244ff...) and 51736039515 (commit c382d25...) ended in failure with zero exposed job steps and no logs. Latest commit after these runs changed bounded timeout values; recheck Actions for the final PR head. Do not interpret the zero-step failures as test failures or as successful tests.
+- No merge, production deployment, paid service, new secret, account access or order execution. Render deployment remains gated by explicit authorization.
+- Next: inspect exact-head CI status; if a runner starts, fix any actual failing step, run backend pytest and Node frontend tests, review final PR diff, then seek merge only after green CI. After merge, keep production deploy separately gated and verify the live homepage/API only after authorization.
