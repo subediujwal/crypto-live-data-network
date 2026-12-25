@@ -46,3 +46,10 @@ Implemented in PR #90:
 6. Verify provider licensing, API CORS and Render deployment/access gates before public release.
 
 No paid services, secrets, account endpoints, trading, orders or production deployment were introduced.
+
+
+## Follow-up static review — 2026-12-25
+
+A further source review of PR #90 found and corrected a separate multi-timeframe response bug: the result builder referenced an undefined local `fallback_used` before the enclosing bundle had returned, and it duplicated completion-time dictionary keys. The same block incorrectly described a provider server timestamp as the last completed candle close. The fix derives fallback status from the timeframe's primary error, preserves the provider timestamp/reference, and reports `last_completed_candle_close_time` as a separate field. Regression assertions were added for Binance primary and Bybit fallback provenance. These tests remain unexecuted.
+
+Exact-head Actions run `51714374721` failed before steps were allocated (zero steps, no logs); no code test result is available. PR #90 remains draft. Full pytest, frontend Node tests, compile checks, and live browser/provider verification remain open.
