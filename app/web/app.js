@@ -504,18 +504,25 @@ async function privateMemoryRequest(path,options={}){
  const headers={Accept:"application/json"};
  if(options.body!==undefined){headers["Content-Type"]="application/json";}
  if(["POST","PATCH","DELETE"].includes(method)){headers["X-CLDN-Memory-Request"]="1";}
- const response=await fetch(API+PRIVATE_MEMORY_BASE+path,{
-  method,cache:"no-store",credentials:"same-origin",headers,
-  body:options.body===undefined?undefined:JSON.stringify(options.body)
- });
- let payload={};
- if(response.status!==204){try{payload=await response.json();}catch{}}
- if(!response.ok){
-  const detail=payload?.detail;
-  const message=typeof detail==="string"?detail:(detail?.message||"Private memory request failed (HTTP "+response.status+").");
-  const error=new Error(message);error.status=response.status;throw error;
- }
- return payload;
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),15000);
+ try{
+  const response=await fetch(API+PRIVATE_MEMORY_BASE+path,{
+   method,cache:"no-store",credentials:"same-origin",headers,signal:controller.signal,
+   body:options.body===undefined?undefined:JSON.stringify(options.body)
+  });
+  let payload={};
+  if(response.status!==204){try{payload=await response.json();}catch{}}
+  if(!response.ok){
+   const detail=payload?.detail;
+   const message=typeof detail==="string"?detail:(detail?.message||"Private memory request failed (HTTP "+response.status+").");
+   const error=new Error(message);error.status=response.status;throw error;
+  }
+  return payload;
+ }catch(error){
+  if(error?.name==="AbortError")throw new Error("Private memory request timed out after 15 seconds.");
+  throw error;
+ }finally{clearTimeout(timer);}
 }
 function renderPrivateMemoryEntries(items){
  const target=$("private-memory-entries");
