@@ -22,7 +22,7 @@ The ticker adapter validates rows, skips malformed/duplicate symbols, preserves 
 ## Remaining implementation and release work
 
 - The feature branch now includes a responsive scanner workspace with ranked market rows, ticker gaps, distinct complete/incomplete/unavailable/pending coverage cards, per-symbol evidence reasons, and user-triggered research batches. Pair selection first resolves the base asset to an exact numeric CoinLore ID and opens its detailed `/asset/{id}` profile in a separate tab. If the profile is unavailable, it falls back to `/coin/{symbol}` with Binance Spot candles. USD-quoted pair charts continue to use Coinbase.
-- The UI aggregates outcomes across batches and restores cursor/results from sessionStorage only when the exact same screen snapshot is returned. This is browser-tab session persistence, not cross-tab or durable server storage. The user advances batches explicitly; there is no automatic full-universe loop or background worker.
+- The UI aggregates outcomes across batches and restores cursor/results from sessionStorage only when the exact same screen snapshot is returned. This is browser-tab session persistence, not cross-tab or durable server storage. Users can request one batch manually or start a paced full-universe browser loop: one batch (up to three pairs) every 15 seconds, roughly four requests/minute, below the six/minute shared API budget. The tab must remain open; the loop stops on errors, cursor anomalies or user pause. It is not a server-side background worker.
 - Shared process-local request budgets bound public load: screen endpoint 2 requests/minute and research-batch endpoint 6 requests/minute. Honor Retry-After; no tight-loop retries.
 - Add aggregate scan-run status/coverage across multiple batch calls, including durable last-success time if an allowed free-tier mechanism is feasible.
 - Review leveraged-token classification against exchange metadata.
@@ -65,3 +65,10 @@ The ticker adapter validates rows, skips malformed/duplicate symbols, preserves 
 - Fixed the numeric-ID regex in the scanner handler; aligned the `/coin/{symbol}` route, chart input, and scanner symbol validation to support up to 30-character Binance symbols.
 - Executed the actual scanner frontend regression test callback in an isolated V8 harness: PASS for cursor persistence, reason rendering, exact BTC base-asset profile resolution, and fallback to ETHUSDT pair chart. Scanner structural assertions also passed. app.js and frontend test syntax parsing pass.
 - Latest exact-head Actions run `51778812969` targeted `565dd8ab1fb5fe63b32de9b6337ae9abf12f04c9` and failed; job `160073156664` returned steps=null, and log retrieval returned 404 BlobNotFound. No test command output exists; CI remains NOT VERIFIED.
+
+
+## 2026-12-25 — User-started full-universe research loop
+
+- Added Run full research and Pause controls. A user explicitly starts the browser-side loop; it requests up to three pairs per batch at 15-second intervals (about four batches/minute, below the shared six/minute API budget). Manual next-batch remains available.
+- Loop stops on any failed batch, HTTP 409 snapshot mismatch, cursor non-advancement, or user pause. It resumes from the sessionStorage cursor when the user starts it again. No background worker, auto-start on page load or server-side scheduled scan is introduced; the browser tab must remain open.
+- Added regression coverage for a two-batch full scan, the 15-second pacing, pause after the current batch, and the existing snapshot/reason/profile/chart behaviors. Actual test callbacks passed in an isolated V8 harness; full Node/Python test suites remain blocked by GitHub Actions runner provisioning and unavailable local clone.
