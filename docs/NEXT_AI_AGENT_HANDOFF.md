@@ -1396,3 +1396,11 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Regression fixtures now include all required evidence; new tests cover wrong-symbol/stale open interest and wrong venue/symbol mark/order-book evidence.
 - Latest exact-head Actions run `51793161091` failed before runner allocation (`steps=null`, no logs), including a retry. Tests remain unexecuted/unverified. Check current branch head and Actions before proceeding; do not claim success from runner setup failures.
 - PR #107 remains draft. No production merge/deploy is authorized. Live Binance Futures endpoint verification, historical out-of-sample testing, provider rights review and mobile/browser verification remain outstanding.
+
+
+## 2026-12-25 — AI Future Trade section
+
+- A dedicated `AI Future Trade` section is added to the homepage hero and resource menu on branch `feat/binance-futures-scalping-research`, within draft PR #107. It reuses the existing `/api/v1/analysis/futures-scalping/{symbol}` route and candidate scan; it does not duplicate or create an order path.
+- The UI explicitly discloses that the current engine is deterministic/rules-based, not a generative AI model. It presents conditional LONG/SHORT/HOLD only, with source-quality reasons and indicative levels.
+- Frontend regression coverage checks the title, navigation and capability disclosure. Recheck exact-head Actions; test execution and visual browser review remain pending.
+- Do not merge or deploy until tests, live-source checks, historical out-of-sample evaluation, mobile review and licensing/access gates pass. No exchange account, position or order endpoints are enabled.
