@@ -18,7 +18,10 @@ from app.analysis.indicators import analyze_candles
 from app.analysis.analyst import TIMEFRAMES, build_analyst_report
 from app.analysis.market_signal import build_market_signal_report
 from app.cache import TTLCache
-from app.memory.api import router as private_memory_router
+from app.memory.api import (
+    PrivateMemoryNoStoreMiddleware,
+    router as private_memory_router,
+)
 from app.security import AccessControlMiddleware
 from app.request_budget import GlobalRequestBudgetMiddleware
 from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
@@ -51,6 +54,7 @@ _MULTI_TIMEFRAME_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_S
 MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS = 12.0
 _RESEARCH_SUMMARY_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=256)
 WEB_DIR = Path(__file__).parent / "web"
+app.add_middleware(PrivateMemoryNoStoreMiddleware)
 app.add_middleware(GlobalRequestBudgetMiddleware)
 app.add_middleware(AccessControlMiddleware)
 app.add_middleware(
