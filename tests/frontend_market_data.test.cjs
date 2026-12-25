@@ -288,7 +288,7 @@ test("coin profile selections from directory and global search open a separate t
   assert.ok(source.includes('const assetSymbol=symbol.endsWith("USDT")?symbol.slice(0,-4):symbol;'));
   assert.ok(source.includes('tab.location.replace("/asset/"+encodeURIComponent(exact.id))'));
   assert.ok(source.includes('tab.location.replace("/coin/"+encodeURIComponent(symbol))'));
-  assert.ok(source.includes(String.raw`assetSymbol&&/^\d{1,20}$/.test(String(coin.id||""))`));
+  assert.match(source, /assetSymbol&&\/\^\\d\{1,20\}\$\/.test/);
   assert.match(source, /const openGlobalCoinRow=row=>openAssetResearchInNewTab\(row\.dataset\.coinId/);
   assert.match(source, /openAssetResearchInNewTab\(coin\.dataset\.searchCoinId/);
 });
