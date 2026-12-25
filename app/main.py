@@ -858,7 +858,7 @@ def get_research_summary(
         "15m": 900_000, "30m": 1_800_000, "1h": 3_600_000,
         "2h": 7_200_000, "4h": 14_400_000, "6h": 21_600_000,
         "8h": 28_800_000, "12h": 43_200_000, "1d": 86_400_000,
-        "3d": 259_200_000, "1w": 604_800_000,
+        "1w": 604_800_000,
     }
     interval_ms = interval_ms_map.get(interval)
     if interval_ms is None:
@@ -892,9 +892,13 @@ def get_research_summary(
             if market.get("source_age_ms") is None or not -5_000 <= market["source_age_ms"] <= 30_000:
                 raise ExchangeDataError("Bybit candle response server time is stale or clock-skewed.")
             close_time_inclusive = False
+        # Binance and Bybit weekly buckets are aligned to Monday 00:00 UTC,
+        # four days after the Unix epoch's Thursday origin.
+        alignment_offset_ms = 345_600_000 if interval == "1w" else 0
         continuity = continuity_error(
             candles, interval_ms, require_close_time=True,
             close_time_inclusive=close_time_inclusive,
+            alignment_offset_ms=alignment_offset_ms,
         )
         if continuity:
             raise ExchangeDataError(f"Candle continuity validation failed: {continuity}")
