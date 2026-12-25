@@ -1479,3 +1479,9 @@ Known gaps:
 
 - Corrected Reload latest so it requests force_refresh=true instead of simply re-reading the normal cache. Backend enforces the 60-second force-refresh cooldown for complete/partial data and returns cache_status=cached within that window; adaptive 60/15-second partial/unavailable TTLs still apply.
 - Added API test for cache hit inside cooldown and fresh scan after cooldown; frontend test checks force_refresh query. Corrected API limitation wording to reflect adaptive cache TTLs.
+
+
+## 2026-12-25 — Concurrent homepage request fallback
+
+- A visitor previously received 503 whenever another visitor held the refresh lock, even if a valid cached report existed. The route now returns that still-valid report with cache_status=cached and cache age; 503 is reserved for lock contention with no usable cache.
+- Added a lock-contention regression test. This prevents ordinary concurrent page visits from failing while a single refresh is underway.
