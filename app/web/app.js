@@ -61,7 +61,7 @@ function renderHourlyResearch(report){
   :report.status==="completed"
    ?(scheduled?"Latest scheduled research completed.":"Latest published research report loaded.")
    :report.status==="partial"
-    ?"Partial research run: some markets could not be retrieved."
+    ?"Partial research: one or more markets returned shorter candle windows or failed retrieval."
     :"The latest published research attempt could not retrieve market data.";
  $("research-message").textContent=statusCopy+
   (stale&&report.latest_attempt_at?" Latest attempt: "+researchDate(report.latest_attempt_at)+".":"")+
@@ -99,7 +99,7 @@ function renderHourlyResearch(report){
  const cacheLabel=report.cache_status?" · archive cache "+report.cache_status+" ("+researchAge(Number(report.cache_age_seconds)*1000)+")":"";
  const fallbackLabel=report.fallback_used?" · Bybit fallback used":"";
  const attemptLabel=report.latest_attempt_at?" · latest attempt "+researchDate(report.latest_attempt_at)+" ("+safe(report.latest_attempt_status||"unknown")+")":"";
- $("research-provenance").textContent="Generated "+researchDate(report.generated_at)+" · "+modeLabel+" · venues: "+sources+fallbackLabel+cacheLabel+attemptLabel+" · "+(report.reports||[]).length+" successful / "+errors.length+" unavailable. Candle data is historical and never marked live-verified. "+(report.limitations||[]).join(" ");
+ $("research-provenance").textContent="Generated "+researchDate(report.generated_at)+" · "+modeLabel+" · venues: "+sources+fallbackLabel+cacheLabel+attemptLabel+" · "+(report.reports||[]).length+" successful / "+(report.partial_symbols||[]).length+" partial windows / "+errors.length+" unavailable. Candle data is historical and never marked live-verified. "+(report.limitations||[]).join(" ");
 }
 async function loadHourlyResearch(force=false){
  if(hourlyResearchLoading||(!force&&hourlyResearchLoaded))return;
