@@ -1533,3 +1533,12 @@ Known gaps:
 - [x] Add docs/research/TECHNICAL_ANALYSIS_AUDIT_2026-12-25.md and expand docs/DATA_CONTRACT.md.
 - [ ] Full repository tests NOT VERIFIED. An isolated copied-source helper suite reported 26 passed; exact-head run 51802236320 / job 160147874647 was queued at last check, while earlier PR attempts failed before runner allocation. Live Binance/browser/device verification also remains pending.
 - No merge, production deployment, paid services, secrets or trading functionality were introduced. PR #115 stays draft.
+
+
+## Current PR and runner checkpoint — 2026-12-25
+
+- PR #115 Technical Analysis remains draft/open/unmerged on fix/technical-analysis-server-time at head 4c0e93efa050ebb802e3313e0ccbdeef862bc9d1 (43 commits ahead, 0 behind main; 11 changed files). The branch now includes boolean OHLCV rejection, cache invalidation on Binance restrictions, post-validation indicator calculation, distinct raw/analyst caches, malformed provider response handling, corresponding regression tests, and docs/research/TECHNICAL_ANALYSIS_AUDIT_2026-12-25.md. Comment with details posted on PR #115.
+- Exact-head PR Actions run 51802236320 / job 160147874647 completed failure before runner allocation; raw job reports runner_id=0, empty runner_name and steps=[]. No checkout, install, pytest, JavaScript syntax or frontend tests ran. Only a copied-source candle-helper harness reported 26 passed; this is not full repository validation. Live Binance and browser/device checks are also NOT VERIFIED.
+- PR #116 private-memory feature remains draft/open/unmerged. Its latest observed PR run 51802371388 / job 160148319249 and push run 51802374404 / job 160148329410 both failed before runner allocation with runner_id=0, empty runner_name and steps=[]. No tests ran on the updated global documentation head.
+- No-cost unblock remains a functioning GitHub-hosted runner or owner-authorized local checkout/runtime with Python 3.11+ and Node 22. Do not buy runner capacity, change billing, or weaken workflow/security settings.
+- Both PRs remain drafts; production main/Render configuration remain unchanged. No secrets, spend, orders or deployment have occurred.
