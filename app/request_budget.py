@@ -41,7 +41,7 @@ DEFAULT_GLOBAL_REQUEST_BUDGETS = (
     GlobalRequestBudgetRule("analysis-candles", "/api/v1/analysis/binance/", 30, 60),
     GlobalRequestBudgetRule("analysis-candles", "/api/v1/analysis/multi-timeframe/", 30, 60),
     GlobalRequestBudgetRule("analysis-candles", "/api/v1/research/summary/", 30, 60),
-    GlobalRequestBudgetRule("hourly-research", "/api/v1/research/hourly/latest", 6, 60, exact=True),
+    GlobalRequestBudgetRule("analysis-candles", "/api/v1/research/hourly/latest", 30, 60, exact=True),
     GlobalRequestBudgetRule("analyst-report", "/api/v1/analysis/analyst/", 3, 60, private_only=True),
     GlobalRequestBudgetRule("analysis-candles", "/assistant/market/", 30, 60),
     GlobalRequestBudgetRule("coin-directory-search", "/api/v1/coins", 60, 60, exact=True),
