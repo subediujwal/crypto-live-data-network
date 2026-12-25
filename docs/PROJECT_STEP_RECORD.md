@@ -1485,3 +1485,9 @@ Known gaps:
 
 - A visitor previously received 503 whenever another visitor held the refresh lock, even if a valid cached report existed. The route now returns that still-valid report with cache_status=cached and cache age; 503 is reserved for lock contention with no usable cache.
 - Added a lock-contention regression test. This prevents ordinary concurrent page visits from failing while a single refresh is underway.
+
+
+## 2026-12-25 — Homepage signal latest CI blocker
+
+- Application logic head: 15e9758e8ca51d8da73aed7d498a28e6034f639f. Backend regression head: 4b62b1ef5ea314d4fdcf3f1bd7942ed2fa05ef11. Latest PR/docs head at checkpoint: 586bf1da4787bb1e1b958480b852c9b8be67c52d.
+- Actions push run 51745384035 failed without job steps; no tests executed. Prior retries also had no steps. Continue only with static/manual audit until runner allocation is restored; do not merge/deploy.
