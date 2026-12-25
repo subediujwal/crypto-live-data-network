@@ -751,3 +751,9 @@ No new provider was integrated. No free long-term public reusable feed is cleare
 - [x] Top 100 row-level missing fields and overall partial-row count are now visible in the UI.
 - [x] Malformed identity rows are rejected instead of producing a misleading short Top 100 list.
 - [ ] Exact-head tests remain unverified; current code head at this note is 8ebdcb4db21b25d8919db011880dd68c82d4c30f.
+
+## Profile coverage follow-up
+
+- [x] CoinGecko profile response now exposes 12 named section objects, including explicit unavailable records and reasons for unsupported markets/liquidity/social/community/developer/derivatives/on-chain/news sections.
+- [x] UI renders unsupported profile sections as unavailable instead of omitting them silently.
+- [ ] Exact-head tests still required.
