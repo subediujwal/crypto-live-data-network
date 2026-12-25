@@ -24,7 +24,7 @@ Branch: `fix/hourly-research-scheduled-pipeline`, stacked on draft PR #115.
 
 ## Access and safety
 
-- Reading the public archive and checking for a newer published report are public read-only operations.
+- The dashboard same-origin report/history endpoints are read-only for website users; the backend uses a server-side read-only GitHub token to access only the approved private report archive files.
 - The source repository is private. A server-side fine-grained `GITHUB_RESEARCH_READ_TOKEN` with Contents: read access to this repository is required; the value must remain in the Render environment and must never be logged, returned or placed in frontend code.
 - The publisher's repository write permission is limited to the existing GitHub Actions workflow, which commits only generated report JSON files.
 - The scheduled workflow is in a draft PR and will not run on the default branch until the owner approves and merges it. No manual dispatch was triggered during this audit.
