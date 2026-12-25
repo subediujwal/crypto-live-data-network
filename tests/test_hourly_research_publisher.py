@@ -49,7 +49,7 @@ def test_partial_and_unavailable_snapshots_report_exact_counts():
     assert partial["scan_counts"]["symbols_requested"] == 5
     assert partial["scan_counts"]["symbols_scanned_successfully"] == 1
     assert partial["scan_counts"]["symbols_failed"] == 4
-    assert len(partial["errors"]) == 3
+    assert len(partial["errors"]) == 4
     assert partial["scan_counts"]["symbols_with_verified_recent_trade"] == 0
     assert partial["scan_counts"]["fallback_symbols"] == 1
     assert partial["last_successful_scan_at"] == partial["generated_at"]
