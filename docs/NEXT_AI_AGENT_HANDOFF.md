@@ -1300,3 +1300,10 @@ The hourly archive publisher is merged in New-research main but its cron is paus
 - Latest source/test head `ca47a494f157d558c06df437f0d2c3aae6bb74ca` fixes a critical downgrade path: a non-restricted Binance server-time failure previously allowed multi-timeframe candle requests to proceed with `server_time_ms=None`, which caused the adapter to use local receipt time.
 - The route now refuses all candle requests when exchange server time is required but unavailable, reports the server-time error, and does not use Binance or Bybit candles as a local-clock substitute. A regression test covers HTTP 503 and asserts no provider candle calls.
 - Actions runs `51715524827` and `51715522391` were queued; tests remain unverified. Do not merge/deploy without exact-head tests.
+
+
+## 2026-12-25 — Latest canonical PR #90 runner status
+
+- Current PR #90 branch head after documentation updates: 944b74988f1086097870cfc1a25a8687fdb969b1. PR remains draft and GitHub reports structurally mergeable=true.
+- Exact-head Actions run 51715591836 failed before runner allocation; job record has no steps and no retrievable logs. This is not a test failure or a passing result. Earlier API-repository runs have the same runner-allocation issue.
+- Keep PR #90 draft. Do not merge/deploy or re-enable the New-research hourly publisher schedule until a no-cost exact-head CI run executes and passes, the API deployment is separately authorized, and a manual archive run verifies completed candles by exchange server time.
