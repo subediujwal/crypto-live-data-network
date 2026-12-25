@@ -727,3 +727,12 @@ Implementation branch is draft work only; the live site is unchanged.
 - [ ] Execute the new regression tests and full suite on the exact current head. The new push run 51795890770 on befe4283123beaea855d80acda1747b5db6b4050 failed before runner allocation; job 160127713382 has steps=null and logs_url=null. The preceding intermediate run 51795822132 / job 160127492508 failed the same way. No test command ran.
 - [x] Re-audited current PR file lists against main: PR #107 changes 16 application/test/documentation files and does not modify workflows, deployment configuration or secrets; PR #111 changes six theme/documentation/test files and does not modify backend/API behavior or workflows.
 - [ ] Keep automated verification NOT VERIFIED until a runner actually executes the test steps. Keep both PRs draft; no merge or deployment.
+
+
+### 2026-12-25 — Binance live market-data licence review
+
+- [x] Located and reviewed Binance API Market Data Terms v1.0 (last updated 2026-12-04), including scope over developer-documentation datasets and derived analytics, non-commercial licence conditions, the restriction on hosting datasets/derivative real-time or historical feeds, attribution and technical-access requirements.
+- [x] Distinguished the API Market Data Terms from the separate Binance Vision Dataset Terms v1.1 (last updated 2026-12-21). Do not assume the Vision archive terms' AI-processor clause or FAQ publication guidance applies to the live REST API.
+- [x] Added docs/BINANCE_MARKET_DATA_LICENSE_REVIEW.md with source URLs, project-specific implications and the exact written clarification required.
+- [ ] Obtain written Binance clarification or qualified legal review for this non-monetized public website/API and derived real-time research display. Until then, public redistribution clearance remains NOT CLEARED; non-commercial intent alone is insufficient.
+- [ ] Review Coinbase, CoinPaprika, CoinLore and other provider terms independently before marking the complete network licensing gate clear.
