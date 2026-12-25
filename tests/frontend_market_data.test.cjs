@@ -474,7 +474,7 @@ test("Technical Analysis renders null and non-finite indicators as unavailable i
 
 test("numeric formatters preserve valid zero and reject null, booleans, NaN and infinity", () => {
   const start = source.indexOf("const numFmt =");
-  const end = source.indexOf("\\nconst safe", start);
+  const end = source.indexOf("\nconst safe", start);
   assert.notEqual(start, -1);
   assert.notEqual(end, -1);
   const declarations = source.slice(start, end);
@@ -488,5 +488,5 @@ test("numeric formatters preserve valid zero and reject null, booleans, NaN and 
   assert.equal(formatters.indicatorFmt(Infinity), "—");
   assert.equal(formatters.indicatorFmt(0, 2), "0.00");
   assert.equal(formatters.indicatorFmt(1.25, 2, "%"), "1.25%");
-  assert.doesNotMatch(source, /a\\.rsi_14\\.toFixed|a\\.macd\\.toFixed|a\\.atr_14\\.toFixed/);
+  assert.doesNotMatch(source, /a\.rsi_14\.toFixed|a\.macd\.toFixed|a\.atr_14\.toFixed/);
 });
