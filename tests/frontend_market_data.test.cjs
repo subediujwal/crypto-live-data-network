@@ -410,6 +410,7 @@ test("homepage signals render conditional trigger, invalidation, targets and act
   await load();
   const rendered = elements.get("home-market-signals-results").innerHTML;
   assert.match(rendered, /BUY/);
+  assert.match(rendered, /CONDITIONAL BUY/);
   assert.match(rendered, /Conditional setup · not active/);
   assert.match(rendered, /Trigger: 90500 USDT/);
   assert.match(rendered, /Invalidation: 89000 USDT/);
