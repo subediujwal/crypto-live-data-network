@@ -757,3 +757,9 @@ No new provider was integrated. No free long-term public reusable feed is cleare
 - [x] CoinGecko profile response now exposes 12 named section objects, including explicit unavailable records and reasons for unsupported markets/liquidity/social/community/developer/derivatives/on-chain/news sections.
 - [x] UI renders unsupported profile sections as unavailable instead of omitting them silently.
 - [ ] Exact-head tests still required.
+
+## Provider rights update — 2026-12-25
+
+- [x] Rechecked official CoinGecko and CoinMarketCap terms for AI-feed and redistribution scope.
+- [ ] CoinGecko standard/free access does not include redistribution/syndication; CoinMarketCap Basic permits integrated product use for end users but not standalone data-feed distribution. Neither is currently confirmed for the requested third-party ChatGPT feed.
+- [ ] Obtain written rights or adopt a provider-approved private/internal integration before enabling ChatGPT access. No paid plan is authorized.
