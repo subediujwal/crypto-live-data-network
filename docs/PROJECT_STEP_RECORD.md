@@ -1608,3 +1608,13 @@ Known gaps:
 - Automated verification remains blocked: exact-head push run `51795890770` / job `160127713382` failed before runner assignment with `steps=null` and `logs_url=null`. No tests executed. Public GitHub Status showed Actions Operational with no incident reported for 2026-12-25; private repository/org runner settings and entitlement are inaccessible through the connected GitHub permission set.
 - Reviewed Binance API Market Data Terms v1.0 (last updated 2026-12-04). Added `docs/BINANCE_MARKET_DATA_LICENSE_REVIEW.md`; public hosting/redistribution of live REST data and derived feeds is not cleared pending written clarification or qualified legal review. Separate Vision archive terms are not assumed to cover live REST API data.
 - Re-audited PR #107 and #111 file lists against main: no workflow, deployment, billing or secret changes in either branch. Both PRs remain draft and production unchanged.
+
+
+### 2026-12-25 — Candidate shortlist cache integrity correction
+- [x] Audited candidate-discovery cache behavior and found a partial-result risk: the adapter cached only the top-N shortlist, then removed stale rows on cache reads. This could hide lower-ranked eligible contracts that were not part of the cached top-N result.
+- [x] Changed cache handling to return cached candidates only when cached server time is parseable and every cached row remains fresh; otherwise evict the entry and rebuild the universe from Binance.
+- [x] Hardened cached row validation against non-list and non-dictionary cache values.
+- [x] Replaced the stale-cache test with a regression asserting that a stale cached shortlist triggers all three fresh discovery requests; added a second regression for invalid cached server time.
+- [ ] Exact-head pytest and full workflow execution remain unverified. The alternate free hosted runner label `ubuntu-22.04` was tested on head `821284224222c48dcac85188438642d25c21c728`; run `51796329586` / job `160129093365` still failed before runner assignment (`runner_id=0`, no steps). The workflow runner label was restored to `ubuntu-latest` to avoid retaining an ineffective environment change.
+- [ ] Next checks: execute the two new tests and the full suite on a functioning no-cost runtime; verify the deployed route only after licensing and deployment gates are cleared. Production remains on `main`, and no deployment was triggered.
+
