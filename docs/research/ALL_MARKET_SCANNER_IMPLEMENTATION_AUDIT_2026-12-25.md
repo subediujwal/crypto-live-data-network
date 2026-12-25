@@ -140,3 +140,11 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 - Added process-local, cross-visitor request budgets for the public scanner routes: market-screen endpoint 2 requests per 60 seconds; detailed research-batch endpoint 6 requests per 60 seconds. This limits repeated forced cache refreshes and bounds aggregate upstream candle/trade load on the single free Render instance.
 - Added regression coverage for the two default budget rules and their limits. These quotas are instance-local and reset on process restart; they are a coarse protection, not distributed or per-user quotas.
 - Frontend displays API errors and retains the current cursor when a batch is rate-limited or unavailable. Respect Retry-After; do not retry in a tight loop.
+
+
+## 2026-12-25 — Scanner UI logic smoke test and current verification gate
+
+- Executed the scanner UI logic in an isolated V8 harness using mocked screen/batch responses: verified screen rendering, incomplete HOLD evidence reason display, unavailable-symbol reason display, cursor/result persistence, restoration against the same screen timestamp, finished-state button disabling, and separate-tab /coin/BTCUSDT navigation. Result: PASS for this isolated logic harness.
+- Re-ran JavaScript syntax parsing for app/web/app.js and tests/frontend_market_data.test.cjs: both PASS. Static checks confirm one scanner state declaration, one renderer, one loader and one menu item.
+- This does not replace the repository's Node/Python test suites or browser/device verification. Local clone remains blocked by github.com DNS. Latest previous Actions run 51777917421 targeted head 2957c3bfcf5d83497c9207e448598d8a954895f2 and failed with job steps=null / no logs. No Actions run is currently returned for exact head 0b67e4d5e2a2b4c584ae0fc3dec3fe7ca4f34192; automated tests remain NOT VERIFIED.
+- Production Render service remains on main commit fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11 with autoDeploy=no and autoDeployTrigger=off. The scanner branch is not deployed. Public health endpoint was inaccessible from available web/network clients. No deployment, merge or configuration changes were made.
