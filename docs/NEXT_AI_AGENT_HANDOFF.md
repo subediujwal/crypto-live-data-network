@@ -1288,3 +1288,10 @@ See `docs/research/MANUAL_CONTINUATION_AUDIT_2026-12-25.md` for the exact read-o
 
 - The homepage Reload latest button now requests force_refresh=true. Backend cache bypass is limited by a 60-second process-local cooldown for complete/partial snapshots; during cooldown the response explicitly reports cache_status=cached. All-unavailable results retain the 15-second adaptive TTL.
 - Added backend regression for initial scan, immediate forced cache hit, and a new scan after the cooldown. Added frontend regression verifying the query string. Updated the API limitation text to document adaptive cache lifetimes.
+
+
+## 2026-12-25 — Homepage concurrent refresh availability
+
+- Fixed the lock-contention path: while one request performs a refresh, other visitors now receive the still-valid cached report instead of a 503. If there is no unexpired cache, the endpoint still returns bounded 503/Retry-After.
+- Added backend regression test test_homepage_signal_serves_valid_cache_during_another_refresh.
+- The homepage signal now has conditional setup details, adaptive cache expiry, manual force-refresh cooldown, shared five-market deadline and valid-cache concurrency fallback. Full Actions tests remain blocked; do not merge or deploy.
