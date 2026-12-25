@@ -104,11 +104,18 @@ class BinanceSpotAdapter:
             raise ExchangeDataError("Binance connection failed while reading the response.") from exc
 
     def _get_json(self, url: str, timeout_seconds: float | None = None):
-        # Serialize Binance REST calls per process and enforce one adapter-wide
-        # cooldown, so a 429/418 on one endpoint pauses every endpoint.
-        with self._request_lock:
-            now = time.monotonic()
-            remaining = self._cooldown_until - now
+        # The request-gate wait and upstream request share one deadline.
+        budget = self.timeout_seconds if timeout_seconds is None else timeout_seconds
+        if isinstance(budget, bool) or not isinstance(budget, (int, float)) or budget <= 0:
+            raise ValueError("timeout_seconds must be positive.")
+        started = time.monotonic()
+        if not self._request_lock.acquire(timeout=budget):
+            raise ExchangeDataError("Binance request deadline expired while waiting for the shared request gate.")
+        try:
+            remaining_budget = budget - (time.monotonic() - started)
+            if remaining_budget <= 0:
+                raise ExchangeDataError("Binance request deadline expired before upstream IO.")
+            remaining = self._cooldown_until - time.monotonic()
             if remaining > 0:
                 retry_after = str(max(1, int(remaining + 0.999)))
                 raise ExchangeDataError(
@@ -117,7 +124,7 @@ class BinanceSpotAdapter:
                     retry_after=retry_after,
                 )
             try:
-                raw = self._http_get(url, self.timeout_seconds if timeout_seconds is None else timeout_seconds)
+                raw = self._http_get(url, remaining_budget)
             except ExchangeDataError as exc:
                 if exc.status_code in (403, 418, 429, 451):
                     delay = self._retry_delay(exc.retry_after, exc.status_code)
@@ -128,6 +135,8 @@ class BinanceSpotAdapter:
                         retry_after=str(max(1, int(delay + 0.999))),
                     ) from exc
                 raise
+        finally:
+            self._request_lock.release()
 
         try:
             return json.loads(raw.decode("utf-8"))
@@ -178,14 +187,14 @@ class BinanceSpotAdapter:
             raise ExchangeDataError(f"Binance response contains an invalid {field}.")
         return str(number)
 
-    def get_recent_trade(self, symbol: str, max_age_seconds: int = 30) -> dict:
+    def get_recent_trade(self, symbol: str, max_age_seconds: int = 30, *, timeout_seconds: float | None = None) -> dict:
         """Fetch the latest public trade and verify freshness against its event time."""
         normalized = self._validate_symbol(symbol)
         if not isinstance(max_age_seconds, int) or isinstance(max_age_seconds, bool) or not 1 <= max_age_seconds <= 300:
             raise ValueError("max_age_seconds must be between 1 and 300")
         params = urlencode({"symbol": normalized, "limit": 1})
         url = f"{self.base_url}/api/v3/trades?{params}"
-        payload = self._get_json(url)
+        payload = self._get_json(url, timeout_seconds=timeout_seconds)
         if not isinstance(payload, list) or not payload:
             raise ExchangeDataError("Binance returned no recent trade records.")
         trade = payload[-1]
