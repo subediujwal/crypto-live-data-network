@@ -320,7 +320,14 @@ function analysisIndicatorRows(analysis){
 }
 function analysisMetadataText(data){
  const formatTime=value=>{if(!value)return "unavailable";const parsed=Date.parse(value);return Number.isFinite(parsed)?new Date(parsed).toLocaleString():"invalid";};
- const age=value=>value===null||value===undefined||!Number.isFinite(Number(value))?"n/a":Math.round(Number(value))+" ms";
+ const age=value=>{
+  if(value===null||value===undefined||!Number.isFinite(Number(value)))return "n/a";
+  const milliseconds=Number(value),magnitude=Math.abs(milliseconds),future=milliseconds<0?" (future)":"";
+  if(magnitude<1000)return Math.round(milliseconds)+" ms"+future;
+  if(magnitude<60000)return (magnitude/1000).toFixed(1)+" s"+future;
+  if(magnitude<3600000)return (magnitude/60000).toFixed(1)+" min"+future;
+  return (magnitude/3600000).toFixed(2)+" h"+future;
+ };
  const freshness=String(data.freshness?.status||"unknown").toUpperCase();
  const finality=data.completion_time_reference==="exchange_server_time"?"Binance server-time verified":"FINALITY UNVERIFIED";
  const continuity=data.candle_continuity==="verified"?"continuity verified":"continuity unverified";
