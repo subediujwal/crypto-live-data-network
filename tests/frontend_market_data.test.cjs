@@ -434,3 +434,151 @@ test("homepage treats missing 24h changes as unavailable and excludes them from 
   assert.match(elements.get("home-losers").innerHTML, /BET/);
   assert.doesNotMatch(elements.get("home-losers").innerHTML, /BTC|USDT|MISS/);
 });
+
+
+test("homepage process status refreshes while visible and never claims provider connectivity", () => {
+  assert.match(source, /function startHomeHealthRefresh\(\)/);
+  assert.match(source, /window\.setInterval\([\s\S]*?30000/);
+  assert.match(source, /document\.visibilityState==="visible"/);
+  assert.match(source, /provider connectivity not checked/);
+  assert.match(source, /This is not a live exchange connectivity check/);
+  assert.match(html, /PROCESS CHECK/);
+  assert.doesNotMatch(html, /SOURCE CHECK/);
+});
+
+test("hourly research UI describes on-demand cached reports rather than a schedule", () => {
+  const start = html.indexOf('id="hourly-research"');
+  const end = html.indexOf('id="overview"', start);
+  const section = html.slice(start, end);
+  assert.match(section, /ON-DEMAND RESEARCH/);
+  assert.match(section, /Reload latest report/);
+  assert.match(section, /On demand · no automatic schedule/);
+  assert.doesNotMatch(section, /scheduled report|scheduled run|automatic research|hourly target/i);
+  const renderStart = source.indexOf("function renderHourlyResearch(report){");
+  const renderEnd = source.indexOf("\nasync function loadHourlyResearch", renderStart);
+  const renderer = source.slice(renderStart, renderEnd);
+  assert.match(renderer, /cache_status/);
+  assert.match(renderer, /no automatic schedule is running/);
+  assert.doesNotMatch(renderer, /SCHEDULE DELAYED|scheduled research|hourly schedule appears overdue/i);
+});
+
+
+test("Technical Analysis renders null and non-finite indicators as unavailable instead of crashing", async () => {
+  const start = source.indexOf("async function loadAnalysis(){");
+  const end = source.indexOf("\n\nfunction researchObject", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const functionSource = source.slice(start, end);
+  const elements = new Map([
+    ["analysis-result", { innerHTML: "" }],
+    ["chart-symbol", { value: "BTCUSDT" }],
+    ["chart-interval", { value: "1h" }],
+  ]);
+  const context = {
+    $: id => elements.get(id),
+    get: async () => ({ analysis: {
+      rsi_14: null, macd: NaN, macd_signal: undefined, ema_20: null,
+      atr_14: null, trend: null, bollinger_20: null, momentum_pct: null,
+      realized_volatility_pct_per_candle: null, support_levels: null,
+      resistance_levels: null, breakout: null, market_structure: null,
+    }}),
+    numFmt: value => value === null || value === undefined || value === "" ? "—" : String(value),
+    indicatorFmt: (value, digits=2, suffix="") => value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? "—" : Number(value).toFixed(digits)+suffix,
+    safe: value => String(value ?? "").replace(/[<>&"]/g, ""),
+    encodeURIComponent,
+    Number,
+    String,
+  };
+  const loadAnalysis = vm.runInNewContext("(" + functionSource + ")", context);
+  await loadAnalysis();
+  const output = elements.get("analysis-result").innerHTML;
+  assert.match(output, /RSI · 14/);
+  assert.match(output, /MACD SIGNAL/);
+  assert.match(output, /MARKET STRUCTURE/);
+  assert.doesNotMatch(output, /Analysis unavailable/);
+  assert.equal((output.match(/—/g)||[]).length, 14);
+});
+
+test("numeric formatters preserve valid zero and reject null, booleans, NaN and infinity", () => {
+  const start = source.indexOf("const numFmt =");
+  const end = source.indexOf("\nconst safe", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const declarations = source.slice(start, end);
+  const formatters = vm.runInNewContext("(()=>{" + declarations + "; return {numFmt,indicatorFmt};})()");
+  assert.equal(formatters.numFmt(null), "—");
+  assert.equal(formatters.numFmt(undefined), "—");
+  assert.equal(formatters.numFmt(0), "0");
+  assert.equal(formatters.indicatorFmt(null), "—");
+  assert.equal(formatters.indicatorFmt(false), "—");
+  assert.equal(formatters.indicatorFmt(NaN), "—");
+  assert.equal(formatters.indicatorFmt(Infinity), "—");
+  assert.equal(formatters.indicatorFmt(0, 2), "0.00");
+  assert.equal(formatters.indicatorFmt(1.25, 2, "%"), "1.25%");
+  assert.doesNotMatch(source, /a\.rsi_14\.toFixed|a\.macd\.toFixed|a\.atr_14\.toFixed/);
+});
+
+
+test("hourly research renders null indicators as unavailable rather than zero", () => {
+  const helperStart = source.indexOf("const finiteNumber =");
+  const helperEnd = source.indexOf(";\nconst safe", helperStart) + 1;
+  assert.notEqual(helperStart, -1);
+  assert.ok(helperEnd > helperStart);
+  const finiteNumber = vm.runInNewContext("(()=>{" + source.slice(helperStart, helperEnd) + "; return finiteNumber;})()");
+  assert.ok(Number.isNaN(finiteNumber(null)));
+  assert.ok(Number.isNaN(finiteNumber(undefined)));
+  assert.equal(finiteNumber(0), 0);
+
+  const start = source.indexOf("function renderHourlyResearch(report){");
+  const end = source.indexOf("\nasync function loadHourlyResearch", start);
+  const renderSource = source.slice(start, end);
+  const ids = ["research-generated-at","research-next-at","research-status","research-message","research-results","research-provenance"];
+  const elements = new Map(ids.map(id => [id, { textContent: "", innerHTML: "" }]));
+  const context = {
+    $: id => elements.get(id),
+    Date, Number, Array, String, finiteNumber,
+    researchDate: value => value ? new Date(value).toLocaleString() : "Timestamp unavailable",
+    safe: value => String(value ?? "").replace(/[<>&"]/g, ""),
+    fmt: value => value == null ? "—" : String(value),
+  };
+  const render = vm.runInNewContext("(" + renderSource + ")", context);
+  render({
+    generated_at: new Date().toISOString(),
+    status: "completed",
+    reports: [{
+      request: { symbol: "BTCUSDT", timeframe: "1h" },
+      technical_analysis: { rsi_14: null, momentum_pct: { "20_candles": null } },
+      data_quality: { recent_trade_live_verified: false },
+      market_observation: null,
+      candle_window: {},
+    }],
+    coverage: ["BTCUSDT"], errors: [], cache_status: "cached", cache_age_seconds: 10,
+    requested_candles: 100, limitations: [],
+  });
+  const output = elements.get("research-results").innerHTML;
+  assert.match(output, /RSI · 14<\/span><b>—<\/b>/);
+  assert.match(output, /20-CANDLE MOMENTUM<\/span><b class=/);
+  assert.doesNotMatch(output, /0\.0%|0\.0/);
+});
+
+
+test("hourly cached report with missing cache age does not display zero seconds", () => {
+  const helperStart = source.indexOf("const finiteNumber =");
+  const helperEnd = source.indexOf(";\nconst safe", helperStart) + 1;
+  const finiteNumber = vm.runInNewContext("(()=>{" + source.slice(helperStart, helperEnd) + "; return finiteNumber;})()");
+  const start = source.indexOf("function renderHourlyResearch(report){");
+  const end = source.indexOf("\nasync function loadHourlyResearch", start);
+  const renderSource = source.slice(start, end);
+  const ids = ["research-generated-at","research-next-at","research-status","research-message","research-results","research-provenance"];
+  const elements = new Map(ids.map(id => [id, { textContent: "", innerHTML: "" }]));
+  const context = {
+    $: id => elements.get(id), Date, Number, Array, String, finiteNumber,
+    researchDate: value => value ? new Date(value).toLocaleString() : "Timestamp unavailable",
+    safe: value => String(value ?? "").replace(/[<>&"]/g, ""),
+    fmt: value => value == null ? "—" : String(value),
+  };
+  const render = vm.runInNewContext("(" + renderSource + ")", context);
+  render({generated_at:new Date().toISOString(),status:"completed",reports:[],coverage:[],errors:[],cache_status:"cached",cache_age_seconds:null,limitations:[]});
+  assert.match(elements.get("research-status").textContent,/server cache age unavailable/);
+  assert.doesNotMatch(elements.get("research-status").textContent,/server cache 0s/);
+});

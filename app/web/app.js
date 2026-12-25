@@ -1,7 +1,17 @@
 const API = "";
 const $ = (id) => document.getElementById(id);
 const fmt = (value, quote="USD") => { if(value===null||value===undefined||value==="") return "—"; const n = Number(value); if(!Number.isFinite(n)) return "—"; const rendered=new Intl.NumberFormat("en-US",{maximumFractionDigits:n<1?8:2}).format(n); return quote==="USDT" ? rendered+" USDT" : new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:n<1?8:2}).format(n); };
-const numFmt = (value) => Number(value).toLocaleString("en-US",{maximumFractionDigits:4});
+const numFmt = (value) => {
+ if(value===null||value===undefined||value===""||typeof value==="boolean")return "—";
+ const number=Number(value);
+ return Number.isFinite(number)?number.toLocaleString("en-US",{maximumFractionDigits:4}):"—";
+};
+const indicatorFmt = (value,digits=2,suffix="") => {
+ if(value===null||value===undefined||value===""||typeof value==="boolean")return "—";
+ const number=Number(value);
+ return Number.isFinite(number)?number.toFixed(digits)+suffix:"—";
+};
+const finiteNumber = (value) => { if(value===null||value===undefined||value===""||typeof value==="boolean")return NaN; const number=Number(value); return Number.isFinite(number)?number:NaN; };
 const safe = (value) => String(value ?? "").replace(/[<>&"]/g, c=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c]));
 const logoKey = (value) => String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 20);
 function coinLogo(coin){
@@ -21,7 +31,34 @@ document.addEventListener("error",event=>{
 },true);
 
 async function get(path,{timeoutMs=15000}={}){const controller=new AbortController();const duration=Math.max(1000,Number(timeoutMs)||15000);const timer=setTimeout(()=>controller.abort(),duration);try{const r=await fetch(API+path,{cache:"no-store",headers:{Accept:"application/json"},signal:controller.signal});let body={};try{body=await r.json();}catch{}if(!r.ok){const detail=body.detail;const retryAfter=Number(r.headers.get("Retry-After")||detail?.retry_after_seconds||detail?.retry_after||body.retry_after_seconds||0);const message=detail?.error||detail?.message||(typeof detail==="string"?detail:"Request failed (HTTP "+r.status+")");const error=new Error(retryAfter>0?message+" Retry in "+retryAfter+" seconds.":message);error.status=r.status;error.retryAfter=retryAfter;error.setup=detail?.setup;throw error;}return body;}catch(error){if(error?.name==="AbortError")throw new Error("Request timed out after "+Math.round(duration/1000)+" seconds.");throw error;}finally{clearTimeout(timer);}}
-async function loadHealth(){try{const [health,quality]=await Promise.all([get("/api/v1/health"),get("/api/v1/data-quality")]);$("api-health").textContent=health.status.toUpperCase();$("venue-count").textContent=quality.sources_configured;$("network-status").textContent="API online";$("status-copy").textContent=quality.message||"Source status loaded. Review each feed's limitations.";}catch(e){$("network-status").textContent="API unavailable";$("api-health").textContent="Unavailable";$("status-copy").textContent=e.message;}}
+let homeHealthRefreshTimer=null;
+let homeHealthLoading=false;
+async function loadHealth(){
+ if(homeHealthLoading)return;
+ homeHealthLoading=true;
+ const checkedAt=new Date().toLocaleTimeString();
+ try{
+  const [healthResult,qualityResult]=await Promise.allSettled([get("/api/v1/health"),get("/api/v1/data-quality")]);
+  const health=healthResult.status==="fulfilled"?healthResult.value:null;
+  const quality=qualityResult.status==="fulfilled"?qualityResult.value:null;
+  $("api-health").textContent=health?.status?String(health.status).toUpperCase():"Unavailable";
+  $("venue-count").textContent=Number.isInteger(quality?.sources_configured)?String(quality.sources_configured):"Unavailable";
+  $("network-status").textContent=health?.status==="ok"?"API process online":"API process unavailable";
+  const providerState=quality?.status==="configured_not_checked"?"provider connectivity not checked":quality?"provider quality status: "+String(quality.status||"unknown"):"data-quality endpoint unavailable";
+  const healthError=healthResult.status==="rejected"?" · health error: "+healthResult.reason.message:"";
+  $("status-copy").textContent="Checked "+checkedAt+" · "+providerState+". This is not a live exchange connectivity check."+healthError;
+ }finally{homeHealthLoading=false;}
+}
+function startHomeHealthRefresh(){
+ if(homeHealthRefreshTimer!==null)return;
+ homeHealthRefreshTimer=window.setInterval(()=>{
+  if(document.visibilityState==="visible"&&!document.body.dataset.view)loadHealth();
+ },30000);
+ document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState==="visible"&&!document.body.dataset.view)loadHealth();
+ });
+}
+
 
 const HOURLY_RESEARCH_URL="/api/v1/research/hourly/latest";
 const HOURLY_HISTORY_URL="/api/v1/research/hourly/history";
@@ -32,18 +69,19 @@ function researchDate(value){
  return date&&!Number.isNaN(date.getTime())?date.toLocaleString():"Timestamp unavailable";
 }
 function renderHourlyResearch(report){
- const generated=report.generated_at?new Date(report.generated_at):null;
- const validDate=generated&&!Number.isNaN(generated.getTime());
- const ageMs=validDate?Date.now()-generated.getTime():Infinity;
- const next=validDate?new Date(generated.getTime()+3600000):null;
- $("research-generated-at").textContent=researchDate(report.generated_at)+" (local time)";
- $("research-next-at").textContent=next?researchDate(next.toISOString())+(Date.now()>next.getTime()?" · overdue":""):"Not available";
- const state=ageMs>2*3600000?"REPORT STALE":ageMs>75*60000?"SCHEDULE DELAYED":String(report.status||"unknown").toUpperCase();
- $("research-status").textContent=state+" · "+(report.reports||[]).length+"/"+(report.coverage||[]).length+" markets";
- const errors=Array.isArray(report.errors)?report.errors:[];
- const statusCopy=report.status==="completed"?"Latest scheduled research completed.":report.status==="partial"?"Partial research run: some markets could not be retrieved.":"The latest scheduled run could not retrieve market research.";
- $("research-message").textContent=statusCopy+(ageMs>75*60000?" The hourly schedule appears overdue; the last saved report remains visible.":"");
- const cards=(report.reports||[]).map(item=>{
+  const generated=report.generated_at?new Date(report.generated_at):null;
+  const validDate=generated&&!Number.isNaN(generated.getTime());
+  const ageMs=validDate?Date.now()-generated.getTime():Infinity;
+  const cacheAge=finiteNumber(report.cache_age_seconds);
+  const cacheLabel=report.cache_status==="cached"?" · server cache "+(Number.isFinite(cacheAge)?Math.round(cacheAge)+"s":"age unavailable"):report.cache_status==="fresh"?" · generated on request":" · cache status unavailable";
+  $("research-generated-at").textContent=researchDate(report.generated_at)+" (local time)";
+  $("research-next-at").textContent="On demand · no automatic schedule";
+  const state=ageMs>2*3600000?"SAVED REPORT STALE":String(report.status||"unknown").toUpperCase();
+  $("research-status").textContent=state+" · "+(report.reports||[]).length+"/"+(report.coverage||[]).length+" markets"+cacheLabel;
+  const errors=Array.isArray(report.errors)?report.errors:[];
+  const statusCopy=report.status==="completed"?"Latest on-demand research report loaded.":report.status==="partial"?"Partial on-demand research: some markets could not be retrieved.":"The on-demand research request could not retrieve market research.";
+  $("research-message").textContent=statusCopy+(ageMs>2*3600000?" The saved report is older than two hours; no automatic schedule is running.":"");
+  const cards=(report.reports||[]).map(item=>{
   const analysis=item.technical_analysis||{};
   const quality=item.data_quality||{};
   const trade=item.market_observation;
@@ -51,7 +89,7 @@ function renderHourlyResearch(report){
   const price=trade&&trade.price!=null?trade.price:analysis.latest_close;
   const priceLabel=trade&&trade.price!=null?"Latest Binance trade observation":"Last 1h candle close";
   const verified=quality.recent_trade_live_verified===true;
-  const rsi=Number(analysis.rsi_14), momentum=Number(analysis.momentum_pct?.["20_candles"]);
+  const rsi=finiteNumber(analysis.rsi_14), momentum=finiteNumber(analysis.momentum_pct?.["20_candles"]);
   const trend=String(analysis.trend||"unknown").replace(/_/g," ");
   const breakout=String(analysis.breakout||"not available").replace(/_/g," ");
   const structure=String(analysis.market_structure||"not available").replace(/_/g," ");
@@ -66,8 +104,8 @@ function renderHourlyResearch(report){
  }
  $("research-provenance").textContent="Generated "+researchDate(report.generated_at)+" · Source: Binance Spot public REST API · 1h OHLCV · "+(report.requested_candles||100)+" candles per pair · "+(report.reports||[]).length+" successful / "+errors.length+" unavailable. Candle data is historical and never marked live-verified. "+(report.limitations||[]).join(" ");
 }
-async function loadHourlyResearch(force=false){
- if(hourlyResearchLoading||(!force&&hourlyResearchLoaded))return;
+async function loadHourlyResearch(reload=false){
+ if(hourlyResearchLoading||(!reload&&hourlyResearchLoaded))return;
  hourlyResearchLoading=true;
  try{
   const stamp=Date.now();
@@ -280,7 +318,41 @@ async function loadExchangeSnapshots(){
   return '<tr><td class="asset">'+item.name+'</td><td class="pair">'+item.pair+'</td><td>'+fmt(d.last_price,item.quote)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+changeText+'</td><td>'+volume+'</td><td><span class="tag">SNAPSHOT · NOT LIVE-VERIFIED</span><small class="coin-time">'+safe(new Date(d.received_at).toLocaleString())+'</small></td></tr>';
  }).join("");
 }
-async function loadAnalysis(){const target=$("analysis-result");target.innerHTML='<div class="empty">Calculating indicators…</div>';try{const symbol=$("chart-symbol").value.trim().toUpperCase();const interval=$("chart-interval").value;if(!/^[A-Z0-9]{5,20}$/.test(symbol))throw new Error("Enter a valid venue pair such as BTCUSDT.");const d=await get("/api/v1/analysis/binance/"+encodeURIComponent(symbol)+"?interval="+encodeURIComponent(interval)+"&limit=100");const a=d.analysis;const rows=[["RSI · 14",a.rsi_14.toFixed(2)],["MACD",a.macd.toFixed(3)],["MACD SIGNAL",a.macd_signal.toFixed(3)],["EMA · 20",numFmt(a.ema_20)],["ATR · 14",a.atr_14.toFixed(3)],["TREND",a.trend.toUpperCase()],["BB · LOWER",numFmt(a.bollinger_20.lower)],["BB · UPPER",numFmt(a.bollinger_20.upper)],["MOMENTUM · 5",a.momentum_pct["5_candles"].toFixed(2)+"%"],["REALIZED VOLATILITY",a.realized_volatility_pct_per_candle.toFixed(3)+"%"],["SUPPORT",numFmt(a.support_levels[0])],["RESISTANCE",numFmt(a.resistance_levels[0])],["BREAKOUT",a.breakout.toUpperCase()],["MARKET STRUCTURE",a.market_structure.toUpperCase()]];target.innerHTML=rows.map(([k,v])=>'<div class="indicator"><span>'+k+'</span><b>'+v+'</b></div>').join("");}catch(e){target.innerHTML='<div class="empty">Analysis unavailable: '+safe(e.message)+'</div>';}}
+async function loadAnalysis(){
+ const target=$("analysis-result");
+ if(!target)return;
+ target.innerHTML='<div class="empty">Calculating indicators…</div>';
+ try{
+  const symbol=String($("chart-symbol")?.value||"").trim().toUpperCase();
+  const interval=String($("chart-interval")?.value||"");
+  if(!/^[A-Z0-9]{5,20}$/.test(symbol))throw new Error("Enter a valid venue pair such as BTCUSDT.");
+  const data=await get("/api/v1/analysis/binance/"+encodeURIComponent(symbol)+"?interval="+encodeURIComponent(interval)+"&limit=100");
+  const analysis=data?.analysis;
+  if(!analysis||typeof analysis!=="object")throw new Error("Technical-analysis payload is unavailable.");
+  const trend=typeof analysis.trend==="string"&&analysis.trend.trim()?analysis.trend.toUpperCase():"—";
+  const breakout=typeof analysis.breakout==="string"&&analysis.breakout.trim()?analysis.breakout.toUpperCase():"—";
+  const structure=typeof analysis.market_structure==="string"&&analysis.market_structure.trim()?analysis.market_structure.toUpperCase():"—";
+  const rows=[
+   ["RSI · 14",indicatorFmt(analysis.rsi_14,2)],
+   ["MACD",indicatorFmt(analysis.macd,3)],
+   ["MACD SIGNAL",indicatorFmt(analysis.macd_signal,3)],
+   ["EMA · 20",numFmt(analysis.ema_20)],
+   ["ATR · 14",indicatorFmt(analysis.atr_14,3)],
+   ["TREND",trend],
+   ["BB · LOWER",numFmt(analysis.bollinger_20?.lower)],
+   ["BB · UPPER",numFmt(analysis.bollinger_20?.upper)],
+   ["MOMENTUM · 5",indicatorFmt(analysis.momentum_pct?.["5_candles"],2,"%")],
+   ["REALIZED VOLATILITY",indicatorFmt(analysis.realized_volatility_pct_per_candle,3,"%")],
+   ["SUPPORT",numFmt(analysis.support_levels?.[0])],
+   ["RESISTANCE",numFmt(analysis.resistance_levels?.[0])],
+   ["BREAKOUT",breakout],
+   ["MARKET STRUCTURE",structure]
+  ];
+  target.innerHTML=rows.map(([key,value])=>'<div class="indicator"><span>'+key+'</span><b>'+value+'</b></div>').join("");
+ }catch(error){
+  target.innerHTML='<div class="empty">Analysis unavailable: '+safe(error.message)+'</div>';
+ }
+}
 
 function researchObject(section){
  const value=section?.data;
@@ -890,4 +962,4 @@ async function loadChart(){
  }
 }
 const coinMatch=window.location.pathname.match(/^\/coin\/([A-Z0-9]{5,20})$/i);if(coinMatch){document.body.dataset.view="chart";$("chart-symbol").value=coinMatch[1].toUpperCase();}function updateCoinPageLink(){const symbol=$("chart-symbol").value.trim().toUpperCase();$("coin-page-link").href="/coin/"+encodeURIComponent(symbol);}updateCoinPageLink();$("chart-symbol").addEventListener("input",updateCoinPageLink);$("chart-interval").addEventListener("change",loadChart);$("symbol-apply").addEventListener("click",()=>{loadChart();loadAnalysis();});$("chart-symbol").addEventListener("keydown",event=>{if(event.key==="Enter"){loadChart();loadAnalysis();}});window.addEventListener("resize",()=>{if(document.body.dataset.view==="chart"&&$("chart-interval"))loadChart();});if(coinMatch&&document.body.dataset.view==="chart")loadChart();if(coinMatch&&document.body.dataset.view==="analysis")loadAnalysis();
-if(!document.body.dataset.view){loadHealth();loadPrices();loadTopCoins();}
+if(!document.body.dataset.view){loadHealth();startHomeHealthRefresh();loadPrices();loadTopCoins();}
