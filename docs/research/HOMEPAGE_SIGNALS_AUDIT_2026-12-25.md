@@ -18,7 +18,7 @@ PR base: `main` at `69e8e1dade2d06162cbd30a2266c88278c361121`.
 - BUY/SELL is explicitly labelled "CONDITIONAL BUY/SELL". The home card now shows the reference trigger, invalidation level, two targets and the completed-4h-candle activation condition. The setup is not active until that condition is met.
 - The compact API mapping now preserves scenario/evidence details, trade source and event timestamp instead of discarding the conditional setup data.
 - The UI retains HOLD reason text and displays price only when the separate trade observation is live-verified.
-- The API response is cached in process memory for five minutes. The home page refreshes on re-entry after its five-minute client-side interval; manual refresh is available. Process restart clears the cache.
+- The API response is cached in process memory for five minutes when complete, 60 seconds when partial and 15 seconds when all markets are unavailable. The client reads the returned TTL and retries on home re-entry at the matching interval (capped at five minutes); request failures become retryable after 30 seconds. Manual refresh is available. Process restart clears the cache.
 - The homepage endpoint's global request budget was raised from 6 to 60 requests per minute. This is a process-wide visitor limit; a five-minute backend cache and bounded refresh lock prevent each cached page view from causing a new five-market upstream scan. Added a regression for the configured limit.
 - The five symbol jobs now share one total monotonic deadline derived from the 12-second multi-timeframe candle bundle, Binance adapter timeout and a three-second margin. Each future receives only the remaining time; late results fail closed to HOLD/timeout. Added a deterministic fake-future test for decreasing remaining time and cancellation.
 
@@ -35,8 +35,8 @@ PR base: `main` at `69e8e1dade2d06162cbd30a2266c88278c361121`.
 ## Verification status
 
 - Source-level review completed for the route, helper, HTML mount, home-page initialization, manual refresh handler, five-minute re-entry refresh, mobile styles, request budget and tests.
-- Exact-head Actions run `51743589583` for code/test head `de2d5c58f630b733bba13b51009306901c32d644` failed. The job record exposed `steps=null`; the step list was empty and job log retrieval returned `BlobNotFound`. A retry was requested; it also failed without exposing steps. No backend pytest, Node test, JavaScript syntax or compile command can be confirmed as executed. Treat CI as BLOCKED/UNVERIFIED, not as a source-code test failure and not as a pass.
-- A later code commit added the mobile badge adjustment and frontend assertion; exact-head CI must be rerun for the latest head after documentation updates.
+- Exact-head Actions runs `51744230240` (push) and `51744236163` (pull_request) for code/test head `c844b947a19ef1a1e948a0390565e3557700f68d` failed before exposing any steps (`steps=null`). A retry of the pull_request job also failed with no steps. Earlier log retrieval returned `BlobNotFound`. No backend pytest, Node test, JavaScript syntax or compile command can be confirmed as executed. Treat CI as BLOCKED/UNVERIFIED, not as a source-code test failure and not as a pass.
+- The latest code adds adaptive cache expiry; the README and audit/handoff docs have also been updated. The current branch head must be rechecked and exact-head CI rerun once runner availability is restored.
 - No live Binance provider run or real browser/iPhone rendering test was completed in this continuation.
 - Render production service was not deployed. The production deploy is separately gated by explicit owner approval; do not deploy automatically.
 
@@ -52,3 +52,10 @@ PR base: `main` at `69e8e1dade2d06162cbd30a2266c88278c361121`.
 ## Safety and cost boundaries
 
 No exchange credentials, account endpoints, trading orders, automated trading, paid services, subscriptions or Render plan changes were introduced. No production deployment was performed. The signals are deterministic research scenarios, not predictions, win-rate estimates, personal recommendations or executable orders.
+
+
+## Adaptive cache expiry — additional review
+
+- The first adaptive-cache implementation returned 60-second/15-second TTL values but the cache lookup still used the fixed 300-second constant. This mismatch was caught in source review and fixed: cache reuse now reads the TTL stored in the cached report.
+- Added backend regression coverage verifying an all-unavailable cached report older than 15 seconds is refreshed. Added frontend regression coverage verifying partial responses shorten the next home-entry refresh interval to the server-provided 60 seconds.
+- Complete reports retain the five-minute cache; partial reports use 60 seconds; all-unavailable reports use 15 seconds; request failures retry on home re-entry after 30 seconds. There is still no background polling.
