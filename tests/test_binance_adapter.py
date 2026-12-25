@@ -296,3 +296,28 @@ def test_get_exchange_info_rejects_malformed_metadata():
     adapter = BinanceSpotAdapter(http_get=fake_response({"symbols": "not-an-array"}))
     with pytest.raises(ExchangeDataError, match="malformed exchange-info"):
         adapter.get_exchange_info()
+
+
+def test_get_all_24h_stats_normalizes_all_symbols_and_rejects_bad_rows():
+    payload = [
+        {"symbol": "ETHUSDT", "quoteVolume": "5000", "lastPrice": "2500",
+         "priceChangePercent": "2.5", "count": 200},
+        {"symbol": "BTCUSDT", "quoteVolume": "9000", "lastPrice": "90000",
+         "priceChangePercent": "-1.25", "count": 500},
+        {"symbol": "BADUSDT", "quoteVolume": "NaN", "lastPrice": "1",
+         "priceChangePercent": "1", "count": 1},
+        {"symbol": "ETHUSDT", "quoteVolume": "6000", "lastPrice": "2501",
+         "priceChangePercent": "2.6", "count": 201},
+        None,
+    ]
+    result = BinanceSpotAdapter(http_get=fake_response(payload)).get_all_24h_stats()
+    assert result["symbol_count"] == 2
+    assert [row["symbol"] for row in result["symbols"]] == ["BTCUSDT", "ETHUSDT"]
+    assert result["symbols"][0]["quote_volume"] == "9000"
+    assert result["symbols"][0]["live_verified"] is False
+    assert result["source_timestamp"] is None
+
+
+def test_get_all_24h_stats_rejects_non_array_payload():
+    with pytest.raises(ExchangeDataError, match="all-symbol"):
+        BinanceSpotAdapter(http_get=fake_response({"symbol": "BTCUSDT"})).get_all_24h_stats()
