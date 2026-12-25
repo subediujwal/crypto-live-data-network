@@ -1113,7 +1113,7 @@ def get_binance_analysis(
             "completion_time_timestamp": server_time,
             "completed_candles_only": True,
             "candle_continuity": "verified",
-            "data_status": "completed_timestamped_candles" if window_status == "complete" else "partial_candle_window",
+            "data_status": "completed_candle_analysis" if window_status == "complete" else "partial_candle_window",
             "candle_window_status": window_status,
             "live_verified": False,
             "input_candles": len(checked_candles),
