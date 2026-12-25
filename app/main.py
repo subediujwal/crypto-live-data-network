@@ -1068,7 +1068,7 @@ def _analyst_quote_and_base(symbol: str):
     return None, None
 
 
-def _load_analyst_timeframe(symbol: str, interval: str) -> dict:
+def _load_analyst_timeframe(symbol: str, interval: str, server_time_ms: int | None = None) -> dict:
     try:
         payload, cache_status, cache_age = _get_binance_analysis_payload(
             symbol, interval, ANALYST_CANDLE_LIMIT, server_time_ms=server_time_ms
