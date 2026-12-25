@@ -147,6 +147,62 @@ function renderTopCoins(){
  $("top-coins-prev").disabled=topCoinsPage<=1;
  $("top-coins-next").disabled=topCoinsPage>=pages;
 }
+function buildMarketMoverLists(data,limit=10,now=Date.now()){
+ const maxSourceAgeMs=15*60*1000,maxReceiptAgeMs=10*60*1000,futureToleranceMs=5*60*1000;
+ const stable=new Set(["USDT","USDC","DAI","FDUSD","TUSD","USDE","USDS","USDD","PYUSD","USDP","FRAX","USTC","USD1","RLUSD","EURC","EURT","GUSD","LUSD","USDX","USDF"]);
+ const coins=Array.isArray(data?.coins)?data.coins:[];
+ const source=typeof data?.source==="string"?data.source:"Market data provider";
+ const receivedAt=data?.received_at||null,receivedMs=Date.parse(receivedAt||"");
+ const receivedAgeMs=now-receivedMs;
+ const safeLimit=Math.min(20,Math.max(1,Number.isInteger(Number(limit))?Number(limit):10));
+ const empty={source,receivedAt,eligibleCount:0,staleCount:0,invalidCount:0,stablecoinsExcluded:0,duplicatesExcluded:0,gainers:[],losers:[]};
+ if(!coins.length)return {...empty,status:"unavailable",reason:"No market snapshot is available."};
+ if(!Number.isFinite(receivedMs)||receivedAgeMs < -futureToleranceMs||receivedAgeMs>maxReceiptAgeMs)
+  return {...empty,status:"stale",reason:"The market snapshot receipt is missing, in the future or older than 10 minutes."};
+ const seen=new Set(),eligible=[];
+ let staleCount=0,invalidCount=0,stablecoinsExcluded=0,duplicatesExcluded=0;
+ for(const coin of coins){
+  if(!coin||typeof coin!=="object"){invalidCount++;continue;}
+  const id=String(coin.id||"").trim(),name=String(coin.name||"").trim(),symbol=String(coin.symbol||"").trim().toUpperCase();
+  const priceRaw=coin.price_usd,capRaw=coin.market_cap_usd,changeRaw=coin.change_24h_pct;
+  if(!name||!symbol||priceRaw===null||priceRaw===undefined||priceRaw===""||capRaw===null||capRaw===undefined||capRaw===""||changeRaw===null||changeRaw===undefined||changeRaw===""){
+   invalidCount++;continue;
+  }
+  const price=Number(priceRaw),marketCap=Number(capRaw),change=Number(changeRaw);
+  if(!Number.isFinite(price)||price<=0||!Number.isFinite(marketCap)||marketCap<=0||!Number.isFinite(change)){
+   invalidCount++;continue;
+  }
+  if(stable.has(symbol)){stablecoinsExcluded++;continue;}
+  const sourceMs=Date.parse(coin.source_timestamp||""),sourceAgeMs=now-sourceMs;
+  if(!Number.isFinite(sourceMs)||sourceAgeMs < -futureToleranceMs||sourceAgeMs>maxSourceAgeMs){staleCount++;continue;}
+  const key=(id||symbol+":"+name).toLowerCase();
+  if(seen.has(key)){duplicatesExcluded++;continue;}
+  seen.add(key);
+  eligible.push({...coin,_moverChange:change,_moverSourceAgeMs:Math.max(0,sourceAgeMs)});
+ }
+ const rankOf=coin=>{const rank=Number(coin.market_cap_rank);return Number.isFinite(rank)&&rank>0?rank:Number.MAX_SAFE_INTEGER;};
+ const byGainer=(a,b)=>b._moverChange-a._moverChange||rankOf(a)-rankOf(b)||String(a.name).localeCompare(String(b.name));
+ const byLoser=(a,b)=>a._moverChange-b._moverChange||rankOf(a)-rankOf(b)||String(a.name).localeCompare(String(b.name));
+ const status=eligible.length===0?(staleCount>0?"stale":"unavailable"):(staleCount>0||invalidCount>0?"partial":"fresh");
+ return {...empty,status,eligibleCount:eligible.length,staleCount,invalidCount,stablecoinsExcluded,duplicatesExcluded,
+  gainers:eligible.filter(coin=>coin._moverChange>0).sort(byGainer).slice(0,safeLimit),
+  losers:eligible.filter(coin=>coin._moverChange<0).sort(byLoser).slice(0,safeLimit)};
+}
+function marketMoverMarkup(coin){
+ const change=Number(coin._moverChange??coin.change_24h_pct),updated=coin.source_timestamp?new Date(coin.source_timestamp).toLocaleString():"source time unavailable";
+ return '<div class="home-mover-row market-mover-row"><span class="market-mover-asset">'+coinLogo(coin)+'<span><b>'+safe(String(coin.symbol||"").toUpperCase())+'</b><small>'+safe(coin.name)+' · rank #'+safe(coin.market_cap_rank??"—")+'</small></span></span><span class="market-mover-price"><b>'+fmt(coin.price_usd)+'</b><small>Source: '+safe(updated)+'</small></span><strong class="'+(change>0?"positive":"negative")+'">'+(change>0?"+":"")+change.toFixed(2)+'%</strong></div>';
+}
+function renderMarketMoverBoard(data){
+ const gainersNode=$("market-gainers"),losersNode=$("market-losers"),updatedNode=$("market-movers-updated"),provenanceNode=$("market-movers-provenance");
+ if(!gainersNode||!losersNode||!updatedNode||!provenanceNode)return;
+ const result=buildMarketMoverLists(data,10),received=result.receivedAt&&Number.isFinite(Date.parse(result.receivedAt))?new Date(result.receivedAt).toLocaleString():"receipt time unavailable";
+ const status=result.status.toUpperCase();
+ updatedNode.textContent=result.source+" · "+status+" · received "+received;
+ const emptyMessage=result.status==="stale"?"STALE: rankings withheld until fresh source timestamps are available.":result.status==="unavailable"?"No eligible market-mover data is available.":"No eligible positive or negative movers in this snapshot.";
+ gainersNode.innerHTML=result.gainers.map(marketMoverMarkup).join("")||'<div class="home-empty">'+emptyMessage+'</div>';
+ losersNode.innerHTML=result.losers.map(marketMoverMarkup).join("")||'<div class="home-empty">'+emptyMessage+'</div>';
+ provenanceNode.textContent=result.source+" · ranked within the returned Top 100 market-cap snapshot only, not the entire crypto market. Stablecoins are excluded; only positive-price, positive-market-cap assets with finite 24-hour change and source timestamps no older than 15 minutes are eligible. "+result.eligibleCount+" eligible assets; "+result.staleCount+" stale rows and "+result.invalidCount+" incomplete/invalid rows excluded. Aggregated observations are not exchange-specific trades or executable liquidity.";
+}
 function renderHomeMarketBoard(data){
  const leaders=$("home-market-leaders"),gainersNode=$("home-gainers"),losersNode=$("home-losers");
  if(!leaders||!gainersNode||!losersNode)return;
@@ -162,13 +218,13 @@ function renderHomeMarketBoard(data){
   const change=changeOf(c);
   return '<div class="home-asset-row" role="button" tabindex="0" data-home-asset="'+safe(c.id||"")+'" data-home-rank="'+safe(c.market_cap_rank||"")+'">'+coinLogo(c)+'<span class="home-asset-name"><b>'+safe(c.name)+'</b><small>'+safe(String(c.symbol).toUpperCase())+' · #'+safe(c.market_cap_rank??"—")+'</small></span><span class="home-asset-price">'+fmt(c.price_usd)+'</span><span class="home-asset-change '+(change>0?"positive":change<0?"negative":"")+'">'+(Number.isFinite(change)?((change>0?"+":"")+change.toFixed(2)+"%"):"—")+'</span></div>';
  };
- const stable=new Set(["USDT","USDC","DAI","FDUSD","TUSD","USDE","USDS","USDD","PYUSD","USDP","FRAX","USTC"]);
- const movers=unique.filter(c=>!stable.has(String(c.symbol).toUpperCase())&&Number.isFinite(changeOf(c)));
- const gainers=movers.filter(c=>changeOf(c)>0).sort((a,b)=>changeOf(b)-changeOf(a)).slice(0,5);
- const losers=movers.filter(c=>changeOf(c)<0).sort((a,b)=>changeOf(a)-changeOf(b)).slice(0,5);
- const moverMarkup=c=>'<div class="home-mover-row"><span>'+coinLogo(c)+'<span><b>'+safe(c.symbol.toUpperCase())+'</b><small>'+safe(c.name)+'</small></span></span><strong class="'+(Number(c.change_24h_pct)>0?"positive":"negative")+'">'+(Number(c.change_24h_pct)>0?"+":"")+Number(c.change_24h_pct).toFixed(2)+'%</strong></div>';
- gainersNode.innerHTML=gainers.map(moverMarkup).join("")||'<div class="home-empty">No eligible positive movers in this snapshot.</div>';
- losersNode.innerHTML=losers.map(moverMarkup).join("")||'<div class="home-empty">No eligible negative movers in this snapshot.</div>';
+ const homeMoverResult=buildMarketMoverLists(data,5);
+ const gainers=homeMoverResult.gainers,losers=homeMoverResult.losers;
+ const moverMarkup=c=>'<div class="home-mover-row"><span>'+coinLogo(c)+'<span><b>'+safe(c.symbol.toUpperCase())+'</b><small>'+safe(c.name)+'</small></span></span><strong class="'+(Number(c._moverChange)>0?"positive":"negative")+'">'+(Number(c._moverChange)>0?"+":"")+Number(c._moverChange).toFixed(2)+'%</strong></div>';
+ const emptyMessage=homeMoverResult.status==="stale"?"STALE: rankings withheld until fresh source timestamps are available.":"No eligible positive or negative movers in this snapshot.";
+ gainersNode.innerHTML=gainers.map(moverMarkup).join("")||'<div class="home-empty">'+emptyMessage+'</div>';
+ losersNode.innerHTML=losers.map(moverMarkup).join("")||'<div class="home-empty">'+emptyMessage+'</div>';
+ renderMarketMoverBoard(data);
  const source=data.source||"Market data provider";
  const received=data.received_at?new Date(data.received_at).toLocaleString():"receipt timestamp unavailable";
  const fallback=data.fallback_for?" · fallback source":"";
