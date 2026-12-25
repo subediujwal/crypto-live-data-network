@@ -332,3 +332,11 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 - Static source check: JavaScript parser construction (`new Function`) accepted both current `app/web/app.js` and `tests/frontend_market_data.test.cjs`; Python API test source currently contains 15 test definitions, no duplicate names, six scanner batch HTTP calls (within the six/minute shared budget), and three restriction-focused tests. This is a syntax/structure check only; it does not execute Python or Node tests.
 - Exact-head CI at prior code head `6968145e14ff5b5000ecb7afb268a700d0a664d1`: push run `51783938865` and PR run `51783943066` both failed before job steps; jobs had `steps=null`. Reran failed PR jobs for run `51783943066`; rerun job `160089857991` was queued at first poll. Await a completed run with actual steps/logs before asserting tests pass.
 - PR remains draft. Full Python/Node suites, real browser desktop/mobile, and live development API/profile/chart verification remain required. Production and Render deployment settings unchanged.
+
+## 2026-12-25 — Cursor bounds and session-state validation
+
+- Backend now rejects `offset` values greater than the current ranked-market count with HTTP 422 rather than returning a cursor beyond the universe.
+- Browser session restore now accepts only integer offsets in `[0, ranked_markets.length]`. Corrupt/fractional/out-of-range session values reset to offset 0 with no restored result map.
+- Added API regression for an out-of-range cursor (direct route-function invocation avoids consuming the shared public request budget) and frontend regression for a fractional saved cursor.
+- Commits: backend `1bff3fe3cf8202c9e9a555ad8b882e5da68566b8`; frontend `4dfc7c341ba673b0c1070cad5b75d0acd41422b8`; tests `603751157ff4a0659b8ef4ecf3cd4bc3a4c0aa2e` and `e2dfdf7aa7a843c223e582f488abc4adbf8d5702`.
+- Isolated frontend regression callbacks now pass 37/37 in V8. Official Node/Python test commands, browser tests and live API checks remain NOT VERIFIED.
