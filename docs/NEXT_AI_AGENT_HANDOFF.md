@@ -1584,3 +1584,8 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Current API test source has 15 definitions, no duplicate names, six `/research-batch` test HTTP calls within the shared six/minute budget, and three restriction-focused tests. JavaScript `new Function` syntax parse accepted app.js and frontend test source. These checks are not a substitute for pytest or `node --test`.
 - Exact-head Actions runs `51783938865` (push) and `51783943066` (PR) failed before job steps (`steps=null`). Reran PR run `51783943066`; job `160089857991` was queued at first poll. Continue polling and inspect logs/steps. Do not mark suites verified unless the actual commands execute.
 - Remaining: exact-head `pytest -q`, `node --check app/web/app.js`, `node --test tests/frontend_market_data.test.cjs`; then browser desktop/mobile and reachable development API checks including full screen, batch cursor/409, provider restriction, exact CoinLore base symbol and Binance pair chart. No paid runners, no deployment; PR stays draft and Render autoDeploy remains off.
+
+## 2026-12-25 — Cursor bounds and session-state validation
+- API rejects offsets beyond current ranked universe with 422. Browser session restore only accepts integer offsets within the current screen bounds; fractional/corrupt state resets safely to zero.
+- Added API out-of-range cursor regression and frontend fractional-session cursor regression. Commits `1bff3fe3cf8202c9e9a555ad8b882e5da68566b8`, `4dfc7c341ba673b0c1070cad5b75d0acd41422b8`, `603751157ff4a0659b8ef4ecf3cd4bc3a4c0aa2e`, `e2dfdf7aa7a843c223e582f488abc4adbf8d5702`.
+- Isolated V8 frontend callbacks: 37/37 PASS. Official Node/Python suites and browser/live endpoint checks remain outstanding.
