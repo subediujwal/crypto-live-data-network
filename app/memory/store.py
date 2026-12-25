@@ -157,7 +157,7 @@ class GitHubEncryptedMemoryStore:
         request = Request(url, data=body, headers=headers, method=method)
         try:
             with urlopen(request, timeout=timeout) as response:
-                return response.status, response.read(MAX_ENCRYPTED_BYTES + 100_000)
+                return response.status, response.read(MAX_ENCRYPTED_BYTES * 2 + 100_000)
         except HTTPError as exc:
             return exc.code, b""
         except (URLError, TimeoutError, OSError):
