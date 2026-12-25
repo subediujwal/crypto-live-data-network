@@ -132,7 +132,7 @@ class GitHubEncryptedMemoryStore:
         self._transport = transport or self._urlopen_transport
         self._write_lock = threading.RLock()
         self._repository_verify_lock = threading.Lock()
-        self._private_repository_verified_at = 0.0
+        self._private_repository_verified_at: float | None = None
 
     @classmethod
     def from_environment(cls, *, transport=None):
@@ -186,7 +186,7 @@ class GitHubEncryptedMemoryStore:
         # into a repository that has become public or cannot be verified.
         with self._repository_verify_lock:
             now = time.monotonic()
-            if now - self._private_repository_verified_at < 60:
+            if self._private_repository_verified_at is not None and now - self._private_repository_verified_at < 60:
                 return
             status_code, body = self._request("GET", url=self._repository_url())
             if status_code != 200:
