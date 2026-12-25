@@ -490,3 +490,46 @@ test("numeric formatters preserve valid zero and reject null, booleans, NaN and 
   assert.equal(formatters.indicatorFmt(1.25, 2, "%"), "1.25%");
   assert.doesNotMatch(source, /a\.rsi_14\.toFixed|a\.macd\.toFixed|a\.atr_14\.toFixed/);
 });
+
+
+test("hourly research renders null indicators as unavailable rather than zero", () => {
+  const helperStart = source.indexOf("const finiteNumber =");
+  const helperEnd = source.indexOf(";\nconst safe", helperStart) + 1;
+  assert.notEqual(helperStart, -1);
+  assert.ok(helperEnd > helperStart);
+  const finiteNumber = vm.runInNewContext("(()=>{" + source.slice(helperStart, helperEnd) + "; return finiteNumber;})()");
+  assert.ok(Number.isNaN(finiteNumber(null)));
+  assert.ok(Number.isNaN(finiteNumber(undefined)));
+  assert.equal(finiteNumber(0), 0);
+
+  const start = source.indexOf("function renderHourlyResearch(report){");
+  const end = source.indexOf("\nasync function loadHourlyResearch", start);
+  const renderSource = source.slice(start, end);
+  const ids = ["research-generated-at","research-next-at","research-status","research-message","research-results","research-provenance"];
+  const elements = new Map(ids.map(id => [id, { textContent: "", innerHTML: "" }]));
+  const context = {
+    $: id => elements.get(id),
+    Date, Number, Array, String, finiteNumber,
+    researchDate: value => value ? new Date(value).toLocaleString() : "Timestamp unavailable",
+    safe: value => String(value ?? "").replace(/[<>&"]/g, ""),
+    fmt: value => value == null ? "—" : String(value),
+  };
+  const render = vm.runInNewContext("(" + renderSource + ")", context);
+  render({
+    generated_at: new Date().toISOString(),
+    status: "completed",
+    reports: [{
+      request: { symbol: "BTCUSDT", timeframe: "1h" },
+      technical_analysis: { rsi_14: null, momentum_pct: { "20_candles": null } },
+      data_quality: { recent_trade_live_verified: false },
+      market_observation: null,
+      candle_window: {},
+    }],
+    coverage: ["BTCUSDT"], errors: [], cache_status: "cached", cache_age_seconds: 10,
+    requested_candles: 100, limitations: [],
+  });
+  const output = elements.get("research-results").innerHTML;
+  assert.match(output, /RSI · 14<\\/span><b>—<\\/b>/);
+  assert.match(output, /20-CANDLE MOMENTUM<\\/span><b class=/);
+  assert.doesNotMatch(output, /0\\.0%|0\\.0/);
+});
