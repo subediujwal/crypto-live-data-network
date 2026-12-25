@@ -40,6 +40,7 @@ DEFAULT_GLOBAL_REQUEST_BUDGETS = (
     GlobalRequestBudgetRule("market-signal", "/api/v1/analysis/signal/", 6, 60),
     GlobalRequestBudgetRule("analysis-candles", "/api/v1/analysis/binance/", 30, 60),
     GlobalRequestBudgetRule("analysis-candles", "/api/v1/analysis/multi-timeframe/", 30, 60),
+    GlobalRequestBudgetRule("analysis-candles", "/api/v1/analysis/bybit-signal/", 30, 60),
     GlobalRequestBudgetRule("analysis-candles", "/api/v1/research/summary/", 30, 60),
     GlobalRequestBudgetRule("analyst-report", "/api/v1/analysis/analyst/", 3, 60, private_only=True),
     GlobalRequestBudgetRule("analysis-candles", "/assistant/market/", 30, 60),
