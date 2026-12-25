@@ -453,6 +453,8 @@ test("Futures scalping workspace uses the dedicated USD-M 1m/5m/15m research API
   assert.match(source, /STOP LOSS/);
   assert.match(source, /TAKE PROFIT 1/);
   assert.match(source, /execution_enabled/);
+  assert.match(source, /provider_errors/);
+  assert.match(source, /upstream_status/);
 });
 
 
