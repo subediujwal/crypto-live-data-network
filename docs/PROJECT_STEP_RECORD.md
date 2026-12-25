@@ -1244,3 +1244,8 @@ This purpose does not make every provider's terms automatically permissive. Dist
 The owner clarified that the website exists to make live crypto data available to ChatGPT so its research and decisions can use fresher evidence. This does not mean trading is automated or that paid data services are authorized.
 State correction: PR #86 was merged at `dd95723f86477ec732d48e53777a7cb34afffdb1`; numeric CoinLore provider-ID lookup is now present on main. PR #83 remains open. PR #88 remains draft and reports a GitHub billing/spending-limit issue preventing CI startup. Check current Actions allowance without incurring spend.
 Coin Metrics Community is a limited non-commercial candidate. Official docs describe a free community subset without an API key and a 10-request-per-6-second sliding-window limit. Granular reference-rate history is limited; check each exact endpoint/metric and asset before use. Do not replace all sources or claim full coverage.
+
+
+## Verification status correction — 2026-12-25
+
+PR #86 is merged, but its exact-head workflow `51687850163` completed as failure with `runner_id=0`, an empty steps array, and no runner logs. Therefore the PR's automated tests did not execute in GitHub Actions; merging is not evidence of a green CI run. The numeric-ID implementation is present on `main`, but it still requires successful test execution after the Actions allowance/runner issue is resolved. PR #83 run `51685386492` and PR #88 run `51703277420` show the same no-runner/no-steps pattern. PR #88's author reports a GitHub billing or spending-limit block; verify account/repository Actions allowance without enabling paid spend. No test pass is claimed for these runs.
