@@ -1045,6 +1045,10 @@ def get_binance_analysis(
     try:
         payload, cache_status, cache_age = _get_binance_analysis_payload(symbol, interval, limit)
         market = payload["market"]
+        completed_candles = [
+            candle for candle in market["candles"]
+            if isinstance(candle, dict) and candle.get("is_closed") is True
+        ]
         return {
             "exchange": market["exchange"], "symbol": market["symbol"],
             "timeframe": market["timeframe"], "source": market["source"],
@@ -1052,7 +1056,10 @@ def get_binance_analysis(
             "completion_time_reference": market.get("completion_time_reference"),
             "completion_time_timestamp": market.get("completion_time_timestamp"),
             "data_status": market["data_status"], "live_verified": False,
-            "input_candles": len(market["candles"]), "analysis": payload["analysis"],
+            "input_candles": len(market["candles"]),
+            "completed_candles": len(completed_candles),
+            "last_completed_candle_close_time": completed_candles[-1].get("close_time") if completed_candles else None,
+            "analysis": payload["analysis"],
             "candle_cache_status": cache_status,
             "candle_cache_age_seconds": cache_age,
             "limitations": [
