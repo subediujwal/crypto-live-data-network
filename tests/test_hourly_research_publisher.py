@@ -6,6 +6,7 @@ from scripts.publish_hourly_research import (
     SYMBOLS,
     build_snapshot,
     publish,
+    validate_summary,
 )
 
 
@@ -48,3 +49,59 @@ def test_publish_keeps_latest_and_only_last_24_history_entries(tmp_path):
     assert len(history["reports"]) == HISTORY_LIMIT
     assert history["reports"][-1]["generated_at"] == latest["generated_at"]
     assert history["reports"][0]["symbols"][0]["symbol"] == "BTCUSDT"
+
+
+def test_publisher_accepts_exchange_verified_completed_candle_summary():
+    report = _report("BTCUSDT")
+    report["request"]["timeframe"] = "1h"
+    report["candle_window"].update({
+        "completion_time_reference": "exchange_server_time",
+        "completed_candles_only": True,
+        "completed_candle_count": 100,
+        "last_completed_candle_close_time": "2026-12-24T12:00:00+00:00",
+        "live_verified": False,
+    })
+    report["technical_analysis"].update({"completed_candles_only": True, "sample_size": 100})
+    validate_summary(report, "BTCUSDT")
+
+
+def test_publisher_rejects_unverified_or_incomplete_candles():
+    import pytest
+
+    report = _report("BTCUSDT")
+    report["request"]["timeframe"] = "1h"
+    with pytest.raises(ValueError, match="exchange server time"):
+        validate_summary(report, "BTCUSDT")
+
+    report["candle_window"].update({
+        "completion_time_reference": "exchange_server_time",
+        "completed_candles_only": True,
+        "completed_candle_count": 100,
+        "last_completed_candle_close_time": "2026-12-24T12:00:00+00:00",
+        "live_verified": False,
+    })
+    report["technical_analysis"].update({"completed_candles_only": True, "sample_size": 100})
+    report["candle_window"]["completed_candles_only"] = False
+    with pytest.raises(ValueError, match="completed-candle-only"):
+        validate_summary(report, "BTCUSDT")
+
+
+def test_publisher_rejects_insufficient_sample_and_naive_close_timestamp():
+    import pytest
+
+    report = _report("BTCUSDT")
+    report["request"]["timeframe"] = "1h"
+    report["candle_window"].update({
+        "completion_time_reference": "exchange_server_time",
+        "completed_candles_only": True,
+        "completed_candle_count": 20,
+        "last_completed_candle_close_time": "2026-12-24T12:00:00",
+        "live_verified": False,
+    })
+    report["technical_analysis"].update({"completed_candles_only": True, "sample_size": 20})
+    with pytest.raises(ValueError, match="insufficient completed candle count"):
+        validate_summary(report, "BTCUSDT")
+    report["candle_window"]["completed_candle_count"] = 100
+    report["technical_analysis"]["sample_size"] = 100
+    with pytest.raises(ValueError, match="no timezone"):
+        validate_summary(report, "BTCUSDT")
