@@ -529,3 +529,16 @@ Known gaps:
 - [ ] Obtain explicit approval before production deployment.
 
 See `docs/research/MANUAL_CONTINUATION_AUDIT_2026-12-25.md`.
+
+
+## 2026-12-25 — ChatGPT continuation audit and takeover
+
+- Repository access through the connected GitHub integration is VERIFIED. Default branch is main; latest observed main commit during this audit is 69e8e1dade2d06162cbd30a2266c88278c361121 (documentation audit commit). No production changes were made.
+- Re-read CLAUDE.md, README.md, docs/PROJECT_STEP_RECORD.md, docs/NEXT_AI_AGENT_HANDOFF.md, and docs/WEBSITE_COMPLETION_CHECKLIST.md. The expected docs/AI_PROJECT_MEMORY.md did not exist on main; this continuation branch creates it as the requested durable memory file.
+- Global Coin Search is already integrated inside the API repository's section#markets; it supports CoinLore text/numeric-ID lookup, pagination, loading/empty/error states and separate-tab research profiles. Do not duplicate it. A dedicated ambiguous-ticker identity regression remains open.
+- Main-branch Technical Analysis gap is VERIFIED by source inspection: _get_binance_analysis_payload() calls get_klines() without server_time_ms; its analysis endpoint omits completed-candle close/finality metadata. Frontend technical-analysis output does not expose source/cache/freshness provenance.
+- An existing branch fix/technical-analysis-hourly-ui already contains a partial implementation: server-time-based candle completion in the shared analysis loader, completion-reference metadata in the response, hourly-report UI provenance/cache wording, and a new tests/test_technical_analysis_finality.py. GitHub compare reports it is 17 commits ahead and 8 commits behind current main, with 9 changed files. Treat it as a candidate patch to review/rebase, not as verified or ready to merge. Do not duplicate its work.
+- PR #88 remains open/draft and NOT READY TO MERGE. Its latest documented code head is 91e08d081a9ba730de340be1b5a63d6d76bd5d07; its exact-head Actions run 51710218500 failed before steps executed (zero steps/no logs). Full pytest, FastAPI BUY/SELL/HOLD integration, exact-head frontend checks and compile checks remain unverified. No paid runner/plan change is authorized.
+- This audit did not run local tests, production browser tests, live provider checks, or deployment. Repository inspection is not live-feed verification. Production deploy remains separately gated and was not attempted.
+- Next order: (1) review PR #88 exact diff and resolve the free-runner/CI blocker without spending; (2) reconcile/review fix/technical-analysis-hourly-ui against current main and run deterministic API/frontend tests; (3) repair Hourly Analysis semantics/persistence only after Technical Analysis integrity is verified; (4) continue the remaining checklist in order, including New-research work where applicable and provider licensing.
+- Safety retained: no spending, paid services, production deployment, production merge, exchange secrets, or automatic trading/orders.
