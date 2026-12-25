@@ -1282,3 +1282,9 @@ See `docs/research/MANUAL_CONTINUATION_AUDIT_2026-12-25.md` for the exact read-o
 - Backend force refresh bypasses a still-valid complete/partial cache only after a 60-second process-local cooldown; within that cooldown the cached response is returned. The shorter 60-second partial and 15-second all-unavailable cache TTLs remain authoritative.
 - Added backend regression for first scan, immediate forced cached response, and forced re-scan after cooldown; added frontend regression asserting the manual button sends force_refresh=true. README and audit updated.
 - Focused JavaScript V8 syntax parse and renderer execution passed for the current application code; these are not the repository Node tests. Full pytest/Node CI remains blocked by GitHub Actions jobs failing with no exposed steps. Keep PR #93 draft and do not merge/deploy.
+
+
+## 2026-12-25 — Manual reload freshness gate
+
+- The homepage Reload latest button now requests force_refresh=true. Backend cache bypass is limited by a 60-second process-local cooldown for complete/partial snapshots; during cooldown the response explicitly reports cache_status=cached. All-unavailable results retain the 15-second adaptive TTL.
+- Added backend regression for initial scan, immediate forced cache hit, and a new scan after the cooldown. Added frontend regression verifying the query string. Updated the API limitation text to document adaptive cache lifetimes.
