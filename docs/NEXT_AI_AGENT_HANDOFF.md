@@ -1,5 +1,19 @@
 # Next AI Agent Handoff — Crypto Live Data Network
 
+**Current status — 2026-12-25 (Futures scalping feature branch)**
+
+## Active owner request: finish short-term Futures scalping research
+
+- Work only in `subediujwal/crypto-live-data-network`. Do not inspect, modify or deploy `subediujwal/New-research`.
+- New branch: `feat/binance-futures-scalping-research`, based on main. Current implementation adds `app/analysis/futures_scalping.py`, `BinanceFuturesResearchAdapter.get_scalping_research()`, `GET /api/v1/analysis/futures-scalping/{symbol}`, a dedicated website workspace and tests.
+- The route uses Binance USD-M Futures public endpoints for server time, 1m/5m/15m klines, recent public trades, mark/funding, open interest and order book. It requires server-time candle finality, contiguous 50+ candle windows, same venue/symbol, fresh observations, and order-book spread <=10 bps.
+- Directional LONG/SHORT research requires 5m/15m EMA trend agreement and a 1m EMA/MACD/volume trigger. It returns HOLD with reasons when required evidence is missing or stale. Indicative stop/targets use 1m ATR; they are not executable orders.
+- UI: `app/web/index.html` and `app/web/app.js`; request is manual, no background scanning. Shared process-local budget 6/minute; adapter cache 15 seconds. No account, leverage, margin or order endpoints.
+- Added tests: `tests/test_futures_scalping.py`, `tests/test_futures_scalping_api.py`, adapter tests in `tests/test_binance_futures_research.py`, request-budget and frontend regressions.
+- **Not verified yet:** full pytest, frontend syntax/regressions, actual CI on exact head, live endpoint access, iPhone layout, historical out-of-sample performance. Do not claim this is a profitable strategy or that the production website contains it.
+- Continue by reviewing exact branch source for correctness, fix test failures, run the repository workflow on exact head, update checklist and handoff. Keep the branch separate from draft PR #88; do not merge PR #88 as part of this task.
+- No paid services/spending, secrets, trading, or production deployment. Render auto-deploy is disabled; production deployment still requires separate explicit approval.
+
 **Current status — 2026-12-25 (verified from GitHub main)**
 
 **Market search and Technical Analysis audit — 2026-12-25**
