@@ -695,4 +695,4 @@ def test_futures_scalping_endpoint_attempt_count_excludes_shared_cooldown_reject
     # Later logical endpoint lookups are rejected locally and must not inflate this count.
     assert len(calls) == 1
     assert result["endpoint_attempt_count"] == len(calls)
-    assert result["signal"] if "signal" in result else result["research_type"] == "binance_usdm_futures_scalping_evidence"
+    assert result["research_type"] == "binance_usdm_futures_scalping_evidence"
