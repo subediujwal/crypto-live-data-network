@@ -766,7 +766,7 @@ function renderScannerMarkets(){
   const changeText=Number.isFinite(change)?(change>0?"+":"")+change.toFixed(2)+"%":"—";
   const rank=unavailable?"—":String(index+1);
   const volume=market.quote_volume!==undefined?compactUsd(market.quote_volume)+" USDT":"—";
-  return '<tr><td>'+rank+'</td><td><b>'+safe(market.symbol)+'</b></td><td>'+safe(market.last_price!==undefined?fmt(market.last_price,"USDT"):"—")+'</td><td>'+safe(volume)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+safe(changeText)+'</td><td>'+safe(market.trade_count??"—")+'</td><td><b>'+safe(state)+'</b><small> '+safe(signal)+'</small>'+(result?.reason||market.reason?'<small class="scanner-row-reason">'+safe(result?.reason||market.reason)+'</small>':"")+'</td></tr>';
+  return '<tr><td>'+rank+'</td><td><button class="scanner-pair-link" type="button" data-scanner-symbol="'+safe(market.symbol)+'">'+safe(market.symbol)+' ↗</button></td><td>'+safe(market.last_price!==undefined?fmt(market.last_price,"USDT"):"—")+'</td><td>'+safe(volume)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+safe(changeText)+'</td><td>'+safe(market.trade_count??"—")+'</td><td><b>'+safe(state)+'</b><small> '+safe(signal)+'</small>'+(result?.reason||market.reason?'<small class="scanner-row-reason">'+safe(result?.reason||market.reason)+'</small>':"")+'</td></tr>';
  }).join("");
  $("scanner-market-rows").innerHTML=rows||'<tr><td colspan="7" class="empty">No eligible markets were returned.</td></tr>';
 }
@@ -823,50 +823,12 @@ function resetScannerCursor(){
  try{sessionStorage.removeItem(SCANNER_STATE_KEY);}catch{}
  renderScannerMarkets();renderScannerCoverage("Research cursor reset · no detailed reports retained in this tab.");
 }
+const scannerMarketRows=$("scanner-market-rows");
+if(scannerMarketRows)scannerMarketRows.addEventListener("click",event=>{const button=event.target.closest("[data-scanner-symbol]");if(!button)return;const symbol=String(button.dataset.scannerSymbol||"").toUpperCase();if(!/^[A-Z0-9]{5,20}$/.test(symbol))return;window.open("/coin/"+encodeURIComponent(symbol),"_blank","noopener,noreferrer");});
 if($("scanner-refresh"))$("scanner-refresh").addEventListener("click",()=>loadAllMarketScreen(true));
 if($("scanner-next-batch"))$("scanner-next-batch").addEventListener("click",runScannerNextBatch);
 if($("scanner-reset"))$("scanner-reset").addEventListener("click",resetScannerCursor);
 
-
-let scannerMarkets=[],scannerOffset=0,scannerTotal=0,scannerBusy=false,scannerOutcomes={};
-const scannerCursorKey="cldn.binanceSpotScanner.offset.v1";
-function renderScannerCoverage(extra=""){
- const el=$("scanner-coverage");if(!el)return;
- const n=Object.keys(scannerOutcomes).length,rows=Object.values(scannerOutcomes);
- el.innerHTML=[["Eligible pairs",scannerTotal],["Screened",scannerMarkets.length],["Complete evidence",rows.filter(x=>x.status==="complete").length],["Incomplete",rows.filter(x=>x.status==="incomplete").length],["Unavailable",rows.filter(x=>x.status==="unavailable").length],["Research pending",Math.max(0,scannerMarkets.length-n)]].map(x=>'<div class="scanner-stat"><b>'+Number(x[1]).toLocaleString()+'</b><small>'+x[0]+'</small></div>').join("");
- if(extra)$("scanner-status").textContent=extra;
-}
-function renderScannerRows(){
- const body=$("scanner-market-rows");if(!body)return;
- body.innerHTML=scannerMarkets.length?scannerMarkets.map((m,i)=>{const r=scannerOutcomes[m.symbol];const s=r?(r.status==="complete"?"Complete · "+(r.signal||"HOLD"):r.status==="incomplete"?"Incomplete · HOLD":"Unavailable"):"Pending";
- return '<tr><td>'+(i+1)+'</td><td><b>'+safe(m.symbol)+'</b></td><td>'+safe(m.last_price||"—")+'</td><td>'+safe(m.quote_volume||"—")+'</td><td>'+safe(m.price_change_percent||"—")+'%</td><td>'+safe(m.trade_count??"—")+'</td><td>'+safe(s)+'</td></tr>';}).join(""):'<tr><td colspan="7" class="empty">No eligible markets returned.</td></tr>';
-}
-async function loadAllMarketScreen(){
- if(scannerBusy)return;scannerBusy=true;$("scanner-refresh").disabled=true;$("scanner-next-batch").disabled=true;
- $("scanner-status").textContent="Discovering and screening all eligible Binance Spot USDT pairs…";
- try{const d=await get("/api/v1/scanner/binance-spot/screen",{timeoutMs:90000});
- scannerMarkets=Array.isArray(d.ranked_markets)?d.ranked_markets:[];scannerTotal=Number(d.coverage?.eligible_total)||0;scannerOffset=0;scannerOutcomes={};sessionStorage.setItem(scannerCursorKey,"0");
- renderScannerRows();renderScannerCoverage("Screened "+scannerMarkets.length+" of "+scannerTotal+" eligible pairs.");
- $("scanner-provenance").textContent="Universe received: "+(d.universe_received_at||"unknown")+" · ticker snapshot received: "+(d.ticker_received_at||"unknown")+" · missing ticker rows: "+(d.coverage?.ticker_unavailable||0)+". Rolling 24h statistics are not live-trade verification. Cache: "+(d.cache_status||"unknown")+".";
- }catch(e){$("scanner-status").textContent="Screen unavailable: "+String(e?.message||e);$("scanner-coverage").textContent="No coverage claimed because the request failed.";}
- finally{scannerBusy=false;$("scanner-refresh").disabled=false;$("scanner-next-batch").disabled=!scannerMarkets.length;}
-}
-async function runAllMarketBatch(){
- if(scannerBusy||!scannerMarkets.length||scannerOffset>=scannerMarkets.length)return;scannerBusy=true;$("scanner-next-batch").disabled=true;
- $("scanner-status").textContent="Researching next batch from "+(scannerOffset+1)+" of "+scannerMarkets.length+"…";
- try{const d=await get("/api/v1/scanner/binance-spot/research-batch?offset="+scannerOffset+"&batch_size=3",{timeoutMs:180000});
- (d.reports||[]).forEach(x=>scannerOutcomes[x.symbol]={status:x.status,signal:x.signal,report:x.report});
- (d.unavailable||[]).forEach(x=>scannerOutcomes[x.symbol]={status:"unavailable",reason:x.reason});
- scannerOffset=Number(d.cursor?.next_offset)||scannerOffset;sessionStorage.setItem(scannerCursorKey,String(scannerOffset));
- renderScannerRows();renderScannerCoverage("Research cursor "+scannerOffset+" of "+scannerMarkets.length+".");
- $("scanner-provenance").textContent="Last batch: "+(d.coverage?.detailed_analysis_complete_this_batch||0)+" complete, "+(d.coverage?.detailed_analysis_incomplete_this_batch||0)+" incomplete, "+(d.coverage?.detailed_analysis_unavailable_this_batch||0)+" unavailable. Press again to advance.";
- }catch(e){$("scanner-status").textContent="Batch failed; cursor retained at "+scannerOffset+". "+String(e?.message||e);}
- finally{scannerBusy=false;$("scanner-next-batch").disabled=!scannerMarkets.length||scannerOffset>=scannerMarkets.length;}
-}
-function resetAllMarketResearchCursor(){scannerOffset=0;scannerOutcomes={};sessionStorage.setItem(scannerCursorKey,"0");renderScannerRows();renderScannerCoverage("Research cursor reset.");$("scanner-next-batch").disabled=!scannerMarkets.length;}
-if($("scanner-refresh"))$("scanner-refresh").addEventListener("click",loadAllMarketScreen);
-if($("scanner-next-batch"))$("scanner-next-batch").addEventListener("click",runAllMarketBatch);
-if($("scanner-reset"))$("scanner-reset").addEventListener("click",resetAllMarketResearchCursor);
 
 function openResource(id){
  if(id==="api-docs"){window.open("/docs","_blank","noopener");closeResourceMenu();return;}
