@@ -193,21 +193,33 @@ def fetch_summary(base_url: str, symbol: str) -> dict:
             if not isinstance(candle_window, dict) or not isinstance(analysis, dict) or not isinstance(quality, dict):
                 raise ResearchFetchError("Research API response is missing candle, analysis, or quality evidence.", attempts=attempt)
             venue = candle_window.get("exchange")
+            fallback_used = request_info.get("fallback_used")
+            fallback_detail = candle_window.get("fallback")
             if (
                 venue not in {"binance", "bybit"}
                 or request_info.get("exchange") != venue
                 or candle_window.get("symbol") != symbol
                 or candle_window.get("timeframe") != TIMEFRAME
+                or not isinstance(fallback_used, bool)
+                or fallback_used is not (venue == "bybit")
+                or not isinstance(fallback_detail, dict)
+                or fallback_detail.get("used") is not fallback_used
+                or (fallback_used and fallback_detail.get("from") != "binance")
+                or (not fallback_used and fallback_detail.get("from") is not None)
             ):
-                raise ResearchFetchError("Research API returned inconsistent market identity or venue provenance.", attempts=attempt)
+                raise ResearchFetchError("Research API returned inconsistent market identity, venue, or fallback provenance.", attempts=attempt)
             candle_count = candle_window.get("candle_count")
             analysis_count = candle_window.get("analysis_candle_count")
+            indicator_count = analysis.get("candle_count")
             if (
                 isinstance(candle_count, bool) or not isinstance(candle_count, int) or candle_count < CANDLE_LIMIT
-                or isinstance(analysis_count, bool) or not isinstance(analysis_count, int) or analysis_count < 34
+                or isinstance(analysis_count, bool) or not isinstance(analysis_count, int)
+                or analysis_count < CANDLE_LIMIT - 1 or analysis_count > candle_count
+                or isinstance(indicator_count, bool) or not isinstance(indicator_count, int)
+                or indicator_count != analysis_count
                 or candle_window.get("completed_candles_only") is not True
             ):
-                raise ResearchFetchError("Research API returned incomplete or unverified candle coverage.", attempts=attempt)
+                raise ResearchFetchError("Research API returned incomplete candle coverage or a mismatched indicator sample.", attempts=attempt)
             if parse_utc_time(candle_window.get("latest_completed_candle_close_time")) is None:
                 raise ResearchFetchError("Research API omitted the latest completed candle close timestamp.", attempts=attempt)
             candle_age_ms = candle_window.get("latest_completed_candle_age_ms")
