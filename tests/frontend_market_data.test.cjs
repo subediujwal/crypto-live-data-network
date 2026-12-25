@@ -364,3 +364,7 @@ test("CoinGecko asset directory uses slug-based profile links and attribution", 
   assert.ok(!html.includes('Powered by CoinPaprika'));
   assert.ok(source.includes('CoinGecko aggregated USD OHLC; no volume supplied; not live-verified.'));
 });
+
+test("API dashboard JavaScript parses without syntax errors", () => {
+  assert.doesNotThrow(() => new vm.Script(source, { filename: "app/web/app.js" }));
+});
