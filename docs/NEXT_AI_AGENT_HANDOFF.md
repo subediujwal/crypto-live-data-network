@@ -2,6 +2,17 @@
 
 **Current status — 2026-12-25 (verified from GitHub main)**
 
+**Latest requested homepage change — PR #93 (feature branch; not merged or deployed)**
+
+- User requested that the Top 10,000 browser be removed from the homepage while retaining backend research capability, and that analysed coins with BUY/SELL symbols be listed on the homepage.
+- The Top 10,000 browser directory is already retired on main; optional backend snapshot/status/refresh routes remain. Do not reintroduce the large browser directory.
+- PR #93: https://github.com/subediujwal/crypto-live-data-network/pull/93; branch `feat/homepage-multi-coin-signals`.
+- Added a backend cached homepage scan for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT. It reuses the strict same-venue completed 1h/4h/1d Binance Spot candle and fresh event-time trade eligibility checks. Missing, stale, mixed-venue, restricted or timed-out evidence maps to HOLD; price is displayed only for a verified fresh trade.
+- Homepage displays five compact BUY / SELL / HOLD cards. Backend cache is process-local for five minutes; one homepage endpoint call is bounded by a shared request budget. No automatic trading, order execution, paid service or new secret.
+- Tests were added for API output/cache and homepage rendering. GitHub Actions runs 51735917113 and 51736039515 failed with zero exposed job steps/logs, consistent with the existing runner-allocation problem; the exact cause is not established. Recheck the latest exact-head run after the last commit before deciding whether code changes are needed.
+- PR #93 remains draft, not merged, and not deployed. Production Render deployment remains separately gated; do not trigger it without explicit deployment authorization.
+
+
 - Repository: `subediujwal/crypto-live-data-network`; active branch: `main`.
 - Latest completed website stabilization: PR #75 merged as `0e824bc1812378bb3fa7cc7d148483065f5a7151`. Exact-head CI run `51682692783` passed. Global Coin Search, separate-tab profiles, Top 100, and conditional BUY/SELL/HOLD workspace remain; Top 10,000 and Gainers/Losers frontend paths are retired.
 - Latest Futures provenance correction: PR #77 merged as `a6ad9a0fa81254d55eb837ddc4e902c2ea29f8a8`; exact-head CI `51683051986` passed 243 backend tests / 1 warning and 22 frontend regressions. Receipt time is captured after the upstream response.
