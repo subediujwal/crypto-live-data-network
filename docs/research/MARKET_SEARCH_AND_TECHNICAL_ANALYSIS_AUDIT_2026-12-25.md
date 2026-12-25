@@ -17,7 +17,7 @@
 
 ## Technical Analysis — implementation update (2026-12-25)
 
-- Implemented on clean current-main branch `fix/technical-analysis-server-time`, draft [PR #115](https://github.com/subediujwal/crypto-live-data-network/pull/115), exact head `542d2d5849b0351ba9513f79c8d553c8b0a9931c`. This avoids merging or copying the divergent PR #88 branch.
+- Implemented on clean current-main branch `fix/technical-analysis-server-time`, draft [PR #115](https://github.com/subediujwal/crypto-live-data-network/pull/115), exact head `663f5fb54aea24ce8dee3ef43c4531a452814532`. This avoids merging or copying the divergent PR #88 branch.
 - Added `app/analysis/candles.py` integrity gates: timezone-aware timestamps, exact fixed-interval alignment and continuity, no missing/duplicate/out-of-order candles, Binance inclusive close-time convention, finite positive OHLC, finite non-negative volume and exact integer epoch-millisecond conversion.
 - The single-timeframe route now validates the symbol and fixed interval, obtains Binance server time before requesting/serving candles, passes it to the adapter on cache miss and recomputes `is_closed` from `close_time < server_time_ms` on every response including cache hits. It fails closed when server time is unavailable/restricted, candles are stale or malformed, fewer than 34 completed candles exist, or receipt age exceeds 30 seconds. Latest completed close age is bounded by one interval plus 15 seconds.
 - Weekly and calendar-month intervals are intentionally excluded from this route until their non-fixed alignment rules are handled. The UI currently exposes 1m, 5m, 15m, 1h, 4h and 1d.
@@ -25,7 +25,7 @@
 - Frontend now has dedicated symbol/timeframe controls and displays source, latest completed close, exchange finality reference, source/receipt age and cache status. Indicator fields render as unavailable when null; loading, fresh/partial, stale, restricted, rate-limited and unavailable states are distinct.
 - Regression coverage added for continuity, inclusive close boundaries, alignment, OHLC bounds, invalid values, cache revalidation, upstream 451, gaps, stale source/receipt, partial and insufficient history, unsupported monthly intervals, independently calculated EMA-20 fixture, and frontend provenance/error states.
 - Isolated validation performed locally: 16 Python candle-integrity tests passed; isolated Node checks for null-safe indicators, metadata and error-state classification passed. These are targeted checks, not the full repository suites.
-- Full Python/API/frontend suites and `node --check` remain unexecuted. PR #115 run `51799089009` / job `160137837941` failed before runner allocation (`steps=null`, `logs_url=null`); no CI test step ran. Issue #112 was updated with this evidence.
+- Full Python/API/frontend suites and `node --check` remain unexecuted. PR #115 exact-head run `51799527994` / job `160139243497` failed before runner allocation (`steps=null`, `logs_url=null`); no CI test step ran. Issue #112 was updated with this evidence.
 - Live read-only Binance verification, desktop/iPhone browser checks and final independent review remain pending. The separate private multi-timeframe analyst path still needs its own server-time-finality review. No merge, deployment, paid resource or trading action was performed.
 
 ## Remaining Technical Analysis release gates
