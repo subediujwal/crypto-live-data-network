@@ -922,10 +922,10 @@ def get_multi_timeframe_analysis(
     limit: int = Query(default=100, ge=50, le=500),
     require_server_time: bool = False,
 ) -> dict:
-    """Compare 1h/4h/1d candles with server-time, continuity, OHLCV and cache-age validation."""
+    """Compare 1h/4h/6h candles with server-time, continuity, OHLCV and cache-age validation."""
     _require_binance_data_access()
     normalized = symbol.strip().upper()
-    interval_ms_map = {"1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}
+    interval_ms_map = {"1h": 3_600_000, "4h": 14_400_000, "6h": 21_600_000}
     bundle_deadline = time.monotonic() + MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS
     cache_key = (normalized, limit, require_server_time)
 
@@ -1066,7 +1066,7 @@ def get_multi_timeframe_analysis(
                 },
             })
 
-        for interval in ("1h", "4h", "1d"):
+        for interval in ("1h", "4h", "6h"):
             remaining = bundle_deadline - time.monotonic()
             if remaining <= 0:
                 append_unavailable(interval, "Multi-timeframe candle bundle deadline exceeded.", deadline_exceeded=True)
