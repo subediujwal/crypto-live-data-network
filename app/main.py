@@ -636,6 +636,19 @@ def get_binance_spot_research_batch(
                 "upstream_status": upstream_status,
                 "retry_after": retry_after,
             })
+            if provider_restricted:
+                # Stop immediately after a venue restriction to avoid worsening a block.
+                # Mark the rest of this selected slice unattempted so cursor coverage
+                # remains explicit without implying those symbols were researched.
+                for remaining in selected[len(reports) + len(unavailable):]:
+                    unavailable.append({
+                        "symbol": remaining["symbol"],
+                        "status": "unavailable",
+                        "reason": "not_attempted_after_provider_restriction",
+                        "upstream_status": upstream_status,
+                        "retry_after": retry_after,
+                    })
+                break
         except Exception as exc:
             unavailable.append({
                 "symbol": symbol, "status": "unavailable",
