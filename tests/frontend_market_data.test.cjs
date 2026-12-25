@@ -8,6 +8,7 @@ const webDir = path.join(__dirname, "..", "app", "web");
 const source = fs.readFileSync(path.join(webDir, "app.js"), "utf8");
 const html = fs.readFileSync(path.join(webDir, "index.html"), "utf8");
 const cssForTest = fs.readFileSync(path.join(webDir, "styles.css"), "utf8");
+const hourlyWorkflow = fs.readFileSync(path.join(__dirname, "..", ".github", "workflows", "hourly-research.yml"), "utf8");
 const start = source.indexOf("async function loadPrices(){");
 const end = source.indexOf("\n}\n\nconst compactUsd", start);
 assert.notEqual(start, -1, "dashboard price loader must exist");
@@ -468,7 +469,9 @@ test("hourly research cards preserve the actual candle venue and fallback proven
         received_at: "2026-12-25T12:00:01+00:00",
         completion_time_reference: "bybit_response_server_time",
       },
-      market_observation: null,
+      // Deliberately inject a Binance trade beside Bybit candles: the UI must not mix venues.
+      market_observation: { exchange: "binance", symbol: "BTCUSDT", price: "90000",
+        live_verified: true, source_timestamp: "2026-12-25T12:00:00+00:00" },
       technical_analysis: { latest_close: 123.45, trend: "bullish", rsi_14: 60, momentum_pct: { "20_candles": 1.2 } },
       data_quality: { recent_trade_live_verified: false },
     }],
@@ -478,6 +481,8 @@ test("hourly research cards preserve the actual candle venue and fallback proven
   assert.match(elements.get("research-results").innerHTML, /Bybit Spot/);
   assert.match(elements.get("research-results").innerHTML, /fallback source/);
   assert.match(elements.get("research-results").innerHTML, /Bybit response server time/);
+  assert.match(elements.get("research-results").innerHTML, /TRADE UNVERIFIED/);
+  assert.doesNotMatch(elements.get("research-results").innerHTML, /90000/);
   assert.doesNotMatch(elements.get("research-results").innerHTML, /Binance Spot/);
   assert.match(elements.get("research-provenance").textContent, /Actual candle sources: Bybit Spot/);
   assert.match(html, /ON-DEMAND RESEARCH · HOURLY CACHE TARGET/);
@@ -515,4 +520,11 @@ test("hourly research schedules its next request from the API cache TTL", () => 
   assert.equal(context.hourlyResearchLoaded, false);
   assert.equal(loads, 1);
   assert.match(source, /document\.addEventListener\("visibilitychange"/);
+});
+
+test("hourly research archive workflow is manual-only and the navigation says on-demand", () => {
+  assert.match(hourlyWorkflow, /workflow_dispatch:/);
+  assert.doesNotMatch(hourlyWorkflow, /schedule:/);
+  assert.match(source, /description:"On-demand BTC, ETH, BNB, XRP and SOL reports with an hourly cache"/);
+  assert.doesNotMatch(source, /description:"Scheduled BTC, ETH, BNB, XRP and SOL reports"/);
 });
