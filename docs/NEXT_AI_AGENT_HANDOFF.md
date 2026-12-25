@@ -1032,3 +1032,15 @@ Next: determine whether the hosted dashboard is publicly displaying aggregator d
 ## Verification status correction — 2026-12-25
 
 PR #86 is merged, but its exact-head workflow `51687850163` completed as failure with `runner_id=0`, an empty steps array, and no runner logs. Therefore the PR's automated tests did not execute in GitHub Actions; merging is not evidence of a green CI run. The numeric-ID implementation is present on `main`, but it still requires successful test execution after the Actions allowance/runner issue is resolved. PR #83 run `51685386492` and PR #88 run `51703277420` show the same no-runner/no-steps pattern. PR #88's author reports a GitHub billing or spending-limit block; verify account/repository Actions allowance without enabling paid spend. No test pass is claimed for these runs.
+
+
+## Owner-priority website work added — 2026-12-25
+
+The owner requested these urgent tasks for completion today. The canonical checklist is `docs/WEBSITE_COMPLETION_CHECKLIST.md`, section “Owner-priority tasks — requested for 2026-12-25”. Read it before implementation and verify actual frontend/API state; the work is not complete merely because a related API or older UI component exists.
+
+1. Restore/fix Top 10 Gainers and Top 10 Losers inside the Market section. Verify provider data, 24-hour percentage-change ranking, freshness, stablecoin/duplicate handling and tests. Do not reintroduce the retired Top 10,000 directory.
+2. Place the existing Global Coin Search inside the Market section. Reuse the current implementation rather than creating a duplicate; preserve global catalogue search, identity disambiguation, pagination and separate-tab profiles.
+3. Repair Technical Analysis end-to-end: UI, API, source adapter, candle normalization, indicator calculations, timeframe handling, provenance and safe error states. Verify indicator calculations with deterministic fixtures.
+4. Restore/verify Hourly Analysis end-to-end: hourly candles, timezone/boundary alignment, completed-candle rules, intended refresh cadence, report generation, timestamps and failure handling.
+
+Owner requested same-day completion. Work estimate is roughly 8–12 focused engineering hours if the existing API/data sources are usable and the GitHub Actions runner issue does not block verification. Treat this as a planning estimate, not a guarantee. If a provider, architecture or CI blocker expands scope, report it immediately with the evidence and revised estimate. No paid resources or spending, no exchange secrets, no automated trading/orders, and no production deployment without explicit authorization. Continue to handle PR #88 Task A first; do not start Task B or modify PR #89 while Task A remains unverified. Keep the four owner-priority tasks open until end-to-end tests and browser verification pass on the exact commit.
