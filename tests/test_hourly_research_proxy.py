@@ -19,7 +19,7 @@ def _summary(symbol, exchange="bybit", fallback=True):
             "source": exchange + " public candles",
             "source_url": "https://example.invalid/" + exchange + "/klines",
             "source_timestamp": "2026-12-23T23:59:59+00:00",
-            "source_timestamp_semantics": "last_completed_candle_close_time",
+            "source_timestamp_semantics": "last_completed_candle_close_boundary_exclusive",
             "source_age_ms": 1000,
             "input_candles": 100,
             "completed_candles": 99,
@@ -125,7 +125,7 @@ def test_hourly_research_snapshot_preserves_mixed_venue_sources_and_fallback(mon
     assert bybit["source"] == "bybit public candles"
     assert bybit["completion_time_reference"] == "bybit_response_server_time"
     assert bybit["source_timestamp"] == "2026-12-23T23:59:59+00:00"
-    assert bybit["source_timestamp_semantics"] == "last_completed_candle_close_time"
+    assert bybit["source_timestamp_semantics"] == "last_completed_candle_close_boundary_exclusive"
     assert bybit["source_age_ms"] == 1000
     assert bybit["completed_candles"] == 99
     assert bybit["requested_candles"] == 100
