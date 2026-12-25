@@ -118,10 +118,6 @@ test("hourly research dashboard loads persisted hourly reports and labels freshn
   assert.match(source, /if\(\$\("research-refresh"\)\)\$\("research-refresh"\)\.addEventListener\("click",\(\)=>loadHourlyResearch\(true\)\)/);
   assert.match(source, /recent_trade_live_verified===true/);
   assert.match(source, /Candle data is historical/);
-  assert.match(source, /on-demand 1h research snapshot, not a scheduled hourly job/);
-  assert.doesNotMatch(source, /SCHEDULE DELAYED|Latest scheduled research completed|schedule appears overdue/);
-  assert.match(html, /ON-DEMAND RESEARCH · 1H CANDLES/);
-  assert.match(html, /Next cache refresh eligible/);
   assert.match(html, /id="hourly-research"/);
   assert.match(html, /id="research-generated-at"/);
   assert.match(html, /id="research-next-at"/);
@@ -507,4 +503,36 @@ test("Technical Analysis distinguishes stale, restricted, rate-limited and unava
   assert.equal(analysisDisplay.analysisErrorState({ message: "Too many requests", status: 429 }), "RATE LIMITED");
   assert.equal(analysisDisplay.analysisErrorState({ message: "Upstream unavailable", status: 503, retryAfter: 30 }), "RATE LIMITED");
   assert.equal(analysisDisplay.analysisErrorState({ message: "Candle gap detected", status: 502 }), "UNAVAILABLE");
+});
+
+
+test("Hourly Research reads persisted archive and shows honest venue, finality and stale states", () => {
+  assert.match(source, /HOURLY_RESEARCH_URL/);
+  assert.match(source, /force=true/);
+  assert.match(source, /github_actions_scheduled/);
+  assert.match(source, /LAST SUCCESSFUL REPORT · STALE/);
+  assert.match(source, /latest_completed_candle_close_time/);
+  assert.match(source, /candle_continuity/);
+  assert.match(source, /researchAge\(candles\.source_age_ms\)/);
+  assert.match(source, /Bybit fallback used/);
+  assert.match(source, /run\.sources/);
+  assert.match(source, /run\.fallback_used/);
+  assert.match(source, /symbols_partial/);
+  assert.match(source, /partial windows/);
+  assert.doesNotMatch(source, /Latest Binance trade observation/);
+  assert.doesNotMatch(source, /Binance Spot · /);
+  assert.match(html, /Check latest report/);
+  assert.match(html, /hourly schedule/i);
+});
+
+test("Hourly Research age formatter uses readable units and preserves future-clock signal", () => {
+  const start = source.indexOf("function researchAge(");
+  const end = source.indexOf("\nfunction renderHourlyResearch", start);
+  assert.ok(start >= 0 && end > start);
+  const context = {};
+  vm.runInNewContext(source.slice(start, end) + "\nglobalThis.researchAge = researchAge;", context);
+  assert.equal(context.researchAge(900), "900 ms");
+  assert.equal(context.researchAge(1200), "1.2 s");
+  assert.equal(context.researchAge(60000), "1.0 min");
+  assert.equal(context.researchAge(-1500), "1.5 s (future)");
 });
