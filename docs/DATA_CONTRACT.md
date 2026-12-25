@@ -1,21 +1,31 @@
 # Market Data Contract
 
-The API returns venue-specific records. Planned sources or features are not represented as active until integrated and tested.
+The API returns venue-specific records. Planned sources or features are not represented as active until integrated and tested. The current feature branch differs from older provider-history sections below; the active contract is stated first.
+
+## Active feature branch provider contract (2026-12-25)
+
+- The global directory, Top 100 and individual asset profile routes use the CoinGecko adapter on feat/technical-hourly-data-integrity.
+- CoinGecko IDs are lowercase slugs, not numeric CoinLore IDs. Profile URLs use /asset/{slug}.
+- The retired CoinLore Top 10,000 endpoints return HTTP 410. There is no hidden CoinLore/CoinPaprika fallback.
+- Daily profile history is OHLC only. CoinGecko's selected OHLC endpoint supplies no volume; the adapter returns volume=null rather than fabricating zero.
+- Directory rows and profile sections preserve partial/unavailable states. Missing data must never be inferred.
+- CoinGecko attribution is required but does not itself grant rights to re-host a public JSON feed or supply third-party AI inference. Confirm those rights before production/ChatGPT access.
+- The following detailed sections were updated where practical, but older historical provider chronology later in this file may still describe the previous CoinPaprika/CoinLore implementation. Do not use those historical notes as the active branch contract.
 
 ## Top 100 by market capitalization
 - Active feature branch: `GET /api/v1/coins/top-market-cap` uses CoinGecko's aggregated USD market endpoint and normalizes 100 rows by reported USD market capitalization. No CoinLore/CoinPaprika fallback is used.
 - If CoinGecko raises a provider/data error, the API returns an explicit unavailable response. It does not substitute another provider or present an expired snapshot as fresh.
 - CoinGecko rows preserve provider slug/rank, USD price, market cap, 24-hour volume/change, provider `last_updated`, and service `received_at`. Missing quote fields remain null and are recorded in `missing_fields`; rows and pages report partial/unavailable status.
-- Both primary and fallback data are aggregated provider observations, not exchange-specific trades, proof of tradability, or executable liquidity. Both remain `live_verified=false`.
+- CoinGecko observations are aggregated provider data, not exchange-specific trades, proof of tradability, or executable liquidity. They remain `live_verified=false`.
 - CoinGecko Top 100 responses are cached in-process briefly. The global catalogue is cached for 24 hours and page/search responses for 60 seconds. Expired cache is not silently presented as fresh.
-- CoinPaprika's keyless free endpoint is subject to the provider's published request limits, refresh cadence, personal-use terms and attribution requirement. Verify current terms before commercial use.
+- CoinGecko's keyless public endpoint is subject to shared rate limits. Attribution is shown; public JSON re-hosting and third-party AI-feed rights remain unresolved and block release.
 
 ## Global asset directory and search
 - Active feature branch: `GET /api/v1/coins?page=1&limit=50` uses CoinGecko `/coins/list` for the lightweight global asset list (ID, name and symbol) and batched `/coins/markets` for selected-page USD market fields. Catalogue is cached for 24 hours; market rows briefly. A listing is not proof of an active market.
-- The selected page's USD quotes are fetched in one batched CoinLore `/ticker/` request for up to 100 IDs and cached per asset for 60 seconds. Quote fields retain CoinLore's `meta.synced_at` as `source_timestamp` and the local response time as `received_at`.
-- `GET /api/v1/coins?search={term}` uses CoinLore `/search/?q={term}&include=market`. The provider returns up to 20 matches; the API reports `search_limited=true` and one result page rather than implying that the count is exhaustive.
-- If the quote endpoint is unavailable or rate-limited, the directory metadata remains available with null price fields and an explicit `price_error`; missing prices are never changed to zero. Search/quote data is aggregated and always `live_verified=false`.
-- The directory and search are keyless. Requests share CoinLore's global serialized request gate, approximately one request per second, and honor the provider's Retry-After cooldown.
+- The selected page's USD market fields are fetched through CoinGecko `/coins/markets` for up to 100 selected IDs. Provider `last_updated` and local `received_at` are retained separately.
+- `GET /api/v1/coins?search={term}` filters the cached CoinGecko `/coins/list` catalogue by name, symbol or slug. Results are capped at 20; `search_limited` indicates when more matches exist.
+- If market fields are unavailable or rate-limited, catalogue metadata remains available with null market fields and an explicit partial/unavailable status; missing prices are never changed to zero. Search/quote data is aggregated and always `live_verified=false`.
+- The public endpoint can run without a key under shared rate limits; an optional free Demo key is read only from server environment. Requests are paced and honor provider rate-limit cooldowns.
 
 ## Provenance
 | Field | Meaning |
