@@ -737,7 +737,7 @@ def test_research_summary_uses_bybit_candles_without_mixing_binance_trade(monkey
     assert body["candle_window"]["exchange"] == "bybit"
     assert body["candle_window"]["fallback"]["used"] is True
     assert body["candle_window"]["source_timestamp"] == candles[-2]["close_time"]
-    assert body["candle_window"]["source_timestamp_semantics"] == "last_completed_candle_close_time"
+    assert body["candle_window"]["source_timestamp_semantics"] == "last_completed_candle_close_boundary_exclusive"
     assert body["candle_window"]["completion_time_reference"] == "bybit_response_server_time"
     assert body["candle_window"]["completed_candles"] == 59
     assert body["candle_window"]["freshness"]["status"] == "partial"
