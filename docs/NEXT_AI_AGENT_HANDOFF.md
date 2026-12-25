@@ -1404,3 +1404,11 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Cache-busting query strings updated for both static assets.
 - Local clone/test execution is blocked by github.com DNS resolution failure in this environment. Prior GitHub Actions attempts returned failed jobs without steps/logs. A queued run for the preceding code head must be inspected; then confirm Actions for the final head.
 - Required next: run Python and Node test suites with visible test output; check the scanner screen and batch endpoints from a reachable development environment; verify cursor restore and 409 handling; browser-smoke desktop and mobile; inspect chart links for representative Binance USDT pairs; record exact evidence. Production is unchanged and Render auto-deploy remains disabled. Do not merge/deploy until verification and separate release approval.
+
+
+## 2026-12-25 — Mandatory cursor token and chart path verification
+
+- Research-batch API now requires screen_generated_at; omitted token is rejected with 422, and mismatched snapshot is rejected with 409. Updated API tests and README.
+- Pair selection opens /coin/{symbol} in a new tab; USDT pair chart requests use Binance Spot candles, USD pair charts continue using Coinbase. JavaScript source and frontend test source passed V8 syntax parsing only; no project tests have executed successfully yet.
+- Latest Actions run inspected: 51777728867 for earlier head, conclusion failure; job 160069708598 had steps=null, and log download returned 404 BlobNotFound. Exact latest-head tests remain NOT VERIFIED. Local clone remains blocked by github.com DNS. Browser and live API checks pending.
+- No merge, deployment, paid resource or Render configuration change. Preserve autoDeploy disabled and keep PR #103 draft until actual test output and browser/API verification exist.
