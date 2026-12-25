@@ -285,3 +285,14 @@ def test_unfetched_window_reports_its_own_error_not_a_server_time_failure():
     reasons = build_market_signal_report("BTCUSDT", source)["data_quality"]["reasons"]
     assert "4h: Candle history is missing intervals." in reasons
     assert not any("server time" in reason for reason in reasons)
+
+
+def test_aggregate_request_deadline_forces_hold_with_clear_reason():
+    source = _report("bullish")
+    source["request_deadline_exceeded"] = True
+
+    report = build_market_signal_report("BTCUSDT", source)
+
+    assert report["signal"] == "HOLD"
+    assert report["scenarios"] == {"bullish": None, "bearish": None}
+    assert any("aggregate request deadline expired" in reason for reason in report["data_quality"]["reasons"])
