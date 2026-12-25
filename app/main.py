@@ -922,6 +922,8 @@ def get_research_summary(
                 "source_url": market["source_url"],
                 "source_timestamp": market.get("source_timestamp"),
                 "source_age_ms": market.get("source_age_ms"),
+                "max_source_age_ms": payload.get("max_source_age_ms"),
+                "candle_freshness_status": "fresh",
                 "received_at": market["received_at"],
                 "candle_count": len(market["candles"]),
                 "completed_candle_count": len(completed_candles),
