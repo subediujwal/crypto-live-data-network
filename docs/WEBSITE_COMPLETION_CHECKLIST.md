@@ -774,3 +774,11 @@ Implementation branch is draft work only; the live site is unchanged.
 
 - [x] Reviewed Kraken Global Terms of Service (last updated 2026-12-02), section 8 (Our Content) and section 9 (third-party distribution, third-party apps, automation), plus Kraken's documentation confirming public REST market-data endpoints do not require API keys.
 - [ ] Kraken's reviewed terms do not clearly grant public redistribution or ChatGPT processing rights for unauthenticated public API responses. Obtain written clarification before marking Kraken cleared.
+
+### 2026-12-25 — AI Future Trade numeric input integrity
+
+- [x] Reject JSON/Python boolean values in the shared Binance Futures numeric parser; do not coerce `true`/`false` into market prices, volume, rates or indicators.
+- [x] Add direct parser regressions for both boolean values.
+- [x] Add candidate-discovery regressions proving boolean `lastPrice` and `priceChangePercent` fields are excluded instead of emitted as valid market observations.
+- [ ] Execute focused adapter tests, full backend pytest and frontend regressions on the exact updated feature-branch commit. Latest observed CI job `160137744369` failed before runner allocation (`runner_id=0`, no steps); do not mark test execution complete.
+- [ ] Continue with independently executed adapter/API/request-budget integration tests, then permitted live evidence, out-of-sample testing and desktop/iPhone review. Provider licensing and deployment approval remain separate release gates.

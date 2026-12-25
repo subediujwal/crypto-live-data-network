@@ -643,3 +643,37 @@ def test_futures_scalping_snapshot_stops_after_restriction_on_later_endpoint():
     assert len(result["provider_errors"]) == 1
     assert result["provider_errors"][0]["component"] == "mark_funding"
     assert result["provider_errors"][0]["upstream_status"] == 403
+
+
+@pytest.mark.parametrize("value", [True, False])
+def test_futures_adapter_finite_rejects_boolean_values(value):
+    assert BinanceFuturesResearchAdapter._finite(value) is None
+
+
+@pytest.mark.parametrize("field", ["lastPrice", "priceChangePercent"])
+def test_futures_scalping_candidate_universe_rejects_boolean_market_numbers(field):
+    now_ms = int(datetime.now(timezone.utc).timestamp() * 1000) - 2_000
+    exchange_info = {"symbols": [{
+        "symbol": "BTCUSDT", "status": "TRADING", "contractType": "PERPETUAL",
+        "baseAsset": "BTC", "quoteAsset": "USDT",
+    }]}
+    ticker = {
+        "symbol": "BTCUSDT", "quoteVolume": "50000000",
+        "lastPrice": "100", "priceChangePercent": "1.5",
+        "closeTime": now_ms,
+    }
+    ticker[field] = True
+
+    def http_get(url, timeout):
+        path = urlparse(url).path
+        if path.endswith("/exchangeInfo"):
+            payload = exchange_info
+        elif path.endswith("/ticker/24hr"):
+            payload = [ticker]
+        else:
+            payload = {"serverTime": now_ms}
+        return json.dumps(payload).encode()
+
+    result = BinanceFuturesResearchAdapter(http_get=http_get).get_scalping_candidates(limit=5)
+    assert result["candidates"] == []
+    assert result["stale_or_invalid_tickers_excluded"] == 1

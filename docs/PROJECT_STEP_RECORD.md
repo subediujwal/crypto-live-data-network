@@ -1700,3 +1700,13 @@ Known gaps:
 - Added API/helper/frontend regression tests, including independently calculated EMA-20 fixture. Isolated local tests: 16 Python candle helper tests passed; isolated Node formatting/provenance/error-state checks passed. Full repository tests remain unexecuted.
 - CI run `51799089009` / job `160137837941` failed before runner allocation (`steps=null`, `logs_url=null`). Issue #112 updated. No test step ran.
 - Remaining gates: exact-head full Python/API/frontend tests and `node --check`, permitted read-only Binance verification, desktop/iPhone Safari, independent review. Private multi-timeframe analyst route remains separate follow-up. No merge/deploy.
+
+### 2026-12-25 — AI Future Trade malformed numeric input hardening
+
+- [x] Re-inspected the authoritative repository instructions, active branch, PR #107, AI project memory, master checklist and handoff before editing.
+- [x] Audited the Binance Futures adapter's common numeric conversion path. Python's `float(bool)` behavior meant JSON booleans could be accepted as numeric values, including a boolean `lastPrice` or `priceChangePercent` in the Futures candidate ticker.
+- [x] Hardened `BinanceFuturesResearchAdapter._finite` to reject booleans before numeric conversion.
+- [x] Added regression tests for both boolean values in the parser and for candidate discovery excluding boolean price/change fields.
+- [ ] Focused adapter tests and the full backend/frontend suites remain NOT VERIFIED. The latest inspected exact-head workflow run `51799058169` / job `160137744369` ended before runner allocation (`runner_id=0`, `steps=[]`); no test command executed. Recheck the exact current head and retry only when useful.
+- [ ] Private AI memory workspace remains a design/implementation gap: current project memory is documentation; opt-in HTTP Basic is shared-password access control; there is no dedicated encrypted persistent memory API/store. Production is publicly configured. Assess private storage, key management and free-tier durability before implementation.
+- Release gates remain unchanged: provider public-display/AI-processing rights are NOT CLEARED; historical out-of-sample testing, browser/device verification and explicit deployment approval are still required. No production deployment, merge, spending, secret or trading changes.

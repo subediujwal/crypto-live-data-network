@@ -149,6 +149,9 @@ class BinanceFuturesResearchAdapter:
 
     @staticmethod
     def _finite(value):
+        # JSON booleans are Python ints, but they are not market-data numbers.
+        if isinstance(value, bool):
+            return None
         try:
             number = float(value)
         except (TypeError, ValueError, OverflowError):
