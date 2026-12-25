@@ -92,3 +92,9 @@ def test_non_object_candle_is_rejected():
 def test_epoch_milliseconds_preserves_inclusive_millisecond_boundaries():
     instant = START + timedelta(hours=1, milliseconds=999)
     assert epoch_milliseconds(instant) == int(instant.timestamp()) * 1000 + 999
+
+
+@pytest.mark.parametrize("field", ["open", "high", "low", "close", "volume"])
+@pytest.mark.parametrize("value", [True, False])
+def test_boolean_ohlcv_values_are_rejected_instead_of_coerced_to_numbers(field, value):
+    assert "boolean OHLCV" in ohlc_error([candle(0, **{field: value})])
