@@ -973,7 +973,7 @@ def get_research_summary(
                 "last_completed_candle_close_time": completed_candles[-1]["close_time"] if completed_candles else None,
                 "completion_time_reference": market.get("completion_time_reference") or (
                     "bybit_response_server_time"
-                    if market.get("exchange") == "bybit" and market.get("source_timestamp_ms") and market.get("source_timestamp")
+                    if market.get("exchange") == "bybit" and market.get("source_timestamp")
                     else "exchange_server_time"
                     if market.get("source_timestamp_ms") and market.get("source_timestamp")
                     else None
