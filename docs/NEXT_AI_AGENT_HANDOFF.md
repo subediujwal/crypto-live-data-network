@@ -1025,3 +1025,24 @@ Latest main HEAD `998b54d9e32b6d1c2e549ade6c8a1fccf21adabe` workflow `5168672721
 - BLOCKED: CI. The job annotation on run 51688295769 says it did not start because of failed account payments or the spending limit. Owner action needed in GitHub Billing & plans. This explains the `runner_id=0` entries above.
 - Do not mark the task complete until CI runs. PR #83 overlaps (mixed-venue malformed Spot test) and was not duplicated.
 - Next: risk metrics (Task C), then the backtester (Task B).
+
+
+## 2026-12-25 — Task A: six review findings implemented (PR #88, draft)
+
+1. Candle gaps: `app/analysis/candles.py`; the signal route requires `candle_continuity: verified`.
+2. Bybit parsing: rejects non-integer `retCode`, malformed containers, missing trade symbol or `execId`, zero ticker price, mismatched kline symbol/category, broken reads.
+3. Fractional timestamps, IDs and trade counts are rejected (Binance and Bybit).
+4. Binance OHLC consistency is checked (Bybit klines already checked it).
+5. Any malformed support/resistance entry makes the timeframe ineligible.
+6. Added `tests/test_market_signal_integration.py`. **BLOCKED: not run**, FastAPI is not installed and CI does not start.
+
+**Additional defect found and fixed (also on main):** candle rows had no `symbol`, which the signal builder requires, so `/api/v1/analysis/signal/{symbol}` could only return HOLD. With the fix, BUY and SELL are reachable again. Review this before any deploy.
+
+Tests actually run:
+- 288 passed: every test file that does not import `fastapi.testclient`. Frontend 22/22 and `node --check` passed.
+- NOT RUN: `test_analyst_api`, `test_api_contract`, `test_app_features`, `test_cors`, `test_health`, `test_hourly_research_proxy`, `test_market_signal_api`, `test_market_signal_integration`, `test_security`.
+- Proxy check only (hand-written FastAPI stand-in, not a substitute): handler calls gave BUY, SELL, gapped HOLD and short HOLD; 11 handler tests in `test_market_signal_api` passed and 2 needing a client could not run.
+
+Limits: continuity is checked only on the signal route. Bybit 429/`retCode` rate limits have no cooldown. Bybit kline responses that omit symbol/category are still accepted. No live provider checks.
+
+Task A stays OPEN until the FastAPI tests and CI run and independent review passes. Task B has not started.

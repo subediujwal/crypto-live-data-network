@@ -21,8 +21,13 @@ Direction: trend 3/3, momentum votes at least 5/6 (BUY: 50<RSI<75, MACD histogra
 - A connection reset or truncated read was not converted to a source error.
 - Too few completed candles returned 422 instead of HOLD on the signal route.
 
+## Second pass (independent review findings)
+- Every timeframe must be gap-free; every support/resistance entry must be a positive finite number.
+- Fractional integers and inconsistent OHLC are rejected; Bybit parsing was tightened.
+- Candle rows now carry `symbol`. Without it every row was rejected and the route could only return HOLD.
+
 ## Open
-- Gaps inside a candle series are not detected.
-- The `/multi-timeframe` route still returns 422 for too few candles (unchanged).
-- Bybit adapter parsing was not audited here.
+- Continuity is not checked on the multi-timeframe, chart or analyst routes.
+- Bybit has no rate-limit cooldown; omitted kline symbol/category is accepted.
+- FastAPI integration tests and CI have not run.
 - No live endpoint checks were made.

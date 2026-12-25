@@ -19,7 +19,7 @@ def _market_report():
             "source_url": "https://data-api.binance.vision/api/v3/klines",
             "source_timestamp": (now - timedelta(minutes=1)).isoformat(),
             "received_at": now.isoformat(), "completion_time_reference": "exchange_server_time",
-            "completed_candles_only": True,
+            "completed_candles_only": True, "candle_continuity": "verified",
             "analysis": {
                 "sample_size": 100, "completed_candles_only": True,
                 "trend": "bullish", "rsi_14": 60, "macd_histogram": 1,
@@ -78,7 +78,7 @@ def test_signal_multi_timeframe_fetch_uses_one_exchange_server_time(monkeypatch)
             "received_at": now.isoformat(),
             "completion_time_reference": "exchange_server_time" if server_time_ms else "local_receipt_time",
             "completion_time_timestamp": now.isoformat(),
-            "candles": [{"is_closed": True, "close_time": (now - timedelta(minutes=1)).isoformat()}],
+            "candles": [{"is_closed": True, "open_time": now.isoformat(), "close_time": (now - timedelta(minutes=1)).isoformat()}],
             "data_status": "timestamped_candles", "live_verified": False,
         }
 
@@ -118,7 +118,7 @@ def test_signal_multi_timeframe_records_server_time_failure_and_local_clock_refe
             "received_at": now.isoformat(),
             "completion_time_reference": "local_receipt_time",
             "completion_time_timestamp": now.isoformat(),
-            "candles": [{"is_closed": True, "close_time": (now - timedelta(minutes=1)).isoformat()}],
+            "candles": [{"is_closed": True, "open_time": now.isoformat(), "close_time": (now - timedelta(minutes=1)).isoformat()}],
             "data_status": "timestamped_candles", "live_verified": False,
         }
 
@@ -160,7 +160,7 @@ def test_signal_candle_bundle_stops_at_aggregate_deadline(monkeypatch):
             "received_at": now.isoformat(),
             "completion_time_reference": "exchange_server_time",
             "completion_time_timestamp": now.isoformat(),
-            "candles": [{"is_closed": True, "close_time": (now - timedelta(minutes=1)).isoformat()}],
+            "candles": [{"is_closed": True, "open_time": now.isoformat(), "close_time": (now - timedelta(minutes=1)).isoformat()}],
             "data_status": "timestamped_candles", "live_verified": False,
         }
 

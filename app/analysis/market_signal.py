@@ -28,6 +28,14 @@ def _number(value):
     return parsed if math.isfinite(parsed) else None
 
 
+def _levels(value):
+    """True when every support/resistance entry is a positive finite number."""
+    return isinstance(value, list) and all(
+        not isinstance(x, str) and (number := _number(x)) is not None and number > 0
+        for x in value
+    )
+
+
 def _time(value):
     if not isinstance(value, str) or not value.strip():
         return None
@@ -116,7 +124,8 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
             and row.get("completed_candles_only") is True and isinstance(analysis, dict)
             and analysis.get("completed_candles_only") is True and sample is not None and sample >= _REQUIRED_CANDLES
             and sample.is_integer()
-            and isinstance(analysis.get("support_levels"), list) and isinstance(analysis.get("resistance_levels"), list)
+            and _levels(analysis.get("support_levels")) and _levels(analysis.get("resistance_levels"))
+            and row.get("candle_continuity") == "verified"
             and source_time is not None and received_time is not None and age_ms is not None
             and -5_000 <= age_ms <= _INTERVAL_MS[interval] + _CANDLE_GRACE_MS
             and receipt_age_ms is not None and -5_000 <= receipt_age_ms <= 30_000

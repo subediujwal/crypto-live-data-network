@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.analysis.indicators import analyze_candles
 from app.analysis.analyst import TIMEFRAMES, build_analyst_report
+from app.analysis.candles import continuity_error
 from app.analysis.market_signal import build_market_signal_report
 from app.cache import TTLCache
 from app.security import AccessControlMiddleware
@@ -698,6 +699,11 @@ def get_multi_timeframe_analysis(
                     continue
             try:
                 analysis = analyze_candles(market["candles"])
+                if require_server_time:
+                    interval_ms = {"1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}[interval]
+                    gap = continuity_error(market["candles"], interval_ms)
+                    if gap:
+                        raise ValueError(gap)
             except ValueError as exc:
                 if not require_server_time:
                     raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -716,6 +722,7 @@ def get_multi_timeframe_analysis(
                 continue
             results.append({
                 "timeframe": interval, "exchange": market["exchange"],
+                "symbol": market.get("symbol"),
                 "source": market["source"], "source_url": market["source_url"],
                 "source_timestamp": market.get("source_timestamp") or next((candle.get("close_time") for candle in reversed(market["candles"]) if candle.get("is_closed") is True), None),
                 "source_timestamp_semantics": "last_completed_candle_close_time",
@@ -724,6 +731,7 @@ def get_multi_timeframe_analysis(
                 "received_at": market["received_at"], "candle_count": len(market["candles"]),
                 "analysis_candle_count": analysis.get("candle_count"),
                 "completed_candles_only": analysis.get("completed_candles_only", False),
+                "candle_continuity": "verified" if require_server_time else "not_checked",
                 "completion_time_reference": market.get("completion_time_reference"),
                 "completion_time_timestamp": market.get("completion_time_timestamp"),
                 "timestamp_semantics": market.get("timestamp_semantics"),

@@ -30,6 +30,15 @@ class ExchangeDataError(RuntimeError):
         self.retry_after = retry_after
 
 
+def strict_int(value) -> int:
+    """Parse an integer or digit string; never truncate a float."""
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    if isinstance(value, str) and value.isascii() and value.isdigit():
+        return int(value)
+    raise ValueError("Expected a whole number.")
+
+
 class BinanceSpotAdapter:
     exchange = "binance"
     source = "Binance Spot public REST API"
@@ -136,10 +145,10 @@ class BinanceSpotAdapter:
                 return self._server_time_cache_ms
             url = f"{self.base_url}/api/v3/time"
             payload = self._get_json(url, timeout_seconds=timeout_seconds)
-            if not isinstance(payload, dict) or isinstance(payload.get("serverTime"), bool):
+            if not isinstance(payload, dict):
                 raise ExchangeDataError("Binance returned an invalid server-time response.")
             try:
-                server_time_ms = int(payload["serverTime"])
+                server_time_ms = strict_int(payload["serverTime"])
             except (KeyError, TypeError, ValueError, OverflowError) as exc:
                 raise ExchangeDataError("Binance returned an invalid server-time value.") from exc
             if server_time_ms <= 0:
@@ -180,11 +189,9 @@ class BinanceSpotAdapter:
             raise ExchangeDataError("Binance returned a malformed trade record.")
         if trade.get("symbol") not in (None, normalized):
             raise ExchangeDataError("Binance trade response did not match the requested symbol.")
-        if isinstance(trade.get("time"), bool) or isinstance(trade.get("id"), bool):
-            raise ExchangeDataError("Binance returned invalid trade metadata.")
         try:
-            event_ms = int(trade["time"])
-            trade_id = int(trade["id"])
+            event_ms = strict_int(trade["time"])
+            trade_id = strict_int(trade["id"])
         except (KeyError, TypeError, ValueError, OverflowError) as exc:
             raise ExchangeDataError("Binance returned invalid trade metadata.") from exc
         if event_ms <= 0 or trade_id < 0:
@@ -227,9 +234,9 @@ class BinanceSpotAdapter:
             return str(number)
 
         try:
-            window_start = int(payload["openTime"])
-            window_end = int(payload["closeTime"])
-            trade_count = int(payload["count"])
+            window_start = strict_int(payload["openTime"])
+            window_end = strict_int(payload["closeTime"])
+            trade_count = strict_int(payload["count"])
         except (KeyError, TypeError, ValueError) as exc:
             raise ExchangeDataError("Binance returned invalid 24-hour window metadata.") from exc
         if window_start < 0 or window_end < window_start or trade_count < 0:
@@ -315,7 +322,7 @@ class BinanceSpotAdapter:
             if not isinstance(row, list) or len(row) < 11:
                 raise ExchangeDataError("Binance returned a malformed kline record.")
             try:
-                open_ms, close_ms, trade_count = int(row[0]), int(row[6]), int(row[8])
+                open_ms, close_ms, trade_count = (strict_int(row[i]) for i in (0, 6, 8))
                 open_time = datetime.fromtimestamp(open_ms / 1000, timezone.utc).isoformat()
                 close_time = datetime.fromtimestamp(close_ms / 1000, timezone.utc).isoformat()
             except (TypeError, ValueError, OverflowError, OSError) as exc:
@@ -323,13 +330,20 @@ class BinanceSpotAdapter:
             if trade_count < 0 or open_ms < 0 or close_ms < open_ms or (previous_open is not None and open_ms <= previous_open):
                 raise ExchangeDataError("Binance kline record is invalid or not chronological.")
             previous_open = open_ms
+            opened, high, low, closed = (
+                self._decimal(row[i], name, positive=True)
+                for i, name in ((1, "open"), (2, "high"), (3, "low"), (4, "close"))
+            )
+            if (Decimal(high) < max(Decimal(opened), Decimal(closed), Decimal(low))
+                    or Decimal(low) > min(Decimal(opened), Decimal(closed))):
+                raise ExchangeDataError("Binance kline OHLC values are inconsistent.")
             candles.append({
                 "open_time": open_time,
                 "close_time": close_time,
-                "open": self._decimal(row[1], "open", positive=True),
-                "high": self._decimal(row[2], "high", positive=True),
-                "low": self._decimal(row[3], "low", positive=True),
-                "close": self._decimal(row[4], "close", positive=True),
+                "open": opened,
+                "high": high,
+                "low": low,
+                "close": closed,
                 "volume": self._decimal(row[5], "base volume"),
                 "quote_volume": self._decimal(row[7], "quote volume"),
                 "trade_count": trade_count,

@@ -1,0 +1,44 @@
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from app.analysis.candles import continuity_error
+
+HOUR_MS = 3_600_000
+START = datetime(2026, 1, 1, tzinfo=timezone.utc)
+
+
+def series(*hours):
+    return [{"open_time": (START + timedelta(hours=h)).isoformat()} for h in hours]
+
+
+@pytest.mark.parametrize("interval_ms,step", [(HOUR_MS, 1), (4 * HOUR_MS, 4), (24 * HOUR_MS, 24)])
+def test_contiguous_series_passes(interval_ms, step):
+    assert continuity_error(series(*range(0, 40 * step, step)), interval_ms) is None
+
+
+@pytest.mark.parametrize("hours", [
+    (0, 2, 3, 4),        # gap after the first candle
+    (0, 1, 3, 4),        # gap in the middle
+    (0, 1, 2, 4),        # gap before the newest (forming) candle
+    (0, 1, 2, 30),       # long gap at the end
+])
+def test_gaps_at_any_position_are_found(hours):
+    assert "missing intervals" in continuity_error(series(*hours), HOUR_MS)
+
+
+@pytest.mark.parametrize("hours", [(0, 0, 1), (0, 2, 1), (0, 0.5, 1)])
+def test_duplicates_disorder_and_short_steps_are_found(hours):
+    assert continuity_error(series(*hours), HOUR_MS)
+
+
+def test_one_millisecond_off_is_not_contiguous():
+    candles = series(0, 1)
+    candles[1]["open_time"] = (START + timedelta(hours=1, milliseconds=1)).isoformat()
+    assert continuity_error(candles, HOUR_MS)
+
+
+@pytest.mark.parametrize("bad", [{}, {"open_time": None}, {"open_time": "soon"},
+                                 {"open_time": "2026-01-01T00:00:00"}, None])
+def test_unreadable_open_times_are_rejected(bad):
+    assert continuity_error([bad], HOUR_MS)

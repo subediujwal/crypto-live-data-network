@@ -31,7 +31,7 @@ def _report(direction="bullish", *, missing=None, stale_trade=False, fallback=Fa
             "source": "Binance Spot OHLCV", "source_url": "https://data-api.binance.vision/api/v3/klines",
             "source_timestamp": _iso(now - timedelta(minutes=1)), "received_at": _iso(now),
             "completion_time_reference": "exchange_server_time",
-            "completed_candles_only": True,
+            "completed_candles_only": True, "candle_continuity": "verified",
             "analysis": _analysis(
                 "bullish" if bullish else "bearish", 60.0 if bullish else 40.0,
                 1.0 if bullish else -1.0, "bullish" if bullish else "bearish",
@@ -256,4 +256,21 @@ def test_provider_restriction_flag_overrides_complete_evidence():
 def test_duplicate_timeframe_rows_return_hold():
     source = _report("bullish")
     source["timeframes"].append(dict(source["timeframes"][0]))
+    assert build_market_signal_report("BTCUSDT", source)["signal"] == "HOLD"
+
+
+@pytest.mark.parametrize("field", ["support_levels", "resistance_levels"])
+@pytest.mark.parametrize("bad", [None, "110", True, float("nan"), float("inf"), 0, -5, [], {}, 10**400])
+def test_one_malformed_level_among_valid_ones_returns_hold(field, bad):
+    source = _report("bullish")
+    source["timeframes"][1]["analysis"][field] = [90.0, bad, 110.0]
+    report = build_market_signal_report("BTCUSDT", source)
+    assert report["signal"] == "HOLD"
+    assert report["timeframes"][1]["data_status"] == "unavailable"
+
+
+@pytest.mark.parametrize("value", [None, "not_checked"])
+def test_rows_without_verified_continuity_return_hold(value):
+    source = _report("bullish")
+    source["timeframes"][2]["candle_continuity"] = value
     assert build_market_signal_report("BTCUSDT", source)["signal"] == "HOLD"
