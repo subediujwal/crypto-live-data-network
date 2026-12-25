@@ -32,5 +32,12 @@ The canonical repository already contains global coin search, separate-tab asset
 - Review the feature-branch diff and GitHub Actions result before merging.
 - After merge, separately verify the live website in desktop and iPhone/Safari browsers. A successful build does not prove TradingView widget availability or live market-data access.
 
+## Verification update
+- JavaScript syntax parsing for `app/web/app.js`: PASS.
+- JavaScript syntax parsing for `tests/frontend_market_data.test.cjs`: PASS.
+- Static integration checks: PASS for widget mount, official script URL, provider attribution, delayed-data disclosure, full-market-list link, CSS, single initialization, and separation from application signal data.
+- GitHub Actions push runs and the pull-request run failed. The connected GitHub interface reports the job with no step details/log URL, and its log download returned a missing-blob response. A baseline-head run failed as well, so the failure is not yet attributable to this patch. Full CI verification remains unresolved.
+- Pull request #92 is open: https://github.com/subediujwal/crypto-live-data-network/pull/92. GitHub reports it mergeable but its merge state is unstable while checks are failing.
+
 ## Status
-Implementation committed to a feature branch. CI and review are pending; no production deployment or source-repository deletion has occurred.
+Implementation and documentation are committed to the feature branch. PR review is open; do not merge while CI failure remains unexplained. No production deployment or source-repository deletion has occurred.
