@@ -515,3 +515,33 @@ test("scanner persists results by snapshot, shows evidence reasons, and opens Bi
   ui.elements.get("scanner-market-rows").listeners.click({target:{closest:()=>({dataset:{scannerSymbol:"BTCUSDT"}})}});
   assert.deepEqual(opened,[["/coin/BTCUSDT","_blank","noopener,noreferrer"]]);
 });
+
+
+test("all-market scanner exposes a single workspace with resumable snapshot-bound research", () => {
+  const scannerStart = source.indexOf('const SCANNER_STATE_KEY="cldn:binance-spot-usdt-scanner:v1"');
+  const scannerEnd = source.indexOf("function openResource(id){", scannerStart);
+  assert.notEqual(scannerStart, -1);
+  assert.notEqual(scannerEnd, -1);
+  const scanner = source.slice(scannerStart, scannerEnd);
+  assert.equal((source.match(/const SCANNER_STATE_KEY=/g) || []).length, 1);
+  assert.equal((source.match(/function renderScannerCoverage\(/g) || []).length, 1);
+  assert.equal((source.match(/function loadAllMarketScreen\(/g) || []).length, 1);
+  assert.match(scanner, /screen_generated_at=/);
+  assert.match(scanner, /scannerRestoreState\(screen\)/);
+  assert.match(scanner, /sessionStorage\.setItem\(SCANNER_STATE_KEY/);
+  assert.match(scanner, /cursor\.finished===true/);
+  assert.match(scanner, /status==="incomplete"/);
+  assert.match(scanner, /INCOMPLETE · HOLD/);
+  assert.match(scanner, /data-scanner-symbol/);
+  assert.match(scanner, /\/api\/v1\/coins\?/);
+  assert.match(scanner, /\/asset\//);
+  assert.match(html, /id="all-market-scanner"/);
+  assert.match(html, /id="scanner-next-batch"/);
+  assert.ok(cssForTest.includes(".scanner-pair-link"));
+});
+
+test("all-market scanner is present only once in resource navigation and starts on demand", () => {
+  assert.equal((source.match(/id:"all-market-scanner"/g) || []).length, 1);
+  assert.match(source, /if\(id==="all-market-scanner"&&!scannerScreen\)loadAllMarketScreen\(\);/);
+  assert.match(source, /scannerMarketRows\.addEventListener\("click"/);
+});
