@@ -98,6 +98,9 @@ def _history_entry(snapshot: dict) -> dict:
     return {
         "generated_at": snapshot["generated_at"],
         "status": snapshot["status"],
+        "generation_mode": snapshot.get("generation_mode", "unknown"),
+        "sources": snapshot.get("sources", []),
+        "fallback_used": snapshot.get("fallback_used", False),
         "symbols_completed": len(snapshot["reports"]),
         "symbols_failed": len(snapshot["errors"]),
         "symbols": [
