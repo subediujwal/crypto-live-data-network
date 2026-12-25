@@ -161,7 +161,9 @@ async function loadTopCoins(){
   renderTopCoins();
   const cache=data.cache_status==="cached"?" · cached "+Number(data.cache_age_seconds||0).toFixed(0)+"s":" · refreshed";
   $("top-coins-updated").textContent=(data.source||"CoinGecko")+" · "+(data.received_at?new Date(data.received_at).toLocaleString():"receipt time unavailable")+cache;
-  const sourceDescription=safe(data.source)+" · top 100 ordered by reported USD market capitalization · "+safe(data.data_status)+" · live_verified=false. Aggregated market capitalization and prices are not exchange-specific trades or executable liquidity.";
+  const partialCount=Number(data.rows_with_missing_fields||0);
+  const partialNote=partialCount>0?" · "+partialCount+" rows contain missing fields":"";
+  const sourceDescription=safe(data.source)+" · top 100 ordered by reported USD market capitalization · "+safe(data.data_status)+partialNote+" · live_verified=false. Aggregated market capitalization and prices are not exchange-specific trades or executable liquidity.";
   const sourceCredit='<a class="provider-attribution" href="https://www.coingecko.com/en/api" target="_blank" rel="noopener noreferrer">Data provided by CoinGecko</a>';
   $("top-coins-source").innerHTML=sourceDescription+" · "+sourceCredit;
  }catch(e){
