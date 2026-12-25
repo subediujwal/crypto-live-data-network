@@ -174,6 +174,7 @@ def build_futures_scalping_report(symbol: str, snapshot: dict, generated_at: str
     book_receipt_age = _age_ms(generated, _time(book.get("received_at"))) if isinstance(book, dict) else None
     book_valid = bool(
         isinstance(book, dict) and book.get("status") == "available"
+        and book.get("exchange") == "binance_futures" and book.get("symbol") == normalized
         and spread_bps is not None and 0 <= spread_bps <= 10
         and book_age is not None and -5_000 <= book_age <= 15_000
         and book_receipt_age is not None and -5_000 <= book_receipt_age <= 30_000
@@ -187,15 +188,34 @@ def build_futures_scalping_report(symbol: str, snapshot: dict, generated_at: str
     mark_receipt_age = _age_ms(generated, _time(mark.get("received_at"))) if isinstance(mark, dict) else None
     mark_valid = bool(
         isinstance(mark, dict) and mark.get("status") == "available"
+        and mark.get("exchange") == "binance_futures" and mark.get("symbol") == normalized
         and mark_price is not None and mark_price > 0
         and mark_age is not None and -5_000 <= mark_age <= 30_000
         and mark_receipt_age is not None and -5_000 <= mark_receipt_age <= 30_000
     )
-    if not mark_valid:
-        reasons.append("Fresh Binance Futures mark/funding observation is required.")
+    if not mark_valid or mark.get("exchange") != "binance_futures" or mark.get("symbol") != normalized:
+        mark_valid = False
+        reasons.append("Fresh same-symbol Binance Futures mark/funding observation is required.")
+
+    open_interest = snapshot.get("open_interest") if isinstance(snapshot, dict) else None
+    oi_data = open_interest.get("data") if isinstance(open_interest, dict) else None
+    oi_value = _num(oi_data.get("openInterest")) if isinstance(oi_data, dict) else None
+    oi_time = _time(open_interest.get("source_timestamp")) if isinstance(open_interest, dict) else None
+    oi_received = _time(open_interest.get("received_at")) if isinstance(open_interest, dict) else None
+    oi_age = _age_ms(generated, oi_time)
+    oi_receipt_age = _age_ms(generated, oi_received)
+    oi_valid = bool(
+        isinstance(open_interest, dict) and open_interest.get("status") == "available"
+        and isinstance(oi_data, dict) and oi_data.get("symbol") == normalized
+        and oi_value is not None and oi_value > 0 and oi_time and oi_received
+        and oi_age is not None and -5_000 <= oi_age <= 30_000
+        and oi_receipt_age is not None and -5_000 <= oi_receipt_age <= _MAX_RECEIPT_AGE_MS
+    )
+    if not oi_valid:
+        reasons.append("Fresh same-symbol Binance Futures open-interest evidence is required.")
 
     direction = None
-    if valid_all and trade_valid and book_valid and mark_valid:
+    if valid_all and trade_valid and book_valid and mark_valid and oi_valid:
         one, five, fifteen = (analyses[t] for t in _TIMEFRAMES)
         trend_up = all(a["ema_9"] > a["ema_21"] and a["trend"] == "bullish" for a in (five, fifteen))
         trend_down = all(a["ema_9"] < a["ema_21"] and a["trend"] == "bearish" for a in (five, fifteen))
@@ -252,8 +272,10 @@ def build_futures_scalping_report(symbol: str, snapshot: dict, generated_at: str
         },
         "scenario": scenario, "timeframes": quality_rows,
         "derivatives": {"mark_price": mark_price if mark_valid else None,
-                        "spread_bps": spread_bps if book_valid else None},
-        "data_quality": {"all_required_evidence_valid": bool(valid_all and trade_valid and book_valid and mark_valid),
+                        "spread_bps": spread_bps if book_valid else None,
+                        "open_interest": oi_value if oi_valid else None,
+                        "open_interest_source_timestamp": open_interest.get("source_timestamp") if oi_valid else None},
+        "data_quality": {"all_required_evidence_valid": bool(valid_all and trade_valid and book_valid and mark_valid and oi_valid),
                          "reasons": reasons},
         "is_trading_signal": False, "execution_enabled": False,
         "limitations": [
