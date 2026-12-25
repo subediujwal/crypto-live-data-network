@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from decimal import Decimal, InvalidOperation
 import json
+from math import isfinite
 import threading
 import time
 from urllib.error import HTTPError, URLError
@@ -31,16 +32,17 @@ class BybitAdapter:
         """Parse Retry-After and apply a conservative venue-wide cooldown."""
         if value:
             try:
-                return max(1.0, min(86_400.0, float(value.strip())))
+                seconds = float(value.strip())
+                if isfinite(seconds):
+                    return max(1.0, seconds)
             except (TypeError, ValueError):
                 try:
                     retry_at = parsedate_to_datetime(value)
                     if retry_at.tzinfo is None:
                         retry_at = retry_at.replace(tzinfo=timezone.utc)
-                    return max(1.0, min(
-                        86_400.0,
-                        (retry_at - datetime.now(timezone.utc)).total_seconds(),
-                    ))
+                    seconds = (retry_at - datetime.now(timezone.utc)).total_seconds()
+                    if isfinite(seconds):
+                        return max(1.0, seconds)
                 except (TypeError, ValueError, OverflowError):
                     pass
         return 300.0 if status_code in (403, 451) else 120.0 if status_code == 418 else 60.0
