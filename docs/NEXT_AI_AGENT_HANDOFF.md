@@ -1399,3 +1399,10 @@ No new provider was integrated. No free long-term public reusable feed is cleare
 - PR #90 now labels Bybit response-level time separately and rejects Bybit fallback for the Binance-only public archive. Publisher validation requires Binance exchange on request and candle window, `fallback_used=False`, exchange-server-time finality, completed-candle-only flags, >=34 samples, timezone-aware timestamps, last close <= server time, and hourly close age <=3,660 seconds. It never promotes historical candles to live-trade verification.
 - Tests added for Bybit rejection, stale close, missing provenance, insufficient samples, timezone-naive timestamps and last-good preservation. Timezone expectation corrected to match the validator message.
 - Latest source/test head `bc8e124daf82d740e655521c78cb9319278362b7`; run `51717579412` queued, prior `51717572869` failed before steps/logs. Backend tests remain unverified. Keep PR draft; do not activate schedule or deploy.
+
+
+## 2026-12-25 — Cross-repository backtest status
+
+- New-research PR #5 adds a local-only Binance USD-M Futures chronological-holdout evaluator and CLI. Exact frontend source/test head `81141daacdbbb0a81b42eb66adfb4a74e5087e04` passed run `51718624807` (npm install, npm test, npm build).
+- The engine requires explicit Binance Futures aggTrades provenance, same-symbol/same-venue events, completed 1h/4h/1d candles and a source as-of cutoff; synthetic fixtures are test-only. It is not wired into the website UI and no real licensed historical trade-tape/candle dataset has been collected or supplied.
+- Backtesting is still incomplete: no walk-forward/regime validation, survivorship-complete universe, funding, liquidation/margin, exact fee tiers or depth/spread impact. No empirical performance or profitability conclusion is available. Do not mark the checklist backtesting section complete.
