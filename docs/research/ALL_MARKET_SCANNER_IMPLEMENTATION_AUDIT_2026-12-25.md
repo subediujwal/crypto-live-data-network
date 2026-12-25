@@ -153,3 +153,10 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 ### CI evidence correction
 
 - Actions run 51778150241 did run for code head 0b67e4d5e2a2b4c584ae0fc3dec3fe7ca4f34192 and concluded failure. Job 160071075688 returned steps=null; job-log download returned 404 BlobNotFound. There is no evidence of a test command starting or source assertions failing/passing. Mark CI NOT VERIFIED. The current branch head after this note is 95ff72641846e6717340885b5dc00b0420624676; no exact-head run is available for that docs-only successor.
+
+
+## 2026-12-25 — Venue-specific pair chart and latest CI check
+
+- Updated chart page labels and help text: Binance Spot OHLCV is used for USDT pairs; Coinbase USD products remain used for USD pairs. Updated frontend regression expectations accordingly.
+- JavaScript syntax parsing after the chart-label update: app/web/app.js PASS; tests/frontend_market_data.test.cjs PASS. The isolated scanner UI harness also passed earlier for snapshot-based persistence, incomplete/unavailable reason display, and separate-tab pair navigation.
+- Latest code head checked by Actions: b59173906ec7a47603d168e23b78c77b341b06c3, run 51778314992, conclusion failure. Job 160071589825 returned steps=null and log retrieval returned 404 BlobNotFound. No test command output exists; this does not demonstrate test assertions failed or passed. CI remains NOT VERIFIED. Current branch head after the audit/handoff documentation commits must be checked separately.
