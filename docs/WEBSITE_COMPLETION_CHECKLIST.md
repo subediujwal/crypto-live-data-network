@@ -309,6 +309,119 @@ This purpose does not make every provider's terms automatically permissive. Dist
 
 PR #86 is merged, but its exact-head workflow `51687850163` completed as failure with `runner_id=0`, an empty steps array, and no runner logs. Therefore the PR's automated tests did not execute in GitHub Actions; merging is not evidence of a green CI run. The numeric-ID implementation is present on `main`, but it still requires successful test execution after the Actions allowance/runner issue is resolved. PR #83 run `51685386492` and PR #88 run `51703277420` show the same no-runner/no-steps pattern. PR #88's author reports a GitHub billing or spending-limit block; verify account/repository Actions allowance without enabling paid spend. No test pass is claimed for these runs.
 
+
+## PR #88 latest independent status check — 2026-12-25
+
+- Latest PR head independently confirmed: `b4f4c6dd9072e36cbbc14003f596121a34ff1c87`. PR #88 remains open and draft; GitHub currently reports `mergeable=false`. Do not merge.
+- Claude reports 291 tests passed across files not requiring FastAPI, 22/22 frontend regressions, JavaScript syntax check and Python compileall passed. These are author-reported results, not independently reproduced in this environment.
+- Nine FastAPI-dependent test files remain unexecuted, including `tests/test_market_signal_integration.py`; therefore real-route BUY, SELL and HOLD are not verified. The complete backend suite is not green.
+- Claude reports GitHub Actions' job annotation identifies failed account payments or a spending limit as the reason the job was not started. No test steps ran. Resolve only without authorizing paid spend or a plan upgrade; do not claim CI passed.
+- Latest pass reports two additional fixes: unfetched/gapped/short windows no longer get a misleading server-time diagnostic, and Binance prices that underflow/overflow float use are rejected. Added regression tests are included in the reported 291-test subset.
+- Remaining reported risks: private analyst route lacks continuity/server-time checks; Bybit has no rate-limit cooldown; kline close times are not checked against interval boundaries; a blocking provider response may outlast the aggregate deadline; no live exchange or browser checks.
+- Next action: obtain a clean, non-conflicted PR branch against current main; run the full suite with FastAPI/httpx installed in a clean Python 3.11+ environment; capture actual output for all nine previously blocked files and the real FastAPI integration tests; fix any failures; then perform independent code/diff review. Keep PR #88 draft and Task A open until verified.
+
+
+
+## 2026-12-25 — Takeover audit and PR #88 implementation checkpoint
+
+This section supersedes earlier PR #88 head/mergeability statements above. It is a dated correction; earlier entries remain as historical records.
+
+### Current verified repository state
+
+- API repository: `subediujwal/crypto-live-data-network`.
+- PR #88 is open and draft; latest head `542dce13e57735814c19ffae09785c83f7a55628`; GitHub reports mergeable=true. Mergeability is not test approval. Keep draft; do not merge or deploy.
+- Latest exact-head Actions run: `51707698416`, conclusion failure. Its job record returned no executed steps, and no usable job log was available. Therefore no tests can be claimed from this run.
+- Claude's earlier 291-test subset and 22/22 frontend results apply to its earlier commit, not the new takeover commits, and are not independently reproduced.
+- PR #89 remains out of scope and must not be modified.
+- Actual live frontend repository is `subediujwal/New-research` (React/Vite). Do not confuse it with the older API-repository frontend.
+- New-research PR #4 contains Global Coin Search integration, but it remains a separate top-level workspace, not yet placed inside Market. The search calls the API's `/api/v1/coins` endpoint; production CORS/API deployment and live browser verification remain pending.
+- No production deployment has been performed or authorized in this takeover.
+
+### PR #88 takeover commits and implementation scope
+
+The following changes are on `feat/signal-rejection-audit`, not merged to main:
+
+- `b03adc9` / `7599f23`: add interval-aware candle close-time validation and regression tests.
+- `c74d55d` / `bf7a593`: revalidate private analyst candles against Binance server time, recompute completed-candle flags, reject stale/gapped/interval-inconsistent windows, and add API fixtures.
+- `1cdc114`, `332a3bf`, `af7dd14`, `7a28e66`, `eadfc8f`, `542dce1`: add a shared Bybit cooldown for HTTP and API-level rate-limit responses, bound request-gate waits, add tests, and remove a transient duplicate adapter definition. Latest file inspection confirms only one active definition of each Bybit adapter method.
+- `35a9de3`, `c9c6d5a`: count Binance request-gate waiting against caller timeouts and allow a bounded fresh-trade request.
+- `3e28548`, `f5f69c1`, `c1b3957`: add bounded TTL-cache single-flight waiting and apply one 12-second deadline across strict signal server-time, cache wait, candle retrieval and fresh trade.
+- `1aa9da4`, `50b56ce`, `264faf2`, `853084b`, `a87c390`, `df4f21c`, `ef49b87`: add/update signal and analyst regression fixtures; require fresh Binance-server-time verified, contiguous timeframe evidence and a verified 4h timeframe before analyst scenarios.
+
+**Verification status:** these new commits have not been run through the complete backend suite. Do not mark Task A complete. Review the exact current diff, correct any failures, and run all tests—including every FastAPI-dependent file—in a clean Python 3.11+ environment with dependencies installed. The GitHub Actions failure must not be treated as a code test result. No paid plan or spend is authorized.
+
+### Current frontend audit — New-research
+
+- Existing Market/Overview table ranks only the top 10 eligible USDT perpetuals by 24-hour quote volume. It does not provide global Top 10 Gainers and Top 10 Losers.
+- Research Insights derives its current top mover and weakest market from that same top-volume subset; that is not a true market-wide gainers/losers ranking.
+- Global Coin Search currently renders as a separate top-level navigation workspace. Owner requirement is to place it inside Market, reusing the existing component.
+- The existing search UI labels CORS as pending and calls the API global catalogue. Do not merge/deploy until the API origin is configured and verified from the production website origin.
+- Technical Analysis and Hourly Analysis have not yet been independently audited end-to-end in the React website/API. Keep both open.
+
+### Next execution order
+
+1. Finish PR #88 code review and test verification. Do not merge until exact-head tests pass and the complete diff is independently reviewed.
+2. Audit/implement true market-wide Top 10 Gainers and Top 10 Losers using the eligible exchange metadata and full 24-hour ticker universe, with invalid/stale/duplicate/stablecoin handling.
+3. Move Global Coin Search inside Market; do not duplicate the search component or provider requests.
+4. Audit and repair Technical Analysis from source response through normalized OHLCV, calculations and UI.
+5. Audit and repair Hourly Analysis from hourly candle source through timezone/boundary rules, completed-candle selection, refresh cadence and report UI.
+6. Update this checklist, handoff and audit evidence after each task. Run tests for each change and browser/mobile/desktop verification before marking complete.
+
+No production deploy, paid service, subscription, secret handling or trading action.
+
+
+
+## 2026-12-25 — Follow-up audit after continued PR #88 work
+
+### PR #88 exact-head status correction
+
+- Latest PR #88 head is now `f8e1061d44578b9a31050b050a976050468346e3` (34 commits, 23 changed files; open, draft, GitHub reports mergeable=true).
+- Latest exact-head Actions run `51708020025` failed. Its job record had no executed steps and no usable logs. This is not a passing or failing test result for the code itself.
+- The new implementation commits described in the previous checkpoint have since been extended with:
+  - correct source timestamp semantics for Binance vs Bybit (last completed candle close rather than incorrectly using Bybit server time as candle source time);
+  - Bybit exchange-server-time provenance fields;
+  - strict analyst timeframe eligibility: Binance source, expected symbol, completed candles, server-time finality, continuity, and fresh source/receipt timestamps;
+  - mandatory verified 4h evidence for analyst conditional scenarios;
+  - additional private-analyst fail-closed tests for missing server time and gapped 4h history;
+  - regression coverage for empty candle histories and bounded request timeout semantics.
+- All these PR #88 changes remain unverified by a full test run. Keep PR draft and do not merge.
+
+### Hourly Analysis audit evidence
+
+- `.github/workflows/hourly-research.yml` has `workflow_dispatch` only; there is no cron schedule.
+- `scripts/publish_hourly_research.py` writes `docs/research/latest.json` and history into the private API repository. The public React repository cannot read this private archive directly.
+- Current main's `/api/v1/research/hourly/latest` and `/history` endpoints use an on-demand process-local cache/history. Render Free sleep/restarts clear that state.
+- The old API web UI describes a scheduled report and next scheduled check, although the workflow is manual-only and the API endpoint is on-demand. The labels are misleading.
+- The committed `docs/research/latest.json` currently reports an unavailable snapshot generated 2026-12-24 17:52 UTC; its five requested market summaries each returned HTTP 503. Render request logs around the same period show 503 responses from the summary endpoints. This is a real production-data blocker, not proof of an indicator calculation defect.
+- Do not add a public hourly schedule or publish more market data until provider redistribution terms and the private/public repository boundary are reviewed. No paid cron service or subscription is authorized.
+
+### Technical Analysis audit evidence
+
+- Current main's public `/api/v1/analysis/binance/{symbol}` path uses the shared Binance analysis payload built without an explicit Binance server-time reference and without candle continuity/interval-close validation.
+- `/api/v1/research/summary/{symbol}`, which feeds hourly research, likewise requests candles without exchange server time and does not apply the strict continuity check before indicator analysis.
+- The old API UI's technical indicator renderer calls `.toFixed()` directly on returned values; missing/null indicator values can throw and hide the panel instead of rendering an unavailable state.
+- Python's `app/analysis/indicators.py` uses Wilder-style RSI/ATR smoothing. The React Futures research engine uses arithmetic-window RSI/ATR calculations, so the two frontends currently do not share the same indicator methodology.
+- The React research engine's candle parser checks OHLC validity and completed status but does not validate expected interval close time or continuity. Missing hourly bars can therefore be treated as adjacent observations.
+- These Technical Analysis and Hourly Analysis fixes remain open; no code changes for these separate workstreams have been made in this checkpoint.
+
+### Render and frontend state
+
+- Render website service is the public static site at `https://new-research-market-dashboard.onrender.com`, branch `website`, auto-deploy enabled. Do not push unfinished code directly to that branch.
+- Render API service is `https://crypto-live-data-network-api.onrender.com`, Free plan, auto-deploy disabled; currently deployed commit remains `b59541a`, behind current API main. CORS on current API main allows the exact static-site origin, but the deployed API has not yet received that configuration.
+- The API repository is private; `New-research` is public. Do not assume public GitHub raw URLs can serve private hourly archives.
+- The current React Market list is Top 10 by quote volume only. True market-wide Top 10 Gainers/Losers remain absent.
+- New-research PR #4 puts Global Coin Search in a separate top-level tab; owner requirement is to move/reuse it inside Market. The older API web UI already has a market search, but that is not the deployed React Market interface.
+- No production deployment has been performed.
+
+### Next actions
+
+1. Finish PR #88 independent review and exact-head tests; do not merge without complete test evidence.
+2. Then fix Technical Analysis data finality/continuity and safe UI rendering.
+3. Fix Hourly Analysis data retrieval, hourly boundary rules, on-demand vs schedule truthfulness, persistence/history expectations, and provider 503 handling.
+4. Implement true market-wide gainers/losers and move Global Coin Search into Market in New-research PR branch.
+5. Keep all production deployment actions separate and wait for explicit authorization.
+
+
 ## 2026-12-25 — Signal rejection audit (branch feat/signal-rejection-audit)
 
 - Fixed six fail-open or misreported cases; details in `docs/research/SIGNAL_REJECTION_AUDIT_2026-12-25.md`.
@@ -359,12 +472,14 @@ Known gaps:
 - No live provider or browser checks were made.
 
 
-## PR #88 latest independent status check — 2026-12-25
 
-- Latest PR head independently confirmed: `b4f4c6dd9072e36cbbc14003f596121a34ff1c87`. PR #88 remains open and draft; GitHub currently reports `mergeable=false`. Do not merge.
-- Claude reports 291 tests passed across files not requiring FastAPI, 22/22 frontend regressions, JavaScript syntax check and Python compileall passed. These are author-reported results, not independently reproduced in this environment.
-- Nine FastAPI-dependent test files remain unexecuted, including `tests/test_market_signal_integration.py`; therefore real-route BUY, SELL and HOLD are not verified. The complete backend suite is not green.
-- Claude reports GitHub Actions' job annotation identifies failed account payments or a spending limit as the reason the job was not started. No test steps ran. Resolve only without authorizing paid spend or a plan upgrade; do not claim CI passed.
-- Latest pass reports two additional fixes: unfetched/gapped/short windows no longer get a misleading server-time diagnostic, and Binance prices that underflow/overflow float use are rejected. Added regression tests are included in the reported 291-test subset.
-- Remaining reported risks: private analyst route lacks continuity/server-time checks; Bybit has no rate-limit cooldown; kline close times are not checked against interval boundaries; a blocking provider response may outlast the aggregate deadline; no live exchange or browser checks.
-- Next action: obtain a clean, non-conflicted PR branch against current main; run the full suite with FastAPI/httpx installed in a clean Python 3.11+ environment; capture actual output for all nine previously blocked files and the real FastAPI integration tests; fix any failures; then perform independent code/diff review. Keep PR #88 draft and Task A open until verified.
+
+## 2026-12-25 — Exact PR #88 head and isolated logic checks
+
+- Latest PR #88 code head before this documentation reconciliation: `9f1e5ff26cec97a387b63b58ded49f13d67dc78c`; 39 commits, 23 changed files, 1,412 additions and 155 deletions. PR remains open and draft. GitHub currently reports mergeable=false because main advanced after the PR base; reconcile with current main before any merge.
+- No Actions workflow run was returned for exact head `9f1e5ff`. The last observed run on preceding head `f8e1061` was `51708020025`, failed with no executed steps and no usable logs. Do not treat it as a test result.
+- The repository's complete pytest suite has NOT been run on this head. Earlier Claude-reported 291-test subset and 22/22 frontend results apply to an earlier commit and remain author-reported only.
+- Isolated logic checks performed in this session against copied implementations passed for: Binance inclusive and Bybit exclusive candle close conventions; interval alignment and gap rejection; all five sample analyst timeframes; analyst rejection of local-clock/wrong-symbol/stale evidence; and TTL-cache single-flight timeout. These are not repository pytest results and do not replace full integration tests.
+- Found and corrected a regression-test fixture issue: hourly test candles now close at open time plus one hour minus one millisecond. Added a signal-route test that verifies the fresh trade request receives only the remaining aggregate deadline.
+- The current Bybit adapter file was re-inspected after removing a transient duplicate tail; only one active definition remains for each adapter method.
+- PR #88 remains unverified and must stay draft. Full FastAPI tests, exact-head frontend tests, compile checks, and real FastAPI BUY/SELL/HOLD route verification are still required.
