@@ -237,3 +237,11 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 - Added Run full research and Pause controls. A user explicitly starts the browser-side loop; it requests up to three pairs per batch at 15-second intervals (about four batches/minute, below the shared six/minute API budget). Manual next-batch remains available.
 - Loop stops on any failed batch, HTTP 409 snapshot mismatch, cursor non-advancement, or user pause. It resumes from the sessionStorage cursor when the user starts it again. No background worker, auto-start on page load or server-side scheduled scan is introduced; the browser tab must remain open.
 - Added regression coverage for a two-batch full scan, the 15-second pacing, pause after the current batch, and the existing snapshot/reason/profile/chart behaviors. Actual test callbacks passed in an isolated V8 harness; full Node/Python test suites remain blocked by GitHub Actions runner provisioning and unavailable local clone.
+
+
+## 2026-12-25 — Full-scan cursor integrity guard
+
+- The browser now validates every batch response before persisting results or advancing the cursor: next_offset must advance within the ranked list, returned report/unavailable symbols must exactly cover the cursor interval without duplicates, report statuses must be complete/incomplete, and a finished cursor must reach the end of the list.
+- Invalid/incomplete batch responses leave the cursor and result map unchanged; the full-scan loop stops on the resulting error rather than skipping a coin. Session restore derives completion from the bounded cursor.
+- The current UI requests two symbols per batch, at most four batches/minute during a user-started full scan. The API accepts up to three per request and shared global budget remains six requests/minute.
+- Added a frontend regression for incomplete batch coverage and no cursor advance. Isolated V8 harness passed the invalid-cursor test and the full-scan two-batch/pause test. Complete project suites remain pending CI runner availability.
