@@ -58,3 +58,10 @@ Exact-head Actions run `51714374721` failed before steps were allocated (zero st
 ## Archive release gate update
 
 The New-research public archive publisher has been merged, but its hourly cron is intentionally paused and the workflow is manual-only. It now requires Binance `completion_time_reference=exchange_server_time`, completed-candle-only confirmation, at least 34 completed candles and a last completed close timestamp. The currently deployed Render API commit `b59541ace443f72e92504773c18f96427c7bc421` does not return this metadata (it uses local receipt time), so the archive must not publish it as verified hourly research. PR #90 contains the required backend changes but remains unverified because its private Actions job failed before runner allocation. Do not deploy or re-enable the schedule until exact-head backend tests pass and deployment is explicitly approved.
+
+
+## 2026-12-25 — Static-site CORS regression coverage
+
+- PR #90 includes exact-origin CORS for `https://new-research-market-dashboard.onrender.com`, GET/OPTIONS only, no credentials, and Retry-After exposure.
+- Added tests that the deployed website origin's preflight is allowed and an unlisted origin is not granted CORS.
+- The currently deployed Render API commit `b59541ace443f72e92504773c18f96427c7bc421` does not include this middleware. Browser Global Coin Search remains blocked until PR #90 passes exact-head tests and is deployed with explicit authorization.
