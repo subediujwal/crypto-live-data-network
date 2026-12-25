@@ -363,6 +363,8 @@ def _history_entry(snapshot: dict) -> dict:
         "symbols_completed": counts.get("symbols_scanned_successfully", len(snapshot["reports"])),
         "symbols_failed": counts.get("symbols_failed", len(snapshot["errors"])),
         "symbols_with_verified_recent_trade": counts.get("symbols_with_verified_recent_trade", 0),
+        "symbols_with_unverified_freshness": counts.get("symbols_with_unverified_freshness", 0),
+        "fallback_symbols": counts.get("fallback_symbols", 0),
         "symbols": [
             {
                 "symbol": item.get("request", {}).get("symbol"),
