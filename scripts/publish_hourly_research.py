@@ -103,7 +103,7 @@ def _retry_delay(attempt: int, retry_after: str | None) -> float | None:
 
 
 def _verified_recent_trade(payload: dict, symbol: str) -> bool:
-    """Check same-venue identity, source event time and adapter freshness bounds."""
+    """Independently verify same-venue identity and event-time freshness."""
     quality = payload.get("data_quality")
     trade = payload.get("market_observation")
     window = payload.get("candle_window")
@@ -112,20 +112,40 @@ def _verified_recent_trade(payload: dict, symbol: str) -> bool:
     if not isinstance(trade, dict) or not isinstance(window, dict):
         return False
     if (trade.get("live_verified") is not True
+            or trade.get("data_status") != "verified_recent_trade"
             or trade.get("symbol") != symbol
             or trade.get("exchange") != window.get("exchange")):
         return False
-    if parse_utc_time(trade.get("source_timestamp")) is None:
+    event_time = parse_utc_time(trade.get("source_timestamp"))
+    received_time = parse_utc_time(trade.get("received_at"))
+    report_time = parse_utc_time(payload.get("generated_at"))
+    if event_time is None or received_time is None or report_time is None:
         return False
-    age_ms = None
+    report_delay_ms = int((report_time - received_time).total_seconds() * 1000)
+    if not -5_000 <= report_delay_ms <= 10_000:
+        return False
+    computed_age_ms = int((received_time - event_time).total_seconds() * 1000)
+    if not -5_000 <= computed_age_ms <= 30_000:
+        return False
     freshness = trade.get("freshness")
-    if isinstance(freshness, dict):
-        age_ms = freshness.get("age_ms")
-    if age_ms is None:
-        age_ms = trade.get("source_age_ms")
-    if isinstance(age_ms, bool) or not isinstance(age_ms, (int, float)):
+    if not isinstance(freshness, dict):
         return False
-    return -5_000 <= age_ms <= 30_000
+    age_ms = freshness.get("age_ms")
+    max_age_ms = freshness.get("max_age_ms")
+    if (
+        isinstance(age_ms, bool) or not isinstance(age_ms, (int, float))
+        or isinstance(max_age_ms, bool) or not isinstance(max_age_ms, int)
+        or not 1 <= max_age_ms <= 30_000
+        or abs(age_ms - computed_age_ms) > 2_000
+        or computed_age_ms > max_age_ms
+    ):
+        return False
+    try:
+        price = float(trade.get("price"))
+        size = float(trade.get("size"))
+    except (TypeError, ValueError, OverflowError):
+        return False
+    return price > 0 and size > 0 and price < float("inf") and size < float("inf")
 
 
 def fetch_summary(base_url: str, symbol: str) -> dict:
