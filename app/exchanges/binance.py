@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 import json
+from math import isfinite
 import re
 import threading
 import time
@@ -72,13 +73,17 @@ class BinanceSpotAdapter:
         """Parse Retry-After as seconds or an HTTP date; use a conservative fallback."""
         if value:
             try:
-                return max(1.0, min(86400.0, float(value.strip())))
+                seconds = float(value.strip())
+                if isfinite(seconds):
+                    return max(1.0, seconds)
             except (TypeError, ValueError):
                 try:
                     retry_at = parsedate_to_datetime(value)
                     if retry_at.tzinfo is None:
                         retry_at = retry_at.replace(tzinfo=timezone.utc)
-                    return max(1.0, min(86400.0, (retry_at - datetime.now(timezone.utc)).total_seconds()))
+                    seconds = (retry_at - datetime.now(timezone.utc)).total_seconds()
+                    if isfinite(seconds):
+                        return max(1.0, seconds)
                 except (TypeError, ValueError, OverflowError):
                     pass
         # Do not hammer an IP restriction when Binance omits Retry-After.
