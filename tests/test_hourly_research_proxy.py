@@ -648,6 +648,10 @@ def test_research_summary_uses_independent_bybit_source_after_binance_418(monkey
     report = response.json()
     assert report["request"]["exchange"] == "bybit"
     assert report["request"]["fallback_used"] is True
+    assert report["request"]["primary_upstream_status"] == 418
+    assert report["request"]["primary_retry_after"] == "120"
+    assert report["candle_window"]["fallback"]["primary_upstream_status"] == 418
+    assert report["candle_window"]["fallback"]["primary_retry_after"] == "120"
     assert report["candle_window"]["exchange"] == "bybit"
     assert report["market_observation"]["exchange"] == "bybit"
     assert report["data_quality"]["recent_trade_live_verified"] is True
