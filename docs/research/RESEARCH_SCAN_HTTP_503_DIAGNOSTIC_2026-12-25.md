@@ -180,3 +180,8 @@ The hourly publisher now treats HTTP 429 as retryable only under the bounded att
 The full implementation and completion checklist are recorded in [RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md](RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md). That audit supersedes the intermediate branch-head and verification notes above.
 
 The latest PR-head Actions run `51811245580` (run number 3872) and rerun attempt 2 of `51811133037` both ended before any job step ran (`steps: null`, no logs). A static parser check succeeded for the changed frontend script and frontend test source, but this is not a test pass. The PR remains draft/open and mergeable; Issue #120 remains open. Render is still live on `f36c456d9daba2ee373a981953fba6f6c0f85a5e`, not the PR branch. No fresh five-symbol API result was obtained because DNS resolution of the Render and public exchange hosts is unavailable from this execution environment. Production remains unchanged and undeployed.
+
+
+### Exact-head CI recheck — 2026-12-25 16:02 UTC
+
+The latest exact-head run observed for PR #121 was `51811312254` on head `9360fac717e45e956a2b16d605197524f02fe2496` (PR API head: `9360fac717b981183e45e956b9f2a26a778a2706`). The run failed before test execution; its only job `160176742822` had `steps: null` and no logs. No test assertion results are available. See the final audit file for the full code-change inventory and completion gates.
