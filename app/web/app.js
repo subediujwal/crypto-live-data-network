@@ -498,6 +498,7 @@ window.addEventListener("resize",()=>{if(document.body.dataset.view==="coin-rese
 const RESOURCE_ITEMS=[
  {id:"hourly-research",title:"Hourly Research",description:"Scheduled BTC, ETH, BNB, XRP and SOL reports",icon:"◷",keywords:"hourly background research report"},
  {id:"futures-research",title:"Binance Futures Research",description:"Funding, open interest, taker flow and order-book evidence",icon:"⌁",keywords:"binance futures funding open interest taker flow derivatives research"},
+ {id:"futures-scalping",title:"Futures Scalping Setup",description:"Conditional 1m / 5m / 15m Binance Futures research",icon:"↗",keywords:"futures scalping long short setup 1m 5m 15m"},
  {id:"overview",title:"Market Overview",description:"Bitcoin, Ethereum and platform status",icon:"◫",keywords:"overview price snapshot status"},
  {id:"market-signals",title:"Market Research & Signals",description:"Three-timeframe conditional BUY / SELL scenarios",icon:"◈",keywords:"buy sell signals market research technical analysis"},
  {id:"top-coins",title:"Top 100 Coins",description:"Leading assets by market capitalization",icon:"★",keywords:"top assets market cap"},
@@ -682,7 +683,7 @@ function renderFuturesScalpingReport(report){
 async function loadFuturesScalping(){
  const input=$("futures-scalping-symbol"),button=$("futures-scalping-run"),status=$("futures-scalping-status");
  const symbol=String(input?.value||"").trim().toUpperCase();
- if(!/^[A-Z0-9]{5,20}USDT$/.test(symbol)){status.textContent="Enter a Binance USD-M USDT perpetual symbol such as BTCUSDT.";return;}
+ if(!/^[A-Z0-9]{2,16}USDT$/.test(symbol)){status.textContent="Enter a Binance USD-M USDT perpetual symbol such as BTCUSDT.";return;}
  button.disabled=true;button.textContent="Checking 1m · 5m · 15m…";
  status.textContent="Checking Binance Futures server time, completed candles, latest trade, mark price and order-book spread.";
  $("futures-scalping-summary").innerHTML='<div class="empty">Loading same-contract Futures evidence…</div>';
@@ -778,6 +779,7 @@ function openResource(id){
  if(id==="hourly-research")loadHourlyResearch();
  if(id==="futures-research"){$("futures-research-status").textContent="Ready. Press Load Futures research to request a fresh snapshot; no data is fetched automatically.";}
  if(id==="market-signals")$("market-signal-status").textContent="Ready. Enter a Binance Spot pair and request a source-verified three-timeframe report.";
+ if(id==="futures-scalping")$("futures-scalping-status").textContent="Ready. Enter a Binance USD-M USDT perpetual symbol and request a short-term research run.";
  if(id==="markets")loadGlobalCoins();
  if(id==="top-coins")loadTopCoins();
  if(id==="overview"){loadHealth();loadPrices();}
