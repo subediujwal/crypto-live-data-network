@@ -1404,3 +1404,11 @@ Known gaps:
 - Added regression assertions to `tests/test_app_features.py` for Binance primary and Bybit fallback cases.
 - GitHub Actions run `51714374721` failed before any steps/logs; tests were not executed. Do not claim validation.
 - PR #90 remains draft and unmerged. Full exact-head tests and independent browser verification remain required. No production deployment.
+
+
+## 2026-12-25 — Hourly archive safety gate
+
+- New-research hourly archive publisher merged; cron intentionally paused, workflow manual-only.
+- Archive requires exchange-server-time reference, completed-candle-only confirmation, at least 34 completed bars and last completed close timestamp.
+- Current Render API deployment lacks these fields; archive must preserve last-good and reject the report.
+- API PR #90 adds the required metadata but remains unverified due runner allocation failure. No API deployment or schedule enablement.
