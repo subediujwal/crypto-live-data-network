@@ -99,7 +99,7 @@ The on-demand coin profile now includes an additional read-only CoinLore MCP res
 - The landing page performs no market-data requests. It presents deliberate entry points for Global Coin Search and Market Research & Signals.
 - Market overview, gainers/losers, Top 100, charts, exchange comparisons, global catalogue search and indicator workspaces are loaded only when the user opens the relevant section.
 - Removed continuous browser polling for prices, rankings, multi-timeframe signals and charts. The retired Top 10,000 browser directory is not requested; no directory refresh or progress polling runs in the browser.
-- Hourly research is fetched on demand and rechecked at API cache expiry only while its workspace is open and the browser is visible. There is no background job or guaranteed hourly scheduler; the archival GitHub Actions workflow is manual-only.
+- Hourly research is fetched on demand and rechecked at API cache expiry only while its workspace is open and the browser is visible. There is no background job, guaranteed hourly scheduler, or archival workflow on this on-demand branch; a separate draft archival proposal is not active.
 - Per-coin research remains the primary workflow: the selected asset's REST/MCP sections load on demand, with provider pacing, per-coin caching, and explicit unavailable/partial states. There is no bulk profile crawl.
 - These changes reduce idle browser traffic and avoid repeatedly waking the Render Free service for hidden widgets. They do not change the underlying provider's own update schedule or guarantee Render availability.
 - CoinLore global catalogue remains keyless and cached; no CoinGecko Demo API key or other secret is required for global coin search.
@@ -120,7 +120,9 @@ The research-first / reduced-idle-load changes were merged in PR #28 at `b59541a
 - Binance Spot is the primary candle source. Binance server time is passed to candle normalization to classify completed candles. HTTP 403/418/429/451 access or rate restrictions stop provider fallback; they are not bypassed by switching to Bybit.
 - Bybit Spot may be used only for other Binance availability failures, and it remains a separately attributed fallback with its own exchange response timestamp. The dashboard displays the actual candle venue and only combines a trade observation when the symbol and venue match the candle window.
 - Candle data is historical context and remains `live_verified=false`. A latest-trade observation does not make the candle window live-verified. The report is on demand, not a guaranteed scheduled hourly job.
-- The optional GitHub Actions archival workflow is manual-only (`workflow_dispatch`); it has no cron schedule and is not the API cache refresh mechanism. See [Hourly Research Audit](docs/research/HOURLY_RESEARCH_AUDIT_2026-12-25.md).
+- Each summary revalidates cached candle windows against the selected venue's server clock (clock cache up to 5 seconds), checks venue/symbol/timeframe identity, interval alignment and continuity, OHLCV validity, candle finality, source age and receipt age. `source_timestamp` is the last completed candle close; `completion_time_timestamp` is the exchange clock. Binance close times are inclusive; Bybit close boundaries are exclusive.
+- Cards show the last completed close, raw/completed candle counts, candle age at snapshot and whether a same-venue trade was verified at snapshot time.
+- No GitHub Actions archival workflow or cron schedule is included in this on-demand branch. Persistent archival remains a separate unmerged proposal and is not active. See [Hourly Research Audit](docs/research/HOURLY_RESEARCH_AUDIT_2026-12-25.md).
 
 The five-timeframe analyst endpoint is merged to main (PR #73) but remains private-only and is not currently consumed by the separate public New Research static dashboard. Do not make it public or wire it to the public site until the owner decides the access model and provider/licensing review is complete.
 
