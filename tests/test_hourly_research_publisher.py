@@ -37,6 +37,7 @@ def _report(symbol, exchange="binance", fallback_used=False):
             "source_timestamp_semantics": "last_completed_candle_close_time",
             "source_timestamp": close_time, "latest_completed_candle_close_time": close_time,
             "completed_candles_only": True, "candle_continuity": "verified",
+            "data_status": "completed_candle_analysis", "freshness": {"status": "fresh"},
             "completed_candle_count": 99, "candle_count": 100,
             "source_age_ms": 1000, "max_source_age_ms": 3615000,
             "receipt_age_ms": 500, "max_receipt_age_ms": 30000,
