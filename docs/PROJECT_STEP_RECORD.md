@@ -1734,3 +1734,9 @@ Known gaps:
 - Commit: `711e80f9690703f80224d3bcf2ccb83bd3a23c32` on `feat/binance-futures-scalping-research`, draft PR #107.
 - Exact-head Actions result was not visible at documentation time. Earlier branch runs failed before runner allocation; no test pass is claimed. Full test verification remains NOT VERIFIED.
 - Finding and blocker recorded in issue #112. No account/order endpoints, trading, merge, deployment or spending.
+
+
+### Exact-head CI result — AI Future Trade provenance fix (2026-12-25)
+- Code head `711e80f9690703f80224d3bcf2ccb83bd3a23c32` was tested by push run `51803235516` / job `160151069762` and PR run `51803240685` / job `160151086421`.
+- Both jobs failed before runner allocation: `runner_id=0`, empty runner name, `steps=[]`. No checkout, dependency installation, pytest or Node test executed. Automated verification remains NOT VERIFIED; this is an infrastructure failure, not an assertion failure.
+- Exact evidence recorded in issue #112. No paid runner, merge, deployment, spending, secrets or trading actions.
