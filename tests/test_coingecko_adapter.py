@@ -173,7 +173,7 @@ def test_coin_research_returns_attributed_profile_and_daily_ohlc():
     assert result["sections"]["quote"]["data"]["price_usd"] == 100000
     assert result["sections"]["history"]["status"] == "available"
     assert len(result["sections"]["history"]["data"]) == 2
-    assert result["sections"]["history"]["data"][0]["volume"] == 0
+    assert result["sections"]["history"]["data"][0]["volume"] is None
     assert len(calls) == 2
     assert result["live_verified"] is False
 
