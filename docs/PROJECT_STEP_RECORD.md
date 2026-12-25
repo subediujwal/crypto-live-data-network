@@ -1467,3 +1467,11 @@ Known gaps:
 - Render confirms the new instance started, passed `/api/v1/health` checks, and returned HTTP 200 for its root-page health request. No user-originated request for the new fingerprinted asset URLs has yet appeared in the logs, so actual client-side rendering remains pending confirmation.
 - GitHub Actions run `51767951275` failed before runner allocation: job `160038259784` has `steps=[]`, `runner_id=0`, and no runner name. Automated tests were NOT executed; do not claim they passed. The regression test is committed at `tests/test_homepage_cache_busting.py`.
 - Next verification: owner should open the production homepage once after this release. Check Render logs for HTTP 200 on the two fingerprinted static asset URLs; if they appear, the browser fetched the new CSS and JavaScript. Ask the owner whether the redesigned dark dashboard is now visible. Do not make another deployment unless evidence shows a remaining defect.
+
+
+## 2026-12-25 — New-research repository migration audit
+
+- Inspected `subediujwal/New-research` main, website branch and open PR #9. Confirmed it is not merely a duplicate: its `website` branch contains a separate React/Vite Futures website and Render deployment configuration.
+- Copied the hourly archive publisher, its tests, a focused test workflow, licensing notes and archive documentation to `chore/migrate-new-research-assets-20261225` in this repository. The publisher is not activated; this repository already has a similar manual publisher and workflow, so consolidation is required before enabling a second publisher.
+- Migration audit: `docs/research/NEW_RESEARCH_REPOSITORY_MIGRATION_AUDIT_2026-12-25.md`.
+- Exact-head CI pending. No deployment, schedule activation, secrets, paid resources or deletions. Do not delete New-research: its separate website source and PR #9 have not been migrated or replaced.
