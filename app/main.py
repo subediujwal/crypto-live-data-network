@@ -1856,7 +1856,6 @@ def _load_analyst_trade(exchange: str, symbol: str, quote_currency: str, adapter
 @app.get("/api/v1/analysis/analyst/{symbol}", tags=["analysis"])
 def get_five_timeframe_analyst_report(symbol: str) -> dict:
     """Return a bounded, private-only five-timeframe research report; never place orders."""
-    _require_binance_data_access()
     if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
         raise HTTPException(
             status_code=403,
@@ -1865,6 +1864,7 @@ def get_five_timeframe_analyst_report(symbol: str) -> dict:
                 "message": "The five-timeframe analyst API is available only when APP_ACCESS_MODE=private.",
             },
         )
+    _require_binance_data_access()
     normalized = symbol.strip().upper()
     if not re.fullmatch(r"[A-Z0-9]{3,30}", normalized):
         raise HTTPException(status_code=422, detail="Use a valid venue-pair symbol such as BTCUSDT.")
