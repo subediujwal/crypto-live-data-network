@@ -1340,3 +1340,10 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - The universe endpoint only discovers market eligibility; it does not fetch ticker prices or produce signals. `live_verified=false` is intentional. The leveraged-token suffix filter is heuristic and needs provider-metadata review.
 - Tests have not been executed. Local clone failed because github.com DNS was unavailable; Actions runner provisioning has repeatedly failed with runner ID 0/zero steps on recent runs.
 - Next: inspect latest branch diff and CI; run focused tests and full pytest when runner/local execution becomes available. Then implement broad 24h ticker snapshot screening, request-budget limits, and coverage accounting before bounded detailed-analysis batches. Do not run the whole universe synchronously in homepage requests. No production merge/deploy without explicit approval.
+
+
+### PR #103 exact-head CI blocker
+
+- Draft PR #103 is open on `feat/dynamic-all-market-signal-scanner-20261225`, head `cfd482766cd8303dac003f3e540331d7c472c15f`.
+- Actions run `51775885864` ended in failure roughly eight seconds after starting. Job details returned 404, so the exact runner allocation and executed steps could not be verified. Treat tests as NOT VERIFIED; do not infer source assertions failed or passed.
+- Local clone was unavailable because github.com DNS resolution failed. PR comment `8064380082` records this evidence. Next agent should recheck exact-head Actions and attempt focused tests when execution is available before further expansion or merge.
