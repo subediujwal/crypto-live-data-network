@@ -1337,3 +1337,12 @@ Implemented on PR #90 branch:
 Commits: API response metadata `4ad2910bbfc97f9513b83c230c8bfd9cbb373a46`; publisher gate `a192edf805069f426fb95de3d234ca69854bc535`; regression tests `4d08f4abd9c407c470d45fa7cb0ff4fa4829bc8b`.
 
 Verification status: static source review only. No workflow run was returned for the new exact head at the time of this record; the latest known backend Actions attempts failed before runner allocation. The new tests have not been executed. PR #90 remains draft, unmerged and undeployed. The manual archive workflow must remain manual-only until exact-head tests pass and deployment is separately authorized.
+
+
+## Follow-up — exchange completion timestamp cross-check
+
+The hourly publisher gate was tightened one step further: it now requires the exchange completion-time timestamp itself, validates that both the completed-candle close and exchange timestamp are timezone-aware, and rejects a last completed candle close that lies after the exchange-time reference. This prevents a response from passing based only on a string label such as exchange_server_time.
+
+Commits: publisher `9949dfcd8b7fc202abecbe8adb4ae870c4a6358b`; regression tests `4a3d497e004bc854ecb11616d28abe9ff8fbf633`.
+
+The exact latest head has no returned Actions run yet. These tests remain unexecuted. PR #90 remains draft, unmerged and undeployed; no production deployment or schedule activation.
