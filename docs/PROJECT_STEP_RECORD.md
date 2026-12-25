@@ -1532,3 +1532,12 @@ The isolated copied-source harness was updated for the new publisher fallback pr
 The latest PR #121 head at this checkpoint is `91557fb1fad21fb3b780d36aa27cc9e94aa71698`. GitHub Actions run `51813542497` on the prior code head failed before steps with runner/group ID 0 and empty steps; no checkout/tests executed. Direct DNS resolution from this environment fails for Render, Binance and Bybit, and the web retrieval path also cannot open their test endpoints. Current live market data remains unverified.
 
 Keep Issue #120 open; keep PR #121 draft. Main hourly workflow is not scheduled, production remains unchanged and auto-deploy remains disabled. No merge, deploy, paid resource or trade occurred.
+
+
+## Owner-confirmed production Binance 418 and recovery proposal — 2026-12-25
+
+The owner independently inspected the live Render root UI and reports Binance HTTP 418 for all five configured symbols (BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT, SOLUSDT) on 1h/4h/1d, zero completed candles and suppressed fallback. Coinbase BTC/ETH spot events were live-verified at the time; Bybit direct Render endpoints were not independently checked. This confirms the active production failure is Binance 418, not merely the older historical 503 symptom. The complete owner-evidence ledger is `docs/research/RESEARCH_SCAN_FINAL_AUDIT_2026-12-25.md`.
+
+On PR #121, HTTP 418 is now treated as a Binance-only IP ban: the Binance adapter respects Retry-After and shared cooldown, while the API can query Bybit Spot as an independent source with separate validated candles and a fresh same-venue Bybit trade. This does not retry, proxy or rotate access to Binance. HTTP 403/429/451 remain fail-closed. New tests cover both the hourly research-summary and multi-timeframe fallback paths; they have not yet passed in CI.
+
+Latest PR head at this record update: `c45bcc35b801083930162380204e3be87ac631fb` (verify current head before further edits). Latest exact-head Actions run `51815070689` / job `160188751844` failed before runner assignment with `runner_id=0`, no runner name and zero steps. Main workflow remains manual-only; hourly cron exists only on the PR branch. Render Free service auto-deploy is disabled and production remains on commit `f36c456d9daba2ee373a981953fba6f6c0f85a5e`. No merge or deployment was performed.
