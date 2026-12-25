@@ -1527,3 +1527,5 @@ Known gaps:
 - Security review: Render service is public; `APP_ACCESS_MODE` defaults to `public` and no service-level environment keys were listed. Optional HTTP Basic private mode exists but was not enabled. CORS includes an external origin not verified for this authorized project. No database/private AI-memory store is present in production `main.py`; no trading execution found in Bybit research endpoint. Linked env-group secrets remain unverified. No production settings changed.
 
 - Reviewed all 10 currently open PRs (#90, #115, #117, #118, #119, #121, #123, #124, #126, #127). Consolidation decision and individual classifications recorded in section 18 of the emergency takeover audit. No PR merged.
+
+- Final exact-head Actions check: PR #123 run `51827424630` and PR #124 run `51827677722` both failed before job steps/logs (`steps=null`, `logs_url=null`). No CI tests executed; cause not exposed.
