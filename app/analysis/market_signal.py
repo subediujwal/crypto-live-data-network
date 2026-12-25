@@ -144,6 +144,7 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
             "error": row.get("error") if isinstance(row, dict) else None,
             "upstream_status": row.get("upstream_status") if isinstance(row, dict) else None,
             "retry_after": row.get("retry_after") if isinstance(row, dict) else None,
+            "fallback": row.get("fallback") if isinstance(row, dict) and isinstance(row.get("fallback"), dict) else None,
             "restricted_provider": row.get("restricted_provider") is True if isinstance(row, dict) else False,
             "deadline_exceeded": row.get("deadline_exceeded") is True if isinstance(row, dict) else False,
             "completed_candles_only": row.get("completed_candles_only") is True if isinstance(row, dict) else False,
@@ -243,6 +244,10 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
             "trade_reference": "fresh_verified" if trade_valid else "unavailable_or_stale",
             "reasons": reasons,
             "fallback_used": market_report.get("fallback_used") is True if isinstance(market_report, dict) else False,
+            "fallback_details": [
+                row.get("fallback") for row in normalized_rows
+                if isinstance(row.get("fallback"), dict) and row["fallback"].get("used") is True
+            ],
             "restricted_provider": market_report.get("restricted_provider") is True if isinstance(market_report, dict) else False,
             "server_time_error": market_report.get("server_time_error") if isinstance(market_report, dict) else None,
             "source": f"{source_label} OHLCV plus a separate fresh {source_label} public trade event.",
