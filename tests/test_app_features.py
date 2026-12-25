@@ -354,7 +354,9 @@ def test_research_summary_revalidates_cached_finality_with_fresh_exchange_time(m
     interval_ms = 3_600_000
     local_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
     current_open_ms = (local_ms // interval_ms) * interval_ms
-    server_times = [current_open_ms + interval_ms - 500, current_open_ms + interval_ms + 1_000]
+    first_server_time = current_open_ms + interval_ms - 500
+    second_server_time = current_open_ms + interval_ms + 1_000
+    server_times = [first_server_time, first_server_time, second_server_time]
     clock_calls = []
     candle_calls = []
 
@@ -380,7 +382,7 @@ def test_research_summary_revalidates_cached_finality_with_fresh_exchange_time(m
     assert second.json()["candle_window"]["completed_candle_count"] == 60
     assert first.json()["candle_window"]["source_timestamp"] != second.json()["candle_window"]["source_timestamp"]
     assert len(candle_calls) == 1
-    assert len(clock_calls) == 2
+    assert len(clock_calls) == 3
 
 
 def test_research_summary_rejects_stale_completed_candle(monkeypatch):
