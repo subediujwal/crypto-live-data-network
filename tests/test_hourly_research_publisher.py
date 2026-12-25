@@ -236,6 +236,7 @@ def _valid_api_report(symbol="BTCUSDT"):
             "latest_completed_candle_age_ms": 1,
             "completion_time_reference": "exchange_server_time",
             "completion_time_timestamp": "2026-12-25T12:00:00+00:00",
+            "fallback": {"used": False, "from": None, "reason": None},
         },
         "technical_analysis": {"candle_count": 99},
         "data_quality": {"recent_trade_live_verified": False},
@@ -398,3 +399,74 @@ def test_run_preserves_previous_success_timestamps_when_all_symbols_fail(tmp_pat
     assert latest["status"] == "unavailable"
     assert latest["last_successful_scan_at"] == previous_partial
     assert latest["last_complete_scan_at"] == previous_complete
+
+
+def test_publisher_rejects_fallback_flag_that_disagrees_with_actual_venue(monkeypatch):
+    payload = _valid_api_report()
+    payload["request"]["fallback_used"] = True
+    payload["candle_window"]["fallback"] = {
+        "used": True, "from": "binance", "reason": "primary candle failure",
+    }
+
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def read(self): return json.dumps(payload).encode("utf-8")
+
+    monkeypatch.setattr(publisher, "urlopen", lambda *a, **k: Response())
+    with pytest.raises(publisher.ResearchFetchError, match="fallback provenance"):
+        publisher.fetch_summary("https://example.invalid", "BTCUSDT")
+
+
+def test_publisher_rejects_partial_completed_candle_coverage(monkeypatch):
+    payload = _valid_api_report()
+    payload["candle_window"]["analysis_candle_count"] = 98
+    payload["technical_analysis"]["candle_count"] = 98
+
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def read(self): return json.dumps(payload).encode("utf-8")
+
+    monkeypatch.setattr(publisher, "urlopen", lambda *a, **k: Response())
+    with pytest.raises(publisher.ResearchFetchError, match="incomplete candle coverage"):
+        publisher.fetch_summary("https://example.invalid", "BTCUSDT")
+
+
+def test_publisher_rejects_indicator_sample_count_mismatch(monkeypatch):
+    payload = _valid_api_report()
+    payload["technical_analysis"]["candle_count"] = 98
+
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def read(self): return json.dumps(payload).encode("utf-8")
+
+    monkeypatch.setattr(publisher, "urlopen", lambda *a, **k: Response())
+    with pytest.raises(publisher.ResearchFetchError, match="mismatched indicator sample"):
+        publisher.fetch_summary("https://example.invalid", "BTCUSDT")
+
+
+def test_publisher_accepts_consistent_bybit_fallback_provenance(monkeypatch):
+    payload = _valid_api_report()
+    payload["request"]["exchange"] = "bybit"
+    payload["request"]["fallback_used"] = True
+    payload["candle_window"].update({
+        "exchange": "bybit",
+        "source_timestamp": "2026-12-25T12:00:00+00:00",
+        "source_timestamp_ms": 1798200000000,
+        "source_age_ms": 1000,
+        "fallback": {"used": True, "from": "binance", "reason": "transient failure"},
+    })
+    payload["candle_window"].pop("completion_time_reference")
+    payload["candle_window"].pop("completion_time_timestamp")
+
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def read(self): return json.dumps(payload).encode("utf-8")
+
+    monkeypatch.setattr(publisher, "urlopen", lambda *a, **k: Response())
+    report = publisher.fetch_summary("https://example.invalid", "BTCUSDT")
+    assert report["request"]["fallback_used"] is True
+    assert report["candle_window"]["exchange"] == "bybit"
