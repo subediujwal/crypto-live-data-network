@@ -91,7 +91,9 @@ function renderHourlyResearch(report){
   const failedText=errors.map(error=>{
    const status=error.http_status||error.upstream_status;
    const retry=error.retry_after?" · Retry-After "+error.retry_after+"s":"";
-   return safe(error.symbol)+": "+safe(error.error)+(status?" (HTTP "+safe(status)+")":"")+safe(retry);
+   const upstream=error.upstream_detail??error.details;
+   const detail=upstream!=null?" · provider detail "+safe(JSON.stringify(upstream).slice(0,400)):"";
+   return safe(error.symbol)+": "+safe(error.error)+(status?" (HTTP "+safe(status)+")":"")+safe(retry)+detail;
   }).join(" · ");
   $("research-message").textContent+=" Failed markets: "+failedText;
  }
