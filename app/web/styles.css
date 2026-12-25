@@ -666,3 +666,34 @@ body[data-view] .mobile-bottom-nav button.bottom-nav-active{color:#8ea5ff}
 @media(max-width:760px){
   body[data-view] footer{padding-bottom:92px}
 }
+
+
+/* Close remaining light-workspace surfaces on research and signal views. */
+body[data-view] .home-signal-panel,
+body[data-view] .coin-research-metric,
+body[data-view] .futures-research-controls,
+body[data-view] .coin-research-card pre,
+body[data-view] .futures-data-card pre{
+  background:#101824;
+  border-color:#293548;
+  color:#dbe4f2;
+}
+body[data-view] .futures-research-controls label,
+body[data-view] .coin-research-metric span,
+body[data-view] .home-signal-panel .muted{
+  color:#9aa7ba;
+}
+body[data-view] .futures-research-controls input,
+body[data-view] .futures-research-controls select{
+  background:#0b121d;
+  border-color:#39485e;
+  color:#edf2fa;
+}
+body[data-view] .coin-research-card pre{
+  scrollbar-color:#39485e #101824;
+}
+body[data-view] .home-signal-panel h2,
+body[data-view] .home-signal-panel h3,
+body[data-view] .coin-research-metric strong{
+  color:#f1f5fb;
+}
