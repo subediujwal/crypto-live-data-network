@@ -1504,3 +1504,9 @@ Created the first functional universe-discovery layer on `feat/dynamic-all-marke
 - Workflow tests.yml requires ubuntu-latest and runs checkout, Python 3.12, install `.[dev]`, node syntax check, pytest -q and frontend node tests. Exact-head run 51779034237 on code head 67104096765bbd92091a4e294000c32a7cd793dd failed with steps=null; log 404 BlobNotFound. No test command ran.
 - Local clone blocked by github.com DNS. Ask Claude/another operator to investigate GitHub hosted-runner availability without spending or run the exact workflow commands in an existing environment. Do not skip tests.
 - Scanner isolated V8 checks pass; complete test suites, browser tests and live API verification remain blockers. No merge/deploy.
+
+
+## 2026-12-25 — Paced full-scan controls
+
+- Added user-started Run full research and Pause buttons. Browser loop sends batches of up to three pairs every 15 seconds (~4/min, under shared six/min API limit), and stops on error, stale snapshot, no cursor progress or pause. Manual next batch remains. No server background scan; browser tab must remain open.
+- Added regression test for two-batch completion, delay and pause; isolated V8 test callback passed. Full Node/Python suites remain NOT VERIFIED.
