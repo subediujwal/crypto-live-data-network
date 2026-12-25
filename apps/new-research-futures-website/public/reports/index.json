@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0",
+  "reports": [
+    {
+      "id": "2026-12-25-production-resilience-audit",
+      "title": "Production Resilience Audit",
+      "date": "2026-12-25",
+      "summary": "Identifies request hangs, incomplete funding fields, rate-limit handling, free-tier cold starts and current observability gaps; records hardening candidate.",
+      "url": "https://github.com/subediujwal/New-research/blob/website/docs/audits/2026-12-25-production-resilience-audit.md"
+    },
+    {
+      "id": "2026-12-25-research-data-visibility",
+      "title": "Research Data Visibility Audit",
+      "date": "2026-12-25",
+      "summary": "Documents visible market insights, active data sources, endpoint provenance, freshness and current research limitations.",
+      "url": "https://github.com/subediujwal/New-research/blob/website/docs/audits/2026-12-25-research-data-visibility.md"
+    },
+    {
+      "id": "2026-12-25-live-website-research-audit",
+      "title": "Live Website Research Audit",
+      "date": "2026-12-25",
+      "summary": "Reviews completed-candle correctness, stale data, refresh concurrency, individual coin profiles, provider limits and report publication.",
+      "url": "https://github.com/subediujwal/New-research/blob/website/docs/audits/2026-12-25-live-website-research-audit.md"
+    },
+    {
+      "id": "2026-12-25-load-capacity-provider-budget",
+      "title": "Load Capacity and Provider Budget Audit",
+      "date": "2026-12-25",
+      "summary": "Reviews per-browser polling volume, concurrent Binance request bursts, free-tier limits, provider restrictions and safe scaling options.",
+      "url": "https://github.com/subediujwal/New-research/blob/website/docs/audits/2026-12-25-load-capacity-provider-budget-audit.md"
+    },
+    {
+      "id": "2026-12-25-production-deployment-verification",
+      "title": "Production Deployment Verification Audit",
+      "date": "2026-12-25",
+      "summary": "Records the live Render deployment, exact-head CI, homepage smoke result, feature disposition, provider HTTP 451 observation and remaining release checks.",
+      "url": "https://github.com/subediujwal/New-research/blob/website/docs/audits/2026-12-25-production-deployment-audit.md"
+    }
+  ]
+}

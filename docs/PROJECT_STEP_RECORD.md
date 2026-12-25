@@ -1467,3 +1467,21 @@ Known gaps:
 - Render confirms the new instance started, passed `/api/v1/health` checks, and returned HTTP 200 for its root-page health request. No user-originated request for the new fingerprinted asset URLs has yet appeared in the logs, so actual client-side rendering remains pending confirmation.
 - GitHub Actions run `51767951275` failed before runner allocation: job `160038259784` has `steps=[]`, `runner_id=0`, and no runner name. Automated tests were NOT executed; do not claim they passed. The regression test is committed at `tests/test_homepage_cache_busting.py`.
 - Next verification: owner should open the production homepage once after this release. Check Render logs for HTTP 200 on the two fingerprinted static asset URLs; if they appear, the browser fetched the new CSS and JavaScript. Ask the owner whether the redesigned dark dashboard is now visible. Do not make another deployment unless evidence shows a remaining defect.
+
+
+## 2026-12-25 — New-research repository migration audit
+
+- Inspected `subediujwal/New-research` main, website branch and open PR #9. Confirmed it is not merely a duplicate: its `website` branch contains a separate React/Vite Futures website and Render deployment configuration.
+- Copied the hourly archive publisher, its tests, a focused test workflow, licensing notes and archive documentation to `chore/migrate-new-research-assets-20261225` in this repository. The publisher is not activated; this repository already has a similar manual publisher and workflow, so consolidation is required before enabling a second publisher.
+- Migration audit: `docs/research/NEW_RESEARCH_REPOSITORY_MIGRATION_AUDIT_2026-12-25.md`.
+- Exact-head CI pending. No deployment, schedule activation, secrets, paid resources or deletions. Do not delete New-research: its separate website source and PR #9 have not been migrated or replaced.
+
+
+- Follow-up: copied all 28 files from New-research `website` branch into `apps/new-research-futures-website/` on the migration branch. Four PR #9-modified files were taken from the PR feature head. This is source preservation only; it does not change Render's connected repository/branch. CI and nested build validation remain pending. File copy does not preserve GitHub PRs/issues/branches/commit history.
+
+- Added root CI workflow `.github/workflows/migrated-futures-website.yml` to run the copied website's `npm test` and `npm run build` from its subdirectory. Exact-head runner result remains pending.
+
+
+## 2026-12-25 — Migration CI recheck and blocker
+
+PR #102 exact head `3d30c35f8cdff7655e89161800cc3b0587e421e3` was rechecked. Runs `51775279992` and `51775280105` concluded failure, but their jobs `160061864747` and `160061865433` show `runner_id=0`, empty runner name and `steps=[]`; neither workflow reached checkout or its test/build commands. Run `51775280057` also concluded failure; its job endpoint returned 404 on this recheck. A local clone attempt failed at DNS resolution for github.com. No automated or local test execution is evidenced. PR #102 remains draft and unmerged; no production action occurred. Keep New-research until the copied website is verified and its Render deployment source is intentionally migrated with separate owner approval.

@@ -1330,3 +1330,26 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Render confirms the new instance started, passed `/api/v1/health` checks, and returned HTTP 200 for its root-page health request. No user-originated request for the new fingerprinted asset URLs has yet appeared in the logs, so actual client-side rendering remains pending confirmation.
 - GitHub Actions run `51767951275` failed before runner allocation: job `160038259784` has `steps=[]`, `runner_id=0`, and no runner name. Automated tests were NOT executed; do not claim they passed. The regression test is committed at `tests/test_homepage_cache_busting.py`.
 - Next verification: owner should open the production homepage once after this release. Check Render logs for HTTP 200 on the two fingerprinted static asset URLs; if they appear, the browser fetched the new CSS and JavaScript. Ask the owner whether the redesigned dark dashboard is now visible. Do not make another deployment unless evidence shows a remaining defect.
+
+
+## 2026-12-25 — New-research migration handoff
+
+- Migration audit: `docs/research/NEW_RESEARCH_REPOSITORY_MIGRATION_AUDIT_2026-12-25.md`.
+- Branch `chore/migrate-new-research-assets-20261225` copies the Binance-only hourly archive publisher/tests, focused test workflow, licensing notes and archive README from `subediujwal/New-research` main. Check PR CI before merging.
+- Do not activate the copied publisher yet: existing `scripts/publish_hourly_research.py` and `.github/workflows/hourly-research.yml` already publish a similar five-symbol report. Consolidate to one publisher/path/workflow first.
+- Critical: New-research is not a duplicate API repository. Its `website` branch contains a separate React/Vite USDⓈ-M Futures website, Render config, build workflow, audits and handoff. PR #9 is an open homepage redesign on that product. Do not bulk-copy it into this FastAPI repository or delete New-research until a deliberate website consolidation is completed and verified.
+
+
+- Website source preservation follow-up: migration branch now includes all 28 files from New-research `website` under `apps/new-research-futures-website/`, including PR #9's four modified files from its feature head. Validate the Vite build from that subdirectory and check the nested Render/workflow config before treating it as deployable. A file copy does not transfer PR/issue/branch/commit history; keep New-research until the migration PR passes and the owner confirms the new canonical deployment path.
+
+- CI coverage added for migrated site: root workflow `.github/workflows/migrated-futures-website.yml` runs `npm test` and `npm run build` from `apps/new-research-futures-website/`. Verify on the final PR head; runner allocation has been failing before any steps in recent Actions runs.
+
+
+## 2026-12-25 — Immediate continuation checkpoint: PR #102 CI
+
+- Primary repo: `subediujwal/crypto-live-data-network`; migration branch `chore/migrate-new-research-assets-20261225`; PR #102 remains draft/open/unmerged.
+- Exact head: `3d30c35f8cdff7655e89161800cc3b0587e421e3`.
+- Runs `51775279992` and `51775280105` failed before runner allocation. Their jobs `160061864747` and `160061865433` report `runner_id=0`, empty runner name and zero steps. Run `51775280057` also failed; job detail could not be fetched (404) during this recheck.
+- Do not report test/build pass or source-level test failure: no commands ran in the two inspectable jobs. Local clone/test was also unavailable because github.com DNS resolution failed.
+- Next: wait for or investigate GitHub Actions runner provisioning at no cost; if it becomes available, rerun exact-head checks. In parallel, inspect migrated site source and reconcile the duplicated hourly publisher before activation. Keep PR draft until evidence exists.
+- `New-research` remains the known Render-connected website source via its `website` branch/PR #9. Do not delete it or switch Render source without a separate explicit owner approval. No merge or production action is authorized by this continuation.
