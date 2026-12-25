@@ -796,7 +796,7 @@ async function runScannerNextBatch(){
  scannerBatchRunning=true;renderScannerCoverage("Researching next batch · "+scannerOffset+"/"+scannerMarkets.length);
  $("scanner-next-batch").disabled=true;$("scanner-next-batch").textContent="Researching…";
  try{
-  const batch=await get("/api/v1/scanner/binance-spot/research-batch?offset="+scannerOffset+"&batch_size=2",{timeoutMs:60000});
+  const batch=await get("/api/v1/scanner/binance-spot/research-batch?offset="+scannerOffset+"&batch_size=2&screen_generated_at="+encodeURIComponent(scannerScreen.generated_at),{timeoutMs:60000});
   for(const item of batch.reports||[]){
    scannerResults[item.symbol]={status:item.status,signal:item.signal||item.report?.signal||"HOLD"};
   }
