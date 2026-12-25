@@ -1410,3 +1410,11 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 ## Merge-order warning
 
 Do not merge PR #117, #118, #119 or #121 blindly. #117 and #119 are based on an older `main` SHA and both edit shared API/exchange code; #118 is stacked on `fix/technical-analysis-server-time`; #121 includes integrated hourly scanner work and shares `app/main.py`, Binance/Bybit, candle helper and workflow files. Reconcile unique changes and rebase after the runner and live-data gates are fixed. Detailed sequence is in `docs/research/RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md`.
+
+
+## Latest test/network checkpoint — 2026-12-25 16:22 UTC
+
+- Isolated copied-source publisher/cache/cached-report harness now: **32 passed in 0.17s**. It includes the four publisher fallback/coverage/sample-count tests and the new permanent 403/418/451 and transient HTTP 500 retry cases. This is not full repo pytest/Node/frontend CI.
+- Latest PR #121 head at checkpoint: `91557fb1fad21fb3b780d36aa27cc9e94aa71698`. GitHub Actions remains blocked before test steps (`runner_id=0`, `runner_group_id=0`, empty runner names and `steps=[]`).
+- Direct DNS failed for Render, Binance and Bybit hosts; web retrieval could not access Render summary or exchange time. Do not claim current live market-data success or failure from this evidence.
+- Keep Issue #120 and PR #121 open; `main` remains manual-dispatch-only; no merge/deployment or paid service.
