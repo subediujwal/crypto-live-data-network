@@ -1014,3 +1014,16 @@ Latest main HEAD `998b54d9e32b6d1c2e549ade6c8a1fccf21adabe` workflow `5168672721
 - After workspace confirmation: inspect service details and current deploy, deploy latest main without changing plans/env/secrets, monitor to live, then smoke-test GET /api/v1/health, GET /api/v1/coins?search=bitcoin, numeric ID search, /asset/{coin_id}, and OPTIONS preflight with Origin https://new-research-market-dashboard.onrender.com. Do not expose secrets.
 - Only after API smoke tests pass should New-research PR #4 be merged into website (this triggers the approved static-site production deployment). Then verify global search, new-tab profiles, mobile layout and research/signal panels.
 - Binance-derived public research remains non-commercial under CC BY-NC-SA 4.0; no monetization or sale of signals without written permission. No paid services or subscriptions.
+
+
+## Owner-confirmed purpose and immediate data-source direction — 2026-12-25
+
+## Project purpose and non-commercial scope
+
+Owner-confirmed purpose (2026-12-25): this project is non-commercial. It exists to provide ChatGPT with timely, source-attributed cryptocurrency market data so that analysis and research can use fresher evidence and avoid unsupported assumptions. It is not intended to sell data, provide a paid customer feed, execute trades, or operate as a commercial data-redistribution service. The owner has not authorized subscriptions or spending; use genuinely free sources and disclose limits.
+
+This purpose does not make every provider's terms automatically permissive. Distinguish private/internal AI research use from data displayed or redistributed to the public. Confirm the intended exposure and each source's licence before enabling or claiming public redistribution rights. Treat exchange-origin data, aggregator-derived rankings, reference rates, and analytics as separate source classes with independent attribution, freshness, and licensing rules.
+
+PR #86 (`Support exact CoinLore provider-ID searches`) is MERGED; merge commit `dd95723f86477ec732d48e53777a7cb34afffdb1`. Main already contains numeric provider-ID lookup. Remove earlier stale handoff statements saying PR #86 is open/unmerged.
+PR #83 remains open pending CI. PR #88 is a draft signal-reliability change; its description reports CI jobs did not start due to a GitHub billing/spending-limit problem. This is stronger account-specific evidence than the earlier runner-only observations; verify actual Actions usage/billing settings before retrying, without enabling paid spend or changing plans.
+Next: determine whether the hosted dashboard is publicly displaying aggregator data or whether only the private/internal AI-facing API is intended. Then evaluate Coin Metrics Community endpoints by exact metric coverage and non-commercial terms. Do not switch the ranking or candle source blindly; Coin Metrics Community is not a full substitute. No paid plans or production deployment.
