@@ -1384,3 +1384,5 @@ Known gaps:
 - Added backend tests for sorting/ties, stablecoins, duplicates, ambiguous symbols, stale/future/missing timestamps, invalid price/change, NaN/infinity, unchanged values and CoinLore fallback. Updated frontend assertions.
 - Commits include backend helper 20c249c7f95aac2df0848f6d7a145677e964799c, UI markup a144dbec36bf5e274f1dc2589e15cd23a53b6837, frontend renderer 5c7ac2747f5153f07389e277d9f69704b3fff7a8, CSS 7a61d99820d30f61e19d37e7a2af382e7f9b970f, and final API test 9954c4a5caa8b7801ce81e2d94fd76c84fdbbf97.
 - Verification remains pending: exact-head GitHub Actions runner availability has been unreliable; no claim of passing tests or live deployment. Review syntax, test assertions, and exact-head CI before merge. No deployment.
+
+- Draft PR #94 opened for independent review: https://github.com/subediujwal/crypto-live-data-network/pull/94. PR head at opening: a62fa4dfdfaa52e70b86c9c97f76de3021e52418. Actions run 51741084719 and one rerun both failed with no exposed job steps; CI remains unverified. No merge or production deploy.
