@@ -157,3 +157,27 @@ def test_report_normalizer_rejects_timeframe_without_exchange_clock_metadata():
     assert successful == []
     assert "15m" in missing
     assert any("exchange-server-time" in warning for warning in warnings)
+
+def test_analyst_timeframe_fetches_exchange_clock_before_binance_candles(monkeypatch):
+    symbol = "CLOCKUSDT"
+    now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    market = _make_market(symbol, now_ms)
+    clock_calls = []
+    candle_calls = []
+    monkeypatch.setattr(
+        main.binance_adapter, "get_server_time_ms",
+        lambda: clock_calls.append(True) or now_ms,
+    )
+
+    def fake_klines(request_symbol, interval, limit, *, server_time_ms=None):
+        candle_calls.append((request_symbol, interval, server_time_ms))
+        return market
+
+    monkeypatch.setattr(main.binance_adapter, "get_klines", fake_klines)
+    row = main._load_analyst_timeframe(symbol, "15m")
+    assert row["data_status"] == "historical_ohlcv"
+    assert row["completion_time_reference"] == "exchange_server_time"
+    assert row["completed_candles_only"] is True
+    assert row["source_timestamp"] == row["latest_completed_candle_close_time"]
+    assert len(clock_calls) == 1
+    assert candle_calls == [(symbol, "15m", now_ms)]
