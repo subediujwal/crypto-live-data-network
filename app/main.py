@@ -319,6 +319,30 @@ def _generate_hourly_research_snapshot() -> dict:
             })
     elapsed_seconds = round(time.monotonic() - scan_started, 3)
     generated_at = datetime.now(timezone.utc).isoformat()
+    # Keep last-good timestamps visible across a new total outage. These are
+    # historical success timestamps, not an assertion that the current attempt worked.
+    previous_successful_scan_at = next(
+        (
+            entry.get("generated_at")
+            for entry in reversed(_hourly_research_history)
+            if isinstance(entry, dict)
+            and isinstance(entry.get("symbols_completed"), int)
+            and not isinstance(entry.get("symbols_completed"), bool)
+            and entry.get("symbols_completed", 0) > 0
+            and parse_utc_time(entry.get("generated_at")) is not None
+        ),
+        None,
+    )
+    previous_complete_scan_at = next(
+        (
+            entry.get("generated_at")
+            for entry in reversed(_hourly_research_history)
+            if isinstance(entry, dict)
+            and entry.get("status") == "completed"
+            and parse_utc_time(entry.get("generated_at")) is not None
+        ),
+        None,
+    )
     fresh_symbols = {
         item.get("request", {}).get("symbol")
         for item in reports
@@ -359,9 +383,9 @@ def _generate_hourly_research_snapshot() -> dict:
         "started_at": started_at,
         "generated_at": generated_at,
         "last_attempted_at": generated_at,
-        "last_successful_scan_at": generated_at if reports else None,
-        "last_complete_scan_at": generated_at if status == "completed" else None,
-        "last_successful_fresh_scan_at": generated_at if status == "completed" else None,
+        "last_successful_scan_at": generated_at if reports else previous_successful_scan_at,
+        "last_complete_scan_at": generated_at if status == "completed" else previous_complete_scan_at,
+        "last_successful_fresh_scan_at": generated_at if status == "completed" else previous_complete_scan_at,
         "scheduled_interval_hours": 1,
         "cache_ttl_seconds": cache_ttl,
         "source": "Binance Spot primary with restriction-safe Bybit Spot fallback; actual source is recorded per symbol.",
