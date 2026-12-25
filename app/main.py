@@ -216,14 +216,19 @@ def _hourly_cached_report_has_fresh_trade_events(report: dict) -> bool:
         quality = item.get("data_quality") if isinstance(item, dict) else None
         if not isinstance(quality, dict) or quality.get("recent_trade_live_verified") is not True:
             continue
+        request_info = item.get("request")
         trade = item.get("market_observation")
         candles = item.get("candle_window")
-        if not isinstance(trade, dict) or not isinstance(candles, dict):
+        if (
+            not isinstance(request_info, dict)
+            or not isinstance(trade, dict)
+            or not isinstance(candles, dict)
+        ):
             return False
         if (
             trade.get("live_verified") is not True
             or trade.get("data_status") != "verified_recent_trade"
-            or trade.get("symbol") != item.get("request", {}).get("symbol")
+            or trade.get("symbol") != request_info.get("symbol")
             or trade.get("exchange") != candles.get("exchange")
         ):
             return False
