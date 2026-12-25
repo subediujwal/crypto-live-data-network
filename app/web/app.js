@@ -831,6 +831,15 @@ async function runScannerNextBatch(){
   for(const item of unavailableRows){
    scannerResults[item.symbol]={status:"unavailable",signal:"—",reason:typeof item.reason==="string"?item.reason:JSON.stringify(item.reason)};
   }
+  if(batch.provider_restricted===true){
+   scannerOffset=previousOffset;scannerFinished=false;
+   scannerSaveState();renderScannerMarkets();
+   const retryAfter=Number(batch.retry_after_seconds);
+   $("scanner-status").textContent=Number.isFinite(retryAfter)&&retryAfter>0
+    ?"Binance provider restriction detected. Full scan paused; wait at least "+Math.ceil(retryAfter)+" seconds before retrying. Cursor retained at "+scannerOffset+"."
+    :"Binance provider access restriction detected. Full scan paused; do not retry until the source is available. Cursor retained at "+scannerOffset+".";
+   return false;
+  }
   scannerOffset=nextOffset;
   scannerFinished=batch.cursor?.finished===true||scannerOffset>=scannerMarkets.length;
   scannerSaveState();renderScannerMarkets();
