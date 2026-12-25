@@ -481,3 +481,37 @@ def test_research_candle_cache_age_rejects_invalid_metadata():
         {"exchange": "binance", "latest_completed_candle_age_ms": True},
         0, 3_600_000,
     )["fresh"] is False
+
+
+def test_cached_completed_report_requires_all_five_fresh_unique_symbols(monkeypatch):
+    reports = [
+        _summary(symbol, exchange="binance", fallback=False, verified=True)
+        for symbol in main.HOURLY_RESEARCH_SYMBOLS
+    ]
+    cached = {"status": "completed", "reports": reports}
+    assert main._hourly_cached_report_has_fresh_trade_events(cached) is True
+
+    missing_freshness = {
+        **cached,
+        "reports": [dict(item) for item in reports],
+    }
+    missing_freshness["reports"][0]["data_quality"] = {"recent_trade_live_verified": False}
+    assert main._hourly_cached_report_has_fresh_trade_events(missing_freshness) is False
+
+    missing_symbol = {**cached, "reports": reports[:-1]}
+    assert main._hourly_cached_report_has_fresh_trade_events(missing_symbol) is False
+
+    duplicate_symbol = {**cached, "reports": reports[:-1] + [reports[0]]}
+    assert main._hourly_cached_report_has_fresh_trade_events(duplicate_symbol) is False
+
+
+def test_partial_cached_report_can_remain_cached_but_never_become_complete():
+    reports = [
+        _summary(symbol, exchange="binance", fallback=False, verified=False)
+        for symbol in main.HOURLY_RESEARCH_SYMBOLS
+    ]
+    partial = {"status": "partial", "reports": reports}
+    assert main._hourly_cached_report_has_fresh_trade_events(partial) is True
+
+    invalid_status = {"status": "completed", "reports": reports}
+    assert main._hourly_cached_report_has_fresh_trade_events(invalid_status) is False
