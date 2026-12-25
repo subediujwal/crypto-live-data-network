@@ -128,10 +128,14 @@ def _verified_recent_trade(payload: dict, symbol: str) -> bool:
     if not -5_000 <= computed_age_ms <= 30_000:
         return False
     freshness = trade.get("freshness")
-    if not isinstance(freshness, dict):
-        return False
-    age_ms = freshness.get("age_ms")
-    max_age_ms = freshness.get("max_age_ms")
+    if isinstance(freshness, dict):
+        age_ms = freshness.get("age_ms")
+        max_age_ms = freshness.get("max_age_ms")
+    else:
+        # Bybit's recent-trade adapter exposes source_age_ms rather than a
+        # nested freshness object; retain the same 30-second verification cap.
+        age_ms = trade.get("source_age_ms")
+        max_age_ms = 30_000
     if (
         isinstance(age_ms, bool) or not isinstance(age_ms, (int, float))
         or isinstance(max_age_ms, bool) or not isinstance(max_age_ms, int)
