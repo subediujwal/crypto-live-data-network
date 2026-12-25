@@ -195,7 +195,7 @@ test("slow research requests use bounded per-request timeouts without adding pol
   assert.match(source, /new AbortController\(\)/);
   assert.match(source, /clearTimeout\(timer\)/);
   assert.match(source, /timeoutMs:60000/);
-  assert.match(source, /timeoutMs:90000/);
+  assert.match(source, /timeoutMs:135000/);
   assert.match(source, /timeoutMs:30000/);
   assert.match(source, /Recent history is unavailable in this process/);
   assert.doesNotMatch(source, /setInterval\(/);
