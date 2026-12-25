@@ -1515,3 +1515,5 @@ Known gaps:
 
 - Targeted local test harness (exact source files fetched from PR branches) ran `tests/test_indicators.py` (13), `tests/test_bybit_signal.py` (16), and six additional Bybit adapter contract cases: **35 passed in 0.14s**. Harness used a minimal `ExchangeDataError` stub; no exchange network calls. Full repository and frontend suites remain unrun.
 - Latest PR #123 Actions runs `51826605456` (push) and `51826607297` (pull request), plus PR #124 run `51826350543`, all failed with `steps=null` and `logs_url=null`; no tests executed by CI.
+
+- PR #126 targeted V8 checks passed: `app.js` and frontend test file syntax compile; null/undefined/boolean/NaN handling, valid zero formatting, null hourly RSI/momentum rendering, and 30-second visible/home-only refresh with visibility-restoration were exercised using mocks. Full Node suite and real mobile/browser tests remain unrun.
