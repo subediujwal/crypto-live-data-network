@@ -1475,3 +1475,6 @@ Known gaps:
 - Copied the hourly archive publisher, its tests, a focused test workflow, licensing notes and archive documentation to `chore/migrate-new-research-assets-20261225` in this repository. The publisher is not activated; this repository already has a similar manual publisher and workflow, so consolidation is required before enabling a second publisher.
 - Migration audit: `docs/research/NEW_RESEARCH_REPOSITORY_MIGRATION_AUDIT_2026-12-25.md`.
 - Exact-head CI pending. No deployment, schedule activation, secrets, paid resources or deletions. Do not delete New-research: its separate website source and PR #9 have not been migrated or replaced.
+
+
+- Follow-up: copied all 28 files from New-research `website` branch into `apps/new-research-futures-website/` on the migration branch. Four PR #9-modified files were taken from the PR feature head. This is source preservation only; it does not change Render's connected repository/branch. CI and nested build validation remain pending. File copy does not preserve GitHub PRs/issues/branches/commit history.
