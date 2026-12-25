@@ -1289,3 +1289,10 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Latest homepage code changes: app/web/app.js commit 9298296aac658868201c5adb9505d1129c1eeaff; frontend regression test commit 41b008c9c2a8f442c2175f54c3d712b8b1513cba.
 - CI remains NOT VERIFIED. Existing PR #100 Actions runs 51763809552 and 51763802999 failed with zero job steps; no test command ran. Retry on the updated exact head is required. Local clone was unavailable because the execution environment could not resolve github.com; do not claim local tests ran.
 - Next: inspect latest PR head and retry GitHub Actions; if runner provisioning still fails, record the exact failure and request owner help rather than upgrading/spending. Do not merge or deploy without explicit approval.
+
+
+## Exact-head CI result after homepage integrity follow-up — 2026-12-25
+- Updated feature head: 71ed79b8f58bb76b6d557bf9581250e3c5cf23f1.
+- Push workflow run 51766064172 completed as failure; its job 160032180353 has steps=null and no runner execution. No dependency installation, JavaScript syntax check, frontend test or backend pytest ran.
+- This is another runner provisioning/infrastructure failure, not a code test failure. Exact-head automated verification remains NOT VERIFIED.
+- Do not spend money or upgrade Actions. Keep PR #100 draft and production unchanged until the owner approves release and CI can execute.
