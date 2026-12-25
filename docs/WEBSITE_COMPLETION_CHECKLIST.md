@@ -575,3 +575,7 @@ See `docs/research/HOMEPAGE_SIGNALS_AUDIT_2026-12-25.md`.
 
 - [x] During another visitor's refresh, serve a still-valid cached homepage report instead of returning 503; retain 503 only when no usable cache exists.
 - [x] Added a regression for cached response under lock contention.
+
+
+- [ ] Exact-head Actions run 51745384035 failed with steps=null; no automated tests ran. Restore runner allocation and rerun full workflow.
+- [ ] Complete live provider and real desktop/iPhone browser verification before marking homepage signal ready.
