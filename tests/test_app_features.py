@@ -419,6 +419,8 @@ def test_multi_timeframe_analysis_keeps_each_timeframe_separate(monkeypatch):
     monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit, **kwargs: {
         "exchange":"binance","symbol":symbol,"timeframe":interval,"source":"test",
         "source_url":"https://example.invalid","received_at":"2026-01-01T00:00:01+00:00",
+        "completion_time_reference":"local_receipt_time",
+        "timestamp_semantics":"open_time and close_time are candle boundaries in Unix milliseconds converted to UTC; they are not latest-trade event timestamps",
         "data_status":"timestamped_candles","live_verified":False,"candles":candles[:limit]
     })
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol: {
