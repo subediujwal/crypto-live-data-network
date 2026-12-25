@@ -1362,3 +1362,11 @@ Known gaps:
 - Added backend regression tests in `tests/test_technical_analysis_finality.py` and frontend source regressions in `tests/frontend_market_data.test.cjs`.
 - CI attempts on exact PR #91 heads failed before runner steps (latest run `51713252258`, zero steps/no logs). No test result is claimed. Keep PR #91 draft.
 - No live browser/iPhone verification or deployment. Do not spend money or create paid scheduler resources.
+
+
+## 2026-12-25 — Provider licensing review
+
+- Reviewed current official CoinLore API documentation and separate Terms of Service. The API page says website use is permitted with attribution; the general ToS prohibits copying/redistributing content without express written consent. Scope conflict remains unresolved. Public CoinLore-backed search/profile display must remain behind a release gate pending written clarification.
+- Reviewed current CoinPaprika Free pricing and API terms: Free is personal-use only; customer-facing redistribution requires Enterprise. Non-commercial intent alone does not prove that public display to arbitrary visitors is covered. No paid plan is authorized.
+- Binance Spot market data remains a separate CC BY-NC-SA 4.0 non-commercial source with attribution requirements; its licence does not automatically cover aggregators.
+- Updated SOURCE_PROVIDER_AUDIT.md, WEBSITE_COMPLETION_CHECKLIST.md and NEXT_AI_AGENT_HANDOFF.md. No application code/provider configuration changed.
