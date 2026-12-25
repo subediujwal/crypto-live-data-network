@@ -498,6 +498,7 @@ window.addEventListener("resize",()=>{if(document.body.dataset.view==="coin-rese
 const PRIVATE_MEMORY_BASE="/api/v1/private-memory";
 let privateMemoryWorkspaceReady=false;
 let privateMemoryLoading=false;
+let privateMemoryEditingId=null;
 
 async function privateMemoryRequest(path,options={}){
  const method=String(options.method||"GET").toUpperCase();
@@ -533,7 +534,7 @@ function renderPrivateMemoryEntries(items){
   const tags=(Array.isArray(item.tags)?item.tags:[]).map(tag=>'<span class="private-memory-tag">'+safe(tag)+'</span>').join("");
   const date=item.updated_at?researchDate(item.updated_at):"Timestamp unavailable";
   const body=safe(item.content).replace(/\r?\n/g,"<br>");
-  return '<article class="private-memory-entry"><div class="private-memory-entry-head"><div><h4>'+safe(item.title)+'</h4><small>Updated '+safe(date)+'</small></div><button type="button" class="outline private-memory-delete" data-memory-delete="'+safe(item.id)+'">Delete</button></div><p>'+body+'</p><div class="private-memory-tags">'+tags+'</div></article>';
+  return '<article class="private-memory-entry"><div class="private-memory-entry-head"><div><h4>'+safe(item.title)+'</h4><small>Updated '+safe(date)+'</small></div><div class="private-memory-entry-actions"><button type="button" class="outline private-memory-edit" data-memory-edit="'+safe(item.id)+'">Edit</button><button type="button" class="outline private-memory-delete" data-memory-delete="'+safe(item.id)+'">Delete</button></div></div><p>'+body+'</p><div class="private-memory-tags">'+tags+'</div></article>';
  }).join("");
 }
 async function loadPrivateMemoryEntries(query=""){
@@ -581,9 +582,15 @@ async function savePrivateMemory(){
  button.disabled=true;status.textContent="Saving to encrypted storage…";
  try{
   const payload={title:title.value.trim(),content:content.value.trim(),tags:tags.value.split(",").map(value=>value.trim()).filter(Boolean)};
-  await privateMemoryRequest("/entries",{method:"POST",body:payload});
+  const editingId=privateMemoryEditingId;
+  const path=editingId?"/entries/"+encodeURIComponent(editingId):"/entries";
+  await privateMemoryRequest(path,{method:editingId?"PATCH":"POST",body:payload});
   title.value="";content.value="";tags.value="";
-  status.textContent="Memory saved to encrypted storage.";
+  privateMemoryEditingId=null;
+  $("private-memory-save").textContent="Save encrypted memory";
+  $("private-memory-form-heading").textContent="Create a memory";
+  $("private-memory-cancel-edit").hidden=true;
+  status.textContent=editingId?"Memory updated in encrypted storage.":"Memory saved to encrypted storage.";
   await loadPrivateMemoryEntries();
  }catch(error){status.textContent=error.message;}
  finally{button.disabled=false;}
@@ -597,18 +604,50 @@ if($("private-memory-search-button"))$("private-memory-search-button").addEventL
 if($("private-memory-search"))$("private-memory-search").addEventListener("keydown",event=>{
  if(event.key==="Enter"){event.preventDefault();$("private-memory-search-button").click();}
 });
+if($("private-memory-cancel-edit"))$("private-memory-cancel-edit").addEventListener("click",()=>{
+ privateMemoryEditingId=null;
+ $("private-memory-title").value="";
+ $("private-memory-content").value="";
+ $("private-memory-tags").value="";
+ $("private-memory-save").textContent="Save encrypted memory";
+ $("private-memory-form-heading").textContent="Create a memory";
+ $("private-memory-cancel-edit").hidden=true;
+ $("private-memory-save-status").textContent="Edit cancelled.";
+});
 if($("private-memory-entries"))$("private-memory-entries").addEventListener("click",async event=>{
+ const editButton=event.target.closest("[data-memory-edit]");
+ if(editButton&&privateMemoryWorkspaceReady){
+  editButton.disabled=true;
+  try{
+   const item=await privateMemoryRequest("/entries/"+encodeURIComponent(editButton.dataset.memoryEdit));
+   $("private-memory-title").value=item.title||"";
+   $("private-memory-content").value=item.content||"";
+   $("private-memory-tags").value=Array.isArray(item.tags)?item.tags.join(", "):"";
+   privateMemoryEditingId=item.id;
+   $("private-memory-save").textContent="Update encrypted memory";
+   $("private-memory-form-heading").textContent="Edit memory";
+   $("private-memory-cancel-edit").hidden=false;
+   $("private-memory-save-status").textContent="Editing selected memory.";
+   $("private-memory-title").focus();
+  }catch(error){
+   const status=$("private-memory-status");if(status)status.textContent=error.message;
+  }finally{editButton.disabled=false;}
+  return;
+ }
  const button=event.target.closest("[data-memory-delete]");
  if(!button||!privateMemoryWorkspaceReady)return;
  if(!window.confirm("Remove this memory from the current encrypted snapshot? Earlier encrypted Git history is retained."))return;
  button.disabled=true;
- try{await privateMemoryRequest("/entries/"+encodeURIComponent(button.dataset.memoryDelete),{method:"DELETE"});await loadPrivateMemoryEntries();}
- catch(error){const status=$("private-memory-status");if(status)status.textContent=error.message;button.disabled=false;}
+ try{
+  await privateMemoryRequest("/entries/"+encodeURIComponent(button.dataset.memoryDelete),{method:"DELETE"});
+  if(privateMemoryEditingId===button.dataset.memoryDelete)$("private-memory-cancel-edit").click();
+  await loadPrivateMemoryEntries();
+ }catch(error){const status=$("private-memory-status");if(status)status.textContent=error.message;button.disabled=false;}
 });
 
 const RESOURCE_ITEMS=[
  {id:"private-memory",title:"Private AI Memory",description:"Encrypted owner-only notes and reusable project context",icon:"⌘",keywords:"private memory encrypted notes saved context workspace"},
- {id:"hourly-research",title:"Hourly Research",description:"Scheduled BTC, ETH, BNB, XRP and SOL reports",icon:"◷",keywords:"hourly background research report"},
+ {id:"hourly-research",title:"Hourly Research",description:"On-demand cached BTC, ETH, BNB, XRP and SOL reports",icon:"◷",keywords:"hourly on-demand research snapshot report"},
  {id:"futures-research",title:"Binance Futures Research",description:"Funding, open interest, taker flow and order-book evidence",icon:"⌁",keywords:"binance futures funding open interest taker flow derivatives research"},
  {id:"overview",title:"Market Overview",description:"Bitcoin, Ethereum and platform status",icon:"◫",keywords:"overview price snapshot status"},
  {id:"market-signals",title:"Market Research & Signals",description:"Three-timeframe conditional BUY / SELL scenarios",icon:"◈",keywords:"buy sell signals market research technical analysis"},
