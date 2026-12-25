@@ -1371,3 +1371,13 @@ Known gaps:
 - PR #88 already includes candle continuity validation; avoid duplicating it. PR #88 remains draft/unmerged and exact-head CI is unverified.
 - Audit report: docs/research/MARKET_SEARCH_AND_TECHNICAL_ANALYSIS_AUDIT_2026-12-25.md (commit ad892852af5aeac66654bc635343546ebc166914).
 - No application code, paid resources, secrets or production configuration changed in this audit.
+
+
+## 2026-12-25 — Hourly Research schedule transparency audit and UI correction
+
+- Verified .github/workflows/hourly-research.yml has only workflow_dispatch; it does not contain a schedule trigger.
+- Verified GET /api/v1/research/hourly/latest generates reports on demand and caches completed/partial/unavailable results for 3600/300/60 seconds respectively. Forced refresh is private-only and cooldown-limited.
+- Verified GET /api/v1/research/hourly/history returns up to 24 process-local reports; Render sleep/restart clears this history and cache.
+- Corrected Hourly Research UI copy on branch fix/hourly-research-transparency-20261225: on-demand 1h cache, reload latest report, next eligible refresh calculated from cache_ttl_seconds and cache_age_seconds, and explicit manual-only workflow disclosure.
+- Added frontend regression against scheduled/automatic wording. Actual scheduled execution and durable storage remain unimplemented. No paid resources or production deployment.
+- Audit report: docs/research/HOURLY_RESEARCH_TRANSPARENCY_AUDIT_2026-12-25.md (commit 612b307eba6b4995522fe5590b859e98117cccf8).

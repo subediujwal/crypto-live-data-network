@@ -331,3 +331,18 @@ test("Top 100 provider credits use the distinct compliant attribution style", ()
   assert.match(source, /Data provided by CoinLore/);
   assert.match(cssForTest, /\.provider-attribution\{font-size:13\.333px!important/);
 });
+
+
+
+test("Hourly research UI accurately describes on-demand generation and cache timing", () => {
+  assert.match(html, /ON-DEMAND RESEARCH · 1H CACHE/);
+  assert.match(html, /Waiting for a research request/);
+  assert.match(html, /Reload latest report/);
+  assert.match(html, /Next eligible refresh/);
+  assert.match(html, /manual-only, not an hourly scheduler/);
+  assert.doesNotMatch(html, /AUTOMATIC RESEARCH|Waiting for scheduled report|Next scheduled check/);
+  assert.match(source, /cacheTtlSeconds/);
+  assert.match(source, /cacheAgeSeconds/);
+  assert.match(source, /Latest on-demand research snapshot loaded/);
+  assert.match(source, /eligible now/);
+});

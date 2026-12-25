@@ -35,14 +35,17 @@ function renderHourlyResearch(report){
  const generated=report.generated_at?new Date(report.generated_at):null;
  const validDate=generated&&!Number.isNaN(generated.getTime());
  const ageMs=validDate?Date.now()-generated.getTime():Infinity;
- const next=validDate?new Date(generated.getTime()+3600000):null;
+ const cacheTtlSeconds=Number(report.cache_ttl_seconds);
+ const cacheAgeSeconds=Number(report.cache_age_seconds);
+ const validCacheTiming=Number.isFinite(cacheTtlSeconds)&&cacheTtlSeconds>0&&Number.isFinite(cacheAgeSeconds);
+ const next=validCacheTiming?new Date(Date.now()+Math.max(0,cacheTtlSeconds-cacheAgeSeconds)*1000):null;
  $("research-generated-at").textContent=researchDate(report.generated_at)+" (local time)";
- $("research-next-at").textContent=next?researchDate(next.toISOString())+(Date.now()>next.getTime()?" · overdue":""):"Not available";
- const state=ageMs>2*3600000?"REPORT STALE":ageMs>75*60000?"SCHEDULE DELAYED":String(report.status||"unknown").toUpperCase();
+ $("research-next-at").textContent=next?researchDate(next.toISOString())+(cacheAgeSeconds>=cacheTtlSeconds?" · eligible now":" · cache target"):"Not available";
+ const state=ageMs>2*3600000?"REPORT STALE":validCacheTiming&&cacheAgeSeconds>=cacheTtlSeconds?"CACHE EXPIRED":String(report.status||"unknown").toUpperCase();
  $("research-status").textContent=state+" · "+(report.reports||[]).length+"/"+(report.coverage||[]).length+" markets";
  const errors=Array.isArray(report.errors)?report.errors:[];
- const statusCopy=report.status==="completed"?"Latest scheduled research completed.":report.status==="partial"?"Partial research run: some markets could not be retrieved.":"The latest scheduled run could not retrieve market research.";
- $("research-message").textContent=statusCopy+(ageMs>75*60000?" The hourly schedule appears overdue; the last saved report remains visible.":"");
+ const statusCopy=report.status==="completed"?"Latest on-demand research snapshot loaded.":report.status==="partial"?"Partial on-demand research snapshot: some markets could not be retrieved.":"The latest on-demand report request could not retrieve market research.";
+ $("research-message").textContent=statusCopy+(ageMs>75*60000?" The last generated report is old; the last saved snapshot remains visible.":"");
  const cards=(report.reports||[]).map(item=>{
   const analysis=item.technical_analysis||{};
   const quality=item.data_quality||{};
