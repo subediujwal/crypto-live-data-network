@@ -17,6 +17,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
+from app.analysis.candles import parse_utc_time
+
 SYMBOLS = ("BTCUSDT", "ETHUSDT", "BNBUSDT", "XRPUSDT", "SOLUSDT")
 TIMEFRAME = "1h"
 CANDLE_LIMIT = 100
@@ -123,10 +125,57 @@ def fetch_summary(base_url: str, symbol: str) -> dict:
             if not isinstance(payload, dict) or payload.get("report_type") != "market_research_summary":
                 raise ResearchFetchError("Research API returned an unexpected report schema.", attempts=attempt)
             request_info = payload.get("request")
+            candle_window = payload.get("candle_window")
+            analysis = payload.get("technical_analysis")
+            quality = payload.get("data_quality")
             if not isinstance(request_info, dict) or request_info.get("symbol") != symbol:
                 raise ResearchFetchError("Research API returned a different or missing market symbol.", attempts=attempt)
-            if not isinstance(payload.get("candle_window"), dict) or not isinstance(payload.get("technical_analysis"), dict):
-                raise ResearchFetchError("Research API response is missing candle or analysis evidence.", attempts=attempt)
+            if request_info.get("timeframe") != TIMEFRAME or request_info.get("requested_candles") != CANDLE_LIMIT:
+                raise ResearchFetchError("Research API returned a different timeframe or candle coverage.", attempts=attempt)
+            if not isinstance(candle_window, dict) or not isinstance(analysis, dict) or not isinstance(quality, dict):
+                raise ResearchFetchError("Research API response is missing candle, analysis, or quality evidence.", attempts=attempt)
+            venue = candle_window.get("exchange")
+            if (
+                venue not in {"binance", "bybit"}
+                or request_info.get("exchange") != venue
+                or candle_window.get("symbol") != symbol
+                or candle_window.get("timeframe") != TIMEFRAME
+            ):
+                raise ResearchFetchError("Research API returned inconsistent market identity or venue provenance.", attempts=attempt)
+            candle_count = candle_window.get("candle_count")
+            analysis_count = candle_window.get("analysis_candle_count")
+            if (
+                isinstance(candle_count, bool) or not isinstance(candle_count, int) or candle_count < CANDLE_LIMIT
+                or isinstance(analysis_count, bool) or not isinstance(analysis_count, int) or analysis_count < 34
+                or candle_window.get("completed_candles_only") is not True
+            ):
+                raise ResearchFetchError("Research API returned incomplete or unverified candle coverage.", attempts=attempt)
+            if parse_utc_time(candle_window.get("latest_completed_candle_close_time")) is None:
+                raise ResearchFetchError("Research API omitted the latest completed candle close timestamp.", attempts=attempt)
+            candle_age_ms = candle_window.get("latest_completed_candle_age_ms")
+            if (
+                isinstance(candle_age_ms, bool) or not isinstance(candle_age_ms, int)
+                or not -5_000 <= candle_age_ms <= 3_615_000
+            ):
+                raise ResearchFetchError("Research API returned a stale or future-dated completed candle.", attempts=attempt)
+            if venue == "binance":
+                if (
+                    candle_window.get("completion_time_reference") != "exchange_server_time"
+                    or parse_utc_time(candle_window.get("completion_time_timestamp")) is None
+                ):
+                    raise ResearchFetchError("Binance candle finality lacks exchange server-time provenance.", attempts=attempt)
+            else:
+                source_ms = candle_window.get("source_timestamp_ms")
+                source_age = candle_window.get("source_age_ms")
+                if (
+                    isinstance(source_ms, bool) or not isinstance(source_ms, int)
+                    or parse_utc_time(candle_window.get("source_timestamp")) is None
+                    or isinstance(source_age, bool) or not isinstance(source_age, int)
+                    or not -5_000 <= source_age <= 30_000
+                ):
+                    raise ResearchFetchError("Bybit candle response lacks fresh exchange server-time provenance.", attempts=attempt)
+            if not isinstance(quality.get("recent_trade_live_verified"), bool):
+                raise ResearchFetchError("Research API omitted the recent-trade verification status.", attempts=attempt)
             return payload
         except HTTPError as exc:
             retry_after = exc.headers.get("Retry-After") if exc.headers else None
