@@ -1,0 +1,34 @@
+name: Migrated Futures website build
+
+on:
+  pull_request:
+    paths:
+      - "apps/new-research-futures-website/**"
+      - ".github/workflows/migrated-futures-website.yml"
+  push:
+    branches: ["main"]
+    paths:
+      - "apps/new-research-futures-website/**"
+      - ".github/workflows/migrated-futures-website.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/new-research-futures-website
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install website dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run website regression tests
+        run: npm test
+      - name: Build migrated website
+        run: npm run build
