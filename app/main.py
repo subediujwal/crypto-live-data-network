@@ -1016,7 +1016,7 @@ def get_binance_analysis(
     interval: str = Query(default="1h"),
     limit: int = Query(default=100, ge=50, le=500),
 ) -> dict:
-    """Calculate indicators only from contiguous candles closed by Binance server time."""
+    """Calculate deterministic indicators from contiguous candles closed by Binance server time; historical only, not live-trade verified."""
     try:
         normalized = symbol.strip().upper()
         if not re.fullmatch(r"[A-Z0-9]{5,20}", normalized):
