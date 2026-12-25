@@ -527,3 +527,12 @@ Known gaps:
 - Exact-head Actions attempts for PR #91 (including latest run `51713252258`) failed before any steps executed; job records contain zero steps and no logs. No repository tests can be claimed as passed. Do not infer a code failure or a passing test result from a runner-allocation failure.
 - Independent frontend PR #5 in `subediujwal/New-research` has separate exact-head CI run `51711981758` passing npm install, npm test and npm build. Its browser smoke was skipped for the PR event.
 - Remaining: obtain an Actions runner without spending money, run the full backend and frontend suites on exact PR #91 head, independently validate indicator fixture values, verify actual live browser and iPhone/Safari behavior after separately authorized deployment, and resolve a no-cost hourly scheduler/history persistence strategy.
+
+
+## 2026-12-25 — Provider licence gate refreshed
+
+- CoinLore's current API page permits personal/commercial website use with attribution, but its separate Terms of Service prohibit copying/redistributing CoinLore content without express written consent. The API page does not clearly resolve whether its API-specific website permission overrides the general restriction. Treat public display/redistribution rights as **unconfirmed**, not cleared.
+- New-research PR #5 uses CoinLore for global search/profile results and remains draft. Do not merge/deploy that public feature until CoinLore confirms in writing that the exact API fields and public website display model are allowed, or the public exposure is removed.
+- CoinPaprika Free is personal-use only; the pricing/licensing pages say customer-facing redistribution requires Enterprise. The user's non-commercial purpose does not by itself settle whether a publicly accessible website is permitted. No paid plan is authorized; keep this as a release gate.
+- Binance Spot market data is separately covered by the documented CC BY-NC-SA 4.0 non-commercial terms and attribution. Do not assume this licence applies to other providers.
+- This is a licence-scope uncertainty, not a finding that permission has been denied. No code or provider configuration was changed by this audit.
