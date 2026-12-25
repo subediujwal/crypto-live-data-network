@@ -185,6 +185,10 @@ def _fetch_hourly_published_file(filename: str, *, cache_bust: bool = False) -> 
             raise RuntimeError(f"Published hourly report has an unexpected report type in {filename}.")
         if not isinstance(payload.get("generated_at"), str):
             raise RuntimeError(f"Published hourly report is missing generated_at in {filename}.")
+        if payload.get("coverage") != list(HOURLY_RESEARCH_SYMBOLS):
+            raise RuntimeError(f"Published hourly report has unexpected symbol coverage in {filename}.")
+        if payload.get("timeframe") != "1h" or payload.get("requested_candles") != HOURLY_RESEARCH_CANDLES:
+            raise RuntimeError(f"Published hourly report has an unexpected candle window in {filename}.")
     elif payload.get("schema_version") != "1.0":
         raise RuntimeError("Published hourly history has an unsupported schema version.")
     return payload
