@@ -262,7 +262,9 @@ def fetch_summary(base_url: str, symbol: str) -> dict:
 
 
 def build_snapshot(results: list[dict], errors: list[dict], generated_at: str,
-                   started_at: str | None = None) -> dict:
+                   started_at: str | None = None,
+                   previous_successful_scan_at: str | None = None,
+                   previous_complete_scan_at: str | None = None) -> dict:
     """Build an honest report; complete requires all five same-venue fresh trades."""
     requested_symbols = set(SYMBOLS)
     normalized_results = []
@@ -325,9 +327,9 @@ def build_snapshot(results: list[dict], errors: list[dict], generated_at: str,
         "started_at": started_at or generated_at,
         "generated_at": generated_at,
         "last_attempted_at": generated_at,
-        "last_successful_scan_at": generated_at if scanned else None,
-        "last_complete_scan_at": generated_at if status == "completed" else None,
-        "last_successful_fresh_scan_at": generated_at if status == "completed" else None,
+        "last_successful_scan_at": generated_at if scanned else previous_successful_scan_at,
+        "last_complete_scan_at": generated_at if status == "completed" else previous_complete_scan_at,
+        "last_successful_fresh_scan_at": generated_at if status == "completed" else previous_complete_scan_at,
         "scheduled_interval_hours": 1,
         "source": "Crypto Live Data Network research API; actual venue recorded per symbol",
         "sources": sources,
@@ -414,8 +416,78 @@ def publish(snapshot: dict, output_dir: Path) -> None:
         )
 
 
+def _read_json_object(path: Path) -> dict:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def _latest_timestamp(values: list[str | None]) -> str | None:
+    valid = []
+    for value in values:
+        parsed = parse_utc_time(value)
+        if parsed is not None:
+            valid.append((parsed, value))
+    return max(valid, key=lambda item: item[0])[1] if valid else None
+
+
+def previous_success_timestamps(output_dir: Path) -> tuple[str | None, str | None]:
+    """Recover last scan/complete times from prior latest, history and last-good files."""
+    latest = _read_json_object(output_dir / "latest.json")
+    history_file = _read_json_object(output_dir / "history.json")
+    last_good = _read_json_object(output_dir / "last-successful.json")
+    history = history_file.get("reports")
+    if not isinstance(history, list):
+        history = []
+
+    successful_scan_candidates = [
+        latest.get("last_successful_scan_at"),
+        last_good.get("generated_at"),
+    ]
+    complete_scan_candidates = [
+        latest.get("last_complete_scan_at"),
+        latest.get("last_successful_fresh_scan_at"),
+        last_good.get("last_complete_scan_at"),
+        last_good.get("last_successful_fresh_scan_at"),
+    ]
+    latest_counts = latest.get("scan_counts")
+    if (
+        isinstance(latest_counts, dict)
+        and isinstance(latest_counts.get("symbols_scanned_successfully"), int)
+        and not isinstance(latest_counts.get("symbols_scanned_successfully"), bool)
+        and latest_counts["symbols_scanned_successfully"] > 0
+    ):
+        successful_scan_candidates.append(latest.get("generated_at"))
+    if latest.get("status") == "completed":
+        complete_scan_candidates.append(latest.get("generated_at"))
+    if last_good.get("status") == "completed":
+        complete_scan_candidates.append(last_good.get("generated_at"))
+
+    for entry in history:
+        if not isinstance(entry, dict):
+            continue
+        generated_at = entry.get("generated_at")
+        completed_symbols = entry.get("symbols_completed")
+        if (
+            isinstance(completed_symbols, int)
+            and not isinstance(completed_symbols, bool)
+            and completed_symbols > 0
+        ):
+            successful_scan_candidates.append(generated_at)
+        if entry.get("status") == "completed":
+            complete_scan_candidates.append(generated_at)
+
+    return (
+        _latest_timestamp(successful_scan_candidates),
+        _latest_timestamp(complete_scan_candidates),
+    )
+
+
 def run(base_url: str, output_dir: Path) -> dict:
     started_at = utc_now().isoformat()
+    previous_scan_at, previous_complete_at = previous_success_timestamps(output_dir)
     results, errors = [], []
     for symbol in SYMBOLS:
         try:
@@ -428,7 +500,11 @@ def run(base_url: str, output_dir: Path) -> dict:
                 "data_status": "unavailable", "retryable": False,
             })
     generated_at = utc_now().isoformat()
-    snapshot = build_snapshot(results, errors, generated_at, started_at)
+    snapshot = build_snapshot(
+        results, errors, generated_at, started_at,
+        previous_successful_scan_at=previous_scan_at,
+        previous_complete_scan_at=previous_complete_at,
+    )
     publish(snapshot, output_dir)
     return snapshot
 
