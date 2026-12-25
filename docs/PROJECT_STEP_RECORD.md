@@ -1361,3 +1361,14 @@ Known gaps:
 - Main and PR #88 Actions attempts show `runner_id=0` and empty steps. No workflow commands ran; do not treat these as code test results. No paid plan/billing change is authorized.
 - PR #88 remains draft and unmerged. Manual source inspection confirms its bounded cache wait and request-deadline propagation, candle continuity checks and stricter exchange parsing, but none is a substitute for exact-head automated tests.
 - Next gate: owner checks Actions allowance; then run full PR #88 tests, complete independent review, and only then consider merge. Production deployment remains separately gated.
+
+
+## 2026-12-25 — Top 10 Gainers / Losers initial audit
+
+- Created isolated branch feat/top10-market-movers from current main.
+- Confirmed app/web/index.html section#top-coins contains the Top 100 market-cap table but no Gainers/Losers panels.
+- Confirmed app/web/app.js loadTopCoins() already fetches the Top 100 response once and renderTopCoins() displays provider 24h change and timestamps; no extra browser polling is needed.
+- Confirmed app/main.py Top 100 route uses CoinPaprika primary and an explicitly attributed CoinLore fallback. Both adapters expose 24h percentage change, price, source timestamp and receipt timestamp. CoinPaprika normalizes invalid optional metrics to null.
+- Existing tests/test_app_features.py explicitly assert that the Gainers/Losers UI is absent; those assertions need to be updated when the feature is implemented.
+- Safe implementation and required test matrix are documented in docs/research/TOP10_MARKET_MOVERS_AUDIT_2026-12-25.md (commit 84761adc55f77548399a5c4496b87912e0aae67a).
+- No application code, provider request cadence, production configuration, paid resource or deployment was changed in this audit.
