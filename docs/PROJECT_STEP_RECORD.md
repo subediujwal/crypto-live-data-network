@@ -1467,3 +1467,14 @@ Known gaps:
 - Render confirms the new instance started, passed `/api/v1/health` checks, and returned HTTP 200 for its root-page health request. No user-originated request for the new fingerprinted asset URLs has yet appeared in the logs, so actual client-side rendering remains pending confirmation.
 - GitHub Actions run `51767951275` failed before runner allocation: job `160038259784` has `steps=[]`, `runner_id=0`, and no runner name. Automated tests were NOT executed; do not claim they passed. The regression test is committed at `tests/test_homepage_cache_busting.py`.
 - Next verification: owner should open the production homepage once after this release. Check Render logs for HTTP 200 on the two fingerprinted static asset URLs; if they appear, the browser fetched the new CSS and JavaScript. Ask the owner whether the redesigned dark dashboard is now visible. Do not make another deployment unless evidence shows a remaining defect.
+
+
+## 2026-12-25 — unified dark theme
+- Implemented user-requested consistent dark appearance for all in-app views in branch `feat/unified-dark-theme-all-pages`, draft PR #105.
+- Added shared dark tokens and component overrides for pages selected by `body[data-view]`; covered header, navigation, search, section typography, panels/cards, tables, inputs, research and chart surfaces, resource drawer, footer and mobile navigation.
+- Homepage theme and responsive layouts retained; no JS/API/business logic changed.
+- Changed CSS cache query in index HTML to `unified-dark-20261225`.
+- Verified source routing sets `dataset.view` for section navigation, individual asset profiles and pair chart pages.
+- GitHub compare before docs: 2 commits ahead / 0 behind main; only stylesheet and HTML modified. Re-fetched both files from feature branch and confirmed the theme block/cache query.
+- GitHub Actions lookup for the latest feature commit returned zero workflow runs. Automated tests and real browser/iPhone/tablet/desktop visual review remain outstanding; no success claimed.
+- No merge, deployment, paid resource, secrets or production setting changes.
