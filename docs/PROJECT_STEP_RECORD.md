@@ -1625,3 +1625,12 @@ Known gaps:
 - The cache regression change itself is present in the PR branch; its tests remain unexecuted. The runner-label diagnostic (`ubuntu-22.04`) also failed before runner assignment, and the workflow has been restored to `ubuntu-latest`.
 - Exact-head automated verification remains NOT VERIFIED; this is not a test assertion failure.
 
+
+
+### 2026-12-25 — Market Top 10 movers implementation
+
+- Inspected current Market UI: the homepage had Top 5 movers, while the Market view only had global search/catalogue. Added distinct Top 10 Gainers and Top 10 Losers panels to the Market view using the existing Top 100 response, with no additional API calls or background polling.
+- Ranking uses finite per-row 24h change, deterministic tie-breaks, common stablecoin exclusion, provider-ID deduplication, positive finite USD price and market cap, source timestamps no older than 15 minutes, and snapshot receipt no older than 10 minutes. Stale/future/missing data is withheld and FRESH/PARTIAL/STALE/UNAVAILABLE states are surfaced.
+- Added five deterministic frontend tests for UI wiring, ranking/ties, stablecoin/duplicate/invalid filtering, stale source/receipt times, future timestamps and empty snapshots. Tests are NOT EXECUTED because Actions still fails before runner allocation and this runtime cannot resolve github.com for a local clone.
+- Updated docs/DATA_CONTRACT.md and docs/WEBSITE_COMPLETION_CHECKLIST.md; Priority 1 implementation tasks are complete, while raw live-provider comparison and test execution remain open.
+- Provider licence review in docs/THIRD_PARTY_MARKET_DATA_LICENSE_REVIEW.md and issue #114 blocks public release/AI processing for several providers pending written permissions. No paid resources, production settings, merge or deployment changes.
