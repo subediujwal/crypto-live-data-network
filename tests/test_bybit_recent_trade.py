@@ -56,6 +56,10 @@ def test_bybit_recent_trade_marks_old_execution_event_stale():
         "size": "0.01", "time": "1700000000000",
     }]}}, "did not match"),
     ({"retCode": 0, "result": {"list": [{
+        "execId": "trade-3", "price": "65000",
+        "size": "0.01", "time": "1700000000000",
+    }]}}, "did not match"),
+    ({"retCode": 0, "result": {"list": [{
         "execId": "trade-2", "symbol": "BTCUSDT", "price": "NaN",
         "size": "0.01", "time": "1700000000000",
     }]}}, "invalid recent-trade values"),
