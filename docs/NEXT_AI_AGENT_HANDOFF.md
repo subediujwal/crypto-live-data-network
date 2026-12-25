@@ -1379,3 +1379,11 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - PR comment `8064544857` documents the evidence. Avoid more duplicate Actions attempts until runner allocation becomes available. The PR is still draft.
 - Latest code/UI implementation in the feature branch includes dynamic universe, all-symbol 24h screen, ranked market list, per-symbol ticker gaps, bounded cursor-based research batches, responsive UI, sessionStorage cursor/results and regression tests. Latest code head before the documentation-only CI note: `03a7eababee1e7fccc3647b9b2a4e11580a2f5a8`; latest code changes are unchanged by the following docs-only commits.
 - Remaining blockers: exact tests need a functioning runner/local Python environment; browser visual/interaction testing; live test endpoint verification; no durable server checkpoint/aggregate run record; scope is Binance Spot USDT only. PR #103 stays draft; do not merge/deploy without verification and explicit release approval.
+
+
+## 2026-12-25 — Stable snapshot and latest CI result
+
+- Market-screen cache is six hours process-local to keep the ranked universe stable while the user pages through batches. The research-batch endpoint accepts screen_generated_at and returns HTTP 409 cursor_snapshot_mismatch if the snapshot has changed. UI submits this token and tells the user to refresh instead of silently advancing a stale offset.
+- Bulk 24h ticker adapter now validates openTime/closeTime/count types and reports the rolling ticker window boundaries. The ticker remains not live-verified.
+- Latest code head with UI and snapshot hardening: `2bf6edd5d0555dc64246f1c433d1901ea9e978ed`. Actions run `51777164624` ended failure; job `160067879734` returned steps=null. No test steps/output are available. Test status is NOT VERIFIED. PR comment `8064587757` records this.
+- Commits after that code head are documentation-only. Do not merge PR #103 or deploy while test execution and browser checks remain unverified. No production changes were made.
