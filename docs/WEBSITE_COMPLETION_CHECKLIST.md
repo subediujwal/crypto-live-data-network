@@ -535,3 +535,21 @@ Known gaps:
 - [ ] Obtain explicit approval before production deployment.
 
 See `docs/research/MANUAL_CONTINUATION_AUDIT_2026-12-25.md`.
+
+
+## 2026-12-25 — Homepage Multi-Market Signals readiness checklist
+
+- [x] Five-market panel is present in the original home-page HTML and initialized on initial home route.
+- [x] Manual reload and home re-entry refresh behavior are present; no browser polling loop.
+- [x] Directional UI is fail-closed unless the result is a conditional scenario with a verified fresh same-pair trade.
+- [x] Conditional scenario details (trigger, invalidation, targets and 4h activation condition) are passed through the API and displayed with explicit "not active" language.
+- [x] Five market futures share one total monotonic deadline; late markets fail closed to HOLD/timeout.
+- [x] Homepage request budget raised to 60/minute to avoid a 6/minute global cap throttling ordinary cached page visits.
+- [x] Added backend, frontend and request-budget regression coverage for the above behavior.
+- [ ] Run exact latest-head GitHub Actions suite. Latest observed run 51743589583 and retry failed without exposing steps; no test commands confirmed executed.
+- [ ] Verify live Binance candle/trade responses, timestamps, rate-limit handling and unavailable behavior.
+- [ ] Verify desktop and iPhone-sized rendering, manual refresh, home re-entry and accessibility/status announcements.
+- [ ] Independent review and PR #93 approval/merge after all verification gates pass.
+- [ ] Production deployment only after separate explicit owner approval.
+
+See `docs/research/HOMEPAGE_SIGNALS_AUDIT_2026-12-25.md`.
