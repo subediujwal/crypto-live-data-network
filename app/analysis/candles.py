@@ -36,6 +36,9 @@ def continuity_error(
             return "A candle has a missing or invalid open time."
         if opened.utcoffset() is None:
             return "A candle open time has no timezone."
+        opened_ms = int(opened.timestamp() * 1000)
+        if opened_ms % interval_ms != 0:
+            return "A candle open time does not align with the requested interval."
         if require_close_time:
             try:
                 closed = datetime.fromisoformat(candle["close_time"])
