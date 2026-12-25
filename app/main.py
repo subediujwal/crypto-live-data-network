@@ -20,6 +20,7 @@ from app.analysis.market_signal import build_market_signal_report
 from app.cache import TTLCache
 from app.security import AccessControlMiddleware
 from app.request_budget import GlobalRequestBudgetMiddleware
+from app.scanner.universe import build_binance_spot_usdt_universe
 from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
 from app.exchanges.binance_futures_research import BinanceFuturesResearchAdapter, BinanceFuturesResearchError
 from app.exchanges.coinbase import CoinbaseAdapter
@@ -49,6 +50,7 @@ _BINANCE_ANALYSIS_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS
 _MULTI_TIMEFRAME_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=128)
 MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS = 12.0
 _RESEARCH_SUMMARY_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=256)
+_BINANCE_SPOT_UNIVERSE_CACHE = TTLCache(ttl_seconds=60, max_entries=1)
 WEB_DIR = Path(__file__).parent / "web"
 app.add_middleware(GlobalRequestBudgetMiddleware)
 app.add_middleware(AccessControlMiddleware)
@@ -473,6 +475,37 @@ def get_kraken_ticker(pair: str) -> dict:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ExchangeDataError as exc:
         raise _upstream_http_error(exc, "kraken") from exc
+
+
+@app.get("/api/v1/scanner/binance-spot/universe", tags=["market scanner"])
+def get_binance_spot_usdt_universe() -> dict:
+    """Discover the current Binance Spot USDT market universe from exchange metadata."""
+    def load_universe():
+        metadata = binance_adapter.get_exchange_info()
+        universe = build_binance_spot_usdt_universe(metadata)
+        return {
+            **universe,
+            "source": metadata["source"],
+            "source_url": metadata["source_url"],
+            "received_at": metadata["received_at"],
+            "source_timestamp": metadata["source_timestamp"],
+        }
+
+    try:
+        universe, cache_status, cache_age = _BINANCE_SPOT_UNIVERSE_CACHE.get_or_create(
+            "binance_spot_usdt", load_universe
+        )
+        return {
+            **universe,
+            "cache_status": cache_status,
+            "cache_age_seconds": cache_age,
+            "limitations": universe["limitations"] + [
+                "This endpoint discovers eligible markets only; it does not fetch prices, candles, or directional signals.",
+                "The 60-second cache is process-local and is not durable across service restarts or multiple instances.",
+            ],
+        }
+    except ExchangeDataError as exc:
+        raise _upstream_http_error(exc, "binance") from exc
 
 
 @app.get("/api/v1/prices/{symbol}", tags=["market data"])
