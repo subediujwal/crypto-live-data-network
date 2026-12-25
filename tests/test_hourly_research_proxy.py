@@ -185,25 +185,28 @@ def test_hourly_force_refresh_is_denied_in_public_mode(monkeypatch):
     assert calls == []
 
 
-def test_research_summary_preserves_regional_restriction_and_retry_after(monkeypatch):
+def test_research_summary_does_not_fallback_on_binance_regional_restriction(monkeypatch):
     from app.exchanges.binance import ExchangeDataError
 
-    def binance_failure(*args, **kwargs):
-        raise ExchangeDataError("Binance regional restriction.", status_code=451)
+    calls = []
 
-    def bybit_failure(*args, **kwargs):
-        raise ExchangeDataError("Bybit rate limited.", status_code=429, retry_after="17")
+    def binance_failure(*args, **kwargs):
+        raise ExchangeDataError("Binance regional restriction.", status_code=451, retry_after="123")
+
+    def bybit_should_not_run(*args, **kwargs):
+        calls.append(True)
+        raise AssertionError("A regional restriction must not be bypassed with another venue.")
 
     monkeypatch.setattr(main.binance_adapter, "get_klines", binance_failure)
-    monkeypatch.setattr(main.bybit_adapter, "get_klines", bybit_failure)
+    monkeypatch.setattr(main.bybit_adapter, "get_klines", bybit_should_not_run)
     response = client.get("/api/v1/research/summary/BTCUSDT?interval=1h&limit=100")
     assert response.status_code == 451
-    assert response.headers["retry-after"] == "17"
+    assert response.headers["retry-after"] == "123"
     detail = response.json()["detail"]
-    assert detail["binance"]["upstream_status"] == 451
-    assert detail["bybit"]["upstream_status"] == 429
-    assert detail["retry_after"] == "17"
-    assert detail["data_status"] == "unavailable"
+    assert detail["source"] == "binance"
+    assert detail["upstream_status"] == 451
+    assert detail["fallback_attempted"] is False
+    assert calls == []
 
 
 def test_research_summary_returns_retryable_status_for_transient_provider_failures(monkeypatch):
