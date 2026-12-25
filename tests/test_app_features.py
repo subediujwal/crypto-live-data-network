@@ -986,3 +986,46 @@ def test_request_budget_metrics_endpoint_requires_private_auth(monkeypatch):
     assert "coin-research" in body["budgets"]
     assert "analysis-candles" in body["budgets"]
     assert body["budgets"]["coin-research"]["allowed_total"] >= 0
+
+
+
+def test_research_summary_rejects_stale_candle_cache_after_exchange_clock_advances(monkeypatch):
+    from app import main as main_module
+    from app.exchanges.binance import ExchangeDataError
+
+    local_now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    first_clock = (local_now_ms // 3_600_000) * 3_600_000 + 30_000
+    clock_values = iter([first_clock, first_clock + 3_600_000 + 16_000])
+    clock_calls = []
+    candle_calls = []
+    monkeypatch.setattr(
+        main_module.binance_adapter, "get_server_time_ms",
+        lambda: clock_calls.append(True) or next(clock_values),
+    )
+    monkeypatch.setattr(
+        main_module.binance_adapter, "get_recent_trade",
+        lambda symbol: {
+            "exchange": "binance", "symbol": symbol, "price": "100",
+            "live_verified": True, "source_timestamp": datetime.now(timezone.utc).isoformat(),
+        },
+    )
+
+    def fake_klines(symbol, interval, limit, *, server_time_ms=None):
+        candle_calls.append(server_time_ms)
+        return _cache_test_market(symbol, interval, limit, server_time_ms)
+
+    monkeypatch.setattr(main_module.binance_adapter, "get_klines", fake_klines)
+
+    def bybit_clock_unavailable():
+        raise ExchangeDataError("Bybit clock unavailable", status_code=503)
+
+    monkeypatch.setattr(main_module.bybit_adapter, "get_server_time_ms", bybit_clock_unavailable)
+
+    first = client.get("/api/v1/research/summary/BTCUSDT?interval=1h&limit=60")
+    second = client.get("/api/v1/research/summary/BTCUSDT?interval=1h&limit=60")
+
+    assert first.status_code == 200
+    assert second.status_code == 503
+    assert len(clock_calls) == 2
+    assert len(candle_calls) == 1
+    assert "Neither Binance nor Bybit returned a valid" in second.json()["detail"]["error"]
