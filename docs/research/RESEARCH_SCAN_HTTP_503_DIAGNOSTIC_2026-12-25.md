@@ -28,7 +28,7 @@ No code, service configuration, secrets, or production deployment were changed a
 
 Implemented on the PR branch:
 - Structured publisher failures now retain HTTP status, bounded JSON response details, Retry-After, retryability and attempt count.
-- Retries are limited to transient HTTP statuses (408, 425, 429, 500, 502, 503, 504) and network errors, with exponential backoff and jitter.
+- Retries are limited to transient HTTP statuses (408, 425, 500, 502, 503, 504); 418/429 rate limits and 403/451 access restrictions are not retried and network errors, with exponential backoff and jitter.
 - Retry-After supports delta-seconds and HTTP-date. If the server delay exceeds the retry bound, the publisher stops rather than retrying too early.
 - Malformed JSON, invalid response schema, wrong symbol identity and permanent HTTP statuses are not retried.
 - Report status requires all five unique configured symbols for `completed`; missing results are explicitly listed as unavailable.
@@ -98,3 +98,7 @@ The API hourly endpoint also preserves each failed symbol's upstream detail and 
 New tests cover these timestamp/count fields for complete, partial and unavailable snapshots. These tests have not executed because GitHub Actions continues to fail before runner allocation. The current execution container cannot resolve the Render hostname, so live endpoints remain unverified.
 
 Latest branch work includes commits through `35ab0c3d7441aa30d366d0a46b9e46feb5a3918e`; verify the branch ref before using this as the final head SHA.
+
+## Rate-limit policy correction — 2026-12-25
+
+The publisher's retryable HTTP set deliberately excludes 418 and 429. Binance/Bybit rate limits are not retried by the hourly collector; the provider's Retry-After is preserved for operators and the next scheduled attempt. The API propagates 418/429 rather than translating them to a generic 503. Fallback is not attempted after Binance 403/418/429/451, so the scanner does not evade provider access, regional or rate-limit restrictions.
