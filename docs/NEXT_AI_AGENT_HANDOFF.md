@@ -1412,3 +1412,9 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Pair selection opens /coin/{symbol} in a new tab; USDT pair chart requests use Binance Spot candles, USD pair charts continue using Coinbase. JavaScript source and frontend test source passed V8 syntax parsing only; no project tests have executed successfully yet.
 - Latest Actions run inspected: 51777728867 for earlier head, conclusion failure; job 160069708598 had steps=null, and log download returned 404 BlobNotFound. Exact latest-head tests remain NOT VERIFIED. Local clone remains blocked by github.com DNS. Browser and live API checks pending.
 - No merge, deployment, paid resource or Render configuration change. Preserve autoDeploy disabled and keep PR #103 draft until actual test output and browser/API verification exist.
+
+
+## 2026-12-25 — Scanner provider-load guard
+
+- Added shared process-local request budgets: scanner screen 2/minute and research batch 6/minute, with regression coverage. This protects the free single-instance API from repeated public refresh/batch calls. Quotas are instance-local and not a distributed or per-user quota.
+- When rate-limited, retain the cursor and honor Retry-After; no tight-loop retries.
