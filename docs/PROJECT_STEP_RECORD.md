@@ -1527,3 +1527,9 @@ Created the first functional universe-discovery layer on `feat/dynamic-all-marke
 
 - Scanner API surfaces Binance restriction status and Retry-After; frontend full scan stops and retains cursor, and pending count remains tied to validated progress. Added regression tests; isolated frontend checks pass.
 - Actions run 51780120395 for code head 6c80434fc985854ad0bae304307a3d54654695ba failed with zero steps and 404 logs. No tests ran; CI NOT VERIFIED.
+
+
+## 2026-12-25 — Latest exact-head verification
+
+- PR head fd8b8f026b521c75e0ed79df7f284ae6dec8011a; run 51780207225 failed before steps (job 160077660707 steps=null, logs 404). No full test execution.
+- Static scanner source checks and isolated V8 frontend regression callbacks pass; full tests and browser/live verification remain unverified. No merge/deploy.
