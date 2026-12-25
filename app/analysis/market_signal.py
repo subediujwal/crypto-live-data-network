@@ -199,7 +199,7 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
             opposition = sum(
                 analyses[tf].get("breakout") == ("bearish" if candidate == "bullish" else "bullish")
                 or analyses[tf].get("market_structure") == ("lower_highs_lower_lows" if candidate == "bullish" else "higher_highs_higher_lows")
-                for tf in ("4h", "1d")
+                for tf in ("4h", "6h")
             )
             score = round(30*trend_votes/3 + 30*momentum_votes/6 + 20*support/2 + 20)
             evidence[candidate] = {
