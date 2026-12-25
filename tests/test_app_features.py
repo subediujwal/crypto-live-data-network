@@ -357,7 +357,7 @@ def test_ai_research_summary_keeps_candle_analysis_when_trade_feed_is_limited(mo
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", limited)
     monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit, *, server_time_ms=None: {
         "exchange":"binance","symbol":symbol,"timeframe":interval,"source":"test",
-        "source_url":"https://example.invalid","received_at":"2026-01-01T00:00:01+00:00",
+        "source_url":"https://example.invalid","received_at":received_at,
         "completion_time_reference":"exchange_server_time",
         "completion_time_timestamp":"2026-12-25T12:00:00+00:00",
         "timestamp_semantics":"test candle boundary","data_status":"timestamped_candles",
