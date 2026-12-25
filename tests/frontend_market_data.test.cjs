@@ -384,7 +384,7 @@ test("homepage signals render conditional trigger, invalidation, targets and act
       source: "Binance Spot", source_timestamp: "2026-12-25T00:00:00Z",
       data_quality: { reasons: [] },
       scenario: {
-        entry_reference_range: { trigger: 90500 },
+        entry_reference_range: { low: 90350, high: 90650, trigger: 90500 },
         invalidation_level: 89000,
         targets: [92750, 95000],
         activation_condition: "A completed 4h candle closes above the reference trigger.",
@@ -414,6 +414,7 @@ test("homepage signals render conditional trigger, invalidation, targets and act
   assert.match(rendered, /BUY/);
   assert.match(rendered, /CONDITIONAL BUY/);
   assert.match(rendered, /Conditional setup · not active/);
+  assert.match(rendered, /Reference zone: 90350 USDT – 90650 USDT/);
   assert.match(rendered, /Trigger: 90500 USDT/);
   assert.match(rendered, /Invalidation: 89000 USDT/);
   assert.match(rendered, /Targets: 92750 USDT \/ 95000 USDT/);
