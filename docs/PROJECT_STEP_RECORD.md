@@ -1634,3 +1634,12 @@ Known gaps:
 - Added five deterministic frontend tests for UI wiring, ranking/ties, stablecoin/duplicate/invalid filtering, stale source/receipt times, future timestamps and empty snapshots. Tests are NOT EXECUTED because Actions still fails before runner allocation and this runtime cannot resolve github.com for a local clone.
 - Updated docs/DATA_CONTRACT.md and docs/WEBSITE_COMPLETION_CHECKLIST.md; Priority 1 implementation tasks are complete, while raw live-provider comparison and test execution remain open.
 - Provider licence review in docs/THIRD_PARTY_MARKET_DATA_LICENSE_REVIEW.md and issue #114 blocks public release/AI processing for several providers pending written permissions. No paid resources, production settings, merge or deployment changes.
+
+
+### 2026-12-25 — Website coin-selection interaction regression
+- [x] Added frontend regression assertions that the manual candidate-scan button invokes discovery, candidate rows are handled through delegated click events, and selecting a pair copies its exact symbol into the Futures symbol field and starts that pair's research request.
+- [x] Corrected the test's event-handler regex after a source-level check found the conditional wrapper contains two closing parentheses; rechecked all three patterns against the actual JavaScript source using the V8 regex engine.
+- [x] Static source contract audit confirms the AI Future Trade section, candidate scan button, candidate and scalping API routes, scan handler, candidate selection handler, fail-closed HOLD contract, execution-disabled flags, stale-cache refresh logic and the two new cache regressions are present.
+- [ ] These are source-level checks only; the frontend test file and Python tests have not been executed by the repository test workflow.
+- Latest exact-head PR run `51796805903` on head `7b4e813a465370223f025af926088ac578923a74` failed before execution; job `160130598561` has `steps=null` and `logs_url=null`. No runner was allocated.
+
