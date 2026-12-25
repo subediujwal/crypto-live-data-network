@@ -140,7 +140,8 @@ test("production startup guards the optional refresh button and chart defaults t
   assert.match(source, /fillText\("VOLUME"/);
   assert.match(html, /BITCOIN \/ USD · COINBASE/);
   assert.match(html, /ETHEREUM \/ USD · COINBASE/);
-  assert.match(html, /Loading Coinbase candlestick data/);
+  assert.match(html, /Loading venue-native candlestick data/);
+  assert.match(html, /USDT-quoted pairs use Binance Spot OHLCV/);
   const referencedIds = [...source.matchAll(/\$\("([^"]+)"\)/g)].map(match => match[1]);
   const dynamicIds = ["coin-research-directory-rank-value"];
   const missingIds = [...new Set(referencedIds)].filter(id => !html.includes('id="' + id + '"') && !dynamicIds.includes(id));
