@@ -19,3 +19,35 @@ The archived hourly research report at `docs/research/latest.json` is unavailabl
 
 ## Safety / deployment
 No code, service configuration, secrets, or production deployment were changed as part of this diagnosis. No paid services or trading actions were used. Do not mark the scan as fixed until a fresh API request and report are verified.
+
+## 2026-12-25 implementation follow-up — PR #121
+
+**Branch:** `fix/research-scan-reliability`  
+**Pull request:** https://github.com/subediujwal/crypto-live-data-network/pull/121  
+**Latest inspected branch commit at this audit:** `f170d4940b08eaab0618dbdbac5fbe1a0b3e1cb9`
+
+Implemented on the PR branch:
+- Structured publisher failures now retain HTTP status, bounded JSON response details, Retry-After, retryability and attempt count.
+- Retries are limited to transient HTTP statuses (408, 425, 429, 500, 502, 503, 504) and network errors, with exponential backoff and jitter.
+- Retry-After supports delta-seconds and HTTP-date. If the server delay exceeds the retry bound, the publisher stops rather than retrying too early.
+- Malformed JSON, invalid response schema, wrong symbol identity and permanent HTTP statuses are not retried.
+- Report status requires all five unique configured symbols for `completed`; missing results are explicitly listed as unavailable.
+- Reports expose requested, successfully scanned, failed/unavailable, recent-trade-verified and fallback counts, plus actual source venues.
+- Partial/unavailable reports exit the collector successfully after writing the diagnostic artifact, allowing the Actions publish step to preserve failure evidence.
+- Hourly workflow cron trigger added at minute 17 of every hour; manual dispatch remains available.
+- Publisher tests expanded for complete/partial/unavailable accounting, missing/duplicate symbol coverage, Retry-After parsing, 503 body retention, permanent 451 behavior, malformed JSON and history retention.
+
+Verification blockers:
+- GitHub Actions run `51808028139` for the PR branch completed as failure before any job steps. The job record reports `runner_id=0`, blank runner name, and `steps=[]`. This is a runner-allocation failure, not a test failure and not a test pass.
+- A direct live request from the current execution container to the Render hostname failed at DNS resolution with `Temporary failure in name resolution`. This does not establish that Render or the API is down; it means live API status cannot be measured from this environment.
+- Render auto-deploy remains disabled. No deployment was started.
+
+Remaining release gates:
+1. Obtain a CI run with an allocated runner and execute the full pytest and frontend checks.
+2. Verify the exact PR branch syntax and tests once a runner is available.
+3. Execute fresh live research API requests for all five symbols and capture response/source/freshness evidence.
+4. Review and merge PR #121 only after tests and review are successful.
+5. Obtain explicit production deployment approval, then deploy and verify the exact deployed commit.
+6. Close Issue #120 only after live scan and deployed behavior are verified.
+
+No paid services, secrets, production configuration, or trading actions were used.
