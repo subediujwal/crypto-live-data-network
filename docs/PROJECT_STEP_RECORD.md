@@ -1545,3 +1545,6 @@ Known gaps:
 
 - Ran one isolated adapter-to-engine integration harness using mocked Binance server-time, mark/funding, open-interest, depth, trades and 1m/5m/15m kline responses; the constructed snapshot passed all evidence gates and produced a conditional report. This validates the copied orchestration logic with synthetic fixtures only, not real Binance connectivity or the full adapter implementation.
 
+
+- Website presentation uses the AI Future Trade name and explicitly states the current decision engine is deterministic/rules-based, not a generative AI prediction model.
+
