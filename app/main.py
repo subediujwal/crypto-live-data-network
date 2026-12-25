@@ -822,6 +822,9 @@ def _homepage_signal_for_symbol(symbol: str) -> dict:
         report = build_market_signal_report(symbol, market_report)
         current = report.get("current_market") or {}
         quality = report.get("data_quality") or {}
+        direction = report.get("signal_direction")
+        scenarios = report.get("scenarios") if isinstance(report.get("scenarios"), dict) else {}
+        evidence = report.get("evidence") if isinstance(report.get("evidence"), dict) else {}
         return {
             "symbol": symbol,
             "signal": report.get("signal", "HOLD"),
@@ -829,8 +832,11 @@ def _homepage_signal_for_symbol(symbol: str) -> dict:
             "price": current.get("price") if current.get("live_verified") is True else None,
             "quote_currency": current.get("quote_currency"),
             "live_verified": current.get("live_verified") is True,
+            "source": current.get("source"),
             "source_timestamp": current.get("source_timestamp"),
             "generated_at": report.get("generated_at"),
+            "scenario": scenarios.get(direction) if direction in {"bullish", "bearish"} else None,
+            "evidence": evidence.get(direction) if direction in {"bullish", "bearish"} else None,
             "data_quality": quality,
         }
     except HTTPException as exc:
