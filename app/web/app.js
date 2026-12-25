@@ -41,7 +41,7 @@ function renderHourlyResearch(report){
  const state=ageMs>2*3600000?"REPORT STALE":ageMs>75*60000?"SCHEDULE DELAYED":String(report.status||"unknown").toUpperCase();
  $("research-status").textContent=state+" · "+(report.reports||[]).length+"/"+(report.coverage||[]).length+" markets";
  const errors=Array.isArray(report.errors)?report.errors:[];
- const statusCopy=report.status==="completed"?"Latest scheduled research completed.":report.status==="partial"?"Partial research run: some markets could not be retrieved.":"The latest scheduled run could not retrieve market research.";
+ const statusCopy=report.status==="completed"?"Latest on-demand research snapshot completed.":report.status==="partial"?"Partial on-demand snapshot: some markets could not be retrieved.":"The latest on-demand snapshot could not retrieve market research.";
  $("research-message").textContent=statusCopy+(ageMs>75*60000?" The hourly schedule appears overdue; the last saved report remains visible.":"");
  const cards=(report.reports||[]).map(item=>{
   const analysis=item.technical_analysis||{};
