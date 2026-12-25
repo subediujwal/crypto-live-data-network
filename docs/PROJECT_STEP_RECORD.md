@@ -1478,3 +1478,5 @@ Known gaps:
 
 
 - Follow-up: copied all 28 files from New-research `website` branch into `apps/new-research-futures-website/` on the migration branch. Four PR #9-modified files were taken from the PR feature head. This is source preservation only; it does not change Render's connected repository/branch. CI and nested build validation remain pending. File copy does not preserve GitHub PRs/issues/branches/commit history.
+
+- Added root CI workflow `.github/workflows/migrated-futures-website.yml` to run the copied website's `npm test` and `npm run build` from its subdirectory. Exact-head runner result remains pending.
