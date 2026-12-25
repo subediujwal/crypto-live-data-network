@@ -696,3 +696,11 @@ Official terms screening added to docs/research/SOURCE_PROVIDER_AUDIT.md:
 - Kraken has public unauthenticated market-data endpoints, but the reviewed documentation did not establish redistribution rights.
 
 No new provider was integrated. No free long-term public reusable feed is cleared by this review. Keep public data-feed deployment blocked until written permission or a compliant private/internal architecture is confirmed. Sources and detailed distinctions are in SOURCE_PROVIDER_AUDIT.md.
+
+
+## 2026-12-25 — CoinGecko adapter activation status
+
+- The repository contains `app/exchanges/coingecko.py` and adapter tests, but active `app/main.py` does not import or instantiate `CoinGeckoAdapter`; the `GET /api/v1/coins` and asset profile routes remain backed by `CoinLoreAdapter`.
+- The existing CoinGecko adapter requires `COINGECKO_DEMO_API_KEY` and raises an explicit configuration error if it is absent. No key has been supplied or added to Render, and no paid plan is authorized.
+- Therefore the frontend must continue to label current global catalogue responses as CoinLore until a deliberate backend migration, free-key configuration with user authorization, provider-rights review, and exact-head tests are completed. Do not relabel the current CoinLore response as CoinGecko.
+- CoinGecko's website-display guidance does not automatically authorize re-serving its API as a public JSON or ChatGPT feed; confirm the exact intended inference/data redistribution use before migration.
