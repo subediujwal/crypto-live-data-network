@@ -257,3 +257,7 @@ The PR now implements this distinction:
 - Tests were added for 418-to-Bybit failover in both research-summary and multi-timeframe paths, including same-venue trade provenance. These tests are added but have not yet executed in CI.
 
 Owner-reported production coverage at audit time: 0/5 Binance scans fresh; 5/5 Binance requests returned 418; 2/2 Coinbase BTC/ETH spot observations were live-verified. Bybit status from Render remained unverified. No production deployment was performed.
+
+## 418 cooldown default and successful-fallback provenance — 2026-12-25
+
+The PR branch now uses a 259,200-second (three-day) default cooldown for HTTP 418 when the provider omits Retry-After, rather than the previous 120-second default. This is deliberately conservative because the owner-reviewed Binance documentation describes bans that can extend to three days. If Retry-After is present, its full value is honored instead. Tests were added for this default on both adapters. When Bybit independently supplies valid data after Binance 418, the successful research-summary report now retains the Binance upstream status and Retry-After in request metadata and the candle fallback object, rather than losing the restriction details when the HTTP response succeeds.
