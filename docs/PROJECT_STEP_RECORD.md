@@ -1521,3 +1521,9 @@ Created the first functional universe-discovery layer on `feat/dynamic-all-marke
 ## 2026-12-25 — Binance restriction safety
 
 - Batch API surfaces provider restriction state and Retry-After for 403/418/429/451. Frontend full scan stops and retains current cursor; it does not retry or bypass the restriction. Added API/frontend regression tests; isolated frontend callbacks pass.
+
+
+## 2026-12-25 — Provider restriction handling and latest CI
+
+- Scanner API surfaces Binance restriction status and Retry-After; frontend full scan stops and retains cursor, and pending count remains tied to validated progress. Added regression tests; isolated frontend checks pass.
+- Actions run 51780120395 for code head 6c80434fc985854ad0bae304307a3d54654695ba failed with zero steps and 404 logs. No tests ran; CI NOT VERIFIED.
