@@ -1330,3 +1330,13 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Render confirms the new instance started, passed `/api/v1/health` checks, and returned HTTP 200 for its root-page health request. No user-originated request for the new fingerprinted asset URLs has yet appeared in the logs, so actual client-side rendering remains pending confirmation.
 - GitHub Actions run `51767951275` failed before runner allocation: job `160038259784` has `steps=[]`, `runner_id=0`, and no runner name. Automated tests were NOT executed; do not claim they passed. The regression test is committed at `tests/test_homepage_cache_busting.py`.
 - Next verification: owner should open the production homepage once after this release. Check Render logs for HTTP 200 on the two fingerprinted static asset URLs; if they appear, the browser fetched the new CSS and JavaScript. Ask the owner whether the redesigned dark dashboard is now visible. Do not make another deployment unless evidence shows a remaining defect.
+
+
+## 2026-12-25 — Scanner implementation continuation
+
+- Work branch: `feat/dynamic-all-market-signal-scanner-20261225`.
+- Implemented first vertical slice: Binance public exchange-info adapter; pure dynamic Spot/USDT eligibility filter; `GET /api/v1/scanner/binance-spot/universe`; 60-second process-local cache; focused adapter/filter/API tests; README and design progress updated.
+- Exact changes are in `app/exchanges/binance.py`, `app/scanner/__init__.py`, `app/scanner/universe.py`, `app/main.py`, `tests/test_binance_adapter.py`, `tests/test_binance_universe.py`, `tests/test_app_features.py`, `README.md`, and `docs/ALL_MARKET_SCANNER_DESIGN.md`.
+- The universe endpoint only discovers market eligibility; it does not fetch ticker prices or produce signals. `live_verified=false` is intentional. The leveraged-token suffix filter is heuristic and needs provider-metadata review.
+- Tests have not been executed. Local clone failed because github.com DNS was unavailable; Actions runner provisioning has repeatedly failed with runner ID 0/zero steps on recent runs.
+- Next: inspect latest branch diff and CI; run focused tests and full pytest when runner/local execution becomes available. Then implement broad 24h ticker snapshot screening, request-budget limits, and coverage accounting before bounded detailed-analysis batches. Do not run the whole universe synchronously in homepage requests. No production merge/deploy without explicit approval.
