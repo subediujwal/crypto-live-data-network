@@ -307,6 +307,36 @@ def test_analysis_endpoint_returns_source_aware_indicators(monkeypatch):
     assert body["analysis"]["rsi_14"] == 100
     assert body["analysis"]["trend"] == "bullish"
 
+def test_analysis_endpoint_passes_server_time_and_rejects_gapped_windows(monkeypatch):
+    from app import main
+    from app.exchanges.binance import ExchangeDataError
+
+    captured = {}
+    candles = _valid_test_candles("1h", 60)
+    candles.pop(20)
+
+    def fake_klines(symbol, interval, limit, *, server_time_ms=None, timeout_seconds=None):
+        captured["server_time_ms"] = server_time_ms
+        return {
+            "exchange": "binance", "symbol": symbol, "timeframe": interval,
+            "source": "test", "source_url": "https://example.invalid",
+            "received_at": "2026-01-01T00:00:00+00:00",
+            "data_status": "timestamped_candles", "live_verified": False,
+            "candles": candles[:limit],
+        }
+
+    monkeypatch.setattr(main.binance_adapter, "get_klines", fake_klines)
+    response = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1h&limit=60")
+    assert captured["server_time_ms"] == TEST_SERVER_TIME_MS
+    assert response.status_code == 502
+    assert "continuity validation" in response.json()["detail"]["error"]
+
+
+def test_analysis_endpoint_rejects_calendar_month_interval():
+    response = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1M&limit=60")
+    assert response.status_code == 422
+
+
 def test_recent_trade_routes_keep_exchange_identity(monkeypatch):
     from app import main
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol, age: {
