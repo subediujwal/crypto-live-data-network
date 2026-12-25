@@ -309,7 +309,6 @@ def test_analysis_endpoint_returns_source_aware_indicators(monkeypatch):
 
 def test_analysis_endpoint_passes_server_time_and_rejects_gapped_windows(monkeypatch):
     from app import main
-    from app.exchanges.binance import ExchangeDataError
 
     captured = {}
     candles = _valid_test_candles("1h", 60)
@@ -368,6 +367,8 @@ def test_ai_research_summary_contains_reproducible_provenance(monkeypatch):
     assert body["schema_version"] == "1.0"
     assert body["market_observation"]["live_verified"] is True
     assert body["candle_window"]["live_verified"] is False
+    assert body["candle_window"]["completed_candle_count"] == 60
+    assert body["candle_window"]["last_completed_candle_close_time"] == candles[-1]["close_time"]
     assert body["technical_analysis"]["trend"] == "bullish"
 
 def test_ai_research_summary_keeps_candle_analysis_when_trade_feed_is_limited(monkeypatch):
