@@ -180,3 +180,11 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 - Fixed the numeric-ID regex in the scanner handler; aligned the `/coin/{symbol}` route, chart input, and scanner symbol validation to support up to 30-character Binance symbols.
 - Executed the actual scanner frontend regression test callback in an isolated V8 harness: PASS for cursor persistence, reason rendering, exact BTC base-asset profile resolution, and fallback to ETHUSDT pair chart. Scanner structural assertions also passed. app.js and frontend test syntax parsing pass.
 - Latest exact-head Actions run `51778812969` targeted `565dd8ab1fb5fe63b32de9b6337ae9abf12f04c9` and failed; job `160073156664` returned steps=null, and log retrieval returned 404 BlobNotFound. No test command output exists; CI remains NOT VERIFIED.
+
+
+## 2026-12-25 — Latest branch and CI rerun evidence
+
+- Latest branch head checked: aef4c3258e47ecceccbc16936c6455187558b049. Frontend V8 syntax parsing passed for app/web/app.js and tests/frontend_market_data.test.cjs. Static inspection confirms exact-symbol resolution uses a numeric CoinLore profile ID, then opens /asset/{id}; the PR description now reflects this route and provider-dependent daily candle coverage.
+- Actions run 51778807847 targeted the preceding exact code head and failed again after rerunning failed jobs. Latest job 160073257049 concluded failure; job steps were null (no runner step records). This provides no test command output. Full pytest and Node suites remain NOT VERIFIED.
+- No exact-head Actions run is currently confirmed for aef4c3258e47ecceccbc16936c6455187558b049. Do not infer a test failure from the missing runner step records; treat the test gate as unresolved.
+- PR #103 remains draft. No merge/deployment. Render autoDeploy remains disabled; production is unchanged.
