@@ -1480,3 +1480,8 @@ Known gaps:
 - Follow-up: copied all 28 files from New-research `website` branch into `apps/new-research-futures-website/` on the migration branch. Four PR #9-modified files were taken from the PR feature head. This is source preservation only; it does not change Render's connected repository/branch. CI and nested build validation remain pending. File copy does not preserve GitHub PRs/issues/branches/commit history.
 
 - Added root CI workflow `.github/workflows/migrated-futures-website.yml` to run the copied website's `npm test` and `npm run build` from its subdirectory. Exact-head runner result remains pending.
+
+
+## 2026-12-25 — Migration CI recheck and blocker
+
+PR #102 exact head `3d30c35f8cdff7655e89161800cc3b0587e421e3` was rechecked. Runs `51775279992` and `51775280105` concluded failure, but their jobs `160061864747` and `160061865433` show `runner_id=0`, empty runner name and `steps=[]`; neither workflow reached checkout or its test/build commands. Run `51775280057` also concluded failure; its job endpoint returned 404 on this recheck. A local clone attempt failed at DNS resolution for github.com. No automated or local test execution is evidenced. PR #102 remains draft and unmerged; no production action occurred. Keep New-research until the copied website is verified and its Render deployment source is intentionally migrated with separate owner approval.
