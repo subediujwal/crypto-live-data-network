@@ -11,6 +11,7 @@ const indicatorFmt = (value,digits=2,suffix="") => {
  const number=Number(value);
  return Number.isFinite(number)?number.toFixed(digits)+suffix:"—";
 };
+const finiteNumber = (value) => { if(value===null||value===undefined||value===""||typeof value==="boolean")return NaN; const number=Number(value); return Number.isFinite(number)?number:NaN; };
 const safe = (value) => String(value ?? "").replace(/[<>&"]/g, c=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c]));
 const logoKey = (value) => String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 20);
 function coinLogo(coin){
@@ -60,7 +61,7 @@ function renderHourlyResearch(report){
   const price=trade&&trade.price!=null?trade.price:analysis.latest_close;
   const priceLabel=trade&&trade.price!=null?"Latest Binance trade observation":"Last 1h candle close";
   const verified=quality.recent_trade_live_verified===true;
-  const rsi=Number(analysis.rsi_14), momentum=Number(analysis.momentum_pct?.["20_candles"]);
+  const rsi=finiteNumber(analysis.rsi_14), momentum=finiteNumber(analysis.momentum_pct?.["20_candles"]);
   const trend=String(analysis.trend||"unknown").replace(/_/g," ");
   const breakout=String(analysis.breakout||"not available").replace(/_/g," ");
   const structure=String(analysis.market_structure||"not available").replace(/_/g," ");
