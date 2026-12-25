@@ -356,6 +356,14 @@ test("hourly research displays the actual venue and completed candle close bound
 });
 
 
+test("CoinGecko partial directory rows and profile sections are explicitly labelled", () => {
+  assert.match(source, /PARTIAL · NOT LIVE-VERIFIED/);
+  assert.match(source, /market-data note:/);
+  assert.match(source, /\["available","partial"\]\.includes\(section\.status\)/);
+  assert.match(source, /PARTIAL DATA · Some provider fields are missing/);
+  assert.match(source, /Missing values remain unavailable and are not inferred/);
+});
+
 test("CoinGecko asset directory uses slug-based profile links and attribution", () => {
   assert.ok(source.includes('if(!/^[a-z0-9-]{1,120}$/.test(id))return;'));
   assert.ok(source.includes('window.location.pathname.match(/^\\/asset\\/([a-z0-9-]{1,120})$/)'));
