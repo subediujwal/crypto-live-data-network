@@ -1,48 +1,129 @@
 from datetime import datetime, timezone
+from email.utils import format_datetime
 import json
+from urllib.error import HTTPError
+from io import BytesIO
 
-from scripts.publish_hourly_research import (
-    HISTORY_LIMIT,
-    SYMBOLS,
-    build_snapshot,
-    publish,
-)
+import pytest
+
+from scripts import publish_hourly_research as publisher
 
 
-def _report(symbol):
+def _report(symbol, *, verified=True, exchange="binance", fallback=False):
     return {
         "report_type": "market_research_summary",
-        "request": {"symbol": symbol, "timeframe": "1h"},
-        "technical_analysis": {"latest_close": 100.0, "trend": "bullish", "rsi_14": 55.0},
-        "data_quality": {"recent_trade_live_verified": True},
-        "candle_window": {"live_verified": False},
+        "request": {"symbol": symbol, "timeframe": "1h", "fallback_used": fallback},
+        "candle_window": {"exchange": exchange, "live_verified": False},
+        "technical_analysis": {"latest_close": "100", "trend": "bullish", "rsi_14": 55.0},
+        "data_quality": {"recent_trade_live_verified": verified},
     }
 
 
-def test_hourly_snapshot_labels_complete_and_preserves_candle_quality():
-    snapshot = build_snapshot([_report("BTCUSDT")], [], "2026-12-24T12:00:00+00:00")
+def test_hourly_snapshot_requires_all_five_symbols_for_completed_status():
+    reports = [_report(symbol) for symbol in publisher.SYMBOLS]
+    snapshot = publisher.build_snapshot(reports, [], "2026-12-24T12:00:00+00:00")
     assert snapshot["status"] == "completed"
-    assert snapshot["scheduled_interval_hours"] == 1
-    assert snapshot["coverage"] == list(SYMBOLS)
-    assert snapshot["reports"][0]["candle_window"]["live_verified"] is False
-    assert any("not latest-trade verification" in item for item in snapshot["limitations"])
+    assert snapshot["scan_counts"] == {
+        "symbols_requested": 5,
+        "symbols_scanned_successfully": 5,
+        "symbols_failed": 0,
+        "symbols_with_verified_recent_trade": 5,
+        "fallback_symbols": 0,
+    }
+    assert snapshot["sources"] == ["binance"]
 
 
-def test_hourly_snapshot_marks_partial_and_unavailable_runs():
-    partial = build_snapshot([_report("BTCUSDT")], [{"symbol": "ETHUSDT"}], "2026-12-24T12:00:00+00:00")
-    unavailable = build_snapshot([], [{"symbol": "BTCUSDT"}], "2026-12-24T12:00:00+00:00")
+def test_partial_and_unavailable_snapshots_report_exact_counts():
+    partial = publisher.build_snapshot(
+        [_report("BTCUSDT", verified=False, exchange="bybit", fallback=True)],
+        [{"symbol": "ETHUSDT", "error": "upstream unavailable"}],
+        "2026-12-24T12:00:00+00:00",
+    )
+    unavailable = publisher.build_snapshot(
+        [], [{"symbol": symbol, "error": "unavailable"} for symbol in publisher.SYMBOLS],
+        "2026-12-24T12:00:00+00:00",
+    )
     assert partial["status"] == "partial"
+    assert partial["scan_counts"]["symbols_requested"] == 5
+    assert partial["scan_counts"]["symbols_scanned_successfully"] == 1
+    assert partial["scan_counts"]["symbols_failed"] == 1
+    assert partial["scan_counts"]["symbols_with_verified_recent_trade"] == 0
+    assert partial["scan_counts"]["fallback_symbols"] == 1
+    assert partial["sources"] == ["bybit"]
     assert unavailable["status"] == "unavailable"
+    assert unavailable["scan_counts"]["symbols_failed"] == 5
+
+
+def test_duplicate_or_unknown_symbols_cannot_fake_complete_coverage():
+    reports = [_report("BTCUSDT") for _ in publisher.SYMBOLS]
+    reports[-1] = _report("UNKNOWNUSDT")
+    snapshot = publisher.build_snapshot(reports, [], "2026-12-24T12:00:00+00:00")
+    assert snapshot["status"] == "partial"
+    assert snapshot["scan_counts"]["symbols_scanned_successfully"] == 4
+
+
+def test_retry_after_delta_seconds_and_http_date():
+    assert publisher._parse_retry_after("12") == 12
+    fixed_now = datetime(2026, 12, 25, 12, 0, tzinfo=timezone.utc)
+    future = format_datetime(datetime(2026, 12, 25, 12, 0, 20, tzinfo=timezone.utc), usegmt=True)
+    assert publisher._parse_retry_after(future, fixed_now) == 20
+    assert publisher._parse_retry_after("invalid", fixed_now) is None
+
+
+def test_retry_after_longer_than_bound_prevents_early_retry(monkeypatch):
+    monkeypatch.setattr(publisher, "MAX_RETRY_DELAY_SECONDS", 10)
+    assert publisher._retry_delay(1, "60") is None
+
+
+def test_http_503_preserves_json_body_and_retry_after(monkeypatch):
+    body = json.dumps({"detail": {"binance": {"upstream_status": 503}, "bybit": {"upstream_status": 429}}}).encode()
+    error = HTTPError("https://example.invalid", 503, "Unavailable", {"Retry-After": "7"}, BytesIO(body))
+    monkeypatch.setattr(publisher, "urlopen", lambda *a, **k: (_ for _ in ()).throw(error))
+    sleeps = []
+    monkeypatch.setattr(publisher.time, "sleep", sleeps.append)
+    with pytest.raises(publisher.ResearchFetchError) as caught:
+        publisher.fetch_summary("https://example.invalid", "BTCUSDT")
+    failure = caught.value
+    assert failure.http_status == 503
+    assert failure.retry_after == "7"
+    assert failure.response_body["detail"]["bybit"]["upstream_status"] == 429
+    assert failure.retryable is True
+    assert failure.attempts == publisher.ATTEMPTS
+    assert len(sleeps) == publisher.ATTEMPTS - 1
+
+
+def test_permanent_http_error_is_not_retried(monkeypatch):
+    error = HTTPError("https://example.invalid", 451, "Unavailable", {}, BytesIO(b'{"error":"restricted"}'))
+    monkeypatch.setattr(publisher, "urlopen", lambda *a, **k: (_ for _ in ()).throw(error))
+    sleeps = []
+    monkeypatch.setattr(publisher.time, "sleep", sleeps.append)
+    with pytest.raises(publisher.ResearchFetchError) as caught:
+        publisher.fetch_summary("https://example.invalid", "BTCUSDT")
+    assert caught.value.http_status == 451
+    assert caught.value.retryable is False
+    assert caught.value.attempts == 1
+    assert sleeps == []
+
+
+def test_invalid_json_is_not_retried(monkeypatch):
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def read(self): return b"not-json"
+    monkeypatch.setattr(publisher, "urlopen", lambda *a, **k: Response())
+    with pytest.raises(publisher.ResearchFetchError, match="malformed JSON"):
+        publisher.fetch_summary("https://example.invalid", "BTCUSDT")
 
 
 def test_publish_keeps_latest_and_only_last_24_history_entries(tmp_path):
     out = tmp_path / "research"
-    for hour in range(HISTORY_LIMIT + 3):
+    for hour in range(publisher.HISTORY_LIMIT + 3):
         stamp = datetime(2026, 12, 1, tzinfo=timezone.utc).replace(hour=hour % 24).isoformat()
-        publish(build_snapshot([_report("BTCUSDT")], [], stamp), out)
+        reports = [_report(symbol) for symbol in publisher.SYMBOLS]
+        publisher.publish(publisher.build_snapshot(reports, [], stamp), out)
     latest = json.loads((out / "latest.json").read_text())
     history = json.loads((out / "history.json").read_text())
     assert latest["report_type"] == "hourly_market_research"
-    assert len(history["reports"]) == HISTORY_LIMIT
+    assert len(history["reports"]) == publisher.HISTORY_LIMIT
     assert history["reports"][-1]["generated_at"] == latest["generated_at"]
-    assert history["reports"][0]["symbols"][0]["symbol"] == "BTCUSDT"
+    assert history["reports"][-1]["symbols_completed"] == 5
