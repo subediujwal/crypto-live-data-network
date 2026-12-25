@@ -118,6 +118,12 @@ test("hourly research dashboard loads persisted hourly reports and labels freshn
   assert.match(source, /if\(\$\("research-refresh"\)\)\$\("research-refresh"\)\.addEventListener\("click",\(\)=>loadHourlyResearch\(true\)\)/);
   assert.match(source, /recent_trade_live_verified===true/);
   assert.match(source, /Candle data is historical/);
+  assert.match(source, /generation_mode/);
+  assert.match(source, /cache_ttl_seconds/);
+  assert.match(source, /History storage: process-local/);
+  assert.match(html, /ON-DEMAND RESEARCH · 1H CACHED SNAPSHOT/);
+  assert.match(html, /manual-only, not an automatic hourly scheduler/);
+  assert.doesNotMatch(html, /AUTOMATIC RESEARCH · HOURLY TARGET|scheduled GitHub Actions workflow/);
   assert.match(html, /id="hourly-research"/);
   assert.match(html, /id="research-generated-at"/);
   assert.match(html, /id="research-next-at"/);
@@ -330,4 +336,16 @@ test("Top 100 provider credits use the distinct compliant attribution style", ()
   assert.match(source, /Powered by CoinPaprika/);
   assert.match(source, /Data provided by CoinLore/);
   assert.match(cssForTest, /\.provider-attribution\{font-size:13\.333px!important/);
+});
+
+test("technical analysis is explicitly triggered, refreshes on timeframe changes and requires completed candles", () => {
+  assert.match(source, /async function loadAnalysis\(\)/);
+  assert.match(source, /if\(\$\("analyze"\)\)\$\("analyze"\)\.addEventListener\("click",loadAnalysis\)/);
+  assert.match(source, /chart-interval"\)\.addEventListener\("change",\(\)=>\{loadChart\(\);loadAnalysis\(\);\}\)/);
+  assert.match(source, /completed_candles_only!==true/);
+  assert.match(source, /sample_size\)<34/);
+  assert.match(source, /completion_time_reference/);
+  assert.match(source, /completion_time_timestamp/);
+  assert.match(html, /id="analysis-meta"/);
+  assert.match(html, /id="analyze"/);
 });
