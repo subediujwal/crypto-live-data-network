@@ -345,6 +345,9 @@ test("technical analysis button and timeframe controls run only completed-candle
   assert.match(source, /completed_candles\)<34/);
   assert.match(source, /last_completed_candle_close_time/);
   assert.match(source, /completion_time_reference/);
+  assert.match(source, /d\.source_age_ms/);
+  assert.match(source, /d\.max_source_age_ms/);
+  assert.match(source, /d\.candle_freshness_status/);
   assert.match(html, /id="analysis-meta"/);
   assert.match(html, /id="analyze"/);
 });
