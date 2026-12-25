@@ -1699,3 +1699,12 @@ No new provider was integrated. No free long-term public reusable feed is cleare
 - Frontend PR #5 latest documentation/handoff head `68666747b876fc643e7170e61fe6cd6f58987569` passed frontend Actions run `51727774472`: npm install, npm test and npm run build all succeeded. Production smoke and live Binance probe remain skipped for PR events.
 - Backend PR #90 latest head `aac1383f7775127adb77441d4d925aa2d6ea06f2` triggered runs `51727864137` and `51727857760`; both jobs completed as failure with `steps: null`. Neither run allocated a runner or executed any test command. No backend test pass is claimed.
 - Backend and frontend PRs remain draft/unmerged. No production deployment or paid resource was created.
+
+## 2026-12-25 — Top 100 partial-row and OHLC-volume correctness follow-up
+
+- Top 100 adapter now validates every row's identity and rejects a malformed response rather than silently returning fewer than 100 assets. Valid rows preserve nulls and list missing rank, price, market cap, volume, 24h change and source timestamp fields.
+- Top-level Top 100 response now reports partial aggregated status and a count of rows with missing fields; individual rows carry partial status and missing_fields. Dashboard renders PARTIAL · NOT LIVE-VERIFIED and names the missing fields.
+- CoinGecko OHLC volume is null (not zero), and profile chart label is OHLC rather than OHLCV.
+- Added deterministic adapter tests for partial Top 100 fields and malformed rows, plus frontend coverage for partial Top 100 display. These tests are not yet executed.
+- Source/test commits: adapter 7083952a5fc61dcd2221bed2a20b47a35522f3bc; UI 3ebd8897c92a10fa95369973a7e1ca5d14d9f5a0; adapter tests 861e421539ed7d46ab49c7de2e1c672638adb457; UI tests 7883a20c6ce1956f0ed172b4c3436928eacc17e0.
+- Latest branch head: 7883a20c6ce1956f0ed172b4c3436928eacc17e0. Actions run 51727916397 was queued with no runner assigned at the last check; earlier attempts in this series failed with runner_id=0 and zero steps. No tests can be claimed as run.
