@@ -314,6 +314,9 @@ def test_homepage_signal_uses_one_shared_deadline_for_all_five_markets(monkeypat
 
         def result(self, timeout):
             timeouts.append(timeout)
+            if timeout < 6.0:
+                clock[0] += timeout
+                raise main.FutureTimeoutError()
             clock[0] += 6.0
             return {
                 "symbol": self.symbol, "signal": "HOLD",
@@ -344,8 +347,23 @@ def test_homepage_signal_uses_one_shared_deadline_for_all_five_markets(monkeypat
     assert payload["status"] == "partial"
     assert len(payload["results"]) == 5
     expected_total = main.HOMEPAGE_SIGNAL_TOTAL_TIMEOUT_SECONDS
-    assert timeouts == [expected_total - 6.0 * index for index in range(4)]
-    assert cancelled == ["SOLUSDT"]
-    assert [item["research_status"] for item in payload["results"]] == [
-        "no_opportunity", "no_opportunity", "no_opportunity", "no_opportunity", "timeout",
-    ]
+    expected_timeouts = []
+    expected_cancelled = []
+    expected_statuses = []
+    remaining = expected_total
+    for symbol in ("BTCUSDT", "ETHUSDT", "BNBUSDT", "XRPUSDT", "SOLUSDT"):
+        if remaining <= 0:
+            expected_cancelled.append(symbol)
+            expected_statuses.append("timeout")
+            continue
+        expected_timeouts.append(remaining)
+        if remaining < 6.0:
+            expected_cancelled.append(symbol)
+            expected_statuses.append("timeout")
+            remaining = 0
+        else:
+            expected_statuses.append("no_opportunity")
+            remaining -= 6.0
+    assert timeouts == expected_timeouts
+    assert cancelled == expected_cancelled
+    assert [item["research_status"] for item in payload["results"]] == expected_statuses
