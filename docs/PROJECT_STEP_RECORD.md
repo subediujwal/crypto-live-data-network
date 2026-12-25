@@ -1521,3 +1521,5 @@ Known gaps:
 - Expanded targeted local test harness: **49 passed in 0.44s** — 13 indicator tests, 16 Bybit signal tests, 2 FastAPI route tests, 12 request-budget regression cases, and 6 adapter identity/freshness cases. No external exchange requests were made; full repository/CI/frontend suites remain unverified.
 
 - Added successful source-aware Bybit signal API test (potential setup remains HOLD); targeted local harness now totals **50 passed in 0.64s** across indicators, signal builder, API route, request budget, and adapter contract cases.
+
+- Compared Render's deployed commit `f36c456d9daba2ee373a981953fba6f6c0f85a5e` with current main `f68c0899146cceadf22e15695b90d58fb5ed0d92`: 4 commits ahead, all documentation-only; no application-code drift found.
