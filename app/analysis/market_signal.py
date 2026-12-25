@@ -225,7 +225,7 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
 
     return {
         "schema_version": "1.0", "report_type": "three_timeframe_conditional_market_signal",
-        "symbol": normalized, "exchange": "binance", "product_type": "spot",
+        "symbol": normalized, "exchange": source_exchange, "product_type": "spot",
         "generated_at": generated.isoformat(),
         "research_status": "conditional_scenario" if direction else "no_opportunity",
         "signal": signal, "signal_direction": direction,
