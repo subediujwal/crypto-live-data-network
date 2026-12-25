@@ -1489,3 +1489,15 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Push run `51803704227` / job `160152548973` and PR run `51803711706` / job `160152570453` both completed failure before runner allocation. Both job records show `runner_id=0`, empty runner name and `steps=[]`.
 - No checkout, dependency installation, Python tests, Node syntax check or frontend tests executed. New authentication-throttle regression tests remain NOT VERIFIED.
 - No runner rerun was initiated; repeated attempts without runner-capacity change have consistently failed before job steps. No spending or billing changes.
+
+
+
+## 2026-12-25 — Private AI Memory security and UI continuation
+
+- Verified through GitHub repository metadata that subediujwal/crypto-live-data-network is private; verified that private-ai-memory-store exists. The branch inherits the repository's private visibility. No Render credentials or Fernet key are configured and no hosted memory write has occurred.
+- Hardened GitHubEncryptedMemoryStore to check repository metadata before reading/writing memory and fail closed unless GitHub returns private=true. Successful privacy verification is cached for 60 seconds; unavailable metadata also fails closed. Added a regression proving a public repository is rejected before the contents path or branch is accessed.
+- Fine-grained token setup now documents GitHub-required Metadata read plus Contents read/write. No token, encryption key or password was created or exposed.
+- Completed the website memory CRUD surface: create, list, search, edit, cancel edit and delete. Edit loads the authenticated entry and saves via PATCH with the existing same-origin mutation guard. Memory content is escaped before rendering and is not persisted in browser storage.
+- Added frontend contract assertions for the edit/PATCH flow and updated checklist/README/PRIVATE_AI_MEMORY documentation.
+- PR #116 remains draft/open/unmerged. Exact-head commit a04023894696431c6db1fa2393c74695832c8ca7; Actions run 51808404188 / job 160167500529 failed before runner allocation (runner_id=0, steps=[]). No checkout, pytest, Node syntax check or frontend test ran; tests remain NOT VERIFIED.
+- Security review still has open items: shared Basic-auth/no MFA, per-process rate limiting, Git-history retention of old ciphertext, and live private-mode end-to-end verification after owner configuration. Production remains public and unchanged; no deployment, paid resource or trading action occurred.
