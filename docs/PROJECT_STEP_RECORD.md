@@ -1467,3 +1467,22 @@ Known gaps:
 - Render confirms the new instance started, passed `/api/v1/health` checks, and returned HTTP 200 for its root-page health request. No user-originated request for the new fingerprinted asset URLs has yet appeared in the logs, so actual client-side rendering remains pending confirmation.
 - GitHub Actions run `51767951275` failed before runner allocation: job `160038259784` has `steps=[]`, `runner_id=0`, and no runner name. Automated tests were NOT executed; do not claim they passed. The regression test is committed at `tests/test_homepage_cache_busting.py`.
 - Next verification: owner should open the production homepage once after this release. Check Render logs for HTTP 200 on the two fingerprinted static asset URLs; if they appear, the browser fetched the new CSS and JavaScript. Ask the owner whether the redesigned dark dashboard is now visible. Do not make another deployment unless evidence shows a remaining defect.
+
+
+## Research scan reliability mission — 2026-12-25
+
+Draft PR #121 contains the research-scanner reliability implementation on `fix/research-scan-reliability`; it remains unmerged and undeployed. The branch includes structured Binance/Bybit HTTP/API diagnostics, bounded Retry-After/backoff, restriction-safe fallback, server-time candle continuity/OHLCV/finality validation, same-venue event-time trade verification, exact five-symbol report accounting, cache-age-aware refresh, fresh-event cache revalidation, request budgets, bounded scan/report locks, diagnostic report persistence and a scheduled-workflow declaration.
+
+### Historical incident evidence
+
+Render application logs for the active December 24 deploy (commit `b59541ace443f72e92504773c18f96427c7bc421`) recorded two HTTP 503 responses for each of BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT. The publisher retry occurred about eight seconds later. That deployed code fetched Binance Spot only, mapped upstream Binance HTTP 418/429 to public HTTP 503, and used a shared process cooldown across recent-trade and kline requests (default 120 seconds for 418 / 60 seconds for 429 without Retry-After). The old publisher discarded response bodies/Retry-After and retried after a fixed eight seconds.
+
+The strongest hypothesis is a Binance 418/429 rate-limit/IP restriction followed by the adapter-wide cooldown, causing kline requests for all five symbols to fail. This is not proven because the exact provider status/body/Retry-After was not retained. The old hourly/latest/history proxy also returned 503; its deployed code required a private GitHub read token or GitHub reachability, which is a separate publication/display path. No secret values were read.
+
+### Verification
+
+Focused local harness: 25 tests passed using copied publisher/cache/cached-report-helper source and test subsets under `/tmp/cldn-check`. This is not a full checkout test run. GitHub Actions exact-head runs continue to fail before executing any job step (`steps: null`); no full pytest or frontend pass is claimed.
+
+Current live Render and direct exchange API verification remains unavailable from this execution environment because DNS/request access fails. No fresh current results are claimed for the five symbols. Main's hourly workflow remains manual-dispatch-only; the cron schedule is only on the unmerged PR branch. Production remains on `f36c456d9daba2ee373a981953fba6f6c0f85a5e`, free plan, auto-deploy disabled. No deployment, paid resource, secret operation or trade occurred.
+
+Keep Issue #120 and PR #121 open. See `docs/research/RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md` for exact symbol timestamps, logs, current code inventory, CI evidence and remaining acceptance gates. Only claim completion after exact-head test success, all five live API scans, a scheduled run on main, and separately authorized production verification.
