@@ -906,6 +906,8 @@ def get_research_summary(
                 "first_candle_open": market["candles"][0]["open_time"],
                 "last_candle_open": market["candles"][-1]["open_time"],
                 "timestamp_semantics": market["timestamp_semantics"],
+                "completion_time_reference": market.get("completion_time_reference"),
+                "completion_time_timestamp": market.get("completion_time_timestamp"),
                 "data_status": market["data_status"], "live_verified": False,
                 "fallback": {
                     "used": fallback_used, "from": "binance" if fallback_used else None,
@@ -1008,6 +1010,8 @@ def get_binance_analysis(
             "exchange": market["exchange"], "symbol": market["symbol"],
             "timeframe": market["timeframe"], "source": market["source"],
             "source_url": market["source_url"], "received_at": market["received_at"],
+            "completion_time_reference": market.get("completion_time_reference"),
+            "completion_time_timestamp": market.get("completion_time_timestamp"),
             "data_status": market["data_status"], "live_verified": False,
             "input_candles": len(market["candles"]), "analysis": payload["analysis"],
             "candle_cache_status": cache_status,
