@@ -398,3 +398,39 @@ test("homepage uses a dark responsive market-terminal shell without recoloring r
   assert.match(cssForTest, /@media\(max-width:380px\)/);
   assert.match(cssForTest, /body\[data-view\] main>\.section/);
 });
+
+
+test("homepage treats missing 24h changes as unavailable and excludes them from movers", () => {
+  const boardStart = source.indexOf("function renderHomeMarketBoard(data){");
+  const boardEnd = source.indexOf("\nasync function loadTopCoins", boardStart);
+  assert.notEqual(boardStart, -1);
+  assert.notEqual(boardEnd, -1);
+  const boardSource = source.slice(boardStart, boardEnd);
+  const ids = ["home-market-leaders", "home-gainers", "home-losers", "home-market-status", "home-market-updated", "home-movers-updated", "home-market-provenance"];
+  const elements = new Map(ids.map(id => [id, { innerHTML: "", textContent: "" }]));
+  const context = {
+    $: id => elements.get(id),
+    safe: value => String(value ?? "").replace(/[<>&"]/g, ""),
+    coinLogo: () => "",
+    fmt: value => String(value),
+    Date,
+    Number,
+    String,
+    Set,
+  };
+  const render = vm.runInNewContext("(" + boardSource + ")", context);
+  render({ source: "CoinPaprika", received_at: "2026-12-25T10:00:00Z", coins: [
+    { id: "bitcoin", name: "Bitcoin", symbol: "BTC", price_usd: 90000, change_24h_pct: null, market_cap_rank: 1 },
+    { id: "alpha", name: "Alpha", symbol: "ALP", price_usd: 2, change_24h_pct: 2, market_cap_rank: 50 },
+    { id: "beta", name: "Beta", symbol: "BET", price_usd: 1, change_24h_pct: -3, market_cap_rank: 60 },
+    { id: "tether", name: "Tether", symbol: "USDT", price_usd: 1, change_24h_pct: 0.1, market_cap_rank: 3 },
+    { id: "missing-price", name: "Missing Price", symbol: "MISS", price_usd: null, change_24h_pct: 4, market_cap_rank: 70 },
+  ] });
+  assert.match(elements.get("home-market-leaders").innerHTML, /Bitcoin/);
+  assert.match(elements.get("home-market-leaders").innerHTML, /—/);
+  assert.doesNotMatch(elements.get("home-market-leaders").innerHTML, /0\.00%/);
+  assert.match(elements.get("home-gainers").innerHTML, /ALP/);
+  assert.doesNotMatch(elements.get("home-gainers").innerHTML, /BTC|USDT|MISS/);
+  assert.match(elements.get("home-losers").innerHTML, /BET/);
+  assert.doesNotMatch(elements.get("home-losers").innerHTML, /BTC|USDT|MISS/);
+});
