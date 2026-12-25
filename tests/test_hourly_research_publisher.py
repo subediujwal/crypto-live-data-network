@@ -18,7 +18,7 @@ def _report(symbol, *, verified=True, exchange="binance", fallback=False):
         },
         "market_observation": ({
             "exchange": exchange, "symbol": symbol,
-            "source_timestamp": "2026-12-24T11:59:59+00:00",
+            "source_timestamp": "2026-12-24T11:59:59.900000+00:00",
             "live_verified": True, "freshness": {"age_ms": 100},
         } if verified and exchange == "binance" else None),
         "candle_window": {"exchange": exchange, "live_verified": False},
@@ -36,6 +36,7 @@ def test_hourly_snapshot_requires_all_five_symbols_for_completed_status():
         "symbols_scanned_successfully": 5,
         "symbols_failed": 0,
         "symbols_with_verified_recent_trade": 5,
+        "symbols_with_unverified_freshness": 0,
         "fallback_symbols": 0,
     }
     assert snapshot["sources"] == ["binance"]
