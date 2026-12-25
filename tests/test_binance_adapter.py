@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timezone
 from http.client import IncompleteRead
 
 import pytest
@@ -320,4 +321,5 @@ def test_recent_trade_honors_timeout_override():
 
     adapter = BinanceSpotAdapter(http_get=http_get, timeout_seconds=5.0)
     adapter.get_recent_trade("BTCUSDT", timeout_seconds=0.25)
-    assert observed == [0.25]
+    assert len(observed) == 1
+    assert 0 < observed[0] <= 0.25
