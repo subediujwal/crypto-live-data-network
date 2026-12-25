@@ -304,8 +304,14 @@ class BinanceSpotAdapter:
                 quote_volume = self._decimal(item.get("quoteVolume"), "quote volume")
                 last_price = self._decimal(item.get("lastPrice"), "last price", positive=True)
                 change_percent = Decimal(str(item.get("priceChangePercent")))
-                trade_count = int(item.get("count"))
-                if not change_percent.is_finite() or trade_count < 0:
+                raw_count = item.get("count")
+                raw_open_time, raw_close_time = item.get("openTime"), item.get("closeTime")
+                if isinstance(raw_count, bool) or isinstance(raw_open_time, bool) or isinstance(raw_close_time, bool):
+                    continue
+                trade_count = int(raw_count)
+                open_time_ms, close_time_ms = int(raw_open_time), int(raw_close_time)
+                if (not change_percent.is_finite() or trade_count < 0
+                        or open_time_ms < 0 or close_time_ms < open_time_ms):
                     continue
             except (ExchangeDataError, InvalidOperation, TypeError, ValueError, OverflowError):
                 continue
@@ -315,6 +321,8 @@ class BinanceSpotAdapter:
                 "last_price": last_price,
                 "price_change_percent": str(change_percent),
                 "trade_count": trade_count,
+                "window_start": datetime.fromtimestamp(open_time_ms / 1000, timezone.utc).isoformat(),
+                "window_end": datetime.fromtimestamp(close_time_ms / 1000, timezone.utc).isoformat(),
                 "data_status": "rolling_24h_statistics_unverified",
                 "live_verified": False,
             })
