@@ -1,4 +1,6 @@
 import json
+from io import BytesIO
+from urllib.error import HTTPError
 
 import pytest
 
@@ -270,3 +272,20 @@ def test_http451_access_restriction_pauses_all_binance_endpoints():
         adapter.get_klines("BTCUSDT", "1h", 100)
     assert second.value.status_code == 451
     assert len(calls) == 1
+
+
+def test_default_http_error_preserves_retry_after_for_regional_restriction(monkeypatch):
+    from app.exchanges import binance as binance_module
+
+    def blocked(request, timeout):
+        raise HTTPError(
+            request.full_url, 451, "Unavailable For Legal Reasons",
+            {"Retry-After": "123"}, BytesIO(b'{"message":"restricted"}'),
+        )
+
+    monkeypatch.setattr(binance_module, "urlopen", blocked)
+    adapter = BinanceSpotAdapter()
+    with pytest.raises(ExchangeDataError) as caught:
+        adapter.get_price("BTCUSDT")
+    assert caught.value.status_code == 451
+    assert caught.value.retry_after == "123"
