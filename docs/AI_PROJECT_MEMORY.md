@@ -80,3 +80,10 @@ Build a reliable, secure cryptocurrency market-data and research workspace for C
 - Updated renderHomeMarketBoard() to treat null, undefined, empty and non-finite 24h changes as unavailable; missing-price rows are excluded rather than coerced to zero. Movers now use the same validated change parser for filtering and sorting.
 - Added a focused frontend regression test covering null change, null price, stablecoin exclusion and correct positive/negative movers.
 - Exact-head automated execution is still required; previous GitHub Actions failures occurred before runner allocation and did not execute tests. No merge or production deployment.
+
+
+## Exact-head CI result after homepage integrity follow-up — 2026-12-25
+- Updated feature head: 71ed79b8f58bb76b6d557bf9581250e3c5cf23f1.
+- Push workflow run 51766064172 completed as failure; its job 160032180353 has steps=null and no runner execution. No dependency installation, JavaScript syntax check, frontend test or backend pytest ran.
+- This is another runner provisioning/infrastructure failure, not a code test failure. Exact-head automated verification remains NOT VERIFIED.
+- Do not spend money or upgrade Actions. Keep PR #100 draft and production unchanged until the owner approves release and CI can execute.
