@@ -21,7 +21,7 @@ def _analysis(trend="bullish", rsi=60.0, macd=1.0, breakout="bullish", structure
 def _report(direction="bullish", *, missing=None, stale_trade=False, fallback=False):
     now = datetime.now(timezone.utc)
     rows = []
-    for interval in ("1h", "4h", "1d"):
+    for interval in ("1h", "4h", "6h"):
         if interval == missing:
             rows.append({"timeframe": interval, "data_status": "unavailable", "error": "test missing"})
             continue
@@ -103,7 +103,7 @@ def test_bearish_levels_use_resistance_above_live_trade_and_nearest_support():
 
 
 def test_missing_timeframe_returns_hold_without_scenario():
-    report = build_market_signal_report("BTCUSDT", _report("bullish", missing="1d"))
+    report = build_market_signal_report("BTCUSDT", _report("bullish", missing="6h"))
     assert report["signal"] == "HOLD"
     assert report["research_status"] == "no_opportunity"
     assert report["scenarios"] == {"bullish": None, "bearish": None}
