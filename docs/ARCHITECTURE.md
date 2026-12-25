@@ -10,7 +10,7 @@
 ## Main modules
 1. **API/application:** routes, request validation, OpenAPI and upstream error mapping in `app/main.py`.
 2. **Exchange adapters:** Binance Spot, Coinbase, Bybit and Kraken adapters under `app/exchanges/`; Binance Futures research is a separate read-only research adapter.
-3. **Aggregated asset data:** CoinPaprika Top 100 with labelled CoinLore fallback; CoinLore global directory, search and Top 10,000 catalogue.
+3. **Aggregated asset data:** CoinGecko global catalogue/search, Top 100 market-cap snapshot and slug-based profile/OHLC routes. Legacy CoinLore/CoinPaprika directory routes are disabled on this feature branch.
 4. **Analysis:** deterministic indicators and market-structure fields in `app/analysis/indicators.py`.
 5. **Frontend:** responsive dashboard, pair chart, Top 100/Top 10,000 directories, and per-coin research profile in `app/web/`.
 6. **Research:** on-demand multi-timeframe and AI-friendly research endpoints; CoinLore coin research profile sections.
@@ -35,7 +35,7 @@
 - `GET /api/v1/last-trade/binance/{symbol}`, `/api/v1/last-trade/coinbase/{product_id}`: event-timestamped recent trade checks.
 - `GET /api/v1/candles/coinbase/{product_id}`, `/api/v1/candles/bybit/{symbol}`: venue-specific candles.
 - `GET /api/v1/market/bybit/{symbol}`, `/api/v1/market/kraken/{pair}`: venue-specific market snapshots.
-- `GET /api/v1/coins/top-market-cap`: CoinPaprika Top 100, with labelled CoinLore fallback.
+- `GET /api/v1/coins/top-market-cap`: CoinGecko Top 100; provider failure is returned as unavailable, with no CoinLore/CoinPaprika fallback.
 - `GET /api/v1/coins/top-market-cap-10000`: fresh cached CoinLore snapshot only; returns HTTP 202 with refresh state/instructions when no complete fresh snapshot is available.
 - `GET /api/v1/coins/top-market-cap-10000/status`: read-only refresh status; it never starts provider work. The frontend explicitly starts an idle refresh through `POST /api/v1/coins/top-market-cap-10000/refresh`.
 - `GET /api/v1/coins`: CoinLore catalogue/search with batched quotes.
@@ -49,7 +49,7 @@
 - `/asset/{coin_id}?rank={rank}` serves a shareable coin research profile.
 - Directory asset selection opens the corresponding profile in a separate browser tab so the directory remains available.
 - The profile requests its research sections on demand and shows partial/unavailable sections explicitly.
-- The profile candlestick chart uses CoinLore aggregated USD daily OHLCV. It is not an exchange-native execution chart and is not live-verified.
+- The profile candlestick chart uses CoinGecko aggregated USD daily OHLC. The endpoint supplies no volume; volume remains null. It is not an exchange-native execution chart and is not live-verified.
 
 ## Caching, persistence and collection
 - Provider caches, the 15-second analysis-candle response caches and the Top 10,000 in-progress refresh are process-local. Render restarts/sleep can clear them or interrupt refreshes.
@@ -69,7 +69,7 @@
 - `GET /api/v1/ops/request-budgets` exposes aggregate admitted/rejected counters and remaining route capacity only in private mode; existing HTTP Basic authentication protects it. Metrics are process-local and are not durable or shared across multiple instances.
 - Forced hourly latest-report regeneration (`force=true`) requires `APP_ACCESS_MODE=private` and existing Basic authentication; the five-minute process-local cooldown remains. Normal latest/history reads and the dashboard refresh action remain unchanged.
 - Per-client limits and brute-force protection remain separate open concerns; do not trust forwarded client IP until the Render proxy chain is verified.
-- CoinPaprika Free is documented for personal use; whether the current unrestricted hosted site constitutes permitted use/redistribution is not resolved. Before public release, restrict access to the owner, obtain written provider clarification, or use a source with clear public-display rights.
+- CoinGecko attribution does not itself grant public JSON redistribution or third-party AI-feed rights. Confirm exact website display, server-side processing and AI inference permissions before release; non-commercial intent alone is insufficient.
 - Render automatic deployment is disabled. Production deployment requires explicit owner approval.
 - Render Free sleep, quota and instance limitations apply. Do not claim continuous background execution or durable collection.
 
