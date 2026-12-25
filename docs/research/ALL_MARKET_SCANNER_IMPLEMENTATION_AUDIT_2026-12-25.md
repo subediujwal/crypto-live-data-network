@@ -230,3 +230,10 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 - Job `160075038531` returned an empty step list. The job-log endpoint returned HTTP 404 with `BlobNotFound`. There is no evidence checkout, dependency installation, or any test command executed. This is a CI runner/log availability failure, not a test assertion failure and not a pass. Python/Node test status remains NOT VERIFIED.
 - PR comment `8064943834` records the correction and this verification checkpoint. No duplicate retry was started.
 - No local clone, full suite execution, real browser test or reachable dev API test is currently available from this environment. PR #103 remains draft. No merge, deployment, Render configuration change, or spending occurred.
+
+
+## 2026-12-25 — User-started full-universe research loop
+
+- Added Run full research and Pause controls. A user explicitly starts the browser-side loop; it requests up to three pairs per batch at 15-second intervals (about four batches/minute, below the shared six/minute API budget). Manual next-batch remains available.
+- Loop stops on any failed batch, HTTP 409 snapshot mismatch, cursor non-advancement, or user pause. It resumes from the sessionStorage cursor when the user starts it again. No background worker, auto-start on page load or server-side scheduled scan is introduced; the browser tab must remain open.
+- Added regression coverage for a two-batch full scan, the 15-second pacing, pause after the current batch, and the existing snapshot/reason/profile/chart behaviors. Actual test callbacks passed in an isolated V8 harness; full Node/Python test suites remain blocked by GitHub Actions runner provisioning and unavailable local clone.
