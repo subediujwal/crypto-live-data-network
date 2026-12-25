@@ -278,10 +278,18 @@ def build_snapshot(results: list[dict], errors: list[dict], generated_at: str,
             normalized_results.append(report)
             successful_symbols.add(symbol)
     scanned_symbols = successful_symbols
-    normalized_errors = list(errors)
-    recorded_failures = {
-        item.get("symbol") for item in normalized_errors if isinstance(item, dict)
-    }
+    # Keep exactly one failure record for each requested symbol without a
+    # validated candle report. A stray/duplicate error must not contradict a
+    # successful result or inflate the displayed failure count.
+    normalized_errors = []
+    recorded_failures = set()
+    for error in errors:
+        if not isinstance(error, dict):
+            continue
+        symbol = error.get("symbol")
+        if symbol in requested_symbols and symbol not in scanned_symbols and symbol not in recorded_failures:
+            normalized_errors.append(error)
+            recorded_failures.add(symbol)
     for missing_symbol in sorted(requested_symbols - scanned_symbols - recorded_failures):
         normalized_errors.append({
             "symbol": missing_symbol,
