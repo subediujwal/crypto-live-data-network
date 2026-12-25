@@ -1,7 +1,8 @@
 """Shared test-only provider flags for mocked adapter tests.
 
-Production defaults remain fail-closed. Tests that exercise provider routes use
-fake adapters and explicitly opt into those mocked paths in this process.
+Production defaults remain fail-closed. The fixture enables the Binance flag
+only inside pytest so the existing fake-adapter tests can exercise provider paths;
+policy-gate tests explicitly turn it off and assert fail-closed behavior.
 """
 import pytest
 
