@@ -1433,6 +1433,10 @@ def get_five_timeframe_analyst_report(symbol: str) -> dict:
         "product_type": "spot",
         "candle_limit": ANALYST_CANDLE_LIMIT,
         "candle_cache_ttl_seconds": ANALYSIS_CANDLE_CACHE_TTL_SECONDS,
+        "candle_finality_reference": "binance_server_time",
+        "completion_time_timestamp": datetime.fromtimestamp(
+            analyst_server_time_ms / 1000, timezone.utc
+        ).isoformat(),
         "trade_observations": list(trade_futures),
         "max_trade_age_seconds": ANALYST_MAX_TRADE_AGE_SECONDS,
         "max_event_skew_seconds": ANALYST_MAX_EVENT_SKEW_SECONDS,
