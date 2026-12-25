@@ -1555,3 +1555,12 @@ Known gaps:
 - Raw job `160124677800` has label `ubuntu-latest`, but `runner_id=0`, `runner_name=""`, and `steps=[]`. No workflow command executed.
 - The failure persists after the AI Future Trade disclosure and shared Futures budget updates; this is not evidence of a code test failure.
 
+
+
+## 2026-12-25 — AI Future Trade / CI continuation
+
+- Continued work only in `subediujwal/crypto-live-data-network`; no work was performed in the prohibited `New-research` repository.
+- Rechecked PR #107 and PR #111. AI Future Trade remains in draft PR #107; the all-pages dark theme remains in draft PR #111. Both are unmerged and undeployed.
+- Latest checked CI attempts again failed before any test step was recorded (`steps=null`, `logs_url=null`), including run `51794938331` for PR #107's then-current predecessor head, run `51794930639`, and retried PR #111 run `51794336262`. No test result can be inferred. Updated issue #112 with exact run/job IDs and requested investigation of Actions runner availability/policy/billing/service health.
+- Reviewed the Futures scalping engine and adapter source at the then-current PR #107 head. The implementation includes fail-closed checks for completed/contiguous same-symbol Binance Futures candles, freshness and receipt age, same-symbol recent Futures trade, mark/funding, positive same-symbol open interest, and order-book spread. This is source review only; no live Binance access, full integration test, profitability validation, or browser visual test was established.
+- Remaining release blockers: exact-head CI with actual steps/logs; full backend/API/request-budget/frontend integration verification; permitted live public Binance endpoint check; out-of-sample strategy evaluation with fees/spread/slippage/funding; desktop/iPhone Safari review; provider licensing/public-display and access review; explicit deployment approval. No paid resources, secrets, trading, merge or production deployment were used.
