@@ -110,6 +110,10 @@ class BinanceSpotAdapter:
                     delay = self._retry_delay(exc.retry_after, exc.status_code)
                     self._cooldown_until = time.monotonic() + delay
                     self._cooldown_status = exc.status_code
+                    # A previously cached server clock must not mask a new
+                    # access/rate restriction on any Binance endpoint.
+                    self._server_time_cache_ms = None
+                    self._server_time_cache_at = 0.0
                     raise ExchangeDataError(
                         str(exc), status_code=exc.status_code,
                         retry_after=str(max(1, int(delay + 0.999))),
