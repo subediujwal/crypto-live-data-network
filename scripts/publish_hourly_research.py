@@ -190,7 +190,7 @@ def build_snapshot(results: list[dict], errors: list[dict], generated_at: str,
     failed = len(requested_symbols - scanned_symbols)
     fresh_verified = len({
         item.get("request", {}).get("symbol")
-        for item in results
+        for item in normalized_results
         if isinstance(item.get("request"), dict)
         and item.get("request", {}).get("symbol") in requested_symbols
         and item.get("data_quality", {}).get("recent_trade_live_verified") is True
@@ -203,7 +203,7 @@ def build_snapshot(results: list[dict], errors: list[dict], generated_at: str,
         status = "unavailable"
     sources = sorted({
         str(item.get("candle_window", {}).get("exchange"))
-        for item in results
+        for item in normalized_results
         if item.get("candle_window", {}).get("exchange")
     })
     fallback_count = sum(
