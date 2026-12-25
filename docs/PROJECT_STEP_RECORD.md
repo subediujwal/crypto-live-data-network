@@ -1478,3 +1478,5 @@ Known gaps:
 - Additional PR #123 hardening: isolated the Bybit signal route into its own 6-per-60-second process-local request budget and added a regression assertion. Commits `4d9e75b75efb015167162a8d0a996ec908555010` and `ee3686431b31e564d72a08ff796048ef4f9b6030`. Not executed in CI/local runtime.
 - External Render API retrieval was inaccessible from the available web reader. Render logs confirm process health and Coinbase requests, not Bybit availability. No deployment, paid resource, secret, or trading action was performed.
 - Next: get CI/local tests executing; verify live Bybit 1h/4h/6h plus same-symbol fresh trade; resolve provider rights; then complete actual ChatGPT custom-MCP client test. Keep public signal on HOLD until all required evidence is verified.
+
+- Follow-up CI evidence after the Bybit budget-isolation commits: push run `51823438515` failed before runner allocation; its job returned `steps=null`. The new regression test has still not executed.
