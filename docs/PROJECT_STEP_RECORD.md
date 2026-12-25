@@ -1491,3 +1491,10 @@ Known gaps:
 - Exact-head push run 51800950816 / job 160143802227 completed failure before runner allocation: runner_id=0, runner_name empty, steps=[]. No checkout, install, pytest, Node syntax check or frontend test ran.
 - Exact-head PR run 51801121750 / job 160144355854 was queued at the latest status check, with runner_id and steps not yet assigned. Recheck it before reporting; no CI pass is claimed.
 - Required owner assistance remains a no-cost check of repository/account Actions enablement and hosted runner capacity, or an authorized local checkout/runtime capable of Python 3.11+ and Node 22. Do not purchase capacity or change billing/secrets.
+
+
+### Continuation audit — missing branch and private route fail-closed corrections (2026-12-25)
+- [x] The encrypted store now treats a missing file as a new empty store only after verifying that the configured GitHub repository branch is accessible. A missing/inaccessible branch returns a storage-unavailable error rather than falsely reporting a healthy empty store.
+- [x] Added a regression for inaccessible storage branch and updated the fake GitHub transport to model the branch preflight.
+- [x] Reordered PATCH and DELETE dependencies to check private mode before the mutation header, matching POST. Extended API regression coverage to require HTTP 404 for all private-memory route families while app mode is public.
+- [ ] These regression tests remain NOT VERIFIED because GitHub Actions still fails before runner allocation. Do not claim code-test success until a runner executes them.
