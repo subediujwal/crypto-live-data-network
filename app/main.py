@@ -451,21 +451,6 @@ def _with_top_market_movers(payload: dict) -> dict:
 
 
 
-@app.get("/api/v1/market/movers", tags=["global market"])
-def get_market_movers() -> dict:
-    """Return source-fresh aggregated top 10 gainers and losers."""
-    try:
-        return coinpaprika_adapter.get_top_market_movers()
-    except CoinPaprikaDataError as exc:
-        status = 429 if exc.status_code == 429 else 503
-        raise HTTPException(status_code=status, detail={
-            "source": "coinpaprika",
-            "error": str(exc),
-            "data_status": "unavailable",
-            "message": "Market movers are temporarily unavailable; no cached stale rankings are shown.",
-        }) from exc
-
-
 @app.get("/api/v1/coins/top-market-cap", tags=["global asset directory"])
 def get_top_market_cap_coins() -> dict:
     """Return the top 100 aggregated USD assets ranked by reported market capitalization."""
