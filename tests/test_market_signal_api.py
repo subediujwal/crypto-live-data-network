@@ -120,6 +120,7 @@ def test_signal_multi_timeframe_fetch_uses_one_exchange_server_time(monkeypatch)
 
 
 def test_signal_multi_timeframe_never_uses_local_clock_when_binance_server_time_fails(monkeypatch):
+    monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", True)
     main._MULTI_TIMEFRAME_CANDLE_CACHE.clear()
     binance_candle_calls = []
     bybit_calls = []
@@ -272,6 +273,7 @@ def test_signal_handler_returns_hold_for_stale_recent_trade(monkeypatch):
 
 
 def test_multi_timeframe_uses_bybit_after_binance_418_without_mixing_trade_sources(monkeypatch):
+    monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", True)
     main._MULTI_TIMEFRAME_CANDLE_CACHE.clear()
     now = datetime.now(timezone.utc)
     binance_calls = []
@@ -365,6 +367,7 @@ def test_multi_timeframe_uses_bybit_after_binance_418_without_mixing_trade_sourc
 
 
 def test_multi_timeframe_rejects_discontinuous_bybit_fallback_after_binance_418(monkeypatch):
+    monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", True)
     main._MULTI_TIMEFRAME_CANDLE_CACHE.clear()
     now = datetime.now(timezone.utc)
     server_time = now - timedelta(milliseconds=100)
@@ -429,3 +432,22 @@ def test_multi_timeframe_rejects_discontinuous_bybit_fallback_after_binance_418(
     assert [item[1] for item in bybit_requests] == ["1h", "4h", "1d"]
     assert binance_candle_requests == []
     assert trade_requests == []
+
+
+def test_multi_timeframe_418_does_not_attempt_bybit_when_provider_access_is_disabled(monkeypatch):
+    main._MULTI_TIMEFRAME_CANDLE_CACHE.clear()
+    monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", False)
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda timeout_seconds=None: (_ for _ in ()).throw(
+        main.ExchangeDataError("Binance IP ban", status_code=418, retry_after="120")
+    ))
+    monkeypatch.setattr(main.bybit_adapter, "get_klines", lambda *a, **k: (_ for _ in ()).throw(
+        AssertionError("Bybit must not be called while provider access is disabled.")
+    ))
+
+    with pytest.raises(main.HTTPException) as error:
+        main.get_multi_timeframe_analysis("GUARDEDUSDT", limit=100, require_server_time=True)
+
+    assert error.value.status_code == 503
+    assert len(error.value.detail["results"]) == 3
+    assert all(row["data_status"] == "unavailable" for row in error.value.detail["results"])
+    assert all("Bybit fallback is disabled" in row["error"] for row in error.value.detail["results"])
