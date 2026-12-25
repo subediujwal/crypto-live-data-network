@@ -673,7 +673,7 @@ Implementation branch is draft work only; the live site is unchanged.
 - [x] Encrypt the complete bounded memory snapshot with Fernet before writing to a private GitHub storage branch. Never persist plaintext to local disk or an unencrypted fallback.
 - [x] Use a fine-grained GitHub Contents API token from server environment only; use GitHub blob SHA optimistic concurrency and reject stale writes with HTTP 409.
 - [x] Require APP_ACCESS_MODE=private plus HTTP Basic authentication for all memory routes; require X-CLDN-Memory-Request: 1 for mutations; add no-store response headers and bounded read/write request budgets.
-- [x] Add a dedicated Private AI Memory website workspace with manual create, list, search and delete actions.
+- [x] Add a dedicated Private AI Memory website workspace with create, list, search, edit (PATCH) and delete actions; render user content safely and avoid browser storage.
 - [x] Add deterministic storage/API/frontend regression tests and document owner setup, key backup, token scope, commit-history retention and ChatGPT integration constraints.
 - [ ] Execute focused storage/API tests, full backend pytest, JavaScript syntax and frontend regressions on exact branch HEAD. GitHub Actions runner allocation is still blocked; no test pass is claimed.
 - [ ] Complete independent source/security review, including Basic-auth brute-force exposure, GitHub token scoping, concurrency and encrypted Git history retention.
