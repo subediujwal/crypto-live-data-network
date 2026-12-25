@@ -175,3 +175,11 @@ Additional official terms were screened to avoid treating an unauthenticated or 
 - **Kraken:** official docs confirm unauthenticated public market-data REST endpoints and historical OHLC/trade/book data, but this search did not establish a sufficiently clear redistribution licence. Treat as technically promising but licensing-unverified; do not infer rights from public endpoint availability. Sources: https://docs.kraken.com/exchange/guides/general/historical-data ; https://support.kraken.com/articles/360047543791-downloadable-historical-market-data-time-and-sales-
 
 **Decision:** no provider in this screen is yet established as a free, long-term, public, reusable market-data feed for the current ChatGPT-facing website. CoinGecko may be a candidate for attributed display-only use, subject to its current plan terms, but the requested reusable AI/API feed is a different permission question. Keep public feed deployment blocked pending written rights or a deliberately private/internal architecture that is confirmed to comply with each provider's terms. Non-commercial intent does not override explicit no-redistribution/no-hosting restrictions.
+
+
+## 2026-12-25 — CoinGecko adapter activation status
+
+- The repository contains `app/exchanges/coingecko.py` and adapter tests, but active `app/main.py` does not import or instantiate `CoinGeckoAdapter`; the `GET /api/v1/coins` and asset profile routes remain backed by `CoinLoreAdapter`.
+- The existing CoinGecko adapter requires `COINGECKO_DEMO_API_KEY` and raises an explicit configuration error if it is absent. No key has been supplied or added to Render, and no paid plan is authorized.
+- Therefore the frontend must continue to label current global catalogue responses as CoinLore until a deliberate backend migration, free-key configuration with user authorization, provider-rights review, and exact-head tests are completed. Do not relabel the current CoinLore response as CoinGecko.
+- CoinGecko's website-display guidance does not automatically authorize re-serving its API as a public JSON or ChatGPT feed; confirm the exact intended inference/data redistribution use before migration.
