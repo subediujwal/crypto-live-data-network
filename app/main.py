@@ -159,30 +159,43 @@ _HOURLY_PUBLISHED_LAST_GOOD: dict[str, tuple[dict, float]] = {}
 
 
 def _fetch_hourly_published_file(filename: str, *, cache_bust: bool = False) -> dict:
-    """Fetch and validate one immutable-path JSON file published by GitHub Actions."""
+    """Fetch and validate one private-repository JSON file using the server-side read token."""
     if filename not in {"latest.json", "history.json", "last-successful.json"}:
         raise ValueError("Unsupported hourly research archive file.")
-    url = f"{HOURLY_PUBLISHED_REPORT_BASE_URL}/{filename}"
-    if cache_bust:
-        url += f"?cacheBust={time.time_ns()}"
+    token = os.getenv("GITHUB_RESEARCH_READ_TOKEN", "").strip()
+    if not token:
+        raise RuntimeError("Server-side GITHUB_RESEARCH_READ_TOKEN is not configured.")
+    url = f"{HOURLY_PUBLISHED_REPORT_API_URL}/{filename}?ref=main"
     request = URLRequest(url, headers={
-        "Accept": "application/json",
-        "Cache-Control": "no-cache",
+        "Accept": "application/vnd.github+json",
+        "Authorization": f"Bearer {token}",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "Cache-Control": "no-cache, no-store" if cache_bust else "no-cache",
         "User-Agent": "CryptoLiveDataNetwork-HourlyResearch/1.0",
     })
     try:
         with urlopen(request, timeout=HOURLY_PUBLISHED_REPORT_TIMEOUT_SECONDS) as response:
             raw = response.read()
     except HTTPError as exc:
-        raise RuntimeError(f"Published hourly archive returned HTTP {exc.code} for {filename}.") from exc
+        raise RuntimeError(f"Private GitHub hourly archive returned HTTP {exc.code} for {filename}.") from exc
     except (URLError, TimeoutError, OSError) as exc:
-        raise RuntimeError(f"Published hourly archive could not be reached for {filename}: {exc}") from exc
+        raise RuntimeError(f"Private GitHub hourly archive could not be reached for {filename}: {exc}") from exc
     try:
-        payload = json.loads(raw.decode("utf-8"))
+        envelope = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-        raise RuntimeError(f"Published hourly archive contains invalid JSON in {filename}.") from exc
+        raise RuntimeError(f"GitHub Contents API returned invalid JSON for {filename}.") from exc
+    if not isinstance(envelope, dict) or envelope.get("encoding") != "base64":
+        raise RuntimeError(f"GitHub Contents API returned an unsupported file encoding for {filename}.")
+    encoded_content = envelope.get("content")
+    if not isinstance(encoded_content, str) or not encoded_content.strip():
+        raise RuntimeError(f"GitHub Contents API returned no file content for {filename}.")
+    try:
+        file_bytes = base64.b64decode(encoded_content, validate=False)
+        payload = json.loads(file_bytes.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise RuntimeError(f"Private GitHub archive contains invalid JSON in {filename}.") from exc
     if not isinstance(payload, dict) or not isinstance(payload.get("reports", []), list):
-        raise RuntimeError(f"Published hourly archive has an invalid object schema in {filename}.")
+        raise RuntimeError(f"Private GitHub archive has an invalid object schema in {filename}.")
     if filename in {"latest.json", "last-successful.json"}:
         if payload.get("report_type") != "hourly_market_research":
             raise RuntimeError(f"Published hourly report has an unexpected report type in {filename}.")
@@ -197,7 +210,6 @@ def _fetch_hourly_published_file(filename: str, *, cache_bust: bool = False) -> 
     elif payload.get("schema_version") != "1.0":
         raise RuntimeError("Published hourly history has an unsupported schema version.")
     return payload
-
 
 def _load_hourly_published_report(report_name: str, *, cache_bust: bool = False) -> dict:
     if report_name == "history":
@@ -247,7 +259,7 @@ def get_hourly_research_report(report_name: str, force: bool = False) -> dict:
         result = dict(payload)
         result.update({
             "storage": "github_repository",
-            "report_source_url": f"{HOURLY_PUBLISHED_REPORT_BASE_URL}/{payload.get('archive_file', report_name + '.json')}",
+            "report_source_url": f"{HOURLY_PUBLISHED_REPORT_BLOB_URL}/{payload.get('archive_file', report_name + '.json')}",
             "cache_status": cache_status,
             "cache_age_seconds": cache_age,
             "stale": bool(payload.get("stale", False)),
