@@ -1438,3 +1438,13 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Chart labels/help text now distinguish Binance Spot USDT candles from Coinbase USD candles. Frontend regression expectations updated. JavaScript syntax parsing passes for app.js and frontend test source; isolated scanner UI harness passed earlier.
 - Actions run 51778314992 for code head b59173906ec7a47603d168e23b78c77b341b06c3 concluded failure; job 160071589825 returned steps=null; log download returned 404 BlobNotFound. No executed test output is available. Keep tests NOT VERIFIED; this is neither a source-test failure nor a pass.
 - Continue to require exact-head CI, full Python/Node test suites, browser desktop/mobile checks and live endpoint verification before merge/release.
+
+
+## 2026-12-25 — Current scanner continuation checkpoint
+
+- Branch: feat/dynamic-all-market-signal-scanner-20261225; PR #103 remains draft.
+- Frontend duplicate scanner code was removed. One implementation is left, with snapshot timestamp submitted on every batch, sessionStorage restore of cursor/results, per-outcome coverage and separate-tab exact-symbol research-profile resolution.
+- Pair links first query /api/v1/coins for an exact symbol match, then open /asset/{id}; this uses the existing profile experience and its available daily candlestick history. Verify profile resolution for representative Binance-only assets; provider profile/chart availability may differ from Binance market availability.
+- Added static frontend regressions and keyboard focus styling; updated cache-busting query strings and test assertions. V8 syntax parsing passed for app.js and frontend test source. This is syntax-only validation.
+- Exact head 72538ed24c23d2cfb246095e7f07fba7e5ed212f had no Actions push run and no combined commit checks returned. Python and Node test suites are NOT VERIFIED. Browser and API tests remain pending.
+- Do not merge/deploy until test execution, browser desktop/mobile checks, and real API verification. Preserve Render autoDeploy=no / autoDeployTrigger=off; no deployment has occurred.
