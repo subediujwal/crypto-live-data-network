@@ -94,6 +94,7 @@ def test_scalping_fails_closed_on_candle_gap():
     snapshot = _snapshot()
     candles = next(row for row in snapshot["timeframes"] if row["timeframe"] == "1m")["candles"]
     candles[50]["open_time_ms"] += 60_000
+    candles[50]["close_time_ms"] += 60_000
     report = build_futures_scalping_report("BTCUSDT", snapshot)
     assert report["signal"] == "HOLD"
     assert any("candle_gap_or_duplicate" in reason for reason in report["data_quality"]["reasons"])
