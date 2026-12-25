@@ -129,6 +129,44 @@ def test_hourly_report_exposes_stale_observation_without_promoting_to_fresh(monk
     assert body["last_complete_scan_at"] is None
 
 
+def test_hourly_api_rejects_unverified_fresh_flag_when_trade_venue_mismatches(monkeypatch):
+    _reset_cache(monkeypatch)
+
+    def fake_summary(symbol, interval, limit):
+        report = _summary(symbol, exchange="binance", fallback=False, verified=True)
+        report["market_observation"]["exchange"] = "bybit"
+        return report
+
+    monkeypatch.setattr(main, "get_research_summary", fake_summary)
+    body = client.get("/api/v1/research/hourly/latest").json()
+    assert body["status"] == "partial"
+    assert body["scan_counts"]["symbols_scanned_successfully"] == 5
+    assert body["scan_counts"]["symbols_failed"] == 0
+    assert body["scan_counts"]["symbols_with_verified_recent_trade"] == 0
+    assert body["scan_counts"]["symbols_with_unverified_freshness"] == 5
+    assert len(body["freshness_warnings"]) == 5
+    assert body["last_complete_scan_at"] is None
+
+
+def test_hourly_api_rejects_mismatched_symbol_identity_per_market(monkeypatch):
+    _reset_cache(monkeypatch)
+
+    def fake_summary(symbol, interval, limit):
+        report = _summary(symbol, exchange="binance", fallback=False, verified=True)
+        if symbol == "BTCUSDT":
+            report["request"]["symbol"] = "ETHUSDT"
+        return report
+
+    monkeypatch.setattr(main, "get_research_summary", fake_summary)
+    body = client.get("/api/v1/research/hourly/latest").json()
+    assert body["status"] == "partial"
+    assert body["scan_counts"]["symbols_requested"] == 5
+    assert body["scan_counts"]["symbols_scanned_successfully"] == 4
+    assert body["scan_counts"]["symbols_failed"] == 1
+    assert body["scan_counts"]["symbols_with_verified_recent_trade"] == 4
+    assert [error["symbol"] for error in body["errors"]] == ["BTCUSDT"]
+
+
 def test_hourly_scan_deadline_marks_unattempted_symbols_unavailable(monkeypatch):
     _reset_cache(monkeypatch)
     monkeypatch.setattr(main, "HOURLY_RESEARCH_SCAN_DEADLINE_SECONDS", 0.0)
