@@ -1498,3 +1498,10 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Exact-head PR run `51797153470` / job `160131700404` for code head `5a4314b5db3bb718d15819740543f23feda4f232` failed before runner allocation (`runner_id=0`, no runner name, `steps=[]`). No tests executed. GitHub Actions repository/account runner entitlement and settings remain inaccessible to the connected integration; owner-side settings check or an authorized no-cost local runner is still needed.
 - Production remains on Render `main`, auto-deploy off; this branch is not live. Do not merge or deploy until exact-head full tests pass, provider licensing is cleared, and the owner separately approves production deployment.
 
+
+
+## Latest continuation checkpoint — 2026-12-25
+- Candidate-cache follow-up fixed malformed/missing candidate containers being accepted as empty cached results and removed a nested reacquisition of the non-reentrant cache lock. A malformed-cache regression test was added. Targeted isolated Python harness passed stale cache refresh, malformed container refresh, invalid server-time refresh, and valid cache reuse.
+- Candidate UI labels the displayed price as a 24h ticker snapshot and explicitly says it is not an event-time-verified live trade (`live_verified=false`). Each pair must be separately analyzed to verify a fresh trade, completed 1m/5m/15m candles, spread and derivatives. Source-level frontend assertions are present; full Node test execution remains blocked.
+- Latest verified code head at the time of this checkpoint: `c49617d18289263b93a46542666326ba354a24f9`. Exact-head run `51797343009` / job `160132308094` failed before runner allocation (`runner_id=0`, no runner name, `steps=[]`); no tests executed. Subsequent commits from other ongoing work on this branch must be re-audited before edits.
+- Render production remains on `main`, auto-deploy and PR previews disabled. Do not merge or deploy until exact-head full tests execute, provider rights are cleared, and the owner separately approves production deployment.
