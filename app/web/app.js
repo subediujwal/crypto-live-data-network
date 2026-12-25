@@ -424,7 +424,7 @@ function drawCoinResearchCandles(section){
  const firstDate=new Date(candles[0].time),lastDate=new Date(last.time);
  const received=section.received_at?new Date(section.received_at):null;
  const source=section.source_timestamp||"not supplied by provider";
- meta.textContent=candles.length+" daily candles · "+firstDate.toLocaleDateString()+" — "+lastDate.toLocaleDateString()+" · source timestamp "+source+" · service received "+(received&&!Number.isNaN(received.getTime())?received.toLocaleString():"not supplied")+" · CoinGecko aggregated USD OHLC; no volume supplied; not live-verified.";
+ meta.textContent=candles.length+" OHLC candles · +firstDate.toLocaleDateString()+" — "+lastDate.toLocaleDateString()+" · source timestamp "+source+" · service received "+(received&&!Number.isNaN(received.getTime())?received.toLocaleString():"not supplied")+" · CoinGecko aggregated USD OHLC; no volume supplied; not live-verified.";
 }
 async function loadCoinResearch(assetId,rank=0){
  if(coinResearchLoading){coinResearchPending={assetId:String(assetId),rank:Number(rank)||0};return;}
