@@ -49,6 +49,44 @@ class BybitAdapter:
         return 300.0 if status_code in (403, 451) else 120.0 if status_code == 418 else 60.0
 
 
+    def _get_json(self, url: str, timeout_seconds: float | None = None):
+        budget = self.timeout_seconds if timeout_seconds is None else timeout_seconds
+        if isinstance(budget, bool) or not isinstance(budget, (int, float)) or budget <= 0:
+            raise ValueError("timeout_seconds must be positive.")
+        started = time.monotonic()
+        if not self._request_lock.acquire(timeout=budget):
+            raise ExchangeDataError("Bybit request deadline expired while waiting for the shared request gate.")
+        try:
+            remaining_budget = budget - (time.monotonic() - started)
+            if remaining_budget <= 0:
+                raise ExchangeDataError("Bybit request deadline expired before upstream IO.")
+            remaining = self._cooldown_until - time.monotonic()
+            if remaining > 0:
+                retry_after = str(max(1, int(remaining + 0.999)))
+                raise ExchangeDataError(
+                    "Bybit requests paused by the shared rate-limit cooldown.",
+                    status_code=self._cooldown_status,
+                    retry_after=retry_after,
+                )
+            try:
+                raw = self._http_get(url, remaining_budget)
+            except ExchangeDataError as exc:
+                if exc.status_code in (403, 418, 429, 451):
+                    delay = self._retry_delay(exc.retry_after, exc.status_code)
+                    self._cooldown_until = time.monotonic() + delay
+                    self._cooldown_status = exc.status_code
+                    raise ExchangeDataError(
+                        str(exc), status_code=exc.status_code,
+                        retry_after=str(max(1, int(delay + 0.999))),
+                    ) from exc
+                raise
+        finally:
+            self._request_lock.release()
+        try:
+            return json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ExchangeDataError("Bybit returned malformed JSON.") from exc
+
     @staticmethod
     def _default_http_get(url: str, timeout: float) -> bytes:
         request = Request(url, headers={"User-Agent": "CryptoLiveDataNetwork/0.1"})
