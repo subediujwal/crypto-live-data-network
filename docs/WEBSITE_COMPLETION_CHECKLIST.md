@@ -710,3 +710,12 @@ Latest PR #121 head at this checkpoint: `91557fb1fad21fb3b780d36aa27cc9e94aa7169
 Direct DNS resolution failed for the Render API host, Binance `data-api.binance.vision`, and Bybit `api.bybit.com`. Web retrieval also could not open the research-summary and exchange-time URLs. This proves only this execution environment cannot reach them, not that the services are down.
 
 Issue #120 remains open. Current five-symbol scans remain unverified; main's workflow remains manual-dispatch-only; cron is only on PR #121. Production stays on the previous live commit, with auto-deploy disabled and no deployment performed.
+
+
+## Production Binance HTTP 418 audit — 2026-12-25
+
+The owner subsequently verified the live Render UI for all five configured symbols across 1h/4h/1d: all five returned Binance HTTP 418, zero completed candles, no source and suppressed fallback. Coinbase BTC/ETH spot observations were fresh at the time of the owner audit; Bybit direct Render endpoints remain unverified. This supersedes the earlier uncertainty about whether the provider-side status was 418 vs 429, while preserving that no raw JSON endpoint response was independently captured here.
+
+PR #121 now proposes independent Bybit Spot failover after Binance 418, with Binance held in its shared IP-ban cooldown and a fresh same-venue Bybit trade required. It does not retry or proxy Binance. Binance 403/429/451 remain fail-closed. Added tests cover the research-summary and multi-timeframe 418 failover paths, but they have not executed successfully. Latest exact-head Actions run 51815070689 / job 160188751844 still failed before runner allocation (runner_id=0, no steps).
+
+See `docs/research/RESEARCH_SCAN_FINAL_AUDIT_2026-12-25.md`. Main's workflow remains manual-only; cron is present only on draft PR #121. No production deployment has occurred; auto-deploy is disabled.
