@@ -228,20 +228,3 @@ body[data-view="coin-research"] #coin-research{display:block}
 .market-mover-values>b{font:750 11px ui-monospace,monospace}
 #market-movers-note{margin:10px 0 0;font-size:10px}
 @media(max-width:650px){.market-movers{padding:10px}.market-movers-head{display:block}.market-movers-head #market-movers-status{display:block;margin-top:5px}.market-movers-grid{grid-template-columns:1fr}.market-mover-row{grid-template-columns:20px minmax(0,1fr) auto}}
-
-/* Compact, source-labelled market movers inside the Market section. */
-.market-movers-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:4px 0 10px}
-.movers-panel{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:15px;box-shadow:0 1px 2px #0f172a05}
-.movers-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:10px}
-.movers-head .eyebrow{margin-bottom:5px}.movers-head h3{font:700 16px system-ui;margin:0;color:var(--text)}
-.movers-head .muted{text-align:right;max-width:130px;line-height:1.5}
-.movers-list{display:grid;gap:0}
-.mover-row{display:grid;grid-template-columns:20px minmax(70px,1fr) auto auto;align-items:center;column-gap:9px;row-gap:2px;padding:9px 0;border-top:1px solid #f1f5f9}
-.mover-rank{font:650 10px ui-monospace,monospace;color:var(--muted)}
-.mover-asset{min-width:0}.mover-asset b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--text)}
-.mover-asset small{display:block;font:10px ui-monospace,monospace;color:var(--muted);margin-top:2px}
-.mover-price{font:600 10px ui-monospace,monospace;color:var(--text);white-space:nowrap}
-.mover-change{font:700 11px ui-monospace,monospace;text-align:right;white-space:nowrap}
-.mover-time{grid-column:2/-1;font:9px ui-monospace,monospace;color:#94a3b8;white-space:normal}
-#market-movers-source a{color:var(--blue);text-decoration:underline}
-@media(max-width:720px){.market-movers-grid{grid-template-columns:1fr;gap:10px}.movers-panel{padding:12px}.mover-row{grid-template-columns:18px minmax(55px,1fr) auto auto;column-gap:7px}.mover-price{font-size:9px}.mover-change{font-size:10px}}
