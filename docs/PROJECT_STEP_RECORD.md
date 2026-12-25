@@ -1527,3 +1527,11 @@ Known gaps:
 
 
 - Ran four isolated local candidate-discovery adapter harness tests against the copied method: ranking/filtering, server-time validation, caching, stale-cache rejection and parameter validation; all four passed. These are targeted harness checks, not the full adapter or application test suite.
+
+
+### 2026-12-25 — Latest runner allocation evidence
+- PR workflow run `51794509713` for exact head `09f4f04a6dbbcc795b7cd07277cc1876d78f3d86` failed in 7 seconds.
+- Raw GitHub Actions job response for job `160123282665`: `runner_id=0`, `runner_name=""`, `runner_group_id=0`, and `steps=[]`; the wrapper reports `steps=null`, `logs_url=null`. No test command started.
+- This confirms the current blocker is before runner allocation; it does not indicate a code/test failure. Latest exact-head CI remains unverified.
+- Owner-side help needed: inspect repository Actions availability, runner assignment and usage/permission restrictions; restore an authorized no-cost `ubuntu-latest` runner. No paid upgrade or new service is authorized.
+
