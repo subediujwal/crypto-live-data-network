@@ -243,6 +243,7 @@ def test_global_coin_directory_validates_pagination():
 
 def test_coinbase_candle_endpoint_preserves_venue(monkeypatch):
     from app import main
+    monkeypatch.setattr(main, "COINBASE_DATA_ACCESS_ENABLED", True)
     monkeypatch.setattr(main.coinbase_adapter, "get_candles", lambda product, granularity, start, end: {
         "exchange":"coinbase", "symbol":product, "timeframe":granularity,
         "live_verified":False, "candles":[]
@@ -279,6 +280,7 @@ def test_analysis_endpoint_returns_source_aware_indicators(monkeypatch):
 
 def test_recent_trade_routes_keep_exchange_identity(monkeypatch):
     from app import main
+    monkeypatch.setattr(main, "COINBASE_DATA_ACCESS_ENABLED", True)
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol, age: {
         "exchange":"binance","symbol":symbol,"live_verified":True,"data_status":"verified_recent_trade"
     })
@@ -409,11 +411,17 @@ def test_24h_stats_route_preserves_unverified_rolling_window_status(monkeypatch)
     assert response.json()["quote_volume"] == "1000000"
 
 
-def test_data_quality_does_not_claim_exchange_connectivity_without_probes():
+def test_data_quality_reports_provider_policy_gates_without_claiming_connectivity():
     response = client.get("/api/v1/data-quality")
     body = response.json()
+    bybit = next(source for source in body["sources"] if source.get("exchange") == "bybit")
+    coinbase = next(source for source in body["sources"] if source.get("exchange") == "coinbase")
     assert body["status"] == "configured_not_checked"
-    assert all(source["status"] == "configured_not_checked" for source in body["sources"])
+    assert bybit["status"] == "unavailable"
+    assert bybit["access_enabled"] is False
+    assert coinbase["status"] == "unavailable"
+    assert coinbase["access_enabled"] is False
+    assert bybit["live_verified"] is coinbase["live_verified"] is False
 
 
 def test_dashboard_uses_coinbase_event_time_prices_without_background_polling():
@@ -882,3 +890,31 @@ def test_bybit_public_endpoints_fail_closed_when_provider_access_is_disabled(mon
     assert candles.json()["detail"]["provider_access_enabled"] is False
     assert ticker.json()["detail"]["data_status"] == "unavailable"
     assert candles.json()["detail"]["data_status"] == "unavailable"
+
+
+def test_coinbase_public_endpoints_fail_closed_without_written_permission(monkeypatch):
+    from app import main
+
+    monkeypatch.setattr(main, "COINBASE_DATA_ACCESS_ENABLED", False)
+    monkeypatch.setattr(main.coinbase_adapter, "get_recent_trade", lambda *a, **k: (_ for _ in ()).throw(
+        AssertionError("Coinbase must not be called while AI-use permission is disabled.")
+    ))
+    monkeypatch.setattr(main.coinbase_adapter, "get_candles", lambda *a, **k: (_ for _ in ()).throw(
+        AssertionError("Coinbase must not be called while AI-use permission is disabled.")
+    ))
+
+    trade = client.get("/api/v1/last-trade/coinbase/BTC-USD")
+    candles = client.get("/api/v1/candles/coinbase/BTC-USD?granularity=ONE_MINUTE")
+    assert trade.status_code == candles.status_code == 503
+    assert trade.json()["detail"]["provider_access_enabled"] is False
+    assert candles.json()["detail"]["provider_access_enabled"] is False
+    assert trade.json()["detail"]["data_status"] == "unavailable"
+    assert candles.json()["detail"]["data_status"] == "unavailable"
+
+
+def test_bybit_and_coinbase_are_disabled_by_default(monkeypatch):
+    from app import main
+
+    assert main.BYBIT_DATA_ACCESS_ENABLED is False
+    assert main.COINBASE_DATA_ACCESS_ENABLED is False
+\n
