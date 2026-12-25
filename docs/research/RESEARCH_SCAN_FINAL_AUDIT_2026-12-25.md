@@ -106,3 +106,12 @@ If Binance or Bybit returns HTTP 418 without a Retry-After header, the PR branch
 ### Multi-timeframe signal-builder compatibility
 
 A further code-path audit found the public signal report builder still hard-coded Binance-only validation even after the multi-timeframe fetcher could retrieve Bybit candles and a Bybit trade. The PR now accepts homogeneous, same-venue Binance or Bybit Spot evidence, requires the trade source to match that venue, and reports the actual source exchange in the reference-price object. Bybit multi-timeframe rows now explicitly carry exchange-server-time completion provenance. A regression test asserts complete candle coverage, a fresh same-venue Bybit trade, and Bybit attribution after a Binance 418. This test remains unexecuted until CI can allocate a runner.
+
+## Verification supersession — 2026-12-25 16:40 UTC
+
+This section supersedes the earlier SHA/run values above:
+- Current `main`: `f68c0899146cceadf22e15695b90d58fb5ed0d92`. It is four documentation-only commits ahead of the latest Render deploy; comparison shows no code files changed since the deployed commit.
+- Current PR branch at the time of this update: `bd1a63f4cfa7bb0eb37f14a7bd828edbc0bd3d9d`; its latest change after the code/test head is documentation-only. PR #121 remains draft and mergeable.
+- Latest code/test-head Actions run: `51816032608`, job `160191826261`, head `3ce917cc92a4682ca66213b6c36184efcf8b5bce`. It failed before runner assignment with `runner_id=0`, no runner name and zero steps. No test process started.
+- The PR now also updates the public signal builder to accept homogeneous same-venue Bybit evidence, exposes the actual Bybit reference-price source, and includes primary fallback status/Retry-After diagnostics. Regression assertions cover this path and the original Binance 418 response body.
+- The Render service remains Free, one instance, auto-deploy disabled. Latest deploy remains `dep-dcn6puks728c73dd8d2g` at `f36c456d9daba2ee373a981953fba6f6c0f85a5e`. No PR code has been deployed.
