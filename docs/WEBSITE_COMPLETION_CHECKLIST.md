@@ -576,3 +576,11 @@ Known gaps:
 - Exact-head Actions run `51714374721` failed before any steps executed; the job returned no steps/logs. This is not a code test result. The previous exact-head run `51714127478` also failed before runner allocation.
 - Static source review only; full backend pytest, frontend Node tests, compile checks, browser/provider verification and iPhone verification remain outstanding. Keep PR #90 draft.
 - No schedule was enabled, no paid services were used, no secrets/trading/orders were introduced, and no production deployment occurred.
+
+
+## 2026-12-25 — Hourly archive release gate
+
+- The public New-research hourly archive publisher is merged, but its cron is intentionally paused; workflow remains manual-only.
+- The publisher now rejects reports unless the Binance candle window declares `completion_time_reference=exchange_server_time`, `completed_candles_only=true`, at least 34 completed candles and a last completed close timestamp.
+- Current Render API deployment `b59541ace443f72e92504773c18f96427c7bc421` uses local receipt time for candle completion and does not return the required exchange-server-time metadata. It must not be used for a “verified hourly” public archive.
+- API PR #90 adds the required server-time and continuity metadata. Its full test suite has not run because the private repository runner failed before steps. Do not deploy or re-enable the hourly schedule until PR #90 is fully tested and explicitly approved for deployment.
