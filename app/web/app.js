@@ -90,9 +90,12 @@ async function loadHourlyResearch(force=false){
 
 let homepageSignalsLoading=false;
 let homepageSignalsLoaded=false;
-async function loadHomepageSignals(){
- if(homepageSignalsLoading||homepageSignalsLoaded)return;
+let homepageSignalsLoadedAt=0;
+const HOMEPAGE_SIGNALS_REFRESH_MS=5*60*1000;
+async function loadHomepageSignals(force=false){
+ if(homepageSignalsLoading||(!force&&homepageSignalsLoaded&&Date.now()-homepageSignalsLoadedAt<HOMEPAGE_SIGNALS_REFRESH_MS))return;
  homepageSignalsLoading=true;
+ const refreshButton=$("home-market-signals-refresh");if(refreshButton)refreshButton.disabled=true;
  const status=$("home-market-signals-status");
  const results=$("home-market-signals-results");
  try{
@@ -110,10 +113,12 @@ async function loadHomepageSignals(){
   status.textContent=(report.status||"unknown").toUpperCase()+" · "+when+" · "+(report.cache_status||"fresh");
   $("home-market-signals-note").textContent="Coverage: "+(report.coverage||[]).join(", ")+". "+(report.limitations||[]).join(" ");
   homepageSignalsLoaded=true;
+  homepageSignalsLoadedAt=Date.now();
  }catch(error){
+  homepageSignalsLoaded=false;
   status.textContent="RESEARCH UNAVAILABLE";
   results.innerHTML='<div class="empty">Homepage market analysis is unavailable: '+safe(error.message)+'. No BUY or SELL result is inferred from missing data.</div>';
- }finally{homepageSignalsLoading=false;}
+ }finally{homepageSignalsLoading=false;if(refreshButton)refreshButton.disabled=false;}
 }
 
 let pricesLoading=false;
@@ -697,6 +702,7 @@ function openResource(id){
  if(id==="exchange-comparison")loadExchangeSnapshots();
  if(id==="chart"&&!chartLoading)loadChart();
 }
+if($("home-market-signals-refresh"))$("home-market-signals-refresh").addEventListener("click",()=>loadHomepageSignals(true));
 if($("futures-run"))$("futures-run").addEventListener("click",loadFuturesResearch);
 if($("futures-symbol"))$("futures-symbol").addEventListener("keydown",event=>{if(event.key==="Enter")loadFuturesResearch();});
 function goHome(){
@@ -705,6 +711,7 @@ function goHome(){
  document.querySelectorAll(".mobile-bottom-nav button").forEach(button=>button.classList.toggle("bottom-nav-active",button.hasAttribute("data-home")));
  const results=$("global-search-results");if(results)results.hidden=true;
  window.scrollTo({top:0,behavior:"smooth"});
+ loadHomepageSignals();
 }
 document.addEventListener("click",event=>{const button=event.target.closest("[data-open-view]");if(button)openResource(button.dataset.openView);});
 document.querySelectorAll("[data-home]").forEach(button=>button.addEventListener("click",event=>{event.preventDefault();goHome();}));
