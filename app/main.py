@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.analysis.indicators import analyze_candles
 from app.analysis.analyst import TIMEFRAMES, build_analyst_report
+from app.analysis.candles import continuity_error, epoch_milliseconds, interval_config, ohlc_error
 from app.analysis.market_signal import build_market_signal_report
 from app.cache import TTLCache
 from app.security import AccessControlMiddleware
@@ -851,38 +852,145 @@ def get_research_summary(
     interval: str = Query(default="1h"),
     limit: int = Query(default=100, ge=50, le=500),
 ) -> dict:
-    """Return a reproducible, provenance-rich research snapshot for AI clients."""
-    def load_candle_analysis():
-        fallback_used = False
-        try:
-            # Binance candle finality must use the exchange clock, not local receipt time.
-            server_time_ms = binance_adapter.get_server_time_ms()
-            if (
-                isinstance(server_time_ms, bool)
-                or not isinstance(server_time_ms, int)
-                or server_time_ms <= 0
-            ):
-                raise ExchangeDataError("Binance exchange server time is unavailable; candle completion cannot be verified.")
-            market = binance_adapter.get_klines(
-                symbol, interval, limit, server_time_ms=server_time_ms
+    """Return a provenance-rich snapshot revalidated against the selected exchange clock."""
+    normalized = symbol.strip().upper()
+    interval_ms, alignment_offset_ms = interval_config(interval)
+    close_time_inclusive = True
+    fallback_used = False
+    primary_error = None
+
+    def validate_market(market: dict, exchange: str, server_time_ms: int) -> tuple[dict, dict]:
+        if not isinstance(market, dict):
+            raise ExchangeDataError("The candle provider returned an invalid market object.")
+        if (
+            market.get("exchange") != exchange
+            or market.get("symbol") != normalized
+            or market.get("timeframe") != interval
+        ):
+            raise ExchangeDataError("Candle venue, symbol or timeframe does not match the requested market.")
+        candles = market.get("candles")
+        inclusive = exchange == "binance"
+        continuity_problem = continuity_error(
+            candles,
+            interval_ms,
+            require_close_time=True,
+            close_time_inclusive=inclusive,
+            alignment_offset_ms=alignment_offset_ms,
+        )
+        if continuity_problem:
+            raise ExchangeDataError(f"Candle continuity validation failed: {continuity_problem}")
+        ohlc_problem = ohlc_error(candles)
+        if ohlc_problem:
+            raise ExchangeDataError(f"Candle OHLCV validation failed: {ohlc_problem}")
+
+        checked_candles = []
+        for candle in candles:
+            close_dt = datetime.fromisoformat(candle["close_time"])
+            close_ms = epoch_milliseconds(close_dt)
+            is_closed = close_ms < server_time_ms if inclusive else close_ms <= server_time_ms
+            checked_candles.append({**candle, "is_closed": is_closed})
+        completed = [candle for candle in checked_candles if candle["is_closed"] is True]
+        if len(completed) < 34:
+            raise ExchangeDataError(
+                f"Only {len(completed)} completed {interval} candles are available; at least 34 are required."
             )
+
+        latest_close_dt = datetime.fromisoformat(completed[-1]["close_time"])
+        latest_close_ms = epoch_milliseconds(latest_close_dt)
+        source_age_ms = server_time_ms - latest_close_ms
+        max_source_age_ms = interval_ms + 15_000
+        if source_age_ms < 0 or source_age_ms > max_source_age_ms:
+            raise ExchangeDataError(
+                f"The latest completed {interval} candle is stale or future-dated (source age {source_age_ms} ms)."
+            )
+
+        try:
+            received_dt = datetime.fromisoformat(market["received_at"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ExchangeDataError("Candle receipt timestamp is missing or invalid.") from exc
+        if received_dt.utcoffset() is None:
+            raise ExchangeDataError("Candle receipt timestamp has no timezone.")
+        receipt_age_ms = int((datetime.now(timezone.utc) - received_dt).total_seconds() * 1000)
+        if receipt_age_ms < -5_000 or receipt_age_ms > 30_000:
+            raise ExchangeDataError(
+                f"Candle receipt is stale or future-dated (receipt age {receipt_age_ms} ms)."
+            )
+
+        analysis = analyze_candles(checked_candles)
+        if analysis.get("candle_count") != len(completed):
+            raise ExchangeDataError("Indicator sample does not match the verified completed-candle count.")
+        completion_time = datetime.fromtimestamp(server_time_ms / 1000, timezone.utc).isoformat()
+        enriched = dict(market)
+        enriched.update({
+            "candles": checked_candles,
+            "source_timestamp": latest_close_dt.isoformat(),
+            "source_timestamp_ms": latest_close_ms,
+            "source_age_ms": source_age_ms,
+            "completion_time_reference": "exchange_server_time" if exchange == "binance" else "bybit_response_server_time",
+            "completion_time_timestamp": completion_time,
+            "received_at": received_dt.isoformat(),
+            "data_status": "completed_candle_analysis" if len(completed) >= limit else "partial_candle_window",
+            "freshness": {
+                "status": "fresh" if len(completed) >= limit else "partial",
+                "source_age_ms": source_age_ms,
+                "max_source_age_ms": max_source_age_ms,
+                "receipt_age_ms": receipt_age_ms,
+                "max_receipt_age_ms": 30_000,
+            },
+            "candle_continuity_verified": True,
+            "close_time_inclusive": inclusive,
+            "input_candles": len(checked_candles),
+            "completed_candles": len(completed),
+        })
+        return enriched, analysis
+
+    def get_binance_market(server_time_ms: int):
+        return _RESEARCH_SUMMARY_CANDLE_CACHE.get_or_create(
+            ("binance", normalized, interval, limit),
+            lambda: binance_adapter.get_klines(
+                normalized, interval, limit, server_time_ms=server_time_ms
+            ),
+        )
+
+    def get_bybit_market(server_time_ms: int):
+        return _RESEARCH_SUMMARY_CANDLE_CACHE.get_or_create(
+            ("bybit", normalized, interval, limit),
+            lambda: bybit_adapter.get_klines(normalized, interval, limit, category="spot"),
+        )
+
+    try:
+        # Refresh the exchange clock on every report request, including candle-cache hits.
+        try:
+            binance_time_ms = binance_adapter.get_server_time_ms()
+            if (
+                isinstance(binance_time_ms, bool)
+                or not isinstance(binance_time_ms, int)
+                or binance_time_ms <= 0
+            ):
+                raise ExchangeDataError("Binance server time is invalid; candle finality cannot be verified.")
+            market, cache_status, cache_age = get_binance_market(binance_time_ms)
+            market, analysis = validate_market(market, "binance", binance_time_ms)
         except ValueError:
             raise
-        except ExchangeDataError as primary_error:
-            # Never switch providers in response to an upstream access, regional
-            # or rate-limit restriction. Bybit fallback is only for non-restriction
-            # availability failures and remains separately attributed.
-            if primary_error.status_code in (403, 418, 429, 451):
+        except ExchangeDataError as exc:
+            if exc.status_code in (403, 418, 429, 451):
                 raise
+            primary_error = exc
             try:
-                market = bybit_adapter.get_klines(symbol, interval, limit, category="spot")
+                bybit_time_ms = bybit_adapter.get_server_time_ms()
+                if (
+                    isinstance(bybit_time_ms, bool)
+                    or not isinstance(bybit_time_ms, int)
+                    or bybit_time_ms <= 0
+                ):
+                    raise ExchangeDataError("Bybit server time is invalid; fallback candle finality cannot be verified.")
+                market, cache_status, cache_age = get_bybit_market(bybit_time_ms)
+                market, analysis = validate_market(market, "bybit", bybit_time_ms)
                 fallback_used = True
             except ValueError:
                 raise
             except ExchangeDataError as fallback_error:
                 if fallback_error.status_code in (403, 418, 429, 451):
-                    # Preserve the fallback venue's own restriction status and
-                    # Retry-After header; never disguise it as a generic 503.
                     restricted = _upstream_http_error(fallback_error, "bybit")
                     if isinstance(restricted.detail, dict):
                         restricted.detail["primary_source_error"] = {
@@ -893,23 +1001,14 @@ def get_research_summary(
                         }
                     raise restricted from fallback_error
                 raise HTTPException(status_code=503, detail={
-                    "error": "Neither Binance nor Bybit returned the requested candle window.",
+                    "error": "Neither Binance nor Bybit returned a valid, fresh and continuous candle window.",
                     "binance": {"error": str(primary_error), "upstream_status": primary_error.status_code,
                                 "retry_after": primary_error.retry_after},
                     "bybit": {"error": str(fallback_error), "upstream_status": fallback_error.status_code,
                               "retry_after": fallback_error.retry_after},
                     "data_status": "unavailable",
                 }) from fallback_error
-        analysis = analyze_candles(market["candles"])
-        return {"market": market, "analysis": analysis, "fallback_used": fallback_used}
 
-    try:
-        candle_payload, cache_status, cache_age = _RESEARCH_SUMMARY_CANDLE_CACHE.get_or_create(
-            (symbol.strip().upper(), interval, limit), load_candle_analysis
-        )
-        market = candle_payload["market"]
-        analysis = candle_payload["analysis"]
-        fallback_used = candle_payload["fallback_used"]
         trade = None
         trade_error = None
         if fallback_used:
@@ -921,10 +1020,13 @@ def get_research_summary(
         else:
             try:
                 # Refresh the trade observation on every request; only historical candles are cached.
-                trade = binance_adapter.get_recent_trade(symbol)
+                trade = binance_adapter.get_recent_trade(normalized)
             except ExchangeDataError as exc:
-                trade_error = {"source": "binance", "error": str(exc), "upstream_status": exc.status_code,
-                               "retry_after": exc.retry_after}
+                trade_error = {
+                    "source": "binance", "error": str(exc),
+                    "upstream_status": exc.status_code, "retry_after": exc.retry_after,
+                }
+
         generated_at = datetime.now(timezone.utc).isoformat()
         return {
             "schema_version": "1.0",
@@ -942,16 +1044,22 @@ def get_research_summary(
                 "exchange": market["exchange"], "symbol": market["symbol"],
                 "timeframe": market["timeframe"], "source": market["source"],
                 "source_url": market["source_url"],
-                "source_timestamp": market.get("source_timestamp"),
-                "source_age_ms": market.get("source_age_ms"),
-                "completion_time_reference": market.get("completion_time_reference") or (
-                    "bybit_response_server_time" if market.get("exchange") == "bybit" else None
-                ),
-                "completion_time_timestamp": market.get("completion_time_timestamp") or market.get("source_timestamp"),
+                "source_timestamp": market["source_timestamp"],
+                "source_timestamp_ms": market["source_timestamp_ms"],
+                "source_timestamp_semantics": "last_completed_candle_close_time",
+                "source_age_ms": market["source_age_ms"],
+                "completion_time_reference": market["completion_time_reference"],
+                "completion_time_timestamp": market["completion_time_timestamp"],
                 "received_at": market["received_at"],
                 "candle_count": len(market["candles"]),
+                "input_candles": market["input_candles"],
+                "completed_candles": market["completed_candles"],
                 "analysis_candle_count": analysis.get("candle_count"),
+                "requested_candles": limit,
                 "completed_candles_only": analysis.get("completed_candles_only", False),
+                "candle_continuity_verified": market["candle_continuity_verified"],
+                "close_time_inclusive": market["close_time_inclusive"],
+                "freshness": market["freshness"],
                 "first_candle_open": market["candles"][0]["open_time"],
                 "last_candle_open": market["candles"][-1]["open_time"],
                 "timestamp_semantics": market["timestamp_semantics"],
@@ -966,14 +1074,21 @@ def get_research_summary(
                 "recent_trade_live_verified": bool(trade and trade["live_verified"]),
                 "recent_trade_error": trade_error,
                 "candle_live_verified": False,
-                "status": "recent_trade_verified_candles_unverified" if trade and trade["live_verified"] else "bybit_candles_unverified" if fallback_used else "market_event_not_freshly_verified",
+                "candle_window_verified": True,
+                "candle_continuity_verified": True,
+                "candle_freshness_status": market["freshness"]["status"],
+                "status": (
+                    "bybit_completed_candle_fallback" if fallback_used
+                    else "recent_trade_verified_completed_candles" if trade and trade["live_verified"]
+                    else "completed_candles_verified_trade_unavailable"
+                ),
             },
             "limitations": [
                 "The candle window is historical OHLCV context; candle boundaries do not prove latest-trade freshness.",
-                "Candle analysis may be served from a 15-second process-local cache; original source and receipt timestamps are preserved.",
+                "Candle analysis may be served from a 15-second process-local cache; source finality and freshness are revalidated against the exchange clock on every request.",
                 "The latest-trade observation is fetched on every request and is never cached with historical candles.",
                 "Technical indicators are descriptive and are not predictions or trading instructions.",
-                "When Binance candles are unavailable, Bybit Spot candles are used as a separately attributed fallback.",
+                "When Binance candles are unavailable for a non-restriction reason, Bybit Spot candles may be used as a separately attributed fallback.",
                 "A Binance trade observation is never combined with Bybit candle data.",
                 "This report is an on-demand snapshot and is not persisted as a research record.",
             ],
