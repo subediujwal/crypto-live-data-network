@@ -356,6 +356,13 @@ test("hourly research displays the actual venue and completed candle close bound
 });
 
 
+test("CoinGecko Top 100 rows expose partial fields rather than appearing complete", () => {
+  assert.match(source, /const rowStatus=Array\.isArray\(coin\.missing_fields\)/);
+  assert.match(source, /PARTIAL · NOT LIVE-VERIFIED/);
+  assert.match(source, /Missing: /);
+  assert.match(source, /rows_with_missing_fields/);
+});
+
 test("CoinGecko partial directory rows and profile sections are explicitly labelled", () => {
   assert.match(source, /PARTIAL · NOT LIVE-VERIFIED/);
   assert.match(source, /market-data note:/);
