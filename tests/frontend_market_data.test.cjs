@@ -491,7 +491,7 @@ function moverCoin(id, change, rank, now, overrides = {}) {
 
 test("Market section renders Top 10 gainers and losers from the existing Top 100 snapshot", () => {
   assert.match(html, /id="markets"/);
-  assert.match(html, /<span>Market<\/span>Market<\/button>/);
+  assert.match(html, /<button type="button" data-open-view="markets"><span>⌕<\\/span>Market<\\/button>/);
   assert.match(source, /id:"markets",title:"Market",description:"Top 10 movers and global coin search"/);
   assert.match(html, /Top 10 Gainers &amp; Top 10 Losers/);
   assert.match(html, /id="market-gainers"/);
