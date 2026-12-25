@@ -1125,7 +1125,8 @@ def get_binance_analysis(
 
         server_time = datetime.fromtimestamp(server_time_ms / 1000, timezone.utc).isoformat()
         latest_close_time = latest_close_dt.isoformat()
-        window_status = "complete" if len(checked_candles) >= limit else "partial"
+        # Completeness is measured against the completed analysis window, not raw rows.
+        window_status = "complete" if len(completed) >= limit else "partial"
         return {
             "exchange": market["exchange"], "symbol": market["symbol"],
             "timeframe": market["timeframe"], "source": market["source"],
