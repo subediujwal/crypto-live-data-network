@@ -369,3 +369,10 @@ PR #121 is **useful but not essential; do not merge wholesale**. Its good parts 
 - It adds an additional CORS origin whose ownership/need is not verified against the authorized production frontend.
 - The 934-line application diff overlaps several other PRs and increases merge risk.
 Retain the provider gates and candle helper as candidate components for later extraction after tests and licensing review. Do not merge PR #121 as a unit.
+
+
+### Additional Render request-log evidence
+
+- Render app logs include repeated external requests to `/api/v1/candles/coinbase/BTC-USD?granularity=ONE_HOUR` that returned HTTP 200 on 2026-12-24. This confirms the Coinbase candle endpoint was publicly reachable and returned successful HTTP responses at that time; it does not prove the observations were fresh or that redistribution/AI use was licensed.
+- Render app logs also include external requests to Binance `/api/v1/last-trade/binance/*`, `/api/v1/analysis/binance/*`, and `/api/v1/stats/24h/binance/*` returning HTTP 503 on 2026-12-24 and 2026-12-25. The application logs do not include the underlying provider error/status, so the reason for these 503 responses is not confirmed by Render logs. Separate owner-supplied UI evidence reported Binance HTTP 418 and zero completed candles; treat that as historical owner evidence, not a fresh provider probe.
+- Searching application logs for explicit `418 Client Error` / `HTTP Error 418` messages returned no records. No Bybit request or successful Bybit candle/trade retrieval was observed in the queried Render logs.
