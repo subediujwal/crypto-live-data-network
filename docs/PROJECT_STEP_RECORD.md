@@ -1467,3 +1467,17 @@ Known gaps:
 - Render confirms the new instance started, passed `/api/v1/health` checks, and returned HTTP 200 for its root-page health request. No user-originated request for the new fingerprinted asset URLs has yet appeared in the logs, so actual client-side rendering remains pending confirmation.
 - GitHub Actions run `51767951275` failed before runner allocation: job `160038259784` has `steps=[]`, `runner_id=0`, and no runner name. Automated tests were NOT executed; do not claim they passed. The regression test is committed at `tests/test_homepage_cache_busting.py`.
 - Next verification: owner should open the production homepage once after this release. Check Render logs for HTTP 200 on the two fingerprinted static asset URLs; if they appear, the browser fetched the new CSS and JavaScript. Ask the owner whether the redesigned dark dashboard is now visible. Do not make another deployment unless evidence shows a remaining defect.
+
+
+### 2026-12-25 — Private multi-timeframe Analyst server-time and provenance hardening
+
+- [x] Re-audited the private analyst route and found it requested Binance candle windows without passing an exchange clock; report eligibility was too reliant on sample size.
+- [x] Added candle timestamp/continuity/OHLCV validators with timezone-aware boundaries, Binance inclusive close-time convention, gaps/duplicates/order rejection, finite/positive OHLC, non-negative volume and boolean rejection.
+- [x] Added strict server-clocked raw candle cache path for the private Analyst; recompute finality against current Binance server time on every raw-cache read and calculate indicators only after validation.
+- [x] Keep strict raw candle cache distinct from the legacy locally clocked indicator cache.
+- [x] Invalidate Binance server-time cache when HTTP 403/418/429/451 restrictions are observed.
+- [x] Strengthen analyst report normalization: venue/symbol/timeframe, exchange-clock finality, last-close source timestamp, completed-only flags, source/receipt freshness and exact indicator sample-count equality are mandatory for each successful timeframe.
+- [x] Add focused integrity and adapter tests; align report fixtures to consistent 2026 exchange-clock metadata.
+- [x] Add docs/research/ANALYST_SERVER_TIME_AUDIT_2026-12-25.md and extend DATA_CONTRACT.
+- [ ] Exact-head focused/full pytest and frontend suite have not executed; GitHub Actions runner allocation remains blocked. No passing test result claimed.
+- [ ] Verify permitted live Binance server-time/candle semantics, full private route output and desktop/iPhone layout. No production merge/deploy, spending, secrets or trading actions.

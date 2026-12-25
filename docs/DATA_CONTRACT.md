@@ -210,3 +210,22 @@ The hourly JSON files are currently written into a private GitHub repository. Pu
 - Bybit V5 kline responses carry an exchange response timestamp. Candle completion is classified against that timestamp; missing server time is rejected. Candle timestamps are bucket boundaries, not latest-trade timestamps, and `live_verified` remains false.
 - Technical analysis excludes incomplete candles. The current MACD(12,26,9) signal calculation requires at least 34 completed observations; fewer candles are unavailable rather than filled or extrapolated.
 - The hourly GitHub Actions workflow no longer runs on a cron schedule. It is available only through manual workflow dispatch for optional archival.
+
+
+## Private multi-timeframe analyst — exchange-clock provenance
+
+The private five-timeframe Analyst report (15m, 1h, 4h, 6h and 1d) uses Binance Spot candles only. Every timeframe must have a fresh Binance server-time observation before candle finality is accepted. Missing/invalid server time or HTTP 403/418/429/451 produces an unavailable timeframe; the analyst does not fall back to local receipt time or another candle venue to bypass a restriction.
+
+The strict analyst path uses a separate raw-candle cache key from the legacy local-clock analysis path. Raw cached candles are deep-copied and their completion flags are recomputed against the current Binance server time on every read. Indicator calculation occurs only after venue/symbol/timeframe identity, timezone-aware aligned boundaries, Binance inclusive close-time convention, candle continuity, OHLCV integrity, receipt freshness and completed-candle count have been checked.
+
+Directional report eligibility requires every timeframe row to include:
+- `exchange=binance` and the requested symbol;
+- `completion_time_reference=exchange_server_time` and a valid timezone-aware completion clock timestamp;
+- a positive integer `source_timestamp` equal to `latest_completed_candle_close_time` (Unix milliseconds);
+- `completed_candles_only=true` on both row and indicator output;
+- `analysis_candle_count` exactly equal to indicator `sample_size` and at least 34;
+- a completed-candle source age no greater than the interval plus 15 seconds and a receipt age between -5 and +30 seconds.
+
+A timeframe without any required evidence is marked unavailable and excluded from the successful evidence set; it cannot contribute to a directional report. Historical candle data remains `live_verified=false`. Full source audit: `docs/research/ANALYST_SERVER_TIME_AUDIT_2026-12-25.md`.
+
+**Verification status:** The focused regression tests are added but the exact-head test suite has not executed because GitHub Actions runners have not been allocated (`runner_id=0`, `steps=[]`). No full pytest or live Binance verification is claimed.

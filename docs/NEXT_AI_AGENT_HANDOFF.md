@@ -1,3 +1,15 @@
+## Current checkpoint — Private multi-timeframe Analyst finality (2026-12-25)
+
+- Feature branch: `feat/analyst-server-time-finality-audit-20261225`, based on `main`; no merge/deployment. Continue only in `subediujwal/crypto-live-data-network`, never the retired `New-research` project.
+- Scope: private five-timeframe Analyst route (15m/1h/4h/6h/1d), separate from the single-timeframe TA work in draft PR #115.
+- The timeframe loader fetches Binance server time before requesting candles and passes it into a strict shared helper. Strict raw candle cache is separate from the older local-clock analysis cache; cached raw candles are copied and completion reclassified with the current exchange clock on every read.
+- Strict validation before indicators: correct Binance venue/request symbol/timeframe; fixed interval boundaries and inclusive close timestamp; timezone-aware chronology and no gaps; finite/valid OHLCV with bool rejection; at least 34 completed candles; max source age interval+15s; receipt age -5 to +30s. No local-time fallback or cross-venue bypass.
+- Report normalization requires source venue/symbol, exchange server-time reference, source timestamp matching last completed close, completed-only flags, receipt/source freshness and exact analysis sample-count match. Missing evidence becomes unavailable and cannot contribute to a directional report.
+- Binance adapter clears its cached server time on HTTP 403/418/429/451. Regression tests added to `tests/test_analyst_data_integrity.py`, `tests/test_analyst.py`, `tests/test_binance_adapter.py`.
+- Audit and contract docs: `docs/research/ANALYST_SERVER_TIME_AUDIT_2026-12-25.md`, `docs/DATA_CONTRACT.md`.
+- Tests: NOT VERIFIED. No tests have executed on this branch; existing GitHub Actions runner failures have zero runner/steps, and local clone/runtime is unavailable. Live Binance and desktop/iPhone checks remain pending.
+- Next: complete final source/fixture consistency check, update docs/checklist/step record, create draft PR, inspect exact-head CI. Do not merge/deploy or spend money.
+
 # Next AI Agent Handoff — Crypto Live Data Network
 
 **Current status — 2026-12-25 (verified from GitHub main)**

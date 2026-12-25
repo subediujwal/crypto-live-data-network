@@ -270,3 +270,27 @@ def test_http451_access_restriction_pauses_all_binance_endpoints():
         adapter.get_klines("BTCUSDT", "1h", 100)
     assert second.value.status_code == 451
     assert len(calls) == 1
+
+def test_access_restriction_invalidates_previously_cached_server_time():
+    calls = []
+
+    def http_get(url, timeout):
+        calls.append(url)
+        if url.endswith("/api/v3/time"):
+            return json.dumps({"serverTime": 1_700_000_000_000}).encode("utf-8")
+        raise ExchangeDataError("region restricted", status_code=451, retry_after="60")
+
+    adapter = BinanceSpotAdapter(http_get=http_get)
+    assert adapter.get_server_time_ms() == 1_700_000_000_000
+
+    with pytest.raises(ExchangeDataError) as restriction:
+        adapter.get_recent_trade("BTCUSDT")
+    assert restriction.value.status_code == 451
+
+    # The cached exchange clock must be cleared so a following analyst request
+    # receives the shared cooldown instead of using a prior server-time value.
+    with pytest.raises(ExchangeDataError) as retry:
+        adapter.get_server_time_ms()
+    assert retry.value.status_code == 451
+    assert retry.value.retry_after == "60"
+    assert len(calls) == 2

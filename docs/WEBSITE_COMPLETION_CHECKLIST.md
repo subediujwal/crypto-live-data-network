@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-25  
 **Repository:** `subediujwal/crypto-live-data-network`  
-**Active development branch:** `main`  
+**Active development branch:** `feat/analyst-server-time-finality-audit-20261225` (analyst finality audit; not merged)
 **Purpose:** The single durable source of truth for unfinished website work. Read this file before every website task, verify the current repository state, complete items in order, run audits/tests, then update this file and `docs/NEXT_AI_AGENT_HANDOFF.md` before moving to the next item.
 
 ## Completion standard
@@ -100,6 +100,17 @@ These four items were explicitly added by the owner and are urgent. Inspect the 
 - [ ] Add/retain deterministic unit and API tests for every eligibility and rejection condition. Coverage has been expanded, but exact-head CI is still blocked by GitHub Actions runner allocation (`runner_id=0`, no steps/logs).
 - [ ] Exercise read-only live public endpoints from the permitted environment; document HTTP status, source, receipt time and any regional/provider restrictions. Never bypass 451/region blocks.
 
+
+
+#### Private five-timeframe Analyst finality
+- [x] Pass fresh Binance server time into each 15m/1h/4h/6h/1d timeframe retrieval; never use local-clock completion for analyst eligibility.
+- [x] Separate raw server-clocked candle cache from legacy local-clock analysis cache; re-evaluate cached candle finality on every read before indicators.
+- [x] Validate Binance venue/symbol/timeframe, candle alignment/continuity, inclusive close-time convention, OHLCV correctness, completed-candle count and source/receipt freshness before indicator calculation.
+- [x] Require server-clock provenance, matching last-completed source timestamp, completed-only flags and exact indicator sample-count equality in report normalization. Exclude invalid rows from directional evidence.
+- [x] Invalidate cached Binance server time on HTTP 403/418/429/451 and fail closed without alternate-venue fallback.
+- [x] Add focused regression tests for finality, cache reclassification, malformed candles, restrictions, missing provenance and sample-count mismatch.
+- [ ] Execute focused/full backend tests on exact branch head; Actions runner allocation remains blocked and no tests have executed.
+- [ ] Verify read-only live Binance semantics and actual private endpoint responses; then review desktop/iPhone behavior.
 ### Step 3 — Make research discovery and coin coverage dependable (P1)
 - [ ] Test global search across common names, tickers, provider IDs, ambiguous tickers, pagination and zero-result queries.
   - In progress: PR #86 adds exact numeric provider-ID lookup via CoinLore `/price/?ids=...` and fixtures for name/ticker/slug/ID/ambiguous/zero results. Exact-head CI is pending because GitHub Actions failed before runner allocation; keep this checkbox open.
