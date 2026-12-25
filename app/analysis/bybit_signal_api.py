@@ -31,6 +31,10 @@ def create_bybit_signal_router(adapter):
         trade_future = _BYBIT_SIGNAL_EXECUTOR.submit(adapter.get_recent_trade, normalized, 30, "spot")
         all_futures = [*futures.values(), trade_future]
         done, pending = wait(all_futures, timeout=_BYBIT_SIGNAL_TIMEOUT_SECONDS)
+        # Cancel work that has not started when the bundle deadline expires.
+        # Running urllib requests retain their own finite adapter timeout.
+        for future in pending:
+            future.cancel()
         markets, errors = {}, []
         for interval, future in futures.items():
             if future not in done:
