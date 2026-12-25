@@ -431,6 +431,7 @@ def test_dashboard_uses_coinbase_event_time_prices_without_background_polling():
 
 def test_bybit_and_kraken_ticker_routes_keep_exchange_identity(monkeypatch):
     from app import main
+    monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", True)
     monkeypatch.setattr(main.bybit_adapter, "get_ticker", lambda symbol, category: {
         "exchange": "bybit", "symbol": symbol, "category": category,
         "last_price": "65000", "live_verified": False
@@ -560,6 +561,7 @@ def test_asset_research_page_is_shareable():
 
 def test_multi_timeframe_uses_bybit_only_for_failed_binance_interval(monkeypatch):
     from app import main
+    monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", True)
     from app.exchanges.binance import ExchangeDataError
 
     candles = []
@@ -605,6 +607,7 @@ def test_multi_timeframe_uses_bybit_only_for_failed_binance_interval(monkeypatch
 
 def test_research_summary_uses_bybit_candles_without_mixing_binance_trade(monkeypatch):
     from app import main
+    monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", True)
     from app.exchanges.binance import ExchangeDataError
 
     candles = []
@@ -643,6 +646,7 @@ def test_research_summary_uses_bybit_candles_without_mixing_binance_trade(monkey
 
 def test_bybit_candle_api_route_keeps_venue_and_historical_status(monkeypatch):
     from app import main
+    monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", True)
 
     monkeypatch.setattr(main.bybit_adapter, "get_klines", lambda symbol, interval, limit, category="spot": {
         "exchange": "bybit", "symbol": symbol, "category": category, "timeframe": interval,
@@ -858,3 +862,23 @@ def test_request_budget_metrics_endpoint_requires_private_auth(monkeypatch):
     assert "coin-research" in body["budgets"]
     assert "analysis-candles" in body["budgets"]
     assert body["budgets"]["coin-research"]["allowed_total"] >= 0
+
+
+def test_bybit_public_endpoints_fail_closed_when_provider_access_is_disabled(monkeypatch):
+    from app import main
+
+    monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", False)
+    monkeypatch.setattr(main.bybit_adapter, "get_ticker", lambda *a, **k: (_ for _ in ()).throw(
+        AssertionError("Bybit must not be called while provider access is disabled.")
+    ))
+    monkeypatch.setattr(main.bybit_adapter, "get_klines", lambda *a, **k: (_ for _ in ()).throw(
+        AssertionError("Bybit must not be called while provider access is disabled.")
+    ))
+
+    ticker = client.get("/api/v1/market/bybit/BTCUSDT?category=spot")
+    candles = client.get("/api/v1/candles/bybit/BTCUSDT?interval=1h&limit=50")
+    assert ticker.status_code == candles.status_code == 503
+    assert ticker.json()["detail"]["provider_access_enabled"] is False
+    assert candles.json()["detail"]["provider_access_enabled"] is False
+    assert ticker.json()["detail"]["data_status"] == "unavailable"
+    assert candles.json()["detail"]["data_status"] == "unavailable"
