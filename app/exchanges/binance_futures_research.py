@@ -85,7 +85,7 @@ class BinanceFuturesResearchAdapter:
                 "Unable to reach Binance USD-M Futures public market-data API."
             ) from exc
 
-    def _get_json(self, path: str, params: dict | None = None):
+    def _get_json(self, path: str, params: dict | None = None, *, on_request=None):
         query = urlencode(params or {})
         url = f"{self.base_url}{path}" + (f"?{query}" if query else "")
         with self._request_lock:
@@ -97,6 +97,8 @@ class BinanceFuturesResearchAdapter:
                     retry_after=str(max(1, int(remaining + 0.999))),
                 )
             try:
+                if on_request is not None:
+                    on_request()
                 raw = self._http_get(url, self.timeout_seconds)
             except BinanceFuturesResearchError as exc:
                 if exc.status_code in (403, 418, 429, 451) or (exc.status_code is not None and 500 <= exc.status_code < 600):
@@ -180,9 +182,12 @@ class BinanceFuturesResearchAdapter:
         return max(valid) if valid else None
 
     def _section(self, name: str, path: str, params: dict | None = None,
-                 expected_type=None, max_age_ms: int | None = None) -> dict:
+                 expected_type=None, max_age_ms: int | None = None, *, on_request=None) -> dict:
         try:
-            payload, url = self._get_json(path, params)
+            if on_request is None:
+                payload, url = self._get_json(path, params)
+            else:
+                payload, url = self._get_json(path, params, on_request=on_request)
             if expected_type and not isinstance(payload, expected_type):
                 raise BinanceFuturesResearchError(f"Binance returned an invalid {name} response shape.")
             # Receipt time must be captured after the upstream response arrives.
@@ -575,8 +580,13 @@ class BinanceFuturesResearchAdapter:
                         "freshness": {"status": "unavailable", "age_ms": None, "max_age_ms": max_age_ms},
                         "data": None, "error": None,
                     }
-                endpoint_attempt_count += 1
-                result = self._section(name, path, params, expected_type, max_age_ms)
+                def count_attempt():
+                    nonlocal endpoint_attempt_count
+                    endpoint_attempt_count += 1
+
+                result = self._section(
+                    name, path, params, expected_type, max_age_ms, on_request=count_attempt
+                )
                 error = result.get("error")
                 if isinstance(error, dict) and error.get("upstream_status") in (403, 418, 429, 451):
                     restriction["error"] = dict(error)
@@ -621,9 +631,14 @@ class BinanceFuturesResearchAdapter:
                         "data": None, "error": None,
                     }
                 else:
-                    endpoint_attempt_count += 1
+                    def count_candle_attempt():
+                        nonlocal endpoint_attempt_count
+                        endpoint_attempt_count += 1
+
                     try:
-                        payload, source_url = self._get_json("/fapi/v1/klines", params)
+                        payload, source_url = self._get_json(
+                            "/fapi/v1/klines", params, on_request=count_candle_attempt
+                        )
                         received = datetime.now(timezone.utc).isoformat()
                         candle_section = self._closed_candles(
                             payload, server_time_ms, interval, received,
