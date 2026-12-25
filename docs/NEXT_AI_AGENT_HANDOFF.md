@@ -1274,3 +1274,11 @@ See `docs/research/MANUAL_CONTINUATION_AUDIT_2026-12-25.md` for the exact read-o
 - Focused local-to-session verification: app.js parsed in V8; the extracted homepage renderer was executed with a controlled response and verified conditional badge, trigger, invalidation, targets, activation rule, HOLD, partial status and 60-second retry interval. This is not the Node test suite.
 - Live Binance provider verification, desktop/iPhone browser verification, exact-head full CI, independent review and deployment remain open. Production deployment is still gated by explicit owner approval.
 - Audit: docs/research/HOMEPAGE_SIGNALS_AUDIT_2026-12-25.md.
+
+
+## 2026-12-25 — Homepage manual refresh cooldown
+
+- Found that the home-page Reload latest button only re-requested the API and could still receive the five-minute cached response. Fixed the semantics: it now calls /api/v1/analysis/homepage-signals?force_refresh=true.
+- Backend force refresh bypasses a still-valid complete/partial cache only after a 60-second process-local cooldown; within that cooldown the cached response is returned. The shorter 60-second partial and 15-second all-unavailable cache TTLs remain authoritative.
+- Added backend regression for first scan, immediate forced cached response, and forced re-scan after cooldown; added frontend regression asserting the manual button sends force_refresh=true. README and audit updated.
+- Focused JavaScript V8 syntax parse and renderer execution passed for the current application code; these are not the repository Node tests. Full pytest/Node CI remains blocked by GitHub Actions jobs failing with no exposed steps. Keep PR #93 draft and do not merge/deploy.
