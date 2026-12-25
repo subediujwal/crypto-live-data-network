@@ -74,3 +74,11 @@ This avoids promising a scheduled hourly run or implying that a browser timer co
 - Hourly history summaries retain the same source semantics, source age, raw/completed/requested counts and freshness metadata.
 - The on-demand branch contains no archival workflow or cron schedule. The separate draft PR #118 proposing scheduled persistence is not active and has not been merged/deployed.
 - Added regressions for Binance boolean/fractional timestamp and trade-count rejection, Bybit server-time and timestamp validation, cache-hit clock revalidation, stale cached-candle rejection, Bybit fallback source semantics, hourly history freshness, and UI completed-candle labels. All tests remain NOT VERIFIED until a runner executes them.
+
+
+
+### Exact-head verification checkpoint — 2026-12-25
+- Latest PR #117 head after the memory/handoff/checklist/audit updates: `ffb1d6429c3526b03f4492cfc80760670ace6a29`.
+- Exact-head PR Actions run `51807615154` / job `160164986742` completed failure before runner allocation: `runner_id=0`, `steps=[]`. No checkout, dependency installation, pytest, Node syntax check or frontend test ran.
+- The earlier code-head run `51807377977` / job `160164252926` had the same no-runner result. No test pass is claimed.
+- The on-demand hourly source-integrity implementation is committed, but remains draft and unmerged. Provider licensing, live public-endpoint verification, desktop/iPhone visual review and exact-head test execution remain open.
