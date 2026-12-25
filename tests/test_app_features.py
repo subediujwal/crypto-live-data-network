@@ -1111,3 +1111,24 @@ def test_request_budget_metrics_endpoint_requires_private_auth(monkeypatch):
     assert "coin-research" in body["budgets"]
     assert "analysis-candles" in body["budgets"]
     assert body["budgets"]["coin-research"]["allowed_total"] >= 0
+
+
+
+def test_analysis_route_marks_full_raw_window_partial_when_last_candle_is_forming(monkeypatch):
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    monkeypatch.setattr(main_module.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
+    monkeypatch.setattr(
+        main_module.binance_adapter, "get_klines",
+        lambda symbol, interval, limit, *, server_time_ms=None:
+            _cache_test_market(symbol, interval, limit, server_time_ms),
+    )
+
+    response = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1h&limit=60")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["input_candles"] == 60
+    assert body["completed_candles"] == 59
+    assert body["analysis"]["sample_size"] == 59
+    assert body["data_status"] == "partial_candle_window"
+    assert body["freshness"]["status"] == "partial"
