@@ -1531,3 +1531,5 @@ Known gaps:
 - Final exact-head Actions check: PR #123 run `51827424630` and PR #124 run `51827677722` both failed before job steps/logs (`steps=null`, `logs_url=null`). No CI tests executed; cause not exposed.
 
 - PR #126 follow-up fixed a discovered null-cache-age bug: missing `cache_age_seconds` now displays `age unavailable`, not `0s`. Added a regression test. Updated app.js/test file compiled; 13 targeted V8 checks passed. Full Node/mobile/browser suites remain unrun.
+
+- Latest exact-head Actions runs after the data-contract and cache-age fixes: PR #124 run `51827959965` and PR #126 run `51827862704` both failed with `steps=null` and `logs_url=null`; no CI tests executed.
