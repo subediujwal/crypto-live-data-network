@@ -98,3 +98,22 @@ def test_ttl_cache_rejects_invalid_configuration():
         TTLCache(ttl_seconds=0)
     with pytest.raises(ValueError):
         TTLCache(ttl_seconds=1, max_entries=0)
+
+
+def test_ttl_cache_single_flight_wait_obeys_timeout():
+    cache = TTLCache(ttl_seconds=10, max_entries=4)
+    entered = threading.Event()
+    release = threading.Event()
+
+    def slow_factory():
+        entered.set()
+        assert release.wait(timeout=2)
+        return "ready"
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(cache.get_or_create, "shared", slow_factory)
+        assert entered.wait(timeout=2)
+        with pytest.raises(TimeoutError, match="shared cache load"):
+            cache.get_or_create("shared", lambda: "unused", timeout_seconds=0.01)
+        release.set()
+        assert first.result(timeout=2)[0] == "ready"
