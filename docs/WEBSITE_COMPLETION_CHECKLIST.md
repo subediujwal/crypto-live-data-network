@@ -511,3 +511,21 @@ Known gaps:
 - Exact-head Actions run `51710218500` failed before any steps executed; the job had zero steps and no retrievable logs. No test result can be claimed.
 - Isolated checks passed for candle close conventions, interval alignment/gap rejection, analyst evidence eligibility, TTLCache single-flight timeout, and Binance price float-range validation. These are not repository pytest results.
 - Full backend pytest, FastAPI BUY/SELL/HOLD route integration, exact-head frontend tests and compile checks remain outstanding. Keep PR #88 draft; do not merge or deploy.
+
+
+## 2026-12-25 — Manual Render and CI continuation checkpoint
+
+- [x] Read-only Render log check: root page, CSS, JavaScript and health endpoint return HTTP 200.
+- [x] Confirmed health endpoint is process health only; it does not verify live upstream data.
+- [x] Confirmed deployed commit `b59541ace443f72e92504773c18f96427c7bc421` and main `31360f508b113958b7a7010fd2c3761efe1fe781` is 207 commits ahead.
+- [x] Confirmed Render auto-deploy is disabled; no production deployment was triggered.
+- [x] Confirmed latest main and PR #88 Actions attempts failed before runner allocation (`runner_id=0`, empty steps); these are not test execution results.
+- [x] Manually inspected PR #88 deadline/cache protections; automated verification remains blocked.
+- [ ] Owner checks GitHub Actions allowance/billing without authorizing paid spend.
+- [ ] Run full exact-head PR #88 workflow when a runner is available.
+- [ ] Complete independent review before merging PR #88.
+- [ ] Continue Technical Analysis and Hourly Analysis audits.
+- [ ] Resolve provider public-display licensing before public release.
+- [ ] Obtain explicit approval before production deployment.
+
+See `docs/research/MANUAL_CONTINUATION_AUDIT_2026-12-25.md`.
