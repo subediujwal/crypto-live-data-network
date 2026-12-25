@@ -74,7 +74,7 @@ That is useful code, not production proof. No Bybit live response was obtained. 
 PR #123 adds a dedicated endpoint:
 `GET /api/v1/analysis/bybit-signal/{symbol}`
 
-The draft implementation requires all three Bybit Spot windows and a fresh Bybit Spot trade for the exact same symbol, validates timestamps/finality/continuity/OHLCV, and fails closed to HOLD. It has no order execution. It remains draft pending test execution, live smoke verification, and licensing clearance.
+The draft implementation requires all three Bybit Spot windows and a fresh Bybit Spot trade for the exact same symbol, validates timestamps/finality/continuity/OHLCV, and fails closed to HOLD. It now distinguishes `insufficient_data`, `no_trade`, `potential_setup_awaiting_confirmation`, and `verified_actionable_setup`; BUY/SELL is emitted only after a completed 4h close and current Bybit trade remain beyond the prior 20-candle breakout trigger. It has no order execution. It remains draft pending test execution, live smoke verification, and licensing clearance.
 
 **Audit change on the PR branch:** isolated the Bybit signal route from the shared `analysis-candles` budget into a dedicated process-local budget of 6 requests per 60 seconds, and added a regression assertion. Commits:
 - `4d9e75b75efb015167162a8d0a996ec908555010` — budget isolation
@@ -189,7 +189,7 @@ Every tool must return source, symbol, venue, timeframe, source timestamp, recei
 
 - Main-head push runs `51817737583` and `51814950347` completed as failures.
 - Their jobs returned `steps=null`; no test command executed.
-- PR #123 exact-head runs `51821337259`, `51823438515` (push), and `51823443782` (pull request) failed with `steps=null`; none reached a test step.
+- PR #123 exact-head runs `51821337259`, `51823438515`, `51823443782`, `51824827960` (push), and `51824830437` (pull request) failed with `steps=null` and no job logs. PR #124 run `51824220282`, PR #125 run `51823934429`, PR #126 run `51824198074`, and PR #127 run `51824397794` have the same no-step/no-log failure. These match the previously documented runner-allocation blocker in issue #112; no test assertion has run.
 - These results are runner provisioning/allocation failures, not test assertion failures. They are **not** evidence that tests pass or fail.
 
 ### Local execution
@@ -211,7 +211,12 @@ No pull request was merged or closed during this audit.
 
 | PR | Classification | Takeover decision |
 |---:|---|---|
-| #123 | Required for deadline | Keep draft; review and test dedicated Bybit 1h/4h/6h path; live and licence gates remain |
+| #123 | Required for deadline | Keep draft; review and test dedicated Bybit 1h/4h/6h path, strict setup classification and activation trigger; live and licence gates remain |
+
+| #124 | Required audit record | Draft takeover audit and release-gate documentation; no production change |
+| #125 | Required frontend recovery | Draft homepage process-health refresh and truthful on-demand hourly research UI |
+| #126 | Required frontend recovery | Draft null-safe Technical Analysis indicators and regression tests |
+| #127 | Required data-integrity hardening | Draft strict Bybit response symbol/category and recent-trade identity validation |
 | #115 | Required / useful | Review for Technical Analysis server-time finality, candle continuity and null-safe UI |
 | #90 | Useful, overlapping | Compare with #115/#117; consolidate only after exact diff review |
 | #88 | Useful | Reuse fail-closed signal hardening where compatible |
@@ -302,3 +307,8 @@ These are separate draft pull requests against the same main baseline; none is m
 - `loadHealth()` was called on initial homepage load and on the overview view only; there was no periodic refresh. PR #125 adds a 30-second timer while the homepage is visible and an immediate refresh on tab visibility restoration. It only calls the local health and data-quality endpoints; it does not claim to probe exchanges.
 - The Hourly Research UI stated "Automatic Research · Hourly Target", "Waiting for scheduled report", and computed a "next scheduled check" from the report timestamp. The checked-in workflow is manual-dispatch-only. PR #125 corrects the wording and shows the returned server cache state/age. "Reload latest report" does not force upstream regeneration; it reloads the latest server snapshot.
 - The Technical Analysis renderer directly called `.toFixed()` on RSI, MACD, MACD signal, ATR, momentum and realized-volatility values, and dereferenced nested Bollinger/support/resistance fields without null checks. PR #126 replaces these paths with null-safe formatters and missing-field handling. The new regression cases are committed but not executed.
+
+### Additional data-integrity issue found during source review
+The main-branch Bybit adapter validates individual OHLCV bounds but accepts kline result payloads without requiring the response-level symbol/category and accepts recent-trade rows with a missing symbol. PR #127 adds fail-closed identity validation and fixtures. This is a source-level fix only; exact-head CI is blocked and no live Bybit response has been verified.
+
+The existing Binance Spot adapter validates positive OHLC prices and non-negative volume but does not independently enforce the full candle relation (high must bound open/close/low and low must bound open/close/high). The Bybit primary path revalidates OHLCV in its builder; the Binance Technical Analysis path remains secondary and should receive equivalent validation if it is retained. This is not a reason to bypass Binance restrictions.
