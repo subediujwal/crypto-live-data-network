@@ -313,7 +313,9 @@ class BinanceSpotAdapter:
                 if (not change_percent.is_finite() or trade_count < 0
                         or open_time_ms < 0 or close_time_ms < open_time_ms):
                     continue
-            except (ExchangeDataError, InvalidOperation, TypeError, ValueError, OverflowError):
+                window_start = datetime.fromtimestamp(open_time_ms / 1000, timezone.utc).isoformat()
+                window_end = datetime.fromtimestamp(close_time_ms / 1000, timezone.utc).isoformat()
+            except (ExchangeDataError, InvalidOperation, TypeError, ValueError, OverflowError, OSError):
                 continue
             rows.append({
                 "symbol": symbol,
@@ -321,8 +323,8 @@ class BinanceSpotAdapter:
                 "last_price": last_price,
                 "price_change_percent": str(change_percent),
                 "trade_count": trade_count,
-                "window_start": datetime.fromtimestamp(open_time_ms / 1000, timezone.utc).isoformat(),
-                "window_end": datetime.fromtimestamp(close_time_ms / 1000, timezone.utc).isoformat(),
+                "window_start": window_start,
+                "window_end": window_end,
                 "data_status": "rolling_24h_statistics_unverified",
                 "live_verified": False,
             })
