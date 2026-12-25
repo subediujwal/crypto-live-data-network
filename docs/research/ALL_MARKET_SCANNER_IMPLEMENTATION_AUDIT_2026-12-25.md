@@ -102,3 +102,15 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 
 - Stable-snapshot/UI code head `2bf6edd5d0555dc64246f1c433d1901ea9e978ed` was checked by Actions run `51777164624`; it concluded failure. Job `160067879734` returned `steps=null`; no test execution output is available. Automated tests remain NOT VERIFIED. PR comment `8064587757` records this exact evidence.
 - Current branch has subsequent documentation-only commits; no code changed after the code head above. PR #103 remains draft. No production deployment, Render source/config change, or paid resource was used.
+
+
+## Final adapter edge-case hardening
+
+- Bulk 24-hour ticker parsing now converts window boundaries inside the per-row validation block; out-of-range timestamps are skipped instead of aborting the entire all-market snapshot.
+- Market ranking uses Decimal quote-volume ordering instead of float conversion, avoiding overflow/precision loss on unusually large provider values.
+- Adapter fixture includes an extreme timestamp row to verify that malformed rows are excluded while valid markets remain available.
+
+## Exact latest code-head CI result
+
+- Code head `e5a4758272cac370cae85b331c4273eafae51f88` was checked by Actions run `51777381320`; conclusion failure, job `160068570960`, steps=null. No test output/logs exist. Automated tests remain NOT VERIFIED. PR comment `8064615946` records this.
+- PR #103 remains draft; no production merge or deployment was performed.
