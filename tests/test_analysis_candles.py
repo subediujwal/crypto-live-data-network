@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from app.analysis.candles import continuity_error, ohlc_error
+from app.analysis.candles import continuity_error, epoch_milliseconds, ohlc_error
 
 HOUR_MS = 3_600_000
 START = datetime(2026, 12, 25, 0, 0, tzinfo=timezone.utc)
@@ -87,3 +87,8 @@ def test_non_positive_or_non_finite_ohlcv_values_are_rejected(field, value):
 def test_non_object_candle_is_rejected():
     assert "not an object" in continuity_error([None], HOUR_MS)
     assert "not an object" in ohlc_error([None])
+
+
+def test_epoch_milliseconds_preserves_inclusive_millisecond_boundaries():
+    instant = START + timedelta(hours=1, milliseconds=999)
+    assert epoch_milliseconds(instant) == int(instant.timestamp()) * 1000 + 999
