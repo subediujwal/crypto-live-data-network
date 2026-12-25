@@ -1625,3 +1625,10 @@ No new provider was integrated. No free long-term public reusable feed is cleare
 - Frontend Actions run `51725651822` completed successfully on head `b4c34087a065d85069cea275afdf5463efc5ff55`: `npm install`, `npm test`, and `npm run build` all passed. The subsequent small UI error-message commit is `10241dee8515a54154f6c8329525f691b930b990` and still needs its own exact-head run.
 - Backend Actions run `51725552458` failed before runner allocation; its job has `steps: null`. It did not execute pytest or syntax checks. Backend test status remains unverified; do not call it a code/test failure or a pass.
 - No merge or production deployment has occurred. Backend PR #90 and frontend PR #5 remain draft. The live Render API still serves the prior deployed source until a separately authorized deployment is completed.
+
+
+### Final provider-migration checkpoint — 2026-12-25
+- Frontend PR #5 exact head `10241dee8515a54154f6c8329525f691b930b990` passed GitHub Actions run `51725730137`: `npm install`, `npm test`, and `npm run build` all completed successfully. Deployed homepage smoke and live Binance probe were skipped for this PR event.
+- Backend PR #90 latest source/doc head remains `c48298beea5def450c718f55a127238c0ed28324`; its latest Actions attempts fail before runner steps (`steps: null`). No backend pytest, import, or runtime test has been executed for this migration. Keep backend PR draft.
+- Provider rights remain a release gate: CoinGecko attribution is implemented, but the separate API Terms restrictions on redistribution/syndication and third-party/AI feed use have not been confirmed for this public backend JSON architecture. A non-commercial purpose and attribution alone do not clear those rights. Obtain written confirmation or restrict the API to a permitted private/processor arrangement before enabling public ChatGPT-facing feed access.
+- No merge, Render deployment, API key configuration, paid service, or trading action occurred. Both PRs remain draft; production website and API are unchanged.
