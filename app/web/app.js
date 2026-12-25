@@ -217,7 +217,7 @@ function renderHomeMarketBoard(data){
  const seen=new Set();const unique=valid.filter(c=>{const id=String(c.id||c.symbol).toLowerCase();if(seen.has(id))return false;seen.add(id);return true;});
  const assetMarkup=c=>{
   const change=changeOf(c);
-  return '<div class="home-asset-row" role="button" tabindex="0" data-home-asset="'+safe(c.id||"")+'" data-home-rank="'+safe(c.market_cap_rank||"")+'">'+coinLogo(c)+'<span class="home-asset-name"><b>'+safe(c.name)+'</b><small>'+safe(String(c.symbol).toUpperCase())+' · #'+safe(c.market_cap_rank??"—")+'</small></span><span class="home-asset-price">'+fmt(c.price_usd)+'</span><span class="home-asset-change '+(change>0?"positive":change<0?"negative":"")+'">'+(Number.isFinite(change)?((change>0?"+":"")+change.toFixed(2)+"%"):"—")+'</span></div>';
+  return '<div class="home-asset-row" role="button" tabindex="0" data-home-asset="'+safe(c.id||"")+'" data-home-rank="'+safe(c.market_cap_rank||"")+'" data-home-name="'+safe(c.name)+'" data-home-symbol="'+safe(String(c.symbol||"").toUpperCase())+'">'+coinLogo(c)+'<span class="home-asset-name"><b>'+safe(c.name)+'</b><small>'+safe(String(c.symbol).toUpperCase())+' · #'+safe(c.market_cap_rank??"—")+'</small></span><span class="home-asset-price">'+fmt(c.price_usd)+'</span><span class="home-asset-change '+(change>0?"positive":change<0?"negative":"")+'">'+(Number.isFinite(change)?((change>0?"+":"")+change.toFixed(2)+"%"):"—")+'</span></div>';
  };
  const homeMoverResult=buildMarketMoverLists(data,5);
  const gainers=homeMoverResult.gainers,losers=homeMoverResult.losers;
@@ -584,6 +584,16 @@ if($("resource-menu-close"))$("resource-menu-close").addEventListener("click",cl
 if(menuBackdrop)menuBackdrop.addEventListener("click",closeResourceMenu);
 document.addEventListener("keydown",event=>{if(event.key==="Escape")closeResourceMenu();});
 
+function matchExactCoinProfile(candidates,name,symbol){
+ const expectedName=String(name||"").trim().toLowerCase(),expectedSymbol=String(symbol||"").trim().toUpperCase();
+ if(!expectedName||!expectedSymbol)return {status:"not_found",coin:null,count:0};
+ const matches=(Array.isArray(candidates)?candidates:[]).filter(coin=>
+  coin&&typeof coin==="object"&&/^\d{1,20}$/.test(String(coin.id||""))&&
+  String(coin.name||"").trim().toLowerCase()===expectedName&&
+  String(coin.symbol||"").trim().toUpperCase()===expectedSymbol
+ );
+ return {status:matches.length===1?"exact":matches.length>1?"ambiguous":"not_found",coin:matches.length===1?matches[0]:null,count:matches.length};
+}
 function openAssetResearchInNewTab(assetId,rank=0){
  const id=String(assetId||"");
  if(!/^\d{1,20}$/.test(id))return;
@@ -597,17 +607,18 @@ async function openHomeAssetResearch(row){
  const providerId=String(row.dataset.homeAsset||"");
  const rank=Number(row.dataset.homeRank)||0;
  if(/^\d{1,20}$/.test(providerId)){openAssetResearchInNewTab(providerId,rank);return;}
- const ticker=String(row.querySelector(".home-asset-name small")?.textContent||"").split("·")[0].trim().toUpperCase();
- if(!/^[A-Z0-9]{2,15}$/.test(ticker)){return;}
+ const name=String(row.dataset.homeName||"").trim(),symbol=String(row.dataset.homeSymbol||"").trim().toUpperCase();
+ if(!name||!/^[A-Z0-9]{2,15}$/.test(symbol))return;
  const tab=window.open("about:blank","_blank");
  if(!tab){$("home-market-status").textContent="Allow pop-ups to open coin research";return;}
  try{
   tab.opener=null;
-  const params=new URLSearchParams({search:ticker,page:"1",limit:"20"});
+  const params=new URLSearchParams({search:name,page:"1",limit:"20"});
   const result=await get("/api/v1/coins?"+params.toString());
-  const matches=Array.isArray(result.coins)?result.coins.filter(c=>String(c.symbol||"").toUpperCase()===ticker&&/^\d{1,20}$/.test(String(c.id||""))):[];
-  const exact=matches.sort((a,b)=>Number(a.market_cap_rank||a.provider_rank||999999)-Number(b.market_cap_rank||b.provider_rank||999999))[0];
-  if(!exact)throw new Error("No matching CoinLore research profile was found for "+ticker+".");
+  const resolution=matchExactCoinProfile(result.coins,name,symbol);
+  if(resolution.status==="ambiguous")throw new Error("Multiple exact name/symbol matches were found. Use Market search to choose the correct provider ID.");
+  if(resolution.status!=="exact")throw new Error("No exact name/symbol match was found. Use Market search to choose the correct provider ID.");
+  const exact=resolution.coin;
   tab.location.replace("/asset/"+encodeURIComponent(exact.id)+(rank?"?rank="+rank:""));
  }catch(error){
   tab.close();
@@ -899,7 +910,7 @@ function searchResultsMarkup(term,assets=[]){
  const resources=RESOURCE_ITEMS.filter(item=>(item.title+" "+item.description+" "+item.keywords).toLowerCase().includes(q)).slice(0,5);
  const rows=[];
  resources.forEach(item=>rows.push('<button class="search-result" type="button" role="option" data-search-resource="'+item.id+'"><span class="search-result-icon">'+item.icon+'</span><span><b>'+safe(item.title)+'</b><small>'+safe(item.description)+'</small></span></button>'));
- assets.forEach(coin=>rows.push('<button class="search-result" type="button" role="option" data-search-coin-id="'+safe(coin.id)+'" data-search-rank="'+safe(coin.market_cap_rank??coin.provider_rank??"")+'"><span class="search-result-icon">'+safe(String(coin.symbol||"?").slice(0,3).toUpperCase())+'</span><span><b>'+safe(coin.name)+' · '+safe(coin.symbol)+'</b><small>Global catalogue · provider rank '+safe(coin.market_cap_rank??coin.provider_rank??"unranked")+'</small></span></button>'));
+ assets.forEach(coin=>rows.push('<button class="search-result" type="button" role="option" data-search-coin-id="'+safe(coin.id)+'" data-search-rank="'+safe(coin.market_cap_rank??coin.provider_rank??"")+'"><span class="search-result-icon">'+safe(String(coin.symbol||"?").slice(0,3).toUpperCase())+'</span><span><b>'+safe(coin.name)+' · '+safe(coin.symbol)+'</b><small>CoinLore ID '+safe(coin.id)+' · provider rank '+safe(coin.market_cap_rank??coin.provider_rank??"unranked")+'</small></span></button>'));
  if(!rows.length)rows.push('<div class="search-empty">No matching workspace or coin. Press Enter to search the global asset catalogue.</div>');
  return rows.join("");
 }
