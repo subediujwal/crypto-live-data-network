@@ -35,14 +35,16 @@ function renderHourlyResearch(report){
  const generated=report.generated_at?new Date(report.generated_at):null;
  const validDate=generated&&!Number.isNaN(generated.getTime());
  const ageMs=validDate?Date.now()-generated.getTime():Infinity;
- const next=validDate?new Date(generated.getTime()+3600000):null;
+ const cacheTtlSeconds=Number.isFinite(Number(report.cache_ttl_seconds))&&Number(report.cache_ttl_seconds)>0?Number(report.cache_ttl_seconds):3600;
+ const cacheAgeSeconds=Number.isFinite(Number(report.cache_age_seconds))?Math.max(0,Number(report.cache_age_seconds)):(validDate?Math.max(0,ageMs/1000):Infinity);
  $("research-generated-at").textContent=researchDate(report.generated_at)+" (local time)";
- $("research-next-at").textContent=next?researchDate(next.toISOString())+(Date.now()>next.getTime()?" · overdue":""):"Not available";
- const state=ageMs>2*3600000?"REPORT STALE":ageMs>75*60000?"SCHEDULE DELAYED":String(report.status||"unknown").toUpperCase();
+ $("research-cache-window").textContent=Math.round(cacheTtlSeconds/60)+" min cache · "+(Number.isFinite(cacheAgeSeconds)?Math.round(cacheAgeSeconds/60)+" min old":"age unavailable");
+ const stale=cacheAgeSeconds>cacheTtlSeconds;
+ const state=stale?"SNAPSHOT STALE":String(report.status||"unknown").toUpperCase();
  $("research-status").textContent=state+" · "+(report.reports||[]).length+"/"+(report.coverage||[]).length+" markets";
  const errors=Array.isArray(report.errors)?report.errors:[];
- const statusCopy=report.status==="completed"?"Latest scheduled research completed.":report.status==="partial"?"Partial research run: some markets could not be retrieved.":"The latest scheduled run could not retrieve market research.";
- $("research-message").textContent=statusCopy+(ageMs>75*60000?" The hourly schedule appears overdue; the last saved report remains visible.":"");
+ const statusCopy=report.status==="completed"?"Latest on-demand snapshot completed.":report.status==="partial"?"Partial on-demand snapshot: some markets could not be retrieved.":"The latest on-demand request could not retrieve market research.";
+ $("research-message").textContent=statusCopy+(stale?" The snapshot is older than its configured cache lifetime; reload to request a new snapshot.":"");
  const cards=(report.reports||[]).map(item=>{
   const analysis=item.technical_analysis||{};
   const quality=item.data_quality||{};
@@ -64,7 +66,7 @@ function renderHourlyResearch(report){
   const failed=errors.map(error=>safe(error.symbol)+": "+safe(error.error)).join(" · ");
   $("research-message").textContent+=" Failed markets: "+failed;
  }
- $("research-provenance").textContent="Generated "+researchDate(report.generated_at)+" · Source: Binance Spot public REST API · 1h OHLCV · "+(report.requested_candles||100)+" candles per pair · "+(report.reports||[]).length+" successful / "+errors.length+" unavailable. Candle data is historical and never marked live-verified. "+(report.limitations||[]).join(" ");
+ $("research-provenance").textContent="Generated on demand "+researchDate(report.generated_at)+" · Source: Binance Spot public REST API with separately attributed Bybit Spot fallback · 1h OHLCV · "+(report.requested_candles||100)+" candles per pair · "+(report.reports||[]).length+" successful / "+errors.length+" unavailable. Candle data is historical and never marked live-verified. "+(report.limitations||[]).join(" ");
 }
 async function loadHourlyResearch(force=false){
  if(hourlyResearchLoading||(!force&&hourlyResearchLoaded))return;
@@ -77,7 +79,7 @@ async function loadHourlyResearch(force=false){
   try{
    const history=await get(HOURLY_HISTORY_URL+"?t="+stamp,{timeoutMs:30000});
    const runs=Array.isArray(history.reports)?history.reports.slice(-6).reverse():[];
-   $("research-history").innerHTML=runs.length?runs.map(run=>'<div class="research-history-row"><span>'+safe(researchDate(run.generated_at))+'</span><b class="'+(run.status==="completed"?"positive":run.status==="partial"?"warn":"negative")+'">'+safe(String(run.status||"unknown").toUpperCase())+'</b><small>'+safe(run.symbols_completed)+' completed · '+safe(run.symbols_failed)+' unavailable</small></div>').join(""):'<span class="muted">No completed research runs recorded yet.</span>';
+   $("research-history").innerHTML=runs.length?runs.map(run=>'<div class="research-history-row"><span>'+safe(researchDate(run.generated_at))+'</span><b class="'+(run.status==="completed"?"positive":run.status==="partial"?"warn":"negative")+'">'+safe(String(run.status||"unknown").toUpperCase())+'</b><small>'+safe(run.symbols_completed)+' completed · '+safe(run.symbols_failed)+' unavailable</small></div>').join(""):'<span class="muted">No on-demand research snapshots recorded in this process yet.</span>';
   }catch(historyError){
    $("research-history").innerHTML='<span class="muted">Recent history is unavailable in this process.</span>';
   }
