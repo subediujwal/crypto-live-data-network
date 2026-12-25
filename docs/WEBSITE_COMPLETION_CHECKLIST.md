@@ -137,6 +137,7 @@ These four items were explicitly added by the owner and are urgent. Inspect only
 - [x] Require same-symbol/venue provenance, Binance server-time candle finality, contiguous intervals, minimum 50-candle windows, freshness limits, a fresh trade, fresh mark/funding, positive fresh same-symbol open interest, and a fresh same-symbol Binance Futures order book with spread no greater than 10 bps.
 - [x] Add a conditional LONG/SHORT rule requiring 5m/15m EMA trend agreement and a 1m EMA/MACD/volume trigger; otherwise return HOLD with reasons.
 - [x] Add a dedicated website workspace showing Futures contract, 1m/5m/15m provenance, trade/mark reference, spread, entry range, stop and two ATR-derived targets. No leverage is assumed and no order action exists.
+- [x] Name the workspace AI Future Trade and disclose in the UI that the current decision engine is deterministic/rules-based, not a generative AI prediction model.
 - [x] Add a manual candidate-discovery endpoint and UI shortlist of up to 10 fresh, active USDT perpetuals ranked by 24h quote volume; candidate ranking is explicitly not a directional signal, and selected pairs require separate scalping analysis.
 - [x] Add a shared process-local 12-per-minute budget across Futures research routes and a 15-second per-symbol cache.
 - [ ] Run new deterministic engine, adapter, API, request-budget and frontend regression tests on the exact branch head.
