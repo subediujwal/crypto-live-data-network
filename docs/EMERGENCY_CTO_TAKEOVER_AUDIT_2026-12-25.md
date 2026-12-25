@@ -189,7 +189,7 @@ Every tool must return source, symbol, venue, timeframe, source timestamp, recei
 
 - Main-head push runs `51817737583` and `51814950347` completed as failures.
 - Their jobs returned `steps=null`; no test command executed.
-- PR #123 exact-head runs `51821337259`, `51823438515`, `51823443782`, `51824827960`, `51824830437`, `51825482844`, `51825487591`, and latest `51826605456` (push) / `51826607297` (pull request) failed with `steps=null` and no job logs. PR #124 runs `51824978144`, `51825250702`, `51825422855`, and latest `51826350543`; PR #126 consolidated-head run `51825137398`; and PR #127 expanded-head runs `51825024559`, `51825286330`, and latest `51825523022` (attempt 2) have the same no-step/no-log failure. PR #125 run `51823934429` and earlier PR #126 run `51824198074` also failed before steps; PR #125 is now closed as superseded. These are consistent with previously documented runner-allocation incidents in issue #112, but the current run metadata exposes no step or job log, so the precise cause is unverified; no test assertion has run.
+- PR #123 exact-head runs `51821337259`, `51823438515`, `51823443782`, `51824827960`, `51824830437`, `51825482844`, `51825487591`, and latest `51827416878` (push) / `51827424630` (pull request) failed with `steps=null` and no job logs. PR #124 runs `51824978144`, `51825250702`, `51825422855`, `51826350543`, and latest `51827677722`; PR #126 consolidated-head run `51825137398`; and PR #127 expanded-head runs `51825024559`, `51825286330`, and latest `51825523022` (attempt 2) have the same no-step/no-log failure. PR #125 run `51823934429` and earlier PR #126 run `51824198074` also failed before steps; PR #125 is now closed as superseded. These are consistent with previously documented runner-allocation incidents in issue #112, but the current run metadata exposes no step or job log, so the precise cause is unverified; no test assertion has run.
 - These results are runner provisioning/allocation failures, not test assertion failures. They are **not** evidence that tests pass or fail.
 
 ### Local execution
@@ -439,3 +439,5 @@ The repository currently has ten open PRs. Classification and release decision:
 - Do not merge #90, #115, #117, #118, #119 or #121 wholesale. Reuse only reviewed, non-duplicated pieces when the target release actually needs them.
 - Keep #124 as the documentation handoff.
 - No PR has been merged, no branch force-pushed, no production configuration changed, and no deployment triggered during this takeover.
+
+- Final exact-head CI checkpoint after the last audit and Bybit API-test commits: PR #123 run `51827424630` and PR #124 run `51827677722` both completed `failure` with `steps=null` and `logs_url=null`. No test command executed; the precise runner failure reason remains unavailable.
