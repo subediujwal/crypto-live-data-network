@@ -217,3 +217,18 @@ def test_publisher_rejects_stale_completed_candle_summary(monkeypatch):
     monkeypatch.setattr(publisher, "urlopen", lambda *a, **k: Response())
     with pytest.raises(publisher.ResearchFetchError, match="stale or future-dated"):
         publisher.fetch_summary("https://example.invalid", "BTCUSDT")
+
+
+def test_stale_or_mismatched_trade_prevents_completed_scan():
+    reports = [_report(symbol) for symbol in publisher.SYMBOLS]
+    reports[0]["market_observation"]["freshness"]["age_ms"] = 31_000
+    reports[1]["market_observation"]["exchange"] = "bybit"
+    snapshot = publisher.build_snapshot(reports, [], "2026-12-25T12:00:00+00:00")
+    assert snapshot["status"] == "partial"
+    assert snapshot["scan_counts"]["symbols_scanned_successfully"] == 5
+    assert snapshot["scan_counts"]["symbols_failed"] == 0
+    assert snapshot["scan_counts"]["symbols_with_verified_recent_trade"] == 3
+    assert snapshot["scan_counts"]["symbols_with_unverified_freshness"] == 2
+    assert len(snapshot["freshness_warnings"]) == 2
+    assert snapshot["last_successful_scan_at"] == snapshot["generated_at"]
+    assert snapshot["last_complete_scan_at"] is None
