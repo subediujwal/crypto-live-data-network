@@ -98,6 +98,26 @@
  <div id="futures-research-sections" class="futures-research-sections"><div class="empty">Funding, open interest, taker flow, positioning, order book and completed candles are loaded only when requested.</div></div>
  <p class="notice">Read-only Binance USD-M Futures public data. This is not Binance Spot data, not a latest-trade verification, and not a buy/sell signal. Missing or stale sections remain visibly unavailable. Top-trader account endpoints requiring an API key and liquidation-event streams are not included. No account access or order execution is enabled. On-demand limit: 12 requests per 60 seconds shared across visitors on this service instance; no automatic refresh runs.</p>
 </section>
+<section class="section private-memory-workspace" id="private-memory">
+ <div class="section-head"><div><p class="eyebrow">OWNER-ONLY · ENCRYPTED STORAGE</p><h2>Private AI Memory</h2></div><span class="muted">Authenticated · No local fallback</span></div>
+ <p class="notice">Store private project notes and reusable context for later research. The API is available only in private mode after the server-side GitHub token and encryption key are configured.</p>
+ <div id="private-memory-status" class="research-message" role="status" aria-live="polite">Checking private memory availability when this section opens…</div>
+ <div class="private-memory-layout">
+  <div class="private-memory-form">
+   <h3>Save a memory</h3>
+   <label>Title<input id="private-memory-title" type="text" maxlength="120" autocomplete="off" placeholder="e.g. Futures research rules"></label>
+   <label>Memory<textarea id="private-memory-content" rows="5" maxlength="8000" placeholder="Write a project note or reusable context…"></textarea></label>
+   <label>Tags <span class="muted">(comma-separated)</span><input id="private-memory-tags" type="text" maxlength="500" placeholder="research, data-quality"></label>
+   <button id="private-memory-save" class="primary" type="button">Save encrypted memory</button>
+   <p id="private-memory-save-status" class="muted" role="status"></p>
+  </div>
+  <div class="private-memory-list">
+   <div class="private-memory-list-head"><h3>Saved memories</h3><div class="private-memory-search"><input id="private-memory-search" type="search" maxlength="120" placeholder="Search saved memories"><button id="private-memory-search-button" class="outline" type="button">Search</button></div></div>
+   <div id="private-memory-entries"><div class="empty">No private memory has been loaded.</div></div>
+  </div>
+ </div>
+ <p class="notice">Storage is encrypted before it reaches the private GitHub branch. Deleting a memory removes it from the current snapshot but does not erase prior encrypted Git history. Do not store information requiring guaranteed cryptographic erasure.</p>
+</section>
 <section class="section analysis-section" id="analysis"><div class="section-head"><div><p class="eyebrow">04 / TECHNICAL RESEARCH</p><h2>Indicator workspace</h2></div><span class="muted">Binance Spot · BTCUSDT</span></div><div class="analysis-panel"><div class="analysis-copy"><h3>Read the structure.<br><em>Respect the uncertainty.</em></h3><p>Request a 100-candle window and calculate deterministic indicators from the returned OHLCV series.</p><button id="analyze" class="primary">Run BTC analysis ↗</button></div><div id="analysis-result" class="indicator-grid"><div class="empty">Analysis has not been requested.</div></div></div><p class="notice">Indicators describe historical candle inputs; they are not predictions or trading instructions. Results are only as reliable as their source data.</p></section>
 <section class="section" id="data-contract"><div class="section-head"><div><p class="eyebrow">05 / DATA CONTRACT</p><h2>Built for traceability</h2></div></div><div class="principles"><article><b>01</b><h3>Venue separation</h3><p>Each observation retains its exchange and native trading pair.</p></article><article><b>02</b><h3>Honest timestamps</h3><p>Source event time, candle boundaries and receipt time are never conflated.</p></article><article><b>03</b><h3>Explicit quality</h3><p>Unavailable, delayed, cached and unverified data are not presented as live.</p></article></div></section>
 </main><nav class="mobile-bottom-nav" aria-label="Quick navigation"><button type="button" data-home class="bottom-nav-active"><span>⌂</span>Home</button><button type="button" data-open-view="markets"><span>⌕</span>Search</button><button type="button" data-open-view="market-signals"><span>◈</span>Signals</button><button type="button" data-open-view="chart"><span>▥</span>Charts</button></nav><footer><span>CRYPTO LIVE DATA NETWORK</span><span>Research infrastructure · No automated trading</span><a href="/openapi.json">OpenAPI JSON ↗</a></footer>
