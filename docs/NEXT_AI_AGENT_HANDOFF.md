@@ -1330,3 +1330,38 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Render confirms the new instance started, passed `/api/v1/health` checks, and returned HTTP 200 for its root-page health request. No user-originated request for the new fingerprinted asset URLs has yet appeared in the logs, so actual client-side rendering remains pending confirmation.
 - GitHub Actions run `51767951275` failed before runner allocation: job `160038259784` has `steps=[]`, `runner_id=0`, and no runner name. Automated tests were NOT executed; do not claim they passed. The regression test is committed at `tests/test_homepage_cache_busting.py`.
 - Next verification: owner should open the production homepage once after this release. Check Render logs for HTTP 200 on the two fingerprinted static asset URLs; if they appear, the browser fetched the new CSS and JavaScript. Ask the owner whether the redesigned dark dashboard is now visible. Do not make another deployment unless evidence shows a remaining defect.
+
+
+## 2026-12-25 — Site-wide dark theme
+- [x] Audited the active `main` branch and confirmed the dark theme was limited to the homepage (`body:not([data-view])`); secondary workspaces and individual coin profiles retained light surfaces.
+- [x] Added a shared dark palette and consistent dark surfaces, typography, borders, controls, tables, overlays, menus, research cards, Futures panels, signal panels, chart panels, profile cards, footer and mobile navigation for all `body[data-view]` views.
+- [x] Preserved the homepage's existing dark market-terminal styling and existing layout/behavior.
+- [x] Updated custom candlestick chart grid and axis-label colors for dark backgrounds.
+- [x] Added cache-busting versions for the stylesheet and JavaScript so browsers request the updated theme assets.
+- [x] Added `tests/test_site_wide_dark_theme.py` static regression checks for dark styles across key views and cache busting.
+- [ ] Execute focused and full test suites on this branch; automated Actions runner provisioning has previously failed before tests start.
+- [ ] Perform desktop and iPhone Safari visual checks across all resource views and standalone coin profiles.
+- [ ] Merge/release and verify the deployed asset responses only after CI/static checks and the required release approval. Render auto-deploy is disabled; no deployment is implied by this branch.
+
+
+## 2026-12-25 — Site-wide dark theme CI checkpoint
+- Draft PR #106: https://github.com/subediujwal/crypto-live-data-network/pull/106; feature head `5aa365e80e839f35d0ff01353fb3ea587e4641fa`.
+- GitHub Actions run `51786824034` failed before runner allocation. Job `160098773306` reports `runner_id: 0`, empty runner name and `steps: []`; no checkout, dependency installation, JavaScript check or pytest command ran.
+- A second PR-triggered run `51786854769` was queued at the latest check; its job `160098872388` had not started. Recheck before drawing any CI conclusion.
+- This is infrastructure/setup failure, not a failed test assertion. Automated test execution remains NOT VERIFIED.
+- Static source audit passed: CSS braces balance to zero with no premature close; shared dark selectors are present for coin profiles, Futures, signal summaries, tables and mobile navigation; old light chart grid/axis colors are absent; both stylesheet and JavaScript references use the new cache-busting token.
+- No browser/device visual verification, merge or production deployment has occurred. Render auto-deploy remains disabled.
+
+
+## 2026-12-25 — Follow-up CI retry result
+- Re-ran the failed job for workflow run `51786905933` (attempt 2). It again completed as `failure` at `12:47:17Z` with no job steps and no log URL; the workflow job record has `steps: null` / no runner assignment. This confirms the test process never reached checkout or execution.
+- Focused static inspection additionally confirmed the SPA sets `document.body.dataset.view=id` for resource sections, coin-profile routes set `coin-research`, and chart routes set `chart`; the shared dark CSS therefore activates on these views. Homepage retains its existing dark styling when the view attribute is absent.
+- The live Render API service is `crypto-live-data-network-api` (`srv-dcme15bl550s738dak50`), on `main`, with automatic deploy disabled. Its latest live deploy is still `dep-dcn40vkipgvc73b8d8ng` from commit `fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11`; no dark-theme release has been made.
+- Remaining external blocker: GitHub-hosted runner allocation for this repository. Required help: restore/enable available GitHub Actions runner capacity (or provide an approved free runner). Until then, full automated tests cannot be honestly marked passed. Production release also remains pending its explicit approval gate.
+
+
+## 2026-12-25 — Dark theme verification handoff update
+- PR #106 source was independently re-fetched and eight static source checks passed (CSS structure; shared dark palette/view activation; key resource selectors; controls/menus/footer; CSS and JS cache tokens; candlestick grid/axis colors; regression test file presence).
+- This does not replace actual pytest execution or browser visual checks.
+- Exact-head Actions run `51787430189` failed before runner allocation; job `160100704013` has no steps and no log URL. The available execution environment also cannot clone from GitHub due outbound DNS/network restrictions. No paid runner/resource was created.
+- Keep PR #106 draft/unmerged and production unchanged until a real test runtime and visual verification are available. The connected GitHub access cannot repair GitHub-hosted runner provisioning itself.

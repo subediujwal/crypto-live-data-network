@@ -612,3 +612,41 @@ Implementation branch is draft work only; the live site is unchanged.
 - Verification limitation: GitHub Actions exact-head run 51766287625 failed before runner allocation; job 160032903888 has steps=null. Automated tests were NOT executed and must not be reported as passed. Prior source-level syntax/static checks remain the only local verification.
 - Post-deploy discrepancy requiring follow-up: the web retrieval inspection of the public root URL still returned the previous research-first homepage content even after Render reported the new commit live. This may be retrieval/cache staleness, but end-user browser rendering has not yet been independently confirmed. Ask owner to hard-refresh / use a private tab and capture screenshot if old view persists; then inspect actual response/cache/static asset paths before further changes.
 - Do not redeploy for documentation-only commits; Render autoDeploy is off. Do not modify the separate New-research repository.
+
+
+## 2026-12-25 — Site-wide dark theme
+- [x] Audited the active `main` branch and confirmed the dark theme was limited to the homepage (`body:not([data-view])`); secondary workspaces and individual coin profiles retained light surfaces.
+- [x] Added a shared dark palette and consistent dark surfaces, typography, borders, controls, tables, overlays, menus, research cards, Futures panels, signal panels, chart panels, profile cards, footer and mobile navigation for all `body[data-view]` views.
+- [x] Preserved the homepage's existing dark market-terminal styling and existing layout/behavior.
+- [x] Updated custom candlestick chart grid and axis-label colors for dark backgrounds.
+- [x] Added cache-busting versions for the stylesheet and JavaScript so browsers request the updated theme assets.
+- [x] Added `tests/test_site_wide_dark_theme.py` static regression checks for dark styles across key views and cache busting.
+- [ ] Execute focused and full test suites on this branch; automated Actions runner provisioning has previously failed before tests start.
+- [ ] Perform desktop and iPhone Safari visual checks across all resource views and standalone coin profiles.
+- [ ] Merge/release and verify the deployed asset responses only after CI/static checks and the required release approval. Render auto-deploy is disabled; no deployment is implied by this branch.
+
+
+## 2026-12-25 — Site-wide dark theme CI checkpoint
+- Draft PR #106: https://github.com/subediujwal/crypto-live-data-network/pull/106; feature head `5aa365e80e839f35d0ff01353fb3ea587e4641fa`.
+- GitHub Actions run `51786824034` failed before runner allocation. Job `160098773306` reports `runner_id: 0`, empty runner name and `steps: []`; no checkout, dependency installation, JavaScript check or pytest command ran.
+- A second PR-triggered run `51786854769` was queued at the latest check; its job `160098872388` had not started. Recheck before drawing any CI conclusion.
+- This is infrastructure/setup failure, not a failed test assertion. Automated test execution remains NOT VERIFIED.
+- Static source audit passed: CSS braces balance to zero with no premature close; shared dark selectors are present for coin profiles, Futures, signal summaries, tables and mobile navigation; old light chart grid/axis colors are absent; both stylesheet and JavaScript references use the new cache-busting token.
+- No browser/device visual verification, merge or production deployment has occurred. Render auto-deploy remains disabled.
+
+
+## 2026-12-25 — Follow-up CI retry result
+- Re-ran the failed job for workflow run `51786905933` (attempt 2). It again completed as `failure` at `12:47:17Z` with no job steps and no log URL; the workflow job record has `steps: null` / no runner assignment. This confirms the test process never reached checkout or execution.
+- Focused static inspection additionally confirmed the SPA sets `document.body.dataset.view=id` for resource sections, coin-profile routes set `coin-research`, and chart routes set `chart`; the shared dark CSS therefore activates on these views. Homepage retains its existing dark styling when the view attribute is absent.
+- The live Render API service is `crypto-live-data-network-api` (`srv-dcme15bl550s738dak50`), on `main`, with automatic deploy disabled. Its latest live deploy is still `dep-dcn40vkipgvc73b8d8ng` from commit `fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11`; no dark-theme release has been made.
+- Remaining external blocker: GitHub-hosted runner allocation for this repository. Required help: restore/enable available GitHub Actions runner capacity (or provide an approved free runner). Until then, full automated tests cannot be honestly marked passed. Production release also remains pending its explicit approval gate.
+
+
+## 2026-12-25 — Independent static audit after owner authorization
+- Re-fetched PR #106 head files directly from the feature branch and ran an independent source-content audit through the connected GitHub tooling.
+- Eight checks passed: CSS brace/comment/string balance; dark root palette and `body[data-view]` activation; key coin research/Futures/signals/table/mobile-nav selectors; dark controls/menus/footer surfaces; stylesheet cache token; JavaScript cache token; dark candlestick grid/axis colors with obsolete light colors absent; regression test file and expected test functions present.
+- This is a static source audit only. It does not execute pytest, parse/execute the complete application JavaScript, or verify rendered browser appearance.
+- Latest exact-head Actions run `51787430189` remains failed. Its only job `160100704013` has `steps: null` and `logs_url: null`; no runner was assigned and no test commands ran. Re-running cannot repair GitHub's runner provisioning from this connected access.
+- A direct repository clone attempt from the available execution environment also failed because outbound DNS/network access to GitHub is unavailable. No paid runner, paid service, or new resource was created.
+- PR #106 remains draft and unmerged. Production remains on the prior `main` deployment; no production deploy was triggered. Desktop/iPhone visual verification remains pending.
+- Next safe action: obtain functioning free CI execution or a local checkout/runtime with repository access, run focused and full tests, then review visual output. Do not mark automated tests or visual verification complete based on this static audit.
