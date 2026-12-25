@@ -6,7 +6,8 @@
 
 - Initial audit and feature implementation are on branch feat/top10-market-movers. The original Market Leaders section now has separate Top 10 Gainers and Top 10 Losers panels on this branch.
 - The backend adds source-freshness and duplicate/invalid/stablecoin filtering to the existing Top 100 response for both CoinPaprika primary and attributed CoinLore fallback. The frontend reuses the one existing Top 100 request; no additional market polling was added.
-- Tests cover ranking edge cases, fallback behavior and frontend integration. Exact-head CI and browser/runtime verification remain outstanding; branch is not merged or deployed.
+- Tests cover ranking edge cases, raw CoinPaprika payload-to-ranking integration, fallback behavior, empty/partial results, ten-item caps, dual-provider failure and frontend integration. Exact-head GitHub Actions run 51741039794 failed before exposing any job steps (steps=null); job logs are unavailable (BlobNotFound). This is consistent with the repository's runner-allocation issue, not evidence of a code-test assertion failure or a pass. Browser/runtime verification remains outstanding; branch is not merged or deployed.
+- Latest feature branch head after review and added tests: 65ecc679b322f7b81319a7d35d651ef4b909c5e3 (feat/top10-market-movers, 31 commits ahead of main, 0 behind at last comparison). The lists intentionally reuse the existing Top 100 response; do not add a second provider request or imply global all-coin coverage.
 - Audit and implementation notes: docs/research/TOP10_MARKET_MOVERS_AUDIT_2026-12-25.md.
 - Implementation must rank only within the Top 100 universe, exclude stale/missing/invalid/duplicate/ambiguous rows and known stablecoins, preserve provider attribution, and show aggregated-data limitations.
 
