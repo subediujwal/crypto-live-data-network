@@ -612,3 +612,15 @@ Implementation branch is draft work only; the live site is unchanged.
 - Verification limitation: GitHub Actions exact-head run 51766287625 failed before runner allocation; job 160032903888 has steps=null. Automated tests were NOT executed and must not be reported as passed. Prior source-level syntax/static checks remain the only local verification.
 - Post-deploy discrepancy requiring follow-up: the web retrieval inspection of the public root URL still returned the previous research-first homepage content even after Render reported the new commit live. This may be retrieval/cache staleness, but end-user browser rendering has not yet been independently confirmed. Ask owner to hard-refresh / use a private tab and capture screenshot if old view persists; then inspect actual response/cache/static asset paths before further changes.
 - Do not redeploy for documentation-only commits; Render autoDeploy is off. Do not modify the separate New-research repository.
+
+
+## 2026-12-25 — Site-wide dark theme
+- [x] Audited the active `main` branch and confirmed the dark theme was limited to the homepage (`body:not([data-view])`); secondary workspaces and individual coin profiles retained light surfaces.
+- [x] Added a shared dark palette and consistent dark surfaces, typography, borders, controls, tables, overlays, menus, research cards, Futures panels, signal panels, chart panels, profile cards, footer and mobile navigation for all `body[data-view]` views.
+- [x] Preserved the homepage's existing dark market-terminal styling and existing layout/behavior.
+- [x] Updated custom candlestick chart grid and axis-label colors for dark backgrounds.
+- [x] Added cache-busting versions for the stylesheet and JavaScript so browsers request the updated theme assets.
+- [x] Added `tests/test_site_wide_dark_theme.py` static regression checks for dark styles across key views and cache busting.
+- [ ] Execute focused and full test suites on this branch; automated Actions runner provisioning has previously failed before tests start.
+- [ ] Perform desktop and iPhone Safari visual checks across all resource views and standalone coin profiles.
+- [ ] Merge/release and verify the deployed asset responses only after CI/static checks and the required release approval. Render auto-deploy is disabled; no deployment is implied by this branch.
