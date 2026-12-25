@@ -1254,3 +1254,13 @@ PR #90: https://github.com/subediujwal/crypto-live-data-network/pull/90, branch 
 - A later main-branch commit f6346c2a38aa9b7961b088c3597ec7f65549f819 explicitly paused the hourly schedule. The current workflow is workflow_dispatch only (manual); there is no active hourly schedule.
 - The publisher filters to same-symbol Binance Spot rows with exchange_server_time finality, completed_candles_only=true and at least 34 completed candles. The currently deployed API commit predates PR #90's strict server-time/candle-continuity changes, so re-enabling the schedule before API verification could produce no eligible archive rows.
 - Keep the schedule paused until PR #90 passes exact-head tests, is merged and separately deployed with authorization, and a manual live archive run confirms eligible data and correct source/licence provenance. Do not describe hourly automation as currently active.
+
+
+## 2026-12-25 — PR #90 latest follow-up handoff
+
+- Latest reviewed branch head: `8707ea662070a96635ecb84a83f7b54163f87bfd` on `feat/technical-hourly-data-integrity`, PR #90.
+- Static audit found and fixed an undefined local `fallback_used` reference in the multi-timeframe analysis response builder, duplicate completion timestamp keys, and conflation of provider server time with last completed candle close time.
+- Added tests for primary Binance and Bybit fallback timestamp semantics and completed candle close fields. Tests are present but unrun.
+- Exact-head Actions run `51714374721` failed with zero steps/no logs before execution. Do not interpret as a test failure or pass; the test suite did not start. Previous run `51714127478` was similarly blocked.
+- Continue from this branch; inspect current PR head before changes. Run full pytest, frontend Node tests and compile checks on exact head when a no-cost runner becomes available. Keep PR draft; no merge/deploy until verified and approved.
+- Hourly archive remains paused/manual-only; process-local report history is not durable. Do not reactivate schedule until API is deployed and manual archive validation succeeds.
