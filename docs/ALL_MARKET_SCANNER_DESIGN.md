@@ -94,3 +94,8 @@ The ticker adapter validates rows, skips malformed/duplicate symbols, preserves 
 - The research-batch loop stops immediately after the first Binance 403/418/429/451 response. It does not make another per-symbol upstream request in that batch.
 - Remaining symbols already selected for the current batch are returned as unavailable with reason `not_attempted_after_provider_restriction`, preserving exact response coverage without implying research occurred. The browser retains the batch cursor and pauses the full scan.
 - Regression: `test_research_batch_stops_after_first_provider_restriction`.
+
+## 2026-12-25 — Restriction-safe cursor position
+
+- When a batch encounters a Binance restriction, the API cursor now points to the first restricted symbol, not beyond the batch. The API stops requesting additional symbols, reports the remaining slice as not attempted, and returns `finished=false`.
+- The browser validates all outcomes in the selected slice while keeping its resumable cursor at the restricted symbol. Previously completed symbols before the restriction remain recorded; the restricted symbol can be retried after the cooldown.
