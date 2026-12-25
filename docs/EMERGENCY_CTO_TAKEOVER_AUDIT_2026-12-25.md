@@ -74,13 +74,13 @@ That is useful code, not production proof. No Bybit live response was obtained. 
 PR #123 adds a dedicated endpoint:
 `GET /api/v1/analysis/bybit-signal/{symbol}`
 
-The draft implementation requires all three Bybit Spot windows and a fresh Bybit Spot trade for the exact same symbol, validates timestamps/finality/continuity/OHLCV, and fails closed to HOLD. It now distinguishes `insufficient_data`, `no_trade`, `potential_setup_awaiting_confirmation`, and `verified_actionable_setup`; BUY/SELL is emitted only after a completed 4h close and current Bybit trade remain beyond the prior 20-candle breakout trigger. Evidence strength is explicitly not a probability/win rate, and `historical_validation.status=not_performed` is returned. It has no order execution. It remains draft pending test execution, live smoke verification, and licensing clearance.
+The draft implementation requires all three Bybit Spot windows and a fresh Bybit Spot trade for the exact same symbol, validates timestamps/finality/continuity/OHLCV, and fails closed to HOLD. It now distinguishes `insufficient_data`, `no_trade`, `potential_setup_awaiting_confirmation`, and `verified_actionable_setup`; BUY/SELL is emitted only after a completed 4h close and current Bybit trade remain beyond the prior 20-candle breakout trigger. Evidence strength is explicitly not a probability/win rate, and `historical_validation.status=not_performed` is returned. It has no order execution. It remains draft pending full repository CI execution, live smoke verification, and licensing clearance. Targeted local tests passed: 16 builder cases and 3 FastAPI route cases; these do not prove live exchange connectivity.
 
 **Audit change on the PR branch:** isolated the Bybit signal route from the shared `analysis-candles` budget into a dedicated process-local budget of 6 requests per 60 seconds, and added a regression assertion. Commits:
 - `4d9e75b75efb015167162a8d0a996ec908555010` — budget isolation
 - `ee3686431b31e564d72a08ff796048ef4f9b6030` — regression test
 
-This prevents unrelated analysis routes from consuming the Bybit route's allowance. It does **not** solve the broader per-instance/all-visitors fairness limitation. The change has not been executed in CI or locally.
+This prevents unrelated analysis routes from consuming the Bybit route's allowance. It does **not** solve the broader per-instance/all-visitors fairness limitation. Twelve targeted local request-budget regression cases passed; exact-head GitHub Actions still fails before any test steps, so full CI remains unverified.
 
 ### Binance restrictions
 
