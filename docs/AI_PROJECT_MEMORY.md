@@ -113,3 +113,11 @@ Build a reliable, secure cryptocurrency market-data and research workspace for C
 - **Verification:** code/test/documentation changes are recorded in the current feature branch. Full pytest and frontend tests remain NOT VERIFIED because GitHub Actions jobs are still failing before runner allocation; the latest observed run is `51799058169`, whose job `160137744369` has `runner_id=0` and no steps. No test command ran.
 - **AI memory workspace status:** `docs/AI_PROJECT_MEMORY.md` is currently the durable project memory record, not an application-backed private memory service. The app has opt-in shared HTTP Basic access control, but no dedicated persistent private-memory API/store is implemented. Production access remains publicly configured; do not claim the hosted app is private. Assess a safe private-memory design next, including authentication, encryption/key ownership, persistence semantics and Render Free ephemeral-storage limits before implementing.
 - **Release gates:** provider permissions for public redistribution/AI processing remain NOT CLEARED; historical scalping performance validation and desktop/iPhone visual checks remain outstanding. No spending, secrets, production settings, merge or deployment changes were made.
+ 
+### 2026-12-25 — Exact-head CI result after AI Future Trade numeric hardening
+
+- Commit under test: `a1828bf4021d917a383bb7327c187b6054c5fe44`.
+- PR workflow run `51799424126` / job `160138909362` and push run `51799420055` / job `160138895512` both completed as failure before runner allocation.
+- Raw job records show `runner_id=0`, empty `runner_name`, `runner_group_id=0`, `ubuntu-latest`, and `steps=[]`. No checkout, dependency install, pytest, Node syntax or frontend test ran. Automated verification is **NOT VERIFIED**, not a test assertion failure.
+- Updated issue #112 with these exact-head run/job IDs and the no-cost help required. The next useful unblock is owner-side confirmation of repository/account Actions enablement and hosted-runner availability/usage policy, or an authorized local checkout/runtime (Python 3.11+ and Node 22). Do not purchase runner capacity or change billing/secrets.
+- PR #107 remains draft and production unchanged. Provider permissions, historical out-of-sample validation, visual review and explicit deployment approval remain separate release gates.

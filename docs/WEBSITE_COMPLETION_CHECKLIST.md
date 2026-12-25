@@ -782,3 +782,11 @@ Implementation branch is draft work only; the live site is unchanged.
 - [x] Add candidate-discovery regressions proving boolean `lastPrice` and `priceChangePercent` fields are excluded instead of emitted as valid market observations.
 - [ ] Execute focused adapter tests, full backend pytest and frontend regressions on the exact updated feature-branch commit. Latest observed CI job `160137744369` failed before runner allocation (`runner_id=0`, no steps); do not mark test execution complete.
 - [ ] Continue with independently executed adapter/API/request-budget integration tests, then permitted live evidence, out-of-sample testing and desktop/iPhone review. Provider licensing and deployment approval remain separate release gates.
+ 
+### 2026-12-25 — Exact-head CI result after AI Future Trade numeric hardening
+
+- Commit under test: `a1828bf4021d917a383bb7327c187b6054c5fe44`.
+- PR workflow run `51799424126` / job `160138909362` and push run `51799420055` / job `160138895512` both completed as failure before runner allocation.
+- Raw job records show `runner_id=0`, empty `runner_name`, `runner_group_id=0`, `ubuntu-latest`, and `steps=[]`. No checkout, dependency install, pytest, Node syntax or frontend test ran. Automated verification is **NOT VERIFIED**, not a test assertion failure.
+- Updated issue #112 with these exact-head run/job IDs and the no-cost help required. The next useful unblock is owner-side confirmation of repository/account Actions enablement and hosted-runner availability/usage policy, or an authorized local checkout/runtime (Python 3.11+ and Node 22). Do not purchase runner capacity or change billing/secrets.
+- PR #107 remains draft and production unchanged. Provider permissions, historical out-of-sample validation, visual review and explicit deployment approval remain separate release gates.
