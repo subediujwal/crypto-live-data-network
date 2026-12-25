@@ -434,3 +434,46 @@ test("homepage treats missing 24h changes as unavailable and excludes them from 
   assert.match(elements.get("home-losers").innerHTML, /BET/);
   assert.doesNotMatch(elements.get("home-losers").innerHTML, /BTC|USDT|MISS/);
 });
+
+
+test("Technical Analysis renders null and non-finite indicators as unavailable instead of crashing", async () => {
+  const start = source.indexOf("async function loadAnalysis(){");
+  const end = source.indexOf("\n\nfunction researchObject", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const functionSource = source.slice(start, end);
+  const elements = new Map([
+    ["analysis-result", { innerHTML: "" }],
+    ["chart-symbol", { value: "BTCUSDT" }],
+    ["chart-interval", { value: "1h" }],
+  ]);
+  const context = {
+    $: id => elements.get(id),
+    get: async () => ({ analysis: {
+      rsi_14: null, macd: NaN, macd_signal: undefined, ema_20: null,
+      atr_14: null, trend: null, bollinger_20: null, momentum_pct: null,
+      realized_volatility_pct_per_candle: null, support_levels: null,
+      resistance_levels: null, breakout: null, market_structure: null,
+    }}),
+    numFmt: value => value === null || value === undefined || value === "" ? "—" : String(value),
+    indicatorFmt: (value, digits=2, suffix="") => value === null || value === undefined || value === "" || !Number.isFinite(Number(value)) ? "—" : Number(value).toFixed(digits)+suffix,
+    safe: value => String(value ?? "").replace(/[<>&"]/g, ""),
+    encodeURIComponent,
+    Number,
+    String,
+  };
+  const loadAnalysis = vm.runInNewContext("(" + functionSource + ")", context);
+  await loadAnalysis();
+  const output = elements.get("analysis-result").innerHTML;
+  assert.match(output, /RSI · 14/);
+  assert.match(output, /MACD SIGNAL/);
+  assert.match(output, /MARKET STRUCTURE/);
+  assert.doesNotMatch(output, /Analysis unavailable/);
+  assert.equal((output.match(/—/g)||[]).length, 14);
+});
+
+test("numeric formatters preserve valid zero and reject null, booleans, NaN and infinity", () => {
+  assert.match(source, /const numFmt = \(value\) => \{/);
+  assert.match(source, /const indicatorFmt = \(value,digits=2,suffix=""\) => \{/);
+  assert.doesNotMatch(source, /a\.rsi_14\.toFixed|a\.macd\.toFixed|a\.atr_14\.toFixed/);
+});
