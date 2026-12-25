@@ -734,8 +734,9 @@ function scannerSaveState(){
 function scannerRestoreState(screen){
  try{
   const saved=JSON.parse(sessionStorage.getItem(SCANNER_STATE_KEY)||"null");
-  if(saved&&saved.generated_at===screen.generated_at){
-   scannerOffset=Math.min(screen.ranked_markets.length,Math.max(0,Number(saved.offset)||0));
+  if(saved&&saved.generated_at===screen.generated_at&&Number.isInteger(saved.offset)
+    &&saved.offset>=0&&saved.offset<=screen.ranked_markets.length){
+   scannerOffset=saved.offset;
    scannerFinished=scannerOffset>=screen.ranked_markets.length;
    scannerResults=saved.results&&typeof saved.results==="object"&&!Array.isArray(saved.results)?saved.results:{};
    return true;
