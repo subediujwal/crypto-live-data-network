@@ -1579,3 +1579,10 @@ Known gaps:
 - Latest live deploy at audit time: `dep-dcn6puks728c73dd8d2g`, commit `f36c456d9daba2ee373a981953fba6f6c0f85a5e` (site-wide dark theme), status `live`; build and deploy events both succeeded.
 - Therefore the AI Future Trade / Futures scalping branch is **not live in production**. No deployment was triggered. Production deployment remains prohibited until the owner gives separate explicit approval after tests and licensing review.
 
+
+
+### 2026-12-25 — Latest CI run after Render deployment-state audit
+- Push run `51795439362` on head `46518b3500f442facd6bff80d60a15d3e69f0c59` failed in 8 seconds.
+- Raw job `160126254861` again reports `runner_id=0`, empty `runner_name`, and `steps=[]` despite the `ubuntu-latest` label. No tests ran. PR run `51795444124` for the same head was queued at the time of the check.
+- The feature remains draft and not live. Render confirms the production service remains on `main` with auto-deploy disabled; no deploy action was taken.
+
