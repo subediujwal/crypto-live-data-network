@@ -422,6 +422,8 @@ def test_futures_scalping_snapshot_does_not_use_mark_price_as_server_time_fallba
     result = BinanceFuturesResearchAdapter(http_get=http_get).get_scalping_research("BTCUSDT")
     assert result["server_time"]["status"] == "unavailable"
     assert all(row["status"] == "unavailable" for row in result["timeframes"])
+    assert result["provider_errors"]
+    assert result["provider_errors"][0]["component"] == "server_time"
     assert all(row["finality_reference"] is None for row in result["timeframes"])
 
 
