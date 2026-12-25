@@ -288,6 +288,36 @@ def test_analysis_endpoint_returns_source_aware_indicators(monkeypatch):
     assert body["candle_continuity"] == "verified"
     assert body["freshness"]["status"] == "fresh"
 
+def test_analysis_route_rejects_boolean_ohlcv_without_running_indicators(monkeypatch):
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    monkeypatch.setattr(main_module.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
+
+    def malformed_klines(symbol, interval, limit, *, server_time_ms=None):
+        market = _cache_test_market(symbol, interval, limit, server_time_ms)
+        market["candles"][0]["open"] = True
+        return market
+
+    monkeypatch.setattr(main_module.binance_adapter, "get_klines", malformed_klines)
+    response = client.get("/api/v1/analysis/binance/ETHUSDT?interval=1h&limit=60")
+    assert response.status_code == 502
+    assert "boolean OHLCV" in response.json()["detail"]["error"]
+
+
+def test_analysis_route_rejects_malformed_none_ohlcv_without_internal_error(monkeypatch):
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    monkeypatch.setattr(main_module.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
+
+    def malformed_klines(symbol, interval, limit, *, server_time_ms=None):
+        market = _cache_test_market(symbol, interval, limit, server_time_ms)
+        market["candles"][0]["close"] = None
+        return market
+
+    monkeypatch.setattr(main_module.binance_adapter, "get_klines", malformed_klines)
+    response = client.get("/api/v1/analysis/binance/SOLUSDT?interval=1h&limit=60")
+    assert response.status_code == 502
+    assert "invalid OHLCV" in response.json()["detail"]["error"]
+
+
 def test_recent_trade_routes_keep_exchange_identity(monkeypatch):
     from app import main
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol, age: {
