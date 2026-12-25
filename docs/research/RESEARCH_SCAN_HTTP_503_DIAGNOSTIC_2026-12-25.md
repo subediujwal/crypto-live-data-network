@@ -101,7 +101,7 @@ Latest branch work includes commits through `35ab0c3d7441aa30d366d0a46b9e46feb5a
 
 ## Rate-limit policy correction — 2026-12-25
 
-The publisher's retryable HTTP set deliberately excludes 418 and 429. Binance/Bybit rate limits are not retried by the hourly collector; the provider's Retry-After is preserved for operators and the next scheduled attempt. The API propagates 418/429 rather than translating them to a generic 503. Fallback is not attempted after Binance 403/418/429/451, so the scanner does not evade provider access, regional or rate-limit restrictions.
+The publisher's current retry policy includes HTTP 429 as transient and retries only within a bounded three-attempt budget. It honors delta-seconds and HTTP-date Retry-After values, adds small jitter, and stops without retrying early when the server delay exceeds the 30-second retry bound. HTTP 418 remains non-retryable; 403/451 remain permanent restrictions. The API propagates 418/429 and never attempts Bybit fallback after Binance 403/418/429/451, so the scanner does not evade provider access, regional or rate-limit restrictions.
 
 ## Final technical audit additions — 2026-12-25
 
@@ -138,3 +138,38 @@ The Bybit adapter now serializes public API requests and enforces a shared proce
 ## Render request-log evidence — 2026-12-25
 
 Read-only Render application-log inspection over the available seven-day window shows repeated `GET /api/v1/health` health checks returning HTTP 200. A filtered search for `/api/v1/research/summary/*` returned no application requests. This confirms process health checks are active but provides no evidence that a fresh market-research scan has run during the inspected window. The old GitHub `latest.json` report remains the only available scan artifact and is not current. This is not evidence that the research endpoint itself is down; direct requests remain blocked by DNS resolution in this execution environment.
+
+## Cache-age verification correction — 2026-12-25
+
+A focused audit found that the 15-second candle cache retained the latest completed-candle age measured at cache fill. Returning that unchanged age on a cache hit understated the true age at response time. The PR branch now:
+- adds elapsed cache age to the latest completed candle age before returning cached data;
+- also adds elapsed cache age to Bybit's exchange-server timestamp age;
+- invalidates only the affected symbol/timeframe cache entry and performs one bounded single-flight refresh if a cache hit has become stale;
+- returns explicit HTTP 503 with stale diagnostics if the refreshed data still fails freshness validation;
+- exposes the applied cache-age milliseconds and whether the stale cache entry was refreshed in the research-summary request metadata.
+
+Added deterministic tests for targeted cache deletion/refill and Binance/Bybit cache-age freshness thresholds. This patch is on draft PR #121, not on main or the deployed service.
+
+## Transient 429 retry correction — 2026-12-25
+
+The hourly publisher now treats HTTP 429 as retryable only under the bounded attempt/backoff policy. Retry-After is honoured when present; an indicated delay greater than the configured 30-second retry bound causes the publisher to stop and record the failure rather than retry early. HTTP 418 remains non-retryable, and the API adapter's shared cooldown continues to protect the venue. A regression test now covers a 429 followed by success, plus a long Retry-After that must not be retried inside the window.
+
+## Independent verification checkpoint — 2026-12-25
+
+- Draft PR #121 remains open and unmerged. Latest inspected branch head when this record was written: 516ae27c08a2d2e94e3e827c31a4b4572d7682a8; base is main at 282f053f0bda7e2165098d3f7e3a5e411cd3bb6a.
+- A local isolated regression harness ran 22 focused tests (publisher + cache tests): 22 passed. The harness used copies of the relevant source/test logic under /tmp/cldn-check; this is not a full checkout test run and is not an exact-head repository pytest result.
+- GitHub Actions runs 51810907779 and 51810918946 failed before a runner executed steps. The job payloads have steps: null; no checkout, dependency install, pytest, JavaScript check or frontend test ran. The account/repository runner-allocation cause remains unknown. No paid plan or runner change is authorized.
+- The previous archived report remains the only available market-scan artifact: generated 2026-12-24T17:52:54.268605+00:00, requested 5 symbols, scanned successfully 0, failed 5, all recorded as generic HTTP 503. Its missing response bodies and Retry-After values mean the original upstream failure cannot now be attributed to Binance versus Bybit from that artifact.
+- Read-only Render logs show health checks returning HTTP 200, but the filtered research-summary request-log search returned no research requests in the inspected window. This is not evidence that market-data providers worked.
+- From this execution environment, direct DNS resolution of the Render hostname failed. Independent direct reads of Binance /api/v3/time and Bybit /v5/market/time were also inaccessible through the available request path. These are tooling/network reachability failures, not proof that the exchange services are down.
+- GitHub workflow cron 17 * * * * exists on PR #121 only. The main workflow remains manual-dispatch-only; Actions schedule activation must be checked after an approved merge to the default branch. No scheduled run for this unmerged PR can establish active production scheduling.
+- Production Render remains on commit f36c456d9daba2ee373a981953fba6f6c0f85a5e, free plan, Singapore, autoDeploy=no. No deployment, service setting change, paid resource, secret operation or trade was performed.
+- Current live verification: NOT VERIFIED. No fresh API response for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT or SOLUSDT is available in this audit. No successful scan count or source venue is invented. Issue #120 stays open.
+
+### Remaining gates
+
+1. Obtain a permitted route to the Render API and test all five summary endpoints individually, capturing actual HTTP code/body/Retry-After/source/age and response timestamps.
+2. Obtain GitHub Actions runner allocation for exact-head tests and run full backend and frontend checks; investigate account/repository runner eligibility without spending.
+3. Review overlapping drafts #119, #118 and #117 and sequence their shared-file changes before merging PR #121.
+4. Merge/activate the hourly schedule only after CI and review are satisfactory; verify an actual scheduled run and persisted latest/history report.
+5. Obtain explicit deployment approval before touching production; then verify exact deployed SHA and repeat the five-symbol live scan.
