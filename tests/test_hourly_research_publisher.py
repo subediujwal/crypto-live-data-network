@@ -148,3 +148,15 @@ def test_publisher_validates_completed_candle_contract_and_same_venue_trade():
     false_trade_claim["market_observation"]["live_verified"] = False
     with pytest.raises(ValueError, match="verified trade"):
         validate_summary(false_trade_claim, "BTCUSDT")
+
+
+def test_short_but_valid_candle_windows_mark_the_hourly_snapshot_partial():
+    report = _report("BTCUSDT")
+    report["candle_window"]["data_status"] = "partial_candle_window"
+    report["candle_window"]["freshness"]["status"] = "partial"
+    validate_summary(report, "BTCUSDT")
+
+    snapshot = build_snapshot([report], [], "2026-12-25T12:00:00+00:00")
+    assert snapshot["status"] == "partial"
+    assert snapshot["partial_symbols"] == ["BTCUSDT"]
+    assert _history_entry(snapshot)["symbols_partial"] == 1
