@@ -690,3 +690,11 @@ Implementation branch is draft work only; the live site is unchanged.
 - [ ] Complete historical out-of-sample evaluation including fees, spread, slippage and funding.
 - [ ] Review desktop and iPhone layout and accessibility.
 - [ ] Merge/deploy only after review, licensing/access gates, CI and separate owner approval.
+
+
+### 2026-12-25 CI continuation evidence
+
+- Exact-head attempts `51794938331` (PR #107 preceding head `7a923a99f03ca1d4609cd2af66fb8330891fd0d7`), `51794930639` (head `17532b3839bbfe2b4a7d10d685912edaf99c32a5`), and retried PR #111 run `51794336262` all completed as failures before a workflow step was recorded. Jobs reported `steps=null` and `logs_url=null`; no test command ran.
+- Issue #112 records the additional run/job evidence. Treat this as GitHub Actions runner allocation/infrastructure failure, not an assertion failure and not a passing test result.
+- Source-only review of `app/analysis/futures_scalping.py` and the relevant adapter path found the expected fail-closed data gates, but does not close any test, live-data, backtesting, mobile, licensing or release checkbox.
+- PR #107 and PR #111 remain draft. Re-fetch their current heads because commits may arrive concurrently. Do not merge or deploy while exact-head CI and the separate P0 release gates remain open.
