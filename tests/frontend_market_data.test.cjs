@@ -434,3 +434,20 @@ test("homepage treats missing 24h changes as unavailable and excludes them from 
   assert.match(elements.get("home-losers").innerHTML, /BET/);
   assert.doesNotMatch(elements.get("home-losers").innerHTML, /BTC|USDT|MISS/);
 });
+
+test("private AI memory workspace is linked to a private-only encrypted API", () => {
+  assert.match(html, /id="private-memory"/);
+  assert.match(html, /id="private-memory-title"/);
+  assert.match(html, /id="private-memory-content"/);
+  assert.match(source, /const PRIVATE_MEMORY_BASE="\/api\/v1\/private-memory"/);
+  assert.match(source, /X-CLDN-Memory-Request/);
+  assert.match(source, /function loadPrivateMemoryWorkspace\(\)/);
+  assert.match(source, /if\(id==="private-memory"\)loadPrivateMemoryWorkspace\(\)/);
+  assert.match(source, /encrypted storage/);
+  assert.match(cssForTest, /\.private-memory-workspace/);
+});
+
+test("private memory frontend avoids browser-local plaintext persistence", () => {
+  assert.doesNotMatch(source, /localStorage\.(setItem|getItem).*private.memory/i);
+  assert.doesNotMatch(source, /sessionStorage\.(setItem|getItem).*private.memory/i);
+});
