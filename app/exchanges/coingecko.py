@@ -498,7 +498,7 @@ class CoinGeckoAdapter:
                             "high": high,
                             "low": low,
                             "close": close,
-                            "volume": 0,
+                            "volume": None,
                         })
                 candles.sort(key=lambda item: item["time"])
                 deduped = []
