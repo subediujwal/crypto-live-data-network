@@ -46,7 +46,7 @@ def test_partial_and_unavailable_snapshots_report_exact_counts():
     assert partial["status"] == "partial"
     assert partial["scan_counts"]["symbols_requested"] == 5
     assert partial["scan_counts"]["symbols_scanned_successfully"] == 1
-    assert partial["scan_counts"]["symbols_failed"] == 1
+    assert partial["scan_counts"]["symbols_failed"] == 4\n    assert len(partial["errors"]) == 3
     assert partial["scan_counts"]["symbols_with_verified_recent_trade"] == 0
     assert partial["scan_counts"]["fallback_symbols"] == 1
     assert partial["sources"] == ["bybit"]
@@ -59,7 +59,7 @@ def test_duplicate_or_unknown_symbols_cannot_fake_complete_coverage():
     reports[-1] = _report("UNKNOWNUSDT")
     snapshot = publisher.build_snapshot(reports, [], "2026-12-24T12:00:00+00:00")
     assert snapshot["status"] == "partial"
-    assert snapshot["scan_counts"]["symbols_scanned_successfully"] == 4
+    assert snapshot["scan_counts"]["symbols_scanned_successfully"] == 1\n    assert snapshot["scan_counts"]["symbols_failed"] == 4
 
 
 def test_retry_after_delta_seconds_and_http_date():
