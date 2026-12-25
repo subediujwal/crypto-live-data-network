@@ -745,3 +745,9 @@ No new provider was integrated. No free long-term public reusable feed is cleare
 - New-research PR #5 adds a local-only Binance USD-M Futures chronological-holdout evaluator and CLI. Exact frontend source/test head `81141daacdbbb0a81b42eb66adfb4a74e5087e04` passed run `51718624807` (npm install, npm test, npm build).
 - The engine requires explicit Binance Futures aggTrades provenance, same-symbol/same-venue events, completed 1h/4h/1d candles and a source as-of cutoff; synthetic fixtures are test-only. It is not wired into the website UI and no real licensed historical trade-tape/candle dataset has been collected or supplied.
 - Backtesting is still incomplete: no walk-forward/regime validation, survivorship-complete universe, funding, liquidation/margin, exact fee tiers or depth/spread impact. No empirical performance or profitability conclusion is available. Do not mark the checklist backtesting section complete.
+
+## Top 100 data-quality follow-up — 2026-12-25
+
+- [x] Top 100 row-level missing fields and overall partial-row count are now visible in the UI.
+- [x] Malformed identity rows are rejected instead of producing a misleading short Top 100 list.
+- [ ] Exact-head tests remain unverified; current code head at this note is 8ebdcb4db21b25d8919db011880dd68c82d4c30f.
