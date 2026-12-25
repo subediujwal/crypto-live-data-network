@@ -927,3 +927,41 @@ def test_top_market_movers_ignore_boolean_and_non_finite_metrics():
     assert result["losers"] == []
     assert result["excluded"]["missing_or_invalid_price"] == 1
     assert result["excluded"]["missing_or_invalid_change"] == 2
+
+
+
+def test_top_market_cap_coinlore_fallback_also_includes_market_movers(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    now = datetime.now(timezone.utc)
+    rows = [
+        {
+            "id": "fallback-up", "name": "Fallback Up", "symbol": "FUP",
+            "price_usd": 2.5, "change_24h_pct": 8.0,
+            "source_timestamp": now.isoformat(), "received_at": now.isoformat(),
+            "data_status": "aggregated_market_data", "live_verified": False,
+        },
+        {
+            "id": "fallback-down", "name": "Fallback Down", "symbol": "FDN",
+            "price_usd": 1.5, "change_24h_pct": -6.0,
+            "source_timestamp": (now - timedelta(minutes=2)).isoformat(),
+            "received_at": now.isoformat(),
+            "data_status": "aggregated_market_data", "live_verified": False,
+        },
+    ]
+
+    def fail_coinpaprika(**kwargs):
+        raise main_module.CoinPaprikaDataError("CoinPaprika temporarily unavailable.")
+
+    monkeypatch.setattr(main_module.coinpaprika_adapter, "get_top_market_cap", fail_coinpaprika)
+    monkeypatch.setattr(main_module.coinlore_adapter, "get_directory", lambda **kwargs: {
+        "source": "CoinLore API v2", "coins": rows, "live_verified": False,
+    })
+
+    response = client.get("/api/v1/coins/top-market-cap")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["fallback_for"] == "CoinPaprika Top 100"
+    assert [row["symbol"] for row in payload["market_movers"]["gainers"]] == ["FUP"]
+    assert [row["symbol"] for row in payload["market_movers"]["losers"]] == ["FDN"]
