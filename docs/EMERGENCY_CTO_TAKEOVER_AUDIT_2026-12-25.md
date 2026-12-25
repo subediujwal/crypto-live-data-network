@@ -189,7 +189,7 @@ Every tool must return source, symbol, venue, timeframe, source timestamp, recei
 
 - Main-head push runs `51817737583` and `51814950347` completed as failures.
 - Their jobs returned `steps=null`; no test command executed.
-- PR #123 exact-head run `51821337259` also failed with `steps=null`.
+- PR #123 exact-head run `51821337259` failed with `steps=null`; after the request-budget hardening commits, the new exact-head push run `51823438515` also failed with `steps=null`.
 - These results are runner provisioning/allocation failures, not test assertion failures. They are **not** evidence that tests pass or fail.
 
 ### Local execution
