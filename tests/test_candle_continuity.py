@@ -88,3 +88,12 @@ def test_invalid_interval_is_rejected():
 def test_empty_or_non_list_candle_history_is_rejected():
     assert "non-empty list" in continuity_error([], HOUR_MS)
     assert "non-empty list" in continuity_error(None, HOUR_MS)
+
+
+def test_misaligned_open_time_is_rejected():
+    candles = closed_series(0, 1)
+    candles[0]["open_time"] = (START + timedelta(milliseconds=1)).isoformat()
+    candles[0]["close_time"] = (START + timedelta(hours=1)).isoformat()
+    assert "does not align" in continuity_error(
+        candles, HOUR_MS, require_close_time=True
+    )
