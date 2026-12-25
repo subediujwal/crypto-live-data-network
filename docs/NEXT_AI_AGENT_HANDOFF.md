@@ -1,3 +1,14 @@
+## Current continuation checkpoint — Hourly Research (2026-12-25)
+
+- Active feature branch: feat/hourly-research-refresh-provenance-20261225, based on main; draft PR not yet created at this checkpoint. This branch is 20 commits ahead and 0 behind main. No merge or deployment.
+- Hourly API reports are on-demand snapshots with process-local cache TTL: 3600s complete, 300s partial, 60s unavailable. The GitHub Actions archive workflow is manual-only; there is no cron job. Browser rechecks cache expiry only while its Hourly Research view is open and browser visible; no background browser poll continues after leaving/closing it.
+- Binance primary candle finality uses Binance server time. Binance restrictions 403/418/429/451 are never bypassed through Bybit fallback. Other Binance availability failures may use Bybit Spot, separately attributed and finalized against Bybit response time. Bybit access/rate restrictions are separately surfaced.
+- Frontend report cards and provenance use the actual candle venue, finality timestamp and receipt time; trade prices are displayed only if trade venue and symbol match the candle window. Historical candles remain live_verified=false.
+- Run history now preserves per-symbol source URL, venue, source/finality timestamps, receipt time, fallback flag and candle cache status/age. README, DATA_CONTRACT, website checklist and docs/research/HOURLY_RESEARCH_AUDIT_2026-12-25.md have been updated.
+- Tests added: exchange-time forwarding, primary/fallback provider restriction handling, mixed-source history, frontend venue/fallback/cross-venue suppression, cache TTL recheck and manual-only workflow. Tests are NOT VERIFIED; latest run 51803858409 / job 160153040752 failed before runner allocation (`runner_id=0`, no steps). No test command executed.
+- Next: recheck current head/workflow; obtain a no-cost functioning Actions runner or authorized local checkout/runtime; run focused/full Python and Node suites. Then perform permitted live market verification and desktop/iPhone browser review. Provider public display/AI processing licensing remains a separate gate.
+- No production merge/deployment, Render settings changes, spending, secrets or trading actions.
+
 # Next AI Agent Handoff — Crypto Live Data Network
 
 **Current status — 2026-12-25 (verified from GitHub main)**
