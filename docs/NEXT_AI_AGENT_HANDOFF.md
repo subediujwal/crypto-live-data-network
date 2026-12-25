@@ -1454,3 +1454,12 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Updated `docs/DATA_CONTRACT.md` with the exact Top 10 eligibility and provenance rules. Updated the master checklist: Priority 1 implementation items are checked; live raw-provider verification and test execution remain open.
 - Provider terms review now covers Binance, Coinbase, CoinPaprika, CoinLore, Bybit and Kraken in `docs/THIRD_PARTY_MARKET_DATA_LICENSE_REVIEW.md`; issue #114 tracks written clarification. Coinbase terms expressly restrict third-party display and AI processing; CoinPaprika Free is personal-use only for public/customer-facing redistribution; CoinLore docs/ToS conflict; Binance/Bybit/Kraken public hosting/AI processing rights remain unclear. Do not merge/deploy affected provider paths until resolved. No paid plans are authorized.
 - Keep all work inside `subediujwal/crypto-live-data-network`. Legacy references to `New-research` are out of scope and must never be inspected, modified, merged or deployed.
+
+
+### Website coin-selection interaction update
+- The AI Future Trade frontend regression now asserts that the manual Scan button calls the candidate-discovery handler, clicking a candidate row sets the exact returned symbol in the Futures symbol input, and that selection starts the matching scalping research request.
+- The test regex was corrected after a V8 source check showed the scan handler is wrapped by a conditional with two closing parentheses. Static source audit now confirms all three wiring patterns match the actual `app/web/app.js`.
+- Candidate-cache regression now proves that a stale cached BTC row triggers a fresh scan and returns a newly eligible ETHUSDT candidate, rather than an incomplete/empty cached shortlist. A second test covers malformed cached server time.
+- Static checks do not replace executing `node --test` or pytest. Latest exact-head PR run `51796805903` on `7b4e813a465370223f025af926088ac578923a74` failed before any steps; job `160130598561` returned `steps=null` / `logs_url=null`.
+- Continue to keep PR #107 draft and production unchanged. The current deployed `main` service does not yet include this feature; Binance and third-party public display/AI processing permissions remain NOT CLEARED. No deployment is authorized by this code continuation.
+
