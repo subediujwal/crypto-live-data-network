@@ -1040,13 +1040,19 @@ def get_multi_timeframe_analysis(
     successful = [item for item in results if "analysis" in item]
     market_observation = None
     market_observation_error = None
-    if len(successful) == 3 and exchanges == ["binance"]:
+    if len(successful) == 3 and exchanges in (["binance"], ["bybit"]):
+        trade_adapter = binance_adapter if exchanges == ["binance"] else bybit_adapter
+        trade_exchange = exchanges[0]
         try:
             # The trade is intentionally fetched on every request; it is never cached with historical candles.
-            market_observation = binance_adapter.get_recent_trade(symbol)
+            market_observation = (
+                trade_adapter.get_recent_trade(symbol)
+                if trade_exchange == "binance"
+                else trade_adapter.get_recent_trade(symbol, category="spot")
+            )
         except ExchangeDataError as exc:
             market_observation_error = {
-                "exchange": "binance", "error": str(exc),
+                "exchange": trade_exchange, "error": str(exc),
                 "upstream_status": exc.status_code, "retry_after": exc.retry_after,
             }
     else:
