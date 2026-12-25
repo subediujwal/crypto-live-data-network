@@ -99,12 +99,22 @@ class BybitAdapter:
                         retry_after=str(max(1, int(delay + 0.999))),
                     ) from exc
                 raise
+            try:
+                payload = json.loads(raw.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise ExchangeDataError("Bybit returned malformed JSON.") from exc
+            code = payload.get("retCode") if isinstance(payload, dict) else None
+            if type(code) is int and code in (10006, 10018):
+                delay = 60.0
+                self._cooldown_until = max(self._cooldown_until, time.monotonic() + delay)
+                self._cooldown_status = 429
+                raise ExchangeDataError(
+                    f"Bybit API rate limit reached (retCode {code}).",
+                    status_code=429, retry_after="60",
+                )
+            return payload
         finally:
             self._request_lock.release()
-        try:
-            return json.loads(raw.decode("utf-8"))
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise ExchangeDataError("Bybit returned malformed JSON.") from exc
 
     @staticmethod
     def _default_http_get(url: str, timeout: float) -> bytes:
