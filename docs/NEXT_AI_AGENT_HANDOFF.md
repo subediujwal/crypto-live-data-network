@@ -1639,3 +1639,11 @@ Observed deployed-code paths:
 The feature branch `fix/research-scan-reliability` contains default-off Bybit/Coinbase gates and checks them on direct routes, fallback paths, and analyst scheduling. However, that branch is not deployed. Therefore the current production deployment is not yet protected by the feature-branch provider access policy. No production request was made and no environment setting or deployment was changed.
 
 **Required disposition:** keep PR #121 open/draft and do not deploy until exact-head CI passes and the provider-gate changes are reviewed. Treat production's existing Bybit/Coinbase paths as a potential unauthorized-access exposure if those endpoints are called; available filtered logs did not show a recent research-summary request, and do not prove that no other endpoint was used.
+
+
+## Follow-up: deployed provider gates and exact-head runner retry
+
+- Direct inspection of deployed commit `f36c456d9daba2ee373a981953fba6f6c0f85a5e` confirms its `app/main.py` blob `51a700b0cc60bb795ee969b99a15cf9c88f87e61` has no default-off Bybit/Coinbase access flags. The deployed code exposes direct Bybit ticker/candle routes and Coinbase trade/candle routes; it also schedules Bybit analyst trades (and Coinbase analyst trades for USD pairs) without the feature-branch gates.
+- The deployed multi-timeframe path stops on Binance 403/418/429/451, but the deployed single-timeframe `/api/v1/research/summary/{symbol}` handler attempts Bybit fallback for any Binance `ExchangeDataError`, including 418. This is a source-code finding; it does not prove that a Bybit request succeeded. The feature branch corrects the policy: 418 is treated as Binance-specific, Bybit is only independently queried when its explicit access flag is enabled, and Bybit/Coinbase flags default false.
+- The exact-head Actions run `51820502897` for prior head `7cda44884e22bffeccdc59ed85e266bf5497664f` has now failed before any step; job `160206098976` has `steps=null` and no job logs. No tests executed.
+- Production remains unchanged; no request was made to Binance, Bybit or Coinbase, no provider flag was enabled, and no deployment was initiated. Keep the production provider-gate exposure and single-timeframe 418 fallback discrepancy open until the reviewed PR is testable and separately approved for deployment.
