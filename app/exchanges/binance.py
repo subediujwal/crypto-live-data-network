@@ -23,10 +23,26 @@ class ExchangeDataError(RuntimeError):
     """A source request failed or returned an invalid market-data payload."""
 
     def __init__(self, message: str, *, status_code: int | None = None,
-                 retry_after: str | None = None):
+                 retry_after: str | None = None, response_detail=None):
         super().__init__(message)
         self.status_code = status_code
         self.retry_after = retry_after
+        self.response_detail = response_detail
+
+
+def _http_error_detail(exc: HTTPError):
+    """Return bounded upstream JSON or a short text excerpt for diagnostics."""
+    try:
+        raw = exc.read(4096).decode("utf-8", "replace")
+    except Exception:
+        return None
+    if not raw:
+        return None
+    try:
+        payload = json.loads(raw)
+    except json.JSONDecodeError:
+        return {"response_excerpt": raw[:1000]}
+    return payload if isinstance(payload, dict) else {"response": payload}
 
 
 class BinanceSpotAdapter:
@@ -76,19 +92,25 @@ class BinanceSpotAdapter:
                 return response.read()
         except HTTPError as exc:
             retry_after = exc.headers.get("Retry-After") if exc.headers else None
+            response_detail = _http_error_detail(exc)
             if exc.code in (418, 429):
                 raise ExchangeDataError(
                     "Binance rate limit or IP restriction response.",
                     status_code=exc.code,
                     retry_after=retry_after,
+                    response_detail=response_detail,
                 ) from exc
             raise ExchangeDataError(
                 f"Binance returned HTTP {exc.code}.",
                 status_code=exc.code,
                 retry_after=retry_after,
+                response_detail=response_detail,
             ) from exc
         except URLError as exc:
-            raise ExchangeDataError("Unable to reach Binance public market-data host.") from exc
+            reason = getattr(exc, "reason", exc)
+            raise ExchangeDataError(
+                f"Unable to reach Binance public market-data host ({type(reason).__name__}: {str(reason)[:200]})."
+            ) from exc
         except TimeoutError as exc:
             raise ExchangeDataError("Binance request timed out.") from exc
 
@@ -115,6 +137,7 @@ class BinanceSpotAdapter:
                     raise ExchangeDataError(
                         str(exc), status_code=exc.status_code,
                         retry_after=str(max(1, int(delay + 0.999))),
+                        response_detail=exc.response_detail,
                     ) from exc
                 raise
 
@@ -308,6 +331,13 @@ class BinanceSpotAdapter:
         received_at = datetime.now(timezone.utc)
         completion_time_ms = server_time_ms if server_time_ms is not None else int(received_at.timestamp() * 1000)
         completion_time_reference = "exchange_server_time" if server_time_ms is not None else "local_receipt_time"
+        interval_milliseconds = {
+            "1s": 1_000, "1m": 60_000, "3m": 180_000, "5m": 300_000,
+            "15m": 900_000, "30m": 1_800_000, "1h": 3_600_000,
+            "2h": 7_200_000, "4h": 14_400_000, "6h": 21_600_000,
+            "8h": 28_800_000, "12h": 43_200_000, "1d": 86_400_000,
+            "3d": 259_200_000, "1w": 604_800_000,
+        }.get(interval)  # Calendar months do not have a fixed millisecond width.
         candles = []
         previous_open = None
         for row in payload:
@@ -317,19 +347,39 @@ class BinanceSpotAdapter:
                 open_ms, close_ms = int(row[0]), int(row[6])
             except (TypeError, ValueError) as exc:
                 raise ExchangeDataError("Binance returned invalid kline timestamps.") from exc
-            if open_ms < 0 or close_ms < open_ms or (previous_open is not None and open_ms <= previous_open):
-                raise ExchangeDataError("Binance kline timestamps are invalid or not chronological.")
+            if (open_ms < 0 or close_ms < open_ms or open_ms > completion_time_ms
+                    or (previous_open is not None and open_ms <= previous_open)):
+                raise ExchangeDataError("Binance kline timestamps are invalid, future-dated, or not chronological.")
+            if interval_milliseconds is not None:
+                if close_ms != open_ms + interval_milliseconds - 1:
+                    raise ExchangeDataError("Binance kline close timestamp does not match its interval.")
+                if previous_open is not None and open_ms - previous_open != interval_milliseconds:
+                    raise ExchangeDataError("Binance kline window contains a missing or discontinuous interval.")
+            try:
+                trade_count = int(row[8])
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ExchangeDataError("Binance kline trade count is invalid.") from exc
+            if isinstance(row[8], bool) or trade_count < 0:
+                raise ExchangeDataError("Binance kline trade count is invalid.")
+            open_value = Decimal(self._decimal(row[1], "open", positive=True))
+            high_value = Decimal(self._decimal(row[2], "high", positive=True))
+            low_value = Decimal(self._decimal(row[3], "low", positive=True))
+            close_value = Decimal(self._decimal(row[4], "close", positive=True))
+            volume_value = self._decimal(row[5], "base volume")
+            quote_volume_value = self._decimal(row[7], "quote volume")
+            if high_value < max(open_value, close_value, low_value) or low_value > min(open_value, close_value, high_value):
+                raise ExchangeDataError("Binance kline OHLC values are inconsistent.")
             previous_open = open_ms
             candles.append({
                 "open_time": datetime.fromtimestamp(open_ms / 1000, timezone.utc).isoformat(),
                 "close_time": datetime.fromtimestamp(close_ms / 1000, timezone.utc).isoformat(),
-                "open": self._decimal(row[1], "open", positive=True),
-                "high": self._decimal(row[2], "high", positive=True),
-                "low": self._decimal(row[3], "low", positive=True),
-                "close": self._decimal(row[4], "close", positive=True),
-                "volume": self._decimal(row[5], "base volume"),
-                "quote_volume": self._decimal(row[7], "quote volume"),
-                "trade_count": int(row[8]),
+                "open": str(open_value),
+                "high": str(high_value),
+                "low": str(low_value),
+                "close": str(close_value),
+                "volume": volume_value,
+                "quote_volume": quote_volume_value,
+                "trade_count": trade_count,
                 "taker_buy_base_volume": self._decimal(row[9], "taker buy base volume"),
                 "taker_buy_quote_volume": self._decimal(row[10], "taker buy quote volume"),
                 "is_closed": close_ms < completion_time_ms,
