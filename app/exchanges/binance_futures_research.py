@@ -415,6 +415,8 @@ class BinanceFuturesResearchAdapter:
         """Return a fresh, liquidity-ranked universe of tradable USDT perpetuals."""
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 20:
             raise ValueError("limit must be between 1 and 20")
+        if isinstance(min_quote_volume, bool):
+            raise ValueError("min_quote_volume must be a finite non-negative number")
         minimum = self._finite(min_quote_volume)
         if minimum is None or minimum < 0:
             raise ValueError("min_quote_volume must be a finite non-negative number")
@@ -470,6 +472,7 @@ class BinanceFuturesResearchAdapter:
                 and row.get("status") == "TRADING"
                 and row.get("contractType") == "PERPETUAL"
                 and row.get("quoteAsset") == "USDT"
+                and isinstance(row.get("baseAsset"), str) and row.get("baseAsset")
                 and row.get("baseAsset") not in stable_bases
                 and isinstance(row.get("symbol"), str)
             }
