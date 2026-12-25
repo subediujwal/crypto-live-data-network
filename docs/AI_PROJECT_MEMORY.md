@@ -115,3 +115,11 @@ Build a reliable, secure cryptocurrency market-data and research workspace for C
 - Branch comparison: 2 application commits ahead of main, 0 behind before documentation updates; changed application files are only `app/web/styles.css` and `app/web/index.html`.
 - No production deployment, merge, spending, secret changes, API changes or trading functionality.
 - Verification limitation: GitHub Actions returned no workflow runs for the latest feature commit; no automated result is claimed. Browser/device visual verification is outstanding because production deployment is not authorized and no browser tool is connected. PR remains draft.
+
+
+## Unified dark theme follow-up — 2026-12-25
+- Re-inspected PR #105 and the full stylesheet after the first theme pass.
+- Found remaining explicitly light research/signal surfaces: `.home-signal-panel`, `.coin-research-metric`, `.futures-research-controls`, and preformatted research panels.
+- Added scoped `body[data-view]` dark overrides for those panels, labels, controls, and text so they no longer retain white/light backgrounds on in-app research pages.
+- CSS-only fix committed as `7252975b12063beee3460ae1d80b6ba504f8f1e4` on `feat/unified-dark-theme-all-pages`.
+- Verification status: source-level coverage improved; automated workflow and browser/device visual verification are still required. No merge or deployment.
