@@ -1501,3 +1501,9 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Actions push run `51779391522` completed with failure; job `160075038531` returned no steps. Job log fetch returned HTTP 404 `BlobNotFound`. No evidence that checkout, package install, pytest, or Node tests started. Test status remains NOT VERIFIED; do not describe this as code tests failing or passing.
 - No repeated retry was started. Next operator needs an existing functioning hosted/local runner (without spending/upgrading) to run the exact workflow commands and return complete output. Then do desktop/mobile browser checks and real scanner API/profile/chart checks on a reachable development deployment.
 - PR #103 remains draft; production remains on main with Render auto-deploy disabled. Do not merge or deploy until verification and explicit deployment approval gates are satisfied.
+
+
+## 2026-12-25 — User-started paced full research
+
+- Added Run full research / Pause controls. Full scan is user-started in the browser, processes up to three pairs per batch every 15 seconds (~4 batches/minute), and stops on provider error, stale snapshot, cursor non-advancement or pause. Keep the tab open; manual batch remains available. No server-side background worker or auto-start.
+- Added regression test for two-batch completion, 15-second pacing and pause. Actual scanner UI test callbacks pass in isolated V8 harness; full test suites still unverified because Actions runner jobs have steps=null and local clone DNS fails.
