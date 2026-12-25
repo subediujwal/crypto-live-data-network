@@ -199,7 +199,7 @@ function renderMarketMoverBoard(data){
  const result=buildMarketMoverLists(data,10),received=result.receivedAt&&Number.isFinite(Date.parse(result.receivedAt))?new Date(result.receivedAt).toLocaleString():"receipt time unavailable";
  const status=result.status.toUpperCase();
  updatedNode.textContent=result.source+" · "+status+" · received "+received;
- const emptyMessage=result.status==="stale"?"STALE: rankings withheld until fresh source timestamps are available.":result.status==="unavailable"?result.reason:"No eligible positive or negative movers in this snapshot.";
+ const emptyMessage=result.status==="stale"?"STALE: rankings withheld until fresh source timestamps are available.":result.status==="unavailable"?result.reason:"No eligible movers in this direction in this snapshot.";
  gainersNode.innerHTML=result.gainers.map(marketMoverMarkup).join("")||'<div class="home-empty">'+emptyMessage+'</div>';
  losersNode.innerHTML=result.losers.map(marketMoverMarkup).join("")||'<div class="home-empty">'+emptyMessage+'</div>';
  provenanceNode.textContent=result.source+" · ranked within the returned Top 100 market-cap snapshot only, not the entire crypto market. Stablecoins are excluded; only positive-price, positive-market-cap assets with finite 24-hour change and source timestamps no older than 15 minutes are eligible. "+result.eligibleCount+" eligible assets; "+result.staleCount+" stale rows and "+result.invalidCount+" incomplete/invalid rows excluded. Aggregated observations are not exchange-specific trades or executable liquidity.";
