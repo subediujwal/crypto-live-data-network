@@ -297,7 +297,7 @@ def test_research_batch_returns_resumable_cursor_and_per_symbol_results(monkeypa
     calls = []
     def fake_signal(symbol):
         calls.append(symbol)
-        return {"symbol": symbol, "signal": "HOLD", "execution_enabled": False}
+        return {"symbol": symbol, "signal": "HOLD", "execution_enabled": False, "data_quality": {"candle_coverage": "complete", "trade_reference": "fresh_verified"}}
     monkeypatch.setattr(main, "get_public_market_signal", fake_signal)
     response = client.get("/api/v1/scanner/binance-spot/research-batch?offset=1&batch_size=2")
     assert response.status_code == 200
@@ -308,6 +308,7 @@ def test_research_batch_returns_resumable_cursor_and_per_symbol_results(monkeypa
         "total_ranked": 4, "finished": False,
     }
     assert report["coverage"]["detailed_analysis_complete_this_batch"] == 2
+    assert all(row["status"] == "complete" for row in report["reports"])
     assert report["coverage"]["detailed_analysis_remaining_after_batch"] == 1
     assert report["reports"][0]["report"]["signal"] == "HOLD"
 
