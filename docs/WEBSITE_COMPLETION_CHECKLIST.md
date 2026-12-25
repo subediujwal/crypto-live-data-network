@@ -262,3 +262,15 @@ This purpose does not make every provider's terms automatically permissive. Dist
 ## Verification status correction — 2026-12-25
 
 PR #86 is merged, but its exact-head workflow `51687850163` completed as failure with `runner_id=0`, an empty steps array, and no runner logs. Therefore the PR's automated tests did not execute in GitHub Actions; merging is not evidence of a green CI run. The numeric-ID implementation is present on `main`, but it still requires successful test execution after the Actions allowance/runner issue is resolved. PR #83 run `51685386492` and PR #88 run `51703277420` show the same no-runner/no-steps pattern. PR #88's author reports a GitHub billing or spending-limit block; verify account/repository Actions allowance without enabling paid spend. No test pass is claimed for these runs.
+
+
+## 2026-12-25 — Task A: independent review findings (OPEN)
+
+Recorded from the owner's review of PR #88. None of these is fixed yet, and Task A stays open until its test suite and CI are verified.
+
+- [ ] Detect missing intervals inside candle history.
+- [ ] Audit Bybit response parsing.
+- [ ] Reject fractional timestamps and trade counts instead of truncating them.
+- [ ] Validate OHLC consistency (high/low must bound open and close).
+- [ ] Test malformed individual support/resistance values.
+- [ ] Add the missing FastAPI integration test (PR #88 adds one test that has never been run).
