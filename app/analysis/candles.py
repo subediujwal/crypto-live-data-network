@@ -5,6 +5,17 @@ from datetime import datetime, timedelta
 from math import isfinite
 
 
+_EPOCH_UTC = datetime(1970, 1, 1, tzinfo=timezone.utc)
+
+
+def epoch_milliseconds(value: datetime) -> int:
+    """Convert a timezone-aware datetime to integer Unix milliseconds exactly."""
+    if value.utcoffset() is None:
+        raise ValueError("Datetime must be timezone-aware.")
+    delta = value.astimezone(timezone.utc) - _EPOCH_UTC
+    return delta.days * 86_400_000 + delta.seconds * 1_000 + delta.microseconds // 1_000
+
+
 def continuity_error(
     candles,
     interval_ms: int,
@@ -37,7 +48,7 @@ def continuity_error(
             return "A candle has a missing or invalid open time."
         if opened.utcoffset() is None:
             return "A candle open time has no timezone."
-        opened_ms = int(opened.timestamp() * 1000)
+        opened_ms = epoch_milliseconds(opened)
         if opened_ms % interval_ms != 0:
             return "A candle open time does not align with the requested interval."
         if require_close_time:
