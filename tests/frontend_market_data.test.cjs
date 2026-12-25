@@ -455,3 +455,14 @@ test("all-market scanner UI screens dynamically and advances detailed research i
   assert.match(cssForTest, /@media\(max-width:760px\)\{\.scanner-coverage/);
   assert.doesNotMatch(source, /setInterval\([^)]*runScannerNextBatch/);
 });
+
+
+test("scanner client has one implementation and opens each Binance pair in a separate chart tab", () => {
+  assert.equal((source.match(/let scannerMarkets=/g)||[]).length, 1);
+  assert.equal((source.match(/function renderScannerCoverage/g)||[]).length, 1);
+  assert.equal((source.match(/async function loadAllMarketScreen/g)||[]).length, 1);
+  assert.equal((source.match(/id:"all-market-scanner"/g)||[]).length, 1);
+  assert.match(source, /data-scanner-symbol=/);
+  assert.match(source, /window\\.open\\("\/coin\/"\+encodeURIComponent\(symbol\),"_blank","noopener,noreferrer"\)/);
+  assert.match(cssForTest, /\\.scanner-pair-link/);
+});
