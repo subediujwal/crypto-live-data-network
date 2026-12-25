@@ -918,8 +918,8 @@ def test_research_summary_cache_reuses_candles_but_refreshes_recent_trade(monkey
             "exchange": "binance", "symbol": symbol.upper(),
             "price": str(170 + len(trade_calls)), "live_verified": True,
             "data_status": "verified_recent_trade",
-            "source_timestamp": "2026-12-25T12:00:00+00:00",
-            "received_at": "2026-12-25T12:00:01+00:00",
+            "source_timestamp": datetime.now(timezone.utc).isoformat(),
+            "received_at": datetime.now(timezone.utc).isoformat(),
             "freshness": {"age_ms": 1000},
         }
 
