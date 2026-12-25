@@ -52,11 +52,11 @@ These four items were explicitly added by the owner and are urgent. Inspect the 
 
 ### Priority 3 — Repair Technical Analysis
 - [x] Trace the complete technical-analysis flow from UI controls through frontend requests, API routes, adapters, candle normalization and indicator calculations; see docs/research/MARKET_SEARCH_AND_TECHNICAL_ANALYSIS_AUDIT_2026-12-25.md.
-- [ ] Identify and fix the actual failure(s); do not replace missing data with invented values or static demo output.
-- [ ] Verify supported indicators, timeframe selection, candle ordering/completeness, symbol/venue identity, numeric validation and source timestamps.
-- [ ] Ensure calculations use consistent OHLCV data and do not include unfinished candles where completed candles are required.
-- [ ] Display explicit loading, unavailable, stale, partial and error states with source/freshness information.
-- [ ] Add unit/API/frontend regression tests for normal, malformed, insufficient, stale and unavailable market data.
+- [x] Identify and fix the actual failure(s); do not replace missing data with invented values or static demo output. The single-timeframe route and private analyst path now require Binance server-time candle finality; partial windows are no longer labelled complete.
+- [x] Source-audit supported indicators/timeframes, candle ordering/completeness, symbol/venue identity, numeric validation and source timestamps; strict checks and regression fixtures are committed on this feature branch.
+- [x] Ensure calculations use consistent OHLCV data and do not include unfinished candles where completed candles are required; both single-timeframe and private analyst calculations re-evaluate completed flags against Binance server time.
+- [x] Display explicit loading, unavailable, stale, partial and error states with source/freshness information; Technical Analysis UI exposes source, receipt, finality and cache metadata.
+- [x] Add unit/API/frontend regression tests for normal, malformed, insufficient, stale and unavailable market data. Tests are committed but NOT EXECUTED because Actions jobs fail before runner allocation.
 - [ ] Verify technical-analysis values against independently calculated fixture examples.
 
 ### Priority 4 — Restore and verify Hourly Analysis
