@@ -45,10 +45,13 @@
 - The terms define Service Data broadly. Clause 6.5 restricts replicating Bybit products/services; clause 6.7 prohibits repackaging or reselling services, APIs or Service Data; clause 6.9 prohibits commercial exploitation. Clause 9.1 includes indemnity exposure for third-party use of API clients or derived analyses/applications supplied by the user.
 - **Status: NOT CLEARED for public redistribution or third-party display.** Obtain written clarification for the current public exchange-comparison page, any fallback candle use and AI research processing. Continue to preserve venue attribution and never use Bybit data to silently replace a Binance observation.
 
-### Kraken — exchange-comparison snapshots
+### Kraken — public Spot market data
 
-- The current main README and homepage identify Kraken as a separate venue in the exchange comparison. This review has not yet confirmed the applicable Kraken API market-data terms or public display rights.
-- **Status: NOT REVIEWED / NOT CLEARED.** Identify the exact Kraken API endpoints and terms governing this use before claiming public redistribution clearance.
+- Sources: [Kraken Global Terms of Service](https://www.kraken.com/legal/global-terms), last updated 2 December 2026; [Kraken public endpoint examples](https://support.kraken.com/in/articles/360000919986-public-endpoint-examples-you-can-try-them-directly-in-a-web-browser-); [Kraken API key guidance](https://support.kraken.com/articles/how-to-create-an-api-key-on-kraken-pro).
+- Kraken confirms that public REST market-data endpoints do not require an API key. That establishes technical accessibility, not a redistribution licence.
+- Global Terms section 8 defines “Our Content” to include Kraken services/platforms and content/materials on them, and grants permission only for the user's own benefit unless Kraken gives prior permission for another purpose. Section 9 restricts distributing or making Our Content available to third parties, developing third-party applications that interact with it without written consent, and using bots/scripts/automation on Our Content.
+- The terms do not clearly state in the reviewed text whether every unauthenticated public REST market-data response is covered as “Our Content” for this use case. No API-specific public redistribution grant was located in this review.
+- **Status: NOT CLEARED pending written clarification** for public display, third-party API access and ChatGPT processing. Do not treat unauthenticated endpoints as unrestricted redistribution permission.
 
 ## Current code paths identified on main
 
