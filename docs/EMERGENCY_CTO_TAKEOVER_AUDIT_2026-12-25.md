@@ -389,3 +389,13 @@ A local isolated harness was assembled under `/tmp/crypto-targeted` because a fu
 - Result: **35 passed in 0.14s** (Python 3.13 environment).
 
 This is targeted local evidence, not a full repository suite, not a full application integration test, and not live exchange connectivity. The full repository test suite and frontend Node tests remain unexecuted. Exact-head GitHub Actions runs continue to fail before any job steps/logs; their precise cause is not exposed.
+
+
+### Frontend JavaScript targeted checks
+
+Using the fetched PR #126 source in a local V8 harness:
+- Full `app/web/app.js` and `tests/frontend_market_data.test.cjs` both compiled successfully.
+- Formatter checks confirmed null/undefined/boolean/NaN are unavailable, valid numeric zero remains zero, and null prices/indicators render as `—`.
+- `renderHourlyResearch` rendered null RSI and momentum as `—`, not numeric zero.
+- `startHomeHealthRefresh` was exercised with mocked browser objects: 30-second interval configured; refresh ran only while the page was visible and on the home view; tab visibility restoration triggered a refresh.
+- These are targeted V8 checks with mocks, not the full Node test suite, not a real browser session, and not a mobile-device layout test.
