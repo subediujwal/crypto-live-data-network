@@ -267,12 +267,17 @@ def test_multi_timeframe_uses_bybit_after_binance_418_without_mixing_trade_sourc
 
     def bybit_klines(symbol, interval, limit, category="spot", timeout_seconds=None):
         bybit_calls.append(("candles", interval, category))
-        candles = [{
-            "is_closed": True,
-            "open_time": (now - timedelta(hours=1)).isoformat(),
-            "close_time": now.isoformat(),
-            "open": "100", "high": "102", "low": "99", "close": "101", "volume": "10",
-        }]
+        interval_seconds = {"1h": 3600, "4h": 14400, "1d": 86400}[interval]
+        candles = []
+        start = now - timedelta(seconds=interval_seconds * limit)
+        for index in range(limit):
+            opened = start + timedelta(seconds=interval_seconds * index)
+            closed = opened + timedelta(seconds=interval_seconds)
+            candles.append({
+                "is_closed": True, "open_time": opened.isoformat(),
+                "close_time": closed.isoformat(),
+                "open": "100", "high": "102", "low": "99", "close": "101", "volume": "10",
+            })
         return {
             "exchange": "bybit", "symbol": symbol, "timeframe": interval,
             "source": "Bybit public candles", "source_url": "https://example.invalid/bybit",
@@ -310,6 +315,13 @@ def test_multi_timeframe_uses_bybit_after_binance_418_without_mixing_trade_sourc
     assert report["market_observation"]["exchange"] == "bybit"
     assert report["market_observation"]["live_verified"] is True
     assert report["market_observation_error"] is None
+    signal = main.build_market_signal_report("BTCUSDT", report)
+    assert signal["data_quality"]["candle_coverage"] == "complete"
+    assert signal["data_quality"]["trade_reference"] == "fresh_verified"
+    assert signal["data_quality"]["fallback_used"] is True
+    assert signal["data_quality"]["source"].startswith("Bybit Spot")
+    assert signal["current_market"]["exchange"] == "bybit"
+    assert signal["current_market"]["live_verified"] is True
     assert binance_calls == ["1h", "4h", "1d"]
     assert bybit_calls == [
         ("candles", "1h", "spot"), ("candles", "4h", "spot"),
