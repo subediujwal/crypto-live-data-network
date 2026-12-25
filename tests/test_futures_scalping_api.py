@@ -48,3 +48,34 @@ def test_futures_scalping_route_maps_binance_region_restriction_without_fallback
     response = client.get("/api/v1/analysis/futures-scalping/BTCUSDT")
     assert response.status_code == 451
     assert response.json()["detail"]["upstream_status"] == 451
+
+
+def test_futures_scalping_candidates_route_returns_liquidity_shortlist_not_signal(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    calls = []
+    monkeypatch.setattr(
+        main.binance_futures_research_adapter, "get_scalping_candidates",
+        lambda limit: calls.append(limit) or {
+            "research_type": "binance_usdm_futures_scalping_candidate_universe",
+            "candidates": [{"symbol": "BTCUSDT", "quote_volume_24h": 100_000_000}],
+        },
+    )
+    response = client.get("/api/v1/analysis/futures-scalping-candidates?limit=5")
+    assert response.status_code == 200
+    assert calls == [5]
+    report = response.json()
+    assert report["research_type"] == "binance_usdm_futures_scalping_candidate_universe"
+    assert report["candidates"][0]["symbol"] == "BTCUSDT"
+    assert "signal" not in report
+
+
+def test_futures_scalping_candidates_route_validates_limit(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    calls = []
+    monkeypatch.setattr(
+        main.binance_futures_research_adapter, "get_scalping_candidates",
+        lambda limit: calls.append(limit),
+    )
+    response = client.get("/api/v1/analysis/futures-scalping-candidates?limit=99")
+    assert response.status_code == 422
+    assert calls == []
