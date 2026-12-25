@@ -105,3 +105,13 @@ The current ChatGPT GitHub connector can read and update this project's private 
 - Static source audit re-fetched the exact head and confirmed POST-only search route, JSON-body query, frontend POST call without query-string interpolation, regression assertions for empty URL query and legacy GET 405, and dedicated private-only 30/minute search budget. These are source checks, not executed tests.
 - Exact CI evidence and no-cost unblock request recorded in GitHub issue #112. No blind retry, paid runner, billing or secrets changes, merge or production deployment.
 - Next priority: obtain no-cost executable test runtime, then complete independent security review of encrypted store and authentication. Keep PR #116 draft until full tests and owner security review are complete.
+
+
+## Authentication abuse-control audit — 2026-12-25
+
+- Independent middleware-order review found that the existing global API request budgets execute inside the HTTP Basic access-control middleware. Consequently, failed Basic-auth requests were rejected before reaching those budgets; the memory route quotas did not protect the login boundary against password guessing.
+- Added a bounded process-local failed-authentication window in `app/security.py`: at most 8 attempts per ASGI peer address in 60 seconds; subsequent attempts receive HTTP 429 with a `Retry-After` header. A successful authentication clears that peer's failure window. The implementation uses the ASGI peer address only and deliberately does not trust client-supplied `X-Forwarded-For`.
+- The in-memory peer map is capped at 2,048 keys. This is a coarse single-instance control, not a distributed identity-aware lockout. If the hosting proxy presents the same peer address for multiple visitors, they may share a throttle bucket; verify this behavior in the deployed hosting topology before enabling private mode.
+- Added focused middleware regression tests for threshold behavior, independent peer buckets and successful-login reset in `tests/test_security.py`.
+- Source changes are committed on the feature branch; automated execution is NOT VERIFIED. The latest exact-head Actions run failed before runner allocation (runner_id=0, no steps), so neither these tests nor the full suite ran.
+- This does not replace MFA, distributed rate limiting, credential rotation or a managed identity provider. Keep the workspace owner-only and private mode disabled in production until review, test execution, credential configuration and separate deployment approval.
