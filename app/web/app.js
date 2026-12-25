@@ -495,7 +495,111 @@ $("coin-research-back").addEventListener("click",()=>{window.history.pushState({
 $("coin-research-chart-range").addEventListener("change",()=>drawCoinResearchCandles(coinResearchHistorySection||{status:"unavailable"}));
 window.addEventListener("resize",()=>{if(document.body.dataset.view==="coin-research"&&coinResearchHistoryRows.length>1)drawCoinResearchCandles(coinResearchHistorySection||{status:"unavailable"});});
 
+const PRIVATE_MEMORY_BASE="/api/v1/private-memory";
+let privateMemoryWorkspaceReady=false;
+let privateMemoryLoading=false;
+
+async function privateMemoryRequest(path,options={}){
+ const method=String(options.method||"GET").toUpperCase();
+ const headers={Accept:"application/json"};
+ if(options.body!==undefined){headers["Content-Type"]="application/json";}
+ if(["POST","PATCH","DELETE"].includes(method)){headers["X-CLDN-Memory-Request"]="1";}
+ const response=await fetch(API+PRIVATE_MEMORY_BASE+path,{
+  method,cache:"no-store",credentials:"same-origin",headers,
+  body:options.body===undefined?undefined:JSON.stringify(options.body)
+ });
+ let payload={};
+ if(response.status!==204){try{payload=await response.json();}catch{}}
+ if(!response.ok){
+  const detail=payload?.detail;
+  const message=typeof detail==="string"?detail:(detail?.message||"Private memory request failed (HTTP "+response.status+").");
+  const error=new Error(message);error.status=response.status;throw error;
+ }
+ return payload;
+}
+function renderPrivateMemoryEntries(items){
+ const target=$("private-memory-entries");
+ if(!target)return;
+ const rows=Array.isArray(items)?items:[];
+ if(!rows.length){target.innerHTML='<div class="empty">No matching memories are stored.</div>';return;}
+ target.innerHTML=rows.map(item=>{
+  const tags=(Array.isArray(item.tags)?item.tags:[]).map(tag=>'<span class="private-memory-tag">'+safe(tag)+'</span>').join("");
+  const date=item.updated_at?researchDate(item.updated_at):"Timestamp unavailable";
+  const body=safe(item.content).replace(/\r?\n/g,"<br>");
+  return '<article class="private-memory-entry"><div class="private-memory-entry-head"><div><h4>'+safe(item.title)+'</h4><small>Updated '+safe(date)+'</small></div><button type="button" class="outline private-memory-delete" data-memory-delete="'+safe(item.id)+'">Delete</button></div><p>'+body+'</p><div class="private-memory-tags">'+tags+'</div></article>';
+ }).join("");
+}
+async function loadPrivateMemoryEntries(query=""){
+ const target=$("private-memory-entries");
+ if(target)target.innerHTML='<div class="empty">Loading encrypted memories…</div>';
+ try{
+  const path=query?"/search?q="+encodeURIComponent(query)+"&limit=50":"/entries?limit=50&offset=0";
+  const result=await privateMemoryRequest(path);
+  renderPrivateMemoryEntries(result.items||[]);
+  const status=$("private-memory-status");
+  if(status)status.textContent="Encrypted memory connected · "+(result.total||0)+" active entries · revision "+(result.revision||0)+".";
+ }catch(error){
+  if(target)target.innerHTML='<div class="empty">Unable to load memories: '+safe(error.message)+'</div>';
+  const status=$("private-memory-status");
+  if(status)status.textContent=error.status===404?"Private memory is hidden until the application is configured for private mode.":error.message;
+ }
+}
+async function loadPrivateMemoryWorkspace(){
+ if(privateMemoryLoading)return;
+ privateMemoryLoading=true;
+ const status=$("private-memory-status");
+ if(status)status.textContent="Checking private encrypted storage…";
+ try{
+  const result=await privateMemoryRequest("/status");
+  if(!result.enabled){
+   if(status)status.textContent=result.message||"Private memory storage is not configured. No unencrypted fallback is used.";
+   $("private-memory-entries").innerHTML='<div class="empty">Configure the server-side storage token and encryption key before saving memories.</div>';
+   privateMemoryWorkspaceReady=false;
+   return;
+  }
+  privateMemoryWorkspaceReady=true;
+  await loadPrivateMemoryEntries();
+ }catch(error){
+  privateMemoryWorkspaceReady=false;
+  if(status)status.textContent=error.status===404?"Private memory is available only when APP_ACCESS_MODE=private.":error.message;
+  $("private-memory-entries").innerHTML='<div class="empty">Private memory is unavailable. Check owner authentication and server-side configuration.</div>';
+ }finally{privateMemoryLoading=false;}
+}
+async function savePrivateMemory(){
+ const title=$("private-memory-title"),content=$("private-memory-content"),tags=$("private-memory-tags");
+ const button=$("private-memory-save"),status=$("private-memory-save-status");
+ if(!privateMemoryWorkspaceReady){status.textContent="Private memory storage is not ready.";return;}
+ if(!title.value.trim()||!content.value.trim()){status.textContent="Enter a title and memory content.";return;}
+ button.disabled=true;status.textContent="Encrypting and saving…";
+ try{
+  const payload={title:title.value.trim(),content:content.value.trim(),tags:tags.value.split(",").map(value=>value.trim()).filter(Boolean)};
+  await privateMemoryRequest("/entries",{method:"POST",body:payload});
+  title.value="";content.value="";tags.value="";
+  status.textContent="Memory saved to encrypted storage.";
+  await loadPrivateMemoryEntries();
+ }catch(error){status.textContent=error.message;}
+ finally{button.disabled=false;}
+}
+if($("private-memory-save"))$("private-memory-save").addEventListener("click",savePrivateMemory);
+if($("private-memory-search-button"))$("private-memory-search-button").addEventListener("click",()=>{
+ const query=$("private-memory-search").value.trim();
+ if(query.length>=2)loadPrivateMemoryEntries(query);
+ else loadPrivateMemoryEntries();
+});
+if($("private-memory-search"))$("private-memory-search").addEventListener("keydown",event=>{
+ if(event.key==="Enter"){event.preventDefault();$("private-memory-search-button").click();}
+});
+if($("private-memory-entries"))$("private-memory-entries").addEventListener("click",async event=>{
+ const button=event.target.closest("[data-memory-delete]");
+ if(!button||!privateMemoryWorkspaceReady)return;
+ if(!window.confirm("Remove this memory from the current encrypted snapshot? Earlier encrypted Git history is retained."))return;
+ button.disabled=true;
+ try{await privateMemoryRequest("/entries/"+encodeURIComponent(button.dataset.memoryDelete),{method:"DELETE"});await loadPrivateMemoryEntries();}
+ catch(error){const status=$("private-memory-status");if(status)status.textContent=error.message;button.disabled=false;}
+});
+
 const RESOURCE_ITEMS=[
+ {id:"private-memory",title:"Private AI Memory",description:"Encrypted owner-only notes and reusable project context",icon:"⌘",keywords:"private memory encrypted notes saved context workspace"},
  {id:"hourly-research",title:"Hourly Research",description:"Scheduled BTC, ETH, BNB, XRP and SOL reports",icon:"◷",keywords:"hourly background research report"},
  {id:"futures-research",title:"Binance Futures Research",description:"Funding, open interest, taker flow and order-book evidence",icon:"⌁",keywords:"binance futures funding open interest taker flow derivatives research"},
  {id:"overview",title:"Market Overview",description:"Bitcoin, Ethereum and platform status",icon:"◫",keywords:"overview price snapshot status"},
@@ -722,6 +826,7 @@ function openResource(id){
  const results=$("global-search-results");if(results)results.hidden=true;
  window.scrollTo({top:0,behavior:"smooth"});
  if(id==="hourly-research")loadHourlyResearch();
+ if(id==="private-memory")loadPrivateMemoryWorkspace();
  if(id==="futures-research"){$("futures-research-status").textContent="Ready. Press Load Futures research to request a fresh snapshot; no data is fetched automatically.";}
  if(id==="market-signals")$("market-signal-status").textContent="Ready. Enter a Binance Spot pair and request a source-verified three-timeframe report.";
  if(id==="markets")loadGlobalCoins();
