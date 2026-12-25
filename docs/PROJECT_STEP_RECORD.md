@@ -1651,3 +1651,10 @@ Known gaps:
 - The active `feat/binance-futures-scalping-research` branch contains both API routes and the AI Future Trade section.
 - Therefore the live production website cannot yet offer the coin picker. This is a verified branch/deployment gap, not a browser cache guess. No merge or deployment was performed.
 
+
+
+### 2026-12-25 — Current PR head CI recheck
+- PR #107 current head `277f7f9530c3288266255227abc9290cc775a6e0` run `51796963554` failed before workflow steps. Raw job `160131090713` reports `runner_id=0`, empty `runner_name`, label `ubuntu-latest`, and `steps=[]`.
+- No test commands ran. The cache-refresh and website coin-selection regression changes remain unexecuted by CI. Do not interpret the failure as a code assertion result or as a passing test.
+- PR remains draft and unmerged; the production `main` branch still lacks the coin-picker API routes and UI.
+
