@@ -18,6 +18,7 @@ from app.analysis.indicators import analyze_candles
 from app.analysis.analyst import TIMEFRAMES, build_analyst_report
 from app.analysis.market_signal import build_market_signal_report
 from app.cache import TTLCache
+from app.memory.api import router as private_memory_router
 from app.security import AccessControlMiddleware
 from app.request_budget import GlobalRequestBudgetMiddleware
 from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
@@ -65,6 +66,7 @@ app.add_middleware(
     max_age=600,
 )
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+app.include_router(private_memory_router)
 
 def _find_request_budget_middleware(app_instance):
     current = app_instance.middleware_stack
