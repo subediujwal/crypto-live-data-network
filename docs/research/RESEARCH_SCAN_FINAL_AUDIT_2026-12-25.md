@@ -250,3 +250,49 @@ This section supersedes the earlier SHA/run values above:
 ## Final exact-head CI confirmation — 2026-12-25 17:07 UTC
 
 Final consistency read confirmed PR #121 remained open/draft at head 5de209207d02612932f1670189c1ff9bfb33b8bc. Actions run 51819248003 for that exact head failed; job 160202077512 has steps=[] and job log retrieval returns BlobNotFound. No test process executed. This is the latest verified CI result for the PR head at that time. The exact runner allocation cause remains unverified because the available GitHub connector does not expose the top-level Summary/Annotations or account/repository Actions allocation policy. Owner must inspect the GitHub UI run page before any CI diagnosis is called confirmed.
+
+
+## Autonomous mission re-audit checkpoint — 2026-12-25 (latest available evidence)
+
+**Disposition: NOT VERIFIED COMPLETE. No production deployment or provider probe was performed.**
+
+### Fresh repository and PR state
+- Repository scope remained exclusively `subediujwal/crypto-live-data-network`.
+- Latest inspected PR #121 head: `5de209207d02612932f1670189c1ff9bfb33b8bc`; this head is a documentation-only handoff update. PR #121 remains open and draft; Issue #120 remains open.
+- Latest recorded code/test changes include explicit default-off gates for Bybit and Coinbase, with the gates applied to direct routes, fallback paths, analyst trade requests and data-quality reporting. Both providers report unavailable rather than silently making requests unless separately authorized and enabled.
+- Production main remains behind the feature branch. The current main commit is `f68c0899146cceadf22e15695b90d58fb5ed0d92`; the Render live deploy remains `dep-dcn6puks728c73dd8d2g` / `f36c456d9daba2ee373a981953fba6f6c0f85a5e`. Render service is Free, Singapore, one instance, branch `main`, auto-deploy disabled.
+
+### Exact-head CI and local execution
+- Exact-head workflow run `51819248003` was re-run once during this re-audit. The rerun again completed as failure before any job step: job `160205718322`, `steps=null`, no downloadable job logs. **No tests ran; this is not a test failure and not a test pass.**
+- The GitHub connector does not expose the top-level Actions Summary/Annotations or account/repository runner-capacity policy. The underlying runner-allocation cause is therefore still unverified. Do not enable paid usage.
+- A read-only local `git clone` attempt from the available execution environment failed because `github.com` could not be resolved. No project checkout was available for local pytest execution.
+- Test additions remain **IMPLEMENTED BUT NOT TESTED**. Full backend/frontend suite and exact-head test pass remain blocked.
+
+### Production and provider evidence
+- Render service metadata and deploy history were rechecked. Filtered Render research-request logs returned no research-summary requests in the available window; the available application logs contain historical hourly research 503 responses from 2026-12-24 and ordinary health checks. No recent successful research scan is evidenced.
+- No Binance market-data request was sent: the owner-supplied HTTP 418 ban evidence remains the latest explicit Binance evidence, and probing during an active/unknown ban window would be unsafe.
+- No Bybit or Coinbase production probe was sent. The feature branch keeps both disabled by default: Bybit has an unresolved Singapore/jurisdiction permission issue; Coinbase's market-data terms do not clear this ChatGPT-facing AI use absent written permission. OKX also lacks required third-party market-data permission; Kraken does not currently provide the required validated candle plus event-time trade coverage.
+- The Binance cooldown on the feature branch is shared within the running adapter/process, but it is in-memory and resets on process restart. A restart-durable no-cost shared store is not configured. This remains a critical limitation against the strict “never retry during an active ban” requirement after restarts.
+- Historical owner-supplied evidence remains 5/5 symbols returning Binance HTTP 418 with zero completed candles for 1h/4h/1d. It is historical, not a current probe. Requested candle count, latest candle timestamp/age and same-venue recent-trade timestamps were not present in that supplied snapshot. Current production evidence remains 0/15 cells independently verified fresh.
+
+### Scheduling
+- `main` still has `workflow_dispatch` only. The feature branch declares `17 * * * *` UTC, concurrency group `hourly-market-research`, `cancel-in-progress: false`, and a 35-minute job timeout. GitHub scheduled workflows execute from the default branch; therefore the feature-branch cron is not an active production schedule until safely merged to main. No successful scheduled run is verified.
+- Render Cron is not a permitted free replacement. No paid scheduler or external service was created.
+
+### Current completion labels
+- Binance 418 interpretation and fail-closed/cooldown code: **IMPLEMENTED BUT NOT TESTED** on PR branch; production main is not updated.
+- Bybit/Coinbase safe default-off policy gates: **IMPLEMENTED BUT NOT TESTED**; neither provider is cleared/live-verified.
+- Full automated test suite: **BLOCKED** before runner allocation; no tests executed on exact head.
+- Five-symbol, 15-timeframe production scan: **BLOCKED / NOT PRODUCTION-VERIFIED** (0/15 fresh verified).
+- Hourly schedule: **IMPLEMENTED BUT NOT PRODUCTION-VERIFIED** on feature branch; main remains manual-only.
+- Restart-durable Binance cooldown: **BLOCKED** pending a permitted no-cost durable storage design.
+- Production deployment: **NOT STARTED**; explicit owner approval is required and auto-deploy remains off.
+
+### Exact owner actions needed to unblock
+1. Inspect GitHub Actions run `51819248003` in the GitHub UI, including Summary/Annotations and account/repository Actions usage, policy and runner capacity. Do not enable paid usage.
+2. Obtain written provider permission for the exact ChatGPT-facing data use and Singapore runtime before enabling Bybit, Coinbase or another source.
+3. Decide/authorize a no-cost restart-durable cooldown mechanism, or accept a manual Binance re-enable procedure that prevents requests until the ban window has expired.
+4. After a free runner is restored, run the full suite on the exact PR head; then verify provider access and all 15 production symbol/timeframe cells without probing a banned source or enabling uncleared providers.
+5. Merge/activate hourly scheduling only after CI and review pass; verify an actual scheduled run. Request explicit production deployment approval separately.
+
+No production state, secrets, paid resources, provider access flags, or trading functionality were changed in this checkpoint.
