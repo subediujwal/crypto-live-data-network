@@ -329,3 +329,7 @@ def test_default_http_error_preserves_retry_after_for_regional_restriction(monke
         adapter.get_price("BTCUSDT")
     assert caught.value.status_code == 451
     assert caught.value.retry_after == "123"
+
+
+def test_binance_retry_after_longer_than_one_day_is_not_truncated():
+    assert BinanceSpotAdapter._retry_delay("172800", 429) == 172800
