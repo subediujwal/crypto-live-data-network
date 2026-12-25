@@ -129,3 +129,13 @@ The current ChatGPT GitHub connector can read and update this project's private 
 - Static review found route handlers set `Cache-Control: no-store` through FastAPI's injected `Response`, but that does not guarantee the header survives exceptions raised by dependencies, validation or storage error handling.
 - Added an ASGI middleware scoped to `/api/v1/private-memory/` that replaces any cache directives with `Cache-Control: no-store` and `Pragma: no-cache` on every response start, including 404 hidden-route, 401/429 authentication, 422 validation, 409 conflicts and 503 storage errors.
 - Added API regressions for 422 validation, 503 storage-unavailable and public-mode 404 responses. The focused tests are authored but NOT EXECUTED; GitHub Actions runner allocation remains blocked.
+
+
+## 2026-12-26 — No-store error-path hardening and verification checkpoint
+
+- Added an outer ASGI response-header middleware for `/api/v1/private-memory` so normal route responses, access-control responses, request-budget responses, CORS preflight, validation errors and handled storage errors are marked `Cache-Control: no-store` and `Pragma: no-cache`.
+- Regression tests now assert the headers for 401, 404, 422, 503 and CORS preflight paths. The code is committed on the feature branch; tests have not executed because Actions jobs still fail before runner allocation.
+- Exact-head push run `51837856734` / job `160261500734` and PR run `51837862475` / job `160261520304` both report `steps=null`, no logs and failure before checkout. This is not a test assertion failure.
+- Additional source-level controls checked: private-repository visibility guard, target-branch existence check on an empty store, no plaintext persistence, Fernet encryption, bounded document and payload sizes, SHA conflict handling, private-mode-only quotas, constant-time Basic-auth comparisons, failure throttling and same-origin mutation header.
+- The no-store middleware is inside Starlette's server-error wrapper; unhandled server-level 500 behavior has not been runtime-tested. Do not overstate this change as evidence that every possible internal failure has been verified.
+- PR #116 remains draft; branch compare against current main is 104 commits ahead / 2 behind. No production settings, secrets, deployment or memory writes were changed.
