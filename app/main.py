@@ -136,6 +136,48 @@ def health() -> dict:
     }
 
 
+def _research_cache_freshness(market: dict, cache_age_seconds: float, interval_ms: int) -> dict:
+    """Account for elapsed process-cache time before returning time-sensitive candles."""
+    if (
+        isinstance(cache_age_seconds, bool)
+        or not isinstance(cache_age_seconds, (int, float))
+        or cache_age_seconds < 0
+        or not isinstance(market, dict)
+    ):
+        return {"fresh": False, "reason": "The candle cache age or market payload is invalid."}
+    cache_age_ms = int(round(cache_age_seconds * 1000))
+    raw_candle_age = market.get("latest_completed_candle_age_ms")
+    if isinstance(raw_candle_age, bool) or not isinstance(raw_candle_age, int):
+        return {"fresh": False, "reason": "The latest completed candle age is missing or invalid."}
+    candle_age_ms = raw_candle_age + cache_age_ms
+    if not -5_000 <= candle_age_ms <= interval_ms + 15_000:
+        return {
+            "fresh": False, "cache_age_ms": cache_age_ms,
+            "candle_age_ms": candle_age_ms,
+            "reason": "The latest completed candle became stale while held in the process cache.",
+        }
+    source_age_ms = market.get("source_age_ms")
+    if market.get("exchange") == "bybit":
+        if isinstance(source_age_ms, bool) or not isinstance(source_age_ms, int):
+            return {
+                "fresh": False, "cache_age_ms": cache_age_ms,
+                "candle_age_ms": candle_age_ms,
+                "reason": "Bybit exchange-server timestamp age is missing or invalid.",
+            }
+        source_age_ms += cache_age_ms
+        if not -5_000 <= source_age_ms <= 30_000:
+            return {
+                "fresh": False, "cache_age_ms": cache_age_ms,
+                "candle_age_ms": candle_age_ms, "source_age_ms": source_age_ms,
+                "reason": "Bybit exchange-server timestamp became stale while held in the process cache.",
+            }
+    return {
+        "fresh": True, "cache_age_ms": cache_age_ms,
+        "candle_age_ms": candle_age_ms,
+        "source_age_ms": source_age_ms,
+    }
+
+
 HOURLY_RESEARCH_SYMBOLS = ("BTCUSDT", "ETHUSDT", "BNBUSDT", "XRPUSDT", "SOLUSDT")
 HOURLY_RESEARCH_CANDLES = 100
 HOURLY_RESEARCH_SCAN_DEADLINE_SECONDS = 120.0
@@ -1089,11 +1131,43 @@ def get_research_summary(
             "fallback_used": fallback_used, "fallback_reason": fallback_reason,
         }
 
+    cache_key = (symbol.strip().upper(), interval, limit)
     try:
         candle_payload, cache_status, cache_age = _RESEARCH_SUMMARY_CANDLE_CACHE.get_or_create(
-            (symbol.strip().upper(), interval, limit), load_candle_analysis
+            cache_key, load_candle_analysis
         )
+        cache_refreshed_after_stale = False
+        cache_freshness = _research_cache_freshness(
+            candle_payload.get("market"), cache_age, interval_ms
+        )
+        if cache_status == "cached" and not cache_freshness.get("fresh"):
+            # Invalidate only this symbol/timeframe entry, then perform one
+            # single-flight upstream refresh instead of serving stale candles.
+            _RESEARCH_SUMMARY_CANDLE_CACHE.delete(cache_key)
+            candle_payload, cache_status, cache_age = _RESEARCH_SUMMARY_CANDLE_CACHE.get_or_create(
+                cache_key, load_candle_analysis
+            )
+            cache_refreshed_after_stale = True
+            cache_freshness = _research_cache_freshness(
+                candle_payload.get("market"), cache_age, interval_ms
+            )
+        if not cache_freshness.get("fresh"):
+            raise HTTPException(
+                status_code=503,
+                detail={
+                    "source": candle_payload.get("market", {}).get("exchange"),
+                    "error": "The research candle window is stale after cache-age validation.",
+                    "data_status": "stale",
+                    "freshness": cache_freshness,
+                    "message": "No stale candle data was returned as fresh; retry after the next source refresh.",
+                },
+            )
         market = candle_payload["market"]
+        # The returned cache entry is a deep copy. Adjust its source ages to
+        # the present request time; never expose the age measured at cache fill.
+        market["latest_completed_candle_age_ms"] = cache_freshness["candle_age_ms"]
+        if market.get("exchange") == "bybit":
+            market["source_age_ms"] = cache_freshness["source_age_ms"]
         analysis = candle_payload["analysis"]
         fallback_used = candle_payload["fallback_used"]
         fallback_reason = candle_payload.get("fallback_reason")
@@ -1127,6 +1201,8 @@ def get_research_summary(
                 "primary_exchange": "binance", "fallback_used": fallback_used,
                 "candle_cache_status": cache_status,
                 "candle_cache_age_seconds": cache_age,
+                "candle_cache_age_applied_ms": cache_freshness["cache_age_ms"],
+                "candle_cache_refreshed_after_stale": cache_refreshed_after_stale,
             },
             "market_observation": trade,
             "candle_window": {
