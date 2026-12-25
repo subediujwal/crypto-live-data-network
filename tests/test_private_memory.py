@@ -142,6 +142,20 @@ def test_github_sha_conflict_is_not_silently_overwritten():
         store.create_entry(title="Concurrent", content="conflict")
 
 
+
+def test_github_validation_error_is_not_misreported_as_concurrent_conflict():
+    store, fake, _key = make_store()
+    store.create_entry(title="Existing", content="valid")
+    
+    def validation_error(method, url, headers, body, timeout):
+        if method == "PUT":
+            return 422, b""
+        return fake.transport(method, url, headers, body, timeout)
+
+    store._transport = validation_error
+    with pytest.raises(MemoryStoreUnavailable):
+        store.create_entry(title="Another", content="validation failure")
+
 def test_invalid_fields_are_rejected_and_snapshot_size_is_bounded():
     store, _fake, _key = make_store()
     with pytest.raises(ValueError):

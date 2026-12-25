@@ -305,7 +305,7 @@ class GitHubEncryptedMemoryStore:
         status_code, response_body = self._request(
             "PUT", json.dumps(payload, separators=(",", ":")).encode("utf-8")
         )
-        if status_code in (409, 422):
+        if status_code == 409:
             raise MemoryStoreConflict("The private memory changed concurrently. Reload it and retry.")
         if status_code not in (200, 201):
             raise MemoryStoreUnavailable("The encrypted memory snapshot could not be saved.")
