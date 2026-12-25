@@ -193,3 +193,68 @@ def test_provider_rate_limit_error_preserves_retry_after():
         adapter.get_directory()
     assert exc.value.status_code == 429
     assert exc.value.retry_after == "60"
+
+
+def test_directory_marks_market_data_unavailable_when_provider_returns_no_market_rows():
+    def http_get(url, timeout):
+        if "/coins/list" in url:
+            return json.dumps([{"id": "unlisted-asset", "symbol": "uax", "name": "Unlisted Asset"}]).encode()
+        return json.dumps([]).encode()
+
+    result = CoinGeckoAdapter(http_get=http_get, api_key="test-key").get_directory()
+
+    assert result["price_data_status"] == "unavailable"
+    assert result["price_data_error"]
+    assert result["rows_with_missing_market_fields"] == 1
+    assert result["coins"][0]["price_usd"] is None
+    assert result["coins"][0]["live_verified"] is False
+
+
+def test_directory_marks_partial_market_batch_instead_of_claiming_complete_data():
+    def http_get(url, timeout):
+        if "/coins/list" in url:
+            return json.dumps([
+                {"id": "bitcoin", "symbol": "btc", "name": "Bitcoin"},
+                {"id": "new-asset", "symbol": "new", "name": "New Asset"},
+            ]).encode()
+        return json.dumps([_market("bitcoin", 1)]).encode()
+
+    result = CoinGeckoAdapter(http_get=http_get, api_key="test-key").get_directory(limit=2)
+
+    assert result["price_data_status"] == "partial"
+    assert "every asset" in result["price_data_error"]
+    assert result["rows_with_missing_market_fields"] == 1
+    assert result["coins"][0]["price_usd"] is not None
+    assert result["coins"][1]["price_usd"] is None
+
+
+def test_coin_research_marks_partial_quote_and_lists_missing_fields():
+    def http_get(url, timeout):
+        if "/ohlc" in url:
+            return json.dumps([]).encode()
+        return json.dumps({
+            "id": "bitcoin",
+            "name": "Bitcoin",
+            "symbol": "btc",
+            "description": {"en": "Bitcoin description"},
+            "categories": ["Cryptocurrency"],
+            "image": {"large": "https://assets.coingecko.com/coins/images/1/large/bitcoin.png"},
+            "links": {"homepage": ["https://bitcoin.org"]},
+            "market_data": {
+                "current_price": {"usd": 100000},
+                "market_cap": {"usd": None},
+                "total_volume": {"usd": 50000000},
+                "price_change_percentage_24h": None,
+                "circulating_supply": 19000000,
+            },
+            "last_updated": "2026-12-24T00:00:00.000Z",
+            "market_cap_rank": 1,
+        }).encode()
+
+    result = CoinGeckoAdapter(http_get=http_get, api_key="test-key").get_coin_research("bitcoin")
+
+    assert result["sections"]["quote"]["status"] == "partial"
+    assert result["sections"]["quote"]["data"]["missing_fields"] == ["market_cap_usd", "percent_change_24h"]
+    assert "quote" in result["partial_sections"]
+    assert "quote" in result["available_sections"]
+    assert result["data_status"] == "partial_aggregated_not_exchange_specific"
