@@ -342,7 +342,7 @@ test("homepage shows a compact five-market BUY SELL HOLD watchlist from the back
   assert.match(source, /\/api\/v1\/analysis\/homepage-signals/);
   assert.match(source, /report\.report_type!=="homepage_multi_coin_signals"/);
   assert.match(source, /\["BUY","SELL","HOLD"\]/);
-  assert.match(source, /if\(!coinMatch\)loadHomepageSignals\(\)/);
+  assert.match(source, /if\(window\.location\.pathname===\"\/\"\)loadHomepageSignals\(\)/);
   assert.match(cssForTest, /\.home-market-signals-grid/);
   assert.match(cssForTest, /\.home-market-signal-badge\.buy/);
   assert.match(cssForTest, /\.home-market-signal-badge\.sell/);
