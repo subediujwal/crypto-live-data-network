@@ -49,3 +49,12 @@ The `website` branch has 37 tree entries, including the React/Vite website sourc
 2. Review and merge the safe archive/documentation migration only after tests pass.
 3. Separately decide whether the React/Vite website should remain a distinct deployed product or be deliberately consolidated into the FastAPI dashboard. If consolidation is chosen, port its functionality deliberately with build/deployment/test changes; do not bulk-copy or delete its only source.
 4. Keep New-research until its website branch, PRs, audit history, deployment configuration and unique source have been preserved and the replacement is verified.
+
+
+## Additional website source preservation
+
+After the initial audit, the full 28-file tree from New-research `website` branch was copied into `apps/new-research-futures-website/` on the same migration branch. The copy includes the React/Vite application, backend proxy, package/build configuration, Render blueprint, redirects, public report index, website build workflow, capacity roadmap, licensing file, handoff, and production/research audit reports. The four files modified by open PR #9 (`src/App.tsx`, `src/style.css`, `scripts/audit-research-ui.mjs`, and `docs/NEXT_AGENT_HANDOFF.md`) were copied from PR #9's feature head, not the older website branch snapshot.
+
+This preserves the website source as a subdirectory in the destination repository, but does not make it the root application or switch the Render static site's repository/branch. The nested `render.yaml` and nested workflow are archival/project files and are not automatically active from their nested location. The original New-research repository still contains PRs, issues, branches and commit history that a file copy does not preserve.
+
+Updated copied website tree: 28/28 files copied successfully. Exact-head tests for the migration PR are still pending; do not delete New-research until CI passes and the copied source is independently validated/build-tested from its new subdirectory.
