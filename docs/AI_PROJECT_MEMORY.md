@@ -180,3 +180,15 @@ Build a reliable, secure cryptocurrency market-data and research workspace for C
 - Commit: `a2b445a4e28626496235486b406c2cd263da32bb` on `feat/private-ai-memory-workspace-20261225`, draft PR #116.
 - Exact-head GitHub Actions run was not visible at audit time. Prior exact-head jobs failed before runner allocation; no test execution is claimed. Full pytest/Node verification remains NOT VERIFIED.
 - Evidence and blocker recorded in issue #112. No merge, deployment, spending, secrets or production changes.
+
+
+
+## 2026-12-25 — Authentication abuse-control hardening
+
+- Independent security review found an authentication-boundary gap: AccessControlMiddleware rejects unauthenticated requests before GlobalRequestBudgetMiddleware, so route-level quotas did not throttle failed HTTP Basic attempts.
+- Added a bounded per-ASGI-peer failed-authentication window in `app/security.py`: 8 attempts per 60 seconds, then HTTP 429 + Retry-After; a successful login clears that peer's bucket. Uses only the ASGI peer address; does not trust X-Forwarded-For. Peer-state map capped at 2,048 keys.
+- Added focused tests in `tests/test_security.py` for threshold, peer isolation and success reset. Source-level implementation only; tests NOT EXECUTED.
+- Commits: security middleware `9f1f7ea83be4fc0cf33206c27dee1628a1e3d1a1`; tests `223eacff7faa52f678b1d6ff1c52d7f5ddc23eef`; security documentation `742938deea1c15ae3e4cc11a1f51f3c1a71641f1`. All on `feat/private-ai-memory-workspace-20261225`; PR #116 remains draft/open/unmerged.
+- Exact-head Actions run `51803590124`, job `160152214464`, failed before runner allocation: runner_id=0, runner_name empty, steps=[]. A second PR-triggered run was queued at last check. No test command ran.
+- Hosting topology caveat: if Render's ASGI peer address is shared by multiple visitors, they share one throttle bucket. Verify before private-mode enablement. This is process-local protection, not distributed rate limiting or MFA.
+- Production, secrets, billing and deployments were not changed. Keep PR #116 draft pending actual test execution, security review and owner approval.
