@@ -5,7 +5,7 @@ from app.exchanges.kraken import KrakenAdapter
 
 
 def test_bybit_public_ticker_normalizes_source_and_fields():
-    payload = b'{"retCode":0,"result":{"list":[{"symbol":"BTCUSDT","lastPrice":"65000","price24hPcnt":"-0.02","volume24h":"100","turnover24h":"6500000"}]}}'
+    payload = b'{"retCode":0,"result":{"symbol":"BTCUSDT","category":"spot","list":[{"symbol":"BTCUSDT","lastPrice":"65000","price24hPcnt":"-0.02","volume24h":"100","turnover24h":"6500000"}]}}'
     adapter = BybitAdapter(http_get=lambda url, timeout: payload)
     result = adapter.get_ticker("btcusdt")
     assert result["exchange"] == "bybit"
@@ -31,7 +31,7 @@ def test_bybit_public_klines_normalize_and_sort_venue_native_candles():
     from app.exchanges.binance import ExchangeDataError
 
     payload = (
-        b'{"retCode":0,"time":1700007200000,"result":{"list":['
+        b'{"retCode":0,"time":1700007200000,"result":{"symbol":"BTCUSDT","category":"spot","list":['
         b'["1700003600000","101","103","100","102","12","1200"],'
         b'["1700000000000","100","102","99","101","10","1000"]'
         b']}}'
@@ -55,7 +55,7 @@ def test_bybit_public_klines_normalize_and_sort_venue_native_candles():
 
 def test_bybit_kline_finality_uses_exchange_server_time_not_local_receipt_time():
     payload = (
-        b'{"retCode":0,"time":1700005400000,"result":{"list":['
+        b'{"retCode":0,"time":1700005400000,"result":{"symbol":"BTCUSDT","category":"spot","list":['
         b'["1700003600000","101","103","100","102","12","1200"],'
         b'["1700000000000","100","102","99","101","10","1000"]'
         b']}}'
@@ -70,7 +70,7 @@ def test_bybit_kline_finality_uses_exchange_server_time_not_local_receipt_time()
 def test_bybit_klines_require_exchange_server_time_for_candle_finality():
     from app.exchanges.binance import ExchangeDataError
 
-    payload = b'{"retCode":0,"result":{"list":[["1700000000000","100","102","99","101","10","1000"]]}}'
+    payload = b'{"retCode":0,"result":{"symbol":"BTCUSDT","category":"spot","list":[["1700000000000","100","102","99","101","10","1000"]]}}'
     adapter = BybitAdapter(http_get=lambda url, timeout: payload)
     try:
         adapter.get_klines("BTCUSDT", "1h")
@@ -91,7 +91,7 @@ def test_bybit_klines_reject_unsuccessful_or_inconsistent_provider_data():
     else:
         raise AssertionError("Expected Bybit error response to be rejected")
 
-    bad = b'{"retCode":0,"time":1700003600000,"result":{"list":[["1700000000000","100","90","99","101","10","1000"]]}}'
+    bad = b'{"retCode":0,"time":1700003600000,"result":{"symbol":"BTCUSDT","category":"spot","list":[["1700000000000","100","90","99","101","10","1000"]]}}'
     adapter = BybitAdapter(http_get=lambda url, timeout: bad)
     try:
         adapter.get_klines("BTCUSDT", "1h")
@@ -99,3 +99,17 @@ def test_bybit_klines_reject_unsuccessful_or_inconsistent_provider_data():
         assert "invalid or inconsistent" in str(exc)
     else:
         raise AssertionError("Expected inconsistent OHLC data to be rejected")
+
+
+def test_bybit_klines_reject_response_symbol_or_category_mismatch():
+    from app.exchanges.binance import ExchangeDataError
+    import pytest
+
+    for result in [
+        {"symbol": "ETHUSDT", "category": "spot", "list": [["1700000000000","100","102","99","101","10","1000"]]},
+        {"symbol": "BTCUSDT", "category": "linear", "list": [["1700000000000","100","102","99","101","10","1000"]]},
+        {"list": [["1700000000000","100","102","99","101","10","1000"]]},
+    ]:
+        payload = {"retCode": 0, "time": 1700003600000, "result": result}
+        with pytest.raises(ExchangeDataError, match="did not match the requested symbol or category"):
+            BybitAdapter(http_get=lambda url, timeout, body=json.dumps(payload).encode(): body).get_klines("BTCUSDT", "1h")
