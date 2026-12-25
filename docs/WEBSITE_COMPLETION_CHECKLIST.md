@@ -52,12 +52,14 @@ These four items were explicitly added by the owner and are urgent. Inspect the 
 
 ### Priority 3 — Repair Technical Analysis
 - [x] Trace the complete technical-analysis flow from UI controls through frontend requests, API routes, adapters, candle normalization and indicator calculations; see docs/research/MARKET_SEARCH_AND_TECHNICAL_ANALYSIS_AUDIT_2026-12-25.md.
-- [ ] Identify and fix the actual failure(s); do not replace missing data with invented values or static demo output.
-- [ ] Verify supported indicators, timeframe selection, candle ordering/completeness, symbol/venue identity, numeric validation and source timestamps.
-- [ ] Ensure calculations use consistent OHLCV data and do not include unfinished candles where completed candles are required.
-- [ ] Display explicit loading, unavailable, stale, partial and error states with source/freshness information.
-- [ ] Add unit/API/frontend regression tests for normal, malformed, insufficient, stale and unavailable market data.
-- [ ] Verify technical-analysis values against independently calculated fixture examples.
+- [x] Identify the local-clock/cache-finality and missing-provenance defect on the single-timeframe route; implement exchange-server-time revalidation and explicit response provenance. Historical candles are not latest-trade verification.
+- [x] Add fixed-interval candle continuity, Binance inclusive close-time, timezone, numeric OHLCV and minimum-completed-history validation. Reject boolean market fields and fail closed on malformed provider shapes.
+- [x] Revalidate cached candle finality against Binance server time on each single-timeframe response; invalidate cached server time after upstream access/rate restrictions.
+- [x] Calculate single-timeframe indicators only after the validated candle set is finalized; separate the strict raw-candle cache from the legacy precomputed analyst cache.
+- [x] Add explicit symbol/timeframe controls and UI loading, unavailable, stale, restricted, rate-limited and provenance/freshness/cache metadata rendering.
+- [x] Add unit/API/frontend regression tests for normal, malformed, insufficient, stale, restricted and unavailable data, including an independent EMA20 fixture and raw/analyst cache separation.
+- [ ] Execute exact-head focused/full backend pytest and Node frontend regressions. Isolated copied helper test harness: 26 passed; this is not full repository testing. GitHub Actions runner assignment remains unresolved; run 51802236320 was queued at last check, earlier jobs failed with runner_id=0 and no steps.
+- [ ] Independently verify live Binance server-time/candle behavior and inspect desktop/iPhone Safari rendering. Do not bypass provider restrictions or claim candle data is a latest-trade.
 
 ### Priority 4 — Restore and verify Hourly Analysis
 - [ ] Trace the Hourly Analysis UI, API route, data provider, schedule/refresh mechanism and any stored report/history.
