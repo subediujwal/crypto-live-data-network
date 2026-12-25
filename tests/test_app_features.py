@@ -154,6 +154,9 @@ def test_top_market_cap_route_returns_exactly_100_aggregated_assets(monkeypatch)
     assert [coin["market_cap_rank"] for coin in body["coins"]] == list(range(1, 101))
     assert body["live_verified"] is False
     assert all(coin["live_verified"] is False for coin in body["coins"])
+    assert body["market_movers"]["universe"] == "Top 100 by market capitalization"
+    assert isinstance(body["market_movers"]["gainers"], list)
+    assert isinstance(body["market_movers"]["losers"], list)
 
 
 
@@ -874,6 +877,7 @@ def test_top_market_movers_exclude_stale_stablecoin_duplicate_and_invalid_rows()
 
     coins = [
         row("btc", "BTC", 12.5),
+        row("ada", "ADA", 12.5),
         row("eth", "ETH", -8.0),
         row("sol", "SOL", 4.0),
         row("usdt", "USDT", 99.0),
@@ -883,12 +887,14 @@ def test_top_market_movers_exclude_stale_stablecoin_duplicate_and_invalid_rows()
         row("dup-b", "DUP", -7.0),
         row("btc", "BTC", 13.0),
         row("bad-time", "TIME", 5.0, timestamp=now),
+        row("future", "FUT", 6.0, timestamp=now + timedelta(minutes=5)),
+        row("flat", "FLAT", 0.0),
     ]
     coins[-1]["source_timestamp"] = "not-a-timestamp"
 
     result = _build_top_market_movers(coins, now=now)
 
-    assert [coin["symbol"] for coin in result["gainers"]] == ["BTC", "SOL"]
+    assert [coin["symbol"] for coin in result["gainers"]] == ["ADA", "BTC", "SOL"]
     assert [coin["symbol"] for coin in result["losers"]] == ["ETH"]
     assert result["excluded"]["stablecoins"] == 1
     assert result["excluded"]["stale"] == 1
@@ -896,6 +902,8 @@ def test_top_market_movers_exclude_stale_stablecoin_duplicate_and_invalid_rows()
     assert result["excluded"]["ambiguous_symbols"] == 2
     assert result["excluded"]["duplicate_ids"] == 1
     assert result["excluded"]["missing_or_invalid_timestamp"] == 1
+    assert result["excluded"]["future_timestamps"] == 1
+    assert result["excluded"]["unchanged"] == 1
 
 
 def test_top_market_movers_ignore_boolean_and_non_finite_metrics():
