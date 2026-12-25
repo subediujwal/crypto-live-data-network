@@ -399,7 +399,7 @@ def test_research_summary_does_not_fallback_on_binance_regional_restriction(monk
 def test_binance_access_and_rate_limit_statuses_never_trigger_bybit_fallback(monkeypatch):
     from app.exchanges.binance import ExchangeDataError
 
-    for status in (403, 418, 429, 451):
+    for status in (403, 429, 451):
         main._RESEARCH_SUMMARY_CANDLE_CACHE.clear()
         calls = []
 
@@ -589,3 +589,47 @@ def test_unavailable_hourly_attempt_preserves_prior_success_timestamps(monkeypat
     assert body["scan_counts"]["symbols_requested"] == 5
     assert body["scan_counts"]["symbols_scanned_successfully"] == 0
     assert body["scan_counts"]["symbols_failed"] == 5
+
+
+def test_research_summary_uses_independent_bybit_source_after_binance_418(monkeypatch):
+    main._RESEARCH_SUMMARY_CANDLE_CACHE.clear()
+    from datetime import datetime, timedelta, timezone
+    from app.exchanges.binance import ExchangeDataError
+    from tests.test_research_summary_integrity import _market
+
+    server_time = datetime.now(timezone.utc)
+    calls = []
+
+    def binance_ban(*args, **kwargs):
+        raise ExchangeDataError("Binance IP ban.", status_code=418, retry_after="120")
+
+    def bybit_candles(symbol, interval, limit, category="spot"):
+        calls.append(("candles", symbol, interval, category))
+        return _market("bybit", symbol, server_time, limit)
+
+    def bybit_trade(symbol, max_age_seconds=30, category="spot"):
+        received = datetime.now(timezone.utc)
+        event = received - timedelta(milliseconds=250)
+        calls.append(("trade", symbol, category))
+        return {
+            "exchange": "bybit", "symbol": symbol, "price": "100", "size": "1",
+            "source_timestamp": event.isoformat(), "received_at": received.isoformat(),
+            "source_age_ms": 250,
+            "freshness": {"age_ms": 250, "max_age_ms": max_age_seconds * 1000},
+            "data_status": "verified_recent_trade", "live_verified": True,
+            "category": category,
+        }
+
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", binance_ban)
+    monkeypatch.setattr(main.bybit_adapter, "get_klines", bybit_candles)
+    monkeypatch.setattr(main.bybit_adapter, "get_recent_trade", bybit_trade)
+    response = client.get("/api/v1/research/summary/BTCUSDT?interval=1h&limit=50")
+
+    assert response.status_code == 200
+    report = response.json()
+    assert report["request"]["exchange"] == "bybit"
+    assert report["request"]["fallback_used"] is True
+    assert report["candle_window"]["exchange"] == "bybit"
+    assert report["market_observation"]["exchange"] == "bybit"
+    assert report["data_quality"]["recent_trade_live_verified"] is True
+    assert [item[0] for item in calls] == ["candles", "trade"]
