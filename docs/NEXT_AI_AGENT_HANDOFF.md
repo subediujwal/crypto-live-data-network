@@ -1342,3 +1342,12 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - [ ] Execute focused and full test suites on this branch; automated Actions runner provisioning has previously failed before tests start.
 - [ ] Perform desktop and iPhone Safari visual checks across all resource views and standalone coin profiles.
 - [ ] Merge/release and verify the deployed asset responses only after CI/static checks and the required release approval. Render auto-deploy is disabled; no deployment is implied by this branch.
+
+
+## 2026-12-25 — Site-wide dark theme CI checkpoint
+- Draft PR #106: https://github.com/subediujwal/crypto-live-data-network/pull/106; feature head `5aa365e80e839f35d0ff01353fb3ea587e4641fa`.
+- GitHub Actions run `51786824034` failed before runner allocation. Job `160098773306` reports `runner_id: 0`, empty runner name and `steps: []`; no checkout, dependency installation, JavaScript check or pytest command ran.
+- A second PR-triggered run `51786854769` was queued at the latest check; its job `160098872388` had not started. Recheck before drawing any CI conclusion.
+- This is infrastructure/setup failure, not a failed test assertion. Automated test execution remains NOT VERIFIED.
+- Static source audit passed: CSS braces balance to zero with no premature close; shared dark selectors are present for coin profiles, Futures, signal summaries, tables and mobile navigation; old light chart grid/axis colors are absent; both stylesheet and JavaScript references use the new cache-busting token.
+- No browser/device visual verification, merge or production deployment has occurred. Render auto-deploy remains disabled.
