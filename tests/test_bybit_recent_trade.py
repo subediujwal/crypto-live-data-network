@@ -95,3 +95,22 @@ def test_bybit_request_gate_respects_remaining_deadline():
     finally:
         adapter._request_lock.release()
     assert calls == []
+
+
+def test_bybit_api_level_rate_limit_code_starts_shared_cooldown():
+    calls = []
+
+    def api_limited(url, timeout):
+        calls.append(url)
+        return json.dumps({"retCode": 10006, "retMsg": "Too many visits"}).encode()
+
+    adapter = BybitAdapter(http_get=api_limited)
+    with pytest.raises(ExchangeDataError) as first:
+        adapter.get_recent_trade("BTCUSDT")
+    assert first.value.status_code == 429
+    assert first.value.retry_after == "60"
+
+    with pytest.raises(ExchangeDataError) as second:
+        adapter.get_klines("BTCUSDT", "1h", 100)
+    assert second.value.status_code == 429
+    assert len(calls) == 1
