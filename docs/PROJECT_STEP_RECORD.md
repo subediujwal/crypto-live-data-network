@@ -1343,3 +1343,11 @@ Known gaps:
 - Full backend pytest and FastAPI BUY/SELL/HOLD route integration remain unverified. Isolated candle continuity, analyst eligibility, cache timeout and Binance price-range checks passed; these are not repository tests.
 - Signal builder now fails closed to HOLD whenever aggregate deadline flag is true.
 - PR #88 remains draft; do not merge or deploy.
+
+
+## 2026-12-25 latest Task A checkpoint
+
+- Code head `91e08d081a9ba730de340be1b5a63d6d76bd5d07`; Binance server-time cache-lock waiting is now bounded by the caller's remaining deadline.
+- Exact-head Actions run `51710218500` failed before any steps; zero steps and no retrievable logs.
+- Isolated logic checks passed, but full repository pytest and FastAPI BUY/SELL/HOLD route integration remain unverified.
+- PR #88 remains draft; no merge or production deploy.
