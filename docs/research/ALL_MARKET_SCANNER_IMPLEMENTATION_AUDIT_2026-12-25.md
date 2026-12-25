@@ -37,3 +37,8 @@ First implementation slice on `feat/dynamic-all-market-signal-scanner-20261225`:
 4. Implement restart-safe batch checkpoints and coverage/status accounting before multi-timeframe signal work.
 5. Integrate scanner output into UI only after API contracts and real provider behavior are verified.
 6. Keep production deployment gated by explicit owner approval.
+
+
+## Exact-head CI follow-up
+
+Draft PR #103 was opened at head `cfd482766cd8303dac003f3e540331d7c472c15f`. Actions run `51775885864` concluded failure approximately eight seconds after start. Its run metadata was retrievable, but the job-detail endpoint returned 404, so runner allocation and step execution could not be independently confirmed. No test output was available. Test status remains NOT VERIFIED. The PR discussion comment `8064380082` records the blocker. Do not merge or deploy until the exact head is tested and reviewed.
