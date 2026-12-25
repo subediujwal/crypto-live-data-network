@@ -81,3 +81,20 @@ Added regression coverage:
 Latest branch head: `9d60439bedb0a492a3da5b8fb6a46a50832b9e99`.
 
 The exact-head Actions run `51808432778` initially failed before any step with runner_id 0. One rerun was requested; attempt 2 is still queued without an allocated runner at the time of this note. This is not a test result.
+
+## Report completeness update — 2026-12-25
+
+Both the archived publisher report and the on-demand hourly API response now expose:
+- `last_attempted_at`
+- `last_successful_scan_at` (null when no requested symbol returned a valid report)
+- `last_complete_scan_at` (null unless all five requested symbols succeeded)
+- Exact requested/successful/failed counts
+- Number of symbols with an exchange-time-verified recent trade
+- Number of symbols using the Bybit fallback
+- Actual source venues
+
+The API hourly endpoint also preserves each failed symbol's upstream detail and response Retry-After header. Publisher reports normalize results to one valid entry per configured symbol; duplicate/unrequested symbols cannot inflate successful coverage, and missing symbols are explicitly represented as unavailable.
+
+New tests cover these timestamp/count fields for complete, partial and unavailable snapshots. These tests have not executed because GitHub Actions continues to fail before runner allocation. The current execution container cannot resolve the Render hostname, so live endpoints remain unverified.
+
+Latest branch work includes commits through `35ab0c3d7441aa30d366d0a46b9e46feb5a3918e`; verify the branch ref before using this as the final head SHA.
