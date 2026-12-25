@@ -130,6 +130,22 @@ These four items were explicitly added by the owner and are urgent. Inspect the 
 - [ ] Add an uncertainty/disclaimer panel and distinguish a conditional research setup from an executable signal.
 - [ ] Do not optimize thresholds against a single recent market period.
 
+### Scalping-specific implementation — in progress (2026-12-25)
+
+- [x] Add a separate Binance USD-M Futures research path rather than relabeling the Spot signal.
+- [x] Request completed 1m/5m/15m Futures candles, exchange server time, same-contract recent trades, mark/funding, open interest and order-book depth.
+- [x] Require same-symbol/venue provenance, Binance server-time candle finality, contiguous intervals, minimum 50-candle windows, freshness limits, a fresh trade, fresh mark/funding and a fresh order book with spread no greater than 10 bps.
+- [x] Add a conditional LONG/SHORT rule requiring 5m/15m EMA trend agreement and a 1m EMA/MACD/volume trigger; otherwise return HOLD with reasons.
+- [x] Add a dedicated website workspace showing Futures contract, 1m/5m/15m provenance, trade/mark reference, spread, entry range, stop and two ATR-derived targets. No leverage is assumed and no order action exists.
+- [x] Add a shared process-local 6-per-minute API budget and 15-second per-symbol cache.
+- [ ] Run new deterministic engine, adapter, API, request-budget and frontend regression tests on the exact branch head.
+- [ ] Verify the route against live public Binance Futures endpoints where accessible; do not bypass regional/provider restrictions.
+- [ ] Historical out-of-sample evaluation including fees, spread, slippage and funding; no profitability claim before this gate passes.
+- [ ] Review mobile/iPhone Safari layout, accessibility and stale/error/restricted states.
+- [ ] Merge and deploy only after exact-head CI, independent review, licensing/access review and separate owner deployment approval.
+
+**Current limitation:** this is an initial rule-based research feature, not a validated profitable scalping strategy. A LONG/SHORT scenario is conditional research only. The API is not live-verified until a request returns current, passing provenance/freshness evidence. The new branch is separate from the existing draft PR #88; do not merge PR #88 or deploy as part of this work.
+
 ### Step 6 — Historical validation and honest performance reporting (P1)
 - [ ] Build a deterministic historical evaluation harness using timestamp-aligned, completed-candle data.
 - [ ] Prevent look-ahead bias, survivorship bias, leakage, duplicate candles and same-candle trigger/target ambiguity.
