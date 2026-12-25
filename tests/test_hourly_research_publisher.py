@@ -20,6 +20,7 @@ def _report(symbol, exchange="binance", fallback_used=False):
         "request": {
             "symbol": symbol, "timeframe": "1h", "requested_candles": 100,
             "exchange": exchange, "fallback_used": fallback_used,
+            "fallback_reason": "Binance primary validation failed" if fallback_used else None,
         },
         "technical_analysis": {
             "latest_close": 100.0, "trend": "bullish", "rsi_14": 55.0,
@@ -30,6 +31,8 @@ def _report(symbol, exchange="binance", fallback_used=False):
         },
         "candle_window": {
             "live_verified": False, "exchange": exchange,
+            "fallback": {"used": fallback_used, "from": "binance" if fallback_used else None,
+                         "reason": "Binance primary validation failed" if fallback_used else None},
             "completion_time_reference": "exchange_server_time",
             "source_timestamp_semantics": "last_completed_candle_close_time",
             "source_timestamp": close_time, "latest_completed_candle_close_time": close_time,
