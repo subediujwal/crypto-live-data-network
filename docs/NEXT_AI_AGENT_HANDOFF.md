@@ -1,4 +1,13 @@
 # Next AI Agent Handoff — Crypto Live Data Network
+## 2026-12-25 — Durable AI project memory and private workspace request
+
+- Canonical long-lived project context is now `docs/AI_PROJECT_MEMORY.md`. Read it before continuing work; update it when durable findings, decisions, blockers, test evidence, deployment state, or user constraints change.
+- The user requests a private AI workspace/window in the website to retain recent project memory. It is **not implemented yet**. The website is a public static site, so hiding a route or shipping private notes in frontend assets is not secure.
+- Safe direction: owner-controlled authenticated backend workspace, no-store/private content, server-side authorization, audited/versioned notes, and no credentials/secrets in memory. ChatGPT can access it only through an explicit supported authenticated connection; do not promise model-exclusive access or store secrets for the model.
+- The API already has opt-in Basic-auth middleware, but the current MCP path cannot use Basic auth; do not weaken security. Durable storage on the current Free Render service is unverified. If no secure durable no-cost storage is available, GitHub project memory remains canonical and the website must not expose private notes publicly.
+- No private workspace code, auth setting, storage, deployment, or merge was changed. Before implementation, inspect repository privacy, Render persistence, and no-cost OAuth/session options; then build/test on isolated branches.
+- Memory document commit: `c9be929709e10b6114871463dc6d8573c60edf55`.
+
 
 ## 2026-12-25 — Follow-up review of second integration ZIP
 
