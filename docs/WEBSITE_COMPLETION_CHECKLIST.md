@@ -1,5 +1,18 @@
 # Website Completion Master Checklist
 
+## P0 — Hourly research scan: runner and schedule blocker
+
+**NOT VERIFIED COMPLETE.** Detailed trace is in `docs/research/RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md`.
+
+- Latest exact-head GitHub Actions run inspected: `51812577070`, job `160180785115`, head `99d70e3bff6805f77b7130bd91007c931af2fc46`. Job data has `runner_id=0`, empty runner/group names, `runner_group_id=0`, requested label `ubuntu-latest`, `steps=[]`, and no downloadable logs (`BlobNotFound`); it failed within 9 seconds before checkout or tests.
+- One rerun of the previous exact-head job also failed with the same runner/group zero and no steps. This is a hosted-runner allocation failure, not a code/test failure or test pass. GitHub public status showed Actions operational/no public Dec 25 incident; account/workspace budget, billing, policy or runner backend cause remains unknown.
+- Owner action: check GitHub account/organization Billing & licensing, Actions included usage/budgets, spending caps and payment/policy notices. If no visible cause, contact GitHub Support with run `51812577070`, job `160180785115`, `runner_id=0`, empty runner group, `steps=[]` and `BlobNotFound`. No paid upgrade or runner change is authorized.
+- Local isolated harness: 25 publisher/cache/cached-report tests passed. It is a copied source/test subset, not full repo pytest or exact-head CI.
+- Render Cron is not free (Render free service types exclude Cron; Cron service minimum $1/month). Free external HTTP schedulers can only ping the API; they cannot run this Python publisher or commit the durable `latest.json`/history archive, and their timing is not guaranteed. No external scheduler account was created or configured.
+- GitHub hourly cron remains declared only on draft PR #121. Main remains manual-dispatch-only. No actual scheduled run on main is verified.
+- Historical Render evidence still supports—but does not prove—a Binance 418/429 shared-cooldown root cause. Current live endpoint results for the five symbols remain unverified. Issue #120 remains open; production remains unchanged and auto-deploy disabled.
+
+
 ## P0 — Hourly research scan reliability (2026-12-25)
 
 **Status: NOT VERIFIED COMPLETE.** Detailed evidence: `docs/research/RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md` and `docs/research/RESEARCH_SCAN_HTTP_503_DIAGNOSTIC_2026-12-25.md`.
