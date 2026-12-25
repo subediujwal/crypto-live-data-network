@@ -290,6 +290,17 @@ class CoinGeckoAdapter:
                 "live_verified": False,
             })
 
+        missing_market_rows = [row for row in rows if row["missing_fields"]]
+        if market_error:
+            price_data_status = "unavailable" if all(row["price_usd"] is None for row in rows) else "partial"
+            price_data_error = market_error
+        elif missing_market_rows:
+            price_data_status = "partial"
+            price_data_error = "CoinGecko did not return complete market fields for every asset in this page."
+        else:
+            price_data_status = "aggregated_not_exchange_specific"
+            price_data_error = None
+
         result = {
             "schema_version": "1.0",
             "source": self.source,
@@ -305,8 +316,9 @@ class CoinGeckoAdapter:
             "pages": pages,
             "search_limited": search_limited,
             "search_result_limit": self.search_result_limit,
-            "price_data_status": "unavailable" if market_error else "aggregated_not_exchange_specific",
-            "price_data_error": market_error,
+            "price_data_status": price_data_status,
+            "price_data_error": price_data_error,
+            "rows_with_missing_market_fields": len(missing_market_rows),
             "received_at": received_at,
             "live_verified": False,
             "coins": rows,
@@ -422,6 +434,21 @@ class CoinGeckoAdapter:
             "market_cap_rank": detail.get("market_cap_rank"),
             "last_updated": market.get("last_updated") or detail.get("last_updated"),
         }
+        quote_missing_fields = [
+            field for field, value in (
+                ("price_usd", quote_data["price_usd"]),
+                ("market_cap_usd", quote_data["market_cap_usd"]),
+                ("volume_24h_usd", quote_data["volume_24h_usd"]),
+                ("percent_change_24h", quote_data["percent_change_24h"]),
+            ) if value is None
+        ]
+        quote_status = (
+            "unavailable" if len(quote_missing_fields) == 4
+            else "partial" if quote_missing_fields
+            else "available"
+        )
+        quote_data["missing_fields"] = quote_missing_fields
+
         profile_data = {
             "id": coin_id,
             "name": detail.get("name"),
@@ -495,13 +522,14 @@ class CoinGeckoAdapter:
             history_section["error"] = str(exc)
 
         sections = {
-            "quote": {"status": "available", "data": quote_data, "source_timestamp": quote_data["last_updated"], "received_at": received_at},
+            "quote": {"status": quote_status, "data": quote_data, "source_timestamp": quote_data["last_updated"], "received_at": received_at},
             "profile": {"status": "available", "data": profile_data, "source_timestamp": detail.get("last_updated"), "received_at": received_at},
             "history": history_section,
             "links": {"status": "available", "data": links_data, "source_timestamp": detail.get("last_updated"), "received_at": received_at},
         }
-        available = [name for name, section in sections.items() if section.get("status") == "available"]
-        unavailable = [name for name, section in sections.items() if section.get("status") != "available"] + [name for name in ("markets", "liquidity", "social", "community", "developer", "derivatives", "on_chain", "news") if name not in sections]
+        available = [name for name, section in sections.items() if section.get("status") in {"available", "partial"}]
+        partial_sections = [name for name, section in sections.items() if section.get("status") == "partial"]
+        unavailable = [name for name, section in sections.items() if section.get("status") == "unavailable"] + [name for name in ("markets", "liquidity", "social", "community", "developer", "derivatives", "on_chain", "news") if name not in sections]
         result = {
             "schema_version": "1.0",
             "asset_id": coin_id,
@@ -509,10 +537,11 @@ class CoinGeckoAdapter:
             "source_url": f"https://www.coingecko.com/en/coins/{coin_id}",
             "attribution": "Data provided by CoinGecko",
             "attribution_url": "https://www.coingecko.com/",
-            "data_status": "aggregated_not_exchange_specific",
+            "data_status": "partial_aggregated_not_exchange_specific" if partial_sections or unavailable else "aggregated_not_exchange_specific",
             "live_verified": False,
             "received_at": received_at,
             "available_sections": available,
+            "partial_sections": partial_sections,
             "unavailable": unavailable,
             "sections": sections,
             "limitations": [
