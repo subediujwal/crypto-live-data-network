@@ -513,3 +513,30 @@ def test_homepage_manual_refresh_bypasses_cache_after_cooldown(monkeypatch):
     assert forced.status_code == 200
     assert forced.json()["cache_status"] == "fresh"
     assert len(calls) == 10
+
+
+
+def test_homepage_signal_serves_valid_cache_during_another_refresh(monkeypatch):
+    from types import SimpleNamespace
+
+    lock = main.threading.Lock()
+    assert lock.acquire(blocking=False)
+    monkeypatch.setattr(main, "_homepage_signal_lock", lock)
+    monkeypatch.setattr(main, "time", SimpleNamespace(monotonic=lambda: 100.0))
+    cached = {
+        "report_type": "homepage_multi_coin_signals",
+        "status": "completed",
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "coverage": ["BTCUSDT"],
+        "results": [{"symbol": "BTCUSDT", "signal": "HOLD", "research_status": "no_opportunity"}],
+        "cache_ttl_seconds": 300,
+    }
+    monkeypatch.setattr(main, "_homepage_signal_cache", {"cached_at": 99.0, "report": cached})
+
+    response = client.get("/api/v1/analysis/homepage-signals")
+
+    assert response.status_code == 200
+    assert response.json()["cache_status"] == "cached"
+    assert response.json()["cache_age_seconds"] == 1.0
+    assert response.json()["results"] == cached["results"]
+    lock.release()
