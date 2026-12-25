@@ -222,3 +222,11 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 - Exact-head Actions lookup for commit `1d3044dcb9214bfaf753a2369ffbce5372811812`: no push run, no pull-request run and no combined status checks were returned at inspection time. Therefore this change has not been tested by the repository CI.
 - Prior documentation head `a251cc9d9f7fde153e88a97b595ee8e5425bca54` had push run `51778986781` and PR run `51778988868`, both concluded failure. Their jobs `160073713986` and `160073721034` returned `steps=null`; no test command output is available. This is a runner/CI execution blocker, not evidence that assertions failed or passed.
 - Remaining release gates are unchanged: execute full Python and Node suites on exact head, run browser desktop/mobile checks, verify live scanner and representative pair-profile/chart behavior against a reachable development instance, and review the complete diff. Keep PR #103 draft; no merge, Render config change or deployment. Production auto-deploy remains disabled.
+
+
+## Exact latest-head CI result after batch-size correction
+
+- Latest documentation head `20c14f151d968f80d7eb470b665141a8284022d8` triggered Actions push run `51779391522`; it completed with conclusion `failure`.
+- Job `160075038531` returned an empty step list. The job-log endpoint returned HTTP 404 with `BlobNotFound`. There is no evidence checkout, dependency installation, or any test command executed. This is a CI runner/log availability failure, not a test assertion failure and not a pass. Python/Node test status remains NOT VERIFIED.
+- PR comment `8064943834` records the correction and this verification checkpoint. No duplicate retry was started.
+- No local clone, full suite execution, real browser test or reachable dev API test is currently available from this environment. PR #103 remains draft. No merge, deployment, Render configuration change, or spending occurred.
