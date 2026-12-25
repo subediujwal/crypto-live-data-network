@@ -320,17 +320,13 @@ def test_recent_trade_routes_keep_exchange_identity(monkeypatch):
 
 def test_ai_research_summary_contains_reproducible_provenance(monkeypatch):
     from app import main
-    candles=[]
-    for i in range(60):
-        close=100+i
-        candles.append({"open":str(close-0.5),"high":str(close+1),"low":str(close-1),
-                        "close":str(close),"volume":"10","open_time":str(i),"close_time":str(i+1)})
+    candles = _valid_test_candles("1h", 60)
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol: {
         "exchange":"binance","symbol":symbol,"price":"159","live_verified":True,
         "data_status":"verified_recent_trade","source_timestamp":"2026-01-01T00:00:00+00:00",
         "received_at":"2026-01-01T00:00:01+00:00","freshness":{"age_ms":1000}
     })
-    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit: {
+    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit, **kwargs: {
         "exchange":"binance","symbol":symbol,"timeframe":interval,"source":"test",
         "source_url":"https://example.invalid","received_at":"2026-01-01T00:00:01+00:00",
         "timestamp_semantics":"test candle boundary","data_status":"timestamped_candles",
@@ -347,15 +343,11 @@ def test_ai_research_summary_contains_reproducible_provenance(monkeypatch):
 def test_ai_research_summary_keeps_candle_analysis_when_trade_feed_is_limited(monkeypatch):
     from app import main
     from app.exchanges.binance import ExchangeDataError
-    candles=[]
-    for i in range(60):
-        close=100+i
-        candles.append({"open":str(close-0.5),"high":str(close+1),"low":str(close-1),
-                        "close":str(close),"volume":"10","open_time":str(i),"close_time":str(i+1)})
+    candles = _valid_test_candles("1h", 60)
     def limited(symbol):
         raise ExchangeDataError("rate limited", status_code=429, retry_after="5")
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", limited)
-    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit: {
+    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit, **kwargs: {
         "exchange":"binance","symbol":symbol,"timeframe":interval,"source":"test",
         "source_url":"https://example.invalid","received_at":"2026-01-01T00:00:01+00:00",
         "timestamp_semantics":"test candle boundary","data_status":"timestamped_candles",
@@ -372,7 +364,7 @@ def test_ai_research_summary_keeps_candle_analysis_when_trade_feed_is_limited(mo
 
 def test_assistant_html_snapshot_is_uncached_and_contains_readable_json(monkeypatch):
     from app import main
-    monkeypatch.setattr(main, "get_research_summary", lambda symbol, interval, limit: {
+    monkeypatch.setattr(main, "get_research_summary", lambda symbol, interval, limit, **kwargs: {
         "schema_version": "1.0", "generated_at": "2026-12-24T12:00:00+00:00",
         "request": {"symbol": symbol, "timeframe": interval, "requested_candles": limit},
         "market_observation": {"price": "90000", "live_verified": True},
@@ -390,12 +382,8 @@ def test_assistant_html_snapshot_is_uncached_and_contains_readable_json(monkeypa
 
 def test_multi_timeframe_analysis_keeps_each_timeframe_separate(monkeypatch):
     from app import main
-    candles=[]
-    for i in range(60):
-        close=100+i
-        candles.append({"open":str(close-0.5),"high":str(close+1),"low":str(close-1),
-                        "close":str(close),"volume":"10","open_time":str(i),"close_time":str(i+1)})
-    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit: {
+    candles = _valid_test_candles("1h", 60)
+    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit, **kwargs: {
         "exchange":"binance","symbol":symbol,"timeframe":interval,"source":"test",
         "source_url":"https://example.invalid","received_at":"2026-01-01T00:00:01+00:00",
         "data_status":"timestamped_candles","live_verified":False,"candles":candles[:limit]
@@ -642,7 +630,7 @@ def test_research_summary_uses_bybit_candles_without_mixing_binance_trade(monkey
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade",
                         lambda symbol: (_ for _ in ()).throw(ExchangeDataError("Binance trade unavailable", status_code=503)))
     monkeypatch.setattr(main.binance_adapter, "get_klines",
-                        lambda symbol, interval, limit: (_ for _ in ()).throw(ExchangeDataError("Binance candles unavailable", status_code=503)))
+                        lambda symbol, interval, limit, **kwargs: (_ for _ in ()).throw(ExchangeDataError("Binance candles unavailable", status_code=503)))
     monkeypatch.setattr(main.bybit_adapter, "get_klines", lambda symbol, interval, limit, category="spot": {
         "exchange": "bybit", "symbol": symbol, "timeframe": interval,
         "source": "Bybit test", "source_url": "https://example.invalid/bybit",
@@ -694,7 +682,7 @@ def test_multi_timeframe_candles_alone_never_claim_fresh_trade_verification(monk
             "open": str(close - 0.5), "high": str(close + 1), "low": str(close - 1),
             "close": str(close), "volume": "10", "open_time": str(i), "close_time": str(i + 1),
         })
-    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit: {
+    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit, **kwargs: {
         "exchange": "binance", "symbol": symbol, "timeframe": interval,
         "source": "Binance test", "source_url": "https://example.invalid",
         "received_at": "2026-01-01T00:00:01+00:00",
@@ -748,7 +736,7 @@ def test_binance_analysis_route_caches_historical_candles(monkeypatch):
     calls = []
     monkeypatch.setattr(
         main_module.binance_adapter, "get_klines",
-        lambda symbol, interval, limit: calls.append((symbol, interval, limit))
+        lambda symbol, interval, limit, **kwargs: calls.append((symbol, interval, limit))
         or _cache_test_market(symbol, interval, limit),
     )
     first = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1h&limit=60")
@@ -797,7 +785,7 @@ def test_research_summary_cache_reuses_candles_but_refreshes_recent_trade(monkey
     candle_calls = []
     trade_calls = []
 
-    def fake_klines(symbol, interval, limit):
+    def fake_klines(symbol, interval, limit, **kwargs):
         candle_calls.append((symbol, interval, limit))
         return _cache_test_market(symbol, interval, limit)
 
@@ -830,7 +818,7 @@ def test_analysis_caches_use_symbol_interval_and_limit_as_distinct_keys(monkeypa
     calls = []
     monkeypatch.setattr(
         main_module.binance_adapter, "get_klines",
-        lambda symbol, interval, limit: calls.append((symbol, interval, limit))
+        lambda symbol, interval, limit, **kwargs: calls.append((symbol, interval, limit))
         or _cache_test_market(symbol, interval, limit),
     )
     first = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1h&limit=60")
