@@ -35,7 +35,7 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 These four items were explicitly added by the owner and are urgent. Inspect the actual New-research frontend and API before changing anything; distinguish existing but misplaced/hidden functionality from missing or broken functionality. Do not mark complete based on code presence alone.
 
 ### Priority 1 — Restore/fix Top 10 Gainers and Top 10 Losers in Market
-- [ ] Inspect the current Market section, existing ranking components, API endpoints and provider payloads; identify why the Gainers/Losers section is missing or broken.
+- [x] Inspect the current Market section, existing ranking components, API endpoints and provider payloads; identify why the Gainers/Losers section is missing or broken. Finding: the Top 100 table already contains provider 24h changes and timestamps, but no movers panels; see docs/research/TOP10_MARKET_MOVERS_AUDIT_2026-12-25.md.
 - [ ] Implement or repair separate Top 10 Gainers and Top 10 Losers lists inside the Market section.
 - [ ] Use a clearly defined, consistent 24-hour percentage-change calculation and sort descending for gainers / ascending for losers.
 - [ ] Show symbol, coin name, price, 24-hour percentage change, source and last-updated/freshness state.
