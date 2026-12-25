@@ -425,7 +425,7 @@ async function loadCoinResearch(assetId,rank=0){
   const supply=researchValue(quote,["circulating_supply","csupply"]);
   $("coin-research-title").textContent=name+(symbol?" · "+symbol:"");
   const count=(data.available_sections||[]).length;
-  $("coin-research-status").textContent=count+" of 12 research sections available · "+(data.data_status||"unknown").toUpperCase();
+  $("coin-research-status").textContent=count+" CoinGecko research sections available · "+(data.data_status||"unknown").toUpperCase();
   $("coin-research-overview").innerHTML=
    researchMetric("USD price",price===null?"—":fmt(price),"CoinGecko aggregated quote")+
    researchMetric("Market capitalization",marketCap===null?"—":compactUsd(marketCap),"USD · provider quote")+
@@ -441,7 +441,7 @@ async function loadCoinResearch(assetId,rank=0){
    researchMetric("Research coverage",count+"/12","Sections with a provider response")+
    researchMetric("Verification","NOT LIVE-VERIFIED","Aggregated source; not an exchange trade");
   drawCoinResearchCandles(sections.history||{status:"unavailable"});
-  $("coin-research-sections").innerHTML=Object.entries(sections).map(([key,value])=>renderCoinResearchSection(key,value)).join("");
+  $("coin-research-sections").innerHTML=Object.entries(sections).filter(([key])=>key!=="history").map(([key,value])=>renderCoinResearchSection(key,value)).join("");
   if(data.limitations?.length)$("coin-research-sections").insertAdjacentHTML("beforeend",'<article class="coin-research-card"><h3>Source limitations</h3><ul>'+data.limitations.map(item=>'<li class="research-unavailable">'+safe(item)+'</li>').join("")+'</ul></article>');
   $("coin-research-status").textContent=count+" of 12 sections available · Source receipt "+(data.received_at||"not supplied");
  }catch(error){
