@@ -425,3 +425,210 @@ body:not([data-view]) footer a{color:#91a8ff}
   body:not([data-view]) .home-asset-change{min-width:49px}
   body:not([data-view]) .home-market-actions{grid-template-columns:1fr}
 }
+
+
+/* Site-wide dark workspace theme.
+   The homepage already has its own dark market-terminal design; this layer makes
+   every in-site resource view and standalone research profile use the same palette. */
+:root{
+ color-scheme:dark;
+ --bg:#0b1019;--page:#0b1019;--panel:#121a27;--line:#29364a;
+ --muted:#9aa7ba;--text:#e8eef8;--blue:#8ea5ff;--blue-soft:#1b2942;
+ --green:#31c48d;--red:#f87171;--amber:#f5c56b;
+}
+body[data-view]{
+ background:#0b1019!important;color:#e8eef8!important;
+ color-scheme:dark;
+}
+body[data-view] main{color:#e8eef8}
+body[data-view] .app-topbar{
+ background:#0b1019f2;border-bottom:1px solid #29364a;
+ box-shadow:0 8px 28px #0003;
+}
+body[data-view] .brand{color:#f4f7fc}
+body[data-view] .brand small{color:#8492a8}
+body[data-view] .brand-mark{background:#3861fb;color:#fff}
+body[data-view] .status-pill,body[data-view] .live-dot{color:#aab6c8}
+body[data-view] nav a,body[data-view] footer a{color:#9aa7ba}
+body[data-view] nav a:hover,body[data-view] nav a.active{color:#9db0ff}
+body[data-view] main>.hero,body[data-view] main>.section{
+ background:transparent;color:#e8eef8;border-color:#29364a;
+}
+body[data-view] :is(h1,h2,h3,h4,.big-status,.asset,.metric strong,.coin-research-metric strong){
+ color:#f1f5fb;
+}
+body[data-view] :is(p,.sub,.muted,.notice,.fine-print,.analysis-copy p,.principles p){
+ color:#a1aec1;
+}
+body[data-view] .eyebrow{color:#91a8ff}
+body[data-view] .hero-card,
+body[data-view] .metric,
+body[data-view] .analysis-panel,
+body[data-view] .principles article,
+body[data-view] .chart-panel,
+body[data-view] .research-summary-bar,
+body[data-view] .research-card,
+body[data-view] .research-history-wrap,
+body[data-view] .resource-card,
+body[data-view] .home-signal-panel,
+body[data-view] .signal-summary-grid article,
+body[data-view] .signal-scenario,
+body[data-view] .signal-subpanel,
+body[data-view] .coin-research-metric,
+body[data-view] .coin-research-card,
+body[data-view] .coin-research-chart-card,
+body[data-view] .coin-mcp-summary,
+body[data-view] .futures-data-card{
+ background:#121a27;border:1px solid #29364a;color:#e8eef8;
+ box-shadow:0 8px 26px #0002;
+}
+body[data-view] .hero-card,
+body[data-view] .metric,
+body[data-view] .analysis-panel,
+body[data-view] .principles article,
+body[data-view] .chart-panel,
+body[data-view] .coin-research-card,
+body[data-view] .coin-research-chart-card{border-radius:12px}
+body[data-view] .card-head,
+body[data-view] .metric span,
+body[data-view] .metric small,
+body[data-view] .status-line span,
+body[data-view] .coin-research-metric span,
+body[data-view] .coin-research-metric small,
+body[data-view] .coin-research-meta,
+body[data-view] .coin-research-fields dt,
+body[data-view] .research-card-head small,
+body[data-view] .research-summary-bar span,
+body[data-view] .research-history-title span{color:#94a3b8}
+body[data-view] .metric strong,
+body[data-view] .status-line b,
+body[data-view] .coin-research-fields dd,
+body[data-view] .research-card-head b,
+body[data-view] .research-metrics b{color:#edf2fa}
+body[data-view] .status-line,
+body[data-view] .research-metrics>div,
+body[data-view] .research-history-row,
+body[data-view] .coin-research-fields,
+body[data-view] .coin-research-card details{border-color:#29364a}
+body[data-view] .indicator,
+body[data-view] .research-metrics>div,
+body[data-view] .research-pill,
+body[data-view] .signal-level-grid>div{
+ background:#182334;border:1px solid #2b3a50;color:#e8eef8;
+}
+body[data-view] .indicator span,
+body[data-view] .signal-summary-grid article span,
+body[data-view] .signal-level-grid span,
+body[data-view] .research-price-label{color:#9aa7ba}
+body[data-view] .indicator b,
+body[data-view] .signal-summary-grid article b,
+body[data-view] .signal-level-grid b{color:#f1f5fb}
+body[data-view] .table-wrap,
+body[data-view] .coin-research-table-wrap,
+body[data-view] .signal-table-wrap{
+ background:#111a27;border:1px solid #29364a;box-shadow:none;
+}
+body[data-view] table{background:#111a27;color:#e8eef8}
+body[data-view] th{background:#1a2637;color:#aebbd0;border-color:#344258}
+body[data-view] td{background:transparent;color:#d5deeb;border-color:#29364a}
+body[data-view] tbody tr:hover{background:#1a2637}
+body[data-view] tbody tr:hover td{background:#1a2637}
+body[data-view] .empty,
+body[data-view] .research-message,
+body[data-view] .research-unavailable{color:#a1aec1}
+body[data-view] .tag{background:#332a19;border-color:#594523;color:#f4d28a}
+body[data-view] .tag.verified,
+body[data-view] .research-pill.verified{background:#12372f;border-color:#23634f;color:#6ee7b7}
+body[data-view] .research-pill.unverified{background:#322b1d;border-color:#66502b;color:#f4d28a}
+body[data-view] .positive{color:#31c48d!important}
+body[data-view] .negative{color:#fb8585!important}
+body[data-view] .primary{background:#3861fb;border-color:#5478ff;color:#fff}
+body[data-view] .primary:hover{background:#294fdf}
+body[data-view] .secondary,
+body[data-view] .outline,
+body[data-view] .home-quick-links button,
+body[data-view] .resource-menu-head button,
+body[data-view] .menu-toggle,
+body[data-view] .home-top-button{
+ background:#182334;border:1px solid #394a63;color:#e6edf7;
+}
+body[data-view] .secondary:hover,
+body[data-view] .outline:hover{background:#202e43;border-color:#718cff;color:#fff}
+body[data-view] input,
+body[data-view] select,
+body[data-view] textarea,
+body[data-view] .chart-select input,
+body[data-view] .chart-select select,
+body[data-view] .directory-search input,
+body[data-view] .signal-controls input,
+body[data-view] .futures-research-controls input,
+body[data-view] .futures-research-controls select,
+body[data-view] .home-signal-controls input{
+ background:#101925!important;color:#edf2fa!important;
+ border:1px solid #394a63!important;
+}
+body[data-view] input::placeholder,
+body[data-view] textarea::placeholder{color:#8190a6}
+body[data-view] input:focus,
+body[data-view] select:focus,
+body[data-view] textarea:focus{border-color:#718cff!important;box-shadow:0 0 0 3px #718cff22}
+body[data-view] option{background:#121a27;color:#edf2fa}
+body[data-view] .global-search-wrap,
+body[data-view] .global-search-results,
+body[data-view] .resource-menu{
+ background:#111a27;border-color:#344258;color:#e8eef8;
+ box-shadow:0 18px 48px #0008;
+}
+body[data-view] .global-search-wrap input{background:transparent!important;border:0!important}
+body[data-view] .search-result{color:#e8eef8;border-color:#29364a}
+body[data-view] .search-result:hover,
+body[data-view] .search-result:focus{background:#1a2637}
+body[data-view] .search-result b{color:#f1f5fb}
+body[data-view] .search-result small,
+body[data-view] .search-empty{color:#9aa7ba}
+body[data-view] .resource-card:hover,
+body[data-view] .resource-menu-item:hover{background:#1a2637;border-color:#435675}
+body[data-view] .resource-card.featured{background:#17243a;border-color:#3b5277}
+body[data-view] .resource-copy b,
+body[data-view] .resource-menu-item .resource-copy b{color:#f1f5fb}
+body[data-view] .resource-copy small,
+body[data-view] .resource-menu-item .resource-copy small{color:#9aa7ba}
+body[data-view] .coin-research-chart-head label,
+body[data-view] .coin-research-chart-head h3{color:#edf2fa}
+body[data-view] .coin-research-chart-wrap{background:#0e1622;border-color:#29364a}
+body[data-view] .coin-research-card pre,
+body[data-view] .futures-data-card pre{
+ background:#0b121d;color:#cbd5e1;border:1px solid #29364a;
+ white-space:pre-wrap;overflow-wrap:anywhere;
+}
+body[data-view] .coin-research-card summary,
+body[data-view] .futures-data-card summary{color:#e8eef8}
+body[data-view] .coin-research-link,
+body[data-view] .coin-mcp-news-list a,
+body[data-view] #top-coins-source a{color:#9db0ff}
+body[data-view] .chart-panel{background:#111a27}
+body[data-view] .chart-meta,
+body[data-view] .chart-meta b{color:#aab6c8}
+body[data-view] .chart-empty{background:linear-gradient(180deg,transparent,#111a27e8);color:#aab6c8}
+body[data-view] .coin-research-chart-wrap .empty{background:#111a27;color:#aab6c8}
+body[data-view] .mobile-bottom-nav{
+ background:#0b1019f5;border-top:1px solid #29364a;
+ box-shadow:0 -8px 28px #0003;
+}
+body[data-view] .mobile-bottom-nav button{color:#8f9db2}
+body[data-view] .mobile-bottom-nav button.bottom-nav-active{color:#91a8ff}
+body[data-view] footer{background:#0b1019;border-top:1px solid #29364a;color:#8f9db2}
+body[data-view] footer span:first-child{color:#dbe4f2}
+body[data-view] footer a{color:#91a8ff}
+body[data-view] .provider-attribution{color:#9aa7ba}
+body[data-view] .resource-menu-backdrop{background:#020617aa}
+body[data-view] .coin-research-toolbar{color:#dbe4f2}
+body[data-view] .coin-time{color:#8d9bb0}
+body[data-view] .futures-error{background:#321d24;border-color:#71313d;color:#fecaca}
+body[data-view] .signal-scenario.buy{border-color:#23634f}
+body[data-view] .signal-scenario.sell{border-color:#71313d}
+body[data-view] .signal-scenario.unavailable{border-color:#4b5563}
+@media(max-width:850px){
+ body[data-view] .app-topbar{background:#0b1019f7}
+ body[data-view] main{background:transparent}
+}
