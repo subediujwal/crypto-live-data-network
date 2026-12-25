@@ -548,21 +548,40 @@ class BinanceFuturesResearchAdapter:
                             "cache_age_seconds": round(now - cached[0], 2)}
 
             sections = {}
-            sections["server_time"] = self._section(
+            restriction = {"error": None}
+
+            def load_section(name, path, params=None, expected_type=None, max_age_ms=None):
+                # Stop making upstream calls immediately after a provider access/rate restriction.
+                if restriction["error"] is not None:
+                    query = urlencode(params or {})
+                    request_url = f"{self.base_url}{path}" + (f"?{query}" if query else "")
+                    return {
+                        "status": "unavailable", "source": self.source, "source_url": request_url,
+                        "source_timestamp": None, "received_at": datetime.now(timezone.utc).isoformat(),
+                        "freshness": {"status": "unavailable", "age_ms": None, "max_age_ms": max_age_ms},
+                        "data": None, "error": dict(restriction["error"]),
+                    }
+                result = self._section(name, path, params, expected_type, max_age_ms)
+                error = result.get("error")
+                if isinstance(error, dict) and error.get("upstream_status") in (403, 418, 429, 451):
+                    restriction["error"] = dict(error)
+                return result
+
+            sections["server_time"] = load_section(
                 "server_time", "/fapi/v1/time", expected_type=dict,
                 max_age_ms=self.max_age_ms["server_time"])
-            sections["mark_funding"] = self._section(
+            sections["mark_funding"] = load_section(
                 "mark_funding", "/fapi/v1/premiumIndex", {"symbol": normalized},
                 expected_type=dict, max_age_ms=self.max_age_ms["mark_funding"])
-            sections["open_interest"] = self._section(
+            sections["open_interest"] = load_section(
                 "open_interest", "/fapi/v1/openInterest", {"symbol": normalized},
                 expected_type=dict, max_age_ms=self.max_age_ms["open_interest"])
             sections["open_interest"]["exchange"] = self.exchange
             sections["open_interest"]["symbol"] = normalized
-            sections["order_book"] = self._section(
+            sections["order_book"] = load_section(
                 "order_book", "/fapi/v1/depth", {"symbol": normalized, "limit": 20},
                 expected_type=dict, max_age_ms=self.max_age_ms["order_book"])
-            sections["recent_trade"] = self._section(
+            sections["recent_trade"] = load_section(
                 "recent_trade", "/fapi/v1/trades", {"symbol": normalized, "limit": 10},
                 expected_type=list, max_age_ms=30_000)
 
@@ -577,23 +596,38 @@ class BinanceFuturesResearchAdapter:
                 params = {"symbol": normalized, "interval": interval, "limit": 100}
                 query = urlencode(params)
                 request_url = f"{self.base_url}/fapi/v1/klines?{query}"
-                try:
-                    payload, source_url = self._get_json("/fapi/v1/klines", params)
-                    received = datetime.now(timezone.utc).isoformat()
-                    candle_section = self._closed_candles(
-                        payload, server_time_ms, interval, received,
-                        finality_reference="binance_server_time" if server_time_ms is not None else None)
-                    candle_section["source_url"] = source_url
-                except BinanceFuturesResearchError as exc:
+                if restriction["error"] is not None:
                     received = datetime.now(timezone.utc).isoformat()
                     candle_section = {
                         "status": "unavailable", "source": self.source, "source_url": request_url,
                         "source_timestamp": None, "received_at": received,
                         "finality_reference": None,
                         "freshness": {"status": "unavailable", "age_ms": None},
-                        "data": None, "error": {"message": str(exc), "upstream_status": exc.status_code,
-                                                "retry_after": exc.retry_after},
+                        "data": None, "error": dict(restriction["error"]),
                     }
+                else:
+                    try:
+                        payload, source_url = self._get_json("/fapi/v1/klines", params)
+                        received = datetime.now(timezone.utc).isoformat()
+                        candle_section = self._closed_candles(
+                            payload, server_time_ms, interval, received,
+                            finality_reference="binance_server_time" if server_time_ms is not None else None)
+                        candle_section["source_url"] = source_url
+                    except BinanceFuturesResearchError as exc:
+                        received = datetime.now(timezone.utc).isoformat()
+                        candle_section = {
+                            "status": "unavailable", "source": self.source, "source_url": request_url,
+                            "source_timestamp": None, "received_at": received,
+                            "finality_reference": None,
+                            "freshness": {"status": "unavailable", "age_ms": None},
+                            "data": None, "error": {"message": str(exc), "upstream_status": exc.status_code,
+                                                    "retry_after": exc.retry_after},
+                        }
+                        if exc.status_code in (403, 418, 429, 451):
+                            restriction["error"] = {
+                                "message": str(exc), "upstream_status": exc.status_code,
+                                "retry_after": exc.retry_after,
+                            }
                 timeframes.append({
                     "timeframe": interval, "exchange": self.exchange, "symbol": normalized,
                     "status": candle_section.get("status"), "source": candle_section.get("source"),
