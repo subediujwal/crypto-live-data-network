@@ -1500,3 +1500,10 @@ Known gaps:
 - Updated deterministic scalping fixtures and added regressions for stale/mismatched open interest and wrong venue/symbol mark/order-book evidence.
 - Exact-head Actions run `51793161091` failed before runner allocation on two attempts (`steps=null`, no logs). **No tests executed and no test pass is claimed.**
 - Follow-up: rerun full exact-head backend/frontend/syntax tests when Actions runner allocation is healthy; verify live Futures endpoints without bypassing any regional restriction; retain draft/release gates. No production merge or deployment.
+
+
+### 2026-12-25 — AI Future Trade website section
+- Added a dedicated `AI Future Trade` section entry to the homepage hero and resource menu, reusing the existing read-only Binance USD-M Futures scalping route and UI rather than duplicating data-fetching logic.
+- The section presents 1m/5m/15m evidence, candidate discovery, conditional LONG/SHORT/HOLD, indicative levels and evidence-quality reasons. It explicitly states that the current engine is deterministic/rules-based, not a generative AI model.
+- Updated frontend regression coverage for the section title, hero navigation, resource menu entry and honest engine description.
+- Verification remains pending on the exact branch head. No tests are claimed as passed; no merge, deployment, exchange account access or order execution occurred.
