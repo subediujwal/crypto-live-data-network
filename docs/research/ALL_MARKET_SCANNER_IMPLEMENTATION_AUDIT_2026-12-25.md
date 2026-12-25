@@ -245,3 +245,10 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 - Invalid/incomplete batch responses leave the cursor and result map unchanged; the full-scan loop stops on the resulting error rather than skipping a coin. Session restore derives completion from the bounded cursor.
 - The current UI requests two symbols per batch, at most four batches/minute during a user-started full scan. The API accepts up to three per request and shared global budget remains six requests/minute.
 - Added a frontend regression for incomplete batch coverage and no cursor advance. Isolated V8 harness passed the invalid-cursor test and the full-scan two-batch/pause test. Complete project suites remain pending CI runner availability.
+
+
+## 2026-12-25 — Full-scan and cursor-validation exact-head CI result
+
+- Latest code head tested by GitHub Actions: `0f9a50bd5b9ba429e284fd03cb32cae380cbd254`. Run `51779632844` completed failure; job `160075812604` returned `steps=null`, and log retrieval returned 404 BlobNotFound. No checkout, Python install, Node syntax check, pytest or frontend test command ran. CI remains NOT VERIFIED.
+- Isolated V8 validation on this code head passed: JavaScript syntax parsing, scanner structural assertions, profile-first navigation/fallback, full scan across two batches with one 15-second delay, pause after current batch, snapshot persistence, evidence reason rendering, and invalid batch coverage rejection without cursor advancement.
+- PR remains draft; no merge or production deployment. Render production stays on main commit `fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11`, autoDeploy=no, trigger=off.
