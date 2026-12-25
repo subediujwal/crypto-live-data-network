@@ -9,7 +9,7 @@ import re
 import threading
 import time
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import Request as URLRequest, urlopen
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -162,7 +162,7 @@ def _fetch_hourly_published_file(filename: str, *, cache_bust: bool = False) -> 
     url = f"{HOURLY_PUBLISHED_REPORT_BASE_URL}/{filename}"
     if cache_bust:
         url += f"?cacheBust={time.time_ns()}"
-    request = Request(url, headers={
+    request = URLRequest(url, headers={
         "Accept": "application/json",
         "Cache-Control": "no-cache",
         "User-Agent": "CryptoLiveDataNetwork-HourlyResearch/1.0",
