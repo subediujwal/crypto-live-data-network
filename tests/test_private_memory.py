@@ -12,6 +12,7 @@ from app.memory.store import (
     MemoryStoreCorrupt,
     MemoryStoreLimit,
     MemoryStoreNotConfigured,
+    MemoryStoreUnavailable,
 )
 
 
@@ -27,6 +28,8 @@ class FakeGitHubContents:
         assert "top-secret-token" not in url
         assert headers["Authorization"] == "Bearer top-secret-token"
         assert parse_qs(urlsplit(url).query).get("ref") == ["private-ai-memory-store"]
+        if method == "GET" and "/branches/" in url:
+            return 200, json.dumps({"name": "private-ai-memory-store"}).encode()
         if method == "GET":
             if self.raw is None:
                 return 404, b""
@@ -174,3 +177,19 @@ def test_corrupt_encrypted_snapshot_is_not_overwritten():
     fake.sha = "b" * 40
     with pytest.raises(MemoryStoreCorrupt):
         store.create_entry(title="Do not replace", content="corrupt data")
+
+
+
+def test_missing_store_requires_a_real_configured_branch():
+    store, fake, _key = make_store()
+
+    def inaccessible(method, url, headers, body, timeout):
+        if method == "GET" and "/contents/" in url:
+            return 404, b""
+        if method == "GET" and "/branches/" in url:
+            return 404, b""
+        raise AssertionError("A store write must not run when its branch is unavailable.")
+
+    store._transport = inaccessible
+    with pytest.raises(MemoryStoreUnavailable):
+        store.status()
