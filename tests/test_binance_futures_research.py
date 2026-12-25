@@ -388,7 +388,7 @@ def test_futures_scalping_snapshot_uses_only_server_time_closed_short_candles_an
     assert result["research_type"] == "binance_usdm_futures_scalping_evidence"
     assert result["exchange"] == "binance_futures"
     assert result["symbol"] == "BTCUSDT"
-    assert result["request_count"] == 8
+    assert result["endpoint_attempt_count"] == 8
     assert len(calls) == 8
     assert {row["timeframe"] for row in result["timeframes"]} == {"1m", "5m", "15m"}
     assert all(row["status"] == "available" for row in result["timeframes"])
