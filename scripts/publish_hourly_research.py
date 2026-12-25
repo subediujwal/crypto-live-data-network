@@ -69,6 +69,12 @@ def validate_summary(payload: dict, symbol: str) -> dict:
             or isinstance(sample_size, bool) or not isinstance(sample_size, int)
             or completed_count < 34 or sample_size != completed_count):
         raise ValueError("Research API indicator sample size does not match its completed candle count.")
+    if window.get("max_source_age_ms") != 3_615_000 or window.get("max_receipt_age_ms") != 30_000:
+        raise ValueError("Research API freshness thresholds do not match the hourly publisher contract.")
+    candle_count = window.get("candle_count")
+    if (isinstance(candle_count, bool) or not isinstance(candle_count, int)
+            or candle_count < completed_count or candle_count > CANDLE_LIMIT):
+        raise ValueError("Research API candle count is missing or inconsistent with completed history.")
     for age_key, limit_key in (("source_age_ms", "max_source_age_ms"),
                                ("receipt_age_ms", "max_receipt_age_ms")):
         age, maximum = window.get(age_key), window.get(limit_key)
