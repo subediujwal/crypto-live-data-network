@@ -1482,3 +1482,10 @@ Known gaps:
 - Follow-up CI evidence after the Bybit budget-isolation commits: push run `51823438515` failed before runner allocation; its job returned `steps=null`. The new regression test has still not executed.
 
 - PR #123 pull-request workflow run `51823443782` also failed before runner allocation (`steps=null`); the request-budget regression remains unexecuted. Updated audit triage to avoid treating PR #111 as already merged.
+
+
+## Follow-up recovery fixes — 2026-12-25
+- PR #125: fixed homepage health staleness with a visible-page 30-second process-only refresh and visibility wake-up; clarified provider health remains not checked; corrected Hourly Research to on-demand/manual, server-cache-backed semantics. Exact-head CI run `51823934429` failed before runner allocation (`steps=null`); not tested locally.
+- PR #126: fixed null/undefined/non-finite indicator rendering in Technical Analysis, including nested Bollinger/support/resistance fields; corrected null RSI/momentum display in hourly research; added dynamic frontend regression tests and docs. No exact-head CI run was observed at last check; not executed locally.
+- Confirmed main homepage displays top five gainers/losers within the Top 100 snapshot, not a dedicated Top 10 full-market movers workspace. PRs #94/#95 overlap; defer until licensing and data provenance are resolved.
+- PR #124 remains a draft documentation audit. None of PRs #124–#126 is merged or deployed. Render auto-deploy remains disabled.
