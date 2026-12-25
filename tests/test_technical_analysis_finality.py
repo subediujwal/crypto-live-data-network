@@ -84,6 +84,7 @@ def test_hourly_research_summary_uses_exchange_clock_for_binance_candles(monkeyp
     assert adapter.kline_server_times == [1_800_000_000_000]
     assert report["candle_window"]["completion_time_reference"] == "exchange_server_time"
     assert report["candle_window"]["completion_time_timestamp"] == "2027-01-15T08:00:00+00:00"
+    assert report["candle_window"]["last_candle_close"] == "2026-12-25T02:00:00+00:00"
     assert report["candle_window"]["completed_candles_only"] is True
     assert report["technical_analysis"]["sample_size"] == 49
     assert report["data_quality"]["recent_trade_live_verified"] is False
