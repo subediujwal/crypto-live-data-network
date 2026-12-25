@@ -338,6 +338,9 @@ test("TradingView market movers is an attributed display-only widget, isolated f
   assert.match(html, /Global crypto market movers/);
   assert.match(html, /TradingView/);
   assert.match(html, /underlying feed; delayed data may be shown/);
+  assert.match(html, /TradingView says its widgets do not set cookies/);
+  assert.match(html, /displayed symbol and visitor IP/);
+  assert.ok(html.includes("https://www.tradingview.com/widget-docs/faq/general/"));
   assert.match(html, /tradingview\.com\/markets\/cryptocurrencies\/prices-all/);
   assert.match(source, /function initTradingViewMarketMovers\(\)/);
   assert.match(source, /widgets\.tradingview-widget\.com\/w\/en\/tv-market-overview\.js/);
