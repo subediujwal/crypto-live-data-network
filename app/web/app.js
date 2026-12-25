@@ -816,11 +816,18 @@ async function runScannerNextBatch(){
   const unavailableRows=Array.isArray(batch.unavailable)?batch.unavailable:[];
   const previousOffset=scannerOffset;
   const nextOffset=Number(batch.cursor?.next_offset);
-  const expectedSymbols=scannerMarkets.slice(previousOffset,nextOffset).map(market=>market.symbol);
+  const providerRestricted=batch.provider_restricted===true;
+  const batchSize=Number(batch.cursor?.batch_size);
+  const expectedEnd=providerRestricted
+   ?Math.min(scannerMarkets.length,previousOffset+(Number.isInteger(batchSize)&&batchSize>0?batchSize:2))
+   :nextOffset;
+  const expectedSymbols=scannerMarkets.slice(previousOffset,expectedEnd).map(market=>market.symbol);
   const receivedSymbols=[...reports,...unavailableRows].map(item=>item.symbol);
   const receivedSet=new Set(receivedSymbols);
-  if(!Number.isInteger(nextOffset)||nextOffset<=previousOffset||nextOffset>scannerMarkets.length
-    ||(batch.cursor?.finished===true&&nextOffset!==scannerMarkets.length)
+  const invalidCursor=providerRestricted
+   ?(!Number.isInteger(nextOffset)||nextOffset<previousOffset||nextOffset>=expectedEnd||batch.cursor?.finished===true)
+   :(!Number.isInteger(nextOffset)||nextOffset<=previousOffset||nextOffset>scannerMarkets.length||(batch.cursor?.finished===true&&nextOffset!==scannerMarkets.length));
+  if(invalidCursor
     ||reports.some(item=>!["complete","incomplete"].includes(item.status))
     ||receivedSymbols.length!==expectedSymbols.length||receivedSet.size!==expectedSymbols.length
     ||expectedSymbols.some(symbol=>!receivedSet.has(symbol))){
@@ -832,13 +839,13 @@ async function runScannerNextBatch(){
   for(const item of unavailableRows){
    scannerResults[item.symbol]={status:"unavailable",signal:"—",reason:typeof item.reason==="string"?item.reason:JSON.stringify(item.reason)};
   }
-  if(batch.provider_restricted===true){
-   scannerOffset=previousOffset;scannerFinished=false;
+  if(providerRestricted){
+   scannerOffset=nextOffset;scannerFinished=false;
    scannerSaveState();renderScannerMarkets();
    const retryAfter=Number(batch.retry_after_seconds);
    $("scanner-status").textContent=Number.isFinite(retryAfter)&&retryAfter>0
-    ?"Binance provider restriction detected. Full scan paused; wait at least "+Math.ceil(retryAfter)+" seconds before retrying. Cursor retained at "+scannerOffset+"."
-    :"Binance provider access restriction detected. Full scan paused; do not retry until the source is available. Cursor retained at "+scannerOffset+".";
+    ?"Binance provider restriction detected. Full scan paused; wait at least "+Math.ceil(retryAfter)+" seconds before retrying. Cursor held at restricted symbol "+scannerOffset+"."
+    :"Binance provider access restriction detected. Full scan paused; do not retry until the source is available. Cursor held at restricted symbol "+scannerOffset+".";
    return false;
   }
   scannerOffset=nextOffset;
