@@ -30,3 +30,8 @@ Owner screenshots show production still displaying a Top 10,000 market directory
 
 ## Evidence discipline
 Record exact refs, commits, test commands/results, timestamps, sources and limitations. A score is not a probability; a conditional scenario is not a prediction; a test file is not a test pass.
+
+
+## Exact-head CI checkpoint — 2026-12-25
+- PR #99 exact-head pull_request workflow run 51761943436 reached completed/failure, but the job exposed zero steps (`steps: []`) and no job logs. This is a runner/setup failure before test execution, not a Python test failure and not a test pass.
+- The calibration unit tests remain NOT VERIFIED. Retry only through the existing free CI configuration; do not upgrade or purchase runner capacity.
