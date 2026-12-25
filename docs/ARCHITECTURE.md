@@ -45,6 +45,13 @@
 - `GET /api/v1/research/binance-futures/{symbol}`: read-only Binance Futures research snapshot.
 - `GET /docs` and `/openapi.json`: interactive and machine-readable API contract.
 
+## Private AI memory workspace
+- app/memory/store.py serializes one bounded JSON snapshot, encrypts it with Fernet authenticated symmetric encryption, and stores only ciphertext in the dedicated private private-ai-memory-store GitHub branch.
+- app/memory/api.py exposes owner-only CRUD/search/status endpoints under /api/v1/private-memory/; private mode and the existing Basic-auth middleware are required. Mutations also require the same-origin request header, and requests receive no-store caching headers.
+- The GitHub fine-grained token is kept in the application environment and should have Contents read/write permission for this repository only. The Fernet key is a separate server-side secret and must be backed up outside Git. Neither secret is committed or returned by any endpoint.
+- GitHub blob SHA is used as an optimistic concurrency token. Stale concurrent writes are rejected with HTTP 409. A bounded process-local lock serializes writes within one process; GitHub SHA checks protect against other instances.
+- The service has no local disk or plaintext fallback. The store is a small personal memory workspace, not a high-throughput database. GitHub commit history retains prior encrypted snapshots, so deleting an entry only removes it from the current snapshot; it does not guarantee erasure of historical ciphertext.
+
 ## Asset research navigation
 - `/asset/{coin_id}?rank={rank}` serves a shareable coin research profile.
 - Directory asset selection opens the corresponding profile in a separate browser tab so the directory remains available.
