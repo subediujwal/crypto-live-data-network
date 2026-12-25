@@ -204,3 +204,12 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 - Render service `srv-dcme15bl550s738dak50` is on branch `main`, with `autoDeploy=no` and `autoDeployTrigger=off`. Latest live deployment remains `fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11`; the all-market scanner feature branch is not deployed.
 - This preserves the existing free single-instance service and avoids an unintended production release. No service configuration, plan, or deployment was changed.
 - Current feature branch head when recorded: 0f5f14e6d05e7c02faa02dcef1bbb03e7512126c. Exact-head full test output, browser tests and development/live endpoint checks are still unavailable; do not mark complete.
+
+
+## 2026-12-25 — Exact-head Actions runner blocker and verification handoff
+
+- Current scanner code head: `67104096765bbd92091a4e294000c32a7cd793dd`. Workflow `.github/workflows/tests.yml` defines `runs-on: ubuntu-latest`, then checkout, Python 3.12 setup, `pip install -e ".[dev]"`, `node --check app/web/app.js`, `pytest -q`, and `node --test tests/frontend_market_data.test.cjs`.
+- Exact-head run `51779034237` completed failure; job `160073871343` has `steps=null`; log download returned 404 BlobNotFound. No checkout, dependency install, syntax command, pytest or node test has executed. This is a GitHub Actions runner/provisioning blocker, not a test assertion failure.
+- Local `git clone` also fails because this environment cannot resolve github.com. Do not pay for a plan or add infrastructure to bypass this. Specific help needed from another agent/operator: inspect repository/account Actions runner availability and resolve the hosted-runner provisioning issue without spending; alternatively run the exact workflow commands in an already available local environment and provide full output. Do not change workflow to skip tests or mark success.
+- Isolated V8 syntax and scanner UI logic checks pass, including exact base-symbol CoinLore profile lookup and Binance pair-chart fallback. These do not replace Python/Node suites or browser checks.
+- Production Render remains branch main, autoDeploy=no, autoDeployTrigger=off; latest deploy is still `fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11`. No merge or deployment.
