@@ -274,3 +274,56 @@ def test_signal_route_returns_hold_when_every_timeframe_has_too_few_candles(monk
     report = main.get_public_market_signal("NEWLISTINGUSDT")
     assert report["signal"] == "HOLD"
     assert report["scenarios"] == {"bullish": None, "bearish": None}
+
+
+def test_fresh_trade_observation_shares_the_aggregate_signal_deadline(monkeypatch):
+    from datetime import datetime, timezone
+    from app.exchanges.binance import ExchangeDataError
+
+    symbol = "DEADLINETRADEUSDT"
+    main._MULTI_TIMEFRAME_CANDLE_CACHE.clear()
+    monkeypatch.setattr(main, "MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS", 0.2)
+    server_time_ms = 1_700_000_000_000
+    monkeypatch.setattr(
+        main.binance_adapter, "get_server_time_ms",
+        lambda **kwargs: server_time_ms,
+    )
+    monkeypatch.setattr(
+        main, "analyze_candles",
+        lambda candles: {"sample_size": 50, "candle_count": 1, "completed_candles_only": True},
+    )
+
+    def fake_klines(requested_symbol, interval, limit, *, server_time_ms=None, timeout_seconds=None):
+        step_ms = {"1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}[interval]
+        open_ms = server_time_ms - server_time_ms % step_ms - step_ms
+        close_ms = open_ms + step_ms - 1
+        opened = datetime.fromtimestamp(open_ms / 1000, timezone.utc).isoformat()
+        closed = datetime.fromtimestamp(close_ms / 1000, timezone.utc).isoformat()
+        server_now = datetime.fromtimestamp(server_time_ms / 1000, timezone.utc).isoformat()
+        return {
+            "exchange": "binance", "symbol": requested_symbol, "timeframe": interval,
+            "source": "Binance Spot OHLCV", "source_url": "https://data-api.binance.vision/api/v3/klines",
+            "received_at": datetime.now(timezone.utc).isoformat(),
+            "completion_time_reference": "exchange_server_time",
+            "completion_time_timestamp": server_now,
+            "completion_time_timestamp_ms": server_time_ms,
+            "timestamp_semantics": "Binance exchange candle boundaries",
+            "data_status": "historical_ohlcv",
+            "candles": [{"open_time": opened, "close_time": closed, "is_closed": True}],
+        }
+
+    observed = []
+
+    def slow_trade(requested_symbol, *, timeout_seconds=None):
+        observed.append(timeout_seconds)
+        raise ExchangeDataError("fresh trade observation deadline expired")
+
+    monkeypatch.setattr(main.binance_adapter, "get_klines", fake_klines)
+    monkeypatch.setattr(main.binance_adapter, "get_recent_trade", slow_trade)
+
+    result = main.get_multi_timeframe_analysis(symbol, limit=100, require_server_time=True)
+
+    assert len(observed) == 1
+    assert 0 < observed[0] <= 0.2
+    assert result["market_observation"] is None
+    assert result["request_deadline_exceeded"] is True
