@@ -17,7 +17,7 @@ This purpose does not make every provider's terms automatically permissive. Dist
 - Features are complete only after tests and operational verification.
 
 ## Current implementation
-The FastAPI service provides a responsive dashboard, a CoinPaprika-ranked Top 100 table with labelled CoinLore fallback, a keyless CoinLore global asset catalogue and search, individual asset research profiles, Binance Spot ticker and OHLCV candles, Coinbase public OHLCV candles, and deterministic technical analysis. The old Top 10,000 browser directory and its Gainers/Losers pages are retired; the backend Top 10,000 snapshot remains optional. Both venues remain independent. Ticker/candle timestamps are interpreted according to the source contract; the API deliberately keeps `live_verified=false` because the implemented endpoints do not establish latest-trade freshness.
+The FastAPI service provides a responsive dashboard, a CoinPaprika-ranked Top 100 table with labelled CoinLore fallback, a keyless CoinLore global asset catalogue and search, individual asset research profiles, provider-isolated exchange adapters, and deterministic technical analysis. Binance Spot and USD-M Futures routes are disabled by default pending written clarification for this hosted ChatGPT-assisted use; Bybit and Coinbase are also independently gated off by default. The old Top 10,000 browser directory and its Gainers/Losers pages are retired; the backend Top 10,000 snapshot remains optional. Both venues remain independent. Ticker/candle timestamps are interpreted according to the source contract; the API deliberately keeps `live_verified=false` because the implemented endpoints do not establish latest-trade freshness.
 
 ## Run locally
 Requirements: Python 3.11+.
@@ -30,6 +30,12 @@ uvicorn app.main:app --reload
 Dashboard: http://127.0.0.1:8000/  
 API docs: http://127.0.0.1:8000/docs  
 Tests: `pytest -q`
+
+## Provider access defaults
+
+The service does **not** call Binance Spot or USD-M Futures APIs unless `BINANCE_DATA_ACCESS_ENABLED=true` is explicitly configured after written terms clarification. The December 4, 2026 Binance API Market Data Terms include a separate restriction on hosting datasets and derivative real-time/historical feeds (section 4.3); non-commercial purpose alone is not treated as clearance for this hosted API. When disabled, every Binance-backed direct route and research path returns unavailable without contacting Binance. Bybit and Coinbase remain separately default-off pending their own written clearance. See the provider audit in `docs/research/RESEARCH_SCAN_FINAL_AUDIT_2026-12-25.md`.
+
+Environment flags (all default to false): `BINANCE_DATA_ACCESS_ENABLED`, `BYBIT_DATA_ACCESS_ENABLED`, and `COINBASE_DATA_ACCESS_ENABLED`. Setting these to true is a provider-permission decision, not a connectivity test.
 
 ## API
 - `GET /` — responsive research dashboard.
