@@ -1032,10 +1032,35 @@ def _get_binance_analysis_payload(
         )
         if gap:
             raise ExchangeDataError("Binance candle window failed continuity validation: " + gap)
+        completed = [
+            candle for candle in market["candles"]
+            if isinstance(candle, dict) and candle.get("is_closed") is True
+        ]
+        if not completed:
+            raise ExchangeDataError("Binance candle window contains no completed candles.")
+        try:
+            latest_close = datetime.fromisoformat(completed[-1]["close_time"])
+            latest_close_ms = int(latest_close.timestamp() * 1000)
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
+            raise ExchangeDataError("Binance latest completed candle close time is invalid.") from exc
+        # Binance close times are inclusive; the next interval begins one ms later.
+        source_age_ms = reference_time_ms - (latest_close_ms + 1)
+        max_source_age_ms = interval_ms + 5_000
+        if source_age_ms < 0:
+            raise ExchangeDataError("Binance completed candle close time is later than exchange server time.")
+        if source_age_ms > max_source_age_ms:
+            raise ExchangeDataError(
+                "Binance candle window is stale: latest completed candle is "
+                f"{source_age_ms} ms old (maximum {max_source_age_ms} ms)."
+            )
+        market["source_timestamp"] = completed[-1]["close_time"]
+        market["source_timestamp_semantics"] = "last_completed_candle_close_time"
+        market["source_age_ms"] = source_age_ms
         analysis = analyze_candles(market["candles"])
         return {
             "market": market, "analysis": analysis,
             "server_time_ms": reference_time_ms,
+            "max_source_age_ms": max_source_age_ms,
         }
 
     return _BINANCE_ANALYSIS_CACHE.get_or_create(
@@ -1063,6 +1088,11 @@ def get_binance_analysis(
             "source_url": market["source_url"], "received_at": market["received_at"],
             "completion_time_reference": market.get("completion_time_reference"),
             "completion_time_timestamp": market.get("completion_time_timestamp"),
+            "source_timestamp": market.get("source_timestamp"),
+            "source_timestamp_semantics": market.get("source_timestamp_semantics"),
+            "source_age_ms": market.get("source_age_ms"),
+            "max_source_age_ms": payload.get("max_source_age_ms"),
+            "candle_freshness_status": "fresh",
             "data_status": market["data_status"], "live_verified": False,
             "input_candles": len(market["candles"]),
             "completed_candles": len(completed_candles),
@@ -1072,6 +1102,7 @@ def get_binance_analysis(
             "candle_cache_age_seconds": cache_age,
             "limitations": [
                 "Indicators use only completed candles from a server-time-verified, contiguous fixed-interval window.",
+                "The latest completed candle must be no older than one requested interval plus five seconds relative to exchange server time.",
                 "Candle analysis may be served from a 15-second process-local cache; original source and receipt timestamps are preserved.",
                 "Calendar-month (1M) candles are not supported by this strict fixed-interval analysis route.",
                 "No trading recommendation or price prediction is produced.",
