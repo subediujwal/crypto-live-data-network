@@ -1353,6 +1353,16 @@ Known gaps:
 - PR #88 remains draft; no merge or production deploy.
 
 
+## 2026-12-25 — Manual Render and CI continuation checkpoint
+
+- Added `docs/research/MANUAL_CONTINUATION_AUDIT_2026-12-25.md` with the exact service, commit, workflow and PR evidence.
+- Read-only Render logs show the deployed app process, root HTML, CSS, JS and health endpoint responding with HTTP 200. Health is process-only, not upstream market-data verification.
+- Live deployment is still commit `b59541ace443f72e92504773c18f96427c7bc421`; main `31360f508b113958b7a7010fd2c3761efe1fe781` is 207 commits ahead. Render auto-deploy remains disabled and no deployment was initiated.
+- Main and PR #88 Actions attempts show `runner_id=0` and empty steps. No workflow commands ran; do not treat these as code test results. No paid plan/billing change is authorized.
+- PR #88 remains draft and unmerged. Manual source inspection confirms its bounded cache wait and request-deadline propagation, candle continuity checks and stricter exchange parsing, but none is a substitute for exact-head automated tests.
+- Next gate: owner checks Actions allowance; then run full PR #88 tests, complete independent review, and only then consider merge. Production deployment remains separately gated.
+
+
 ## 2026-12-25 — Homepage multi-market signal watchlist (PR #93)
 
 - Owner requested two changes: keep the 10,000-coin browser off the homepage while retaining backend access, and show analysed coin symbols with BUY/SELL results on the homepage.
