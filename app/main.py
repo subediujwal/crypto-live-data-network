@@ -884,6 +884,10 @@ def get_research_summary(
         market = candle_payload["market"]
         analysis = candle_payload["analysis"]
         fallback_used = candle_payload["fallback_used"]
+        completed_candles = [
+            candle for candle in market["candles"]
+            if isinstance(candle, dict) and candle.get("is_closed") is True
+        ]
         trade = None
         trade_error = None
         if fallback_used:
@@ -920,10 +924,12 @@ def get_research_summary(
                 "source_age_ms": market.get("source_age_ms"),
                 "received_at": market["received_at"],
                 "candle_count": len(market["candles"]),
+                "completed_candle_count": len(completed_candles),
                 "analysis_candle_count": analysis.get("candle_count"),
                 "completed_candles_only": analysis.get("completed_candles_only", False),
-                "first_candle_open": market["candles"][0]["open_time"],
-                "last_candle_open": market["candles"][-1]["open_time"],
+                "first_candle_open": completed_candles[0]["open_time"] if completed_candles else None,
+                "last_candle_open": completed_candles[-1]["open_time"] if completed_candles else None,
+                "last_completed_candle_close_time": completed_candles[-1]["close_time"] if completed_candles else None,
                 "timestamp_semantics": market["timestamp_semantics"],
                 "data_status": market["data_status"], "live_verified": False,
                 "fallback": {
