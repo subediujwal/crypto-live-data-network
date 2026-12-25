@@ -819,6 +819,8 @@ async function runScannerNextBatch(){
   const receivedSymbols=[...reports,...unavailableRows].map(item=>item.symbol);
   const receivedSet=new Set(receivedSymbols);
   if(!Number.isInteger(nextOffset)||nextOffset<=previousOffset||nextOffset>scannerMarkets.length
+    ||(batch.cursor?.finished===true&&nextOffset!==scannerMarkets.length)
+    ||reports.some(item=>!["complete","incomplete"].includes(item.status))
     ||receivedSymbols.length!==expectedSymbols.length||receivedSet.size!==expectedSymbols.length
     ||expectedSymbols.some(symbol=>!receivedSet.has(symbol))){
    throw new Error("Research batch returned incomplete or invalid cursor coverage; no cursor progress was saved.");
