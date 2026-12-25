@@ -1061,3 +1061,40 @@ Claude reports:
 These are author-reported local results and have not been independently reproduced here. The real FastAPI route remains unverified. Additional open risks reported: private analyst route lacks continuity/server-time checks; Bybit lacks rate-limit cooldown; candle close times are not validated against interval boundaries; provider socket reads can outlast the 12-second aggregate deadline; no live exchange or browser verification.
 
 Next required action: reconcile the branch against current main (GitHub currently reports mergeable=false), then run all dependencies and the complete test suite in a clean Python 3.11+ environment with FastAPI and httpx available. Capture output proving the nine blocked files and actual FastAPI integration tests ran. Independently review the complete diff, then decide readiness. Keep Task A open; do not start Task B or alter PR #89. The four owner-priority website tasks remain urgent but should not be treated as completed or allowed to obscure this P0 verification gate.
+
+
+
+## 2026-12-25 takeover checkpoint — supersedes earlier PR #88 status
+
+Current API PR #88 head is `542dce13e57735814c19ffae09785c83f7a55628`. PR #88 is open, draft, and GitHub reports mergeable=true. Keep draft. The latest exact-head Actions run `51707698416` failed; the job returned no executed steps and no usable logs, so it is not evidence that tests ran. Earlier Claude-reported 291 backend tests and 22/22 frontend tests belong to an earlier head and have not been independently reproduced.
+
+### Work committed on PR #88 branch (not merged)
+
+- Interval-aware candle close-time checks plus regression tests.
+- Private analyst candle finality rechecked against Binance server time; cached local-clock flags are recomputed, candle continuity and close interval are validated, and scenario construction requires a valid 4h timeframe.
+- Shared Bybit cooldown for HTTP 403/418/429/451 and Bybit API rate-limit retCodes 10006/10018.
+- Binance/Bybit request-gate waits bounded by the caller's timeout.
+- TTL-cache single-flight wait can be bounded; strict signal path shares its 12-second budget across server time, cache wait, candle requests and fresh trade.
+- Regression tests and fixtures updated for these contracts.
+
+Latest Bybit adapter was inspected after removing a transient duplicate tail; only one definition remains for each adapter method. These changes remain unverified until the complete test suite runs. Do not merge or deploy PR #88.
+
+### Exact next actions
+
+1. Review PR #88's complete diff at its latest head; inspect test changes for fixture quality and API compatibility.
+2. Run `python3 -m pytest -q` in Python 3.11+ with FastAPI/httpx installed. Do not treat Actions jobs with no steps/logs as test results. Do not spend money or upgrade GitHub/Render plans.
+3. Verify actual FastAPI BUY/SELL/HOLD routes and all strict data-quality rejection paths. Re-run JS/frontend checks and Python compile checks.
+4. If tests pass, perform an independent review, update checklist and handoff, and only then consider merging. No production deployment without explicit user authorization.
+5. Do not modify PR #89.
+
+### Frontend takeover findings
+
+Actual website repo is `subediujwal/New-research`, React/Vite, branch `website`. PR #4 has the existing Global Coin Search component, but currently places it as a separate top-level workspace. Owner requested it inside Market. The current Overview list is Top 10 by quote volume only; Research Insights' top mover/weakest values are calculated only from that top-volume subset. There is no true market-wide Top 10 Gainers/Losers yet. CORS/API production verification is still pending.
+
+After Task A is verified, implement in order:
+1. True market-wide Top 10 Gainers and Top 10 Losers.
+2. Move/reuse Global Coin Search inside Market.
+3. Repair Technical Analysis end-to-end.
+4. Repair Hourly Analysis end-to-end.
+
+For each, inspect first, make a focused change, add deterministic tests, run build/tests, verify browser/mobile/desktop, and update docs. No production deploy, paid resources, exchange secrets, or automated trading.
