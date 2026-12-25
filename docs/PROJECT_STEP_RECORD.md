@@ -1714,3 +1714,9 @@ No new provider was integrated. No free long-term public reusable feed is cleare
 - Dashboard source status now reports the number of Top 100 rows with missing fields; each affected row also displays the specific missing fields and a PARTIAL label.
 - This closes the data-contract/UI gap for the Top 100 response's rows_with_missing_fields field. The adapter rejects malformed identity rows rather than returning a short list as a complete Top 100.
 - Latest code head at the time of this note: 8ebdcb4db21b25d8919db011880dd68c82d4c30f. No Actions run has yet been observed for this exact head. Recent workflow attempts for the prior documentation commits failed before runner allocation; no test results are claimed.
+
+## 2026-12-25 — Explicit unavailable coin-profile section contracts
+
+- CoinGecko profile responses now include all 12 expected research-section keys. Sections not supplied by this free aggregated adapter (markets, liquidity, social, community, developer, derivatives, on-chain and news) are explicit unavailable records with a reason; they are no longer absent from the response.
+- The profile UI therefore renders each unsupported section as unavailable rather than leaving an unexplained gap. Top-level available/partial/unavailable lists are derived from the explicit section objects.
+- Added adapter regression assertions for the 12-section contract and explicit unavailable states. Tests remain unexecuted because GitHub Actions runner allocation is failing.
