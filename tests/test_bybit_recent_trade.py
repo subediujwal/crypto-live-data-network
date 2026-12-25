@@ -136,3 +136,7 @@ def test_bybit_rate_limit_sets_shared_cooldown_across_endpoints():
     assert int(second.value.retry_after) >= 1
     assert "cooldown" in str(second.value).lower()
     assert len(calls) == 1
+
+
+def test_bybit_retry_after_longer_than_one_day_is_not_truncated():
+    assert BybitAdapter._retry_delay("172800", 429) == 172800
