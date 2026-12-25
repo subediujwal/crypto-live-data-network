@@ -1212,3 +1212,16 @@ Latest PR #88 code head is `903fd727bdb916bf828913b0cba02d2cb2b8cf6e`; latest Ac
 ## 2026-12-25 latest Task A code/CI checkpoint
 
 PR #88 code head `91e08d081a9ba730de340be1b5a63d6d76bd5d07`; latest code change bounds Binance server-time cache-lock waiting within the caller deadline. Exact-head Actions run `51710218500` failed before steps (zero steps, no retrievable logs). Isolated candle, analyst eligibility, cache timeout and Binance price-range checks passed, but no repository test suite has run on this head. Full pytest, FastAPI BUY/SELL/HOLD routes, frontend tests and compile checks remain open. PR #88 stays draft; do not merge/deploy.
+
+
+## 2026-12-25 — Continue from PR #91 (Technical Analysis / Hourly Research)
+
+- Do not repeat the Market movers/search implementation: it is already in frontend PR #5 at `subediujwal/New-research`; latest observed exact-head CI `51711981758` passed npm install, tests and build. PR #5 remains draft; browser smoke was skipped.
+- Current backend/API work is PR #91: https://github.com/subediujwal/crypto-live-data-network/pull/91
+- Branch `fix/technical-analysis-hourly-ui`, latest code head before docs-only updates `07e00c37f8b66277b497f66c5832f42450499f29`. PR is draft and structurally mergeable.
+- Technical Analysis bug fixed in code: explicit `#analyze` click handler and timeframe-change refresh. UI checks `completed_candles_only=true`, minimum 34 completed candles, safely renders missing values, and shows source/time/cache provenance.
+- Binance analysis and the Binance primary hourly summary now use exchange server time to determine candle finality. General summary can use separately attributed Bybit Spot fallback if Binance clock/candles fail; Binance-only technical endpoint fails closed.
+- Hourly UI now correctly states on-demand/cached behavior, shows the actual last candle close, source venue and cache expiry. History is process-local. The GitHub archive workflow is manual-only; do not claim automatic hourly scheduling. Do not add paid Render cron or paid services.
+- Latest exact-head Actions run `51713252258` failed before any steps executed; job had zero steps and no logs. Other PR #91 attempts behaved the same. This is a runner-allocation/billing gate, not a test result. No backend or frontend test suite result is verified for PR #91.
+- Next: inspect latest PR #91 state and workflow run, do not ask the user to run local commands (they have no computer). Continue static audit and independent fixture checks, then retry CI only if a no-cost runner becomes available. Keep draft; do not merge/deploy.
+- PR #88 remains draft and unverified. PR #89 remains untouched. No production deployment authorized.
