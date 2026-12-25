@@ -168,13 +168,20 @@ def build_snapshot(results: list[dict], errors: list[dict], generated_at: str,
     }
     successful_symbols.discard(None)
     failed_symbols = {item.get("symbol") for item in errors if isinstance(item, dict)}
+    requested_symbols = set(SYMBOLS)
+    scanned_symbols = successful_symbols.intersection(requested_symbols)
     requested = len(SYMBOLS)
-    scanned = len(successful_symbols.intersection(SYMBOLS))
-    failed = len(failed_symbols.intersection(SYMBOLS))
-    fresh_verified = sum(
-        1 for item in results
-        if item.get("data_quality", {}).get("recent_trade_live_verified") is True
-    )
+    scanned = len(scanned_symbols)
+    # Count every requested symbol without a valid report as failed/unavailable,
+    # including a missing report that the collector did not account for explicitly.
+    failed = len(requested_symbols - scanned_symbols)
+    fresh_verified = len({
+        item.get("request", {}).get("symbol")
+        for item in results
+        if isinstance(item.get("request"), dict)
+        and item.get("request", {}).get("symbol") in requested_symbols
+        and item.get("data_quality", {}).get("recent_trade_live_verified") is True
+    })
     if scanned == requested and failed == 0:
         status = "completed"
     elif scanned:
