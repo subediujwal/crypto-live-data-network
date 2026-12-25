@@ -710,7 +710,9 @@ function renderFuturesScalpingReport(report){
   timeframeRows.map(row=>'<tr><td>'+safe(row.timeframe)+'</td><td>'+safe(row.status||"unavailable")+'</td><td>'+safe(row.exchange||"—")+' · '+safe(row.symbol||"—")+'</td><td>'+safe(row.completed_candles??0)+'</td><td>'+safe(row.source_timestamp?new Date(row.source_timestamp).toLocaleString():"Unavailable")+'</td><td>'+safe(row.finality_reference||"Unavailable")+'</td><td>'+safe(row.received_at?new Date(row.received_at).toLocaleString():"Unavailable")+'</td></tr>').join("")+
   '</tbody></table></div>':'<div class="empty">No Futures timeframe evidence returned.</div>';
  const reasons=Array.isArray(report.data_quality?.reasons)?report.data_quality.reasons:[];
- quality.textContent="All required evidence valid: "+(report.data_quality?.all_required_evidence_valid===true?"yes":"no")+". "+(reasons.length?reasons.join(" "):"All source-quality and setup checks passed.")+" No execution is available.";
+ const providerErrors=Array.isArray(report.data_quality?.provider_errors)?report.data_quality.provider_errors:[];
+ const providerText=providerErrors.map(error=>String(error.component||"provider")+": "+String(error.message||"data unavailable")+(error.upstream_status?" (HTTP "+error.upstream_status+")":"")).join(" ");
+ quality.textContent="All required evidence valid: "+(report.data_quality?.all_required_evidence_valid===true?"yes":"no")+". "+(reasons.length?reasons.join(" "):"All source-quality and setup checks passed.")+" "+providerText+" No execution is available.";
 }
 async function loadFuturesScalping(){
  const input=$("futures-scalping-symbol"),button=$("futures-scalping-run"),status=$("futures-scalping-status");
