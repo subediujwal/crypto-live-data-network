@@ -165,3 +165,12 @@ def test_scalping_rejects_wrong_contract_mark_or_order_book():
     report = build_futures_scalping_report("BTCUSDT", snapshot)
     assert report["signal"] == "HOLD"
     assert report["scenario"] is None
+
+
+def test_scalping_rejects_open_interest_from_wrong_venue():
+    snapshot = _snapshot()
+    snapshot["open_interest"]["exchange"] = "binance_spot"
+    report = build_futures_scalping_report("BTCUSDT", snapshot)
+    assert report["signal"] == "HOLD"
+    assert report["scenario"] is None
+    assert report["derivatives"]["open_interest"] is None
