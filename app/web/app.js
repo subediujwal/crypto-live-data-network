@@ -925,27 +925,35 @@ async function loadChart(){
  const symbol=$("chart-symbol").value.trim().toUpperCase();
  const canvas=$("price-chart");
  const empty=$("chart-empty");
- let product="BTC-USD";
- $("chart-title").textContent=symbol+" · "+interval+" · COINBASE";
+ let product=symbol;let venue="BINANCE SPOT";
+ $("chart-title").textContent=symbol+" · "+interval+" · BINANCE SPOT";
  $("chart-meta").textContent="Requesting 80 Coinbase candles…";
  empty.textContent="Loading Coinbase candlestick data…";
  empty.classList.remove("hidden");
  try{
   if(!/^[A-Z0-9]{5,20}$/.test(symbol))throw new Error("Enter a valid pair such as BTCUSDT.");
   const quote=symbol.endsWith("USDT")?"USDT":symbol.endsWith("USD")?"USD":null;
-  if(!quote)throw new Error("Coinbase chart requires a USD- or USDT-quoted pair such as BTCUSDT.");
-  let base=symbol.slice(0,-quote.length);
-  if(base==="XBT")base="BTC";
-  product=base+"-USD";
-  const granularity={"1m":"ONE_MINUTE","5m":"FIVE_MINUTE","15m":"FIFTEEN_MINUTE","1h":"ONE_HOUR","4h":"FOUR_HOUR","1d":"ONE_DAY"}[interval];
-  const seconds={"1m":60,"5m":300,"15m":900,"1h":3600,"4h":14400,"1d":86400}[interval];
-  if(!granularity||!seconds)throw new Error("This timeframe is not supported by Coinbase.");
-  const endSec=Math.floor(Date.now()/1000);
-  const startSec=endSec-seconds*80;
-  const params=new URLSearchParams({granularity,start:String(startSec),end:String(endSec)});
-  const d=await get("/api/v1/candles/coinbase/"+encodeURIComponent(product)+"?"+params.toString());
+  if(!quote)throw new Error("Use a USD- or USDT-quoted pair such as BTCUSDT.");
+  let d;
+  if(quote==="USDT"){
+   const params=new URLSearchParams({interval,limit:"80"});
+   d=await get("/api/v1/candles/"+encodeURIComponent(symbol)+"?"+params.toString());
+   venue="BINANCE SPOT";
+  }else{
+   let base=symbol.slice(0,-quote.length);
+   if(base==="XBT")base="BTC";
+   product=base+"-USD";
+   const granularity={"1m":"ONE_MINUTE","5m":"FIVE_MINUTE","15m":"FIFTEEN_MINUTE","1h":"ONE_HOUR","4h":"FOUR_HOUR","1d":"ONE_DAY"}[interval];
+   const seconds={"1m":60,"5m":300,"15m":900,"1h":3600,"4h":14400,"1d":86400}[interval];
+   if(!granularity||!seconds)throw new Error("This timeframe is not supported by Coinbase.");
+   const endSec=Math.floor(Date.now()/1000);
+   const startSec=endSec-seconds*80;
+   const params=new URLSearchParams({granularity,start:String(startSec),end:String(endSec)});
+   d=await get("/api/v1/candles/coinbase/"+encodeURIComponent(product)+"?"+params.toString());
+   venue="COINBASE";
+  }
   if(requestId!==chartRequestId)return;
-  if(!Array.isArray(d.candles)||d.candles.length<2)throw new Error("Coinbase returned fewer than two candles.");
+  if(!Array.isArray(d.candles)||d.candles.length<2)throw new Error(venue+" returned fewer than two candles.");
   const candles=d.candles;
   const values=candles.map(c=>({o:Number(c.open),h:Number(c.high),l:Number(c.low),c:Number(c.close)}));
   if(values.some(v=>![v.o,v.h,v.l,v.c].every(Number.isFinite)))throw new Error("Coinbase returned invalid candle values.");
@@ -991,14 +999,14 @@ async function loadChart(){
   const lastCandle=candles[candles.length-1];
   const received=d.received_at?new Date(d.received_at):null;
   const receivedLabel=received&&!Number.isNaN(received.getTime())?received.toLocaleString():"unavailable";
-  $("chart-title").textContent=product+" · "+interval+" · COINBASE";
+  $("chart-title").textContent=(venue==="BINANCE SPOT"?symbol:product)+" · "+interval+" · "+venue;
   const candleState=lastCandle.is_closed===false?"last candle forming":"last candle closed";
   $("chart-meta").textContent=candles.length+" candles · "+firstTime.toLocaleString()+" — "+lastTime.toLocaleString()+" · last bucket "+lastCandle.open_time+" to "+lastCandle.close_time+" · "+candleState+" · service received "+receivedLabel+" · candle bucket, not latest trade";
   empty.classList.add("hidden");
  }catch(e){
   if(requestId!==chartRequestId)return;
   $("chart-title").textContent=product+" · "+interval+" · COINBASE";
-  $("chart-meta").textContent="Coinbase candle feed unavailable";
+  $("chart-meta").textContent=venue+" candle feed unavailable";
   empty.textContent="Chart unavailable: "+safe(e.message);
   empty.classList.remove("hidden");
  }finally{
