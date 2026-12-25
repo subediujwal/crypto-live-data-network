@@ -1418,3 +1418,12 @@ Do not merge PR #117, #118, #119 or #121 blindly. #117 and #119 are based on an 
 - Latest PR #121 head at checkpoint: `91557fb1fad21fb3b780d36aa27cc9e94aa71698`. GitHub Actions remains blocked before test steps (`runner_id=0`, `runner_group_id=0`, empty runner names and `steps=[]`).
 - Direct DNS failed for Render, Binance and Bybit hosts; web retrieval could not access Render summary or exchange time. Do not claim current live market-data success or failure from this evidence.
 - Keep Issue #120 and PR #121 open; `main` remains manual-dispatch-only; no merge/deployment or paid service.
+
+
+## 2026-12-25 handoff — owner-confirmed Binance 418 and independent Bybit failover
+
+The owner supplied live Render UI evidence showing Binance HTTP 418 for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT across 1h/4h/1d, with zero completed candles and fallback suppressed. Coinbase BTC/ETH observations were live-verified at the time; Bybit direct Render availability remains unknown. Full record: `docs/research/RESEARCH_SCAN_FINAL_AUDIT_2026-12-25.md`.
+
+PR #121 now permits independently attributed Bybit Spot candles after Binance 418 while the Binance adapter remains in its shared cooldown. Bybit must provide its own validated candles and a fresh same-venue trade; no cross-venue mixing, proxying, IP rotation or early Binance retry. HTTP 403/429/451 remain fail-closed. Regression tests were added to both research-summary and multi-timeframe paths, but have not run successfully. Latest Actions run 51815070689/job 160188751844 failed before runner allocation (runner_id=0, zero steps). The PR remains draft.
+
+Main workflow is still `workflow_dispatch` only; hourly cron is only on the PR branch. Render service is Free, configured to main, auto-deploy disabled; latest live deploy remains commit `f36c456d9daba2ee373a981953fba6f6c0f85a5e`. No production deployment has been performed. Keep Issue #120 and PR #121 open until exact-head CI, Bybit five-symbol verification, a successful scheduled run and separately approved production deployment are evidenced.
