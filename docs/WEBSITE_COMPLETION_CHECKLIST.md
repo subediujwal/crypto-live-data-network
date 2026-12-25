@@ -684,3 +684,15 @@ Verification remains static only; no Actions run was returned for this exact hea
 - Latest PR #90 head: `0b7832502fcc5b8388fcb4da28f51d8ca4a9db3d`.
 - GitHub Actions run `51716580638` reached completed/failure, but its job had zero executed steps and no retrievable logs; the step list is empty. It did not run the newly added archive tests or the backend suite.
 - No code test result can be claimed. Keep PR #90 draft and do not merge/deploy. Continue static review and seek a no-cost runner; do not purchase or upgrade GitHub/Render services.
+
+
+## 2026-12-25 — Additional provider licensing screen
+
+Official terms screening added to docs/research/SOURCE_PROVIDER_AUDIT.md:
+- Coinbase Market Data restricts use to personal/research purposes and prohibits third-party redistribution/display of data and derived works absent written permission.
+- DefiLlama terms prohibit mirroring and republishing data without permission.
+- CoinGecko permits attributed website/research display under applicable plan terms, but separately restricts reusable redistribution/API access; a public ChatGPT-facing feed is not cleared by display permission alone.
+- CoinCap API v3 free access is a limited trial (500 credits/month, 5 calls/minute, bearer key, no free websocket); its terms say trial access is not intended for long-term use.
+- Kraken has public unauthenticated market-data endpoints, but the reviewed documentation did not establish redistribution rights.
+
+No new provider was integrated. No free long-term public reusable feed is cleared by this review. Keep public data-feed deployment blocked until written permission or a compliant private/internal architecture is confirmed. Sources and detailed distinctions are in SOURCE_PROVIDER_AUDIT.md.
