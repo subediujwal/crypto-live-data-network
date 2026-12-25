@@ -84,3 +84,20 @@ def test_stale_bybit_trade_forces_hold():
     report = build_bybit_signal_report(symbol, markets, trade, _iso(now))
     assert report["signal"] == "HOLD"
     assert report["current_market"]["live_verified"] is False
+
+def test_stale_candle_response_receipt_forces_hold_even_when_server_time_matches():
+    now = datetime.now(timezone.utc)
+    symbol = "BTCUSDT"
+    old_received_at = now - timedelta(minutes=2)
+    # The exchange timestamp and receipt timestamp agree, but the entire
+    # response is old relative to this report. It must not be treated as live.
+    markets = {
+        tf: _market(symbol, tf, old_received_at)
+        for tf in TIMEFRAMES
+    }
+    report = build_bybit_signal_report(symbol, markets, _trade(symbol, now), _iso(now))
+    assert report["signal"] == "HOLD"
+    assert report["data_quality"]["candle_coverage"] == "incomplete"
+    assert all(row["data_status"] == "unavailable" for row in report["timeframes"])
+    assert all("receipt is stale" in row["error"] for row in report["timeframes"])
+
