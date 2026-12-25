@@ -331,3 +331,21 @@ test("Top 100 provider credits use the distinct compliant attribution style", ()
   assert.match(source, /Data provided by CoinLore/);
   assert.match(cssForTest, /\.provider-attribution\{font-size:13\.333px!important/);
 });
+
+
+
+test("homepage shows a compact five-market BUY SELL HOLD watchlist from the backend", () => {
+  assert.match(html, /id="home-market-signals"/);
+  assert.match(html, /id="home-market-signals-results"/);
+  assert.match(html, /id="home-market-signals-status"/);
+  assert.match(source, /async function loadHomepageSignals\(\)/);
+  assert.match(source, /\/api\/v1\/analysis\/homepage-signals/);
+  assert.match(source, /report\.report_type!=="homepage_multi_coin_signals"/);
+  assert.match(source, /\["BUY","SELL","HOLD"\]/);
+  assert.match(source, /if\(!coinMatch\)loadHomepageSignals\(\)/);
+  assert.match(cssForTest, /\.home-market-signals-grid/);
+  assert.match(cssForTest, /\.home-market-signal-badge\.buy/);
+  assert.match(cssForTest, /\.home-market-signal-badge\.sell/);
+  assert.match(cssForTest, /\.home-market-signal-badge\.hold/);
+  assert.doesNotMatch(source, /setInterval\(/);
+});
