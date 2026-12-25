@@ -143,3 +143,8 @@ def test_publisher_validates_completed_candle_contract_and_same_venue_trade():
     stale["candle_window"]["source_age_ms"] = 3_615_001
     with pytest.raises(ValueError, match="freshness limit"):
         validate_summary(stale, "BTCUSDT")
+
+    false_trade_claim = _report("BTCUSDT")
+    false_trade_claim["market_observation"]["live_verified"] = False
+    with pytest.raises(ValueError, match="verified trade"):
+        validate_summary(false_trade_claim, "BTCUSDT")
