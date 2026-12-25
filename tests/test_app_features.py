@@ -952,7 +952,7 @@ def test_analysis_route_rejects_inconsistent_ohlc_bounds(monkeypatch):
 
 def test_analysis_route_rejects_stale_completed_source_candle(monkeypatch):
     server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
-    old_candle_clock = server_time_ms - 2 * 60_000
+    old_candle_clock = server_time_ms - 4 * 60_000
     monkeypatch.setattr(main_module.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
     monkeypatch.setattr(
         main_module.binance_adapter, "get_klines",
