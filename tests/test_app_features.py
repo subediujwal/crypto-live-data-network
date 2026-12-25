@@ -1,10 +1,31 @@
 import pytest
+from datetime import datetime, timezone
 from fastapi.testclient import TestClient
 
 from app import main as main_module
 from app.main import app
 
 client = TestClient(app)
+
+
+def _research_test_candles(server_time_ms, count=60):
+    interval_ms = 3_600_000
+    current_open_ms = (server_time_ms // interval_ms) * interval_ms
+    first_open_ms = current_open_ms - (count - 1) * interval_ms
+    candles = []
+    for index in range(count):
+        open_ms = first_open_ms + index * interval_ms
+        close_ms = open_ms + interval_ms - 1
+        close = 100.0 + index
+        candles.append({
+            "open": str(close - 0.5), "high": str(close + 1),
+            "low": str(close - 1), "close": str(close), "volume": "10",
+            "open_time": datetime.fromtimestamp(open_ms / 1000, timezone.utc).isoformat(),
+            "close_time": datetime.fromtimestamp(close_ms / 1000, timezone.utc).isoformat(),
+            "is_closed": close_ms < server_time_ms,
+        })
+    return candles
+
 
 
 @pytest.fixture(autouse=True)
@@ -290,26 +311,23 @@ def test_recent_trade_routes_keep_exchange_identity(monkeypatch):
 
 def test_ai_research_summary_contains_reproducible_provenance(monkeypatch):
     from app import main
-    server_time_ms = 1766668800000
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    received_at = datetime.now(timezone.utc).isoformat()
     monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
     calls = []
-    candles=[]
-    for i in range(60):
-        close=100+i
-        candles.append({"open":str(close-0.5),"high":str(close+1),"low":str(close-1),
-                        "close":str(close),"volume":"10","open_time":str(i),"close_time":str(i+1)})
+    candles = _research_test_candles(server_time_ms)
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol: {
         "exchange":"binance","symbol":symbol,"price":"159","live_verified":True,
         "data_status":"verified_recent_trade","source_timestamp":"2026-01-01T00:00:00+00:00",
-        "received_at":"2026-01-01T00:00:01+00:00","freshness":{"age_ms":1000}
+        "received_at":received_at,"freshness":{"age_ms":1000}
     })
     def fake_klines(symbol, interval, limit, *, server_time_ms=None):
         calls.append(server_time_ms)
         return {
             "exchange":"binance","symbol":symbol,"timeframe":interval,"source":"test",
-            "source_url":"https://example.invalid","received_at":"2026-01-01T00:00:01+00:00",
+            "source_url":"https://example.invalid","received_at":received_at,
             "completion_time_reference":"exchange_server_time",
-            "completion_time_timestamp":"2026-12-25T12:00:00+00:00",
+            "completion_time_timestamp":datetime.fromtimestamp(server_time_ms / 1000, timezone.utc).isoformat(),
             "timestamp_semantics":"test candle boundary","data_status":"timestamped_candles",
             "live_verified":False,"candles":candles[:limit]
         }
@@ -321,19 +339,19 @@ def test_ai_research_summary_contains_reproducible_provenance(monkeypatch):
     assert body["market_observation"]["live_verified"] is True
     assert body["candle_window"]["live_verified"] is False
     assert body["candle_window"]["completion_time_reference"] == "exchange_server_time"
-    assert body["candle_window"]["completion_time_timestamp"] == "2026-12-25T12:00:00+00:00"
+    assert body["candle_window"]["completion_time_timestamp"] == datetime.fromtimestamp(server_time_ms / 1000, timezone.utc).isoformat()
+    assert body["candle_window"]["completed_candles"] == 59
+    assert body["candle_window"]["freshness"]["status"] == "partial"
     assert calls == [server_time_ms]
     assert body["technical_analysis"]["trend"] == "bullish"
 
 def test_ai_research_summary_keeps_candle_analysis_when_trade_feed_is_limited(monkeypatch):
     from app import main
     from app.exchanges.binance import ExchangeDataError
-    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: 1766668800000)
-    candles=[]
-    for i in range(60):
-        close=100+i
-        candles.append({"open":str(close-0.5),"high":str(close+1),"low":str(close-1),
-                        "close":str(close),"volume":"10","open_time":str(i),"close_time":str(i+1)})
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    received_at = datetime.now(timezone.utc).isoformat()
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
+    candles = _research_test_candles(server_time_ms)
     def limited(symbol):
         raise ExchangeDataError("rate limited", status_code=429, retry_after="5")
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", limited)
@@ -351,7 +369,7 @@ def test_ai_research_summary_keeps_candle_analysis_when_trade_feed_is_limited(mo
     assert body["market_observation"] is None
     assert body["data_quality"]["recent_trade_live_verified"] is False
     assert body["data_quality"]["recent_trade_error"]["upstream_status"] == 429
-    assert body["technical_analysis"]["sample_size"] == 60
+    assert body["technical_analysis"]["sample_size"] == 59
 
 
 def test_assistant_html_snapshot_is_uncached_and_contains_readable_json(monkeypatch):
