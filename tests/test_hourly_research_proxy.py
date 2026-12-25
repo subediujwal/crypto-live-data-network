@@ -201,6 +201,7 @@ def test_hourly_force_refresh_is_denied_in_public_mode(monkeypatch):
 
 
 def test_research_summary_does_not_fallback_on_binance_regional_restriction(monkeypatch):
+    main._RESEARCH_SUMMARY_CANDLE_CACHE.clear()
     from app.exchanges.binance import ExchangeDataError
 
     calls = []
@@ -230,6 +231,7 @@ def test_research_summary_does_not_fallback_on_binance_regional_restriction(monk
 
 
 def test_research_summary_returns_retryable_status_for_transient_provider_failures(monkeypatch):
+    main._RESEARCH_SUMMARY_CANDLE_CACHE.clear()
     from app.exchanges.binance import ExchangeDataError
 
     def binance_failure(*args, **kwargs):
