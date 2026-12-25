@@ -613,3 +613,23 @@ test("full scanner processes successive batches at a paced rate and supports pau
   assert.equal(paused.getState().scannerAutoRun,false);
   assert.match(ui.elements.get("scanner-status").textContent,/Full research paused/);
 });
+
+
+test("scanner refuses incomplete batch coverage without advancing the cursor", async () => {
+  const start = source.indexOf("const SCANNER_STATE_KEY");
+  const end = source.indexOf("function openResource(id){", start);
+  const scannerSource = source.slice(start, end);
+  const create = vm.runInNewContext("(function($,get,safe,fmt,compactUsd,researchDate,sessionStorage,window){" + scannerSource + ";return {loadAllMarketScreen,runScannerNextBatch,getState:()=>({scannerOffset,scannerFinished,scannerResults})};})",{URLSearchParams});
+  const ids = ["scanner-refresh","scanner-next-batch","scanner-run-all","scanner-pause","scanner-reset","scanner-status","scanner-coverage","scanner-market-rows","scanner-provenance"];
+  const elements = new Map(ids.map(id => [id,{innerHTML:"",textContent:"",disabled:false,listeners:{},addEventListener(name,fn){this.listeners[name]=fn;}}]));
+  const $ = id => elements.get(id);
+  const storage = {getItem:()=>null,setItem:()=>{},removeItem:()=>{}};
+  const screen = {exchange:"binance",generated_at:"2026-12-25T12:00:00+00:00",coverage:{eligible_total:2,screened:2,ticker_unavailable:0,excluded:0},ranked_markets:[{symbol:"BTCUSDT"},{symbol:"ETHUSDT"}],unavailable_markets:[],limitations:[]};
+  const invalidBatch = {reports:[{symbol:"BTCUSDT",status:"complete",signal:"HOLD",report:{data_quality:{reasons:[]}}}],unavailable:[],cursor:{next_offset:2,finished:true},coverage:{}};
+  const scanner = create($,async url=>url.includes("/screen")?screen:invalidBatch,String,String,String,String,storage,{open:()=>null});
+  await scanner.loadAllMarketScreen();
+  assert.equal(await scanner.runScannerNextBatch(),false);
+  assert.equal(scanner.getState().scannerOffset,0);
+  assert.deepEqual(scanner.getState().scannerResults,{});
+  assert.match(elements.get("scanner-status").textContent,/invalid cursor coverage/);
+});
