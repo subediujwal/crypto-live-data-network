@@ -664,3 +664,18 @@ Implementation branch is draft work only; the live site is unchanged.
 - [ ] End-user browser verification of the rendered dark theme and fingerprinted CSS/JS responses is still pending. The available web retrieval client cannot access this Render host; ask owner to open the site and hard-refresh once, then inspect Render request logs for the new asset URLs if further proof is needed.
 - [ ] GitHub Actions runner allocation remains unavailable; automated pytest/CI checks were not executed. Eight independent source-level static checks passed earlier, but must not be represented as automated tests.
 - Note: production release was intentionally made at the owner's explicit request despite the disclosed CI and browser-visual verification gaps.
+
+
+
+### Hourly Research implementation checkpoint (PR #117)
+- [x] Remove false scheduled-interval metadata; explicitly label the dashboard as an on-demand snapshot/cache, not a background scheduler.
+- [x] Revalidate Binance and Bybit cached candle windows against their exchange clocks on each research request; preserve venue-specific inclusive/exclusive close-boundary semantics.
+- [x] Enforce venue/symbol/timeframe identity, fixed interval alignment, candle continuity, OHLCV validity, source/receipt freshness and completed-candle-only analysis.
+- [x] Keep Binance trade observations separate from Bybit candle fallback; stop fallback on Binance 403/418/429/451.
+- [x] Preserve last-completed-close source timestamp, exchange-clock completion timestamp, raw/completed/requested counts and freshness in report/history.
+- [x] Display source close, candle age at snapshot and same-venue trade verification at snapshot in the dashboard.
+- [x] Add deterministic adapter/API/frontend regression tests for the above; execution is still NOT VERIFIED.
+- [ ] Execute focused and full backend/frontend tests on the exact branch head. Latest exact-head Actions run 51807377977 / job 160164252926 failed before runner allocation (runner_id=0, steps=[]).
+- [ ] Verify the live Binance/Bybit public endpoints from a permitted environment and inspect the dashboard on desktop/iPhone.
+- [ ] Resolve provider display/AI-processing licensing and persistence requirements before public release.
+- [ ] Do not adopt the separate scheduled archive PR #118 until free quota/cost implications are verified; no schedule or deployment is active.
