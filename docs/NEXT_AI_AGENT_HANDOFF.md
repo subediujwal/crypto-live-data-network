@@ -1,5 +1,16 @@
 # Next AI Agent Handoff — Crypto Live Data Network
 
+## 2026-12-25 — Follow-up review of second integration ZIP
+
+- Second ZIP contains 23 files. Recorded evidence: 218 API pytest tests passed (fake exchange fixtures), 22 website Node tests passed, website build reported passed, and MCP SDK local loopback call succeeded with simulated market data.
+- Full API test collection remained blocked for eight FastAPI-dependent modules because FastAPI was absent from the test environment. The 218 pass count must not be described as a full API suite.
+- The package's own live verifier returned `RESULT: NOT VERIFIED`: exchange network egress was blocked by the agent proxy and the simulated feed did not advance. No real exchange response has been verified.
+- API patch's existing-file blob hashes match the current API feature branch; AI routes/snapshot are already present. Do not reapply the API patch.
+- Website patch base blob hashes match the current website branch (`ef65a6bc03599a587bfc06477e430961fe0c8a42`) for all five modified existing files; three files are additions. This is a strong base-match check, not a replacement for a real `git apply --check`, test, and build on a separate branch.
+- Website Render auto-deploys on pushes to `website`; do not push the patch there. No website patch was applied in this review.
+- Current OpenAI Help Center custom MCP availability lists Business and Enterprise/Edu on web only; it does not list Free, Plus, or Pro. This conversation account is shown as Free. Keep JSON/manual-paste fallback as the primary usable route. Sources and details: `docs/audits/2026-12-25-archive-integration-review.md`.
+- No deployment, merge, API production setting change, or live exchange verification was performed.
+
 ## 2026-12-25 — Independent review of the owner-provided AI integration archive
 
 - Archive `Crypto-Live-Data-AI-Integration-Review.zip` independently inspected; its standalone Python 3.11 test suite passed **17/17** locally (0.521s, mocked upstreams and loopback HTTP/MCP only).
