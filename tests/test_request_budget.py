@@ -94,6 +94,7 @@ def test_default_budgets_cover_expensive_routes_not_health_or_status():
         ("coin-research", "/api/v1/coin-research/"),
         ("futures-research", "/api/v1/research/binance-futures/"),
         ("futures-scalping", "/api/v1/analysis/futures-scalping/"),
+        ("futures-scalping-candidates", "/api/v1/analysis/futures-scalping-candidates"),
         ("market-signal", "/api/v1/analysis/signal/"),
         ("analysis-candles", "/api/v1/analysis/binance/"),
         ("analysis-candles", "/api/v1/analysis/multi-timeframe/"),
