@@ -147,8 +147,11 @@ def health() -> dict:
 
 HOURLY_RESEARCH_SYMBOLS = ("BTCUSDT", "ETHUSDT", "BNBUSDT", "XRPUSDT", "SOLUSDT")
 HOURLY_RESEARCH_CANDLES = 100
-HOURLY_PUBLISHED_REPORT_BASE_URL = (
-    "https://raw.githubusercontent.com/subediujwal/crypto-live-data-network/main/docs/research"
+HOURLY_PUBLISHED_REPORT_API_URL = (
+    "https://api.github.com/repos/subediujwal/crypto-live-data-network/contents/docs/research"
+)
+HOURLY_PUBLISHED_REPORT_BLOB_URL = (
+    "https://github.com/subediujwal/crypto-live-data-network/blob/main/docs/research"
 )
 HOURLY_PUBLISHED_REPORT_TIMEOUT_SECONDS = 8
 _HOURLY_PUBLISHED_REPORT_CACHE = TTLCache(ttl_seconds=60, max_entries=2)
