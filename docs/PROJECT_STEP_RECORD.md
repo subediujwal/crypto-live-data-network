@@ -1550,3 +1550,16 @@ Known gaps:
 - Commit: `a2b445a4e28626496235486b406c2cd263da32bb` on `feat/private-ai-memory-workspace-20261225`, draft PR #116.
 - Exact-head GitHub Actions run was not visible at audit time. Prior exact-head jobs failed before runner allocation; no test execution is claimed. Full pytest/Node verification remains NOT VERIFIED.
 - Evidence and blocker recorded in issue #112. No merge, deployment, spending, secrets or production changes.
+
+
+### 2026-12-25 — Hourly research provider provenance and refresh correctness (PR #117)
+
+- [x] Re-audited the hourly API, Binance/Bybit adapters, browser workspace, cache/history and manual archive workflow.
+- [x] Binance candle finality now uses Binance server time. Binance access/rate restrictions 403/418/429/451 do not trigger Bybit fallback.
+- [x] Bybit fallback uses Bybit response server time, remains separately attributed, and preserves its own restrictions and Retry-After.
+- [x] Current snapshot and 24-run process-local history preserve actual venue/source URL/source/finality/receipt timestamps/fallback/cache details. Binance trades are not combined with Bybit candles.
+- [x] Frontend labels actual venue, shows finality time and received time, checks trade venue+symbol match, and rechecks the API when cache TTL expires only while the view is open and browser visible.
+- [x] Corrected inaccurate scheduled-run copy. API is on demand, complete cache 3600s / partial 300s / unavailable 60s. Archive GitHub Actions is manual-only and not the API refresh mechanism.
+- [x] Added backend/frontend/hourly-history regressions and docs/research/HOURLY_RESEARCH_AUDIT_2026-12-25.md, updated README and DATA_CONTRACT.
+- [ ] Exact-head tests remain NOT VERIFIED. Push run 51803980169 / job 160153425032 failed before runner allocation (runner_id=0, steps=[]); PR run 51804050531 was queued at latest check. No tests ran.
+- [ ] Live Binance/Bybit evidence and desktop/iPhone UI review remain open. No merge, deployment, spend, secret or trading change.
