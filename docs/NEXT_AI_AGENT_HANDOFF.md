@@ -1,3 +1,14 @@
+## Current continuation checkpoint — Hourly Research (2026-12-25)
+
+- Active feature branch: feat/hourly-research-refresh-provenance-20261225, based on main; draft PR not yet created at this checkpoint. This branch is 20 commits ahead and 0 behind main. No merge or deployment.
+- Hourly API reports are on-demand snapshots with process-local cache TTL: 3600s complete, 300s partial, 60s unavailable. The GitHub Actions archive workflow is manual-only; there is no cron job. Browser rechecks cache expiry only while its Hourly Research view is open and browser visible; no background browser poll continues after leaving/closing it.
+- Binance primary candle finality uses Binance server time. Binance restrictions 403/418/429/451 are never bypassed through Bybit fallback. Other Binance availability failures may use Bybit Spot, separately attributed and finalized against Bybit response time. Bybit access/rate restrictions are separately surfaced.
+- Frontend report cards and provenance use the actual candle venue, finality timestamp and receipt time; trade prices are displayed only if trade venue and symbol match the candle window. Historical candles remain live_verified=false.
+- Run history now preserves per-symbol source URL, venue, source/finality timestamps, receipt time, fallback flag and candle cache status/age. README, DATA_CONTRACT, website checklist and docs/research/HOURLY_RESEARCH_AUDIT_2026-12-25.md have been updated.
+- Tests added: exchange-time forwarding, primary/fallback provider restriction handling, mixed-source history, frontend venue/fallback/cross-venue suppression, cache TTL recheck and manual-only workflow. Tests are NOT VERIFIED; latest run 51803858409 / job 160153040752 failed before runner allocation (`runner_id=0`, no steps). No test command executed.
+- Next: recheck current head/workflow; obtain a no-cost functioning Actions runner or authorized local checkout/runtime; run focused/full Python and Node suites. Then perform permitted live market verification and desktop/iPhone browser review. Provider public display/AI processing licensing remains a separate gate.
+- No production merge/deployment, Render settings changes, spending, secrets or trading actions.
+
 # Next AI Agent Handoff — Crypto Live Data Network
 
 **Current status — 2026-12-25 (verified from GitHub main)**
@@ -1374,3 +1385,26 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Render auto-deploy remains disabled; no additional resources or paid services were created.
 - Remaining verification caveats: GitHub Actions runner provisioning prevented automated tests from running; browser/device rendering and actual client asset fetches are not independently confirmed because the available web retrieval client cannot access the Render host. Ask the owner to open the website and hard-refresh, then use request logs to confirm fingerprinted CSS/JS requests if needed.
 - Do not claim CI tests passed. Eight static source checks passed before merge; these are not a substitute for test execution.
+
+
+
+## 2026-12-25 — Hourly research source-integrity takeover
+
+- Draft PR #117: https://github.com/subediujwal/crypto-live-data-network/pull/117, branch feat/hourly-research-refresh-provenance-20261225, exact code/documentation head 1f21e6ba3235ebfa55a81319090f8f2eef115158 at this checkpoint. It remains open/unmerged.
+- Reworked /api/v1/research/summary so every request obtains/uses the selected venue's exchange clock, even on the 15-second raw-candle cache path. Cached windows are revalidated before indicator calculation; indicators are recalculated from recomputed completed candles.
+- Binance is primary. HTTP 403/418/429/451 still stop fallback. Other Binance availability/data-integrity failures may use separately attributed Bybit Spot candles after obtaining Bybit V5 server time. Binance trade data is never mixed with Bybit candles.
+- Shared candle validators now enforce venue/symbol/timeframe identity, fixed-interval alignment, contiguous spacing, Binance inclusive vs Bybit exclusive close boundaries, OHLCV integrity, at least 34 completed candles, latest-close age no more than one interval + 15 seconds, and receipt age no more than 30 seconds (5-second future tolerance).
+- Binance kline open/close timestamps and trade counts, plus Bybit server/kline timestamps, reject boolean/fractional coercions. Bybit server time has a 5-second cache.
+- Source timestamp now identifies the last completed candle close, with venue-specific semantics; completion_time_timestamp separately identifies the exchange clock. Hourly history preserves source semantics, freshness and completed/raw/requested counts.
+- UI now shows last completed close, completed/raw candle counts, candle age at snapshot and "TRADE VERIFIED AT SNAPSHOT" rather than implying that an old cached snapshot is currently live.
+- Removed the inaccurate scheduled_interval_hours claim. This branch has no background collector, GitHub Actions archival workflow or cron schedule. Separate draft PR #118 proposes scheduled persistence; it is not adopted, merged or deployed, and must not be enabled without confirming no-cost quota and owner authorization.
+- Regression coverage added/updated for Binance and Bybit timestamp validation, Bybit server clock, stale cache revalidation, Bybit fallback provenance, history metadata, hourly UI and on-demand metadata. Exact-head Actions run 51807377977 / job 160164252926 failed before runner allocation (runner_id=0, steps=[]); no checkout or test command ran. All tests remain NOT VERIFIED.
+- No live public endpoint request, production change, merge, deployment, paid resource, secret or trading capability was used.
+
+
+
+### Exact-head verification checkpoint — 2026-12-25
+- Latest PR #117 head after the memory/handoff/checklist/audit updates: `ffb1d6429c3526b03f4492cfc80760670ace6a29`.
+- Exact-head PR Actions run `51807615154` / job `160164986742` completed failure before runner allocation: `runner_id=0`, `steps=[]`. No checkout, dependency installation, pytest, Node syntax check or frontend test ran.
+- The earlier code-head run `51807377977` / job `160164252926` had the same no-runner result. No test pass is claimed.
+- The on-demand hourly source-integrity implementation is committed, but remains draft and unmerged. Provider licensing, live public-endpoint verification, desktop/iPhone visual review and exact-head test execution remain open.

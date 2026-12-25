@@ -15,8 +15,18 @@ def _summary(symbol, exchange="bybit", fallback=True):
             "requested_candles": 100, "fallback_used": fallback,
         },
         "candle_window": {
-            "exchange": exchange, "received_at": "2026-12-24T00:00:00+00:00",
+            "exchange": exchange, "timeframe": "1h", "received_at": "2026-12-24T00:00:00+00:00",
             "source": exchange + " public candles",
+            "source_url": "https://example.invalid/" + exchange + "/klines",
+            "source_timestamp": "2026-12-23T23:59:59+00:00",
+            "source_timestamp_semantics": "last_completed_candle_close_boundary_exclusive",
+            "source_age_ms": 1000,
+            "input_candles": 100,
+            "completed_candles": 99,
+            "requested_candles": 100,
+            "freshness": {"status": "partial", "source_age_ms": 1000},
+            "completion_time_reference": "bybit_response_server_time" if exchange == "bybit" else "exchange_server_time",
+            "completion_time_timestamp": "2026-12-24T00:00:00+00:00",
         },
         "technical_analysis": {
             "latest_close": "100", "trend": "bullish", "rsi_14": 55.0,
@@ -55,6 +65,7 @@ def test_hourly_research_latest_works_without_private_github_token(monkeypatch):
     body = response.json()
     assert body["report_type"] == "hourly_market_research"
     assert body["generation_mode"] == "on_demand_hourly_cache"
+    assert "scheduled_interval_hours" not in body
     assert body["status"] == "completed"
     assert body["sources"] == ["bybit"]
     assert body["fallback_used"] is True
@@ -85,6 +96,45 @@ def test_hourly_research_latest_is_cached_and_history_is_process_local(monkeypat
     assert body["storage"] == "process_local"
     assert len(body["reports"]) == 1
     assert body["reports"][0]["symbols_completed"] == 5
+
+
+def test_hourly_research_snapshot_preserves_mixed_venue_sources_and_fallback(monkeypatch):
+    _reset_cache(monkeypatch)
+
+    def fake_summary(symbol, interval, limit):
+        if symbol in ("ETHUSDT", "XRPUSDT"):
+            return _summary(symbol, exchange="binance", fallback=False)
+        return _summary(symbol, exchange="bybit", fallback=True)
+
+    monkeypatch.setattr(main, "get_research_summary", fake_summary)
+    response = client.get("/api/v1/research/hourly/latest")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["sources"] == ["binance", "bybit"]
+    assert body["fallback_used"] is True
+
+    history = client.get("/api/v1/research/hourly/history")
+    assert history.status_code == 200
+    run = history.json()["reports"][0]
+    assert run["sources"] == ["binance", "bybit"]
+    assert run["fallback_used"] is True
+
+    bybit = next(item for item in run["symbols"] if item["symbol"] == "BTCUSDT")
+    assert bybit["exchange"] == "bybit"
+    assert bybit["fallback_used"] is True
+    assert bybit["source"] == "bybit public candles"
+    assert bybit["completion_time_reference"] == "bybit_response_server_time"
+    assert bybit["source_timestamp"] == "2026-12-23T23:59:59+00:00"
+    assert bybit["source_timestamp_semantics"] == "last_completed_candle_close_boundary_exclusive"
+    assert bybit["source_age_ms"] == 1000
+    assert bybit["completed_candles"] == 99
+    assert bybit["requested_candles"] == 100
+    assert bybit["freshness"]["status"] == "partial"
+
+    binance = next(item for item in run["symbols"] if item["symbol"] == "ETHUSDT")
+    assert binance["exchange"] == "binance"
+    assert binance["fallback_used"] is False
+    assert binance["completion_time_reference"] == "exchange_server_time"
 
 
 def test_hourly_research_partial_results_retry_sooner(monkeypatch):

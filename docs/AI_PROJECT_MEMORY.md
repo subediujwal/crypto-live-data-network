@@ -103,3 +103,40 @@ Build a reliable, secure cryptocurrency market-data and research workspace for C
 - Verification limitation: GitHub Actions exact-head run 51766287625 failed before runner allocation; job 160032903888 has steps=null. Automated tests were NOT executed and must not be reported as passed. Prior source-level syntax/static checks remain the only local verification.
 - Post-deploy discrepancy requiring follow-up: the web retrieval inspection of the public root URL still returned the previous research-first homepage content even after Render reported the new commit live. This may be retrieval/cache staleness, but end-user browser rendering has not yet been independently confirmed. Ask owner to hard-refresh / use a private tab and capture screenshot if old view persists; then inspect actual response/cache/static asset paths before further changes.
 - Do not redeploy for documentation-only commits; Render autoDeploy is off. Do not modify the separate New-research repository.
+
+
+### 2026-12-25 — Hourly research provider provenance and refresh semantics
+
+- [x] Re-audited the actual API, Binance/Bybit candle adapters, browser workspace, process-local cache/history and manual archival workflow. The live report is generated on demand; complete snapshots cache 3600 seconds, partial 300 seconds, unavailable 60 seconds. The GitHub archive workflow is manual-only with no cron schedule.
+- [x] Binance Spot candles now use Binance server time for completed-candle classification and include the finality reference/timestamp. HTTP 403/418/429/451 do not trigger Bybit fallback.
+- [x] Bybit Spot can be used only for other Binance availability failures, remains separately attributed, and uses its own Bybit response server time. Bybit 403/418/429/451 restrictions retain their own status, Retry-After and primary-source failure details.
+- [x] Hourly report cards use actual candle venue and only display a trade observation when both venue and symbol match the candle window. Historical candles remain live_verified=false.
+- [x] Browser refresh is a single TTL-based recheck while the Hourly Research view remains open and browser visible; it pauses off-view/hidden. UI, README and data-contract wording now say on-demand/cache rather than automatic/scheduled.
+- [x] Per-symbol history records actual venue, source URL, source timestamp, finality reference/time, receipt time, fallback state and cache metadata. Added mixed-venue history tests.
+- [x] Added backend regressions for exchange-clock forwarding, no-fallback on Binance restrictions, Bybit fallback restriction preservation; frontend regressions for venue matching/no cross-venue trade, TTL scheduling and manual-only workflow; hourly history tests for mixed sources.
+- [x] Added docs/research/HOURLY_RESEARCH_AUDIT_2026-12-25.md, updated README and DATA_CONTRACT, and updated Priority 4 in the website completion checklist.
+- [ ] Exact-head tests remain NOT VERIFIED. Latest push run 51803858409 / job 160153040752 failed before runner allocation: runner_id=0, empty runner_name, steps=[]. No pytest, JavaScript syntax or frontend test ran.
+- [ ] Live Binance/Bybit data and desktop/iPhone rendering remain NOT VERIFIED. No deployment, merge, paid service, secret or trading feature was used.
+
+
+
+## 2026-12-25 — Hourly research source-integrity takeover
+
+- Draft PR #117: https://github.com/subediujwal/crypto-live-data-network/pull/117, branch feat/hourly-research-refresh-provenance-20261225, exact code/documentation head 1f21e6ba3235ebfa55a81319090f8f2eef115158 at this checkpoint. It remains open/unmerged.
+- Reworked /api/v1/research/summary so every request obtains/uses the selected venue's exchange clock, even on the 15-second raw-candle cache path. Cached windows are revalidated before indicator calculation; indicators are recalculated from recomputed completed candles.
+- Binance is primary. HTTP 403/418/429/451 still stop fallback. Other Binance availability/data-integrity failures may use separately attributed Bybit Spot candles after obtaining Bybit V5 server time. Binance trade data is never mixed with Bybit candles.
+- Shared candle validators now enforce venue/symbol/timeframe identity, fixed-interval alignment, contiguous spacing, Binance inclusive vs Bybit exclusive close boundaries, OHLCV integrity, at least 34 completed candles, latest-close age no more than one interval + 15 seconds, and receipt age no more than 30 seconds (5-second future tolerance).
+- Binance kline open/close timestamps and trade counts, plus Bybit server/kline timestamps, reject boolean/fractional coercions. Bybit server time has a 5-second cache.
+- Source timestamp now identifies the last completed candle close, with venue-specific semantics; completion_time_timestamp separately identifies the exchange clock. Hourly history preserves source semantics, freshness and completed/raw/requested counts.
+- UI now shows last completed close, completed/raw candle counts, candle age at snapshot and "TRADE VERIFIED AT SNAPSHOT" rather than implying that an old cached snapshot is currently live.
+- Removed the inaccurate scheduled_interval_hours claim. This branch has no background collector, GitHub Actions archival workflow or cron schedule. Separate draft PR #118 proposes scheduled persistence; it is not adopted, merged or deployed, and must not be enabled without confirming no-cost quota and owner authorization.
+- Regression coverage added/updated for Binance and Bybit timestamp validation, Bybit server clock, stale cache revalidation, Bybit fallback provenance, history metadata, hourly UI and on-demand metadata. Exact-head Actions run 51807377977 / job 160164252926 failed before runner allocation (runner_id=0, steps=[]); no checkout or test command ran. All tests remain NOT VERIFIED.
+- No live public endpoint request, production change, merge, deployment, paid resource, secret or trading capability was used.
+
+
+
+### Exact-head verification checkpoint — 2026-12-25
+- Latest PR #117 head after the memory/handoff/checklist/audit updates: `ffb1d6429c3526b03f4492cfc80760670ace6a29`.
+- Exact-head PR Actions run `51807615154` / job `160164986742` completed failure before runner allocation: `runner_id=0`, `steps=[]`. No checkout, dependency installation, pytest, Node syntax check or frontend test ran.
+- The earlier code-head run `51807377977` / job `160164252926` had the same no-runner result. No test pass is claimed.
+- The on-demand hourly source-integrity implementation is committed, but remains draft and unmerged. Provider licensing, live public-endpoint verification, desktop/iPhone visual review and exact-head test execution remain open.

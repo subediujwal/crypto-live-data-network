@@ -113,6 +113,18 @@ def test_get_klines_rejects_malformed_rows():
         adapter.get_klines("BTCUSDT", "1m", 10)
 
 
+@pytest.mark.parametrize(
+    ("index", "value"),
+    [(0, True), (6, False), (8, True), (8, "not-a-count"), (8, -1), (8, 42.5)],
+)
+def test_get_klines_rejects_invalid_integer_timestamps_and_trade_counts(index, value):
+    row = sample_kline()
+    row[index] = value
+    adapter = BinanceSpotAdapter(http_get=fake_response([row]))
+    with pytest.raises(ExchangeDataError):
+        adapter.get_klines("BTCUSDT", "1m", 10)
+
+
 def test_get_klines_rejects_non_chronological_rows():
     adapter = BinanceSpotAdapter(
         http_get=fake_response([sample_kline(2000, 2999), sample_kline(1000, 1999)])
