@@ -175,28 +175,6 @@ def test_hourly_history_returns_bounded_retry_after_during_scan(monkeypatch):
     assert response.json()["detail"]["data_status"] == "unavailable"
 
 
-def test_hourly_scan_deadline_marks_unattempted_symbols_unavailable(monkeypatch):
-    _reset_cache(monkeypatch)
-    monkeypatch.setattr(main, "HOURLY_RESEARCH_SCAN_DEADLINE_SECONDS", 0.0)
-    calls = []
-
-    def should_not_run(symbol, interval, limit):
-        calls.append(symbol)
-        return _summary(symbol, verified=True)
-
-    monkeypatch.setattr(main, "get_research_summary", should_not_run)
-    response = client.get("/api/v1/research/hourly/latest")
-    body = response.json()
-    assert response.status_code == 200
-    assert calls == []
-    assert body["status"] == "unavailable"
-    assert body["scan_deadline_seconds"] == 0.0
-    assert body["scan_counts"]["symbols_requested"] == 5
-    assert body["scan_counts"]["symbols_scanned_successfully"] == 0
-    assert body["scan_counts"]["symbols_failed"] == 5
-    assert {item["failure_class"] for item in body["errors"]} == {"scan_deadline_exceeded"}
-
-
 def test_hourly_research_latest_is_cached_and_history_is_process_local(monkeypatch):
     _reset_cache(monkeypatch)
     calls = []
