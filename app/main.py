@@ -1179,38 +1179,107 @@ def _analyst_quote_and_base(symbol: str):
     return None, None
 
 
-def _load_analyst_timeframe(symbol: str, interval: str) -> dict:
+def _load_analyst_timeframe(symbol: str, interval: str, server_time_ms: int) -> dict:
+    """Load and revalidate a timeframe against one fresh Binance server-clock observation."""
     try:
+        interval_ms = _BINANCE_ANALYSIS_INTERVAL_MS.get(interval)
+        if interval_ms is None:
+            raise ValueError("Unsupported fixed-length analyst timeframe.")
+        if (
+            isinstance(server_time_ms, bool)
+            or not isinstance(server_time_ms, int)
+            or server_time_ms <= 0
+        ):
+            raise ExchangeDataError("A valid Binance server-time reference is required for analyst candles.")
+
         payload, cache_status, cache_age = _get_binance_analysis_payload(
-            symbol, interval, ANALYST_CANDLE_LIMIT
+            symbol, interval, ANALYST_CANDLE_LIMIT, server_time_ms=server_time_ms
         )
-        market = payload["market"]
-        analysis = payload["analysis"]
-        candles = market.get("candles") if isinstance(market.get("candles"), list) else []
-        completed = [
-            candle for candle in candles
-            if isinstance(candle, dict) and candle.get("is_closed") is True
-        ]
-        latest_completed = completed[-1] if completed else None
-        latest_close_time = latest_completed.get("close_time") if latest_completed else None
+        market = payload.get("market") if isinstance(payload, dict) else None
+        if not isinstance(market, dict):
+            raise ExchangeDataError("Binance returned an invalid analyst candle response.")
+        if (
+            market.get("exchange") != "binance"
+            or market.get("symbol") != symbol
+            or market.get("timeframe") != interval
+        ):
+            raise ExchangeDataError("Binance analyst candles do not match the requested venue, symbol and timeframe.")
+
+        candles = market.get("candles")
+        continuity_problem = continuity_error(
+            candles, interval_ms, require_close_time=True, close_time_inclusive=True
+        )
+        if continuity_problem:
+            raise ExchangeDataError(f"Analyst candle continuity validation failed: {continuity_problem}")
+        ohlc_problem = ohlc_error(candles)
+        if ohlc_problem:
+            raise ExchangeDataError(f"Analyst candle OHLC validation failed: {ohlc_problem}")
+
+        checked_candles = []
+        for candle in candles:
+            close_dt = datetime.fromisoformat(candle["close_time"])
+            close_ms = epoch_milliseconds(close_dt)
+            checked_candles.append({**candle, "is_closed": close_ms < server_time_ms})
+        completed = [candle for candle in checked_candles if candle["is_closed"] is True]
+        if len(completed) < 34:
+            raise ExchangeDataError(
+                f"Binance returned only {len(completed)} completed {interval} candles; at least 34 are required."
+            )
+
+        latest_close_dt = datetime.fromisoformat(completed[-1]["close_time"])
+        latest_close_ms = epoch_milliseconds(latest_close_dt)
+        source_age_ms = server_time_ms - latest_close_ms
+        max_source_age_ms = interval_ms + ANALYSIS_SOURCE_MAX_EXTRA_AGE_MS
+        if source_age_ms < 0 or source_age_ms > max_source_age_ms:
+            raise ExchangeDataError(
+                f"The latest completed {interval} candle is stale (source age {source_age_ms} ms)."
+            )
+
+        try:
+            received_dt = datetime.fromisoformat(market["received_at"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ExchangeDataError("Binance analyst candle receipt timestamp is missing or invalid.") from exc
+        if received_dt.utcoffset() is None:
+            raise ExchangeDataError("Binance analyst candle receipt timestamp has no timezone.")
+        receipt_age_ms = int((datetime.now(timezone.utc) - received_dt).total_seconds() * 1000)
+        if receipt_age_ms < -5_000 or receipt_age_ms > ANALYSIS_MAX_RECEIPT_AGE_MS:
+            raise ExchangeDataError(
+                f"Binance analyst candle receipt is stale or future-dated (receipt age {receipt_age_ms} ms)."
+            )
+
+        analysis = analyze_candles(checked_candles)
+        completed_count = len(completed)
+        window_status = "complete" if completed_count >= ANALYST_CANDLE_LIMIT else "partial"
+        completion_time = datetime.fromtimestamp(server_time_ms / 1000, timezone.utc).isoformat()
         return {
             "timeframe": interval,
-            "exchange": market.get("exchange", "binance"),
-            "symbol": market.get("symbol", symbol),
-            "data_status": market["data_status"],
-            "source": market["source"],
+            "exchange": "binance",
+            "symbol": symbol,
+            "data_status": "completed_candle_analysis" if window_status == "complete" else "partial_candle_window",
+            "source": market.get("source", "Binance Spot OHLCV"),
             "source_url": market.get("source_url"),
-            "source_timestamp": latest_close_time,
+            "source_timestamp": latest_close_ms,
             "source_timestamp_semantics": "last_completed_candle_close_time_ms",
-            "latest_completed_candle_close_time": latest_close_time,
-            "completed_candles_only": bool(analysis.get("completed_candles_only", False)),
-            "received_at": market["received_at"],
+            "latest_completed_candle_close_time": latest_close_ms,
+            "completed_candles_only": True,
+            "finality_reference": "binance_server_time",
+            "completion_time_timestamp": completion_time,
+            "received_at": received_dt.isoformat(),
+            "input_candles": len(checked_candles),
+            "completed_candles": completed_count,
             "analysis_candle_count": analysis.get("sample_size", 0),
             "analysis": analysis,
             "candle_cache_status": cache_status,
             "candle_cache_age_seconds": cache_age,
+            "freshness": {
+                "status": "fresh" if window_status == "complete" else "partial",
+                "source_age_ms": source_age_ms,
+                "max_source_age_ms": max_source_age_ms,
+                "receipt_age_ms": receipt_age_ms,
+                "max_receipt_age_ms": ANALYSIS_MAX_RECEIPT_AGE_MS,
+            },
         }
-    except (ValueError, ExchangeDataError) as exc:
+    except (ValueError, TypeError, KeyError, OverflowError, ExchangeDataError) as exc:
         return {
             "timeframe": interval,
             "exchange": "binance",
@@ -1222,9 +1291,20 @@ def _load_analyst_timeframe(symbol: str, interval: str) -> dict:
             "source_timestamp_semantics": "last_completed_candle_close_time_ms",
             "latest_completed_candle_close_time": None,
             "completed_candles_only": False,
+            "finality_reference": "binance_server_time",
+            "completion_time_timestamp": (
+                datetime.fromtimestamp(server_time_ms / 1000, timezone.utc).isoformat()
+                if isinstance(server_time_ms, int) and not isinstance(server_time_ms, bool) and server_time_ms > 0
+                else None
+            ),
             "received_at": datetime.now(timezone.utc).isoformat(),
+            "input_candles": 0,
+            "completed_candles": 0,
             "analysis_candle_count": 0,
             "analysis": None,
+            "candle_cache_status": "unavailable",
+            "candle_cache_age_seconds": None,
+            "freshness": {"status": "unavailable"},
             "error": str(exc),
         }
 
