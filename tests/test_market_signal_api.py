@@ -448,6 +448,7 @@ def test_multi_timeframe_418_does_not_attempt_bybit_when_provider_access_is_disa
         main.get_multi_timeframe_analysis("GUARDEDUSDT", limit=100, require_server_time=True)
 
     assert error.value.status_code == 503
+    assert error.value.headers["Retry-After"] == "120"
     assert len(error.value.detail["results"]) == 3
     assert all(row["data_status"] == "unavailable" for row in error.value.detail["results"])
     assert all("Bybit fallback is disabled" in row["error"] for row in error.value.detail["results"])
