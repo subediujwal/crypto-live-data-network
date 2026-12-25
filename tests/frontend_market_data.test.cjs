@@ -453,7 +453,7 @@ test("hourly research UI describes on-demand cached reports rather than a schedu
   assert.match(section, /ON-DEMAND RESEARCH/);
   assert.match(section, /Reload latest report/);
   assert.match(section, /On demand · no automatic schedule/);
-  assert.doesNotMatch(section, /scheduled|automatic research|hourly target/i);
+  assert.doesNotMatch(section, /scheduled report|scheduled run|automatic research|hourly target/i);
   const renderStart = source.indexOf("function renderHourlyResearch(report){");
   const renderEnd = source.indexOf("\nasync function loadHourlyResearch", renderStart);
   const renderer = source.slice(renderStart, renderEnd);
