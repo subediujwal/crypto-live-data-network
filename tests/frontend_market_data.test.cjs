@@ -376,3 +376,14 @@ test("homepage does not hardcode market prices or claim global market cap", () =
   assert.match(home, /Aggregated rankings are not exchange-verified trades/);
   assert.match(home, /no automated trading or order execution/i);
 });
+
+
+test("homepage CoinPaprika slugs resolve to numeric CoinLore research IDs before opening profiles", () => {
+  assert.match(source, /async function openHomeAssetResearch\(row\)/);
+  assert.match(source, /if\(\/\^\\\\d\{1,20\}\$\/\.test\(providerId\)\)/);
+  assert.match(source, /new URLSearchParams\(\{search:ticker,page:"1",limit:"20"\}\)/);
+  assert.match(source, /String\(c\.symbol\|\|""\)\.toUpperCase\(\)===ticker/);
+  assert.match(source, /tab\.location\.replace\("\/asset\/"\+encodeURIComponent\(exact\.id\)/);
+  assert.match(source, /No matching CoinLore research profile was found/);
+  assert.match(source, /tab\.close\(\)/);
+});
