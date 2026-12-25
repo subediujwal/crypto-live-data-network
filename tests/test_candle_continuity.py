@@ -83,3 +83,8 @@ def test_missing_close_time_is_rejected_when_required():
 def test_invalid_interval_is_rejected():
     assert continuity_error([], 0)
     assert continuity_error([], True)
+
+
+def test_empty_or_non_list_candle_history_is_rejected():
+    assert "non-empty list" in continuity_error([], HOUR_MS)
+    assert "non-empty list" in continuity_error(None, HOUR_MS)
