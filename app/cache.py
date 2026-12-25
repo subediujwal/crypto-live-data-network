@@ -41,8 +41,14 @@ class TTLCache:
         self._entries.move_to_end(key)
         return deepcopy(value), round(age, 3)
 
-    def get_or_create(self, key: Hashable, factory: Callable[[], T]):
-        """Return (value, cache_status, age_seconds); exceptions are not cached."""
+    def get_or_create(self, key: Hashable, factory: Callable[[], T], *, timeout_seconds: float | None = None):
+        """Return a cached value or load once; optionally bound single-flight waiting."""
+        if timeout_seconds is not None and (
+            isinstance(timeout_seconds, bool)
+            or not isinstance(timeout_seconds, (int, float))
+            or timeout_seconds <= 0
+        ):
+            raise ValueError("timeout_seconds must be positive when provided.")
         with self._guard:
             cached = self._read_locked(key, time.monotonic())
             if cached is not None:
@@ -54,8 +60,16 @@ class TTLCache:
                 self._key_locks[key] = state
             state["users"] += 1
 
+        acquired = False
         try:
-            with state["lock"]:
+            acquired = (
+                state["lock"].acquire()
+                if timeout_seconds is None
+                else state["lock"].acquire(timeout=timeout_seconds)
+            )
+            if not acquired:
+                raise TimeoutError("Timed out waiting for the shared cache load.")
+            try:
                 with self._guard:
                     cached = self._read_locked(key, time.monotonic())
                     if cached is not None:
@@ -70,6 +84,8 @@ class TTLCache:
                     while len(self._entries) > self.max_entries:
                         self._entries.popitem(last=False)
                 return deepcopy(value), "fresh", 0.0
+            finally:
+                state["lock"].release()
         finally:
             with self._guard:
                 state["users"] -= 1
