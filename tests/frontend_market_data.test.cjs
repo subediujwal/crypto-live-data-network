@@ -468,3 +468,46 @@ test("scanner client has one implementation and opens each Binance pair in a sep
   assert.ok(source.includes('window.open("/coin/"+encodeURIComponent(symbol),"_blank","noopener,noreferrer")'));
   assert.ok(cssForTest.includes(".scanner-pair-link"));
 });
+
+
+test("scanner persists results by snapshot, shows evidence reasons, and opens Binance pair charts", async () => {
+  const start = source.indexOf("const SCANNER_STATE_KEY");
+  const end = source.indexOf("function openResource(id){", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const scannerSource = source.slice(start, end);
+  const create = vm.runInNewContext("(function($,get,safe,fmt,compactUsd,researchDate,sessionStorage,window){" + scannerSource + ";return {loadAllMarketScreen,runScannerNextBatch,getState:()=>({scannerOffset,scannerFinished,scannerResults})};})");
+  const makeElements = () => {
+    const ids = ["scanner-refresh","scanner-next-batch","scanner-reset","scanner-status","scanner-coverage","scanner-market-rows","scanner-provenance"];
+    const elements = new Map(ids.map(id => [id, {innerHTML:"",textContent:"",disabled:false,listeners:{},addEventListener(name,fn){this.listeners[name]=fn;}}]));
+    return {elements,$:id=>elements.get(id)};
+  };
+  const storage = {values:{},getItem(key){return this.values[key]??null;},setItem(key,value){this.values[key]=value;},removeItem(key){delete this.values[key];}};
+  const screen = {exchange:"binance",generated_at:"2026-12-25T12:00:00+00:00",universe_source:"exchangeInfo",ticker_source:"ticker24hr",ticker_received_at:"2026-12-25T12:00:01+00:00",coverage:{eligible_total:2,screened:2,ticker_unavailable:0,excluded:0},ranked_markets:[{symbol:"BTCUSDT",last_price:"90000",quote_volume:"1000000",price_change_percent:"1.2",trade_count:10},{symbol:"ETHUSDT",last_price:"3000",quote_volume:"500000",price_change_percent:"-0.5",trade_count:8}],unavailable_markets:[],limitations:[]};
+  const batch = {reports:[{symbol:"BTCUSDT",status:"incomplete",signal:"HOLD",report:{data_quality:{reasons:["4h candle evidence unavailable"]}}}],unavailable:[{symbol:"ETHUSDT",reason:{error:"trade endpoint throttled"}}],cursor:{next_offset:2,finished:true},coverage:{detailed_analysis_complete_this_batch:0,detailed_analysis_incomplete_this_batch:1,detailed_analysis_unavailable_this_batch:1}};
+  const safe = value => String(value??"").replace(/[&<>"]/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[char]));
+  const fmt = value => String(value);
+  const compactUsd = value => String(value);
+  const researchDate = value => String(value);
+  const opened = [];
+  const window = {open:(...args)=>opened.push(args)};
+  let ui = makeElements();
+  const get = async url => url.includes("/screen") ? screen : batch;
+  const scanner = create(ui.$,get,safe,fmt,compactUsd,researchDate,storage,window);
+  await scanner.loadAllMarketScreen();
+  await scanner.runScannerNextBatch();
+  assert.equal(scanner.getState().scannerOffset,2);
+  assert.equal(scanner.getState().scannerFinished,true);
+  assert.match(ui.elements.get("scanner-market-rows").innerHTML,/4h candle evidence unavailable/);
+  assert.match(ui.elements.get("scanner-market-rows").innerHTML,/trade endpoint throttled/);
+  assert.ok(storage.values["cldn:binance-spot-usdt-scanner:v1"]);
+
+  ui = makeElements();
+  const restored = create(ui.$,async()=>screen,safe,fmt,compactUsd,researchDate,storage,window);
+  await restored.loadAllMarketScreen();
+  assert.equal(restored.getState().scannerOffset,2);
+  assert.equal(restored.getState().scannerFinished,true);
+  assert.equal(ui.elements.get("scanner-next-batch").disabled,true);
+  ui.elements.get("scanner-market-rows").listeners.click({target:{closest:()=>({dataset:{scannerSymbol:"BTCUSDT"}})}});
+  assert.deepEqual(opened,[["/coin/BTCUSDT","_blank","noopener,noreferrer"]]);
+});
