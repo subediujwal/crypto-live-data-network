@@ -28,6 +28,40 @@ def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def validate_summary(payload: dict, symbol: str) -> None:
+    """Reject research snapshots that cannot prove completed-candle integrity."""
+    if not isinstance(payload, dict) or payload.get("report_type") != "market_research_summary":
+        raise ValueError("Research API returned an unexpected report schema.")
+    request = payload.get("request")
+    window = payload.get("candle_window")
+    analysis = payload.get("technical_analysis")
+    if not isinstance(request, dict) or request.get("symbol") != symbol:
+        raise ValueError("Research API returned a different market symbol.")
+    if request.get("timeframe") != TIMEFRAME:
+        raise ValueError("Research API returned a different timeframe.")
+    if not isinstance(window, dict) or not isinstance(analysis, dict):
+        raise ValueError("Research API omitted the candle window or technical analysis.")
+    if window.get("completion_time_reference") != "exchange_server_time":
+        raise ValueError("Candle finality is not verified against exchange server time.")
+    if window.get("completed_candles_only") is not True or analysis.get("completed_candles_only") is not True:
+        raise ValueError("Research API did not confirm completed-candle-only analysis.")
+    for label, value in (
+        ("completed candle count", window.get("completed_candle_count")),
+        ("analysis sample size", analysis.get("sample_size")),
+    ):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 34:
+            raise ValueError(f"Research API returned an insufficient {label}.")
+    close_time = window.get("last_completed_candle_close_time")
+    try:
+        parsed_close = datetime.fromisoformat(close_time)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Research API omitted a valid last completed candle close timestamp.") from exc
+    if parsed_close.utcoffset() is None:
+        raise ValueError("Last completed candle close timestamp has no timezone.")
+    if window.get("live_verified") is not False:
+        raise ValueError("Historical candles must not be labelled as live-trade verified.")
+
+
 def fetch_summary(base_url: str, symbol: str) -> dict:
     """Fetch one existing research summary, retrying once for cold starts/transient errors."""
     url = (base_url.rstrip("/") + "/api/v1/research/summary/"
@@ -41,10 +75,7 @@ def fetch_summary(base_url: str, symbol: str) -> dict:
         try:
             with urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
                 payload = json.loads(response.read().decode("utf-8"))
-            if not isinstance(payload, dict) or payload.get("report_type") != "market_research_summary":
-                raise ValueError("Research API returned an unexpected report schema.")
-            if payload.get("request", {}).get("symbol") != symbol:
-                raise ValueError("Research API returned a different market symbol.")
+            validate_summary(payload, symbol)
             return payload
         except (HTTPError, URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
             last_error = f"{type(exc).__name__}: {exc}"
