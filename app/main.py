@@ -341,7 +341,7 @@ def get_coin_research(coin_id: str) -> dict:
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except CoinGeckoDataError as exc:
-        status = 429 if exc.status_code == 429 else 503
+        status = 404 if exc.status_code == 404 else 429 if exc.status_code == 429 else 503
         headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
         raise HTTPException(status_code=status, detail={
             "source": "coingecko", "error": str(exc),
