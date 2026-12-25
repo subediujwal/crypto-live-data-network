@@ -1426,3 +1426,8 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Exact latest branch head: 0b67e4d5e2a2b4c584ae0fc3dec3fe7ca4f34192. No Actions run is currently returned for this head. Prior run 51777917421 on earlier head 2957c3bfcf5d83497c9207e448598d8a954895f2 failed with steps=null and no downloadable logs. Automated tests remain NOT VERIFIED. Local clone remains blocked by github.com DNS.
 - Render remains on production main commit fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11; autoDeploy=no, trigger=off. Scanner changes are not deployed. Public health endpoint inaccessible from current verification environment. No merge or deployment.
 - Next: obtain exact-head CI test output, run Python + Node suites, browser test on desktop/mobile, verify API against Binance from reachable test environment, then seek release authorization before production deployment.
+
+
+### CI evidence correction
+
+- Exact code head 0b67e4d5e2a2b4c584ae0fc3dec3fe7ca4f34192 has Actions run 51778150241, conclusion failure, job 160071075688 with steps=null; logs returned 404 BlobNotFound. No test execution evidence; status NOT VERIFIED. Current branch head after the following docs update is 95ff72641846e6717340885b5dc00b0420624676.
