@@ -804,11 +804,12 @@ async function loadAllMarketScreen(force=false){
  }
 }
 async function runScannerNextBatch(){
- if(!scannerScreen||scannerBatchRunning||scannerFinished||scannerOffset>=scannerMarkets.length)return;
+ if(!scannerScreen||scannerBatchRunning||scannerFinished||scannerOffset>=scannerMarkets.length)return false;
  scannerBatchRunning=true;renderScannerCoverage("Researching next batch · "+scannerOffset+"/"+scannerMarkets.length);
  $("scanner-next-batch").disabled=true;$("scanner-next-batch").textContent="Researching…";
+ let succeeded=false;
  try{
-  const batch=await get("/api/v1/scanner/binance-spot/research-batch?offset="+scannerOffset+"&batch_size=2&screen_generated_at="+encodeURIComponent(scannerScreen.generated_at),{timeoutMs:60000});
+  const batch=await get("/api/v1/scanner/binance-spot/research-batch?offset="+scannerOffset+"&batch_size=3&screen_generated_at="+encodeURIComponent(scannerScreen.generated_at),{timeoutMs:60000});
   for(const item of batch.reports||[]){
    scannerResults[item.symbol]={status:item.status,signal:item.signal||item.report?.signal||"HOLD",reason:Array.isArray(item.report?.data_quality?.reasons)?item.report.data_quality.reasons.join(" "):""};
   }
@@ -822,12 +823,37 @@ async function runScannerNextBatch(){
   const incomplete=batch.coverage?.detailed_analysis_incomplete_this_batch||0;
   const unavailable=batch.coverage?.detailed_analysis_unavailable_this_batch||0;
   renderScannerCoverage((scannerFinished?"Research pass finished":"Batch finished")+" · "+complete+" complete · "+incomplete+" incomplete · "+unavailable+" unavailable");
+  succeeded=true;
  }catch(error){
   $("scanner-status").textContent=error.status===409?"Market screen snapshot expired or changed. Refresh the screen; the cursor will reset to avoid skipping or duplicating coins.":"Batch paused: "+error.message+" Cursor remains at "+scannerOffset+". Retry when the source is available.";
  }finally{
   scannerBatchRunning=false;$("scanner-next-batch").textContent=scannerFinished?"Research pass finished":"Research next batch";
   renderScannerCoverage($("scanner-status").textContent);
  }
+ return succeeded;
+}
+async function runFullMarketResearch(){
+ if(!scannerScreen||scannerAutoRun||scannerBatchRunning||scannerFinished||scannerOffset>=scannerMarkets.length)return;
+ scannerAutoRun=true;
+ $("scanner-run-all").textContent="Full scan running…";
+ renderScannerCoverage("Full research running · one batch every 15 seconds · keep this tab open. No server-side background scan.");
+ try{
+  while(scannerAutoRun&&!scannerFinished){
+   const succeeded=await runScannerNextBatch();
+   if(!succeeded)break;
+   if(scannerAutoRun&&!scannerFinished)await new Promise(resolve=>setTimeout(resolve,15000));
+  }
+ }finally{
+  scannerAutoRun=false;
+  $("scanner-run-all").textContent=scannerFinished?"Research pass finished":"Run full research";
+  renderScannerCoverage(scannerFinished?"Full research pass finished · "+scannerOffset+" / "+scannerMarkets.length+" pairs processed":$("scanner-status").textContent||"Full research paused.");
+ }
+}
+function pauseFullMarketResearch(){
+ if(!scannerAutoRun)return;
+ scannerAutoRun=false;
+ $("scanner-run-all").textContent="Run full research";
+ renderScannerCoverage("Full research paused after the current batch.");
 }
 function resetScannerCursor(){
  scannerOffset=0;scannerFinished=false;scannerResults={};
