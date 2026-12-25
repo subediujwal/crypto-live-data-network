@@ -114,3 +114,13 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 
 - Code head `e5a4758272cac370cae85b331c4273eafae51f88` was checked by Actions run `51777381320`; conclusion failure, job `160068570960`, steps=null. No test output/logs exist. Automated tests remain NOT VERIFIED. PR comment `8064615946` records this.
 - PR #103 remains draft; no production merge or deployment was performed.
+
+
+## 2026-12-25 — Frontend duplicate-definition defect found and corrected
+
+- Review of the latest scanner branch discovered that two iterations of the scanner UI had both been left in `app/web/app.js`. This duplicated top-level `let scannerMarkets` declarations and function declarations, which would cause a JavaScript parse-time SyntaxError and prevent the entire dashboard script from running. The duplicate legacy block and duplicate resource-menu entry have now been removed; the active implementation has exactly one scanner state declaration, one coverage renderer, one screen loader and one menu entry.
+- Scanner pair symbols are now keyboard-focusable buttons. Selecting a pair opens its `/coin/{symbol}` page in a separate tab. The pair page uses Binance Spot candles for USDT pairs, retaining Coinbase candles for USD-quoted pairs; source and candle timestamp semantics remain visible.
+- Added frontend regression assertions for single scanner implementation, menu uniqueness, separate-tab pair navigation and Binance chart routing. CSS includes visible keyboard focus styling. Static asset query keys were advanced to invalidate stale browser cache.
+- Local execution remains blocked: `git clone` from this environment failed with DNS resolution error for github.com. GitHub Actions had earlier failed before exposing runnable steps; a new workflow run is queued for the preceding exact head. Tests are still NOT VERIFIED until a run on the current final head provides actual test steps/output.
+- Browser interaction, live API calls and production behavior remain unverified. Render auto-deploy remains disabled; no merge or deployment was performed.
+- Current branch head at the time of this note will be recorded in the next handoff update after this commit sequence. Do not mark scanner complete or release-ready until exact-head CI, browser checks and live endpoint verification are successful.
