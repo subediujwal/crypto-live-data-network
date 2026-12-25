@@ -343,6 +343,9 @@ test("homepage shows a compact five-market BUY SELL HOLD watchlist from the back
   assert.match(source, /\/api\/v1\/analysis\/homepage-signals/);
   assert.match(source, /report\.report_type!=="homepage_multi_coin_signals"/);
   assert.match(source, /\["BUY","SELL","HOLD"\]/);
+  assert.match(source, /item\.research_status==="conditional_scenario"&&item\.live_verified===true/);
+  assert.match(source, /Directional result withheld because a fresh same-pair trade is not verified/);
+  assert.match(source, /researchDate\(item\.source_timestamp\)/);
   assert.match(source, /if\(window\.location\.pathname===\"\/\"\)loadHomepageSignals\(\)/);
   assert.match(source, /loadHomepageSignals\(true\)/);
   assert.match(source, /HOMEPAGE_SIGNALS_REFRESH_MS=5\*60\*1000/);
