@@ -425,7 +425,11 @@ class BinanceFuturesResearchAdapter:
                 cached = self._cache.get(cache_key)
                 if cached and now - cached[0] < 30:
                     refreshed = deepcopy(cached[1])
-                    current_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+                    try:
+                        cached_server_time = datetime.fromisoformat(refreshed["server_time"].replace("Z", "+00:00"))
+                        current_ms = int(cached_server_time.timestamp() * 1000 + (now - cached[0]) * 1000)
+                    except (KeyError, AttributeError, TypeError, ValueError, OverflowError):
+                        current_ms = None
                     fresh_rows = []
                     for item in refreshed.get("candidates", []):
                         stamp = item.get("source_timestamp")
@@ -434,7 +438,7 @@ class BinanceFuturesResearchAdapter:
                             age_ms = int(current_ms - parsed.timestamp() * 1000)
                         except (AttributeError, TypeError, ValueError, OverflowError):
                             continue
-                        if -5_000 <= age_ms <= 60_000:
+                        if current_ms is not None and -5_000 <= age_ms <= 60_000:
                             item["source_age_ms"] = age_ms
                             fresh_rows.append(item)
                     refreshed["stale_or_invalid_tickers_excluded"] = (
