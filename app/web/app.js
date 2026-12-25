@@ -755,13 +755,17 @@ function renderScannerCoverage(extra=""){
  $("scanner-next-batch").disabled=!scannerScreen||scannerFinished||scannerBatchRunning||scannerOffset>=scannerMarkets.length;
 }
 function renderScannerMarkets(){
- const rows=scannerMarkets.map((market,index)=>{
+ const displayMarkets=[...scannerMarkets,...(scannerScreen?.unavailable_markets||[])];
+ const rows=displayMarkets.map((market,index)=>{
   const result=scannerResults[market.symbol];
-  const state=result?result.status==="complete"?"COMPLETE":result.status==="incomplete"?"INCOMPLETE · HOLD":"UNAVAILABLE":"PENDING";
+  const unavailable=market.data_status==="unavailable";
+  const state=unavailable?"TICKER UNAVAILABLE":result?result.status==="complete"?"COMPLETE":result.status==="incomplete"?"INCOMPLETE · HOLD":"UNAVAILABLE":"PENDING";
   const signal=result?.signal||"—";
   const change=Number(market.price_change_percent);
   const changeText=Number.isFinite(change)?(change>0?"+":"")+change.toFixed(2)+"%":"—";
-  return '<tr><td>'+String(index+1)+'</td><td><b>'+safe(market.symbol)+'</b></td><td>'+safe(fmt(market.last_price,"USDT"))+'</td><td>'+safe(compactUsd(market.quote_volume))+' USDT</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+safe(changeText)+'</td><td>'+safe(market.trade_count)+'</td><td><b>'+safe(state)+'</b><small> '+safe(signal)+'</small>'+(result?.reason?'<small class="scanner-row-reason">'+safe(result.reason)+'</small>':"")+'</td></tr>';
+  const rank=unavailable?"—":String(index+1);
+  const volume=market.quote_volume!==undefined?compactUsd(market.quote_volume)+" USDT":"—";
+  return '<tr><td>'+rank+'</td><td><b>'+safe(market.symbol)+'</b></td><td>'+safe(market.last_price!==undefined?fmt(market.last_price,"USDT"):"—")+'</td><td>'+safe(volume)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+safe(changeText)+'</td><td>'+safe(market.trade_count??"—")+'</td><td><b>'+safe(state)+'</b><small> '+safe(signal)+'</small>'+(result?.reason||market.reason?'<small class="scanner-row-reason">'+safe(result?.reason||market.reason)+'</small>':"")+'</td></tr>';
  }).join("");
  $("scanner-market-rows").innerHTML=rows||'<tr><td colspan="7" class="empty">No eligible markets were returned.</td></tr>';
 }
