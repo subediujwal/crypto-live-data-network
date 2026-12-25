@@ -13,10 +13,10 @@ from scripts.publish_hourly_research import (
 def _report(symbol):
     return {
         "report_type": "market_research_summary",
-        "request": {"symbol": symbol, "timeframe": "1h"},
+        "request": {"exchange": "binance", "symbol": symbol, "timeframe": "1h", "fallback_used": False},
         "technical_analysis": {"latest_close": 100.0, "trend": "bullish", "rsi_14": 55.0},
         "data_quality": {"recent_trade_live_verified": True},
-        "candle_window": {"live_verified": False},
+        "candle_window": {"exchange": "binance", "live_verified": False},
     }
 
 
@@ -49,6 +49,25 @@ def test_publish_keeps_latest_and_only_last_24_history_entries(tmp_path):
     assert len(history["reports"]) == HISTORY_LIMIT
     assert history["reports"][-1]["generated_at"] == latest["generated_at"]
     assert history["reports"][0]["symbols"][0]["symbol"] == "BTCUSDT"
+
+
+def test_publisher_rejects_bybit_fallback_even_with_server_timestamp():
+    import pytest
+
+    report = _report("BTCUSDT")
+    report["request"].update({"exchange": "bybit", "fallback_used": True})
+    report["candle_window"].update({
+        "exchange": "bybit",
+        "completion_time_reference": "bybit_response_server_time",
+        "completed_candles_only": True,
+        "completed_candle_count": 100,
+        "last_completed_candle_close_time": "2026-12-24T12:00:00+00:00",
+        "completion_time_timestamp": "2026-12-24T12:01:00+00:00",
+        "live_verified": False,
+    })
+    report["technical_analysis"].update({"completed_candles_only": True, "sample_size": 100})
+    with pytest.raises(ValueError, match="Binance Spot"):
+        validate_summary(report, "BTCUSDT")
 
 
 def test_publisher_accepts_exchange_verified_completed_candle_summary():
