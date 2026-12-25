@@ -2,6 +2,13 @@
 
 **Current status — 2026-12-25 (verified from GitHub main)**
 
+**Next Market feature audit — Top 10 Gainers / Losers**
+
+- Initial audit is complete on branch feat/top10-market-movers. The original Market Leaders section currently has only the Top 100 table; no gainers/losers panels or dedicated movers endpoint exists.
+- The existing Top 100 API already returns provider 24-hour change, USD price, provider source timestamp and service receipt time from CoinPaprika, with an explicitly attributed CoinLore fallback. Reuse this response; do not add polling or another provider request.
+- Audit report: docs/research/TOP10_MARKET_MOVERS_AUDIT_2026-12-25.md. No application code has been changed for this feature yet.
+- Implementation must rank only within the Top 100 universe, exclude stale/missing/invalid/duplicate/ambiguous rows and known stablecoins, preserve provider attribution, and show aggregated-data limitations.
+
 - Repository: `subediujwal/crypto-live-data-network`; active branch: `main`.
 - Latest completed website stabilization: PR #75 merged as `0e824bc1812378bb3fa7cc7d148483065f5a7151`. Exact-head CI run `51682692783` passed. Global Coin Search, separate-tab profiles, Top 100, and conditional BUY/SELL/HOLD workspace remain; Top 10,000 and Gainers/Losers frontend paths are retired.
 - Latest Futures provenance correction: PR #77 merged as `a6ad9a0fa81254d55eb837ddc4e902c2ea29f8a8`; exact-head CI `51683051986` passed 243 backend tests / 1 warning and 22 frontend regressions. Receipt time is captured after the upstream response.
