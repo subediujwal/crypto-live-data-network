@@ -1385,3 +1385,18 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Render auto-deploy remains disabled; no additional resources or paid services were created.
 - Remaining verification caveats: GitHub Actions runner provisioning prevented automated tests from running; browser/device rendering and actual client asset fetches are not independently confirmed because the available web retrieval client cannot access the Render host. Ask the owner to open the website and hard-refresh, then use request logs to confirm fingerprinted CSS/JS requests if needed.
 - Do not claim CI tests passed. Eight static source checks passed before merge; these are not a substitute for test execution.
+
+
+
+## 2026-12-25 — Hourly research source-integrity takeover
+
+- Draft PR #117: https://github.com/subediujwal/crypto-live-data-network/pull/117, branch feat/hourly-research-refresh-provenance-20261225, exact code/documentation head 1f21e6ba3235ebfa55a81319090f8f2eef115158 at this checkpoint. It remains open/unmerged.
+- Reworked /api/v1/research/summary so every request obtains/uses the selected venue's exchange clock, even on the 15-second raw-candle cache path. Cached windows are revalidated before indicator calculation; indicators are recalculated from recomputed completed candles.
+- Binance is primary. HTTP 403/418/429/451 still stop fallback. Other Binance availability/data-integrity failures may use separately attributed Bybit Spot candles after obtaining Bybit V5 server time. Binance trade data is never mixed with Bybit candles.
+- Shared candle validators now enforce venue/symbol/timeframe identity, fixed-interval alignment, contiguous spacing, Binance inclusive vs Bybit exclusive close boundaries, OHLCV integrity, at least 34 completed candles, latest-close age no more than one interval + 15 seconds, and receipt age no more than 30 seconds (5-second future tolerance).
+- Binance kline open/close timestamps and trade counts, plus Bybit server/kline timestamps, reject boolean/fractional coercions. Bybit server time has a 5-second cache.
+- Source timestamp now identifies the last completed candle close, with venue-specific semantics; completion_time_timestamp separately identifies the exchange clock. Hourly history preserves source semantics, freshness and completed/raw/requested counts.
+- UI now shows last completed close, completed/raw candle counts, candle age at snapshot and "TRADE VERIFIED AT SNAPSHOT" rather than implying that an old cached snapshot is currently live.
+- Removed the inaccurate scheduled_interval_hours claim. This branch has no background collector, GitHub Actions archival workflow or cron schedule. Separate draft PR #118 proposes scheduled persistence; it is not adopted, merged or deployed, and must not be enabled without confirming no-cost quota and owner authorization.
+- Regression coverage added/updated for Binance and Bybit timestamp validation, Bybit server clock, stale cache revalidation, Bybit fallback provenance, history metadata, hourly UI and on-demand metadata. Exact-head Actions run 51807377977 / job 160164252926 failed before runner allocation (runner_id=0, steps=[]); no checkout or test command ran. All tests remain NOT VERIFIED.
+- No live public endpoint request, production change, merge, deployment, paid resource, secret or trading capability was used.
