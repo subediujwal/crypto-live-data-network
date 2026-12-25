@@ -206,6 +206,7 @@ def build_futures_scalping_report(symbol: str, snapshot: dict, generated_at: str
     oi_receipt_age = _age_ms(generated, oi_received)
     oi_valid = bool(
         isinstance(open_interest, dict) and open_interest.get("status") == "available"
+        and open_interest.get("exchange") == "binance_futures" and open_interest.get("symbol") == normalized
         and isinstance(oi_data, dict) and oi_data.get("symbol") == normalized
         and oi_value is not None and oi_value > 0 and oi_time and oi_received
         and oi_age is not None and -5_000 <= oi_age <= 30_000
