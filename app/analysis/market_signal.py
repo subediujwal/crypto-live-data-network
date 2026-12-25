@@ -85,7 +85,7 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
 
     source_exchange = market_report.get("exchange") if isinstance(market_report, dict) else None
     source_exchange = source_exchange if source_exchange in {"binance", "bybit"} else None
-    source_label = "Binance Spot" if source_exchange == "binance" else "Bybit Spot"
+    source_label = {"binance": "Binance Spot", "bybit": "Bybit Spot"}.get(source_exchange, "selected Spot")
     rows = market_report.get("timeframes") if isinstance(market_report, dict) else None
     rows = rows if isinstance(rows, list) else []
     by_interval = {}
@@ -229,7 +229,7 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
         "signal": signal, "signal_direction": direction,
         "current_market": {
             "price": price if trade_valid else None, "quote_currency": _quote(normalized),
-            "exchange": "binance", "source": trade.get("source") if trade_valid else None,
+            "exchange": source_exchange, "source": trade.get("source") if trade_valid else None,
             "source_url": trade.get("source_url") if trade_valid else None,
             "source_timestamp": trade.get("source_timestamp") if trade_valid else None,
             "received_at": trade.get("received_at") if trade_valid else None,
