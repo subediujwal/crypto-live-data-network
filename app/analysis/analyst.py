@@ -70,7 +70,20 @@ def _validate_positive_setting(value, name):
     return parsed
 
 
-def _normalize_timeframes(timeframe_rows):
+def _candle_source_time(value):
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        if not math.isfinite(float(value)):
+            return None
+        try:
+            return datetime.fromtimestamp(float(value) / 1000, timezone.utc)
+        except (OverflowError, OSError, ValueError):
+            return None
+    return _parse_time(value)
+
+
+def _normalize_timeframes(timeframe_rows, *, generated, expected_symbol):
     rows = timeframe_rows if isinstance(timeframe_rows, list) else []
     by_interval = {}
     duplicates = set()
@@ -88,25 +101,51 @@ def _normalize_timeframes(timeframe_rows):
             continue
         by_interval[interval] = row
 
-    # A duplicated interval is ambiguous. Exclude every row for that interval
-    # instead of selecting whichever duplicate happened to arrive first.
     for interval in duplicates:
         by_interval.pop(interval, None)
     if duplicates:
         warnings.append("Duplicate timeframe rows were excluded: " + ", ".join(sorted(duplicates)) + ".")
 
+    interval_ms = {
+        "15m": 900_000, "1h": 3_600_000, "4h": 14_400_000,
+        "6h": 21_600_000, "1d": 86_400_000,
+    }
     normalized = []
     successful = []
     missing = []
     for interval in TIMEFRAMES:
         row = by_interval.get(interval)
         analysis = row.get("analysis") if isinstance(row, dict) else None
-        sample_size = None
-        if isinstance(analysis, dict):
-            sample_size = _number(analysis.get("sample_size"))
+        sample_size = _number(analysis.get("sample_size")) if isinstance(analysis, dict) else None
         if sample_size is None and isinstance(row, dict):
             sample_size = _number(row.get("analysis_candle_count"))
-        valid = isinstance(analysis, dict) and sample_size is not None and sample_size >= _REQUIRED_CANDLE_COUNT
+
+        source_time = _candle_source_time(row.get("source_timestamp")) if isinstance(row, dict) else None
+        received_time = _parse_time(row.get("received_at")) if isinstance(row, dict) else None
+        source_age_ms = (generated - source_time).total_seconds() * 1000 if source_time else None
+        receipt_age_ms = (generated - received_time).total_seconds() * 1000 if received_time else None
+        event_to_receipt_ms = (
+            (received_time - source_time).total_seconds() * 1000
+            if received_time and source_time else None
+        )
+        valid = bool(
+            isinstance(row, dict)
+            and isinstance(analysis, dict)
+            and sample_size is not None and sample_size >= _REQUIRED_CANDLE_COUNT
+            and sample_size.is_integer()
+            and analysis.get("completed_candles_only") is True
+            and row.get("completed_candles_only") is True
+            and row.get("completion_time_reference") == "exchange_server_time"
+            and row.get("candle_continuity") == "verified"
+            and row.get("exchange") == "binance"
+            and row.get("symbol") == expected_symbol
+            and source_time is not None and received_time is not None
+            and source_age_ms is not None
+            and -5_000 <= source_age_ms <= interval_ms[interval] + 60_000
+            and receipt_age_ms is not None and -5_000 <= receipt_age_ms <= 30_000
+            and event_to_receipt_ms is not None
+            and -5_000 <= event_to_receipt_ms <= interval_ms[interval] + 60_000
+        )
         if valid:
             clean = dict(row)
             clean["analysis"] = analysis
@@ -116,19 +155,25 @@ def _normalize_timeframes(timeframe_rows):
             missing.append(interval)
             clean = {
                 "timeframe": interval,
-                "data_status": row.get("data_status", "unavailable") if isinstance(row, dict) else "unavailable",
+                "exchange": row.get("exchange") if isinstance(row, dict) else None,
+                "symbol": row.get("symbol") if isinstance(row, dict) else None,
+                "data_status": "unavailable",
                 "source": row.get("source", "binance") if isinstance(row, dict) else "binance",
+                "source_url": row.get("source_url") if isinstance(row, dict) else None,
+                "source_timestamp": row.get("source_timestamp") if isinstance(row, dict) else None,
+                "source_timestamp_semantics": row.get("source_timestamp_semantics") if isinstance(row, dict) else None,
+                "latest_completed_candle_close_time": row.get("latest_completed_candle_close_time") if isinstance(row, dict) else None,
+                "completed_candles_only": False,
                 "received_at": row.get("received_at") if isinstance(row, dict) else None,
                 "analysis": None,
                 "analysis_candle_count": 0,
                 "error": (
                     row.get("error") if isinstance(row, dict) and row.get("error")
-                    else f"At least {_REQUIRED_CANDLE_COUNT} completed candles are required."
+                    else "A timeframe requires fresh, contiguous candles verified against Binance server time."
                 ),
             }
         normalized.append(clean)
     return normalized, successful, missing, sorted(duplicates), warnings
-
 
 def _normalize_observations(observations, *, generated, max_trade_age_seconds, expected_base):
     rows = observations if isinstance(observations, list) else []
@@ -304,7 +349,9 @@ def build_analyst_report(
     if quote and expected_base is None:
         raise ValueError("candle_quote_currency does not match the requested symbol.")
 
-    timeframes, successful, missing, duplicates, timeframe_warnings = _normalize_timeframes(timeframe_rows)
+    timeframes, successful, missing, duplicates, timeframe_warnings = _normalize_timeframes(
+        timeframe_rows, generated=generated, expected_symbol=normalized_symbol
+    )
     observations, eligible, observation_warnings = _normalize_observations(
         exchange_observations, generated=generated, max_trade_age_seconds=max_age,
         expected_base=expected_base,
@@ -344,6 +391,8 @@ def build_analyst_report(
     by_interval = {row["timeframe"]: row for row in successful}
     four_hour = by_interval.get("4h", {}).get("analysis", {})
     one_hour = by_interval.get("1h", {}).get("analysis", {})
+    if "4h" not in by_interval:
+        reasons.append("A fresh, contiguous 4h candle analysis verified against Binance server time is required for scenario construction.")
     atr_value = _number(four_hour.get("atr_14")) if isinstance(four_hour, dict) else None
     if atr_value is None or atr_value <= 0:
         atr_value = _number(one_hour.get("atr_14")) if isinstance(one_hour, dict) else None
