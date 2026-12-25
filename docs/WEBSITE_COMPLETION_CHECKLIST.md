@@ -561,4 +561,4 @@ See `docs/research/HOMEPAGE_SIGNALS_AUDIT_2026-12-25.md`.
 
 
 - [x] Focused app.js V8 syntax parse and isolated homepage renderer fixture check (not a replacement for CI).
-- [ ] Exact latest-head Actions: runs 51744422501 and 51744426662 failed with no steps; rerun full suite once runner allocation is restored.
+- [ ] Exact latest-head Actions: runs 51744422501, 51744426662, 51744573416 and 51744577619 failed with no steps; rerun full suite once runner allocation is restored.
