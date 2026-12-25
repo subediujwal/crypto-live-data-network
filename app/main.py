@@ -48,8 +48,31 @@ BYBIT_DATA_ACCESS_ENABLED = os.getenv("BYBIT_DATA_ACCESS_ENABLED", "false").stri
 COINBASE_DATA_ACCESS_ENABLED = os.getenv("COINBASE_DATA_ACCESS_ENABLED", "false").strip().lower() in {
     "1", "true", "yes", "on",
 }
+# Binance Market Data Terms (updated 2026-12-04) section 4.3 separately
+# restricts hosting of datasets and derivative real-time/historical feeds.
+# Keep every Binance data route disabled until written clarification/permission
+# covers this hosted, ChatGPT-assisted research use.
+BINANCE_DATA_ACCESS_ENABLED = os.getenv("BINANCE_DATA_ACCESS_ENABLED", "false").strip().lower() in {
+    "1", "true", "yes", "on",
+}
 coinpaprika_adapter = CoinPaprikaAdapter()
 coinlore_adapter = CoinLoreAdapter()
+
+
+def _require_binance_data_access(source: str = "binance") -> None:
+    """Fail closed unless the owner has explicitly enabled provider-cleared Binance data."""
+    if not BINANCE_DATA_ACCESS_ENABLED:
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "source": source,
+                "error": "Binance market-data access is disabled pending written clarification for hosted and AI-assisted use.",
+                "data_status": "unavailable",
+                "provider_access_enabled": False,
+                "policy_gate": "provider_terms_review",
+                "terms_url": "https://bin.bnbstatic.com/static/cms/cg08ou2ak0tn7mcplvfg/file/357e770240217327e18cb0709bffb5012253c00efaa7b52eb96add4d2fdb99c9.pdf",
+            },
+        )
 _ANALYST_FETCH_EXECUTOR = ThreadPoolExecutor(max_workers=24)
 ANALYST_CANDLE_LIMIT = 250
 ANALYST_MAX_TRADE_AGE_SECONDS = 30
@@ -567,6 +590,7 @@ def get_binance_futures_research(
     limit: int = Query(default=100, ge=30, le=500),
 ) -> dict:
     """Fetch a cached, read-only USD-M Futures market research snapshot on demand."""
+    _require_binance_data_access("binance_futures")
     try:
         return binance_futures_research_adapter.get_research(symbol, interval=interval, limit=limit)
     except ValueError as exc:
@@ -586,12 +610,14 @@ def data_quality() -> dict:
     return {
         "status": "configured_not_checked", "live_verified": False, "sources_configured": 7,
         "sources": [
-            {"exchange": "binance", "status": "configured_not_checked", "live_verified": False,
-             "available_data": ["ticker_price", "recent_trade", "rolling_24h_statistics", "ohlcv_klines"],
-             "limitations": ["Ticker endpoint has no source event timestamp; use recent_trade for event-time freshness.", "Recent trade is live_verified only when event age is within the requested threshold.", "Kline timestamps are candle boundaries, not latest-trade timestamps."]},
-            {"exchange": "binance_futures", "status": "configured_not_checked", "live_verified": False,
-             "available_data": ["mark_and_index_price", "funding_history", "open_interest", "open_interest_history", "taker_flow", "global_long_short_ratio", "order_book_depth", "completed_ohlcv"],
-             "limitations": ["USD-M Futures public market data only; no account or order endpoints.", "Each section is loaded only when requested and cached for 60 seconds.", "Top-trader ratio endpoints requiring an API key are intentionally omitted.", "Historical liquidation event stream is not included; no liquidation risk score is produced."]},
+            {"exchange": "binance", "status": "configured_not_checked" if BINANCE_DATA_ACCESS_ENABLED else "unavailable",
+             "access_enabled": BINANCE_DATA_ACCESS_ENABLED, "live_verified": False,
+             "available_data": ["ticker_price", "recent_trade", "rolling_24h_statistics", "ohlcv_klines"] if BINANCE_DATA_ACCESS_ENABLED else [],
+             "limitations": ["Ticker endpoint has no source event timestamp; use recent_trade for event-time freshness.", "Recent trade is live_verified only when event age is within the requested threshold.", "Kline timestamps are candle boundaries, not latest-trade timestamps.", "Disabled by default pending written clarification for hosting and AI-assisted use under the Binance API Market Data Terms (2026-12-04), section 4.3."]},
+            {"exchange": "binance_futures", "status": "configured_not_checked" if BINANCE_DATA_ACCESS_ENABLED else "unavailable",
+             "access_enabled": BINANCE_DATA_ACCESS_ENABLED, "live_verified": False,
+             "available_data": ["mark_and_index_price", "funding_history", "open_interest", "open_interest_history", "taker_flow", "global_long_short_ratio", "order_book_depth", "completed_ohlcv"] if BINANCE_DATA_ACCESS_ENABLED else [],
+             "limitations": ["USD-M Futures public market data only; no account or order endpoints.", "Each section is loaded only when requested and cached for 60 seconds.", "Top-trader ratio endpoints requiring an API key are intentionally omitted.", "Historical liquidation event stream is not included; no liquidation risk score is produced.", "Disabled by default pending written clarification for hosted and AI-assisted use."]},
             {"exchange": "coinbase", "status": "configured_not_checked" if COINBASE_DATA_ACCESS_ENABLED else "unavailable",
              "access_enabled": COINBASE_DATA_ACCESS_ENABLED, "live_verified": False,
              "available_data": ["recent_trade", "ohlcv_candles"] if COINBASE_DATA_ACCESS_ENABLED else [],
@@ -610,7 +636,7 @@ def data_quality() -> dict:
              "available_data": ["spot_tickers", "best_bid_ask", "24h_volume"],
              "limitations": ["Ticker snapshots do not include a latest-trade event timestamp; live_verified remains false.", "Kraken uses venue-native pair identifiers such as XBTUSD."]},
         ],
-        "message": "Four spot/venue adapters, one Binance USD-M Futures research adapter, and two aggregated global asset-data providers are configured. This endpoint does not probe upstream connectivity.",
+        "message": "Provider adapters and two aggregated global asset-data providers are configured. Access flags and policy gates are reported separately; this endpoint does not probe upstream connectivity.",
         "checked_at": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -779,6 +805,7 @@ def get_kraken_ticker(pair: str) -> dict:
 
 @app.get("/api/v1/prices/{symbol}", tags=["market data"])
 def get_price(symbol: str) -> dict:
+    _require_binance_data_access()
     try:
         return binance_adapter.get_price(symbol)
     except ValueError as exc:
@@ -790,6 +817,7 @@ def get_price(symbol: str) -> dict:
 @app.get("/api/v1/stats/24h/binance/{symbol}", tags=["market data"])
 def get_binance_24h_stats(symbol: str) -> dict:
     """Return Binance rolling 24-hour price movement and volume, not live-verified."""
+    _require_binance_data_access()
     try:
         return binance_adapter.get_24h_stats(symbol)
     except ValueError as exc:
@@ -801,6 +829,7 @@ def get_binance_24h_stats(symbol: str) -> dict:
 @app.get("/api/v1/last-trade/binance/{symbol}", tags=["market data"])
 def get_binance_last_trade(symbol: str, max_age_seconds: int = Query(default=30, ge=1, le=300)) -> dict:
     """Return the latest public Binance trade with event-time freshness verification."""
+    _require_binance_data_access()
     try:
         return binance_adapter.get_recent_trade(symbol, max_age_seconds)
     except ValueError as exc:
@@ -827,6 +856,7 @@ def get_coinbase_last_trade(product_id: str, max_age_seconds: int = Query(defaul
 
 @app.get("/api/v1/candles/{symbol}", tags=["market data"])
 def get_candles(symbol: str, interval: str = Query(default="1m"), limit: int = Query(default=100, ge=1, le=500)) -> dict:
+    _require_binance_data_access()
     try:
         return binance_adapter.get_klines(symbol, interval, limit)
     except ValueError as exc:
@@ -893,6 +923,7 @@ def get_multi_timeframe_analysis(
     require_server_time: bool = False,
 ) -> dict:
     """Compare 1h/4h/1d candles with server-time, continuity, OHLCV and cache-age validation."""
+    _require_binance_data_access()
     normalized = symbol.strip().upper()
     interval_ms_map = {"1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}
     bundle_deadline = time.monotonic() + MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS
@@ -1321,6 +1352,7 @@ def get_multi_timeframe_analysis(
 @app.get("/api/v1/analysis/signal/{symbol}", tags=["analysis"])
 def get_public_market_signal(symbol: str) -> dict:
     """Return bounded three-timeframe conditional research; never place orders."""
+    _require_binance_data_access()
     normalized = symbol.strip().upper()
     if not re.fullmatch(r"[A-Z0-9]{5,30}", normalized):
         raise HTTPException(status_code=422, detail="Use a valid venue-pair symbol such as BTCUSDT.")
@@ -1342,6 +1374,7 @@ def get_research_summary(
     limit: int = Query(default=100, ge=50, le=500),
 ) -> dict:
     """Return a reproducible, provenance-rich research snapshot for AI clients."""
+    _require_binance_data_access()
     interval_ms_map = {
         "1s": 1_000, "1m": 60_000, "3m": 180_000, "5m": 300_000,
         "15m": 900_000, "30m": 1_800_000, "1h": 3_600_000,
@@ -1664,6 +1697,7 @@ def assistant_market_snapshot(
     limit: int = Query(default=100, ge=50, le=500),
 ) -> HTMLResponse:
     """Serve the live research snapshot as readable HTML for browser-based AI clients."""
+    _require_binance_data_access()
     snapshot = get_research_summary(symbol, interval, limit)
     serialized = json.dumps(snapshot, ensure_ascii=False, separators=(",", ":"))
     safe_script_json = (serialized.replace("&", "\\u0026")
@@ -1703,6 +1737,7 @@ h1{{font-size:1.5rem}}.meta{{color:#aab6c5}}pre{{white-space:pre-wrap;overflow-w
 
 def _get_binance_analysis_payload(symbol: str, interval: str, limit: int):
     """Shared candle-analysis cache used by the single-timeframe and analyst APIs."""
+    _require_binance_data_access()
     def load_candles():
         market = binance_adapter.get_klines(symbol, interval, limit)
         analysis = analyze_candles(market["candles"])
@@ -1821,6 +1856,7 @@ def _load_analyst_trade(exchange: str, symbol: str, quote_currency: str, adapter
 @app.get("/api/v1/analysis/analyst/{symbol}", tags=["analysis"])
 def get_five_timeframe_analyst_report(symbol: str) -> dict:
     """Return a bounded, private-only five-timeframe research report; never place orders."""
+    _require_binance_data_access()
     if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
         raise HTTPException(
             status_code=403,
