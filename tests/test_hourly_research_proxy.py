@@ -175,6 +175,31 @@ def test_hourly_history_returns_bounded_retry_after_during_scan(monkeypatch):
     assert response.json()["detail"]["data_status"] == "unavailable"
 
 
+def test_expired_trade_event_invalidates_report_cache_before_it_is_served(monkeypatch):
+    _reset_cache(monkeypatch)
+    calls = []
+
+    def fake_summary(symbol, interval, limit):
+        calls.append(symbol)
+        return _summary(symbol, exchange="binance", fallback=False, verified=True)
+
+    monkeypatch.setattr(main, "get_research_summary", fake_summary)
+    first = client.get("/api/v1/research/hourly/latest")
+    assert first.status_code == 200
+    assert first.json()["status"] == "completed"
+    assert len(calls) == 5
+
+    cached = main._hourly_research_cache["report"]
+    cached["reports"][0]["market_observation"]["source_timestamp"] = "2026-12-24T00:00:00+00:00"
+    cached["reports"][0]["market_observation"]["freshness"]["age_ms"] = 100
+
+    second = client.get("/api/v1/research/hourly/latest")
+    assert second.status_code == 200
+    assert second.json()["cache_status"] == "fresh"
+    assert second.json()["status"] == "completed"
+    assert len(calls) == 10
+
+
 def test_hourly_research_latest_is_cached_and_history_is_process_local(monkeypatch):
     _reset_cache(monkeypatch)
     calls = []
