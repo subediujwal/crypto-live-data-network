@@ -558,3 +558,7 @@ See `docs/research/HOMEPAGE_SIGNALS_AUDIT_2026-12-25.md`.
 - [x] Complete homepage results cache for five minutes; partial cache for 60 seconds; fully unavailable cache for 15 seconds, with the backend lookup and client home-entry refresh honoring the advertised TTL.
 - [x] Request errors become retryable on home re-entry after 30 seconds; no background polling.
 - [ ] Re-run full tests on the latest branch head after Actions runner allocation is restored.
+
+
+- [x] Focused app.js V8 syntax parse and isolated homepage renderer fixture check (not a replacement for CI).
+- [ ] Exact latest-head Actions: runs 51744422501 and 51744426662 failed with no steps; rerun full suite once runner allocation is restored.
