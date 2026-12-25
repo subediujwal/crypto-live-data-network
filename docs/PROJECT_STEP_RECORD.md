@@ -1372,3 +1372,15 @@ Known gaps:
 - Existing tests/test_app_features.py explicitly assert that the Gainers/Losers UI is absent; those assertions need to be updated when the feature is implemented.
 - Safe implementation and required test matrix are documented in docs/research/TOP10_MARKET_MOVERS_AUDIT_2026-12-25.md (commit 84761adc55f77548399a5c4496b87912e0aae67a).
 - No application code, provider request cadence, production configuration, paid resource or deployment was changed in this audit.
+
+
+## 2026-12-25 — Top 10 Gainers / Losers implementation
+
+- Implemented on branch feat/top10-market-movers after the initial Market Leaders audit.
+- Added _build_top_market_movers() to app/main.py and included its result in GET /api/v1/coins/top-market-cap for both CoinPaprika primary and CoinLore fallback responses.
+- Ranking universe is explicitly the current Top 100 by market capitalization. Provider 24h percentage change is used as supplied; gainers are positive/descending, losers negative/ascending, with deterministic symbol/ID tie-breakers.
+- Filters known stablecoin symbols, duplicate provider IDs, ambiguous tickers, invalid/non-positive prices, invalid changes, missing/invalid provider timestamps, stale timestamps (>15 minutes), timestamps more than 60 seconds in the future and unchanged rows. Service receipt time is never substituted for provider time.
+- Added responsive Top 10 Gainers/Losers panels inside section#top-coins. The browser renders from the existing Top 100 response; no extra provider request or polling loop.
+- Added backend tests for sorting/ties, stablecoins, duplicates, ambiguous symbols, stale/future/missing timestamps, invalid price/change, NaN/infinity, unchanged values and CoinLore fallback. Updated frontend assertions.
+- Commits include backend helper 20c249c7f95aac2df0848f6d7a145677e964799c, UI markup a144dbec36bf5e274f1dc2589e15cd23a53b6837, frontend renderer 5c7ac2747f5153f07389e277d9f69704b3fff7a8, CSS 7a61d99820d30f61e19d37e7a2af382e7f9b970f, and final API test 9954c4a5caa8b7801ce81e2d94fd76c84fdbbf97.
+- Verification remains pending: exact-head GitHub Actions runner availability has been unreliable; no claim of passing tests or live deployment. Review syntax, test assertions, and exact-head CI before merge. No deployment.
