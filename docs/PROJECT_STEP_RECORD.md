@@ -1371,3 +1371,12 @@ Known gaps:
 - PR #88 already includes candle continuity validation; avoid duplicating it. PR #88 remains draft/unmerged and exact-head CI is unverified.
 - Audit report: docs/research/MARKET_SEARCH_AND_TECHNICAL_ANALYSIS_AUDIT_2026-12-25.md (commit ad892852af5aeac66654bc635343546ebc166914).
 - No application code, paid resources, secrets or production configuration changed in this audit.
+
+
+## 2026-12-25 — Homepage market dashboard implementation
+- Owner asked to redesign the homepage using the supplied market-app references before other project work.
+- Created `feat/homepage-market-dashboard-20261225` from main.
+- Replaced the workspace intro with a dark market dashboard containing BTC/ETH Coinbase latest-trade cards, Top 100 leaders, Top 100-scoped gainers/losers and research shortcuts.
+- Reused existing APIs only: `/api/v1/last-trade/coinbase/{BTC-USD,ETH-USD}` and `/api/v1/coins/top-market-cap`. The page does not claim total global market cap or use hardcoded prices. Movers are explicitly scoped to the returned Top 100 and are not exchange-verified trades.
+- CSS theme is scoped to the homepage view; other research sections keep existing styles. Added responsive/mobile layouts and frontend regression tests.
+- Automated test execution and browser validation are still pending; no test pass is claimed. No production merge/deployment.
