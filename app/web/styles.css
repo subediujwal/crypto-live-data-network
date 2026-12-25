@@ -456,3 +456,6 @@ body:not([data-view]) footer a{color:#91a8ff}
 .scanner-table-wrap table{min-width:850px}
 .scanner-table-wrap th{position:sticky;top:0;background:#111b2a;z-index:1}
 @media(max-width:600px){.scanner-coverage{grid-template-columns:repeat(2,minmax(0,1fr))}.scanner-controls{display:grid;grid-template-columns:1fr}.scanner-controls button{width:100%}}
+
+.scanner-pair-link{border:0;background:transparent;color:var(--accent,#91a8ff);font:inherit;font-weight:750;padding:4px 2px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.scanner-pair-link:focus-visible{outline:2px solid var(--accent,#91a8ff);outline-offset:3px;border-radius:3px}
