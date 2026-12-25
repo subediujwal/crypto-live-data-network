@@ -129,6 +129,7 @@ def test_unavailable_latest_uses_last_successful_report_and_marks_it_stale(monke
     assert body["generation_mode"] == "github_actions_manual"
     assert body["latest_attempt_status"] == "unavailable"
     assert body["latest_attempt_at"] == latest["generated_at"]
+    assert body["report_source_url"].endswith("/last-successful.json")
     assert body["reports"] == last_success["reports"]
 
 
