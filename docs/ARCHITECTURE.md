@@ -43,6 +43,7 @@
 - `GET /api/v1/analysis/binance/{symbol}`, `/api/v1/analysis/multi-timeframe/{symbol}`: deterministic single- and multi-timeframe analysis.
 - `GET /api/v1/research/summary/{symbol}`, `/assistant/market/{symbol}`: on-demand AI-friendly research representations.
 - `GET /api/v1/research/binance-futures/{symbol}`: read-only Binance Futures research snapshot.
+- `GET /api/v1/analysis/futures-scalping/{symbol}`: read-only Binance USD-M Futures 1m/5m/15m conditional scalping research; requires completed, contiguous, server-time-verified candle windows plus fresh same-contract trade, mark/funding and order-book evidence. Returns HOLD on failed evidence gates.
 - `GET /docs` and `/openapi.json`: interactive and machine-readable API contract.
 
 ## Asset research navigation
