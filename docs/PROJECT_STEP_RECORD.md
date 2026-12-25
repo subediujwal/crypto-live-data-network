@@ -1384,3 +1384,14 @@ Known gaps:
 - Added backend tests for sorting/ties, stablecoins, duplicates, ambiguous symbols, stale/future/missing timestamps, invalid price/change, NaN/infinity, unchanged values and CoinLore fallback. Updated frontend assertions.
 - Commits include backend helper 20c249c7f95aac2df0848f6d7a145677e964799c, UI markup a144dbec36bf5e274f1dc2589e15cd23a53b6837, frontend renderer 5c7ac2747f5153f07389e277d9f69704b3fff7a8, CSS 7a61d99820d30f61e19d37e7a2af382e7f9b970f, and final API test 9954c4a5caa8b7801ce81e2d94fd76c84fdbbf97.
 - Verification remains pending: exact-head GitHub Actions runner availability has been unreliable; no claim of passing tests or live deployment. Review syntax, test assertions, and exact-head CI before merge. No deployment.
+
+
+## 2026-12-25 — Top 10 Market Movers review and verification expansion
+
+- Re-read the current handoff and completion checklist before continuing the Top 10 Gainers/Losers task.
+- Confirmed the intended implementation is the existing _build_top_market_movers() helper in app/main.py, attached to the Top 100 endpoint for both CoinPaprika and attributed CoinLore fallback. The frontend renders both lists from the same Top 100 response; no extra endpoint, provider request or polling loop is required.
+- Removed a redundant parallel implementation introduced during this continuation so the repository retains one source of truth and does not make duplicate market-data calls.
+- Added tests for empty and partial eligible sets, exact ten-row cap/order on both sides, and explicit 503 response when both primary and fallback providers fail.
+- Added an adapter-to-ranking integration fixture starting from raw CoinPaprika /tickers?quotes=USD-shaped rows, verifying that provider-reported percentage changes flow into the rankings and that stablecoin/ambiguous symbols remain excluded.
+- Exact-head Actions run 51741039794 for commit 65ecc679b322f7b81319a7d35d651ef4b909c5e3 failed without exposing job steps (steps=null); log retrieval returned BlobNotFound. No tests actually executed in the runner, so CI is neither a code failure nor a pass. No local full application test suite was run.
+- Remaining: diagnose/resolve GitHub runner availability without enabling paid spending; run exact-head backend/frontend/syntax tests; inspect raw live provider response and browser/mobile rendering; then open/review a PR. No merge or production deployment.
