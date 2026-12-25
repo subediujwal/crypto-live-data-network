@@ -1,0 +1,36 @@
+# New Research consolidation audit — 2026-12-25
+
+## Objective
+Consolidate selected, non-duplicative functionality from `subediujwal/New-research` into the canonical `subediujwal/crypto-live-data-network` repository without replacing the existing FastAPI application or its `app/web` frontend.
+
+## Baseline comparison
+The canonical repository already contains global coin search, separate-tab asset research profiles, daily candlestick charts, Binance Futures research, hourly research reports, a report catalogue, provider attribution, and source-quality controls. The New Research React/Vite application overlaps substantially with these capabilities. Copying its complete frontend or backend would create duplicate application surfaces and risk replacing the canonical API/UI.
+
+## Selected integration
+- Added the official TradingView market-movers web component to the existing market overview.
+- Preserved provider branding and direct attribution links.
+- Added visible disclosure that the widget is an independent third-party display; it is not the source of truth for application data and is not used in research signal calculations.
+- Kept the fallback text and full-market-list link available if the widget script cannot load.
+- No TradingView quote is scraped, stored, transformed, or passed to any analysis function.
+
+## Deliberately not copied
+- React/Vite application shell and separate backend: duplicate the canonical website/API.
+- Direct browser-to-Binance Futures polling and top-ten signal engine: the canonical application already has its own source-aware, read-only Futures research API and signal workflow.
+- Separate coin research charts and report catalogue: equivalent canonical functionality already exists with different source contracts and data-quality semantics.
+- Provider-specific data from other aggregators: no new data provider or redistribution rights are assumed by this integration.
+
+## Safety, cost and deployment
+- No paid service, database, API key, exchange credential, private account endpoint, trading capability, or automatic order action was added.
+- The widget loads from TradingView's official widget host. It is optional and may be unavailable due to browser/network restrictions.
+- This change is on feature branch `feat/new-research-market-movers-widget`; it does not change Render service configuration and does not deploy to production.
+- Do not delete `New-research` until this consolidation is reviewed, merged into the canonical repository, and the canonical website has been verified.
+
+## Verification plan
+- JavaScript syntax check: `node --check app/web/app.js`.
+- Frontend regression suite: `node --test tests/frontend_market_data.test.cjs`.
+- Backend suite: `pytest -q`.
+- Review the feature-branch diff and GitHub Actions result before merging.
+- After merge, separately verify the live website in desktop and iPhone/Safari browsers. A successful build does not prove TradingView widget availability or live market-data access.
+
+## Status
+Implementation committed to a feature branch. CI and review are pending; no production deployment or source-repository deletion has occurred.
