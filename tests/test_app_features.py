@@ -651,6 +651,7 @@ def test_research_summary_does_not_fallback_after_binance_access_restriction(
 
     bybit_calls = []
     monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", restricted_server_time)
+    monkeypatch.setattr(main.bybit_adapter, "get_server_time_ms", lambda: pytest.fail("Bybit fallback must not run after Binance restriction"))
     monkeypatch.setattr(
         main.bybit_adapter, "get_klines",
         lambda symbol, interval, limit, category="spot": bybit_calls.append(symbol),
