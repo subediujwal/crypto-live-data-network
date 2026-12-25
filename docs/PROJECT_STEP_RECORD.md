@@ -1467,3 +1467,17 @@ Known gaps:
 - Render confirms the new instance started, passed `/api/v1/health` checks, and returned HTTP 200 for its root-page health request. No user-originated request for the new fingerprinted asset URLs has yet appeared in the logs, so actual client-side rendering remains pending confirmation.
 - GitHub Actions run `51767951275` failed before runner allocation: job `160038259784` has `steps=[]`, `runner_id=0`, and no runner name. Automated tests were NOT executed; do not claim they passed. The regression test is committed at `tests/test_homepage_cache_busting.py`.
 - Next verification: owner should open the production homepage once after this release. Check Render logs for HTTP 200 on the two fingerprinted static asset URLs; if they appear, the browser fetched the new CSS and JavaScript. Ask the owner whether the redesigned dark dashboard is now visible. Do not make another deployment unless evidence shows a remaining defect.
+
+
+### 2026-12-25 — Dedicated Binance Futures scalping workspace (implementation in progress)
+- Owner request: make the current website support short-term/scalping research using the Crypto Live Data Network itself.
+- Branch: `feat/binance-futures-scalping-research`, created from `main`; isolated from existing draft PR #88.
+- Added `app/analysis/futures_scalping.py`: fail-closed LONG/SHORT/HOLD research engine with 1m/5m/15m EMA, MACD, ATR and volume checks; same-symbol Binance USD-M provenance; completed, contiguous candle validation; source/receipt freshness checks; fresh recent trade, mark/funding and order-book checks; spread ceiling 10 bps; ATR-derived indicative stop and 1R/2R targets.
+- Extended `app/exchanges/binance_futures_research.py` with a dedicated 8-request public Futures snapshot, server-time-only candle finality and 15-second cache. No mark-time/local-clock fallback is eligible for candle completion.
+- Added `GET /api/v1/analysis/futures-scalping/{symbol}`, a shared 6-per-60-second process-local budget, data-quality inventory, and manual website workspace in `app/web/index.html` / `app/web/app.js`.
+- Added deterministic engine, adapter, API, budget and frontend tests.
+- Documentation updated: README, architecture, website completion checklist and next-agent handoff.
+- Verification status: **not yet run** on this branch. GitHub Actions push workflow should run for `feat/**`; check the exact latest branch head before claiming tests passed. Live Render API remains older and direct web access to its endpoints was unavailable. Production has not been deployed.
+- Known limitation: this initial ruleset has no historical out-of-sample evaluation, fees/slippage/funding backtest, or evidence of profitability. It is research-only and no order/account/leverage endpoints are implemented.
+- Next: inspect final branch diff, run/repair exact-head CI, verify adapter and route against deterministic fixtures, review mobile UI and stale/restricted behavior, then document any unresolved blocker. Do not merge/deploy without the separate approval and licensing/access gates.
+
