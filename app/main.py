@@ -1056,7 +1056,7 @@ def get_research_summary(
                 "source_url": market["source_url"],
                 "source_timestamp": market["source_timestamp"],
                 "source_timestamp_ms": market["source_timestamp_ms"],
-                "source_timestamp_semantics": "last_completed_candle_close_time",
+                "source_timestamp_semantics": "last_completed_candle_close_time_inclusive" if market["close_time_inclusive"] else "last_completed_candle_close_boundary_exclusive",
                 "source_age_ms": market["source_age_ms"],
                 "completion_time_reference": market["completion_time_reference"],
                 "completion_time_timestamp": market["completion_time_timestamp"],
