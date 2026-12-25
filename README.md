@@ -2,6 +2,12 @@
 
 A source-aware cryptocurrency market-data, analytics, research, and decision-support platform for people and AI research agents.
 
+## Project purpose and non-commercial scope
+
+Owner-confirmed purpose (2026-12-25): this project is non-commercial. It exists to provide ChatGPT with timely, source-attributed cryptocurrency market data so that analysis and research can use fresher evidence and avoid unsupported assumptions. It is not intended to sell data, provide a paid customer feed, execute trades, or operate as a commercial data-redistribution service. The owner has not authorized subscriptions or spending; use genuinely free sources and disclose limits.
+
+This purpose does not make every provider's terms automatically permissive. Distinguish private/internal AI research use from data displayed or redistributed to the public. Confirm the intended exposure and each source's licence before enabling or claiming public redistribution rights. Treat exchange-origin data, aggregator-derived rankings, reference rates, and analytics as separate source classes with independent attribution, freshness, and licensing rules.
+
 ## Principles
 - Accuracy and provenance before speed or presentation.
 - Exchange-specific data remains separated and attributable.
