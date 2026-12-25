@@ -50,6 +50,7 @@ _MULTI_TIMEFRAME_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_S
 HOMEPAGE_SIGNAL_SYMBOLS = ("BTCUSDT", "ETHUSDT", "BNBUSDT", "XRPUSDT", "SOLUSDT")
 HOMEPAGE_SIGNAL_CACHE_TTL_SECONDS = 300
 HOMEPAGE_SIGNAL_LOCK_TIMEOUT_SECONDS = 0.25
+HOMEPAGE_SIGNAL_FORCE_REFRESH_COOLDOWN_SECONDS = 60
 _homepage_signal_lock = threading.Lock()
 _homepage_signal_cache: dict = {"cached_at": 0.0, "report": None}
 MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS = 12.0
@@ -868,7 +869,7 @@ def _homepage_signal_for_symbol(symbol: str) -> dict:
 
 
 @app.get("/api/v1/analysis/homepage-signals", tags=["analysis"])
-def get_homepage_market_signals() -> dict:
+def get_homepage_market_signals(force_refresh: bool = Query(default=False)) -> dict:
     """Return cached, source-gated BUY/SELL/HOLD research for the five homepage markets."""
     # Do not let concurrent homepage requests queue indefinitely behind a slow scan.
     if not _homepage_signal_lock.acquire(timeout=HOMEPAGE_SIGNAL_LOCK_TIMEOUT_SECONDS):
@@ -889,10 +890,15 @@ def get_homepage_market_signals() -> dict:
             cached.get("cache_ttl_seconds", HOMEPAGE_SIGNAL_CACHE_TTL_SECONDS)
             if isinstance(cached, dict) else HOMEPAGE_SIGNAL_CACHE_TTL_SECONDS
         )
-        if cached is not None and now - cached_at < cached_ttl:
+        cache_age = max(0.0, now - cached_at)
+        effective_cache_ttl = (
+            min(cached_ttl, HOMEPAGE_SIGNAL_FORCE_REFRESH_COOLDOWN_SECONDS)
+            if force_refresh else cached_ttl
+        )
+        if cached is not None and cache_age < effective_cache_ttl:
             return {
                 **cached, "cache_status": "cached",
-                "cache_age_seconds": round(max(0.0, now - cached_at), 2),
+                "cache_age_seconds": round(cache_age, 2),
             }
 
         futures = {
