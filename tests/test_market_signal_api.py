@@ -246,3 +246,171 @@ def test_signal_handler_returns_hold_for_stale_recent_trade(monkeypatch):
     assert report["signal"] == "HOLD"
     assert report["current_market"]["price"] is None
     assert report["current_market"]["live_verified"] is False
+
+
+def test_market_screen_covers_every_eligible_market_and_ranks_by_quote_volume(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    main._BINANCE_SPOT_MARKET_SCREEN_CACHE.clear()
+    monkeypatch.setattr(main.binance_adapter, "get_exchange_info", lambda: {
+        "source": "Binance Spot public REST API",
+        "source_url": "https://data-api.binance.vision/api/v3/exchangeInfo",
+        "received_at": datetime.now(timezone.utc).isoformat(),
+        "source_timestamp": None,
+        "symbols": [
+            {"symbol": "AAAUSDT", "baseAsset": "AAA", "quoteAsset": "USDT",
+             "status": "TRADING", "isSpotTradingAllowed": True},
+            {"symbol": "BBBUSDT", "baseAsset": "BBB", "quoteAsset": "USDT",
+             "status": "TRADING", "isSpotTradingAllowed": True},
+            {"symbol": "CCCUSDT", "baseAsset": "CCC", "quoteAsset": "USDT",
+             "status": "TRADING", "isSpotTradingAllowed": True},
+        ],
+    })
+    monkeypatch.setattr(main.binance_adapter, "get_all_24h_stats", lambda: {
+        "source_url": "https://data-api.binance.vision/api/v3/ticker/24hr",
+        "received_at": datetime.now(timezone.utc).isoformat(),
+        "symbols": [
+            {"symbol": "AAAUSDT", "quote_volume": "100", "last_price": "1",
+             "price_change_percent": "1", "trade_count": 10,
+             "data_status": "rolling_24h_statistics_unverified", "live_verified": False},
+            {"symbol": "BBBUSDT", "quote_volume": "500", "last_price": "2",
+             "price_change_percent": "-1", "trade_count": 20,
+             "data_status": "rolling_24h_statistics_unverified", "live_verified": False},
+        ],
+    })
+    response = client.get("/api/v1/scanner/binance-spot/screen")
+    assert response.status_code == 200
+    report = response.json()
+    assert report["coverage"]["eligible_total"] == 3
+    assert report["coverage"]["screened"] == 2
+    assert report["coverage"]["ticker_unavailable"] == 1
+    assert [row["symbol"] for row in report["ranked_markets"]] == ["BBBUSDT", "AAAUSDT"]
+    assert report["unavailable_markets"][0]["symbol"] == "CCCUSDT"
+    assert report["ranked_markets"][0]["live_verified"] is False
+
+
+def test_research_batch_returns_resumable_cursor_and_per_symbol_results(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setattr(main, "get_binance_spot_market_screen", lambda: {
+        "generated_at": "2026-12-25T12:00:00+00:00",
+        "coverage": {"eligible_total": 4, "screened": 4},
+        "ranked_markets": [{"symbol": f"COIN{i}USDT"} for i in range(4)],
+    })
+    calls = []
+    def fake_signal(symbol):
+        calls.append(symbol)
+        return {"symbol": symbol, "signal": "HOLD", "execution_enabled": False, "data_quality": {"candle_coverage": "complete", "trade_reference": "fresh_verified"}}
+    monkeypatch.setattr(main, "get_public_market_signal", fake_signal)
+    response = client.get("/api/v1/scanner/binance-spot/research-batch?offset=1&batch_size=2&screen_generated_at=2026-12-25T12%3A00%3A00%2B00%3A00")
+    assert response.status_code == 200
+    report = response.json()
+    assert calls == ["COIN1USDT", "COIN2USDT"]
+    assert report["cursor"] == {
+        "offset": 1, "next_offset": 3, "batch_size": 2,
+        "total_ranked": 4, "finished": False,
+    }
+    assert report["coverage"]["detailed_analysis_complete_this_batch"] == 2
+    assert all(row["status"] == "complete" for row in report["reports"])
+    assert report["coverage"]["detailed_analysis_remaining_after_batch"] == 1
+    assert report["reports"][0]["report"]["signal"] == "HOLD"
+
+
+def test_research_batch_marks_provider_failures_unavailable_and_bounds_batch(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setattr(main, "get_binance_spot_market_screen", lambda: {
+        "generated_at": "2026-12-25T12:00:00+00:00",
+        "coverage": {"eligible_total": 5, "screened": 5},
+        "ranked_markets": [{"symbol": f"COIN{i}USDT"} for i in range(5)],
+    })
+    def fail_signal(symbol):
+        raise main.HTTPException(status_code=503, detail="provider unavailable")
+    monkeypatch.setattr(main, "get_public_market_signal", fail_signal)
+    response = client.get("/api/v1/scanner/binance-spot/research-batch?offset=0&batch_size=3&screen_generated_at=2026-12-25T12%3A00%3A00%2B00%3A00")
+    assert response.status_code == 200
+    report = response.json()
+    assert len(report["unavailable"]) == 3
+    assert report["coverage"]["detailed_analysis_unavailable_this_batch"] == 3
+    assert report["cursor"]["next_offset"] == 3
+    assert report["cursor"]["finished"] is False
+    route = next(route for route in main.app.routes if getattr(route, "path", None) == "/api/v1/scanner/binance-spot/research-batch")
+    batch_size_param = next(param for param in route.dependant.query_params if param.name == "batch_size")
+    assert batch_size_param.field_info.le == 3
+
+
+def test_research_batch_rejects_cursor_from_a_different_screen_snapshot(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setattr(main, "get_binance_spot_market_screen", lambda: {
+        "generated_at": "2026-12-25T12:00:00+00:00",
+        "coverage": {"eligible_total": 1, "screened": 1},
+        "ranked_markets": [{"symbol": "BTCUSDT"}],
+    })
+    response = client.get(
+        "/api/v1/scanner/binance-spot/research-batch?offset=0&batch_size=1"
+        "&screen_generated_at=2026-12-25T11%3A00%3A00%2B00%3A00"
+    )
+    assert response.status_code == 409
+    assert response.json()["detail"]["data_status"] == "cursor_snapshot_mismatch"
+    missing_token = client.get("/api/v1/scanner/binance-spot/research-batch?offset=0&batch_size=1")
+    assert missing_token.status_code == 422
+    with pytest.raises(main.HTTPException) as out_of_range:
+        main.get_binance_spot_research_batch(
+            offset=2, batch_size=1, screen_generated_at="2026-12-25T12:00:00+00:00"
+        )
+    assert out_of_range.value.status_code == 422
+
+
+
+
+def test_research_batch_stops_after_first_provider_restriction(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setattr(main, "get_binance_spot_market_screen", lambda: {
+        "generated_at": "2026-12-25T12:00:00+00:00",
+        "coverage": {"eligible_total": 2, "screened": 2},
+        "ranked_markets": [{"symbol": "BTCUSDT"}, {"symbol": "ETHUSDT"}],
+    })
+    calls = []
+    def restricted_signal(symbol):
+        calls.append(symbol)
+        raise main.HTTPException(
+            status_code=503,
+            detail={"source": "binance", "error": "rate limited", "upstream_status": 429, "retry_after": "30"},
+            headers={"Retry-After": "30"},
+        )
+    monkeypatch.setattr(main, "get_public_market_signal", restricted_signal)
+    response = client.get(
+        "/api/v1/scanner/binance-spot/research-batch?offset=0&batch_size=2"
+        "&screen_generated_at=2026-12-25T12%3A00%3A00%2B00%3A00"
+    )
+    assert response.status_code == 200
+    report = response.json()
+    assert calls == ["BTCUSDT"]
+    assert report["provider_restricted"] is True
+    assert report["cursor"]["next_offset"] == 0
+    assert report["cursor"]["finished"] is False
+    assert [row["symbol"] for row in report["unavailable"]] == ["BTCUSDT", "ETHUSDT"]
+    assert report["unavailable"][1]["reason"] == "not_attempted_after_provider_restriction"
+    assert report["retry_after_seconds"] == 30
+def test_research_batch_surfaces_binance_restriction_and_retry_after(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setattr(main, "get_binance_spot_market_screen", lambda: {
+        "generated_at": "2026-12-25T12:00:00+00:00",
+        "coverage": {"eligible_total": 1, "screened": 1},
+        "ranked_markets": [{"symbol": "BTCUSDT"}],
+    })
+    def restricted_signal(symbol):
+        raise main.HTTPException(
+            status_code=503,
+            detail={"source":"binance","error":"rate limited","upstream_status":429,"retry_after":"45"},
+            headers={"Retry-After":"45"},
+        )
+    monkeypatch.setattr(main, "get_public_market_signal", restricted_signal)
+    response = client.get(
+        "/api/v1/scanner/binance-spot/research-batch?offset=0&batch_size=1"
+        "&screen_generated_at=2026-12-25T12%3A00%3A00%2B00%3A00"
+    )
+    assert response.status_code == 200
+    report = response.json()
+    assert report["provider_restricted"] is True
+    assert report["retry_after_seconds"] == 45
+    assert report["unavailable"][0]["upstream_status"] == 429
+    assert report["cursor"]["next_offset"] == 0
+    assert report["cursor"]["finished"] is False

@@ -103,3 +103,21 @@ Build a reliable, secure cryptocurrency market-data and research workspace for C
 - Verification limitation: GitHub Actions exact-head run 51766287625 failed before runner allocation; job 160032903888 has steps=null. Automated tests were NOT executed and must not be reported as passed. Prior source-level syntax/static checks remain the only local verification.
 - Post-deploy discrepancy requiring follow-up: the web retrieval inspection of the public root URL still returned the previous research-first homepage content even after Render reported the new commit live. This may be retrieval/cache staleness, but end-user browser rendering has not yet been independently confirmed. Ask owner to hard-refresh / use a private tab and capture screenshot if old view persists; then inspect actual response/cache/static asset paths before further changes.
 - Do not redeploy for documentation-only commits; Render autoDeploy is off. Do not modify the separate New-research repository.
+
+
+## 2026-12-25 — Dynamic Binance Spot universe discovery implementation
+- Feature branch: `feat/dynamic-all-market-signal-scanner-20261225` (based on current main before scanner changes).
+- Added `BinanceSpotAdapter.get_exchange_info()` using the public Binance Spot `/api/v3/exchangeInfo` endpoint; response records source URL and receipt time and explicitly remains `live_verified=false`.
+- Added `app/scanner/universe.py` to select `TRADING`, USDT-quoted, Spot-permitted pairs; malformed, duplicate, inactive, non-USDT, Spot-restricted and known leveraged-suffix rows receive exclusion reasons.
+- Added `GET /api/v1/scanner/binance-spot/universe`, with a 60-second process-local cache and no cross-venue fallback.
+- Added focused tests for filtering, malformed exchange metadata, adapter response and API success/provider error handling. Tests are authored but NOT EXECUTED in this environment; GitHub Actions runner provisioning has repeatedly failed before steps, and local clone failed due DNS resolution.
+- This is only the universe-discovery foundation. Broad ticker screening, bounded resumable analysis, durable checkpoints, scan coverage/status, UI integration and live production verification remain incomplete. Do not claim the all-market scanner is complete.
+- No production merge/deploy, Render change, paid resource, secret, or trading functionality was added.
+
+
+### Scanner PR verification update — 2026-12-25
+- Draft PR #103: https://github.com/subediujwal/crypto-live-data-network/pull/103; head `cfd482766cd8303dac003f3e540331d7c472c15f`.
+- Exact-head Actions run `51775885864` completed with failure about eight seconds after starting. The run metadata is available, but the job-detail endpoint returned 404, so runner ID/steps and test execution could not be confirmed. Test status remains NOT VERIFIED.
+- PR #103 received a comment recording the evidence and blocker. Do not merge or deploy based on this run.
+
+- Follow-up documentation commits moved PR #103 head to `7d32519ea850dac33cef00145b63ffd7116e2f78`; the only observed Actions run `51775885864` was for the earlier code head `cfd482766cd8303dac003f3e540331d7c472c15f`. The later docs-only commits did not produce a new workflow run in the inspected results. Exact latest-head CI therefore remains NOT VERIFIED.

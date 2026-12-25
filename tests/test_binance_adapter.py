@@ -270,3 +270,61 @@ def test_http451_access_restriction_pauses_all_binance_endpoints():
         adapter.get_klines("BTCUSDT", "1h", 100)
     assert second.value.status_code == 451
     assert len(calls) == 1
+
+
+def test_get_exchange_info_returns_binance_spot_metadata_without_live_claim():
+    payload = {
+        "timezone": "UTC",
+        "serverTime": 1700000000000,
+        "symbols": [{
+            "symbol": "BTCUSDT", "status": "TRADING",
+            "baseAsset": "BTC", "quoteAsset": "USDT",
+            "isSpotTradingAllowed": True,
+        }],
+    }
+    adapter = BinanceSpotAdapter(http_get=fake_response(payload))
+    result = adapter.get_exchange_info()
+    assert result["exchange"] == "binance"
+    assert result["data_status"] == "exchange_symbol_metadata"
+    assert result["live_verified"] is False
+    assert result["source_timestamp"] is None
+    assert result["symbols"][0]["symbol"] == "BTCUSDT"
+    assert result["source_url"].endswith("/api/v3/exchangeInfo")
+
+
+def test_get_exchange_info_rejects_malformed_metadata():
+    adapter = BinanceSpotAdapter(http_get=fake_response({"symbols": "not-an-array"}))
+    with pytest.raises(ExchangeDataError, match="malformed exchange-info"):
+        adapter.get_exchange_info()
+
+
+def test_get_all_24h_stats_normalizes_all_symbols_and_rejects_bad_rows():
+    payload = [
+        {"symbol": "ETHUSDT", "quoteVolume": "5000", "lastPrice": "2500",
+         "priceChangePercent": "2.5", "count": 200, "openTime": 1700000000000, "closeTime": 1700086399999},
+        {"symbol": "BTCUSDT", "quoteVolume": "9000", "lastPrice": "90000",
+         "priceChangePercent": "-1.25", "count": 500, "openTime": 1700000000000, "closeTime": 1700086399999},
+        {"symbol": "BADUSDT", "quoteVolume": "NaN", "lastPrice": "1",
+         "priceChangePercent": "1", "count": 1, "openTime": 1700000000000, "closeTime": 1700086399999},
+        {"symbol": "NEGATIVEUSDT", "quoteVolume": "-1", "lastPrice": "1",
+         "priceChangePercent": "1", "count": 1, "openTime": 1700000000000, "closeTime": 1700086399999},
+        {"symbol": "FLOATCOUNTUSDT", "quoteVolume": "1", "lastPrice": "1",
+         "priceChangePercent": "1", "count": 1.5, "openTime": 1700000000000, "closeTime": 1700086399999},
+        {"symbol": "ETHUSDT", "quoteVolume": "6000", "lastPrice": "2501",
+         "priceChangePercent": "2.6", "count": 201, "openTime": 1700000000000, "closeTime": 1700086399999},
+        {"symbol": "EXTREMEUSDT", "quoteVolume": "100", "lastPrice": "1",
+         "priceChangePercent": "1", "count": 1, "openTime": 10 ** 1000, "closeTime": 10 ** 1000},
+        None,
+    ]
+    result = BinanceSpotAdapter(http_get=fake_response(payload)).get_all_24h_stats()
+    assert result["symbol_count"] == 2
+    assert [row["symbol"] for row in result["symbols"]] == ["BTCUSDT", "ETHUSDT"]
+    assert result["symbols"][0]["quote_volume"] == "9000"
+    assert result["symbols"][0]["live_verified"] is False
+    assert result["symbols"][0]["window_start"].startswith("2023-11-14T22:13:20")
+    assert result["source_timestamp"] is None
+
+
+def test_get_all_24h_stats_rejects_non_array_payload():
+    with pytest.raises(ExchangeDataError, match="all-symbol"):
+        BinanceSpotAdapter(http_get=fake_response({"symbol": "BTCUSDT"})).get_all_24h_stats()

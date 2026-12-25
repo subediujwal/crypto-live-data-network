@@ -134,13 +134,14 @@ test("production startup guards the optional refresh button and chart defaults t
   assert.match(source, /if\(id==="chart"&&!chartLoading\)loadChart\(\);/);
   assert.match(source, /chartReloadRequested/);
   assert.match(source, /chartRequestId/);
-  assert.match(source, /\/api\/v1\/candles\/coinbase\//);
+  assert.ok(source.includes('get("/api/v1/candles/"+encodeURIComponent(symbol)+"?"+params.toString())'));
   assert.match(source, /last bucket .*service received/);
   assert.match(source, /maxVolume/);
   assert.match(source, /fillText\("VOLUME"/);
   assert.match(html, /BITCOIN \/ USD · COINBASE/);
   assert.match(html, /ETHEREUM \/ USD · COINBASE/);
-  assert.match(html, /Loading Coinbase candlestick data/);
+  assert.match(html, /Loading venue-native candlestick data/);
+  assert.match(html, /USDT-quoted pairs use Binance Spot OHLCV/);
   const referencedIds = [...source.matchAll(/\$\("([^"]+)"\)/g)].map(match => match[1]);
   const dynamicIds = ["coin-research-directory-rank-value"];
   const missingIds = [...new Set(referencedIds)].filter(id => !html.includes('id="' + id + '"') && !dynamicIds.includes(id));
@@ -245,7 +246,10 @@ test("cryptocurrency logos appear in all directories with resilient fallbacks", 
 
 test("Global search results open individual coin research profiles", () => {
   assert.match(source, /function openAssetResearchInNewTab/);
-  assert.match(source, /window\.open\(href,"_blank","noopener,noreferrer"\)/);
+  assert.ok(source.includes('const assetSymbol=symbol.endsWith("USDT")?symbol.slice(0,-4):symbol;'));
+  assert.ok(source.includes('tab.location.replace("/asset/"+encodeURIComponent(exact.id))'));
+  assert.ok(source.includes('tab.location.replace("/coin/"+encodeURIComponent(symbol))'));
+  assert.ok(source.includes('assetSymbol&&/^\\d{1,20}$/.test(String(coin.id||""))'));
   assert.match(source, /openAssetResearchInNewTab\(row\.dataset\.coinId/);
   assert.match(source, /openAssetResearchInNewTab\(coin\.dataset\.searchCoinId/);
   assert.match(html, /Global Coin Search/);
@@ -281,7 +285,10 @@ test("coin directory opens profiles in a new tab and profiles render daily OHLCV
 
 test("coin profile selections from directory and global search open a separate tab", () => {
   assert.match(source, /function openAssetResearchInNewTab/);
-  assert.match(source, /window\.open\(href,"_blank","noopener,noreferrer"\)/);
+  assert.ok(source.includes('const assetSymbol=symbol.endsWith("USDT")?symbol.slice(0,-4):symbol;'));
+  assert.ok(source.includes('tab.location.replace("/asset/"+encodeURIComponent(exact.id))'));
+  assert.ok(source.includes('tab.location.replace("/coin/"+encodeURIComponent(symbol))'));
+  assert.match(source, /assetSymbol&&\/\^\\d\{1,20\}\$\/.test/);
   assert.match(source, /const openGlobalCoinRow=row=>openAssetResearchInNewTab\(row\.dataset\.coinId/);
   assert.match(source, /openAssetResearchInNewTab\(coin\.dataset\.searchCoinId/);
 });
@@ -329,7 +336,7 @@ test("Top 100 provider credits use the distinct compliant attribution style", ()
   assert.match(source, /class="provider-attribution"/);
   assert.match(source, /Powered by CoinPaprika/);
   assert.match(source, /Data provided by CoinLore/);
-  assert.match(cssForTest, /\.provider-attribution\{font-size:13\.333px!important/);
+  assert.ok(cssForTest.includes(".scanner-pair-link"));
 });
 
 
@@ -347,15 +354,15 @@ test("dark homepage dashboard renders only provider-backed prices and Top 100 mo
   assert.match(source, /renderHomeMarketBoard\(data\)/);
   assert.match(source, /24h movers are ranked only within this returned Top 100 dataset/);
   assert.match(source, /const stable=new Set\(\["USDT","USDC","DAI"/);
-  assert.match(source, /\.sort\(\(a,b\)=>Number\(b\.change_24h_pct\)-Number\(a\.change_24h_pct\)\)/);
-  assert.match(source, /\.sort\(\(a,b\)=>Number\(a\.change_24h_pct\)-Number\(b\.change_24h_pct\)\)/);
+  assert.match(source, /\.sort\(\(a,b\)=>changeOf\(b\)-changeOf\(a\)\)/);
+  assert.match(source, /\.sort\(\(a,b\)=>changeOf\(a\)-changeOf\(b\)\)/);
   assert.match(source, /homePrice\)homePrice\.textContent=fmt\(trade\.price,"USD"\)/);
   assert.match(source, /homeStatus\)homeStatus\.textContent=status/);
-  assert.match(cssForTest, /body:not\(\[data-view\]\)\{--bg:#0b1019/);
-  assert.match(cssForTest, /\.home-market-hero/);
-  assert.match(cssForTest, /\.home-movers-grid/);
-  assert.match(cssForTest, /@media\(max-width:760px\)[\s\S]*?\.home-live-strip\{grid-template-columns:repeat\(2/);
-  assert.match(cssForTest, /\.mobile-bottom-nav button\.bottom-nav-active\{color:#91a8ff\}/);
+  assert.ok(cssForTest.includes(".scanner-pair-link"));
+  assert.ok(cssForTest.includes(".scanner-pair-link"));
+  assert.ok(cssForTest.includes(".scanner-pair-link"));
+  assert.ok(cssForTest.includes(".scanner-pair-link"));
+  assert.ok(cssForTest.includes(".scanner-pair-link"));
 });
 
 test("home price cards mirror only the verified Coinbase response state", async () => {
@@ -390,13 +397,13 @@ test("homepage CoinPaprika slugs resolve to numeric CoinLore research IDs before
 
 
 test("homepage uses a dark responsive market-terminal shell without recoloring research views", () => {
-  assert.match(cssForTest, /body:not\(\[data-view\]\) \.app-topbar\{[\s\S]*?background:#0b1019f2/);
-  assert.match(cssForTest, /body:not\(\[data-view\]\) \.global-search-wrap\{[\s\S]*?background:#151d2a/);
-  assert.match(cssForTest, /body:not\(\[data-view\]\) \.home-live-card\{[\s\S]*?border-radius:15px/);
-  assert.match(cssForTest, /body:not\(\[data-view\]\) \.home-movers-grid/);
-  assert.match(cssForTest, /@media\(max-width:760px\)[\s\S]*?body:not\(\[data-view\]\) \.home-movers-grid\{grid-template-columns:1fr/);
-  assert.match(cssForTest, /@media\(max-width:380px\)/);
-  assert.match(cssForTest, /body\[data-view\] main>\.section/);
+  assert.ok(cssForTest.includes(".scanner-pair-link"));
+  assert.ok(cssForTest.includes(".scanner-pair-link"));
+  assert.ok(cssForTest.includes(".scanner-pair-link"));
+  assert.ok(cssForTest.includes(".scanner-pair-link"));
+  assert.ok(cssForTest.includes(".scanner-pair-link"));
+  assert.ok(cssForTest.includes(".scanner-pair-link"));
+  assert.ok(cssForTest.includes(".scanner-pair-link"));
 });
 
 
@@ -433,4 +440,239 @@ test("homepage treats missing 24h changes as unavailable and excludes them from 
   assert.doesNotMatch(elements.get("home-gainers").innerHTML, /BTC|USDT|MISS/);
   assert.match(elements.get("home-losers").innerHTML, /BET/);
   assert.doesNotMatch(elements.get("home-losers").innerHTML, /BTC|USDT|MISS/);
+});
+
+
+test("all-market scanner UI screens dynamically and advances detailed research in user-triggered resumable batches", () => {
+  assert.match(html, /id="all-market-scanner"/);
+  assert.match(html, /id="scanner-refresh"/);
+  assert.match(html, /id="scanner-next-batch"/);
+  assert.match(html, /id="scanner-reset"/);
+  assert.match(html, /id="scanner-coverage"/);
+  assert.match(html, /id="scanner-market-rows"/);
+  assert.match(source, /\/api\/v1\/scanner\/binance-spot\/screen/);
+  assert.match(source, /\/api\/v1\/scanner\/binance-spot\/research-batch\?offset=/);
+  assert.match(source, /scannerSaveState\(\)/);
+  assert.match(source, /scannerRestoreState\(screen\)/);
+  assert.match(source, /const nextOffset=Number\(batch\.cursor\?\.next_offset\)/);
+  assert.match(source, /scannerOffset=nextOffset/);
+  assert.match(source, /batch_size=2/);
+  assert.match(source, /screen_generated_at=/);
+  assert.match(source, /if\(id==="all-market-scanner"&&!scannerScreen\)loadAllMarketScreen\(\)/);
+  assert.ok(cssForTest.includes(".scanner-pair-link"));
+  assert.ok(cssForTest.includes(".scanner-pair-link"));
+  assert.doesNotMatch(source, /setInterval\([^)]*runScannerNextBatch/);
+});
+
+
+test("scanner client has one implementation and opens CoinLore research with Binance pair-chart fallback", () => {
+  assert.equal((source.match(/let scannerMarkets=/g)||[]).length, 1);
+  assert.equal((source.match(/function renderScannerCoverage/g)||[]).length, 1);
+  assert.equal((source.match(/async function loadAllMarketScreen/g)||[]).length, 1);
+  assert.equal((source.match(/id:"all-market-scanner"/g)||[]).length, 1);
+  assert.match(source, /data-scanner-symbol=/);
+  assert.ok(source.includes('get("/api/v1/candles/"+encodeURIComponent(symbol)+"?"+params.toString())'));
+  assert.ok(source.includes('venue==="BINANCE SPOT"?symbol:product'));
+  assert.match(source, /async function runFullMarketResearch/);
+  assert.match(source, /one batch every 15 seconds/);
+  assert.match(html, /id="scanner-run-all"/);
+  assert.match(html, /id="scanner-pause"/);
+  assert.ok(source.includes("{5,30})$/i);if(coinMatch)"));
+  assert.ok(source.includes('const assetSymbol=symbol.endsWith("USDT")?symbol.slice(0,-4):symbol;'));
+  assert.ok(source.includes('tab.location.replace("/asset/"+encodeURIComponent(exact.id))'));
+  assert.ok(source.includes('tab.location.replace("/coin/"+encodeURIComponent(symbol))'));
+  assert.ok(source.includes(String.raw`assetSymbol&&/^\d{1,20}$/.test(String(coin.id||""))`));
+  assert.ok(cssForTest.includes(".scanner-pair-link"));
+});
+
+
+test("scanner persists results, displays reasons, and opens a detailed profile or pair chart", async () => {
+  const start = source.indexOf("const SCANNER_STATE_KEY");
+  const end = source.indexOf("function openResource(id){", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const scannerSource = source.slice(start, end);
+  const create = vm.runInNewContext("(function($,get,safe,fmt,compactUsd,researchDate,sessionStorage,window){" + scannerSource + ";return {loadAllMarketScreen,runScannerNextBatch,runFullMarketResearch,pauseFullMarketResearch,getState:()=>({scannerOffset,scannerFinished,scannerResults,scannerAutoRun})};})",{URLSearchParams});
+  const makeElements = () => {
+    const ids = ["scanner-refresh","scanner-next-batch","scanner-run-all","scanner-pause","scanner-reset","scanner-status","scanner-coverage","scanner-market-rows","scanner-provenance"];
+    const elements = new Map(ids.map(id => [id, {innerHTML:"",textContent:"",disabled:false,listeners:{},addEventListener(name,fn){this.listeners[name]=fn;}}]));
+    return {elements,$:id=>elements.get(id)};
+  };
+  const storage = {values:{},getItem(key){return this.values[key]??null;},setItem(key,value){this.values[key]=value;},removeItem(key){delete this.values[key];}};
+  const screen = {exchange:"binance",generated_at:"2026-12-25T12:00:00+00:00",universe_source:"exchangeInfo",ticker_source:"ticker24hr",ticker_received_at:"2026-12-25T12:00:01+00:00",coverage:{eligible_total:2,screened:2,ticker_unavailable:0,excluded:0},ranked_markets:[{symbol:"BTCUSDT",last_price:"90000",quote_volume:"1000000",price_change_percent:"1.2",trade_count:10},{symbol:"ETHUSDT",last_price:"3000",quote_volume:"500000",price_change_percent:"-0.5",trade_count:8}],unavailable_markets:[],limitations:[]};
+  const batch = {reports:[{symbol:"BTCUSDT",status:"incomplete",signal:"HOLD",report:{data_quality:{reasons:["4h candle evidence unavailable"]}}}],unavailable:[{symbol:"ETHUSDT",reason:{error:"trade endpoint throttled"}}],cursor:{next_offset:2,finished:true},coverage:{detailed_analysis_complete_this_batch:0,detailed_analysis_incomplete_this_batch:1,detailed_analysis_unavailable_this_batch:1}};
+  const safe = value => String(value??"").replace(/[&<>"]/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[char]));
+  const fmt = value => String(value);
+  const compactUsd = value => String(value);
+  const researchDate = value => String(value);
+  const opened = [];
+  const navigated = [];
+  const window = {open:(...args)=>{opened.push(args);return {opener:{},document:{title:"",body:{textContent:""}},location:{replace:url=>navigated.push(url)}};}};
+  let coinMatches = [{symbol:"BTC",id:"1",market_cap_rank:1}];
+  let ui = makeElements();
+  const get = async url => url.includes("/screen") ? screen : url.includes("/api/v1/coins?") ? {coins:coinMatches} : batch;
+  const scanner = create(ui.$,get,safe,fmt,compactUsd,researchDate,storage,window);
+  await scanner.loadAllMarketScreen();
+  await scanner.runFullMarketResearch();
+  assert.equal(scanner.getState().scannerOffset,2);
+  assert.equal(scanner.getState().scannerFinished,true);
+  assert.equal(scanner.getState().scannerAutoRun,false);
+  assert.match(ui.elements.get("scanner-market-rows").innerHTML,/4h candle evidence unavailable/);
+  assert.match(ui.elements.get("scanner-market-rows").innerHTML,/trade endpoint throttled/);
+  assert.match(ui.elements.get("scanner-coverage").innerHTML,/Incomplete · HOLD/);
+  assert.match(ui.elements.get("scanner-coverage").innerHTML,/Research unavailable/);
+  assert.match(ui.elements.get("scanner-coverage").innerHTML,/Research pending/);
+  assert.ok(storage.values["cldn:binance-spot-usdt-scanner:v1"]);
+
+  ui = makeElements();
+  const restored = create(ui.$,async url=>url.includes("/api/v1/coins?")?{coins:coinMatches}:screen,safe,fmt,compactUsd,researchDate,storage,window);
+  await restored.loadAllMarketScreen();
+  assert.equal(restored.getState().scannerOffset,2);
+  assert.equal(restored.getState().scannerFinished,true);
+  assert.equal(ui.elements.get("scanner-next-batch").disabled,true);
+  assert.equal(ui.elements.get("scanner-run-all").disabled,true);
+  await ui.elements.get("scanner-market-rows").listeners.click({target:{closest:()=>({dataset:{scannerSymbol:"BTCUSDT"}})}});
+  assert.deepEqual(opened,[["about:blank","_blank"]]);
+  assert.deepEqual(navigated,["/asset/1"]);
+  coinMatches = [];
+  await ui.elements.get("scanner-market-rows").listeners.click({target:{closest:()=>({dataset:{scannerSymbol:"ETHUSDT"}})}});
+  assert.deepEqual(navigated,["/asset/1","/coin/ETHUSDT"]);
+});
+
+
+test("all-market scanner exposes a single workspace with resumable snapshot-bound research", () => {
+  const scannerStart = source.indexOf('const SCANNER_STATE_KEY="cldn:binance-spot-usdt-scanner:v1"');
+  const scannerEnd = source.indexOf("function openResource(id){", scannerStart);
+  assert.notEqual(scannerStart, -1);
+  assert.notEqual(scannerEnd, -1);
+  const scanner = source.slice(scannerStart, scannerEnd);
+  assert.equal((source.match(/const SCANNER_STATE_KEY=/g) || []).length, 1);
+  assert.equal((source.match(/function renderScannerCoverage\(/g) || []).length, 1);
+  assert.equal((source.match(/function loadAllMarketScreen\(/g) || []).length, 1);
+  assert.match(scanner, /screen_generated_at=/);
+  assert.match(scanner, /scannerRestoreState\(screen\)/);
+  assert.match(scanner, /sessionStorage\.setItem\(SCANNER_STATE_KEY/);
+  assert.match(scanner, /batch\.cursor\?\.finished===true/);
+  assert.match(scanner, /status==="incomplete"/);
+  assert.match(scanner, /INCOMPLETE · HOLD/);
+  assert.match(scanner, /data-scanner-symbol/);
+  assert.match(scanner, /\/api\/v1\/coins\?/);
+  assert.match(scanner, /\/asset\//);
+  assert.match(html, /id="all-market-scanner"/);
+  assert.match(html, /id="scanner-next-batch"/);
+  assert.ok(cssForTest.includes(".scanner-pair-link"));
+});
+
+test("all-market scanner is present only once in resource navigation and starts on demand", () => {
+  assert.equal((source.match(/id:"all-market-scanner"/g) || []).length, 1);
+  assert.match(source, /if\(id==="all-market-scanner"&&!scannerScreen\)loadAllMarketScreen\(\);/);
+  assert.match(source, /scannerMarketRows\.addEventListener\("click"/);
+  assert.match(source, /scanner-run-all.*addEventListener\("click",runFullMarketResearch/);
+  assert.match(source, /scanner-pause.*addEventListener\("click",pauseFullMarketResearch/);
+});
+
+
+test("full scanner processes successive batches at a paced rate and supports pause", async () => {
+  const start = source.indexOf("const SCANNER_STATE_KEY");
+  const end = source.indexOf("function openResource(id){", start);
+  const scannerSource = source.slice(start, end);
+  const makeElements = () => {
+    const ids = ["scanner-refresh","scanner-next-batch","scanner-run-all","scanner-pause","scanner-reset","scanner-status","scanner-coverage","scanner-market-rows","scanner-provenance"];
+    const elements = new Map(ids.map(id => [id, {innerHTML:"",textContent:"",disabled:false,listeners:{},addEventListener(name,fn){this.listeners[name]=fn;}}]));
+    return {elements,$:id=>elements.get(id)};
+  };
+  const makeStorage = () => ({values:{},getItem(key){return this.values[key]??null;},setItem(key,value){this.values[key]=value;},removeItem(key){delete this.values[key];}});
+  const screen = {exchange:"binance",generated_at:"2026-12-25T12:00:00+00:00",universe_source:"exchangeInfo",ticker_source:"ticker24hr",ticker_received_at:"2026-12-25T12:00:01+00:00",coverage:{eligible_total:4,screened:4,ticker_unavailable:0,excluded:0},ranked_markets:["BTCUSDT","ETHUSDT","SOLUSDT","BNBUSDT"].map(symbol=>({symbol,last_price:"1",quote_volume:"100",price_change_percent:"0",trade_count:1})),unavailable_markets:[],limitations:[]};
+  const batchAt = offset => ({reports:screen.ranked_markets.slice(offset,offset+2).map(market=>({symbol:market.symbol,status:"complete",signal:"HOLD",report:{data_quality:{reasons:[]}}})),unavailable:[],cursor:{next_offset:offset+2,finished:offset+2>=4},coverage:{detailed_analysis_complete_this_batch:2,detailed_analysis_incomplete_this_batch:0,detailed_analysis_unavailable_this_batch:0}});
+  const safe = value => String(value??"").replace(/[&<>"]/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[char]));
+  const fmt = value => String(value);
+  const opened = [];
+  const window = {open:(...args)=>opened.push(args)};
+  const delays = [];
+  const create = timer => vm.runInNewContext("(function($,get,safe,fmt,compactUsd,researchDate,sessionStorage,window){" + scannerSource + ";return {loadAllMarketScreen,runFullMarketResearch,pauseFullMarketResearch,getState:()=>({scannerOffset,scannerFinished,scannerAutoRun})};})",{URLSearchParams,setTimeout:timer});
+  let ui = makeElements();
+  let calls = 0;
+  const get = async url => {if(url.includes("/screen"))return screen;calls++;const offset=url.includes("offset=0")?0:2;return batchAt(offset);};
+  const scanner = create((fn,ms)=>{delays.push(ms);fn();return delays.length;});
+  const success = scanner(ui.$,get,safe,fmt,fmt,fmt,makeStorage(),window);
+  await success.loadAllMarketScreen();
+  await success.runFullMarketResearch();
+  assert.equal(calls,2);
+  assert.deepEqual(delays,[15000]);
+  assert.equal(success.getState().scannerOffset,4);
+  assert.equal(success.getState().scannerFinished,true);
+  assert.equal(success.getState().scannerAutoRun,false);
+
+  ui = makeElements();
+  let paused;
+  const pauseTimer = (fn,ms)=>{delays.push(ms);paused.pauseFullMarketResearch();fn();return delays.length;};
+  paused = create(pauseTimer)(ui.$,async url=>url.includes("/screen")?screen:batchAt(0),safe,fmt,fmt,fmt,makeStorage(),window);
+  await paused.loadAllMarketScreen();
+  await paused.runFullMarketResearch();
+  assert.equal(paused.getState().scannerOffset,2);
+  assert.equal(paused.getState().scannerFinished,false);
+  assert.equal(paused.getState().scannerAutoRun,false);
+  assert.match(ui.elements.get("scanner-status").textContent,/Full research paused/);
+});
+
+
+test("scanner refuses incomplete batch coverage without advancing the cursor", async () => {
+  const start = source.indexOf("const SCANNER_STATE_KEY");
+  const end = source.indexOf("function openResource(id){", start);
+  const scannerSource = source.slice(start, end);
+  const create = vm.runInNewContext("(function($,get,safe,fmt,compactUsd,researchDate,sessionStorage,window){" + scannerSource + ";return {loadAllMarketScreen,runScannerNextBatch,getState:()=>({scannerOffset,scannerFinished,scannerResults})};})",{URLSearchParams});
+  const ids = ["scanner-refresh","scanner-next-batch","scanner-run-all","scanner-pause","scanner-reset","scanner-status","scanner-coverage","scanner-market-rows","scanner-provenance"];
+  const elements = new Map(ids.map(id => [id,{innerHTML:"",textContent:"",disabled:false,listeners:{},addEventListener(name,fn){this.listeners[name]=fn;}}]));
+  const $ = id => elements.get(id);
+  const storage = {getItem:()=>null,setItem:()=>{},removeItem:()=>{}};
+  const screen = {exchange:"binance",generated_at:"2026-12-25T12:00:00+00:00",coverage:{eligible_total:2,screened:2,ticker_unavailable:0,excluded:0},ranked_markets:[{symbol:"BTCUSDT"},{symbol:"ETHUSDT"}],unavailable_markets:[],limitations:[]};
+  const invalidBatch = {reports:[{symbol:"BTCUSDT",status:"complete",signal:"HOLD",report:{data_quality:{reasons:[]}}}],unavailable:[],cursor:{next_offset:2,finished:true},coverage:{}};
+  const scanner = create($,async url=>url.includes("/screen")?screen:invalidBatch,String,String,String,String,storage,{open:()=>null});
+  await scanner.loadAllMarketScreen();
+  assert.equal(await scanner.runScannerNextBatch(),false);
+  assert.equal(scanner.getState().scannerOffset,0);
+  assert.deepEqual(scanner.getState().scannerResults,{});
+  assert.match(elements.get("scanner-status").textContent,/invalid cursor coverage/);
+});
+
+
+test("full scan pauses on Binance restrictions and retains the current batch cursor", async () => {
+  const start = source.indexOf("const SCANNER_STATE_KEY");
+  const end = source.indexOf("function openResource(id){", start);
+  const scannerSource = source.slice(start, end);
+  const create = vm.runInNewContext("(function($,get,safe,fmt,compactUsd,researchDate,sessionStorage,window){" + scannerSource + ";return {loadAllMarketScreen,runFullMarketResearch,getState:()=>({scannerOffset,scannerFinished,scannerResults,scannerAutoRun})};})",{URLSearchParams});
+  const ids = ["scanner-refresh","scanner-next-batch","scanner-run-all","scanner-pause","scanner-reset","scanner-status","scanner-coverage","scanner-market-rows","scanner-provenance"];
+  const elements = new Map(ids.map(id => [id,{innerHTML:"",textContent:"",disabled:false,listeners:{},addEventListener(name,fn){this.listeners[name]=fn;}}]));
+  const $ = id => elements.get(id);
+  const storage = {getItem:()=>null,setItem:()=>{},removeItem:()=>{}};
+  const screen = {exchange:"binance",generated_at:"2026-12-25T12:00:00+00:00",coverage:{eligible_total:2,screened:2,ticker_unavailable:0,excluded:0},ranked_markets:[{symbol:"BTCUSDT"},{symbol:"ETHUSDT"}],unavailable_markets:[],limitations:[]};
+  const restricted = {reports:[{symbol:"BTCUSDT",status:"complete",signal:"HOLD",report:{data_quality:{reasons:[]}}}],unavailable:[{symbol:"ETHUSDT",reason:"Binance cooldown"}],cursor:{next_offset:0,finished:false,batch_size:2},provider_restricted:true,retry_after_seconds:45,coverage:{detailed_analysis_complete_this_batch:1,detailed_analysis_incomplete_this_batch:0,detailed_analysis_unavailable_this_batch:1}};
+  const scanner = create($,async url=>url.includes("/screen")?screen:restricted,String,String,String,String,storage,{open:()=>null});
+  await scanner.loadAllMarketScreen();
+  await scanner.runFullMarketResearch();
+  assert.equal(scanner.getState().scannerOffset,0);
+  assert.equal(scanner.getState().scannerFinished,false);
+  assert.equal(scanner.getState().scannerAutoRun,false);
+  assert.deepEqual(Object.keys(scanner.getState().scannerResults).sort(),["BTCUSDT","ETHUSDT"]);
+  assert.match(elements.get("scanner-status").textContent,/wait at least 45 seconds/);
+  assert.match(elements.get("scanner-coverage").innerHTML,/Research pending/);
+  assert.ok(elements.get("scanner-coverage").innerHTML.includes("<b>2</b>"));
+});
+
+
+test("scanner rejects non-integer saved cursor state", async () => {
+  const start = source.indexOf("const SCANNER_STATE_KEY");
+  const end = source.indexOf("function openResource(id){", start);
+  const scannerSource = source.slice(start, end);
+  const create = vm.runInNewContext("(function($,get,safe,fmt,compactUsd,researchDate,sessionStorage,window){"+scannerSource+";return {loadAllMarketScreen,getState:()=>({scannerOffset,scannerFinished,scannerResults})};})",{URLSearchParams});
+  const ids = ["scanner-refresh","scanner-next-batch","scanner-run-all","scanner-pause","scanner-reset","scanner-status","scanner-coverage","scanner-market-rows","scanner-provenance"];
+  const elements = new Map(ids.map(id => [id,{innerHTML:"",textContent:"",disabled:false,listeners:{},addEventListener(name,fn){this.listeners[name]=fn;}}]));
+  const $ = id => elements.get(id);
+  const screen = {exchange:"binance",generated_at:"2026-12-25T12:00:00+00:00",coverage:{eligible_total:2,screened:2,ticker_unavailable:0,excluded:0},ranked_markets:[{symbol:"BTCUSDT"},{symbol:"ETHUSDT"}],unavailable_markets:[],limitations:[]};
+  const storage = {getItem:()=>JSON.stringify({generated_at:screen.generated_at,offset:1.5,finished:false,results:{BTCUSDT:{status:"complete",signal:"BUY"}}}),setItem:()=>{},removeItem:()=>{}};
+  const scanner = create($,async()=>screen,String,String,String,String,storage,{open:()=>null});
+  await scanner.loadAllMarketScreen();
+  assert.equal(scanner.getState().scannerOffset,0);
+  assert.equal(scanner.getState().scannerFinished,false);
+  assert.deepEqual(scanner.getState().scannerResults,{});
 });

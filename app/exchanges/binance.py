@@ -162,6 +162,29 @@ class BinanceSpotAdapter:
             raise ExchangeDataError(f"Binance response contains an invalid {field}.")
         return str(number)
 
+    def get_exchange_info(self) -> dict:
+        """Fetch Binance Spot symbol metadata for dynamic, venue-native universe discovery.
+
+        This endpoint describes market eligibility, not prices or trade freshness.
+        The caller must filter status, quote asset and Spot permission explicitly.
+        """
+        url = f"{self.base_url}/api/v3/exchangeInfo"
+        payload = self._get_json(url)
+        if not isinstance(payload, dict) or not isinstance(payload.get("symbols"), list):
+            raise ExchangeDataError("Binance returned malformed exchange-info metadata.")
+        received = datetime.now(timezone.utc)
+        return {
+            "exchange": self.exchange,
+            "source": self.source,
+            "source_url": url,
+            "received_at": received.isoformat(),
+            "source_timestamp": None,
+            "data_status": "exchange_symbol_metadata",
+            "live_verified": False,
+            "symbols": payload["symbols"],
+            "fallback": None,
+        }
+
     def get_recent_trade(self, symbol: str, max_age_seconds: int = 30) -> dict:
         """Fetch the latest public trade and verify freshness against its event time."""
         normalized = self._validate_symbol(symbol)
@@ -253,6 +276,73 @@ class BinanceSpotAdapter:
             "freshness": {"age_ms": None, "reason": "The rolling 24-hour ticker has window boundaries but no latest-trade event timestamp."},
             "fallback": None,
         }
+
+
+    def get_all_24h_stats(self) -> dict:
+        """Fetch the venue-wide rolling 24-hour ticker snapshot in one public request.
+
+        Binance does not attach a latest-trade event timestamp to these rolling
+        statistics. This is screening evidence only, never live-trade verification.
+        """
+        url = f"{self.base_url}/api/v3/ticker/24hr"
+        payload = self._get_json(url)
+        if not isinstance(payload, list):
+            raise ExchangeDataError("Binance returned an invalid all-symbol 24-hour ticker payload.")
+        received = datetime.now(timezone.utc)
+        rows = []
+        seen = set()
+        for item in payload:
+            if not isinstance(item, dict):
+                continue
+            symbol = item.get("symbol")
+            if not isinstance(symbol, str) or not re.fullmatch(r"[A-Z0-9]{5,30}", symbol):
+                continue
+            if symbol in seen:
+                continue
+            seen.add(symbol)
+            try:
+                quote_volume = self._decimal(item.get("quoteVolume"), "quote volume")
+                last_price = self._decimal(item.get("lastPrice"), "last price", positive=True)
+                change_percent = Decimal(str(item.get("priceChangePercent")))
+                raw_count = item.get("count")
+                raw_open_time, raw_close_time = item.get("openTime"), item.get("closeTime")
+                integer_fields = (raw_count, raw_open_time, raw_close_time)
+                if any(
+                    isinstance(value, bool)
+                    or not isinstance(value, (int, str))
+                    or (isinstance(value, str) and not re.fullmatch(r"\d+", value))
+                    for value in integer_fields
+                ):
+                    continue
+                trade_count = int(raw_count)
+                open_time_ms, close_time_ms = int(raw_open_time), int(raw_close_time)
+                if (not change_percent.is_finite() or Decimal(quote_volume) < 0
+                        or trade_count < 0 or open_time_ms < 0 or close_time_ms < open_time_ms):
+                    continue
+                window_start = datetime.fromtimestamp(open_time_ms / 1000, timezone.utc).isoformat()
+                window_end = datetime.fromtimestamp(close_time_ms / 1000, timezone.utc).isoformat()
+            except (ExchangeDataError, InvalidOperation, TypeError, ValueError, OverflowError, OSError):
+                continue
+            rows.append({
+                "symbol": symbol,
+                "quote_volume": quote_volume,
+                "last_price": last_price,
+                "price_change_percent": str(change_percent),
+                "trade_count": trade_count,
+                "window_start": window_start,
+                "window_end": window_end,
+                "data_status": "rolling_24h_statistics_unverified",
+                "live_verified": False,
+            })
+        rows.sort(key=lambda row: row["symbol"])
+        return {
+            "exchange": self.exchange, "source": self.source, "source_url": url,
+            "received_at": received.isoformat(), "source_timestamp": None,
+            "data_status": "rolling_24h_ticker_snapshot",
+            "live_verified": False, "symbol_count": len(rows), "symbols": rows,
+            "fallback": None,
+        }
+
 
     def get_price(self, symbol: str) -> dict:
         normalized = self._validate_symbol(symbol)

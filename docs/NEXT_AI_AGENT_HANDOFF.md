@@ -1330,3 +1330,285 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Render confirms the new instance started, passed `/api/v1/health` checks, and returned HTTP 200 for its root-page health request. No user-originated request for the new fingerprinted asset URLs has yet appeared in the logs, so actual client-side rendering remains pending confirmation.
 - GitHub Actions run `51767951275` failed before runner allocation: job `160038259784` has `steps=[]`, `runner_id=0`, and no runner name. Automated tests were NOT executed; do not claim they passed. The regression test is committed at `tests/test_homepage_cache_busting.py`.
 - Next verification: owner should open the production homepage once after this release. Check Render logs for HTTP 200 on the two fingerprinted static asset URLs; if they appear, the browser fetched the new CSS and JavaScript. Ask the owner whether the redesigned dark dashboard is now visible. Do not make another deployment unless evidence shows a remaining defect.
+
+
+## 2026-12-25 — Scanner implementation continuation
+
+- Work branch: `feat/dynamic-all-market-signal-scanner-20261225`.
+- Implemented first vertical slice: Binance public exchange-info adapter; pure dynamic Spot/USDT eligibility filter; `GET /api/v1/scanner/binance-spot/universe`; 60-second process-local cache; focused adapter/filter/API tests; README and design progress updated.
+- Exact changes are in `app/exchanges/binance.py`, `app/scanner/__init__.py`, `app/scanner/universe.py`, `app/main.py`, `tests/test_binance_adapter.py`, `tests/test_binance_universe.py`, `tests/test_app_features.py`, `README.md`, and `docs/ALL_MARKET_SCANNER_DESIGN.md`.
+- The universe endpoint only discovers market eligibility; it does not fetch ticker prices or produce signals. `live_verified=false` is intentional. The leveraged-token suffix filter is heuristic and needs provider-metadata review.
+- Tests have not been executed. Local clone failed because github.com DNS was unavailable; Actions runner provisioning has repeatedly failed with runner ID 0/zero steps on recent runs.
+- Next: inspect latest branch diff and CI; run focused tests and full pytest when runner/local execution becomes available. Then implement broad 24h ticker snapshot screening, request-budget limits, and coverage accounting before bounded detailed-analysis batches. Do not run the whole universe synchronously in homepage requests. No production merge/deploy without explicit approval.
+
+
+### PR #103 exact-head CI blocker
+
+- Draft PR #103 is open on `feat/dynamic-all-market-signal-scanner-20261225`, head `cfd482766cd8303dac003f3e540331d7c472c15f`.
+- Actions run `51775885864` ended in failure roughly eight seconds after starting. Job details returned 404, so the exact runner allocation and executed steps could not be verified. Treat tests as NOT VERIFIED; do not infer source assertions failed or passed.
+- Local clone was unavailable because github.com DNS resolution failed. PR comment `8064380082` records this evidence. Next agent should recheck exact-head Actions and attempt focused tests when execution is available before further expansion or merge.
+
+- Latest PR #103 branch head after recording the CI blocker is `7d32519ea850dac33cef00145b63ffd7116e2f78`. Run `51775885864` was for prior code head `cfd482766cd8303dac003f3e540331d7c472c15f`; no later exact-head workflow run was returned after docs-only commits. Re-run CI or otherwise verify exact latest head before considering the PR ready.
+
+
+## 2026-12-25 — All-market scanner implementation expanded
+
+- Continue on feat/dynamic-all-market-signal-scanner-20261225; draft PR #103 remains open against main.
+- Added BinanceSpotAdapter.get_all_24h_stats() to obtain and validate one venue-wide Binance Spot rolling 24-hour ticker snapshot. It preserves provenance and explicitly does not claim latest-trade verification.
+- Added GET /api/v1/scanner/binance-spot/screen: dynamically discovers eligible Binance Spot USDT markets, matches every eligible symbol to the all-symbol 24h ticker snapshot, reports missing ticker rows, and ranks by quote volume.
+- Added GET /api/v1/scanner/binance-spot/research-batch?offset=N&batch_size=2: advances strict existing 1h/4h/1d Binance Spot plus fresh same-symbol trade analysis in batches capped at 3. It returns next_offset for caller-managed resumption and distinguishes complete evidence from incomplete HOLD reports and provider-unavailable symbols. A HOLD can be a complete research outcome only when the three timeframe candle coverage is complete and the same-symbol trade is fresh/verified.
+- Added tests in tests/test_binance_adapter.py and tests/test_market_signal_api.py; updated README, design and implementation audit.
+- Important: this is not complete. Homepage UI integration and automatic client iteration through batches remain outstanding. Cursor is stateless/caller-managed; no durable server checkpoint or background worker exists. Screen cache is process-local for up to six hours; batch API requires the screen_generated_at snapshot token and rejects stale cursors with HTTP 409. Initial universe is Binance Spot USDT only. No production changes.
+- Test status remains NOT VERIFIED until Actions executes on the exact latest PR head and outputs real test steps/results. Prior run 51775885864 was for an older code head and cannot verify this work. Do not merge or deploy until reviewed and verified.
+- Next steps: (1) finish/verify test code and exact-head Actions; (2) build responsive UI showing full screen, per-symbol status/reasons, coverage and pagination; (3) persist cursor client-side and loop batches with explicit user/server request budgets; (4) aggregate scan-run coverage; (5) browser test desktop/mobile; (6) verify production endpoints only after a separately authorized release. Keep autoDeploy=false.
+
+
+## 2026-12-25 — Scanner workspace UI added
+
+- Feature branch now adds an All-market coin scanner workspace in app/web/index.html, app/web/app.js and app/web/styles.css. It displays coverage cards, ranked Binance Spot USDT markets, ticker-unavailable rows and per-symbol research outcomes.
+- The workspace loads the all-market screen when the user opens it or presses Refresh. Research advances only when the user presses Research next batch; each call requests two symbols. This is deliberate to avoid an uncontrolled high-volume full-universe request loop.
+- Cursor and result summaries are saved in sessionStorage and restored only if the screen generated_at timestamp matches. A refreshed screen resets stale cursor progress. This is browser-tab session persistence, not a durable server checkpoint.
+- Frontend regression test added to tests/frontend_market_data.test.cjs. CSS includes responsive layout for mobile and desktop. Static tests and browser behavior remain unverified until CI/browser execution is available.
+- The latest observed failed Actions run 51776835369 targeted code head b85b32b38901076ddca1dfad926331caf1587bdb. Workflow job detail lookup returned 404 and no steps/logs were available; treat as NOT VERIFIED. A further run 51776840923 was queued. Recheck Actions for the exact current branch head before any merge.
+- Remaining: inspect final diff for frontend/backend issues; obtain real CI execution; test screen and batch endpoints against Binance from an authorized test/development environment; browser-smoke desktop/mobile; confirm scan cursor and coverage behavior; add durable aggregate scan-run status if feasible within free-tier limits; only then seek release approval. PR #103 remains draft and no production deployment has occurred.
+
+
+## 2026-12-25 — Exact scanner UI head CI blocker
+
+- Exact feature head `03a7eababee1e7fccc3647b9b2a4e11580a2f5a8` was checked by Actions run `51776924881`; run conclusion failure. Job `160067120451` returned steps=null; job-log download returned 404 / BlobNotFound. No tests ran or no test steps are exposed; do not infer source-level failure or pass. Automated verification remains NOT VERIFIED.
+- PR comment `8064544857` documents the evidence. Avoid more duplicate Actions attempts until runner allocation becomes available. The PR is still draft.
+- Latest code/UI implementation in the feature branch includes dynamic universe, all-symbol 24h screen, ranked market list, per-symbol ticker gaps, bounded cursor-based research batches, responsive UI, sessionStorage cursor/results and regression tests. Latest code head before the documentation-only CI note: `03a7eababee1e7fccc3647b9b2a4e11580a2f5a8`; latest code changes are unchanged by the following docs-only commits.
+- Remaining blockers: exact tests need a functioning runner/local Python environment; browser visual/interaction testing; live test endpoint verification; no durable server checkpoint/aggregate run record; scope is Binance Spot USDT only. PR #103 stays draft; do not merge/deploy without verification and explicit release approval.
+
+
+## 2026-12-25 — Stable snapshot and latest CI result
+
+- Market-screen cache is six hours process-local to keep the ranked universe stable while the user pages through batches. The research-batch endpoint accepts screen_generated_at and returns HTTP 409 cursor_snapshot_mismatch if the snapshot has changed. UI submits this token and tells the user to refresh instead of silently advancing a stale offset.
+- Bulk 24h ticker adapter now validates openTime/closeTime/count types and reports the rolling ticker window boundaries. The ticker remains not live-verified.
+- Latest code head with UI and snapshot hardening: `2bf6edd5d0555dc64246f1c433d1901ea9e978ed`. Actions run `51777164624` ended failure; job `160067879734` returned steps=null. No test steps/output are available. Test status is NOT VERIFIED. PR comment `8064587757` records this.
+- Commits after that code head are documentation-only. Do not merge PR #103 or deploy while test execution and browser checks remain unverified. No production changes were made.
+
+
+## 2026-12-25 — Latest scanner adapter edge-case review
+
+- Bulk ticker adapter converts 24-hour window boundaries inside per-row validation and skips out-of-range timestamp rows rather than failing the whole snapshot. Quote-volume ranking now uses Decimal rather than float to avoid overflow/precision loss.
+- Regression fixture includes an extreme timestamp row.
+- Latest code head `e5a4758272cac370cae85b331c4273eafae51f88`: Actions run `51777381320` failed; job `160068570960` has steps=null. No test steps or output are available. Tests remain NOT VERIFIED. PR comment `8064615946` records the exact evidence.
+- The subsequent audit/handoff commits are documentation-only. Keep PR #103 draft. No merge or production deployment until tests actually execute, UI/browser behavior is checked, and endpoint behavior is verified.
+
+
+## 2026-12-25 — Scanner UI defect remediation and remaining verification
+
+- Latest frontend review found duplicate scanner UI implementations in `app/web/app.js`; this would have caused duplicate top-level lexical declarations and a parse-time failure. Removed the stale block and duplicate navigation entry. Confirmed statically that the branch now contains exactly one scanner state declaration, one coverage renderer, one screen loader and one resource-menu item.
+- Pair symbols in the scanner are now buttons that open `/coin/{symbol}` in a new tab. The pair chart loads Binance Spot candles for USDT-quoted pairs and uses the existing Coinbase path for USD-quoted pairs. Added accessible focus styles and frontend regression assertions.
+- Cache-busting query strings updated for both static assets.
+- Local clone/test execution is blocked by github.com DNS resolution failure in this environment. Prior GitHub Actions attempts returned failed jobs without steps/logs. A queued run for the preceding code head must be inspected; then confirm Actions for the final head.
+- Required next: run Python and Node test suites with visible test output; check the scanner screen and batch endpoints from a reachable development environment; verify cursor restore and 409 handling; browser-smoke desktop and mobile; inspect chart links for representative Binance USDT pairs; record exact evidence. Production is unchanged and Render auto-deploy remains disabled. Do not merge/deploy until verification and separate release approval.
+
+
+## 2026-12-25 — Mandatory cursor token and chart path verification
+
+- Research-batch API now requires screen_generated_at; omitted token is rejected with 422, and mismatched snapshot is rejected with 409. Updated API tests and README.
+- Pair selection opens /coin/{symbol} in a new tab; USDT pair chart requests use Binance Spot candles, USD pair charts continue using Coinbase. JavaScript source and frontend test source passed V8 syntax parsing only; no project tests have executed successfully yet.
+- Latest Actions run inspected: 51777728867 for earlier head, conclusion failure; job 160069708598 had steps=null, and log download returned 404 BlobNotFound. Exact latest-head tests remain NOT VERIFIED. Local clone remains blocked by github.com DNS. Browser and live API checks pending.
+- No merge, deployment, paid resource or Render configuration change. Preserve autoDeploy disabled and keep PR #103 draft until actual test output and browser/API verification exist.
+
+
+## 2026-12-25 — Scanner provider-load guard
+
+- Added shared process-local request budgets: scanner screen 2/minute and research batch 6/minute, with regression coverage. This protects the free single-instance API from repeated public refresh/batch calls. Quotas are instance-local and not a distributed or per-user quota.
+- When rate-limited, retain the cursor and honor Retry-After; no tight-loop retries.
+
+
+## 2026-12-25 — Scanner UI smoke-test evidence and release gate
+
+- Isolated V8 UI logic harness passed: screen rendering, incomplete HOLD reasons, unavailable reasons, same-snapshot session restore, finished cursor state and separate-tab Binance pair chart navigation. app.js and frontend test file passed syntax parsing. This is not the full Node/Python test suite and not a browser test.
+- Exact latest branch head: 0b67e4d5e2a2b4c584ae0fc3dec3fe7ca4f34192. No Actions run is currently returned for this head. Prior run 51777917421 on earlier head 2957c3bfcf5d83497c9207e448598d8a954895f2 failed with steps=null and no downloadable logs. Automated tests remain NOT VERIFIED. Local clone remains blocked by github.com DNS.
+- Render remains on production main commit fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11; autoDeploy=no, trigger=off. Scanner changes are not deployed. Public health endpoint inaccessible from current verification environment. No merge or deployment.
+- Next: obtain exact-head CI test output, run Python + Node suites, browser test on desktop/mobile, verify API against Binance from reachable test environment, then seek release authorization before production deployment.
+
+
+### CI evidence correction
+
+- Exact code head 0b67e4d5e2a2b4c584ae0fc3dec3fe7ca4f34192 has Actions run 51778150241, conclusion failure, job 160071075688 with steps=null; logs returned 404 BlobNotFound. No test execution evidence; status NOT VERIFIED. Current branch head after the following docs update is 95ff72641846e6717340885b5dc00b0420624676.
+
+
+## 2026-12-25 — Pair chart labels and latest Actions evidence
+
+- Chart labels/help text now distinguish Binance Spot USDT candles from Coinbase USD candles. Frontend regression expectations updated. JavaScript syntax parsing passes for app.js and frontend test source; isolated scanner UI harness passed earlier.
+- Actions run 51778314992 for code head b59173906ec7a47603d168e23b78c77b341b06c3 concluded failure; job 160071589825 returned steps=null; log download returned 404 BlobNotFound. No executed test output is available. Keep tests NOT VERIFIED; this is neither a source-test failure nor a pass.
+- Continue to require exact-head CI, full Python/Node test suites, browser desktop/mobile checks and live endpoint verification before merge/release.
+
+
+## 2026-12-25 — Current scanner continuation checkpoint
+
+- Branch: feat/dynamic-all-market-signal-scanner-20261225; PR #103 remains draft.
+- Frontend duplicate scanner code was removed. One implementation is left, with snapshot timestamp submitted on every batch, sessionStorage restore of cursor/results, per-outcome coverage and separate-tab exact-symbol research-profile resolution.
+- Pair links first query /api/v1/coins for an exact symbol match, then open /asset/{id}; this uses the existing profile experience and its available daily candlestick history. Verify profile resolution for representative Binance-only assets; provider profile/chart availability may differ from Binance market availability.
+- Added static frontend regressions and keyboard focus styling; updated cache-busting query strings and test assertions. V8 syntax parsing passed for app.js and frontend test source. This is syntax-only validation.
+- Exact head 72538ed24c23d2cfb246095e7f07fba7e5ed212f had no Actions push run and no combined commit checks returned. Python and Node test suites are NOT VERIFIED. Browser and API tests remain pending.
+- Do not merge/deploy until test execution, browser desktop/mobile checks, and real API verification. Preserve Render autoDeploy=no / autoDeployTrigger=off; no deployment has occurred.
+
+
+## 2026-12-25 — Scanner profile navigation correction
+
+- Fixed scanner pair click lookup to search CoinLore by the base asset (BTC from BTCUSDT), not the full trading pair. Exact numeric CoinLore ID opens the detailed `/asset/{id}` profile in a separate tab; missing profile/search failure falls back to `/coin/{symbol}` Binance Spot candlestick chart.
+- Fixed scanner numeric-ID regex and aligned pair route/input validation to 30-character Binance symbols.
+- Actual frontend regression test callback and structural assertions passed in isolated V8 harness; JavaScript syntax checks pass. Full Node/Python suites remain unverified.
+- Actions run 51778812969 for head 565dd8ab1fb5fe63b32de9b6337ae9abf12f04c9 failed with steps=null; job log 404 BlobNotFound. No test execution evidence. Keep PR draft; browser/live API checks remain pending.
+
+
+## 2026-12-25 — Latest CI retry
+
+- Latest feature branch head checked: aef4c3258e47ecceccbc16936c6455187558b049. Frontend V8 syntax parsing passes; exact-symbol CoinLore profile ID validation is numeric before opening /asset/{id}. Daily candle coverage is still provider-dependent and must be tested with representative Binance USDT symbols.
+- Actions run 51778807847 was retried; latest job 160073257049 concluded failure with steps null (no runner step records). No test command output is available. Full Python/Node test suites remain NOT VERIFIED.
+- Obtain a runnable CI environment or reproduce the suites in a reachable clone; then browser desktop/mobile and live API checks. Keep PR draft and do not deploy. Preserve Render autoDeploy disabled.
+
+
+## 2026-12-25 — Latest scanner navigation validation
+
+- Corrected scanner profile resolution to search the base asset ticker, not the full Binance pair; exact numeric CoinLore IDs open `/asset/{id}`, with `/coin/{symbol}` Binance Spot chart fallback when no exact profile is available. Pair route/input validation now supports 30-character symbols.
+- Latest code head checked: c58acd4e19017786cb0c9884403c08a75a5cbf45. JavaScript syntax and actual scanner frontend regression callbacks passed in isolated V8 validation. Full Node/Python test suites and browser checks remain unexecuted.
+- No exact-head Actions run is returned for the current documentation successor. Previous run 51778812969 on head 565dd8ab1fb5fe63b32de9b6337ae9abf12f04c9 failed with steps=null and 404 BlobNotFound. CI remains NOT VERIFIED.
+- Production unchanged; Render autoDeploy remains disabled. Continue only after exact CI, full suites, browser tests and live endpoint checks become available.
+
+
+## 2026-12-25 — Render deployment guard confirmation
+
+- Re-read Render service `srv-dcme15bl550s738dak50`: branch main, autoDeploy=no, autoDeployTrigger=off. Latest live deployment commit is `fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11`. No scanner code is in production.
+- No Render settings, deployment, paid resource or plan were changed. Keep this guard until explicit release authorization.
+- Feature branch head at this checkpoint: 0f5f14e6d05e7c02faa02dcef1bbb03e7512126c. Exact-head CI, browser, and API verification remain unresolved.
+
+
+## 2026-12-25 — CI runner blocker: exact evidence and help needed
+
+- Scanner code head 67104096765bbd92091a4e294000c32a7cd793dd; workflow `.github/workflows/tests.yml` runs checkout, Python 3.12, `python -m pip install -e ".[dev]"`, `node --check app/web/app.js`, `pytest -q`, and `node --test tests/frontend_market_data.test.cjs` on ubuntu-latest.
+- Exact-head Actions run 51779034237 failed; job 160073871343 returned steps=null and logs 404 BlobNotFound. No test command ran. Local clone also fails on github.com DNS. CI remains NOT VERIFIED.
+- Help needed: ask another agent/operator to inspect hosted Actions runner availability/provisioning without upgrading or spending; or run the exact workflow commands in an already available environment and return complete output. Do not bypass or skip tests.
+- Isolated V8 syntax/UI checks pass, but no full suites/browser/live endpoint checks. Keep PR #103 draft; production stays unchanged and autoDeploy off.
+
+
+## 2026-12-25 — Scanner UI batch-size correction checkpoint
+- Found a mismatch during re-review: scanner UI requested three symbols per research batch while the regression test and documented user-facing behavior expected two. Corrected the UI query to `batch_size=2` in commit `1d3044dcb9214bfaf753a2369ffbce5372811812`.
+- Fetched current branch app.js and frontend regression test after the commit; confirmed UI query is batch_size=2, no batch_size=3 query remains, and test expectation is batch_size=2.
+- Exact-head CI lookup for `1d3044dcb9214bfaf753a2369ffbce5372811812` returned no push/PR runs and no status checks at inspection time. Prior docs head `a251cc9d9f7fde153e88a97b595ee8e5425bca54` had runs `51778986781` and `51778988868` fail with jobs returning `steps=null`; no test commands or logs were available. Tests remain NOT VERIFIED.
+- Continue by inspecting the exact current branch head, then pursue real execution of `python -m pip install -e ".[dev]"`, `node --check app/web/app.js`, `pytest -q`, and `node --test tests/frontend_market_data.test.cjs` on a functioning existing runner/local environment. Do not spend or upgrade. Also complete browser desktop/mobile and reachable development API checks, especially exact-symbol profile lookup and Binance Spot pair candles.
+- PR #103 stays draft. Production remains unchanged; keep Render auto-deploy off and do not deploy without explicit user approval.
+
+
+## 2026-12-25 — Latest exact-head CI failure after scanner correction
+- Latest branch head before this handoff update: `20c14f151d968f80d7eb470b665141a8284022d8`.
+- Actions push run `51779391522` completed with failure; job `160075038531` returned no steps. Job log fetch returned HTTP 404 `BlobNotFound`. No evidence that checkout, package install, pytest, or Node tests started. Test status remains NOT VERIFIED; do not describe this as code tests failing or passing.
+- No repeated retry was started. Next operator needs an existing functioning hosted/local runner (without spending/upgrading) to run the exact workflow commands and return complete output. Then do desktop/mobile browser checks and real scanner API/profile/chart checks on a reachable development deployment.
+- PR #103 remains draft; production remains on main with Render auto-deploy disabled. Do not merge or deploy until verification and explicit deployment approval gates are satisfied.
+
+
+## 2026-12-25 — User-started paced full research
+
+- Added Run full research / Pause controls. Full scan is user-started in the browser, processes up to three pairs per batch every 15 seconds (~4 batches/minute), and stops on provider error, stale snapshot, cursor non-advancement or pause. Keep the tab open; manual batch remains available. No server-side background worker or auto-start.
+- Added regression test for two-batch completion, 15-second pacing and pause. Actual scanner UI test callbacks pass in isolated V8 harness; full test suites still unverified because Actions runner jobs have steps=null and local clone DNS fails.
+
+
+## 2026-12-25 — Batch coverage and cursor integrity
+
+- Before saving any batch, the frontend now validates next_offset bounds/progression, exact per-symbol outcome coverage (no missing/duplicate/unexpected symbols), allowed report statuses, and that finished=true reaches the end of the screen. Invalid responses do not advance the cursor or store partial results.
+- UI full-scan currently requests two symbols per batch every 15 seconds (~8 symbols/minute), below shared 6-request/minute batch quota. API supports max three per request.
+- Added invalid-coverage regression. Isolated V8 tests passed for invalid cursor rejection, full scan pacing, pause, state restore and profile/chart navigation. Full suite remains NOT VERIFIED.
+
+
+## 2026-12-25 — Full-scan and cursor guard CI checkpoint
+
+- Actions run 51779632844 for code head 0f9a50bd5b9ba429e284fd03cb32cae380cbd254 failed with job 160075812604 steps=null; logs 404 BlobNotFound. No test command ran; CI NOT VERIFIED.
+- Isolated V8 checks passed for two-batch full scan/pacing, pause, session restore, profile/chart navigation, evidence reasons and rejection of incomplete cursor coverage without progress.
+- PR stays draft; no merge/deploy. Production autoDeploy off.
+
+
+## 2026-12-25 — Latest Actions runner status
+
+- Documentation head 4d41c24dbedfadeb7317b683f49a5a5d1da6060b run 51779732438 failed with job 160076132934 steps=null and 404 BlobNotFound logs. No tests ran; CI runner provisioning remains the blocker.
+
+
+## 2026-12-25 — Provider restriction handling
+
+- Batch API now includes provider_restricted and retry_after_seconds for Binance 403/418/429/451. Original upstream status and Retry-After are preserved per unavailable symbol.
+- Full browser scan stops on provider restriction, retains the current cursor and displays wait guidance; no automatic retry or alternate-venue bypass. Added API and frontend regression coverage.
+
+
+## 2026-12-25 — Provider restriction and CI checkpoint
+
+- Scanner stops on Binance 403/418/429/451, retains current batch cursor, and surfaces Retry-After; added API and frontend regression tests. Isolated V8 frontend callbacks pass.
+- Actions run 51780120395 for code head 6c80434fc985854ad0bae304307a3d54654695ba failed with empty job steps and 404 BlobNotFound logs. No test command ran. Full pytest/Node suite remains NOT VERIFIED.
+
+
+## 2026-12-25 — Latest exact-head CI checkpoint
+
+- PR head fd8b8f026b521c75e0ed79df7f284ae6dec8011a; Actions run 51780207225 failed with job 160077660707 steps=null and log 404 BlobNotFound. No tests ran; CI remains NOT VERIFIED.
+- Static source checks and isolated V8 frontend callbacks pass, but full Python/Node suites, browser desktop/mobile and live API verification are still outstanding. PR #103 remains draft; production unchanged.
+
+
+## 2026-12-25 — Provider restriction early-stop safeguard
+- During source review, found that the batch endpoint continued with the next symbol after detecting Binance 403/418/429/451. Fixed this: after the first restriction, it stops calling the provider and marks remaining symbols in the selected slice `not_attempted_after_provider_restriction` so response coverage remains explicit.
+- Added regression test `test_research_batch_stops_after_first_provider_restriction`; it verifies no second upstream call is made and the skipped symbol is reported accurately.
+- Commits: `1b20f75749143e471922c54c1f3a983b8778e1d1` and `7a0c5dd4d80acc4fd587cd2696ba69c97d284d29`.
+- Exact-head workflow run `51782680218` failed before job steps; job `160085522498` had `steps=null`; log retrieval returned 404 `BlobNotFound`. No test command ran. Local `git clone` also failed because `github.com` DNS could not resolve. Full Python/Node tests remain NOT VERIFIED.
+- Continue by restoring a functioning GitHub Actions runner or executing the exact branch in a local environment with network/package access. Required commands: `python -m pip install -e ".[dev]"`, `node --check app/web/app.js`, `pytest -q`, and `node --test tests/frontend_market_data.test.cjs`. Capture full logs and exact HEAD SHA. Do not use paid runners or upgrade plans.
+- After tests, complete browser desktop/mobile and live API checks, including full screen coverage, batch continuation and 409 cursor handling, Binance restriction stop behavior, representative exact CoinLore base-symbol profile matching, and Binance Spot candlestick fallback. Keep PR #103 draft until these checks pass; no merge/deployment. Render autoDeploy remains disabled.
+
+## 2026-12-25 — Frontend cursor regression contract and isolated V8 checks
+- Corrected a stale frontend assertion: test expected direct cursor assignment, but implementation now validates `nextOffset` and the entire symbol interval before assigning `scannerOffset=nextOffset`. Regression test updated to assert this safer contract in `131e31349dff22e98880ef2340fee942e62c0129`.
+- Isolated V8 execution of the actual scanner client code passed: two-symbol batch completion, incomplete/HOLD reasons, provider restriction stops and retains cursor/wait guidance, malformed response rejected without advancing cursor/results, and exact BTC CoinLore base-symbol profile opens in a separate tab. app.js and isolated scanner section parse successfully. This is not a substitute for full Node/Python suites or real browser/API checks.
+- Exact-head Actions runs `51782952112` (push) and `51782956402` (PR) for the code/test commit failed before steps; jobs `160086402057` and `160086416875` returned `steps=null`. No test commands ran. Local clone remains blocked by github.com DNS. Full suites remain NOT VERIFIED.
+- Continue seeking a functioning existing runner/environment; do not purchase or upgrade. Do not merge/deploy until exact-head pytest, Node suite, browser desktop/mobile and live API checks pass.
+
+## 2026-12-25 — Frontend suite audit and dashboard leader fix
+- Ran all 36 registered frontend regression callbacks in an isolated V8 harness against current branch files. Initial run identified two outdated static assertions and a real dashboard issue: `#home-market-leaders` was never populated.
+- Fixed homepage leaders to render the first five valid deduplicated Top-100 market-cap assets; missing 24h changes remain `—`. Updated stale mover comparator and optional cursor-finished assertions. Corrected a malformed escaped newline in the test source.
+- Re-ran all 36 frontend callbacks in isolated V8: 36/36 PASS. This is not official Node `node --test` and does not verify backend pytest.
+- Commits: `353cc5db2d450d6a49657ff92d017642ed9fffd1`, `49cd77209fc7ed96d4d9ed74f59f003d0d24eb83`; intermediate test syntax repair `99aaf3c83673269170f5e58bda812ec040c2d4d5`.
+- Exact-head Actions runs `51783378305` (push) and `51783380440` (PR) failed before steps; jobs `160087788569` and `160087795332` returned `steps=null`. Official Node/Python commands did not run.
+- Next: obtain a functioning existing runner/local environment and run official `node --test tests/frontend_market_data.test.cjs`, `node --check app/web/app.js`, and `pytest -q` at exact latest HEAD. Then browser desktop/mobile and live API/profile/chart checks. No paid runner or plan changes; PR remains draft and no production deploy.
+
+## 2026-12-25 — Scanner API test budget isolation
+- The API test module made seven `/research-batch` requests while the production process-local budget is six/minute. One was only testing the FastAPI max batch size and could consume the sixth/seventh slot, causing timing-dependent 429s in the tests.
+- Replaced the extra request with direct inspection of the route's `batch_size` query constraint (`le == 3`), preserving coverage without consuming shared request budget. Remaining scanner batch test calls total six.
+- Commit `2fa4fd1ff890f6c857805fe8cdd74308b1143312`. Check exact-head CI; push run `51783575465` failed before steps and PR run `51783580393` was queued at last check. No tests are verified until a runner actually executes commands.
+
+## 2026-12-25 — Provider restriction cursor semantics
+- API `cursor.next_offset` now points to the first symbol that triggered a Binance restriction. It stops further provider calls, reports later selected symbols as not attempted, and does not advance past the restricted symbol.
+- UI validates complete selected-batch response coverage independently of cursor movement, retains successful outcomes before the restricted symbol, holds the cursor at the restricted symbol, and pauses with Retry-After guidance.
+- Commits: backend `d4936ff02424310498994b241bb41bd3c338474f`; UI `36c5737b31a5c7463132c061fe55f0d2607da741`; tests `078e6cdad539480764b494006e4756f3178ac38f` and `1667531a1bb824e584d9578bcf40adabab7f2324`.
+- Isolated V8 frontend suite rerun: 36/36 callbacks PASS. Official Node/Python and browser/live checks remain unverified.
+
+## 2026-12-25 — Restriction cursor regression and latest verification
+- Rechecked latest PR head `6968145e14ff5b5000ecb7afb268a700d0a664d1`. Backend retains cursor at first restricted symbol; later selected symbols are marked not attempted. Corrected `test_research_batch_surfaces_binance_restriction_and_retry_after` to assert `next_offset == 0` and `finished is False` for the one-symbol restriction case.
+- Current API test source has 15 definitions, no duplicate names, six `/research-batch` test HTTP calls within the shared six/minute budget, and three restriction-focused tests. JavaScript `new Function` syntax parse accepted app.js and frontend test source. These checks are not a substitute for pytest or `node --test`.
+- Exact-head Actions runs `51783938865` (push) and `51783943066` (PR) failed before job steps (`steps=null`). Reran PR run `51783943066`; job `160089857991` was queued at first poll. Continue polling and inspect logs/steps. Do not mark suites verified unless the actual commands execute.
+- Remaining: exact-head `pytest -q`, `node --check app/web/app.js`, `node --test tests/frontend_market_data.test.cjs`; then browser desktop/mobile and reachable development API checks including full screen, batch cursor/409, provider restriction, exact CoinLore base symbol and Binance pair chart. No paid runners, no deployment; PR stays draft and Render autoDeploy remains off.
+
+## 2026-12-25 — Cursor bounds and session-state validation
+- API rejects offsets beyond current ranked universe with 422. Browser session restore only accepts integer offsets within the current screen bounds; fractional/corrupt state resets safely to zero.
+- Added API out-of-range cursor regression and frontend fractional-session cursor regression. Commits `1bff3fe3cf8202c9e9a555ad8b882e5da68566b8`, `4dfc7c341ba673b0c1070cad5b75d0acd41422b8`, `603751157ff4a0659b8ef4ecf3cd4bc3a4c0aa2e`, `e2dfdf7aa7a843c223e582f488abc4adbf8d5702`.
+- Isolated V8 frontend callbacks: 37/37 PASS. Official Node/Python suites and browser/live endpoint checks remain outstanding.
+
+## 2026-12-25 — Latest scanner source audit and CI retry
+- Static audit confirms dynamic Binance Spot USDT discovery, rolling ticker screen not live-verified, six-hour process-local snapshot, 2/min screen and 6/min batch budgets, snapshot-bound cursor, offset bounds, stop-on-restriction cursor at first restricted symbol, integer-only session restore, user-started paced full scan, exact base-asset profile lookup and Binance pair-chart fallback; no scanner auto-start.
+- Isolated V8 harness ran all 37 frontend regression callbacks: 37/37 PASS. This is not official Node `node --test` or browser automation.
+- Code/test head `e2dfdf7aa7a843c223e582f488abc4adbf8d5702`: Actions runs `51784112669` (push) and `51784119861` (PR) failed before steps; jobs `160090141601` and `160090164003` had `steps=null`. Rerun attempt job `160090424640` also failed before steps; logs 404 `BlobNotFound`. No official tests executed.
+- Continue only after a functioning existing runner/local environment is available. Exact latest PR head may have subsequent docs-only commits; verify before testing. Do not merge/deploy until official pytest and Node suites, browser desktop/mobile, and live API/profile/chart checks pass. Production remains unchanged.
+
+## 2026-12-25 — Latest exact-head CI and source-structure checkpoint
+- PR #103 head observed at checkpoint: `af1ebf654d0ed77d73eaec22c72f1cfe91fdb631`; PR remains open/draft. Exact-head Actions runs `51784306477` (push) and `51784308821` (PR) failed before steps; jobs `160090761229` and `160090769792` returned `steps=null`. No pytest or Node command ran. Earlier reruns also failed before steps and logs returned 404 `BlobNotFound`.
+- Static source checks: app.js and frontend regression source parse; no duplicate frontend test names; API tests have 15 unique definitions and six research-batch HTTP calls; backend offset>total guard and frontend integer-only session cursor restore are present; all scanner controls are in HTML. Static checks do not replace actual tests.
+- Isolated V8 harness previously recorded 37/37 frontend callbacks passing; official Node/Python suites remain NOT VERIFIED. Browser desktop/mobile and reachable development API/profile/chart checks remain outstanding.
+- Production remains on main, free plan, autoDeploy disabled, latest live commit `fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11`. No deployment. Keep PR #103 draft until official tests and runtime/browser checks pass; do not change deployment settings or spend.
+
+## 2026-12-25 — Final frontend cache token and Render production check
+- Refreshed homepage CSS/JS query tokens to `scanner-cursor-integrity-20261225` and updated cache-busting regression. Both asset URLs use the same token.
+- Re-ran isolated V8 frontend callbacks after the asset-token update: 37/37 PASS. Not official Node or backend pytest.
+- Render service `srv-dcme15bl550s738dak50` verified still tracks `main`, free plan, `autoDeploy=no`, `autoDeployTrigger=off`; latest live deploy remains `fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11`. No deploy/settings changed.
+- PR #103 remains draft/open/unmerged. At checkpoint head `473b0ef46d619d9c6cd5de2802ddec0d7613d419`, Actions runs `51784394159` and `51784396539` were queued; poll and record result.
+
+## 2026-12-25 — Latest PR head and CI failure
+- PR #103 head `b181b4944f8258169f7d4fd7d44c7be582f8cc26`; open/draft/unmerged/mergeable. Compare main: 228 ahead, 0 behind, 21 changed files.
+- Exact-head push run `51784444234` and PR run `51784448941` failed before steps; jobs `160091203114` and `160091217900` returned `steps=null`. No test commands ran.
+- 37/37 isolated V8 frontend callbacks passed, but official Python/Node suites and browser/live API checks remain NOT VERIFIED. Keep PR draft; no merge/deploy. Render production stays on main commit `fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11`, autoDeploy off.

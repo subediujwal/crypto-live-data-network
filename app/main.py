@@ -1,6 +1,7 @@
 """Versioned API and responsive web application."""
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
 from datetime import datetime, timezone
+from decimal import Decimal
 from pathlib import Path
 import html
 import json
@@ -20,6 +21,7 @@ from app.analysis.market_signal import build_market_signal_report
 from app.cache import TTLCache
 from app.security import AccessControlMiddleware
 from app.request_budget import GlobalRequestBudgetMiddleware
+from app.scanner.universe import build_binance_spot_usdt_universe
 from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
 from app.exchanges.binance_futures_research import BinanceFuturesResearchAdapter, BinanceFuturesResearchError
 from app.exchanges.coinbase import CoinbaseAdapter
@@ -49,6 +51,8 @@ _BINANCE_ANALYSIS_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS
 _MULTI_TIMEFRAME_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=128)
 MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS = 12.0
 _RESEARCH_SUMMARY_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=256)
+_BINANCE_SPOT_UNIVERSE_CACHE = TTLCache(ttl_seconds=60, max_entries=1)
+_BINANCE_SPOT_MARKET_SCREEN_CACHE = TTLCache(ttl_seconds=21600, max_entries=1)
 WEB_DIR = Path(__file__).parent / "web"
 app.add_middleware(GlobalRequestBudgetMiddleware)
 app.add_middleware(AccessControlMiddleware)
@@ -93,7 +97,7 @@ def asset_research_page(coin_id: str):
 @app.get("/coin/{symbol}", include_in_schema=False)
 def coin_page(symbol: str):
     """Serve a shareable venue-pair research page for a validated Binance symbol."""
-    if not re.fullmatch(r"[A-Z0-9]{5,20}", symbol.upper()):
+    if not re.fullmatch(r"[A-Z0-9]{5,30}", symbol.upper()):
         raise HTTPException(status_code=404, detail="Unknown or invalid market pair.")
     return FileResponse(WEB_DIR / "index.html")
 
@@ -473,6 +477,218 @@ def get_kraken_ticker(pair: str) -> dict:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ExchangeDataError as exc:
         raise _upstream_http_error(exc, "kraken") from exc
+
+
+@app.get("/api/v1/scanner/binance-spot/universe", tags=["market scanner"])
+def get_binance_spot_usdt_universe() -> dict:
+    """Discover the current Binance Spot USDT market universe from exchange metadata."""
+    def load_universe():
+        metadata = binance_adapter.get_exchange_info()
+        universe = build_binance_spot_usdt_universe(metadata)
+        return {
+            **universe,
+            "source": metadata["source"],
+            "source_url": metadata["source_url"],
+            "received_at": metadata["received_at"],
+            "source_timestamp": metadata["source_timestamp"],
+        }
+
+    try:
+        universe, cache_status, cache_age = _BINANCE_SPOT_UNIVERSE_CACHE.get_or_create(
+            "binance_spot_usdt", load_universe
+        )
+        return {
+            **universe,
+            "cache_status": cache_status,
+            "cache_age_seconds": cache_age,
+            "limitations": universe["limitations"] + [
+                "This endpoint discovers eligible markets only; it does not fetch prices, candles, or directional signals.",
+                "The 60-second cache is process-local and is not durable across service restarts or multiple instances.",
+            ],
+        }
+    except ExchangeDataError as exc:
+        raise _upstream_http_error(exc, "binance") from exc
+
+
+@app.get("/api/v1/scanner/binance-spot/screen", tags=["market scanner"])
+def get_binance_spot_market_screen(refresh: bool = Query(default=False)) -> dict:
+    """Screen every currently eligible Binance Spot USDT pair using one 24h snapshot."""
+    if refresh:
+        _BINANCE_SPOT_MARKET_SCREEN_CACHE.clear()
+    def load_screen():
+        metadata = binance_adapter.get_exchange_info()
+        universe = build_binance_spot_usdt_universe(metadata)
+        ticker_snapshot = binance_adapter.get_all_24h_stats()
+        tickers = {row["symbol"]: row for row in ticker_snapshot["symbols"]}
+        screened, unavailable = [], []
+        for market in universe["eligible_symbols"]:
+            row = tickers.get(market["symbol"])
+            if row is None:
+                unavailable.append({
+                    "symbol": market["symbol"],
+                    "reason": "missing_from_24h_ticker_snapshot",
+                    "data_status": "unavailable",
+                })
+                continue
+            screened.append({
+                **market, **row,
+                "quote_volume": row["quote_volume"],
+                "price_change_percent": row["price_change_percent"],
+                "trade_count": row["trade_count"],
+                "screening_basis": "Binance rolling 24-hour ticker; not latest-trade verification.",
+            })
+        screened.sort(key=lambda row: (
+            -Decimal(row["quote_volume"]), row["symbol"]
+        ))
+        return {
+            "schema_version": "1.0",
+            "exchange": "binance", "market_type": "spot", "quote_asset": "USDT",
+            "status": "screened" if screened else "unavailable",
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "universe_source": metadata["source_url"],
+            "universe_received_at": metadata["received_at"],
+            "ticker_source": ticker_snapshot["source_url"],
+            "ticker_received_at": ticker_snapshot["received_at"],
+            "coverage": {
+                "eligible_total": universe["eligible_count"],
+                "screened": len(screened),
+                "ticker_unavailable": len(unavailable),
+                "excluded": universe["excluded_count"],
+                "detailed_analysis_complete": 0,
+                "detailed_analysis_pending": len(screened),
+            },
+            "ranked_markets": screened,
+            "unavailable_markets": unavailable,
+            "excluded_count": universe["excluded_count"],
+            "limitations": [
+                "All eligible Binance Spot USDT pairs are matched against the venue-wide rolling 24-hour ticker snapshot.",
+                "Ranking is by quote-volume activity and is not a directional signal or recommendation.",
+                "Rolling 24-hour ticker statistics have no latest-trade event timestamp and are not live-trade verification.",
+                "The screen snapshot is cached for up to six hours in process memory to keep paged research on one stable ranking; cache state is not durable across restarts or instances.",
+            ],
+        }
+
+    try:
+        result, cache_status, cache_age = _BINANCE_SPOT_MARKET_SCREEN_CACHE.get_or_create(
+            "binance_spot_usdt_screen", load_screen
+        )
+        return {**result, "cache_status": cache_status, "cache_age_seconds": cache_age}
+    except ExchangeDataError as exc:
+        raise _upstream_http_error(exc, "binance") from exc
+
+
+@app.get("/api/v1/scanner/binance-spot/research-batch", tags=["market scanner"])
+def get_binance_spot_research_batch(
+    offset: int = Query(default=0, ge=0),
+    batch_size: int = Query(default=2, ge=1, le=3),
+    screen_generated_at: str = Query(..., min_length=10, max_length=64),
+) -> dict:
+    """Research a bounded slice of one screen snapshot; reject stale cursors."""
+    screen = get_binance_spot_market_screen()
+    if screen_generated_at != screen.get("generated_at"):
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "error": "The market-screen snapshot changed or expired. Refresh the screen before resuming.",
+                "expected_screen_generated_at": screen_generated_at,
+                "current_screen_generated_at": screen.get("generated_at"),
+                "data_status": "cursor_snapshot_mismatch",
+            },
+        )
+    markets = screen.get("ranked_markets", [])
+    total = len(markets)
+    if offset > total:
+        raise HTTPException(status_code=422, detail="Research offset exceeds the current ranked market count.")
+    selected = markets[offset:offset + batch_size]
+    reports, unavailable = [], []
+    provider_restricted = False
+    retry_after_seconds = None
+    restriction_offset = None
+    for selected_index, market in enumerate(selected):
+        symbol = market["symbol"]
+        try:
+            report = get_public_market_signal(symbol)
+            quality = report.get("data_quality", {}) if isinstance(report, dict) else {}
+            evidence_complete = (
+                quality.get("candle_coverage") == "complete"
+                and quality.get("trade_reference") == "fresh_verified"
+            )
+            reports.append({
+                "symbol": symbol,
+                "status": "complete" if evidence_complete else "incomplete",
+                "signal": report.get("signal") if isinstance(report, dict) else None,
+                "report": report,
+            })
+        except HTTPException as exc:
+            detail = exc.detail
+            upstream_status = detail.get("upstream_status", exc.status_code) if isinstance(detail, dict) else exc.status_code
+            retry_after = detail.get("retry_after") if isinstance(detail, dict) else None
+            if retry_after is None and exc.headers:
+                retry_after = exc.headers.get("Retry-After")
+            if upstream_status in (403, 418, 429, 451):
+                provider_restricted = True
+                try:
+                    retry_value = float(retry_after)
+                    if retry_value >= 0:
+                        retry_after_seconds = max(retry_after_seconds or 0, retry_value)
+                except (TypeError, ValueError):
+                    pass
+            unavailable.append({
+                "symbol": symbol, "status": "unavailable",
+                "reason": detail if isinstance(detail, (str, dict)) else str(detail),
+                "upstream_status": upstream_status,
+                "retry_after": retry_after,
+            })
+            if provider_restricted:
+                # Stop immediately after a venue restriction to avoid worsening a block.
+                # Keep the cursor at the first restricted symbol so it can be retried.
+                restriction_offset = offset + selected_index
+                # Mark the rest of this selected slice unattempted so cursor coverage
+                # remains explicit without implying those symbols were researched.
+                for remaining in selected[selected_index + 1:]:
+                    unavailable.append({
+                        "symbol": remaining["symbol"],
+                        "status": "unavailable",
+                        "reason": "not_attempted_after_provider_restriction",
+                        "upstream_status": upstream_status,
+                        "retry_after": retry_after,
+                    })
+                break
+        except Exception as exc:
+            unavailable.append({
+                "symbol": symbol, "status": "unavailable",
+                "reason": str(exc), "upstream_status": None,
+            })
+    next_offset = restriction_offset if provider_restricted else offset + len(selected)
+    finished = not provider_restricted and next_offset >= total
+    return {
+        "schema_version": "1.0",
+        "exchange": "binance", "market_type": "spot", "quote_asset": "USDT",
+        "status": "completed" if finished else "in_progress",
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "cursor": {"offset": offset, "next_offset": next_offset,
+                   "batch_size": batch_size, "total_ranked": total,
+                   "finished": finished},
+        "coverage": {
+            "eligible_total": screen["coverage"]["eligible_total"],
+            "screened": screen["coverage"]["screened"],
+            "detailed_analysis_attempted_this_batch": len(selected),
+            "detailed_analysis_complete_this_batch": sum(1 for row in reports if row["status"] == "complete"),
+            "detailed_analysis_incomplete_this_batch": sum(1 for row in reports if row["status"] == "incomplete"),
+            "detailed_analysis_unavailable_this_batch": len(unavailable),
+            "detailed_analysis_remaining_after_batch": max(0, total - next_offset),
+        },
+        "reports": reports, "unavailable": unavailable,
+        "provider_restricted": provider_restricted,
+        "retry_after_seconds": retry_after_seconds,
+        "limitations": [
+            "Call the next_offset cursor repeatedly until finished=true to process the full ranked universe.",
+            "The cursor is caller-managed and stateless; persist it client-side. Each batch must send screen_generated_at, and the API rejects a cursor if the screen snapshot has changed.",
+            "Each detailed report independently enforces completed Binance Spot 1h/4h/1d candles and a fresh same-symbol trade; incomplete evidence remains HOLD or unavailable.",
+            "A batch contains at most three symbols to bound request duration and upstream load.",
+            "No background scheduler is implied; this endpoint advances only when called.",
+        ],
+    }
 
 
 @app.get("/api/v1/prices/{symbol}", tags=["market data"])
