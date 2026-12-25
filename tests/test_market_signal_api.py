@@ -367,3 +367,39 @@ def test_homepage_signal_uses_one_shared_deadline_for_all_five_markets(monkeypat
     assert timeouts == expected_timeouts
     assert cancelled == expected_cancelled
     assert [item["research_status"] for item in payload["results"]] == expected_statuses
+
+
+
+def test_homepage_signal_mapper_preserves_conditional_scenario_and_evidence(monkeypatch):
+    scenario = {
+        "status": "conditional",
+        "entry_reference_range": {"trigger": 105.0, "low": 103.0, "high": 107.0},
+        "invalidation_level": 95.0,
+        "targets": [120.0, 135.0],
+        "activation_condition": "A completed 4h candle closes above the reference trigger.",
+    }
+    evidence = {"score": 90, "trend_votes": 3, "momentum_votes": 6}
+    report = {
+        "signal": "BUY",
+        "signal_direction": "bullish",
+        "research_status": "conditional_scenario",
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "current_market": {
+            "price": 100.0, "quote_currency": "USDT", "live_verified": True,
+            "source": "Binance Spot public trade",
+            "source_timestamp": datetime.now(timezone.utc).isoformat(),
+        },
+        "scenarios": {"bullish": scenario, "bearish": None},
+        "evidence": {"bullish": evidence, "bearish": None},
+        "data_quality": {"reasons": []},
+    }
+    monkeypatch.setattr(main, "get_multi_timeframe_analysis", lambda *args, **kwargs: {"timeframes": []})
+    monkeypatch.setattr(main, "build_market_signal_report", lambda *args, **kwargs: report)
+
+    result = main._homepage_signal_for_symbol("BTCUSDT")
+
+    assert result["signal"] == "BUY"
+    assert result["scenario"] == scenario
+    assert result["evidence"] == evidence
+    assert result["source"] == "Binance Spot public trade"
+    assert result["live_verified"] is True
