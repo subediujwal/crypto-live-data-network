@@ -3,7 +3,7 @@
 **Date:** 2026-12-25  
 **Repository:** subediujwal/crypto-live-data-network  
 **Branch:** feat/top10-market-movers-20261225  
-**Status:** Feature implementation added on this branch; automated verification is pending.
+**Status:** Feature implementation added on branch feat/top10-market-movers-20261225; draft PR #94 opened; automated verification is pending.
 
 ## Findings
 
@@ -42,3 +42,6 @@
 - Added helper tests for duplicates, ambiguous symbols, stablecoins, stale/future/missing timestamps, invalid prices, NaN/infinity, unchanged values and ties, plus API coverage for CoinLore fallback and frontend integration assertions.
 - Exact-head automated CI and runtime verification have not yet been confirmed. Do not merge or deploy until CI executes and the full diff is reviewed.
 - No paid provider, secret, subscription, automated trading or production deployment was introduced.
+
+
+Draft PR: https://github.com/subediujwal/crypto-live-data-network/pull/94. Exact-head Actions run 51741084719 and its rerun failed before any steps were exposed; this is not a passing or failing test assertion result.
