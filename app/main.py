@@ -1347,8 +1347,23 @@ def get_five_timeframe_analyst_report(symbol: str) -> dict:
             detail="The analyst API requires a supported quote suffix: USDT, USDC, BUSD, FDUSD or USD.",
         )
 
+    # All analyst candle windows share one exchange-clock reference. If the
+    # Binance clock is unavailable, do not fall back to local receipt time.
+    try:
+        analyst_server_time_ms = binance_adapter.get_server_time_ms()
+    except ExchangeDataError as exc:
+        raise _upstream_http_error(exc, "binance") from exc
+    if (
+        isinstance(analyst_server_time_ms, bool)
+        or not isinstance(analyst_server_time_ms, int)
+        or analyst_server_time_ms <= 0
+    ):
+        raise HTTPException(status_code=503, detail="A valid Binance server-time reference is unavailable.")
+
     candle_futures = {
-        interval: _ANALYST_FETCH_EXECUTOR.submit(_load_analyst_timeframe, normalized, interval)
+        interval: _ANALYST_FETCH_EXECUTOR.submit(
+            _load_analyst_timeframe, normalized, interval, analyst_server_time_ms
+        )
         for interval in TIMEFRAMES
     }
     trade_symbols = {"binance": normalized, "bybit": normalized}
