@@ -1094,11 +1094,15 @@ def get_multi_timeframe_analysis(
                     deadline_exceeded=True,
                 )
                 continue
+            venue = market["exchange"]
             try:
                 analysis = analyze_candles(market["candles"])
             except ValueError as exc:
-                raise HTTPException(status_code=422, detail=str(exc)) from exc
-            venue = market["exchange"]
+                append_unavailable(
+                    interval, f"Local candle analysis rejected the validated {venue} window: {exc}",
+                    exchange=venue, primary_error=primary_error,
+                )
+                continue
             is_fallback = primary_error is not None
             results.append({
                 "timeframe": interval, "symbol": normalized, "exchange": venue,
@@ -1253,7 +1257,11 @@ def get_multi_timeframe_analysis(
         "market_observation_error": market_observation_error,
         "server_time_error": bundle.get("server_time_error"),
         "restricted_provider": bundle.get("restricted_provider", False),
-        "candle_completion_time_reference": "exchange_server_time" if all_exchange_clocks else "unverified",
+        "candle_completion_time_reference": (
+            "exchange_server_time" if all_exchange_clocks and len(exchanges) == 1
+            else "per_timeframe_exchange_server_time" if all_exchange_clocks and len(exchanges) > 1
+            else "unverified"
+        ),
         "candle_bundle_deadline_seconds": MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS,
         "candle_bundle_deadline_exceeded": bundle.get("deadline_exceeded", False),
         "cache_refreshed_after_stale": cache_refreshed_after_stale,
