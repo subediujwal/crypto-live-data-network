@@ -225,3 +225,28 @@ The isolated harness under `/tmp/cldn-check` was re-run after the cache-integrit
 - `main/docs/research/latest.json` remains the old 2026-12-24 report, 5 requested / 0 successful / 5 generic HTTP 503; no current live symbol result is available.
 - Render production remains on `f36c456d9daba2ee373a981953fba6f6c0f85a5e`, Free tier, auto-deploy disabled. No merge, deployment, paid resource, secret operation or trading action was performed.
 - The mission remains **NOT VERIFIED COMPLETE**.
+## Latest runner and scheduler determination — 2026-12-25 16:13 UTC
+
+### Hosted-runner root blocker
+
+The latest exact-head job checked at this time is run `51812577070` (head `99d70e3bff6805f77b7130bd91007c931af2fc46`), job `160180785115`. The GitHub Actions Jobs API returns `runner_id=0`, `runner_name=""`, `runner_group_id=0`, `runner_group_name=""`, label `ubuntu-latest`, start `16:12:17Z`, finish `16:12:26Z`, and `steps=[]`. Downloading its logs returns a 404 `BlobNotFound`. The previous job was also rerun once; run `51812468402` attempt 2 failed with the same runner/group zero and empty steps. Therefore no test phase ran on either attempt.
+
+Official GitHub Status currently lists Actions as operational and says no incident was reported on 2026-12-25: https://www.githubstatus.com/. A similar private-repository hosted-runner symptom (`runner_id=0`, empty runner/group fields, no steps/logs) is described in GitHub Community discussion #215971, posted 2026-12-19: https://github.com/orgs/community/discussions/215971. This community report is anecdotal and does not establish this repository's cause. The exact cause may be account/workspace budget or payment restriction, policy restriction, or backend runner assignment; the repository/API evidence does not reveal which.
+
+GitHub Actions account billing/budget information and check-run annotations for this failure are not available through the current repository connector. The owner should inspect GitHub account/organization Billing & licensing and Actions usage/budgets for any cap, exhausted included minutes, payment or policy block; if none is shown, provide GitHub Support with run `51812577070`, job `160180785115`, and the runner-id/empty-steps/BlobNotFound evidence. No plan upgrade, budget increase or paid runner is authorized.
+
+### Free scheduler alternative conclusion
+
+Render Free supports web services, static sites, Postgres and Key Value, but not other service types: https://render.com/docs/free. Render's Cron Jobs documentation states a minimum $1/month charge per cron-job service: https://render.com/docs/cronjobs. A Render Cron service is therefore excluded by the no-spend constraint.
+
+cron-job.org advertises a free scheduler capable of scheduled custom HTTP requests: https://cron-job.org/en/faq/. Its FAQ also says runs can be delayed and punctual execution is not guaranteed. It could ping the public on-demand hourly report route, but it cannot execute this repository's Python publisher or commit the durable `latest.json`, `history.json` and `last-successful.json` artifacts to GitHub. The API report is process-local and is cleared when the Render Free service sleeps/restarts. This HTTP-ping option is not equivalent to the GitHub Actions publisher and is not adopted without a deliberate change in the archive/reliability requirement and the user's external account setup.
+
+Render's documentation also notes that pinging a Free web service every 15 minutes keeps it awake and consumes roughly 720–744 of the 750 free instance-hours in a 30/31-day month: https://render.com/articles/do-render-apps-sleep-or-have-cold-starts. This is not a safe substitute for scheduled publishing and leaves almost no free-hour margin; it was not configured.
+
+### Focused local harness
+
+The local isolated subset was re-run: `cd /tmp/cldn-check && python -m pytest -q` => **25 passed in 0.15s**. Collected tests include TTL cache expiry/deletion/single-flight behavior; cached-report five-symbol/freshness/same-venue integrity; publisher complete/partial/unavailable coverage; retry-after date/delta and 429/503 handling; permanent 451; malformed JSON; valid/stale completed candles and trades; Bybit same-venue fallback; history retention and last-successful preservation. This is a manually assembled source/test subset, not full repository pytest or exact-head CI.
+
+### Current disposition
+
+PR #121 remains draft/open; Issue #120 remains open. `main` still has a `workflow_dispatch`-only hourly workflow; the cron entry exists on PR #121 only. `main/docs/research/latest.json` is still the old 2026-12-24 17:52:54.268605 UTC report (5 requested, 0 successful, 5 generic HTTP 503). No present-day API response has been verified for any configured symbol. Production remains on `f36c456d9daba2ee373a981953fba6f6c0f85a5e`, Free, auto-deploy disabled. No merge/deploy, spend, secret access or trade occurred. Mission status: **NOT VERIFIED COMPLETE**.
