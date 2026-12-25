@@ -434,3 +434,14 @@ test("homepage treats missing 24h changes as unavailable and excludes them from 
   assert.match(elements.get("home-losers").innerHTML, /BET/);
   assert.doesNotMatch(elements.get("home-losers").innerHTML, /BTC|USDT|MISS/);
 });
+
+
+test("all in-app views receive the unified dark theme and a fresh stylesheet cache key", () => {
+  assert.match(html, /styles\.css\?v=unified-dark-ai-20261225/);
+  assert.match(cssForTest, /:root\{[\s\S]*?color-scheme:dark/);
+  assert.match(cssForTest, /body,body\[data-view\]\{[\s\S]*?background:#0b1019/);
+  assert.match(cssForTest, /body\[data-view\] \.resource-menu\{[\s\S]*?background:#111a27/);
+  assert.match(cssForTest, /body\[data-view\] \.futures-research-controls/);
+  assert.match(cssForTest, /body\[data-view\] \.mobile-bottom-nav/);
+  assert.match(cssForTest, /body\[data-view\] footer\{/);
+});
