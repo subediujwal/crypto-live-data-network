@@ -78,3 +78,11 @@ The feature branch now fetches Binance server time on each route request (the ad
 - Added API assertions for per-timeframe input/completed counts, freshness, finality metadata and partial aggregate coverage.
 - Latest feature head: `71c41558bd274b8d26653fd450cd9a789ac9b61c`. Exact-head PR Actions run `51804792492` / job `160156032509` completed failure before runner allocation (`runner_id=0`, `steps=[]`). No test command executed.
 - Private analyst clock/finality changes and the aggregate partial-coverage correction remain source-reviewed only; tests NOT VERIFIED. PR #115 remains draft/open/unmerged and production is unchanged.
+
+
+
+### 2026-12-25 — Analyst contract requires explicit Binance exchange-clock finality
+- Hardened the pure analyst report normalizer so a timeframe is not counted as successful merely because its analysis contains 34+ samples. It now requires both `completed_candles_only=true` and `finality_reference=binance_server_time`; rows based on local receipt time or missing finality metadata are excluded and listed as missing.
+- The aggregate quality summary now exposes `exchange_clock_finality_timeframes`, allowing downstream consumers to verify the number of accepted timeframes with explicit exchange-clock provenance.
+- Added unit regressions for false completed-candle metadata, local-receipt finality and missing finality references; added API regressions for stale/gapped cached analyst candle windows.
+- Latest exact feature head `979c40cb4219b8741b4bde750c254201d526f8b5`; PR run `51805142319` / job `160157122074` failed before runner allocation (`runner_id=0`, `steps=[]`). No test command ran. The stricter analyst contract remains NOT TEST-VERIFIED.
