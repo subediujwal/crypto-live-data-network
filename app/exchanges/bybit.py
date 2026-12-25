@@ -4,6 +4,8 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 import json
+import threading
+import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -19,6 +21,9 @@ class BybitAdapter:
     def __init__(self, http_get=None, timeout_seconds: float = 6.0):
         self._http_get = http_get or self._default_http_get
         self.timeout_seconds = timeout_seconds
+        self._server_time_cache_ms = None
+        self._server_time_cache_at = 0.0
+        self._server_time_lock = threading.Lock()
 
     @staticmethod
     def _default_http_get(url: str, timeout: float) -> bytes:
@@ -31,6 +36,57 @@ class BybitAdapter:
                                     retry_after=exc.headers.get("Retry-After")) from exc
         except (URLError, TimeoutError) as exc:
             raise ExchangeDataError("Unable to reach Bybit public market-data host.") from exc
+
+    def get_server_time_ms(self) -> int:
+        """Fetch Bybit's exchange clock, cached briefly to limit public requests."""
+        with self._server_time_lock:
+            now = time.monotonic()
+            if self._server_time_cache_ms is not None and now - self._server_time_cache_at < 5:
+                return self._server_time_cache_ms
+
+            url = f"{self.base_url}/v5/market/time"
+            try:
+                payload = json.loads(self._http_get(url, self.timeout_seconds).decode("utf-8"))
+            except ExchangeDataError:
+                raise
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise ExchangeDataError("Bybit returned malformed server-time JSON.") from exc
+
+            if not isinstance(payload, dict) or payload.get("retCode") != 0:
+                message = payload.get("retMsg") if isinstance(payload, dict) else None
+                raise ExchangeDataError(
+                    f"Bybit returned an unsuccessful server-time response{': ' + str(message) if message else ''}."
+                )
+
+            raw_time = payload.get("time")
+            result = payload.get("result")
+            if raw_time is None and isinstance(result, dict):
+                raw_nano = result.get("timeNano")
+                raw_seconds = result.get("timeSecond")
+                if raw_nano is not None:
+                    try:
+                        raw_time = int(raw_nano) // 1_000_000
+                    except (TypeError, ValueError, OverflowError) as exc:
+                        raise ExchangeDataError("Bybit returned an invalid nanosecond server timestamp.") from exc
+                elif raw_seconds is not None:
+                    try:
+                        raw_time = int(raw_seconds) * 1000
+                    except (TypeError, ValueError, OverflowError) as exc:
+                        raise ExchangeDataError("Bybit returned an invalid second-based server timestamp.") from exc
+
+            if isinstance(raw_time, bool):
+                raise ExchangeDataError("Bybit returned an invalid server timestamp.")
+            try:
+                server_time_ms = int(raw_time)
+                if server_time_ms <= 0:
+                    raise ValueError("non-positive server time")
+                datetime.fromtimestamp(server_time_ms / 1000, timezone.utc)
+            except (TypeError, ValueError, OverflowError, OSError) as exc:
+                raise ExchangeDataError("Bybit server-time response is missing a valid timestamp.") from exc
+
+            self._server_time_cache_ms = server_time_ms
+            self._server_time_cache_at = time.monotonic()
+            return server_time_ms
 
     def get_ticker(self, symbol: str, category: str = "spot") -> dict:
         normalized = symbol.strip().upper()
