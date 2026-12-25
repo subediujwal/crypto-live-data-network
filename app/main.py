@@ -834,7 +834,10 @@ def get_research_summary(
     limit: int = Query(default=100, ge=50, le=500),
 ) -> dict:
     """Return a reproducible, provenance-rich research snapshot for AI clients."""
-    interval_ms, alignment_offset_ms = interval_config(interval)
+    try:
+        interval_ms, alignment_offset_ms = interval_config(interval)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     def load_candle_analysis():
         fallback_used = False
