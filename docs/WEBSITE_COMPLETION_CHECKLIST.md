@@ -27,9 +27,9 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - [x] A Binance USD-M Futures research panel exists for on-demand descriptive funding/open-interest/taker-flow/order-book and candle evidence; it does not use account or order endpoints.
 - [x] A separate three-timeframe Binance Spot market-signal panel exists (`GET /api/v1/analysis/signal/{symbol}`) and renders conditional BUY/SELL scenarios, 1h/4h/1d evidence, reference price, source/freshness state and quality reasons.
 - [x] The public signal endpoint is designed to require same-exchange candle evidence plus a fresh event-time-verified trade before a directional signal is eligible; otherwise it must return HOLD/no eligible scenario.
-- [x] A compact homepage watchlist is implemented on the feature branch for BTC, ETH, BNB, XRP and SOL, using the existing strict 1h/4h/1d Binance Spot signal builder; BUY/SELL is withheld unless all eligibility checks pass, and unavailable evidence is shown as HOLD.
-- [x] Concurrent homepage refresh lock acquisition is bounded to 250 ms; a competing request receives HTTP 503 with Retry-After instead of waiting indefinitely. A regression test covers this case.
-- [ ] Exact-head backend/frontend CI and live homepage/API verification for the new multi-market watchlist remain outstanding; do not merge or deploy until verified.
+- [x] A compact five-market BUY / SELL / HOLD watchlist is implemented on the homepage feature branch; only same-venue completed 1h/4h/1d Binance Spot candles plus a fresh event-time-verified trade can authorize BUY/SELL.
+- [x] Concurrent homepage refresh lock acquisition is bounded; competing requests receive a short HTTP 503 retry response instead of waiting indefinitely.
+- [ ] Exact-head CI and browser/runtime verification of the homepage watchlist remain outstanding; do not merge or deploy until verified.
 - [x] The UI does not place orders or enable automated execution.
 - [ ] Exact-head CI and runtime/browser verification of the current feature branch are not yet green/complete.
 
@@ -514,3 +514,21 @@ Known gaps:
 - Exact-head Actions run `51710218500` failed before any steps executed; the job had zero steps and no retrievable logs. No test result can be claimed.
 - Isolated checks passed for candle close conventions, interval alignment/gap rejection, analyst evidence eligibility, TTLCache single-flight timeout, and Binance price float-range validation. These are not repository pytest results.
 - Full backend pytest, FastAPI BUY/SELL/HOLD route integration, exact-head frontend tests and compile checks remain outstanding. Keep PR #88 draft; do not merge or deploy.
+
+
+## 2026-12-25 — Manual Render and CI continuation checkpoint
+
+- [x] Read-only Render log check: root page, CSS, JavaScript and health endpoint return HTTP 200.
+- [x] Confirmed health endpoint is process health only; it does not verify live upstream data.
+- [x] Confirmed deployed commit `b59541ace443f72e92504773c18f96427c7bc421` and main `31360f508b113958b7a7010fd2c3761efe1fe781` is 207 commits ahead.
+- [x] Confirmed Render auto-deploy is disabled; no production deployment was triggered.
+- [x] Confirmed latest main and PR #88 Actions attempts failed before runner allocation (`runner_id=0`, empty steps); these are not test execution results.
+- [x] Manually inspected PR #88 deadline/cache protections; automated verification remains blocked.
+- [ ] Owner checks GitHub Actions allowance/billing without authorizing paid spend.
+- [ ] Run full exact-head PR #88 workflow when a runner is available.
+- [ ] Complete independent review before merging PR #88.
+- [ ] Continue Technical Analysis and Hourly Analysis audits.
+- [ ] Resolve provider public-display licensing before public release.
+- [ ] Obtain explicit approval before production deployment.
+
+See `docs/research/MANUAL_CONTINUATION_AUDIT_2026-12-25.md`.
