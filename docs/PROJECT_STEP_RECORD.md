@@ -1541,3 +1541,11 @@ No new provider was integrated. No free long-term public reusable feed is cleare
 - New-research PR #5 adds a local-only Binance USD-M Futures chronological-holdout evaluator and CLI. Exact frontend source/test head `81141daacdbbb0a81b42eb66adfb4a74e5087e04` passed run `51718624807` (npm install, npm test, npm build).
 - The engine requires explicit Binance Futures aggTrades provenance, same-symbol/same-venue events, completed 1h/4h/1d candles and a source as-of cutoff; synthetic fixtures are test-only. It is not wired into the website UI and no real licensed historical trade-tape/candle dataset has been collected or supplied.
 - Backtesting is still incomplete: no walk-forward/regime validation, survivorship-complete universe, funding, liquidation/margin, exact fee tiers or depth/spread impact. No empirical performance or profitability conclusion is available. Do not mark the checklist backtesting section complete.
+
+
+## 2026-12-25 — Runner allocation follow-up for PR #90
+
+- Rechecked the previously queued Actions run `51717579412`: it is now completed with failure, and its job has an empty step list. The step-summary endpoint returned zero steps and the job-log endpoint returned `BlobNotFound`. The run did not execute pytest, frontend tests, syntax checks, or compile checks.
+- Earlier run `51717572869` is also failed without executed steps. These are runner-allocation/infrastructure failures, not test-suite results. Do not report backend tests as passing or failing assertions based on these runs.
+- No retry was initiated because the no-cost runner/account constraint remains unresolved and paid Actions usage is not authorized. Obtain an exact-head run in a confirmed no-cost environment, then execute the complete backend and frontend checks before merge.
+- A verification comment recording this evidence was added to PR #90. PR #90 remains draft, unmerged and undeployed; no production or Render deployment and no schedule activation occurred.
