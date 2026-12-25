@@ -568,4 +568,7 @@ test("missing/future source timestamps and empty snapshots never produce movers"
   assert.equal(result.staleCount, 2);
   assert.equal(result.gainers.length, 0);
   assert.equal(buildMarketMoverLists({ coins: [] }, 10, now).status, "unavailable");
+  const providerFailure = buildMarketMoverLists({ source: "CoinPaprika", error: "HTTP 429 rate limited", coins: [] }, 10, now);
+  assert.equal(providerFailure.status, "unavailable");
+  assert.match(providerFailure.reason, /HTTP 429 rate limited/);
 });
