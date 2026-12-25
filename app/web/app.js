@@ -540,8 +540,9 @@ async function loadPrivateMemoryEntries(query=""){
  const target=$("private-memory-entries");
  if(target)target.innerHTML='<div class="empty">Loading encrypted memories…</div>';
  try{
-  const path=query?"/search?q="+encodeURIComponent(query)+"&limit=50":"/entries?limit=50&offset=0";
-  const result=await privateMemoryRequest(path);
+  const result=query
+   ?await privateMemoryRequest("/search",{method:"POST",body:{query,limit:50}})
+   :await privateMemoryRequest("/entries?limit=50&offset=0");
   renderPrivateMemoryEntries(result.items||[]);
   const status=$("private-memory-status");
   if(status)status.textContent="Encrypted memory connected · "+(result.total||0)+" active entries · revision "+(result.revision||0)+".";

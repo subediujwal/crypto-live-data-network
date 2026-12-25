@@ -1505,3 +1505,12 @@ Known gaps:
 - PR #116 remains draft/open/unmerged. The latest inspected push run 51801446896 / job 160145379219 completed failure before runner allocation; the raw job has runner_id=0, empty runner_name and steps=[]. The most recent PR run 51801431699 / job 160145332410 showed the same result.
 - No checkout, dependency installation, pytest, Node syntax validation or frontend test ran. The exact branch test suite remains NOT VERIFIED. This is the existing repository/account Actions runner allocation blocker, not an assertion failure.
 - The next unblock is owner-side verification of repository/account Actions settings and hosted-runner availability at no cost, or an authorized local checkout/runtime with Python 3.11+ and Node 22. Do not buy runner capacity or modify billing/secrets.
+
+
+### 2026-12-25 — Private-memory search privacy hardening
+- Changed private-memory search from GET query parameters to POST JSON body so potentially sensitive search terms are not placed in request URLs, browser history, proxy access logs or URL telemetry.
+- Added a dedicated private-only 30/minute search budget; search is read-only and does not consume the 12/minute mutation budget. Existing frontend sends the search phrase in the JSON body; legacy GET returns 405.
+- Added API regression assertions for POST search, an empty request URL query string, legacy GET rejection, and request-budget coverage.
+- Source-level change only at this checkpoint. GitHub Actions exact-head attempts for PR #116 continue to fail before runner allocation; no Python or Node tests have executed. Do not claim tests passed.
+- Current branch before this commit: c0c1064b807dcbb779f648dcf8443649f8afcece. PR #116 remains draft and unmerged; production is unchanged. No secrets, Render settings, paid resources or trading actions were touched.
+- Next: verify this exact commit through a functioning no-cost test runner, then continue the independent security review (including token permissions, shared-password brute-force controls, Git-history retention and cross-instance concurrency).

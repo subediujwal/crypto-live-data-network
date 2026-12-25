@@ -46,6 +46,7 @@ DEFAULT_GLOBAL_REQUEST_BUDGETS = (
     GlobalRequestBudgetRule("coin-directory-search", "/api/v1/coins", 60, 60, exact=True),
     GlobalRequestBudgetRule("coinpaprika-top100", "/api/v1/coins/top-market-cap", 12, 60, exact=True),
     GlobalRequestBudgetRule("private-memory-read", "/api/v1/private-memory/", 30, 60, private_only=True),
+    GlobalRequestBudgetRule("private-memory-search", "/api/v1/private-memory/search", 30, 60, methods=("POST",), exact=True, private_only=True),
     GlobalRequestBudgetRule("private-memory-write", "/api/v1/private-memory/", 12, 60, methods=("POST", "PATCH", "DELETE"), private_only=True),
 )
 

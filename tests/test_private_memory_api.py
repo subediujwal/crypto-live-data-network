@@ -128,9 +128,16 @@ def test_memory_crud_search_and_no_store_headers(monkeypatch):
     assert listed.json()["total"] == 1
     assert listed.headers["cache-control"] == "no-store"
 
-    found = client.get("/api/v1/private-memory/search?q=data", headers=basic_headers())
+    found = client.post(
+        "/api/v1/private-memory/search",
+        json={"query": "data", "limit": 50},
+        headers=basic_headers(),
+    )
     assert found.status_code == 200
+    assert found.request.url.query == b""
     assert found.json()["total"] == 1
+    legacy_get = client.get("/api/v1/private-memory/search?q=data", headers=basic_headers())
+    assert legacy_get.status_code == 405
 
     updated = client.patch(
         f"/api/v1/private-memory/entries/{entry_id}",

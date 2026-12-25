@@ -189,15 +189,28 @@ def list_private_memories(
     return _run(lambda: get_memory_store().list_entries(limit=limit, offset=offset))
 
 
-@router.get("/search")
+class MemorySearchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    query: str = Field(min_length=2, max_length=120)
+    limit: int = Field(default=50, ge=1, le=100)
+
+    @field_validator("query")
+    @classmethod
+    def valid_query(cls, value: str) -> str:
+        cleaned = value.strip()
+        if len(cleaned) < 2:
+            raise ValueError("query must contain 2 to 120 nonblank characters")
+        return cleaned
+
+
+@router.post("/search")
 def search_private_memories(
+    body: MemorySearchRequest,
     response: Response,
-    q: str = Query(min_length=2, max_length=120),
-    limit: int = Query(default=50, ge=1, le=100),
     _private: None = Depends(require_private_mode),
 ):
     _set_no_store(response)
-    return _run(lambda: get_memory_store().search(q, limit=limit))
+    return _run(lambda: get_memory_store().search(body.query, limit=body.limit))
 
 
 @router.get("/entries/{entry_id}")

@@ -35,7 +35,7 @@ Tests: `pytest -q`
 - `GET /` — responsive research dashboard.
 - `GET /coin/BTCUSDT` — shareable Binance pair detail page with chart and analysis workspace.
 - `GET /api/v1/health` — process health, separate from feed verification.
-- `GET /api/v1/private-memory/status`, `/entries`, `/search` and `/entries/{id}` — authenticated owner-only encrypted memory API. Create/update/delete require the `X-CLDN-Memory-Request: 1` same-origin mutation header. These routes return 404 unless private mode is enabled.
+- `GET /api/v1/private-memory/status`, `/entries` and `/entries/{id}`; `POST /api/v1/private-memory/search` accepts the search phrase in a JSON body so it is not placed in the request URL. All routes require private mode and HTTP Basic authentication; create/update/delete require the `X-CLDN-Memory-Request: 1` same-origin mutation header. These routes return 404 unless private mode is enabled.
 - `GET /api/v1/data-quality` — configured venues and limitations.
 - `GET /api/v1/coins/top-market-cap-10000` — exactly 10,000 CoinLore-ranked assets, 50 per page in the dashboard, with USD price, market cap, 24h change and separate provider/receipt timestamps. Uses 100 sequential 100-row pages from the keyless CoinLore API; successful payload cached for five minutes.
 - `GET /api/v1/coins/top-market-cap-10000/status` — read-only refresh status/progress; returns the complete snapshot only when a fresh complete cache is already available. It never starts provider work.
