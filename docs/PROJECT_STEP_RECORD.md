@@ -1473,3 +1473,9 @@ Known gaps:
 - Backend force-refresh behavior: complete/partial cached results are refreshed no more than once per 60 seconds per process; requests inside cooldown receive cache_status=cached. Shorter partial/unavailable TTLs still expire naturally.
 - Added API regression for immediate cached response and refresh after cooldown, plus frontend request URL assertion. README/audit updated.
 - No automated test run is confirmed because Actions jobs continue to fail before steps; no merge or production deployment.
+
+
+## 2026-12-25 — Manual homepage refresh hardening
+
+- Corrected Reload latest so it requests force_refresh=true instead of simply re-reading the normal cache. Backend enforces the 60-second force-refresh cooldown for complete/partial data and returns cache_status=cached within that window; adaptive 60/15-second partial/unavailable TTLs still apply.
+- Added API test for cache hit inside cooldown and fresh scan after cooldown; frontend test checks force_refresh query. Corrected API limitation wording to reflect adaptive cache TTLs.
