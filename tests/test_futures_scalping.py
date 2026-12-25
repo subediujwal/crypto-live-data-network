@@ -100,6 +100,29 @@ def test_scalping_fails_closed_on_candle_gap():
     assert any("candle_gap_or_duplicate" in reason for reason in report["data_quality"]["reasons"])
 
 
+
+@pytest.mark.parametrize(
+    ("timeframe", "shift_ms"),
+    [("1m", 120_000), ("5m", 600_000), ("15m", 1_800_000)],
+)
+def test_scalping_rejects_completed_candles_older_than_one_interval_plus_tolerance(timeframe, shift_ms):
+    snapshot = _snapshot()
+    row = next(item for item in snapshot["timeframes"] if item["timeframe"] == timeframe)
+    for candle in row["candles"]:
+        candle["open_time_ms"] -= shift_ms
+        candle["close_time_ms"] -= shift_ms
+    row["source_timestamp"] = _iso(datetime.fromtimestamp(
+        row["candles"][-1]["close_time_ms"] / 1000, timezone.utc
+    ))
+
+    report = build_futures_scalping_report("BTCUSDT", snapshot)
+
+    assert report["signal"] == "HOLD"
+    assert report["scenario"] is None
+    quality = next(item for item in report["timeframes"] if item["timeframe"] == timeframe)
+    assert quality["status"] == "unavailable"
+    assert "freshness" in quality["reason"]
+
 def test_scalping_fails_closed_on_stale_trade_and_bad_spread():
     snapshot = _snapshot()
     old = datetime.now(timezone.utc) - timedelta(minutes=2)

@@ -14,7 +14,9 @@ from app.analysis.indicators import analyze_candles, ema
 
 _TIMEFRAMES = ("1m", "5m", "15m")
 _INTERVAL_MS = {"1m": 60_000, "5m": 300_000, "15m": 900_000}
-_MAX_SOURCE_AGE_MS = {"1m": 120_000, "5m": 600_000, "15m": 1_800_000}
+# A completed candle naturally ages by up to one full interval; allow only
+# 15 seconds of transport/clock tolerance beyond that for scalping evidence.
+_MAX_SOURCE_AGE_MS = {"1m": 75_000, "5m": 315_000, "15m": 915_000}
 _MIN_CANDLES = 50
 _MAX_RECEIPT_AGE_MS = 30_000
 
