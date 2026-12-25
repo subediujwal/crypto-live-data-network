@@ -1526,3 +1526,9 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 ## 2026-12-25 — Latest Actions runner status
 
 - Documentation head 4d41c24dbedfadeb7317b683f49a5a5d1da6060b run 51779732438 failed with job 160076132934 steps=null and 404 BlobNotFound logs. No tests ran; CI runner provisioning remains the blocker.
+
+
+## 2026-12-25 — Provider restriction handling
+
+- Batch API now includes provider_restricted and retry_after_seconds for Binance 403/418/429/451. Original upstream status and Retry-After are preserved per unavailable symbol.
+- Full browser scan stops on provider restriction, retains the current cursor and displays wait guidance; no automatic retry or alternate-venue bypass. Added API and frontend regression coverage.
