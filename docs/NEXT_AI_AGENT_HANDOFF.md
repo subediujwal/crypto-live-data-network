@@ -1,5 +1,22 @@
 # Next AI Agent Handoff — Crypto Live Data Network
 
+## Latest P0 handoff — Hourly research scan reliability (2026-12-25)
+
+**Not verified complete.** Detailed audit: `docs/research/RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md`. Issue #120 and draft PR #121 remain open.
+
+- Scope: only `subediujwal/crypto-live-data-network`, active branch `fix/research-scan-reliability`. Do not inspect or modify `subediujwal/New-research`.
+- PR #121 now includes structured upstream diagnostics, bounded retry/Retry-After, fail-closed restriction handling, venue-specific cooldowns, strict candle integrity/freshness validation, same-venue fresh-trade checks, exact scan accounting, stale cache invalidation, bounded scan/report locks, request budget, report history and an hourly cron declaration.
+- New historical Render evidence: deployed commit `b59541ace443f72e92504773c18f96427c7bc421` returned HTTP 503 twice for each of five symbols on 2026-12-24; each retry followed ~8 seconds later. That deployed route was Binance-only and mapped upstream 418/429 to public 503. Shared Binance cooldown (120s for 418 / 60s for 429 without Retry-After) makes a Binance rate-limit/IP restriction the strongest hypothesis, not a confirmed upstream status.
+- Old publisher discarded response bodies and Retry-After; old logs have only Uvicorn status completions, no error detail. Exact upstream 418 vs 429 cannot be recovered.
+- Focused local isolated harness: 25 tests passed (publisher/cache/cached-report helper subsets under `/tmp/cldn-check`). Not full repository pytest or exact-head CI.
+- Exact-head Actions still fails before test steps (`steps: null`, no logs). Full backend/frontend suites have not run successfully.
+- Current Render and direct Binance/Bybit API reads are blocked by DNS/request access from this execution environment. No current live result is claimed for any symbol.
+- Cron is present only on PR #121; `main` remains manual-dispatch-only. Do not call scheduling fixed until an actual scheduled run occurs on main.
+- Render production remains on `f36c456d9daba2ee373a981953fba6f6c0f85a5e`, free plan, auto-deploy disabled. No merge, deployment, paid resource, secret operation or trade occurred.
+
+Next contributor: re-check current PR head/Actions, obtain a free runner execution, test the five live summary endpoints, verify a real scheduled archive, sequence overlapping PRs #119/#118/#117, and only deploy after explicit approval. Keep Issue #120 open.
+
+
 **Current status — 2026-12-25 (verified from GitHub main)**
 
 **Market search and Technical Analysis audit — 2026-12-25**
