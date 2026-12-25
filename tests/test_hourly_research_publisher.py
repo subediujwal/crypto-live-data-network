@@ -28,7 +28,10 @@ def _report(
             "received_at": received_at.isoformat(),
             "data_status": "verified_recent_trade",
             "live_verified": True,
-            "freshness": {"age_ms": 100, "max_age_ms": 30_000},
+            **(
+                {"freshness": {"age_ms": 100, "max_age_ms": 30_000}}
+                if exchange == "binance" else {"source_age_ms": 100}
+            ),
             "price": "100", "size": "1",
         } if verified else None),
         "candle_window": {"exchange": exchange, "live_verified": False},
@@ -281,3 +284,16 @@ def test_rate_limit_http_error_is_not_retried(monkeypatch):
     assert caught.value.attempts == 1
     assert calls == [True]
     assert sleeps == []
+
+
+def test_verified_bybit_trade_can_complete_same_venue_scan():
+    reports = [
+        _report(symbol, exchange="bybit", verified=True)
+        for symbol in publisher.SYMBOLS
+    ]
+    snapshot = publisher.build_snapshot(
+        reports, [], "2026-12-24T12:00:00+00:00",
+    )
+    assert snapshot["status"] == "completed"
+    assert snapshot["sources"] == ["bybit"]
+    assert snapshot["scan_counts"]["symbols_with_verified_recent_trade"] == 5
