@@ -200,3 +200,14 @@ Build a reliable, secure cryptocurrency market-data and research workspace for C
 - Push run `51803704227` / job `160152548973` and PR run `51803711706` / job `160152570453` both completed failure before runner allocation. Both job records show `runner_id=0`, empty runner name and `steps=[]`.
 - No checkout, dependency installation, Python tests, Node syntax check or frontend tests executed. New authentication-throttle regression tests remain NOT VERIFIED.
 - No runner rerun was initiated; repeated attempts without runner-capacity change have consistently failed before job steps. No spending or billing changes.
+
+
+## 2026-12-25 — Hourly Research continuation and draft PR #117
+
+- Active code branch: `feat/hourly-research-refresh-provenance-20261225`; draft PR #117: https://github.com/subediujwal/crypto-live-data-network/pull/117. It is 24 commits ahead and 0 behind `main`, with 13 changed files. PR #117 remains open/draft/unmerged; production unchanged.
+- Hourly research now passes Binance server time into Binance candle normalization and exposes completion-time provenance. Binance 403/418/429/451 never trigger a Bybit fallback. Non-restriction availability errors may use a separately attributed Bybit Spot candle fallback finalized against Bybit response time. Bybit's own restrictions preserve source, status and Retry-After.
+- Current report and 24-run process-local history now preserve actual per-symbol venue, source URL, source timestamp, completion reference/time, receipt time, fallback status and cache metadata. The UI labels the actual candle venue and suppresses trade observations whose venue or symbol do not match the candle window. Historical candle data remains live_verified=false.
+- The actual runtime model is on-demand cached research: 3600s complete / 300s partial / 60s unavailable. The optional GitHub Actions archive is manual-only. Browser rechecks at API cache expiry only while the view is open and the browser visible; there is no background scheduler or guaranteed hourly task. Render Free sleep/restart clears process-local history/cache.
+- Added regression tests for Binance time forwarding, no fallback after primary-provider restrictions, Bybit restriction propagation, mixed-venue history, UI source labels/cross-venue trade suppression, TTL refresh behavior and manual-only workflow. Full suite is NOT VERIFIED.
+- Latest exact-head push run 51803980169 / job 160153425032 completed failure before runner allocation (`runner_id=0`, empty runner_name, `steps=[]`). The PR check run 51804050531 was queued at the last check. No pytest, node --check or frontend test executed; no live provider or desktop/iPhone check performed.
+- Audit: `docs/research/HOURLY_RESEARCH_AUDIT_2026-12-25.md`; `README.md` and `docs/DATA_CONTRACT.md` contain the updated operating model. No merge/deploy, Render setting change, spending, secret or trading feature.
