@@ -59,3 +59,9 @@ No exchange credentials, account endpoints, trading orders, automated trading, p
 - The first adaptive-cache implementation returned 60-second/15-second TTL values but the cache lookup still used the fixed 300-second constant. This mismatch was caught in source review and fixed: cache reuse now reads the TTL stored in the cached report.
 - Added backend regression coverage verifying an all-unavailable cached report older than 15 seconds is refreshed. Added frontend regression coverage verifying partial responses shorten the next home-entry refresh interval to the server-provided 60 seconds.
 - Complete reports retain the five-minute cache; partial reports use 60 seconds; all-unavailable reports use 15 seconds; request failures retry on home re-entry after 30 seconds. There is still no background polling.
+
+
+## Latest PR checkpoint
+
+- PR #93 remains open/draft and GitHub reports it mergeable; branch is 79 commits ahead and 0 behind main at the latest comparison. The PR head is `2205a4e8b56c8c9db8511c6f170b5fbf19763722`.
+- The exact latest push and pull_request workflow runs (51744422501 and 51744426662) both failed with `steps=null`; no test steps ran. Do not merge based on this status.
