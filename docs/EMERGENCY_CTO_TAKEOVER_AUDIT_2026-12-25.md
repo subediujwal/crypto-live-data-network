@@ -189,7 +189,7 @@ Every tool must return source, symbol, venue, timeframe, source timestamp, recei
 
 - Main-head push runs `51817737583` and `51814950347` completed as failures.
 - Their jobs returned `steps=null`; no test command executed.
-- PR #123 exact-head runs `51821337259`, `51823438515`, `51823443782`, `51824827960`, `51824830437`, `51825482844` (push), and latest `51825487591` (pull request) failed with `steps=null` and no job logs. PR #124 runs `51824978144`, `51825250702`, and latest `51825422855`; PR #126 consolidated-head run `51825137398`; and PR #127 expanded-head runs `51825024559`, `51825286330`, and latest `51825523022` have the same no-step/no-log failure. PR #125 run `51823934429` and earlier PR #126 run `51824198074` also failed before steps; PR #125 is now closed as superseded. These are consistent with previously documented runner-allocation incidents in issue #112, but the current run metadata exposes no step or job log, so the precise cause is unverified; no test assertion has run.
+- PR #123 exact-head runs `51821337259`, `51823438515`, `51823443782`, `51824827960`, `51824830437`, `51825482844`, `51825487591`, and latest `51826605456` (push) / `51826607297` (pull request) failed with `steps=null` and no job logs. PR #124 runs `51824978144`, `51825250702`, `51825422855`, and latest `51826350543`; PR #126 consolidated-head run `51825137398`; and PR #127 expanded-head runs `51825024559`, `51825286330`, and latest `51825523022` (attempt 2) have the same no-step/no-log failure. PR #125 run `51823934429` and earlier PR #126 run `51824198074` also failed before steps; PR #125 is now closed as superseded. These are consistent with previously documented runner-allocation incidents in issue #112, but the current run metadata exposes no step or job log, so the precise cause is unverified; no test assertion has run.
 - These results are runner provisioning/allocation failures, not test assertion failures. They are **not** evidence that tests pass or fail.
 
 ### Local execution
@@ -376,3 +376,16 @@ Retain the provider gates and candle helper as candidate components for later ex
 - Render app logs include repeated external requests to `/api/v1/candles/coinbase/BTC-USD?granularity=ONE_HOUR` that returned HTTP 200 on 2026-12-24. This confirms the Coinbase candle endpoint was publicly reachable and returned successful HTTP responses at that time; it does not prove the observations were fresh or that redistribution/AI use was licensed.
 - Render app logs also include external requests to Binance `/api/v1/last-trade/binance/*`, `/api/v1/analysis/binance/*`, and `/api/v1/stats/24h/binance/*` returning HTTP 503 on 2026-12-24 and 2026-12-25. The application logs do not include the underlying provider error/status, so the reason for these 503 responses is not confirmed by Render logs. Separate owner-supplied UI evidence reported Binance HTTP 418 and zero completed candles; treat that as historical owner evidence, not a fresh provider probe.
 - Searching application logs for explicit `418 Client Error` / `HTTP Error 418` messages returned no records. No Bybit request or successful Bybit candle/trade retrieval was observed in the queried Render logs.
+
+
+## 16. Targeted local test evidence
+
+A local isolated harness was assembled under `/tmp/crypto-targeted` because a full repository clone could not be fetched from GitHub in the container (DNS/network resolution failure). Exact source files were fetched from PR branches and tested without contacting an exchange:
+
+- `tests/test_indicators.py` from PR #127: 13 passed.
+- `tests/test_bybit_signal.py` from PR #123: 16 passed.
+- Six additional local adapter contract cases exercised the exact PR #127 `BybitAdapter` source for matching/mismatched response symbol/category and recent-trade symbol/freshness. The harness used a minimal `ExchangeDataError` stub to satisfy the adapter import.
+- Command: `PYTHONPATH=. python -m pytest -q tests/test_indicators.py tests/test_bybit_signal.py tests/test_bybit_adapter_local.py`.
+- Result: **35 passed in 0.14s** (Python 3.13 environment).
+
+This is targeted local evidence, not a full repository suite, not a full application integration test, and not live exchange connectivity. The full repository test suite and frontend Node tests remain unexecuted. Exact-head GitHub Actions runs continue to fail before any job steps/logs; their precise cause is not exposed.
