@@ -98,3 +98,15 @@ def test_ttl_cache_rejects_invalid_configuration():
         TTLCache(ttl_seconds=0)
     with pytest.raises(ValueError):
         TTLCache(ttl_seconds=1, max_entries=0)
+
+
+def test_ttl_cache_set_stores_a_copy_and_refreshes_entry():
+    cache = TTLCache(ttl_seconds=10, max_entries=2)
+    original = {"venue": "bybit", "candles": [1, 2]}
+    cache.set("btc-1h", original)
+    original["candles"].append(3)
+
+    value, status, age = cache.get_or_create("btc-1h", lambda: {"venue": "binance"})
+    assert status == "cached"
+    assert age >= 0
+    assert value == {"venue": "bybit", "candles": [1, 2]}
