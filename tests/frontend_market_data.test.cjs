@@ -387,3 +387,14 @@ test("homepage CoinPaprika slugs resolve to numeric CoinLore research IDs before
   assert.match(source, /No matching CoinLore research profile was found/);
   assert.match(source, /tab\.close\(\)/);
 });
+
+
+test("homepage uses a dark responsive market-terminal shell without recoloring research views", () => {
+  assert.match(cssForTest, /body:not\(\[data-view\]\) \.app-topbar\{[\s\S]*?background:#0b1019f2/);
+  assert.match(cssForTest, /body:not\(\[data-view\]\) \.global-search-wrap\{[\s\S]*?background:#151d2a/);
+  assert.match(cssForTest, /body:not\(\[data-view\]\) \.home-live-card\{[\s\S]*?border-radius:15px/);
+  assert.match(cssForTest, /body:not\(\[data-view\]\) \.home-movers-grid/);
+  assert.match(cssForTest, /@media\(max-width:760px\)[\s\S]*?body:not\(\[data-view\]\) \.home-movers-grid\{grid-template-columns:1fr/);
+  assert.match(cssForTest, /@media\(max-width:380px\)/);
+  assert.match(cssForTest, /body\[data-view\] main>\.section/);
+});
