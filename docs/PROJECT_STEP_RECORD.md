@@ -1395,3 +1395,12 @@ Known gaps:
 - A later main-branch commit f6346c2a38aa9b7961b088c3597ec7f65549f819 explicitly paused the hourly schedule. The current workflow is workflow_dispatch only (manual); there is no active hourly schedule.
 - The publisher filters to same-symbol Binance Spot rows with exchange_server_time finality, completed_candles_only=true and at least 34 completed candles. The currently deployed API commit predates PR #90's strict server-time/candle-continuity changes, so re-enabling the schedule before API verification could produce no eligible archive rows.
 - Keep the schedule paused until PR #90 passes exact-head tests, is merged and separately deployed with authorization, and a manual live archive run confirms eligible data and correct source/licence provenance. Do not describe hourly automation as currently active.
+
+
+## 2026-12-25 — Step record: multi-timeframe provenance defect
+
+- On PR #90 branch head `8707ea662070a96635ecb84a83f7b54163f87bfd`, static audit found an undefined `fallback_used` reference in the per-timeframe response assembly, duplicate completion-time dictionary keys, and misleading provider timestamp semantics.
+- Fixed fallback provenance from `primary_error`, consolidated timestamp keys, and separated provider response/server time from `last_completed_candle_close_time`.
+- Added regression assertions to `tests/test_app_features.py` for Binance primary and Bybit fallback cases.
+- GitHub Actions run `51714374721` failed before any steps/logs; tests were not executed. Do not claim validation.
+- PR #90 remains draft and unmerged. Full exact-head tests and independent browser verification remain required. No production deployment.
