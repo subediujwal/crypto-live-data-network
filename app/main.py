@@ -110,7 +110,7 @@ def coin_page(symbol: str):
 
 def _upstream_http_error(exc: ExchangeDataError, source: str) -> HTTPException:
     headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
-    status_code = 503 if exc.status_code in (418, 429) else 502
+    status_code = exc.status_code if exc.status_code in (403, 451) else 503 if exc.status_code in (418, 429) else 502
     return HTTPException(
         status_code=status_code,
         detail={
