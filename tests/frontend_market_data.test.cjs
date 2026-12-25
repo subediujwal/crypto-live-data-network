@@ -450,3 +450,14 @@ test("Futures scalping workspace uses the dedicated USD-M 1m/5m/15m research API
   assert.match(source, /TAKE PROFIT 1/);
   assert.match(source, /execution_enabled/);
 });
+
+
+test("Futures scalping candidate discovery is manual and keeps volume ranking separate from signals", () => {
+  assert.match(html, /id="futures-scalping-scan"/);
+  assert.match(html, /id="futures-scalping-candidates"/);
+  assert.match(source, /\/api\/v1\/analysis\/futures-scalping-candidates\?limit=10/);
+  assert.match(source, /binance_usdm_futures_scalping_candidate_universe/);
+  assert.match(source, /data-futures-scalping-pair/);
+  assert.match(source, /Candidate discovery only · not a directional signal/);
+  assert.match(source, /Analyze pair/);
+});
