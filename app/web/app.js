@@ -323,10 +323,12 @@ function analysisMetadataText(data){
  const age=value=>value===null||value===undefined||!Number.isFinite(Number(value))?"n/a":Math.round(Number(value))+" ms";
  const freshness=String(data.freshness?.status||"unknown").toUpperCase();
  const finality=data.completion_time_reference==="exchange_server_time"?"Binance server-time verified":"FINALITY UNVERIFIED";
+ const continuity=data.candle_continuity==="verified"?"continuity verified":"continuity unverified";
  const cacheAge=data.candle_cache_age_seconds===null||data.candle_cache_age_seconds===undefined?"n/a":Number(data.candle_cache_age_seconds).toFixed(3)+" s";
  return (data.source||"Binance Spot REST")+" · "+(data.symbol||"unknown")+" · "+(data.timeframe||"unknown")+" · "+freshness+
   " · latest completed close "+formatTime(data.latest_completed_candle_close_time)+
   " · "+finality+" at "+formatTime(data.completion_time_timestamp)+
+  " · "+continuity+
   " · source age "+age(data.freshness?.source_age_ms)+
   " · received "+formatTime(data.received_at)+" (receipt age "+age(data.freshness?.receipt_age_ms)+")"+
   " · cache "+(data.candle_cache_status||"unknown")+" ("+cacheAge+")"+
