@@ -293,3 +293,30 @@ def test_broken_response_read_raises_source_error(monkeypatch, error):
     monkeypatch.setattr(binance, "urlopen", broken)
     with pytest.raises(ExchangeDataError):
         BinanceSpotAdapter().get_server_time_ms()
+
+
+def test_request_gate_wait_is_bounded_by_per_call_timeout():
+    calls = []
+    adapter = BinanceSpotAdapter(http_get=lambda url, timeout: calls.append((url, timeout)) or fake_response([sample_kline()])(url, timeout))
+    adapter._request_lock.acquire()
+    try:
+        with pytest.raises(ExchangeDataError, match="deadline"):
+            adapter.get_klines("BTCUSDT", "1m", 10, timeout_seconds=0.01)
+    finally:
+        adapter._request_lock.release()
+    assert calls == []
+
+
+def test_recent_trade_honors_timeout_override():
+    now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    observed = []
+
+    def http_get(url, timeout):
+        observed.append(timeout)
+        return json.dumps([{
+            "id": 123, "price": "67000.25", "qty": "0.01", "time": now_ms,
+        }]).encode()
+
+    adapter = BinanceSpotAdapter(http_get=http_get, timeout_seconds=5.0)
+    adapter.get_recent_trade("BTCUSDT", timeout_seconds=0.25)
+    assert observed == [0.25]
