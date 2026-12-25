@@ -527,7 +527,32 @@ function openAssetResearchInNewTab(assetId,rank=0){
  window.open(href,"_blank","noopener,noreferrer");
 }
 const globalCoinRows=$("global-coin-rows");
-const homeLeaderList=$("home-market-leaders");if(homeLeaderList){const openHomeAsset=row=>openAssetResearchInNewTab(row.dataset.homeAsset,Number(row.dataset.homeRank)||0);homeLeaderList.addEventListener("click",event=>{const row=event.target.closest("[data-home-asset]");if(row)openHomeAsset(row);});homeLeaderList.addEventListener("keydown",event=>{if(event.key!=="Enter"&&event.key!==" ")return;const row=event.target.closest("[data-home-asset]");if(row){event.preventDefault();openHomeAsset(row);}});}
+const homeLeaderList=$("home-market-leaders");
+async function openHomeAssetResearch(row){
+ const providerId=String(row.dataset.homeAsset||"");
+ const rank=Number(row.dataset.homeRank)||0;
+ if(/^\\d{1,20}$/.test(providerId)){openAssetResearchInNewTab(providerId,rank);return;}
+ const ticker=String(row.querySelector(".home-asset-name small")?.textContent||"").split("·")[0].trim().toUpperCase();
+ if(!/^[A-Z0-9]{2,15}$/.test(ticker)){return;}
+ const tab=window.open("about:blank","_blank");
+ if(!tab){$("home-market-status").textContent="Allow pop-ups to open coin research";return;}
+ try{
+  tab.opener=null;
+  const params=new URLSearchParams({search:ticker,page:"1",limit:"20"});
+  const result=await get("/api/v1/coins?"+params.toString());
+  const matches=Array.isArray(result.coins)?result.coins.filter(c=>String(c.symbol||"").toUpperCase()===ticker&&/^\\d{1,20}$/.test(String(c.id||""))):[];
+  const exact=matches.sort((a,b)=>Number(a.market_cap_rank||a.provider_rank||999999)-Number(b.market_cap_rank||b.provider_rank||999999))[0];
+  if(!exact)throw new Error("No matching CoinLore research profile was found for "+ticker+".");
+  tab.location.replace("/asset/"+encodeURIComponent(exact.id)+(rank?"?rank="+rank:""));
+ }catch(error){
+  tab.close();
+  $("home-market-status").textContent="Profile unavailable: "+error.message;
+ }
+}
+if(homeLeaderList){
+ homeLeaderList.addEventListener("click",event=>{const row=event.target.closest("[data-home-asset]");if(row)openHomeAssetResearch(row);});
+ homeLeaderList.addEventListener("keydown",event=>{if(event.key!=="Enter"&&event.key!==" ")return;const row=event.target.closest("[data-home-asset]");if(row){event.preventDefault();openHomeAssetResearch(row);}});
+}
 if(globalCoinRows){
  const openGlobalCoinRow=row=>openAssetResearchInNewTab(row.dataset.coinId,Number(row.dataset.coinRank)||0);
  globalCoinRows.addEventListener("click",event=>{const row=event.target.closest("tr.global-coin-row");if(row)openGlobalCoinRow(row);});
