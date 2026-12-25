@@ -1492,3 +1492,11 @@ Known gaps:
 - Current exact-head CI status must be rechecked; prior run 51792722927 failed before any steps executed (no steps/logs), and no test pass is claimed. Live endpoint access and iPhone layout remain unverified.
 - Public data licensing and display rights remain an independent release gate; non-commercial purpose alone does not clear redistribution rights.
 
+
+
+### 2026-12-25 — Futures scalping derivative-evidence audit
+- Found a fail-open evidence omission during review: the adapter fetched Binance USD-M open interest, but the scalping decision engine did not require or expose it. Mark/funding and order-book snapshots also lacked explicit venue/symbol binding in the decision gate.
+- Corrected the adapter to label mark/funding and order-book observations with the requested `binance_futures` venue and symbol. The engine now requires matching venue/symbol, fresh source and receipt timestamps, positive open interest for the requested symbol, and the existing spread/freshness gates before any conditional LONG/SHORT setup is permitted. Valid open interest is surfaced in the derivatives section.
+- Updated deterministic scalping fixtures and added regressions for stale/mismatched open interest and wrong venue/symbol mark/order-book evidence.
+- Exact-head Actions run `51793161091` failed before runner allocation on two attempts (`steps=null`, no logs). **No tests executed and no test pass is claimed.**
+- Follow-up: rerun full exact-head backend/frontend/syntax tests when Actions runner allocation is healthy; verify live Futures endpoints without bypassing any regional restriction; retain draft/release gates. No production merge or deployment.
