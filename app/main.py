@@ -1002,12 +1002,18 @@ def _get_binance_analysis_payload(
             market = binance_adapter.get_klines(
                 symbol, interval, limit, server_time_ms=server_time_ms
             )
-        try:
-            analysis = analyze_candles(market["candles"])
-        except ValueError as exc:
-            raise ExchangeDataError(
-                f"Binance returned insufficient or invalid candle history: {exc}"
-            ) from exc
+        # The strict single-timeframe route validates continuity, OHLCV and
+        # server-time finality before calculating indicators. Avoid an early
+        # calculation on unvalidated provider data. The legacy analyst consumer
+        # still computes its cached analysis when no exchange clock is supplied.
+        analysis = None
+        if server_time_ms is None:
+            try:
+                analysis = analyze_candles(market["candles"])
+            except (ValueError, TypeError, KeyError) as exc:
+                raise ExchangeDataError(
+                    f"Binance returned insufficient or invalid candle history: {exc}"
+                ) from exc
         return {"market": market, "analysis": analysis}
 
     return _BINANCE_ANALYSIS_CACHE.get_or_create(
