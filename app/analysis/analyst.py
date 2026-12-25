@@ -70,7 +70,7 @@ def _validate_positive_setting(value, name):
     return parsed
 
 
-def _normalize_timeframes(timeframe_rows):
+def _normalize_timeframes(timeframe_rows, expected_symbol: str | None = None):
     rows = timeframe_rows if isinstance(timeframe_rows, list) else []
     by_interval = {}
     duplicates = set()
@@ -106,7 +106,53 @@ def _normalize_timeframes(timeframe_rows):
             sample_size = _number(analysis.get("sample_size"))
         if sample_size is None and isinstance(row, dict):
             sample_size = _number(row.get("analysis_candle_count"))
-        valid = isinstance(analysis, dict) and sample_size is not None and sample_size >= _REQUIRED_CANDLE_COUNT
+        interval_ms = {
+            "15m": 900_000, "1h": 3_600_000, "4h": 14_400_000,
+            "6h": 21_600_000, "1d": 86_400_000,
+        }[interval]
+        source_time = row.get("source_timestamp") if isinstance(row, dict) else None
+        latest_close = row.get("latest_completed_candle_close_time") if isinstance(row, dict) else None
+        completion_time = _parse_time(row.get("completion_time_timestamp")) if isinstance(row, dict) else None
+        receipt_time = _parse_time(row.get("received_at")) if isinstance(row, dict) else None
+        metadata_error = None
+        if not isinstance(row, dict):
+            metadata_error = "The timeframe row is not an object."
+        elif row.get("exchange") != "binance":
+            metadata_error = "The timeframe candle source is not the required Binance Spot venue."
+        elif expected_symbol and row.get("symbol") != expected_symbol:
+            metadata_error = "The timeframe candle symbol does not match the requested symbol."
+        elif row.get("completion_time_reference") != "exchange_server_time" or completion_time is None:
+            metadata_error = "Binance exchange-server-time candle finality metadata is missing."
+        elif (
+            row.get("completed_candles_only") is not True
+            or not isinstance(analysis, dict)
+            or analysis.get("completed_candles_only") is not True
+        ):
+            metadata_error = "The timeframe analysis is not explicitly limited to completed candles."
+        elif isinstance(source_time, bool) or not isinstance(source_time, int) or source_time <= 0:
+            metadata_error = "The last completed candle source timestamp is missing or invalid."
+        elif isinstance(latest_close, bool) or latest_close != source_time:
+            metadata_error = "The finality timestamp does not match the last completed candle close."
+        elif receipt_time is None:
+            metadata_error = "The candle response receipt timestamp is missing or invalid."
+        elif completion_time is not None and source_time > int(completion_time.timestamp() * 1000):
+            metadata_error = "The last completed candle timestamp is later than the exchange server clock."
+        elif (
+            completion_time is not None
+            and int(completion_time.timestamp() * 1000) - source_time > interval_ms + 15_000
+        ):
+            metadata_error = "The latest completed candle is stale relative to the exchange server clock."
+        elif (
+            completion_time is not None and receipt_time is not None
+            and not -5_000 <= int((completion_time - receipt_time).total_seconds() * 1000) <= 30_000
+        ):
+            metadata_error = "The candle response receipt is stale or clock-skewed."
+        valid = (
+            isinstance(analysis, dict)
+            and sample_size is not None
+            and sample_size >= _REQUIRED_CANDLE_COUNT
+            and not metadata_error
+        )
         if valid:
             clean = dict(row)
             clean["analysis"] = analysis
@@ -114,17 +160,26 @@ def _normalize_timeframes(timeframe_rows):
             successful.append(clean)
         else:
             missing.append(interval)
+            reason = (
+                row.get("error") if isinstance(row, dict) and row.get("error")
+                else metadata_error or f"At least {_REQUIRED_CANDLE_COUNT} completed candles are required."
+            )
+            if metadata_error:
+                warnings.append(f"{interval}: {metadata_error}")
             clean = {
                 "timeframe": interval,
+                "exchange": row.get("exchange") if isinstance(row, dict) else "binance",
+                "symbol": row.get("symbol") if isinstance(row, dict) else expected_symbol,
                 "data_status": row.get("data_status", "unavailable") if isinstance(row, dict) else "unavailable",
                 "source": row.get("source", "binance") if isinstance(row, dict) else "binance",
                 "received_at": row.get("received_at") if isinstance(row, dict) else None,
+                "source_timestamp": None,
+                "completion_time_reference": None,
+                "completion_time_timestamp": None,
+                "completed_candles_only": False,
                 "analysis": None,
                 "analysis_candle_count": 0,
-                "error": (
-                    row.get("error") if isinstance(row, dict) and row.get("error")
-                    else f"At least {_REQUIRED_CANDLE_COUNT} completed candles are required."
-                ),
+                "error": reason,
             }
         normalized.append(clean)
     return normalized, successful, missing, sorted(duplicates), warnings
@@ -304,7 +359,7 @@ def build_analyst_report(
     if quote and expected_base is None:
         raise ValueError("candle_quote_currency does not match the requested symbol.")
 
-    timeframes, successful, missing, duplicates, timeframe_warnings = _normalize_timeframes(timeframe_rows)
+    timeframes, successful, missing, duplicates, timeframe_warnings = _normalize_timeframes(timeframe_rows, normalized_symbol)
     observations, eligible, observation_warnings = _normalize_observations(
         exchange_observations, generated=generated, max_trade_age_seconds=max_age,
         expected_base=expected_base,
