@@ -197,3 +197,47 @@ A cached completed hourly report is now rechecked against each fresh trade's act
 The connected Render workspace has no Cron Job services or Render Workflows. Render's official documentation says Cron Jobs have a $1/month minimum and are not eligible for Free instances; no such service was created. GitHub's private-repository Actions compute allowance depends on the account plan, and the connected tools do not expose account usage. The repeated runner-allocation failure therefore remains unexplained; no billing/quota cause is assumed. The existing hourly GitHub Actions cron in PR #121 is retained as the no-new-service path, but only becomes active after review/merge to `main` and only if GitHub can allocate its runner.
 
 Latest adapter regression: Bybit recent-trade records missing or mismatching the requested symbol are rejected. Current exact-head PR run `51811693376` failed before any step execution (`steps: null`, no logs). Details are in [RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md](RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md).
+
+## Historical Render request-log trace and deployed-code analysis — 2026-12-25
+
+Additional read-only evidence was obtained from the Render application logs for 2026-12-24 17:45–18:05 UTC. The active deploy during this trace was deploy dep-dcmlj7flot8c73a79us0, which Render records as commit b59541ace443f72e92504773c18f96427c7bc421 (deploy completed 17:43:34 UTC).
+
+### Actual per-symbol API responses
+
+Render's Uvicorn application logs recorded two HTTP 503 responses for each direct research-summary endpoint. The second request for each symbol followed the first by approximately eight seconds, matching the old publisher's fixed eight-second retry:
+
+| Symbol | First HTTP 503 (UTC) | Second HTTP 503 (UTC) |
+|---|---|---|
+| BTCUSDT | 2026-12-24 17:52:11.577624 | 2026-12-24 17:52:19.815280 |
+| ETHUSDT | 2026-12-24 17:52:20.060902 | 2026-12-24 17:52:28.806483 |
+| BNBUSDT | 2026-12-24 17:52:29.035455 | 2026-12-24 17:52:37.264740 |
+| XRPUSDT | 2026-12-24 17:52:37.496894 | 2026-12-24 17:52:45.721419 |
+| SOLUSDT | 2026-12-24 17:52:45.957785 | 2026-12-24 17:52:54.178081 |
+
+Therefore the old collector did reach the Render API for all five symbols, and the Render application returned HTTP 503 for all ten summary requests. This is direct application-log evidence; it is not a current/live result.
+
+### What the deployed source proves
+
+Inspection of app/main.py and app/exchanges/binance.py at the exact deployed commit b59541ace443f72e92504773c18f96427c7bc421 establishes:
+
+- The deployed get_research_summary implementation fetched a Binance latest trade and then Binance Spot klines. It had no Bybit candle fallback in that deployed version. Bybit was not an alternative source on that historical route.
+- The latest-trade request's ExchangeDataError was caught and retained as trade_error, but the subsequent Binance kline request was still attempted. The Binance adapter used a shared process-level lock/cooldown across recent-trade and kline calls.
+- The deployed _upstream_http_error mapped Binance upstream HTTP 418 and 429 to the public research-summary HTTP 503. Other ExchangeDataError statuses were mapped to HTTP 502.
+- The deployed Binance adapter classified HTTP 418/429 as rate-limit/IP-restriction responses and, if Retry-After was absent, applied a shared 120-second cooldown for 418 or 60-second cooldown for 429. A rate-limit response on the earlier trade request could therefore put the later kline request, and then other symbols' requests, inside the same cooldown.
+- The deployed publisher retried each summary request after a fixed eight seconds and did not respect or preserve the response Retry-After header. The observed second request for each symbol is approximately eight seconds after its first request.
+
+### Strongest root-cause hypothesis (not proven)
+
+The most consistent explanation is that Binance returned HTTP 418 or 429 to the Render service, possibly on the initial recent-trade request, and the shared Binance cooldown then caused the following kline requests for all five symbols to fail. The historical API code would expose those provider statuses as HTTP 503. The publisher's fixed eight-second retry would occur during the 60/120-second cooldown and could not recover the scan. The fact that all five requests returned 503 over a roughly 43-second window is consistent with one venue-wide cooldown.
+
+This is a stronger, code-path-based hypothesis than the earlier broad guess that both Binance and Bybit failed. It is still **not a proven upstream status**: the historic publisher discarded response bodies and Retry-After, and the Render logs contain only the Uvicorn completion status. No 418 vs 429 value or provider body can be recovered from those log lines. Do not report this as a confirmed provider-side root cause.
+
+### Separate hourly-report proxy failures
+
+The same Render log window recorded HTTP 503 for /api/v1/research/hourly/latest and /api/v1/research/hourly/history. At the deployed commit these routes proxied private GitHub report files and returned 503 when GITHUB_RESEARCH_READ_TOKEN was absent, when GitHub rate/access errors were mapped to 503, or when GitHub was unreachable. No environment variable values or secrets were read in this audit. Those proxy responses are a separate publication/display path and do not identify the cause of the five summary-endpoint failures.
+
+Read-only error-level logs and text searches for Binance, Bybit, ExchangeDataError and Retry-After returned no additional entries for the historical interval. No upstream response body is available.
+
+### Corrective work on PR #121
+
+The PR branch now preserves provider HTTP bodies/status/Retry-After, distinguishes 418/429 from transient 5xx, shares a venue-wide cooldown, fails closed instead of using Bybit to evade Binance 403/418/429/451, and uses Bybit only as a separately attributed fallback for eligible non-restriction failures. The publisher honours bounded Retry-After backoff. These changes address the likely failure mechanism, but current live API tests are still required to verify behavior.
