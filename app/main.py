@@ -597,6 +597,8 @@ def get_binance_spot_research_batch(
         )
     markets = screen.get("ranked_markets", [])
     total = len(markets)
+    if offset > total:
+        raise HTTPException(status_code=422, detail="Research offset exceeds the current ranked market count.")
     selected = markets[offset:offset + batch_size]
     reports, unavailable = [], []
     provider_restricted = False
