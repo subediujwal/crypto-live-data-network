@@ -1365,3 +1365,12 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - This does not replace actual pytest execution or browser visual checks.
 - Exact-head Actions run `51787430189` failed before runner allocation; job `160100704013` has no steps and no log URL. The available execution environment also cannot clone from GitHub due outbound DNS/network restrictions. No paid runner/resource was created.
 - Keep PR #106 draft/unmerged and production unchanged until a real test runtime and visual verification are available. The connected GitHub access cannot repair GitHub-hosted runner provisioning itself.
+
+
+## 2026-12-25 — Site-wide dark theme merged and deployed
+- PR #106 was squash-merged into `main`; merge commit `f36c456d9daba2ee373a981953fba6f6c0f85a5e`.
+- Owner explicitly requested production visibility. Render free service `crypto-live-data-network-api` deployed the exact merge commit via deploy `dep-dcn6puks728c73dd8d2g`.
+- Render logs show successful Python package build, Uvicorn startup, and the deployment reached terminal status `live` at 2026-12-25 13:18:26 UTC. Latest deploy history confirms this is the live commit.
+- Render auto-deploy remains disabled; no additional resources or paid services were created.
+- Remaining verification caveats: GitHub Actions runner provisioning prevented automated tests from running; browser/device rendering and actual client asset fetches are not independently confirmed because the available web retrieval client cannot access the Render host. Ask the owner to open the website and hard-refresh, then use request logs to confirm fingerprinted CSS/JS requests if needed.
+- Do not claim CI tests passed. Eight static source checks passed before merge; these are not a substitute for test execution.
