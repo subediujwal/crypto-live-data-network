@@ -59,6 +59,7 @@ def test_publisher_accepts_exchange_verified_completed_candle_summary():
         "completed_candles_only": True,
         "completed_candle_count": 100,
         "last_completed_candle_close_time": "2026-12-24T12:00:00+00:00",
+        "completion_time_timestamp": "2026-12-24T12:01:00+00:00",
         "live_verified": False,
     })
     report["technical_analysis"].update({"completed_candles_only": True, "sample_size": 100})
@@ -96,6 +97,7 @@ def test_publisher_rejects_insufficient_sample_and_naive_close_timestamp():
         "completed_candles_only": True,
         "completed_candle_count": 20,
         "last_completed_candle_close_time": "2026-12-24T12:00:00",
+        "completion_time_timestamp": "2026-12-24T12:01:00+00:00",
         "live_verified": False,
     })
     report["technical_analysis"].update({"completed_candles_only": True, "sample_size": 20})
