@@ -83,3 +83,10 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 - GitHub Actions run 51776835369 for prior UI code head b85b32b38901076ddca1dfad926331caf1587bdb completed with failure. The workflow-job detail endpoint returned 404 on inspection; no test steps or logs were available. Another run 51776840923 was observed queued. Therefore CI is NOT VERIFIED; do not interpret a failed run without job steps as a code-test failure or pass.
 - Exact final-head Actions must be checked again after this documentation commit. Browser validation and production endpoint verification remain outstanding.
 - PR #103 remains draft. No merge, Render configuration change, production deployment or paid resource was used.
+
+
+## Exact scanner UI head CI blocker
+
+- PR #103 code/UI head `03a7eababee1e7fccc3647b9b2a4e11580a2f5a8` was checked by Actions run `51776924881`; conclusion was failure. Job `160067120451` returned `steps=null`, and log retrieval returned 404 / BlobNotFound. No test command output exists. Automated tests remain NOT VERIFIED; this does not prove a code failure or pass.
+- PR comment `8064544857` records the evidence. Repeated duplicate workflow attempts have shown the same no-step failure pattern; avoid further duplicate retries until runner provisioning changes.
+- PR #103 remains draft and mergeable at the inspected time. No merge, deployment, Render config change, or paid resource was used.
