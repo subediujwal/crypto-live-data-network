@@ -1567,3 +1567,8 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Commits: `353cc5db2d450d6a49657ff92d017642ed9fffd1`, `49cd77209fc7ed96d4d9ed74f59f003d0d24eb83`; intermediate test syntax repair `99aaf3c83673269170f5e58bda812ec040c2d4d5`.
 - Exact-head Actions runs `51783378305` (push) and `51783380440` (PR) failed before steps; jobs `160087788569` and `160087795332` returned `steps=null`. Official Node/Python commands did not run.
 - Next: obtain a functioning existing runner/local environment and run official `node --test tests/frontend_market_data.test.cjs`, `node --check app/web/app.js`, and `pytest -q` at exact latest HEAD. Then browser desktop/mobile and live API/profile/chart checks. No paid runner or plan changes; PR remains draft and no production deploy.
+
+## 2026-12-25 — Scanner API test budget isolation
+- The API test module made seven `/research-batch` requests while the production process-local budget is six/minute. One was only testing the FastAPI max batch size and could consume the sixth/seventh slot, causing timing-dependent 429s in the tests.
+- Replaced the extra request with direct inspection of the route's `batch_size` query constraint (`le == 3`), preserving coverage without consuming shared request budget. Remaining scanner batch test calls total six.
+- Commit `2fa4fd1ff890f6c857805fe8cdd74308b1143312`. Check exact-head CI; push run `51783575465` failed before steps and PR run `51783580393` was queued at last check. No tests are verified until a runner actually executes commands.
