@@ -97,3 +97,8 @@ Latest Render deploy inspected: `dep-dcn6puks728c73dd8d2g`, live, commit `f36c45
 - [ ] Production deployment explicitly approved, completed, and verified.
 
 **Final status: NOT DONE.** The branch now has a proposed independent-provider recovery path, but test execution, Bybit live verification, hourly automation, merge, and production deployment remain outstanding.
+
+
+### 418 cooldown and fallback diagnostics refinement
+
+If Binance or Bybit returns HTTP 418 without a Retry-After header, the PR branch now applies a conservative 259,200-second (three-day) cooldown, matching the maximum ban duration described in the owner-supplied Binance documentation review. An explicit Retry-After is always honored instead. Successful Bybit fallback reports retain the primary Binance upstream status and Retry-After in both request metadata and the candle fallback object. Regression assertions cover the 418 status and Retry-After provenance. These changes are untested until CI runs.
