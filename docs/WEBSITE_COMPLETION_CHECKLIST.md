@@ -568,3 +568,8 @@ This change adds a pure, dependency-free evaluator for historical forecast proba
 4. Compare against simple baselines (zero-return, momentum and volatility-scaled baselines) before exposing forecast probabilities.
 5. Evaluate each horizon separately; withhold probability output when sample counts, calibration error or data quality fail the gates.
 6. Only then build the public prediction dashboard and history/accuracy views. Preserve research-only status and no execution capability.
+
+
+## Exact-head CI checkpoint — 2026-12-25
+- PR #99 exact-head pull_request workflow run 51761943436 reached completed/failure, but the job exposed zero steps (`steps: []`) and no job logs. This is a runner/setup failure before test execution, not a Python test failure and not a test pass.
+- The calibration unit tests remain NOT VERIFIED. Retry only through the existing free CI configuration; do not upgrade or purchase runner capacity.
