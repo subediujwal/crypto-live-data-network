@@ -515,3 +515,39 @@ def test_partial_cached_report_can_remain_cached_but_never_become_complete():
 
     invalid_status = {"status": "completed", "reports": reports}
     assert main._hourly_cached_report_has_fresh_trade_events(invalid_status) is False
+
+
+def test_unavailable_hourly_attempt_preserves_prior_success_timestamps(monkeypatch):
+    _reset_cache(monkeypatch)
+    previous_complete = "2026-12-25T19:00:00+00:00"
+    previous_partial = "2026-12-25T20:00:00+00:00"
+    main._hourly_research_history.extend([
+        {
+            "generated_at": previous_complete, "status": "completed",
+            "symbols_completed": 5, "symbols_failed": 0,
+        },
+        {
+            "generated_at": previous_partial, "status": "partial",
+            "symbols_completed": 3, "symbols_failed": 2,
+        },
+    ])
+
+    def unavailable(symbol, interval, limit):
+        raise HTTPException(
+            status_code=503,
+            detail={"error": "both research sources unavailable"},
+        )
+
+    monkeypatch.setattr(main, "get_research_summary", unavailable)
+    response = client.get("/api/v1/research/hourly/latest")
+    body = response.json()
+
+    assert response.status_code == 200
+    assert body["status"] == "unavailable"
+    assert body["last_attempted_at"] == body["generated_at"]
+    assert body["last_successful_scan_at"] == previous_partial
+    assert body["last_complete_scan_at"] == previous_complete
+    assert body["last_successful_fresh_scan_at"] == previous_complete
+    assert body["scan_counts"]["symbols_requested"] == 5
+    assert body["scan_counts"]["symbols_scanned_successfully"] == 0
+    assert body["scan_counts"]["symbols_failed"] == 5
