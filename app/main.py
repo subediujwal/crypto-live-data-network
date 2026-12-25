@@ -39,6 +39,11 @@ binance_futures_research_adapter = BinanceFuturesResearchAdapter()
 coinbase_adapter = CoinbaseAdapter()
 bybit_adapter = BybitAdapter()
 kraken_adapter = KrakenAdapter()
+# Public Bybit data is disabled by default until provider terms and the
+# hosting jurisdiction have been explicitly cleared for this deployment.
+BYBIT_DATA_ACCESS_ENABLED = os.getenv("BYBIT_DATA_ACCESS_ENABLED", "false").strip().lower() in {
+    "1", "true", "yes", "on",
+}
 coinpaprika_adapter = CoinPaprikaAdapter()
 coinlore_adapter = CoinLoreAdapter()
 _ANALYST_FETCH_EXECUTOR = ThreadPoolExecutor(max_workers=24)
@@ -741,7 +746,12 @@ def get_global_coin_directory(
 
 @app.get("/api/v1/market/bybit/{symbol}", tags=["market data"])
 def get_bybit_ticker(symbol: str, category: str = Query(default="spot")) -> dict:
-    """Return a Bybit V5 ticker snapshot for a venue-native symbol."""
+    """Return a Bybit V5 ticker snapshot only when provider access is enabled."""
+    if not BYBIT_DATA_ACCESS_ENABLED:
+        raise HTTPException(status_code=503, detail={
+            "source": "bybit", "error": "Bybit data access is disabled pending provider/jurisdiction clearance.",
+            "data_status": "unavailable", "provider_access_enabled": False,
+        })
     try:
         return bybit_adapter.get_ticker(symbol, category)
     except ValueError as exc:
@@ -845,6 +855,11 @@ def get_bybit_candles(
     """Return Bybit Spot venue-native OHLCV candles with explicit source timestamps."""
     if category != "spot":
         raise HTTPException(status_code=422, detail="Only Bybit Spot candles are exposed by this endpoint.")
+    if not BYBIT_DATA_ACCESS_ENABLED:
+        raise HTTPException(status_code=503, detail={
+            "source": "bybit", "error": "Bybit data access is disabled pending provider/jurisdiction clearance.",
+            "data_status": "unavailable", "provider_access_enabled": False,
+        })
     try:
         return bybit_adapter.get_klines(symbol, interval, limit, category=category)
     except ValueError as exc:
@@ -1057,6 +1072,14 @@ def get_multi_timeframe_analysis(
                     append_unavailable(
                         interval, str(primary_error or "Candle bundle deadline exceeded."),
                         primary_error=primary_error, deadline_exceeded=True,
+                    )
+                    continue
+                if not BYBIT_DATA_ACCESS_ENABLED:
+                    append_unavailable(
+                        interval,
+                        "Bybit fallback is disabled pending provider/jurisdiction clearance.",
+                        exchange="bybit",
+                        primary_error=primary_error,
                     )
                     continue
                 if bybit_restriction is not None:
@@ -1426,6 +1449,21 @@ def get_research_summary(
                     },
                     headers=headers,
                 ) from primary_error
+            if not BYBIT_DATA_ACCESS_ENABLED:
+                raise HTTPException(status_code=503, detail={
+                    "error": "Binance research data is unavailable and Bybit fallback is disabled pending provider/jurisdiction clearance.",
+                    "binance": {
+                        "error": str(primary_error), "upstream_status": primary_error.status_code,
+                        "upstream_detail": primary_error.response_detail,
+                        "retry_after": primary_error.retry_after,
+                    },
+                    "bybit": {
+                        "error": "Bybit data access is disabled.",
+                        "provider_access_enabled": False,
+                        "data_status": "unavailable",
+                    },
+                    "data_status": "unavailable", "fallback_attempted": False,
+                }) from primary_error
             try:
                 market = bybit_adapter.get_klines(symbol, interval, limit, category="spot")
                 validate_market_window(market)
