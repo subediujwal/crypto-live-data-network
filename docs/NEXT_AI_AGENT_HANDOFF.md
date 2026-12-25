@@ -1431,3 +1431,10 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 ### CI evidence correction
 
 - Exact code head 0b67e4d5e2a2b4c584ae0fc3dec3fe7ca4f34192 has Actions run 51778150241, conclusion failure, job 160071075688 with steps=null; logs returned 404 BlobNotFound. No test execution evidence; status NOT VERIFIED. Current branch head after the following docs update is 95ff72641846e6717340885b5dc00b0420624676.
+
+
+## 2026-12-25 — Pair chart labels and latest Actions evidence
+
+- Chart labels/help text now distinguish Binance Spot USDT candles from Coinbase USD candles. Frontend regression expectations updated. JavaScript syntax parsing passes for app.js and frontend test source; isolated scanner UI harness passed earlier.
+- Actions run 51778314992 for code head b59173906ec7a47603d168e23b78c77b341b06c3 concluded failure; job 160071589825 returned steps=null; log download returned 404 BlobNotFound. No executed test output is available. Keep tests NOT VERIFIED; this is neither a source-test failure nor a pass.
+- Continue to require exact-head CI, full Python/Node test suites, browser desktop/mobile checks and live endpoint verification before merge/release.
