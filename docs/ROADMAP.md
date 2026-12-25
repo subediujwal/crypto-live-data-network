@@ -167,3 +167,14 @@ The latest PR #83/#86 attempts were retried; both again completed with `runner_i
 - New-research PR #4 adds Global Coin Search and separate-tab asset profiles; website exact-head CI passed.
 - Next critical path: confirm Render workspace, deploy API main manually, verify API/CORS from the static-site origin, then merge PR #4 to trigger static-site deploy.
 - No Top 10,000 directory exists on the actual React static website; retain the compact Top 10 Futures overview and keep Research Insights/conditional BUY/SELL/HOLD panels prominent.
+
+
+## 2026-12-25 — Owner-confirmed project purpose
+
+## Project purpose and non-commercial scope
+
+Owner-confirmed purpose (2026-12-25): this project is non-commercial. It exists to provide ChatGPT with timely, source-attributed cryptocurrency market data so that analysis and research can use fresher evidence and avoid unsupported assumptions. It is not intended to sell data, provide a paid customer feed, execute trades, or operate as a commercial data-redistribution service. The owner has not authorized subscriptions or spending; use genuinely free sources and disclose limits.
+
+This purpose does not make every provider's terms automatically permissive. Distinguish private/internal AI research use from data displayed or redistributed to the public. Confirm the intended exposure and each source's licence before enabling or claiming public redistribution rights. Treat exchange-origin data, aggregator-derived rankings, reference rates, and analytics as separate source classes with independent attribution, freshness, and licensing rules.
+
+Next data-source work must prioritize free, non-commercially permitted feeds that improve ChatGPT research freshness and accuracy. Evaluate each source by exact metric/asset coverage, update cadence, history, API quota, reliability, attribution and licence. Coin Metrics Community is a candidate for selected metrics only, not a wholesale replacement. No paid plan, automatic trading, or production deployment is authorized by this clarification.

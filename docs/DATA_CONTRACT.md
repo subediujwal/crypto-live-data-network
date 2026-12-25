@@ -73,6 +73,12 @@ The summary is not persisted. A verified recent trade does not make the historic
 ## Multi-timeframe analysis
 `GET /api/v1/analysis/multi-timeframe/{symbol}?limit=100` independently fetches and analyzes Binance 1h, 4h and 1d candles. Each timeframe has its own source, receipt timestamp, candle count and verification status. A failed timeframe is reported as unavailable while successful timeframes are retained; if all fail, the endpoint returns 503 with per-timeframe errors. This is not a synchronized cross-timeframe snapshot.
 
+## Project purpose and non-commercial scope
+
+Owner-confirmed purpose (2026-12-25): this project is non-commercial. It exists to provide ChatGPT with timely, source-attributed cryptocurrency market data so that analysis and research can use fresher evidence and avoid unsupported assumptions. It is not intended to sell data, provide a paid customer feed, execute trades, or operate as a commercial data-redistribution service. The owner has not authorized subscriptions or spending; use genuinely free sources and disclose limits.
+
+This purpose does not make every provider's terms automatically permissive. Distinguish private/internal AI research use from data displayed or redistributed to the public. Confirm the intended exposure and each source's licence before enabling or claiming public redistribution rights. Treat exchange-origin data, aggregator-derived rankings, reference rates, and analytics as separate source classes with independent attribution, freshness, and licensing rules.
+
 ## Provider licensing and public display gate
 
 Provider API availability and attribution do not by themselves establish permission to redistribute provider data on a public website. The current published terms require review before public exposure:
@@ -86,7 +92,7 @@ Do not infer that attribution alone authorizes public redistribution. No paid pr
 
 ## Global Coin Search and provider identity
 
-The browser's Global Coin Search currently sends text queries to CoinLore v2 `/search/?q=...`, which supports names, symbols, slugs and token contract addresses and returns up to 20 provider-ranked matches. Numeric CoinLore provider-ID lookup through `/price/?ids={id}&include=market_cap,volume_24h,change_24h` is proposed in PR #86 and is not yet merged into main. When implemented, unknown IDs and zero-result text queries must return an empty result set; the UI must not fabricate a match or map an ambiguous ticker to a single asset.
+The browser's Global Coin Search sends text queries to CoinLore v2 `/search/?q=...`, which supports names, symbols, slugs and token contract addresses and returns up to 20 provider-ranked matches. Numeric CoinLore provider-ID lookup through `/price/?ids={id}&include=market_cap,volume_24h,change_24h` was implemented and merged in PR #86 (merge commit `dd95723f86477ec732d48e53777a7cb34afffdb1`). Unknown IDs and zero-result text queries return an empty result set; the UI must not fabricate a match or map an ambiguous ticker to a single asset.
 
 Official provider reference: https://dev.coinlore.com/cryptocurrency-data-api (Search and Simple prices sections). Provider text-search and exact-ID behavior are distinct and must remain separately tested.
 
