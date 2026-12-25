@@ -45,7 +45,7 @@ Tests: `pytest -q`
 - `GET /api/v1/prices/BTCUSDT` — Binance price ticker (unverified; source event timestamp absent).
 - `GET /api/v1/stats/24h/binance/BTCUSDT` — rolling 24-hour price movement, base/quote volume and trade count (not event-time verified).
 - `GET /api/v1/last-trade/binance/BTCUSDT` — latest public Binance trade with event-time freshness check.
-- `GET /api/v1/scanner/binance-spot/universe` — dynamically discovers Binance Spot USDT markets from `/api/v3/exchangeInfo`, retaining eligible symbols and explicit exclusion reasons; this is listing metadata only, not a price or signal feed.
+- `GET /api/v1/scanner/binance-spot/universe` — dynamically discovers eligible Binance Spot USDT markets and explicit exclusion reasons.\n- `GET /api/v1/scanner/binance-spot/screen` — joins every eligible market to Binance’s venue-wide 24-hour ticker snapshot, reports coverage gaps and ranks by quote-volume activity (not a directional signal).\n- `GET /api/v1/scanner/binance-spot/research-batch?offset=0&batch_size=2` — performs bounded detailed research with a caller-managed `next_offset` cursor; batch size is capped at 3.
 - `GET /api/v1/last-trade/coinbase/BTC-USD` — latest public Coinbase trade with event-time freshness check.
 
 Recent-trade endpoints mark an observation verified only when the exchange event timestamp is no more than 30 seconds old (and no more than five seconds in the future). The threshold is configurable per request up to 300 seconds.
@@ -142,7 +142,7 @@ See [Website Completion Master Checklist](docs/WEBSITE_COMPLETION_CHECKLIST.md) 
 
 The Top 10,000 ranked browser directory and dependent Top Gainers/Top Losers pages have been removed. Global Coin Search remains the primary way to find assets and open individual research profiles. The server-side Top 10,000 snapshot API/cache are retained but are no longer loaded by the browser.
 
-The on-demand Market Research & Signals workspace analyses a selected Binance Spot pair across completed 1h, 4h and 1d candles and a fresh event-time-verified trade. It returns conditional BUY or SELL scenarios only when same-venue source, freshness, trend, momentum and structure rules pass; otherwise it returns HOLD/no opportunity. The shared process-local limit is 6 requests per 60 seconds. No automatic 10,000-coin scanner, account access or order execution is included.
+The on-demand Market Research & Signals workspace analyses a selected Binance Spot pair across completed 1h, 4h and 1d candles and a fresh event-time-verified trade. It returns conditional BUY or SELL scenarios only when same-venue source, freshness, trend, momentum and structure rules pass; otherwise it returns HOLD/no opportunity. The scanner feature branch adds all-eligible-pair 24-hour screening and cursor-driven detailed research batches, but it is not yet integrated into the production homepage or released. Its screen cache is process-local, and its cursor must be persisted by the caller to resume. No account access or order execution is included.
 
 Binance Spot data attribution and license links are displayed in the workspace. The data and derived research are for non-commercial use under the reviewed CC BY-NC-SA 4.0 terms; commercial/monetized use requires separate written licensing permission. CoinPaprika Free customer-facing redistribution scope remains a separate release gate.
 
