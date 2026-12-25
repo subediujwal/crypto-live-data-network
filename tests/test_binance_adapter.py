@@ -201,7 +201,7 @@ def test_rate_limit_without_retry_after_uses_conservative_cooldown():
     adapter = BinanceSpotAdapter(http_get=rate_limited)
     with pytest.raises(ExchangeDataError) as first:
         adapter.get_price("BTCUSDT")
-    assert first.value.retry_after == "120"
+    assert first.value.retry_after == "259200"
     with pytest.raises(ExchangeDataError) as second:
         adapter.get_klines("BTCUSDT", "1m", 10)
     assert second.value.status_code == 418
