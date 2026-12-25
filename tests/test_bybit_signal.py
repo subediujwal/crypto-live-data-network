@@ -101,3 +101,109 @@ def test_stale_candle_response_receipt_forces_hold_even_when_server_time_matches
     assert all(row["data_status"] == "unavailable" for row in report["timeframes"])
     assert all("receipt is stale" in row["error"] for row in report["timeframes"])
 
+
+
+def test_wrong_venue_or_symbol_candle_forces_hold():
+    now = datetime.now(timezone.utc)
+    symbol = "BTCUSDT"
+    markets = {tf: _market(symbol, tf, now) for tf in TIMEFRAMES}
+    markets["4h"]["exchange"] = "binance"
+    report = build_bybit_signal_report(symbol, markets, _trade(symbol, now), _iso(now))
+    assert report["signal"] == "HOLD"
+    assert report["timeframes"][1]["data_status"] == "unavailable"
+
+    markets = {tf: _market(symbol, tf, now) for tf in TIMEFRAMES}
+    markets["6h"]["symbol"] = "ETHUSDT"
+    report = build_bybit_signal_report(symbol, markets, _trade(symbol, now), _iso(now))
+    assert report["signal"] == "HOLD"
+    assert report["timeframes"][2]["data_status"] == "unavailable"
+
+
+def test_wrong_timeframe_and_non_spot_candle_force_hold():
+    now = datetime.now(timezone.utc)
+    symbol = "BTCUSDT"
+    markets = {tf: _market(symbol, tf, now) for tf in TIMEFRAMES}
+    markets["1h"]["timeframe"] = "15m"
+    markets["4h"]["category"] = "linear"
+    report = build_bybit_signal_report(symbol, markets, _trade(symbol, now), _iso(now))
+    assert report["signal"] == "HOLD"
+    assert report["timeframes"][0]["data_status"] == "unavailable"
+    assert report["timeframes"][1]["data_status"] == "unavailable"
+
+
+def test_candle_gap_and_finality_mismatch_force_hold():
+    now = datetime.now(timezone.utc)
+    symbol = "BTCUSDT"
+    markets = {tf: _market(symbol, tf, now) for tf in TIMEFRAMES}
+    for interval in ("1h", "4h", "6h"):
+        row = markets[interval]["candles"][20]
+        opened = datetime.fromisoformat(row["open_time"]) + timedelta(milliseconds=INTERVAL_MS[interval])
+        closed = datetime.fromisoformat(row["close_time"]) + timedelta(milliseconds=INTERVAL_MS[interval])
+        row["open_time"], row["close_time"] = _iso(opened), _iso(closed)
+    report = build_bybit_signal_report(symbol, markets, _trade(symbol, now), _iso(now))
+    assert report["signal"] == "HOLD"
+    assert report["data_quality"]["candle_coverage"] == "incomplete"
+
+    markets = {tf: _market(symbol, tf, now) for tf in TIMEFRAMES}
+    markets["4h"]["candles"][-1]["is_closed"] = False
+    report = build_bybit_signal_report(symbol, markets, _trade(symbol, now), _iso(now))
+    assert report["signal"] == "HOLD"
+    assert report["timeframes"][1]["data_status"] == "unavailable"
+
+
+def test_invalid_ohlcv_values_force_hold():
+    now = datetime.now(timezone.utc)
+    symbol = "BTCUSDT"
+    markets = {tf: _market(symbol, tf, now) for tf in TIMEFRAMES}
+    markets["1h"]["candles"][10]["high"] = "1"
+    markets["4h"]["candles"][10]["volume"] = "NaN"
+    markets["6h"]["candles"][10]["open"] = True
+    report = build_bybit_signal_report(symbol, markets, _trade(symbol, now), _iso(now))
+    assert report["signal"] == "HOLD"
+    assert all(row["data_status"] == "unavailable" for row in report["timeframes"])
+
+
+def test_server_timestamp_mismatch_and_missing_clock_force_hold():
+    now = datetime.now(timezone.utc)
+    symbol = "BTCUSDT"
+    markets = {tf: _market(symbol, tf, now) for tf in TIMEFRAMES}
+    markets["1h"]["source_timestamp_ms"] += 10_000
+    markets["4h"]["source_age_ms"] = 90_000
+    markets["6h"].pop("source_timestamp")
+    report = build_bybit_signal_report(symbol, markets, _trade(symbol, now), _iso(now))
+    assert report["signal"] == "HOLD"
+    assert all(row["data_status"] == "unavailable" for row in report["timeframes"])
+
+
+def test_wrong_symbol_future_and_invalid_price_trade_force_hold():
+    now = datetime.now(timezone.utc)
+    symbol = "BTCUSDT"
+    markets = {tf: _market(symbol, tf, now) for tf in TIMEFRAMES}
+    for changes in (
+        {"symbol": "ETHUSDT"},
+        {"source_timestamp": _iso(now + timedelta(minutes=1))},
+        {"price": "NaN"},
+        {"price": True},
+        {"category": "linear"},
+    ):
+        trade = {**_trade(symbol, now), **changes}
+        report = build_bybit_signal_report(symbol, markets, trade, _iso(now))
+        assert report["signal"] == "HOLD"
+        assert report["current_market"]["live_verified"] is False
+
+
+def test_trade_event_receipt_skew_and_future_receipt_force_hold():
+    now = datetime.now(timezone.utc)
+    symbol = "BTCUSDT"
+    markets = {tf: _market(symbol, tf, now) for tf in TIMEFRAMES}
+    trade = _trade(symbol, now)
+    trade["received_at"] = _iso(now - timedelta(minutes=1))
+    report = build_bybit_signal_report(symbol, markets, trade, _iso(now))
+    assert report["signal"] == "HOLD"
+    assert report["current_market"]["live_verified"] is False
+
+    trade = _trade(symbol, now)
+    trade["received_at"] = _iso(now + timedelta(seconds=20))
+    report = build_bybit_signal_report(symbol, markets, trade, _iso(now))
+    assert report["signal"] == "HOLD"
+    assert report["current_market"]["live_verified"] is False
