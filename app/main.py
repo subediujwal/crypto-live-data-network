@@ -861,163 +861,268 @@ def get_multi_timeframe_analysis(
     limit: int = Query(default=100, ge=50, le=500),
     require_server_time: bool = False,
 ) -> dict:
-    """Compare three timeframes from one verified venue, caching candles but refreshing the same-venue trade."""
+    """Compare 1h/4h/1d candles with server-time, continuity, OHLCV and cache-age validation."""
+    normalized = symbol.strip().upper()
+    interval_ms_map = {"1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}
+    bundle_deadline = time.monotonic() + MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS
+    cache_key = (normalized, limit, require_server_time)
+
+    def validate_market_window(market: dict, interval: str) -> dict:
+        """Validate one venue-native series before it can enter research analysis."""
+        interval_ms = interval_ms_map[interval]
+        if not isinstance(market, dict):
+            raise ExchangeDataError("Candle source returned a non-object response.")
+        venue = market.get("exchange")
+        if venue not in {"binance", "bybit"} or market.get("symbol") != normalized or market.get("timeframe") != interval:
+            raise ExchangeDataError("Candle source returned a mismatched venue, symbol, or timeframe.")
+        candles = market.get("candles")
+        if not isinstance(candles, list) or len(candles) < limit:
+            actual = len(candles) if isinstance(candles, list) else 0
+            raise ExchangeDataError(f"{venue} returned {actual} candles; {limit} were requested.")
+        received_at = parse_utc_time(market.get("received_at"))
+        if received_at is None:
+            raise ExchangeDataError("Candle source receipt timestamp is missing or invalid.")
+        if venue == "binance":
+            if market.get("completion_time_reference") != "exchange_server_time":
+                raise ExchangeDataError("Binance candle finality lacks exchange server-time provenance.")
+            server_time = parse_utc_time(market.get("completion_time_timestamp"))
+            close_time_inclusive = True
+        else:
+            server_time = parse_utc_time(market.get("source_timestamp"))
+            reported_age = market.get("source_age_ms")
+            if (
+                isinstance(market.get("source_timestamp_ms"), bool)
+                or not isinstance(market.get("source_timestamp_ms"), int)
+                or isinstance(reported_age, bool)
+                or not isinstance(reported_age, int)
+                or not -5_000 <= reported_age <= 30_000
+            ):
+                raise ExchangeDataError("Bybit exchange server-time evidence is missing, stale, or invalid.")
+            close_time_inclusive = False
+        if server_time is None:
+            raise ExchangeDataError(f"{venue} exchange server-time timestamp is missing or invalid.")
+        source_age_ms = int((received_at - server_time).total_seconds() * 1000)
+        if not -5_000 <= source_age_ms <= 30_000:
+            raise ExchangeDataError(f"{venue} exchange server-time timestamp is stale or clock-skewed.")
+        if venue == "bybit" and abs(source_age_ms - market["source_age_ms"]) > 2_000:
+            raise ExchangeDataError("Bybit reported server-time age does not match its receipt timestamp.")
+        continuity = continuity_error(
+            candles, interval_ms, require_close_time=True,
+            close_time_inclusive=close_time_inclusive,
+        )
+        if continuity:
+            raise ExchangeDataError(f"Candle continuity validation failed: {continuity}")
+        values_error = ohlc_error(candles)
+        if values_error:
+            raise ExchangeDataError(f"Candle OHLCV validation failed: {values_error}")
+        for candle in candles:
+            if not isinstance(candle.get("is_closed"), bool):
+                raise ExchangeDataError("Candle finality metadata is missing or invalid.")
+            opened = parse_utc_time(candle.get("open_time"))
+            closed = parse_utc_time(candle.get("close_time"))
+            if opened is None or closed is None:
+                raise ExchangeDataError("Candle open/close timestamp is missing or invalid.")
+            if int(opened.timestamp() * 1000) % interval_ms != 0:
+                raise ExchangeDataError("Candle open timestamp is not aligned to the requested interval.")
+            if opened > server_time + timedelta(milliseconds=5_000):
+                raise ExchangeDataError("Candle window contains a future-dated open timestamp.")
+            expected_closed = closed < server_time if venue == "binance" else closed <= server_time
+            if candle.get("is_closed") is not expected_closed:
+                raise ExchangeDataError("Candle finality flag disagrees with exchange server time.")
+        completed = [item for item in candles if item.get("is_closed") is True]
+        if not completed:
+            raise ExchangeDataError("Candle source returned no completed candles.")
+        latest_close = parse_utc_time(completed[-1].get("close_time"))
+        candle_age_ms = int((server_time - latest_close).total_seconds() * 1000)
+        if not -5_000 <= candle_age_ms <= interval_ms + 15_000:
+            raise ExchangeDataError(f"Latest completed {interval} candle is stale or future-dated ({candle_age_ms} ms).")
+        return {
+            "server_time": server_time.isoformat(),
+            "source_age_ms": source_age_ms,
+            "latest_completed_candle_close_time": completed[-1]["close_time"],
+            "latest_completed_candle_age_ms": candle_age_ms,
+            "completed_candle_count": len(completed),
+            "candle_count": len(candles),
+        }
+
     def load_candle_bundle():
         results = []
-        deadline = (
-            time.monotonic() + MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS
-            if require_server_time else None
-        )
         server_time_ms = None
         server_time_error = None
+        server_time_exception = None
         restricted_error = None
-        if require_server_time:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
+        binance_ban_error = None
+        bybit_restriction = None
+        remaining = bundle_deadline - time.monotonic()
+        if remaining <= 0:
+            server_time_error = {
+                "source": "binance", "error": "Candle bundle deadline expired before server time was fetched.",
+                "upstream_status": None, "retry_after": None,
+            }
+        else:
+            try:
+                server_time_ms = binance_adapter.get_server_time_ms(
+                    timeout_seconds=min(binance_adapter.timeout_seconds, remaining)
+                )
+            except ExchangeDataError as exc:
+                server_time_exception = exc
                 server_time_error = {
-                    "source": "binance", "error": "The multi-timeframe candle bundle deadline expired before server time was fetched.",
-                    "upstream_status": None, "retry_after": None,
+                    "source": "binance", "error": str(exc),
+                    "upstream_status": exc.status_code, "retry_after": exc.retry_after,
+                    "upstream_detail": exc.response_detail,
                 }
-            else:
-                try:
-                    server_time_ms = binance_adapter.get_server_time_ms(
-                        timeout_seconds=min(binance_adapter.timeout_seconds, remaining)
-                    )
-                except ExchangeDataError as exc:
-                    server_time_error = {
-                        "source": "binance", "error": str(exc),
-                        "upstream_status": exc.status_code, "retry_after": exc.retry_after,
-                    }
-                    if exc.status_code in (403, 429, 451):
-                        restricted_error = exc
+                if exc.status_code in (403, 429, 451):
+                    restricted_error = exc
+                elif exc.status_code == 418:
+                    binance_ban_error = exc
 
-        def append_deadline_row(interval: str, message: str | None = None):
+        def append_unavailable(
+            interval: str, message: str, *, exchange: str = "binance",
+            upstream_status: int | None = None, retry_after: str | None = None,
+            primary_error: ExchangeDataError | None = None, detail=None,
+            restricted: bool = False, deadline_exceeded: bool = False,
+        ):
             results.append({
-                "timeframe": interval, "exchange": "binance",
+                "timeframe": interval, "exchange": exchange,
                 "data_status": "unavailable", "live_verified": False,
-                "error": message or (
-                    f"Multi-timeframe candle bundle exceeded its "
-                    f"{MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS:g}-second deadline."
-                ),
-                "deadline_exceeded": True,
+                "error": message, "upstream_status": upstream_status,
+                "retry_after": retry_after, "upstream_detail": detail,
+                "restricted_provider": restricted,
+                "deadline_exceeded": deadline_exceeded,
                 "fallback": {
-                    "used": False, "from": None, "primary_error": None,
-                    "primary_upstream_status": None,
-                },
-            })
-
-        def append_restricted_row(interval: str, error: ExchangeDataError):
-            results.append({
-                "timeframe": interval, "exchange": "binance",
-                "data_status": "unavailable", "live_verified": False,
-                "error": str(error), "upstream_status": error.status_code,
-                "retry_after": error.retry_after, "restricted_provider": True,
-                "fallback": {
-                    "used": False, "from": None, "primary_error": str(error),
-                    "primary_upstream_status": error.status_code,
+                    "used": False,
+                    "from": "binance" if primary_error is not None else None,
+                    "primary_error": str(primary_error) if primary_error is not None else message,
+                    "primary_upstream_status": primary_error.status_code if primary_error is not None else upstream_status,
+                    "primary_retry_after": primary_error.retry_after if primary_error is not None else retry_after,
+                    "primary_upstream_detail": primary_error.response_detail if primary_error is not None else detail,
                 },
             })
 
         for interval in ("1h", "4h", "1d"):
-            primary_error = None
+            remaining = bundle_deadline - time.monotonic()
+            if remaining <= 0:
+                append_unavailable(interval, "Multi-timeframe candle bundle deadline exceeded.", deadline_exceeded=True)
+                continue
             if restricted_error is not None:
-                append_restricted_row(interval, restricted_error)
+                append_unavailable(
+                    interval, str(restricted_error), upstream_status=restricted_error.status_code,
+                    retry_after=restricted_error.retry_after, primary_error=restricted_error,
+                    detail=restricted_error.response_detail, restricted=True,
+                )
                 continue
-            if deadline is not None and deadline - time.monotonic() <= 0:
-                append_deadline_row(interval)
-                continue
-            try:
-                if require_server_time:
-                    remaining = deadline - time.monotonic()
-                    if remaining <= 0:
-                        append_deadline_row(interval)
-                        continue
+
+            primary_error = binance_ban_error or server_time_exception
+            market = None
+            if primary_error is None:
+                try:
                     market = binance_adapter.get_klines(
-                        symbol, interval, limit, server_time_ms=server_time_ms,
+                        normalized, interval, limit, server_time_ms=server_time_ms,
                         timeout_seconds=min(binance_adapter.timeout_seconds, remaining),
                     )
-                else:
-                    market = binance_adapter.get_klines(symbol, interval, limit)
-                if deadline is not None and time.monotonic() >= deadline:
-                    append_deadline_row(interval)
+                    metrics = validate_market_window(market, interval)
+                except ValueError as exc:
+                    raise HTTPException(status_code=422, detail=str(exc)) from exc
+                except ExchangeDataError as exc:
+                    primary_error = exc
+                    if exc.status_code in (403, 429, 451):
+                        restricted_error = exc
+                        append_unavailable(
+                            interval, str(exc), upstream_status=exc.status_code,
+                            retry_after=exc.retry_after, primary_error=exc,
+                            detail=exc.response_detail, restricted=True,
+                        )
+                        continue
+                    if exc.status_code == 418:
+                        binance_ban_error = exc
+                    market = None
+
+            if primary_error is not None and primary_error.status_code in (403, 429, 451):
+                restricted_error = primary_error
+                append_unavailable(
+                    interval, str(primary_error), upstream_status=primary_error.status_code,
+                    retry_after=primary_error.retry_after, primary_error=primary_error,
+                    detail=primary_error.response_detail, restricted=True,
+                )
+                continue
+
+            if market is None:
+                remaining = bundle_deadline - time.monotonic()
+                if remaining <= 0:
+                    append_unavailable(
+                        interval, str(primary_error or "Candle bundle deadline exceeded."),
+                        primary_error=primary_error, deadline_exceeded=True,
+                    )
                     continue
-            except ValueError as exc:
-                raise HTTPException(status_code=422, detail=str(exc)) from exc
-            except ExchangeDataError as exc:
-                primary_error = exc
-                if exc.status_code in (403, 429, 451):
-                    restricted_error = exc
-                    append_restricted_row(interval, exc)
-                    continue
-                remaining = deadline - time.monotonic() if deadline is not None else None
-                if deadline is not None and remaining <= 0:
-                    append_deadline_row(interval, str(exc))
+                if bybit_restriction is not None:
+                    append_unavailable(
+                        interval, str(bybit_restriction), exchange="bybit",
+                        upstream_status=bybit_restriction.status_code,
+                        retry_after=bybit_restriction.retry_after,
+                        primary_error=primary_error,
+                        detail=bybit_restriction.response_detail, restricted=True,
+                    )
                     continue
                 try:
-                    if deadline is not None:
-                        market = bybit_adapter.get_klines(
-                            symbol, interval, limit, category="spot",
-                            timeout_seconds=min(bybit_adapter.timeout_seconds, remaining),
-                        )
-                    else:
-                        market = bybit_adapter.get_klines(symbol, interval, limit, category="spot")
-                    if deadline is not None and time.monotonic() >= deadline:
-                        append_deadline_row(interval)
-                        continue
-                except ValueError as fallback_value_error:
-                    raise HTTPException(status_code=422, detail=str(fallback_value_error)) from fallback_value_error
+                    market = bybit_adapter.get_klines(
+                        normalized, interval, limit, category="spot",
+                        timeout_seconds=min(bybit_adapter.timeout_seconds, remaining),
+                    )
+                    metrics = validate_market_window(market, interval)
+                except ValueError as exc:
+                    raise HTTPException(status_code=422, detail=str(exc)) from exc
                 except ExchangeDataError as fallback_error:
-                    if deadline is not None and time.monotonic() >= deadline:
-                        append_deadline_row(interval, str(fallback_error))
-                    else:
-                        results.append({
-                            "timeframe": interval, "exchange": "bybit",
-                            "data_status": "unavailable", "live_verified": False,
-                            "error": str(fallback_error), "upstream_status": fallback_error.status_code,
-                            "retry_after": fallback_error.retry_after,
-                            "fallback": {
-                                "used": False, "from": "binance",
-                                "primary_error": str(primary_error),
-                                "primary_upstream_status": primary_error.status_code,
-                            },
-                        })
+                    if fallback_error.status_code in (403, 418, 429, 451):
+                        bybit_restriction = fallback_error
+                    append_unavailable(
+                        interval, str(fallback_error), exchange="bybit",
+                        upstream_status=fallback_error.status_code,
+                        retry_after=fallback_error.retry_after,
+                        primary_error=primary_error, detail=fallback_error.response_detail,
+                        restricted=fallback_error.status_code in (403, 418, 429, 451),
+                    )
                     continue
+
+            if time.monotonic() >= bundle_deadline:
+                append_unavailable(
+                    interval, "Multi-timeframe candle bundle deadline exceeded after provider response.",
+                    deadline_exceeded=True,
+                )
+                continue
             try:
                 analysis = analyze_candles(market["candles"])
             except ValueError as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
+            venue = market["exchange"]
+            is_fallback = primary_error is not None
             results.append({
-                "timeframe": interval, "exchange": market["exchange"],
+                "timeframe": interval, "exchange": venue,
                 "source": market["source"], "source_url": market["source_url"],
-                "source_timestamp": market.get("source_timestamp") or next((candle.get("close_time") for candle in reversed(market["candles"]) if candle.get("is_closed") is True), None),
-                "source_timestamp_semantics": "last_completed_candle_close_time",
-                "completed_candle_count": sum(1 for candle in market["candles"] if candle.get("is_closed") is True),
-                "source_age_ms": market.get("source_age_ms"),
-                "received_at": market["received_at"], "candle_count": len(market["candles"]),
+                "source_timestamp": metrics["server_time"],
+                "source_timestamp_semantics": "exchange_server_time",
+                "latest_completed_candle_close_time": metrics["latest_completed_candle_close_time"],
+                "latest_completed_candle_age_ms": metrics["latest_completed_candle_age_ms"],
+                "completed_candle_count": metrics["completed_candle_count"],
+                "source_age_ms": metrics["source_age_ms"],
+                "received_at": market["received_at"],
+                "candle_count": metrics["candle_count"], "requested_candles": limit,
                 "analysis_candle_count": analysis.get("candle_count"),
                 "completed_candles_only": analysis.get("completed_candles_only", False),
-                "completion_time_reference": (
-                    market.get("completion_time_reference")
-                    or ("exchange_server_time" if market.get("exchange") == "bybit" else None)
-                ),
-                "completion_time_timestamp": (
-                    market.get("completion_time_timestamp")
-                    or (market.get("source_timestamp") if market.get("exchange") == "bybit" else None)
-                ),
+                "completion_time_reference": "exchange_server_time",
+                "completion_time_timestamp": metrics["server_time"],
                 "timestamp_semantics": market.get("timestamp_semantics"),
-                "data_status": market["data_status"], "live_verified": False,
-                "analysis": analysis,
+                "data_status": "fresh", "live_verified": False, "analysis": analysis,
                 "fallback": {
-                    "used": primary_error is not None,
-                    "from": "binance" if primary_error is not None else None,
-                    "primary_error": str(primary_error) if primary_error is not None else None,
-                    "primary_upstream_status": primary_error.status_code if primary_error is not None else None,
-                    "primary_retry_after": primary_error.retry_after if primary_error is not None else None,
-                    "primary_upstream_detail": primary_error.response_detail if primary_error is not None else None,
+                    "used": is_fallback, "from": "binance" if is_fallback else None,
+                    "primary_error": str(primary_error) if is_fallback else None,
+                    "primary_upstream_status": primary_error.status_code if is_fallback else None,
+                    "primary_retry_after": primary_error.retry_after if is_fallback else None,
+                    "primary_upstream_detail": primary_error.response_detail if is_fallback else None,
                 },
             })
+
         successful = [item for item in results if "analysis" in item]
-        if not successful and require_server_time and restricted_error is not None:
+        if not successful and restricted_error is not None:
             return {
                 "results": results, "exchanges": [], "fallback_used": False,
                 "server_time_error": server_time_error, "restricted_provider": True,
@@ -1025,95 +1130,113 @@ def get_multi_timeframe_analysis(
             }
         if not successful:
             raise HTTPException(status_code=503, detail={
-                "error": "No timeframe data could be retrieved from Binance or Bybit before the bundle deadline.",
-                "results": results,
-                "deadline_seconds": MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS if require_server_time else None,
+                "error": "No timeframe data could be retrieved and validated from Binance or Bybit.",
+                "server_time_error": server_time_error, "results": results,
+                "deadline_seconds": MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS,
             })
         exchanges = sorted({item["exchange"] for item in successful})
-        restriction_observed = restricted_error is not None or (
-            isinstance(server_time_error, dict)
-            and server_time_error.get("upstream_status") in (403, 418, 429, 451)
-        ) or any(
-            item.get("restricted_provider") is True
-            or item.get("fallback", {}).get("primary_upstream_status") in (403, 418, 429, 451)
-            for item in results
-        )
         return {
-            "results": results,
-            "exchanges": exchanges,
+            "results": results, "exchanges": exchanges,
             "fallback_used": any(item.get("fallback", {}).get("used") for item in successful),
             "server_time_error": server_time_error,
-            "restricted_provider": restriction_observed,
+            "restricted_provider": restricted_error is not None or bybit_restriction is not None or binance_ban_error is not None,
             "deadline_exceeded": any(item.get("deadline_exceeded") is True for item in results),
         }
 
-    bundle, cache_status, cache_age = _MULTI_TIMEFRAME_CANDLE_CACHE.get_or_create(
-        (symbol.strip().upper(), limit, require_server_time), load_candle_bundle
-    )
+    bundle, cache_status, cache_age = _MULTI_TIMEFRAME_CANDLE_CACHE.get_or_create(cache_key, load_candle_bundle)
+
+    def apply_cache_age(snapshot: dict, age_seconds: float) -> bool:
+        """Advance candle/server ages by cache residence time; return whether any series expired."""
+        cache_age_ms = int(round(age_seconds * 1000))
+        expired = False
+        for item in snapshot.get("results", []):
+            if "analysis" not in item:
+                continue
+            interval_ms = interval_ms_map[item["timeframe"]]
+            candle_age_ms = item["latest_completed_candle_age_ms"] + cache_age_ms
+            source_age_ms = item["source_age_ms"] + cache_age_ms
+            if not -5_000 <= candle_age_ms <= interval_ms + 15_000 or not -5_000 <= source_age_ms <= 30_000:
+                expired = True
+                item["data_status"] = "stale"
+                item["live_verified"] = False
+                item["error"] = "Candle or exchange-server-time evidence expired while held in the process cache."
+                item.pop("analysis", None)
+            else:
+                item["latest_completed_candle_age_ms"] = candle_age_ms
+                item["source_age_ms"] = source_age_ms
+                item["data_status"] = "cached" if age_seconds > 0 else "fresh"
+        return expired
+
+    expired_cache = apply_cache_age(bundle, cache_age)
+    cache_refreshed_after_stale = False
+    if cache_status == "cached" and expired_cache:
+        _MULTI_TIMEFRAME_CANDLE_CACHE.delete(cache_key)
+        bundle, cache_status, cache_age = _MULTI_TIMEFRAME_CANDLE_CACHE.get_or_create(cache_key, load_candle_bundle)
+        cache_refreshed_after_stale = True
+        apply_cache_age(bundle, cache_age)
+
     results = bundle["results"]
-    exchanges = bundle["exchanges"]
-    fallback_used = bundle["fallback_used"]
     successful = [item for item in results if "analysis" in item]
+    exchanges = sorted({item["exchange"] for item in successful})
+    fallback_used = any(item.get("fallback", {}).get("used") for item in successful)
     market_observation = None
     market_observation_error = None
     if len(successful) == 3 and exchanges in (["binance"], ["bybit"]):
         trade_adapter = binance_adapter if exchanges == ["binance"] else bybit_adapter
         trade_exchange = exchanges[0]
         try:
-            # The trade is intentionally fetched on every request; it is never cached with historical candles.
             market_observation = (
-                trade_adapter.get_recent_trade(symbol)
+                trade_adapter.get_recent_trade(normalized)
                 if trade_exchange == "binance"
-                else trade_adapter.get_recent_trade(symbol, category="spot")
+                else trade_adapter.get_recent_trade(normalized, category="spot")
             )
         except ExchangeDataError as exc:
             market_observation_error = {
                 "exchange": trade_exchange, "error": str(exc),
                 "upstream_status": exc.status_code, "retry_after": exc.retry_after,
+                "upstream_detail": exc.response_detail,
             }
     else:
         market_observation_error = {
             "error": "A same-venue event-time trade observation is unavailable for these candle sources.",
             "candle_exchanges": exchanges,
         }
-    trade_verified = bool(market_observation and market_observation.get("live_verified") is True)
+    trade_verified = bool(
+        market_observation and market_observation.get("exchange") == (exchanges[0] if len(exchanges) == 1 else None)
+        and market_observation.get("symbol") == normalized
+        and market_observation.get("live_verified") is True
+        and market_observation.get("data_status") == "verified_recent_trade"
+    )
+    all_exchange_clocks = bool(successful) and all(
+        item.get("completion_time_reference") == "exchange_server_time" for item in successful
+    )
     return {
-        "schema_version": "1.0",
+        "schema_version": "1.1",
         "exchange": exchanges[0] if len(exchanges) == 1 else "mixed" if exchanges else "unavailable",
         "primary_exchange": "binance", "fallback_exchange": "bybit",
-        "fallback_used": fallback_used,
-        "symbol": symbol.upper(),
+        "fallback_used": fallback_used, "symbol": normalized,
         "generated_at": datetime.now(timezone.utc).isoformat(),
-        "candle_cache_status": cache_status,
+        "candle_cache_status": "refreshed_after_stale" if cache_refreshed_after_stale else cache_status,
         "candle_cache_age_seconds": cache_age,
         "market_observation": market_observation,
         "market_observation_error": market_observation_error,
         "server_time_error": bundle.get("server_time_error"),
         "restricted_provider": bundle.get("restricted_provider", False),
-        "candle_completion_time_reference": (
-            "exchange_server_time" if require_server_time and bundle.get("server_time_error") is None
-            else "local_receipt_time" if require_server_time else "not_required"
-        ),
-        "candle_bundle_deadline_seconds": (
-            MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS if require_server_time else None
-        ),
+        "candle_completion_time_reference": "exchange_server_time" if all_exchange_clocks else "unverified",
+        "candle_bundle_deadline_seconds": MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS,
         "candle_bundle_deadline_exceeded": bundle.get("deadline_exceeded", False),
-        "live_verified": trade_verified,
-        "timeframes": results,
+        "cache_refreshed_after_stale": cache_refreshed_after_stale,
+        "live_verified": trade_verified, "timeframes": results,
         "limitations": [
-            "Each timeframe is fetched independently and can have a different receipt time.",
-            "Candle analysis may be served from a 15-second process-local cache; original source and receipt timestamps are preserved.",
-            "The latest-trade observation is fetched on every request and is never cached with historical candles.",
-            "Eligible transient Binance interval failures may use Bybit Spot. HTTP 418 pauses Binance and permits independent Bybit sourcing; HTTP 403/429/451 remain fail-closed.",
-            "No candle series is blended across exchanges. Mixed-venue timeframes must not be treated as one synchronized signal.",
-            "A directional homepage signal requires a fresh, event-time-verified trade observation from the same exchange as all three candle windows.",
-            "The conditional signal route requires Binance server time to verify Spot candle completion; local-clock fallback is not signal-eligible.",
-            "Signal candle collection is bounded by one 12-second aggregate deadline; per-provider calls receive only the remaining time.",
-            "Binance HTTP 403/429/451 responses stop venue failover. HTTP 418 stops Binance requests but permits independently attributed Bybit sourcing.",
+            "Each timeframe records its actual venue, exchange server timestamp and receipt timestamp.",
+            "Candle windows require the requested coverage, interval alignment, continuity, valid OHLCV, and venue-specific server-time finality.",
+            "Cache residence time is added to the server and latest-candle ages; expired entries are invalidated and refreshed once.",
+            "The recent trade is refreshed on every request and must match the symbol and venue of all three candle windows.",
+            "No candle series is blended across exchanges; mixed-venue timeframes are not eligible for one single-venue directional signal.",
+            "Binance HTTP 418 pauses Binance under a shared cooldown; remaining timeframes use independently attributed Bybit Spot without retrying Binance. HTTP 403/429/451 remain fail-closed.",
             "Candle data is historical context and is never marked live-verified.",
         ],
     }
-
 
 @app.get("/api/v1/analysis/signal/{symbol}", tags=["analysis"])
 def get_public_market_signal(symbol: str) -> dict:
