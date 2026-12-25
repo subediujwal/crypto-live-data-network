@@ -117,7 +117,18 @@ test("hourly research dashboard loads persisted hourly reports and labels freshn
   assert.match(source, /if\(id==="hourly-research"\)loadHourlyResearch\(\);/);
   assert.match(source, /if\(\$\("research-refresh"\)\)\$\("research-refresh"\)\.addEventListener\("click",\(\)=>loadHourlyResearch\(true\)\)/);
   assert.match(source, /recent_trade_live_verified===true/);
+  assert.match(source, /symbols_with_verified_recent_trade/);
+  assert.match(source, /symbols_with_unverified_freshness/);
+  assert.match(source, /last_attempted_at/);
+  assert.match(source, /last_successful_scan_at/);
+  assert.match(source, /last_complete_scan_at/);
+  assert.match(source, /fallback_symbols/);
+  assert.match(source, /Source venues:/);
+  assert.match(source, /STALE \/ UNVERIFIED/);
+  assert.match(source, /Latest \"\+venue\+\" trade observation/);
   assert.match(source, /Candle data is historical/);
+  assert.doesNotMatch(source, /Latest Binance trade observation/);
+  assert.doesNotMatch(source, /Source: Binance Spot public REST API/);
   assert.match(html, /id="hourly-research"/);
   assert.match(html, /id="research-generated-at"/);
   assert.match(html, /id="research-next-at"/);
