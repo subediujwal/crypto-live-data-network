@@ -907,7 +907,10 @@ def test_analysis_route_rejects_gapped_candle_history(monkeypatch):
     def gapped_klines(symbol, interval, limit, *, server_time_ms=None):
         market = _cache_test_market(symbol, interval, limit, server_time_ms)
         market["candles"][10]["open_time"] = (
-            datetime.fromisoformat(market["candles"][10]["open_time"]) + timedelta(hours=1)
+            datetime.fromisoformat(market["candles"][10]["open_time"]) + timedelta(hours=2)
+        ).isoformat()
+        market["candles"][10]["close_time"] = (
+            datetime.fromisoformat(market["candles"][10]["close_time"]) + timedelta(hours=2)
         ).isoformat()
         return market
 
