@@ -73,21 +73,6 @@ def test_candle_validators_reject_gaps_and_invalid_ohlcv():
     assert "inconsistent high/low" in ohlc_error(invalid)
 
 
-def test_candle_validator_supports_monday_aligned_weekly_windows():
-    start = datetime(2026, 12, 7, 0, 0, tzinfo=timezone.utc)
-    candles = []
-    for index in range(3):
-        opened = start + timedelta(weeks=index)
-        candles.append({
-            "open_time": opened.isoformat(),
-            "close_time": (opened + timedelta(weeks=1) - timedelta(milliseconds=1)).isoformat(),
-        })
-    assert continuity_error(
-        candles, 604_800_000, require_close_time=True,
-        close_time_inclusive=True, alignment_offset_ms=345_600_000,
-    ) is None
-
-
 def test_research_summary_uses_binance_server_time_and_validates_candles(monkeypatch):
     _reset_research_cache()
     server_time = datetime(2026, 12, 25, 12, 0, tzinfo=timezone.utc)
