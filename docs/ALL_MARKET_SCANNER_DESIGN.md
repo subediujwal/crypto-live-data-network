@@ -80,3 +80,10 @@ The ticker adapter validates rows, skips malformed/duplicate symbols, preserves 
 - Invalid/incomplete batch responses leave the cursor and result map unchanged; the full-scan loop stops on the resulting error rather than skipping a coin. Session restore derives completion from the bounded cursor.
 - The current UI requests two symbols per batch, at most four batches/minute during a user-started full scan. The API accepts up to three per request and shared global budget remains six requests/minute.
 - Added a frontend regression for incomplete batch coverage and no cursor advance. Isolated V8 harness passed the invalid-cursor test and the full-scan two-batch/pause test. Complete project suites remain pending CI runner availability.
+
+
+## 2026-12-25 — Provider restriction stop behavior
+
+- Research-batch API now surfaces `provider_restricted` and numeric `retry_after_seconds` when a per-symbol HTTP exception reports Binance 403/418/429/451. Per-symbol unavailable entries preserve the original upstream status and Retry-After value.
+- The browser stops the user-started full scan on provider restrictions, keeps the current batch cursor (so unavailable symbols can be retried later), stores visible per-symbol outcomes, and instructs the user to wait or wait until source access recovers. No automatic retry or venue bypass.
+- Added API regression for 429 + Retry-After and frontend regression for stopping full scan while retaining cursor. Isolated frontend test callbacks pass; complete pytest/Node suite remains blocked by Actions runner failure.
