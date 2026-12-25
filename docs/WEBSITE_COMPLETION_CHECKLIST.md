@@ -612,3 +612,15 @@ Implementation branch is draft work only; the live site is unchanged.
 - Verification limitation: GitHub Actions exact-head run 51766287625 failed before runner allocation; job 160032903888 has steps=null. Automated tests were NOT executed and must not be reported as passed. Prior source-level syntax/static checks remain the only local verification.
 - Post-deploy discrepancy requiring follow-up: the web retrieval inspection of the public root URL still returned the previous research-first homepage content even after Render reported the new commit live. This may be retrieval/cache staleness, but end-user browser rendering has not yet been independently confirmed. Ask owner to hard-refresh / use a private tab and capture screenshot if old view persists; then inspect actual response/cache/static asset paths before further changes.
 - Do not redeploy for documentation-only commits; Render autoDeploy is off. Do not modify the separate New-research repository.
+
+
+## All-pages visual consistency — 2026-12-25
+- [x] Create a fresh feature branch from current main for the unified dark theme.
+- [x] Apply the homepage dark visual palette to all `body[data-view]` pages and shared navigation, forms, cards, tables, charts and research surfaces.
+- [x] Preserve homepage design, existing data labels and responsive breakpoints.
+- [x] Update stylesheet cache key.
+- [x] Verify route code sets `data-view` for SPA sections, individual asset profiles and pair chart routes.
+- [x] Open draft PR #105 for review.
+- [ ] Obtain successful automated test run for the exact PR head.
+- [ ] Perform browser visual review on desktop, tablet and iPhone widths, including contrast/readability, chart canvas and resource menu.
+- [ ] Merge only after review and tests; production deployment remains separately approval-gated.
