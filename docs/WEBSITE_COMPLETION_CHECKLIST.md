@@ -483,3 +483,12 @@ Known gaps:
 - Found and corrected a regression-test fixture issue: hourly test candles now close at open time plus one hour minus one millisecond. Added a signal-route test that verifies the fresh trade request receives only the remaining aggregate deadline.
 - The current Bybit adapter file was re-inspected after removing a transient duplicate tail; only one active definition remains for each adapter method.
 - PR #88 remains unverified and must stay draft. Full FastAPI tests, exact-head frontend tests, compile checks, and real FastAPI BUY/SELL/HOLD route verification are still required.
+
+
+## 2026-12-25 — PR #88 main synchronization checkpoint
+
+- PR #88 code head before documentation-only sync: `d1e227647eef6f624214990586078b652911afb9`. The branch now includes current main ancestry; GitHub reports mergeable=true and PR remains draft.
+- PR description corrected to remove stale test claims: the previously reported 291-test subset and 22/22 frontend results belong to an earlier commit, not this exact head.
+- No Actions run was returned for the exact code head. The last observed workflow on a prior head failed without executed steps/logs.
+- Isolated logic checks passed for candle interval/continuity rules, analyst evidence eligibility and TTLCache timeout behavior; these do not substitute for repository tests.
+- Full backend pytest, all FastAPI-dependent tests, actual BUY/SELL/HOLD route tests, exact-head frontend tests and compile checks remain outstanding. Keep PR #88 draft; do not merge or deploy.
