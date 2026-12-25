@@ -35,7 +35,6 @@ def continuity_error(
     *,
     require_close_time: bool = False,
     close_time_inclusive: bool = True,
-    alignment_offset_ms: int = 0,
 ) -> str | None:
     """Return why a candle series is not contiguous or interval-consistent."""
     if isinstance(interval_ms, bool) or not isinstance(interval_ms, int) or interval_ms <= 0:
@@ -44,10 +43,6 @@ def continuity_error(
         return "Candle history must be a non-empty list."
     if not isinstance(close_time_inclusive, bool):
         return "The candle close-time convention must be explicitly boolean."
-    if isinstance(alignment_offset_ms, bool) or not isinstance(alignment_offset_ms, int):
-        return "The candle alignment offset must be an integer number of milliseconds."
-    if not 0 <= alignment_offset_ms < interval_ms:
-        return "The candle alignment offset must be within the interval."
     step = timedelta(milliseconds=interval_ms)
     expected_close_delta = step - timedelta(milliseconds=1) if close_time_inclusive else step
     previous = None
@@ -58,7 +53,7 @@ def continuity_error(
         if opened is None:
             return "A candle has a missing, invalid or timezone-naive open time."
         opened_ms = epoch_milliseconds(opened)
-        if (opened_ms - alignment_offset_ms) % interval_ms != 0:
+        if opened_ms % interval_ms != 0:
             return "A candle open time does not align to the requested interval."
         if require_close_time:
             closed = parse_utc_time(candle.get("close_time"))
@@ -85,9 +80,7 @@ def ohlc_error(candles) -> str | None:
         if any(isinstance(value, bool) for value in raw):
             return f"Candle {index} contains boolean OHLCV values."
         try:
-            opened, high, low, closed = (
-                float(candle[key]) for key in ("open", "high", "low", "close")
-            )
+            opened, high, low, closed = (float(candle[key]) for key in ("open", "high", "low", "close"))
             volume = float(candle["volume"])
         except (KeyError, TypeError, ValueError, OverflowError):
             return f"Candle {index} has missing or invalid OHLCV values."
