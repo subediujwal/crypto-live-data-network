@@ -95,3 +95,17 @@ The hourly publisher gate was tightened one step further: it now requires the ex
 Commits: publisher `9949dfcd8b7fc202abecbe8adb4ae870c4a6358b`; regression tests `4a3d497e004bc854ecb11616d28abe9ff8fbf633`.
 
 The exact latest head has no returned Actions run yet. These tests remain unexecuted. PR #90 remains draft, unmerged and undeployed; no production deployment or schedule activation.
+
+
+## Follow-up — preserve last successful hourly archive
+
+A further failure-path review found that the API repository's publisher always overwrote latest.json, even when all five market requests failed. That could replace usable research with an empty unavailable report.
+
+Implemented on PR #90:
+- latest.json is now updated only when at least one market report succeeded, or when no prior latest.json exists.
+- A fully unavailable collection attempt is still appended to the bounded history with zero completed symbols and all failures recorded.
+- Added a regression test proving the previous successful latest report survives a subsequent all-symbol failure while the failed attempt remains visible in history.
+
+Commits: publisher `7094cdc763ea3df7a136c6201267561c418d9c1a`; regression test `230e90f958541e24cc6f9c750c21d71537ae3e40`.
+
+Verification remains static only; no Actions run was returned for this exact head. Tests remain unexecuted. PR #90 remains draft, unmerged and undeployed.
