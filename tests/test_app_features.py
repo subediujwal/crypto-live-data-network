@@ -349,6 +349,17 @@ def test_ai_research_summary_keeps_candle_analysis_when_trade_feed_is_limited(mo
     assert body["technical_analysis"]["sample_size"] == body["candle_window"]["completed_candle_count"]
 
 
+def test_research_summary_rejects_weekly_interval_without_upstream_calls(monkeypatch):
+    from app import main
+    monkeypatch.setattr(
+        main.binance_adapter, "get_server_time_ms",
+        lambda: (_ for _ in ()).throw(AssertionError("unsupported interval must not call upstream")),
+    )
+    response = client.get("/api/v1/research/summary/BTCUSDT?interval=1w&limit=100")
+    assert response.status_code == 422
+    assert "Unsupported fixed research interval" in response.json()["detail"]
+
+
 def test_research_summary_revalidates_cached_finality_with_fresh_exchange_time(monkeypatch):
     from app import main
     interval_ms = 3_600_000
