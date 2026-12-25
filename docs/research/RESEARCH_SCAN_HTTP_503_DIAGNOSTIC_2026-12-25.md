@@ -134,3 +134,7 @@ The common `app/analysis/candles.py` helper was aligned byte-for-byte with the h
 ## Bybit request protection — 2026-12-25
 
 The Bybit adapter now serializes public API requests and enforces a shared process-local cooldown after HTTP or API-level 403/418/429/451 responses. It preserves upstream response details and the full Retry-After duration (including values longer than one day). Subsequent Bybit ticker, candle, and recent-trade calls are paused until the cooldown expires; this prevents repeated calls across endpoints from bypassing a rate limit. Tests were added for API retCode classification, shared cooldown behavior, response-body retention, and long Retry-After values.
+
+## Render request-log evidence — 2026-12-25
+
+Read-only Render application-log inspection over the available seven-day window shows repeated `GET /api/v1/health` health checks returning HTTP 200. A filtered search for `/api/v1/research/summary/*` returned no application requests. This confirms process health checks are active but provides no evidence that a fresh market-research scan has run during the inspected window. The old GitHub `latest.json` report remains the only available scan artifact and is not current. This is not evidence that the research endpoint itself is down; direct requests remain blocked by DNS resolution in this execution environment.
