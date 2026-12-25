@@ -312,3 +312,15 @@ These are separate draft pull requests against the same main baseline; none is m
 The main-branch Bybit adapter validates individual OHLCV bounds but accepts kline result payloads without requiring the response-level symbol/category and accepts recent-trade rows with a missing symbol. PR #127 adds fail-closed identity validation and fixtures, and extends the shared indicator engine to reject missing/null/boolean/non-finite OHLCV, negative volume, non-positive prices, inconsistent high/low bounds, malformed rows and mixed/non-boolean finality metadata. This is a source-level fix only; exact-head CI is blocked and no live Bybit response has been verified.
 
 The existing Binance Spot adapter validates positive OHLC prices and non-negative volume but does not independently enforce the full candle relation (high must bound open/close/low and low must bound open/close/high). The Bybit primary path revalidates OHLCV in its builder; the Binance Technical Analysis path remains secondary and should receive equivalent validation if it is retained. This is not a reason to bypass Binance restrictions.
+
+
+## 13. Production Render inspection (read-only, 2026-12-25 UTC)
+
+- Service: `crypto-live-data-network-api` (`srv-dcme15bl550s738dak50`), public URL `https://crypto-live-data-network-api.onrender.com`, branch `main`, root directory `/`, Python start command `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
+- Render reports the service as `not_suspended`; latest deployment `dep-dcn6puks728c73dd8d2g` is `live` at commit `f36c456d9daba2ee373a981953fba6f6c0f85a5e` (2026-12-25 13:18:26Z). No later deploy was listed. Auto-deploy is `no`, so PR branch updates do not deploy automatically.
+- Service is on the free plan with one instance in Singapore; health-check path is `/api/v1/health`; IP allowlist is `0.0.0.0/0`; PR previews are off.
+- Render service-level environment-variable key listing returned an empty list. Linked environment groups are not included in that listing, so this does not prove there are no inherited variables/secrets.
+- Application logs show repeated internal `GET /api/v1/health` responses returning 200 through 17:50:16Z, followed by a graceful process shutdown at 17:50:21Z. No later app logs were returned for the queried window; the Render events query returned no restart/failure/deploy events in that same period. The exact shutdown reason is therefore UNVERIFIED.
+- Metrics for the queried hour showed low CPU and roughly 69–86 MB memory. HTTP request-count and latency series were empty, so they do not establish external user/API availability.
+- The public health and data-quality URLs could not be opened by the available external web client. Therefore the production endpoint's reachability from ChatGPT or a normal external client remains UNVERIFIED. A Render deployment marked live is not proof of live provider connectivity or external API accessibility.
+- No production settings, environment variables, deploys, or service state were changed during this inspection.
