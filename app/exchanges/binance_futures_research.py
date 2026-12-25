@@ -545,6 +545,8 @@ class BinanceFuturesResearchAdapter:
             sections["open_interest"] = self._section(
                 "open_interest", "/fapi/v1/openInterest", {"symbol": normalized},
                 expected_type=dict, max_age_ms=self.max_age_ms["open_interest"])
+            sections["open_interest"]["exchange"] = self.exchange
+            sections["open_interest"]["symbol"] = normalized
             sections["order_book"] = self._section(
                 "order_book", "/fapi/v1/depth", {"symbol": normalized, "limit": 20},
                 expected_type=dict, max_age_ms=self.max_age_ms["order_book"])
