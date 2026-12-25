@@ -902,6 +902,21 @@ def get_research_summary(
         )
         if continuity:
             raise ExchangeDataError(f"Candle continuity validation failed: {continuity}")
+        source_time_value = (
+            market.get("completion_time_timestamp")
+            if market.get("exchange") == "binance"
+            else market.get("source_timestamp")
+        )
+        source_time = parse_utc_time(source_time_value)
+        latest_closed = next((item for item in reversed(candles) if item.get("is_closed") is True), None)
+        latest_close = parse_utc_time(latest_closed.get("close_time")) if latest_closed else None
+        if source_time is None or latest_close is None:
+            raise ExchangeDataError("The latest completed candle cannot be verified against exchange server time.")
+        candle_age_ms = int((source_time - latest_close).total_seconds() * 1000)
+        if not -5_000 <= candle_age_ms <= interval_ms + 15_000:
+            raise ExchangeDataError(
+                f"The latest completed candle is stale or future-dated (age {candle_age_ms} ms)."
+            )
         values_error = ohlc_error(candles)
         if values_error:
             raise ExchangeDataError(f"Candle OHLCV validation failed: {values_error}")
