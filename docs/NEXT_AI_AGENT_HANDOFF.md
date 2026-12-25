@@ -1,5 +1,14 @@
 # Next AI Agent Handoff — Crypto Live Data Network
 
+## Highest-priority new blocker — Binance provider terms (2026-12-26)
+
+Binance API Market Data Terms v1.0, updated 2026-12-04, include a standalone prohibition on hosting datasets or derivative real-time/historical feeds (section 4.3). The license/terms interaction in section 3.3 and non-commercial research language in 4.1 make written clarification essential. Do not enable Binance or deploy the branch until written permission/clarification covers the hosted API and ChatGPT-assisted research use.
+
+On `fix/research-scan-reliability`, a default-off `BINANCE_DATA_ACCESS_ENABLED=false` policy gate now blocks all Binance Spot and USD-M Futures direct endpoints and research/analysis paths before upstream calls. It returns 503 with policy-gate diagnostics. /data-quality now shows both Binance sources unavailable while off. `.env.example`, README, and provider audit were updated. Tests were authored but not executed; CI runner issue remains.
+
+Official terms: https://bin.bnbstatic.com/static/cms/cg08ou2ak0tn7mcplvfg/file/357e770240217327e18cb0709bffb5012253c00efaa7b52eb96add4d2fdb99c9.pdf
+
+
 ## P0 — Latest runner/scheduling handoff
 
 ## P0 — Hourly research scan: runner and schedule blocker
