@@ -1238,3 +1238,11 @@ PR #90: https://github.com/subediujwal/crypto-live-data-network/pull/90, branch 
 - Hourly report cards now show the actual source venue and last completed candle close. These changes are covered by new frontend source regressions, but those tests have not run due runner allocation failure.
 - Duplicate PR #91 is closed, unmerged; its unique useful changes were transferred into PR #90. Continue only on PR #90.
 - Keep PR #90 draft. No merge/deploy until no-cost exact-head CI executes and passes; no paid resources.
+
+
+## 2026-12-25 — Binance market-data public hosting gate
+
+- Binance API Market Data Terms version 1.0 (2026-12-04) grants CC BY-NC-SA 4.0 non-commercial use, requires attribution/share-alike for redistributed derivatives, and includes derived charts/models/indicators.
+- The same terms prohibit compensated third-party signal distribution, commercial order generation, and hosting the datasets or derivative real-time/historical data feeds. Their scope is broad but does not expressly enumerate each USD-M Futures endpoint.
+- Because the website is publicly accessible and exposes live observations/derived research, do not assume non-commercial status alone clears public hosting. Seek written clarification from data.licensing@binance.com before public release. Keep all no-orders/no-third-party-compensation safeguards.
+- Source audit and completion checklist updated. No code or provider configuration changed.
