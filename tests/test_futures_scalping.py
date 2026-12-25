@@ -45,14 +45,21 @@ def _snapshot(direction="LONG"):
             "received_at": _iso(now),
         },
         "order_book": {
+            "exchange": "binance_futures", "symbol": "BTCUSDT",
             "status": "available", "spread_bps": 2.0,
             "source_timestamp": _iso(now - timedelta(seconds=1)),
             "received_at": _iso(now),
         },
         "mark_funding": {
+            "exchange": "binance_futures", "symbol": "BTCUSDT",
             "status": "available", "mark_price": "104" if direction == "LONG" else "106",
             "source_timestamp": _iso(now - timedelta(seconds=1)),
             "received_at": _iso(now),
+        },
+        "open_interest": {
+            "status": "available", "source_timestamp": _iso(now - timedelta(seconds=1)),
+            "received_at": _iso(now),
+            "data": {"symbol": "BTCUSDT", "openInterest": "12345.6"},
         },
     }
 
@@ -121,6 +128,39 @@ def test_scalping_rejects_stale_receipt_even_when_book_and_mark_event_times_are_
     old_receipt = datetime.now(timezone.utc) - timedelta(minutes=1)
     snapshot["order_book"]["received_at"] = _iso(old_receipt)
     snapshot["mark_funding"]["received_at"] = _iso(old_receipt)
+    report = build_futures_scalping_report("BTCUSDT", snapshot)
+    assert report["signal"] == "HOLD"
+    assert report["scenario"] is None
+
+
+def test_scalping_requires_fresh_same_symbol_open_interest():
+    snapshot = _snapshot()
+    snapshot["open_interest"]["data"]["symbol"] = "ETHUSDT"
+    report = build_futures_scalping_report("BTCUSDT", snapshot)
+    assert report["signal"] == "HOLD"
+    assert report["scenario"] is None
+    assert report["derivatives"]["open_interest"] is None
+    assert any("open-interest" in reason for reason in report["data_quality"]["reasons"])
+
+
+def test_scalping_rejects_stale_open_interest():
+    snapshot = _snapshot()
+    old = datetime.now(timezone.utc) - timedelta(minutes=2)
+    snapshot["open_interest"]["source_timestamp"] = _iso(old)
+    report = build_futures_scalping_report("BTCUSDT", snapshot)
+    assert report["signal"] == "HOLD"
+    assert report["scenario"] is None
+
+
+def test_scalping_rejects_wrong_contract_mark_or_order_book():
+    snapshot = _snapshot()
+    snapshot["mark_funding"]["symbol"] = "ETHUSDT"
+    report = build_futures_scalping_report("BTCUSDT", snapshot)
+    assert report["signal"] == "HOLD"
+    assert report["scenario"] is None
+
+    snapshot = _snapshot()
+    snapshot["order_book"]["exchange"] = "binance_spot"
     report = build_futures_scalping_report("BTCUSDT", snapshot)
     assert report["signal"] == "HOLD"
     assert report["scenario"] is None
