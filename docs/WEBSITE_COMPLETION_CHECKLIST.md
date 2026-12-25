@@ -675,3 +675,12 @@ Implementation branch is draft work only; the live site is unchanged.
 - [ ] Complete independent source/security review, including Basic-auth brute-force exposure, GitHub token scoping, concurrency and encrypted Git history retention.
 - [ ] Owner to configure private-mode credentials and separately approve a deployment before any hosted authentication or end-to-end memory verification. Production currently remains public and unchanged.
 - [ ] Validate direct ChatGPT MCP integration only if the account/workspace plan supports custom MCP connections. The currently observed Free plan uses the connected GitHub app for project documentation; no direct custom MCP connection is claimed.
+
+
+## 2026-12-25 — Private memory PR #116 and exact-head CI checkpoint
+
+- Draft PR #116: https://github.com/subediujwal/crypto-live-data-network/pull/116, base main, branch feat/private-ai-memory-workspace-20261225, exact head 637238f42fc102e79372da267a1c7be802547e55. PR is open and unmerged; production remains untouched.
+- Compare against main: 29 commits ahead, 0 behind, 23 changed files. The diff includes the encrypted private store/API, private memory UI, dedicated tests, dependencies, request budgets and setup/documentation updates.
+- Exact-head push run 51800950816 / job 160143802227 completed failure before runner allocation: runner_id=0, runner_name empty, steps=[]. No checkout, install, pytest, Node syntax check or frontend test ran.
+- Exact-head PR run 51801121750 / job 160144355854 was queued at the latest status check, with runner_id and steps not yet assigned. Recheck it before reporting; no CI pass is claimed.
+- Required owner assistance remains a no-cost check of repository/account Actions enablement and hosted runner capacity, or an authorized local checkout/runtime capable of Python 3.11+ and Node 22. Do not purchase capacity or change billing/secrets.
