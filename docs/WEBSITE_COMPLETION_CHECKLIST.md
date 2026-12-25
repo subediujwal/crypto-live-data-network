@@ -368,3 +368,55 @@ The following changes are on `feat/signal-rejection-audit`, not merged to main:
 6. Update this checklist, handoff and audit evidence after each task. Run tests for each change and browser/mobile/desktop verification before marking complete.
 
 No production deploy, paid service, subscription, secret handling or trading action.
+
+
+
+## 2026-12-25 — Follow-up audit after continued PR #88 work
+
+### PR #88 exact-head status correction
+
+- Latest PR #88 head is now `f8e1061d44578b9a31050b050a976050468346e3` (34 commits, 23 changed files; open, draft, GitHub reports mergeable=true).
+- Latest exact-head Actions run `51708020025` failed. Its job record had no executed steps and no usable logs. This is not a passing or failing test result for the code itself.
+- The new implementation commits described in the previous checkpoint have since been extended with:
+  - correct source timestamp semantics for Binance vs Bybit (last completed candle close rather than incorrectly using Bybit server time as candle source time);
+  - Bybit exchange-server-time provenance fields;
+  - strict analyst timeframe eligibility: Binance source, expected symbol, completed candles, server-time finality, continuity, and fresh source/receipt timestamps;
+  - mandatory verified 4h evidence for analyst conditional scenarios;
+  - additional private-analyst fail-closed tests for missing server time and gapped 4h history;
+  - regression coverage for empty candle histories and bounded request timeout semantics.
+- All these PR #88 changes remain unverified by a full test run. Keep PR draft and do not merge.
+
+### Hourly Analysis audit evidence
+
+- `.github/workflows/hourly-research.yml` has `workflow_dispatch` only; there is no cron schedule.
+- `scripts/publish_hourly_research.py` writes `docs/research/latest.json` and history into the private API repository. The public React repository cannot read this private archive directly.
+- Current main's `/api/v1/research/hourly/latest` and `/history` endpoints use an on-demand process-local cache/history. Render Free sleep/restarts clear that state.
+- The old API web UI describes a scheduled report and next scheduled check, although the workflow is manual-only and the API endpoint is on-demand. The labels are misleading.
+- The committed `docs/research/latest.json` currently reports an unavailable snapshot generated 2026-12-24 17:52 UTC; its five requested market summaries each returned HTTP 503. Render request logs around the same period show 503 responses from the summary endpoints. This is a real production-data blocker, not proof of an indicator calculation defect.
+- Do not add a public hourly schedule or publish more market data until provider redistribution terms and the private/public repository boundary are reviewed. No paid cron service or subscription is authorized.
+
+### Technical Analysis audit evidence
+
+- Current main's public `/api/v1/analysis/binance/{symbol}` path uses the shared Binance analysis payload built without an explicit Binance server-time reference and without candle continuity/interval-close validation.
+- `/api/v1/research/summary/{symbol}`, which feeds hourly research, likewise requests candles without exchange server time and does not apply the strict continuity check before indicator analysis.
+- The old API UI's technical indicator renderer calls `.toFixed()` directly on returned values; missing/null indicator values can throw and hide the panel instead of rendering an unavailable state.
+- Python's `app/analysis/indicators.py` uses Wilder-style RSI/ATR smoothing. The React Futures research engine uses arithmetic-window RSI/ATR calculations, so the two frontends currently do not share the same indicator methodology.
+- The React research engine's candle parser checks OHLC validity and completed status but does not validate expected interval close time or continuity. Missing hourly bars can therefore be treated as adjacent observations.
+- These Technical Analysis and Hourly Analysis fixes remain open; no code changes for these separate workstreams have been made in this checkpoint.
+
+### Render and frontend state
+
+- Render website service is the public static site at `https://new-research-market-dashboard.onrender.com`, branch `website`, auto-deploy enabled. Do not push unfinished code directly to that branch.
+- Render API service is `https://crypto-live-data-network-api.onrender.com`, Free plan, auto-deploy disabled; currently deployed commit remains `b59541a`, behind current API main. CORS on current API main allows the exact static-site origin, but the deployed API has not yet received that configuration.
+- The API repository is private; `New-research` is public. Do not assume public GitHub raw URLs can serve private hourly archives.
+- The current React Market list is Top 10 by quote volume only. True market-wide Top 10 Gainers/Losers remain absent.
+- New-research PR #4 puts Global Coin Search in a separate top-level tab; owner requirement is to move/reuse it inside Market. The older API web UI already has a market search, but that is not the deployed React Market interface.
+- No production deployment has been performed.
+
+### Next actions
+
+1. Finish PR #88 independent review and exact-head tests; do not merge without complete test evidence.
+2. Then fix Technical Analysis data finality/continuity and safe UI rendering.
+3. Fix Hourly Analysis data retrieval, hourly boundary rules, on-demand vs schedule truthfulness, persistence/history expectations, and provider 503 handling.
+4. Implement true market-wide gainers/losers and move Global Coin Search into Market in New-research PR branch.
+5. Keep all production deployment actions separate and wait for explicit authorization.
