@@ -19,47 +19,38 @@ def test_analysis_functions_are_documented_as_not_live_verified():
     assert "Calculate deterministic indicators" in operation["description"]
 
 
-def test_top_100_falls_back_to_coinlore_when_coinpaprika_is_unavailable(monkeypatch):
-    def unavailable(*, limit):
-        raise main.CoinPaprikaDataError("CoinPaprika unavailable")
 
-    fallback_coins = [{
-        "id": "90", "name": "Bitcoin", "symbol": "BTC",
-        "market_cap_rank": 1, "price_usd": "50000",
-    }]
-    monkeypatch.setattr(main.coinpaprika_adapter, "get_top_market_cap", unavailable)
-    monkeypatch.setattr(
-        main.coinlore_adapter,
-        "get_directory",
-        lambda *, page, limit: {
-            "source": "CoinLore API v2", "page": page, "limit": limit,
-            "coins": fallback_coins, "total": 10000,
-        },
-    )
+def test_top_100_uses_coingecko_as_the_only_global_market_cap_provider(monkeypatch):
+    rows = [{
+        "id": f"asset-{index}", "name": f"Asset {index}", "symbol": f"A{index}",
+        "market_cap_rank": index, "price_usd": 1000 - index,
+        "market_cap_usd": 1000000 - index, "live_verified": False,
+    } for index in range(1, 101)]
+    monkeypatch.setattr(main.coingecko_adapter, "get_top_market_cap", lambda *, limit: {
+        "source": "CoinGecko public API", "limit": limit,
+        "data_status": "aggregated_not_exchange_specific",
+        "live_verified": False, "coins": rows,
+    })
 
     result = main.get_top_market_cap_coins()
 
-    assert result["fallback_for"] == "CoinPaprika Top 100"
-    assert result["source"] == "CoinLore API v2"
+    assert result["source"] == "CoinGecko public API"
+    assert len(result["coins"]) == 100
+    assert result["coins"][0]["market_cap_rank"] == 1
     assert result["live_verified"] is False
-    assert result["coins"][0]["name"] == "Bitcoin"
-    assert result["coins"][0]["price_usd"] == "50000"
 
 
-def test_top_100_returns_unavailable_only_if_both_sources_fail(monkeypatch):
+def test_top_100_returns_unavailable_when_coingecko_fails(monkeypatch):
     def unavailable(*, limit):
-        raise main.CoinPaprikaDataError("CoinPaprika unavailable")
+        raise main.CoinGeckoDataError("CoinGecko unavailable", status_code=503)
 
-    def fallback_unavailable(*, page, limit):
-        raise main.CoinLoreDataError("CoinLore unavailable")
-
-    monkeypatch.setattr(main.coinpaprika_adapter, "get_top_market_cap", unavailable)
-    monkeypatch.setattr(main.coinlore_adapter, "get_directory", fallback_unavailable)
+    monkeypatch.setattr(main.coingecko_adapter, "get_top_market_cap", unavailable)
 
     try:
         main.get_top_market_cap_coins()
     except main.HTTPException as exc:
         assert exc.status_code == 503
-        assert exc.detail["source"] == "coinpaprika_and_coinlore"
+        assert exc.detail["source"] == "coingecko"
+        assert exc.detail["data_status"] == "unavailable"
     else:
-        raise AssertionError("Expected an unavailable response when both providers fail")
+        raise AssertionError("Expected an unavailable response when the only configured provider fails")
