@@ -162,3 +162,50 @@ def test_last_successful_report_survives_an_unavailable_attempt(tmp_path):
     assert latest["status"] == "unavailable"
     assert preserved["status"] == "completed"
     assert (out / "last-successful.json").read_text() == known_good
+
+
+def _valid_api_report(symbol="BTCUSDT"):
+    stamp = "2026-12-25T11:59:59.999000+00:00"
+    return {
+        "report_type": "market_research_summary",
+        "request": {
+            "symbol": symbol, "exchange": "binance", "timeframe": "1h",
+            "requested_candles": publisher.CANDLE_LIMIT, "fallback_used": False,
+        },
+        "candle_window": {
+            "exchange": "binance", "symbol": symbol, "timeframe": "1h",
+            "candle_count": publisher.CANDLE_LIMIT, "analysis_candle_count": 99,
+            "completed_candles_only": True,
+            "latest_completed_candle_close_time": stamp,
+            "latest_completed_candle_age_ms": 1,
+            "completion_time_reference": "exchange_server_time",
+            "completion_time_timestamp": "2026-12-25T12:00:00+00:00",
+        },
+        "technical_analysis": {"candle_count": 99},
+        "data_quality": {"recent_trade_live_verified": False},
+    }
+
+
+def test_publisher_accepts_complete_server_time_verified_summary(monkeypatch):
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def read(self): return json.dumps(_valid_api_report()).encode("utf-8")
+
+    monkeypatch.setattr(publisher, "urlopen", lambda *a, **k: Response())
+    report = publisher.fetch_summary("https://example.invalid", "BTCUSDT")
+    assert report["candle_window"]["completion_time_reference"] == "exchange_server_time"
+
+
+def test_publisher_rejects_stale_completed_candle_summary(monkeypatch):
+    payload = _valid_api_report()
+    payload["candle_window"]["latest_completed_candle_age_ms"] = 4_000_000
+
+    class Response:
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def read(self): return json.dumps(payload).encode("utf-8")
+
+    monkeypatch.setattr(publisher, "urlopen", lambda *a, **k: Response())
+    with pytest.raises(publisher.ResearchFetchError, match="stale or future-dated"):
+        publisher.fetch_summary("https://example.invalid", "BTCUSDT")
