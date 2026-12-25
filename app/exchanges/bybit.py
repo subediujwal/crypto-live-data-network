@@ -43,7 +43,7 @@ class BybitAdapter:
         if (
             isinstance(value, bool)
             or (isinstance(value, float) and not value.is_integer())
-            or (isinstance(value, str) and not re.fullmatch(r"\\d+", value.strip()))
+            or (isinstance(value, str) and not re.fullmatch(r"\d+", value.strip()))
         ):
             raise ExchangeDataError(f"Bybit returned an invalid {field}.")
         try:
