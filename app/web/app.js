@@ -748,7 +748,7 @@ function renderScannerCoverage(extra=""){
  const complete=outcomes.filter(x=>x.status==="complete").length;
  const incomplete=outcomes.filter(x=>x.status==="incomplete").length;
  const unavailable=outcomes.filter(x=>x.status==="unavailable").length;
- const pending=Math.max(0,scannerMarkets.length-outcomes.length);
+ const pending=Math.max(0,scannerMarkets.length-scannerOffset);
  $("scanner-coverage").innerHTML=[
   ["Eligible pairs",coverage.eligible_total??"—"],
   ["Screened",coverage.screened??"—"],
