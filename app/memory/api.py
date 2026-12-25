@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import os
 import threading
-from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -169,7 +168,7 @@ def private_memory_status(
         return {
             "enabled": False,
             "backend": "not_configured",
-            "encrypted_at_rest": True,
+            "encrypted_at_rest": None,
             "message": "Private memory is not configured. No local or plaintext fallback is used.",
         }
     except (MemoryStoreCorrupt, MemoryStoreUnavailable):
@@ -229,8 +228,8 @@ def update_private_memory(
     entry_id: str,
     body: MemoryUpdateRequest,
     response: Response,
-    _guard: None = Depends(require_mutation_guard),
     _private: None = Depends(require_private_mode),
+    _guard: None = Depends(require_mutation_guard),
 ):
     _set_no_store(response)
     changes = body.model_dump(exclude_unset=True)
@@ -241,8 +240,8 @@ def update_private_memory(
 def delete_private_memory(
     entry_id: str,
     response: Response,
-    _guard: None = Depends(require_mutation_guard),
     _private: None = Depends(require_private_mode),
+    _guard: None = Depends(require_mutation_guard),
 ):
     _set_no_store(response)
     result = _run(lambda: get_memory_store().delete_entry(entry_id))
