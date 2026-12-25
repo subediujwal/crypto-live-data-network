@@ -299,3 +299,13 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 - Full `app/web/app.js` and isolated scanner section parse successfully in V8. These are isolated checks only, not the repository's full Node/Python test suites or real browser/API checks.
 - Exact-head Actions runs for code/test commit `131e31349dff22e98880ef2340fee942e62c0129`: push run `51782952112` and PR run `51782956402` both failed before steps; jobs `160086402057` and `160086416875` returned `steps=null`. No test command ran; suites remain NOT VERIFIED.
 - Local clone remains blocked by DNS resolution for github.com. Do not merge or deploy until full suites and browser/live API verification are completed.
+
+## 2026-12-25 — Frontend suite audit: latent dashboard defect and assertion drift
+
+- Executed all 36 registered frontend market-data regression callbacks in an isolated V8 harness using the current branch `app.js`, `index.html`, and `styles.css`. Initial run exposed three failures: two stale static assertions (mover comparator and optional-chain cursor expression) and one real dashboard defect (the top-market-leaders container was never populated).
+- Fixed the dashboard defect by rendering the first five valid, deduplicated market-cap-ranked assets into `#home-market-leaders`; each row preserves unavailable 24h change as an em dash rather than fabricating zero.
+- Updated static assertions to match the current `changeOf()`-based mover comparators and `batch.cursor?.finished` validation. A malformed literal `\\n` introduced in the previous test edit was also corrected to a real newline; all test definitions now parse.
+- Re-ran the same 36 frontend regression callbacks against current branch source: 36/36 PASS in the isolated V8 harness. This is not the official Node runtime and does not replace `node --test`; backend pytest is also not run.
+- Commits: dashboard fix `353cc5db2d450d6a49657ff92d017642ed9fffd1`; test contract updates `49cd77209fc7ed96d4d9ed74f59f003d0d24eb83` (intermediate syntax repair `99aaf3c83673269170f5e58bda812ec040c2d4d5`).
+- Exact-head Actions runs for `49cd77209fc7ed96d4d9ed74f59f003d0d24eb83`: push `51783378305` and PR `51783380440` both failed before any job steps; jobs `160087788569` and `160087795332` returned `steps=null`. No official Node or Python test command ran.
+- PR #103 remains draft/open; full official tests, browser desktop/mobile, live API and representative profile/chart checks remain release gates. No merge or production deployment.
