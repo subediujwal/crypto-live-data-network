@@ -1589,3 +1589,9 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - API rejects offsets beyond current ranked universe with 422. Browser session restore only accepts integer offsets within the current screen bounds; fractional/corrupt state resets safely to zero.
 - Added API out-of-range cursor regression and frontend fractional-session cursor regression. Commits `1bff3fe3cf8202c9e9a555ad8b882e5da68566b8`, `4dfc7c341ba673b0c1070cad5b75d0acd41422b8`, `603751157ff4a0659b8ef4ecf3cd4bc3a4c0aa2e`, `e2dfdf7aa7a843c223e582f488abc4adbf8d5702`.
 - Isolated V8 frontend callbacks: 37/37 PASS. Official Node/Python suites and browser/live endpoint checks remain outstanding.
+
+## 2026-12-25 — Latest scanner source audit and CI retry
+- Static audit confirms dynamic Binance Spot USDT discovery, rolling ticker screen not live-verified, six-hour process-local snapshot, 2/min screen and 6/min batch budgets, snapshot-bound cursor, offset bounds, stop-on-restriction cursor at first restricted symbol, integer-only session restore, user-started paced full scan, exact base-asset profile lookup and Binance pair-chart fallback; no scanner auto-start.
+- Isolated V8 harness ran all 37 frontend regression callbacks: 37/37 PASS. This is not official Node `node --test` or browser automation.
+- Code/test head `e2dfdf7aa7a843c223e582f488abc4adbf8d5702`: Actions runs `51784112669` (push) and `51784119861` (PR) failed before steps; jobs `160090141601` and `160090164003` had `steps=null`. Rerun attempt job `160090424640` also failed before steps; logs 404 `BlobNotFound`. No official tests executed.
+- Continue only after a functioning existing runner/local environment is available. Exact latest PR head may have subsequent docs-only commits; verify before testing. Do not merge/deploy until official pytest and Node suites, browser desktop/mobile, and live API/profile/chart checks pass. Production remains unchanged.
