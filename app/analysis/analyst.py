@@ -106,7 +106,17 @@ def _normalize_timeframes(timeframe_rows):
             sample_size = _number(analysis.get("sample_size"))
         if sample_size is None and isinstance(row, dict):
             sample_size = _number(row.get("analysis_candle_count"))
-        valid = isinstance(analysis, dict) and sample_size is not None and sample_size >= _REQUIRED_CANDLE_COUNT
+        finality_verified = (
+            isinstance(row, dict)
+            and row.get("completed_candles_only", analysis.get("completed_candles_only") if isinstance(analysis, dict) else False) is True
+            and row.get("finality_reference") == "binance_server_time"
+        )
+        valid = (
+            isinstance(analysis, dict)
+            and sample_size is not None
+            and sample_size >= _REQUIRED_CANDLE_COUNT
+            and finality_verified
+        )
         if valid:
             clean = dict(row)
             clean["analysis"] = analysis
@@ -123,7 +133,7 @@ def _normalize_timeframes(timeframe_rows):
                 "analysis_candle_count": 0,
                 "error": (
                     row.get("error") if isinstance(row, dict) and row.get("error")
-                    else f"At least {_REQUIRED_CANDLE_COUNT} completed candles are required."
+                    else f"At least {_REQUIRED_CANDLE_COUNT} completed candles with Binance server-time finality are required."
                 ),
             }
         normalized.append(clean)
