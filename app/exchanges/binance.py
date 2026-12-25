@@ -306,12 +306,18 @@ class BinanceSpotAdapter:
                 change_percent = Decimal(str(item.get("priceChangePercent")))
                 raw_count = item.get("count")
                 raw_open_time, raw_close_time = item.get("openTime"), item.get("closeTime")
-                if isinstance(raw_count, bool) or isinstance(raw_open_time, bool) or isinstance(raw_close_time, bool):
+                integer_fields = (raw_count, raw_open_time, raw_close_time)
+                if any(
+                    isinstance(value, bool)
+                    or not isinstance(value, (int, str))
+                    or (isinstance(value, str) and not re.fullmatch(r"\\d+", value))
+                    for value in integer_fields
+                ):
                     continue
                 trade_count = int(raw_count)
                 open_time_ms, close_time_ms = int(raw_open_time), int(raw_close_time)
-                if (not change_percent.is_finite() or trade_count < 0
-                        or open_time_ms < 0 or close_time_ms < open_time_ms):
+                if (not change_percent.is_finite() or Decimal(quote_volume) < 0
+                        or trade_count < 0 or open_time_ms < 0 or close_time_ms < open_time_ms):
                     continue
                 window_start = datetime.fromtimestamp(open_time_ms / 1000, timezone.utc).isoformat()
                 window_end = datetime.fromtimestamp(close_time_ms / 1000, timezone.utc).isoformat()
