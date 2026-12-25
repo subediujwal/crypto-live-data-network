@@ -93,3 +93,12 @@ The feature branch now fetches Binance server time on each route request (the ad
 - Website source audit found the frontend does not call this endpoint directly; it calls the public signal endpoint, and the private analyst/signal paths explicitly require exchange-server time. This does not remove the risk for direct API consumers.
 - The legacy multi-timeframe candle cache also needs source-age/finality revalidation on cache hits. Required follow-up: make exchange time mandatory and reject explicit false; validate each timeframe's continuity, OHLC, completed-candle count and source age; add cache-age revalidation; prohibit fallback after Binance 403/418/429/451; add regression tests for default/false mode, clock failure, stale cache and fallback provenance.
 - Finding recorded in GitHub issue #112. No code changed for this audit finding; no merge/deployment. Keep this endpoint out of decision-grade claims until fixed and tested.
+
+
+### Public multi-timeframe local-clock bypass closed — 2026-12-25
+- Commit `f4afbe1807f53be1e9f1dcaf2df1cb69bb137168`: public `GET /api/v1/analysis/multi-timeframe/{symbol}` now defaults to `require_server_time=true` and rejects explicit false with HTTP 422.
+- If Binance server time fails transiently, Binance klines are not called with `server_time_ms=None` (the adapter's local-receipt-time path). Separately attributed Bybit candles may be used with Bybit response server time. Binance 403/418/429/451 restrictions still stop fallback.
+- Added regressions for default server-time mode, explicit local-clock rejection, transient clock failure with Bybit fallback, and no fallback after Binance 429.
+- Exact-head push run `51805812503` / job `160159232659` failed before runner allocation (`runner_id=0`, `steps=[]`). No test command executed; NOT TEST-VERIFIED.
+- Remaining public multi-timeframe follow-up: validate continuity/OHLC and latest completed candle age for every timeframe, then add cache-age/finality revalidation on cache hits. The local-clock bypass is closed, but the route is not yet release-cleared for decision-grade use.
+- Evidence recorded in issue #112. No merge/deployment.
