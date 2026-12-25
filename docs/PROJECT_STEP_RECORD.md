@@ -1681,3 +1681,11 @@ Known gaps:
 - [x] Candidate UI now labels the displayed price as a 24h ticker snapshot and explicitly discloses it is not an event-time-verified live trade (`live_verified=false`). The per-pair analysis must verify fresh trade, completed 1m/5m/15m candles, spread and derivatives. Added frontend regression assertions; full Node suite is not executed.
 - [ ] Exact-head CI remains blocked before runner allocation. Code head `c49617d18289263b93a46542666326ba354a24f9`, push run `51797343009` / job `160132308094`, failed with `runner_id=0`, empty runner name and `steps=[]`. No tests ran.
 - [ ] PR #107 remains draft; Render production remains on `main`, auto-deploy and PR previews off. No merge/deploy, spending, secrets or trading actions.
+
+
+### 2026-12-25 — Global Coin Search profile identity correction
+
+- Confirmed existing Market search already uses CoinLore `/search/` for text and `/price/?ids=` for exact numeric IDs. Existing adapter tests preserve ambiguous ticker matches and reject mismatched numeric IDs.
+- Found homepage Top 100 leader click path was resolving non-numeric CoinPaprika IDs into CoinLore by ticker alone, then choosing the highest-ranked result. This could open the wrong asset for a shared ticker. Replaced ticker-only resolution with exact case-insensitive name + symbol matching and require one numeric CoinLore ID; multiple exact matches or no exact match fail closed. Search suggestions now show provider ID.
+- Added frontend tests for exact matching, ambiguous duplicate exact matches and non-numeric IDs. Tests remain unexecuted in the full suite due runner-allocation failure; run 51797356023 / job 160132351090 failed with steps=null/logs_url=null.
+- Updated checklist and audit doc. Next is Priority 3 Technical Analysis. PR #88 is 23 commits behind current main and diverged; do not merge or copy its full branch. Build a clean current-main follow-up and port only required continuity validation.
