@@ -1255,3 +1255,13 @@ See `docs/research/MANUAL_CONTINUATION_AUDIT_2026-12-25.md` for the exact read-o
 - Audit: `docs/research/HOMEPAGE_SIGNALS_AUDIT_2026-12-25.md`.
 - Exact-head Actions run 51743589583 and its retry failed with `steps=null`; the step list was empty and log retrieval returned BlobNotFound. No backend pytest, Node tests, JS syntax check or compile step is confirmed to have executed. Latest exact branch head must be rechecked and the full workflow rerun when runner availability is restored.
 - Live Binance provider checks and desktop/iPhone browser rendering remain outstanding. PR stays draft. No merge or production deployment; production deployment requires separate explicit owner approval. No paid resources or spending.
+
+
+## 2026-12-25 — Homepage signal adaptive cache correction
+
+- The homepage signal response now reports 300 seconds for complete data, 60 seconds for partial data and 15 seconds when all markets are unavailable. The browser uses the returned TTL for its next home-entry refresh (capped at five minutes); request errors retry after 30 seconds. No background polling was added.
+- Caught and fixed an important cache mismatch: the first adaptive-TTL change altered the returned TTL but the backend cache lookup still used the fixed five-minute constant. The cache lookup now honors the TTL stored in the cached report.
+- Added backend regression for early expiry of an all-unavailable cached report and frontend regression for the partial response's 60-second refresh interval.
+- Updated README so its landing-page resource-policy description matches the homepage signal request.
+- Exact-head runs 51744230240 (push) and 51744236163 (pull_request) on code/test head c844b947a19ef1a1e948a0390565e3557700f68d both failed before exposing steps; retry of PR job also failed without steps. No commands confirmed executed. Recheck the latest branch head and rerun full CI when Actions runner allocation is restored.
+- Audit: docs/research/HOMEPAGE_SIGNALS_AUDIT_2026-12-25.md. PR #93 remains draft, unmerged and undeployed.
