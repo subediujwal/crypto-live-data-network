@@ -1351,3 +1351,372 @@ Known gaps:
 - Exact-head Actions run `51710218500` failed before any steps; zero steps and no retrievable logs.
 - Isolated logic checks passed, but full repository pytest and FastAPI BUY/SELL/HOLD route integration remain unverified.
 - PR #88 remains draft; no merge or production deploy.
+
+
+## 2026-12-25 — Technical Analysis and Hourly Analysis implementation
+
+- PR #90 created for server-time-verified, contiguous candle validation on the public technical-analysis and AI research-summary routes, including separate Binance/Bybit close-time conventions.
+- Added fixed-interval continuity helper and regression tests; monthly 1M candles fail closed.
+- Hourly report UI and archive metadata corrected: generation is on demand; GitHub Actions archive workflow is manual-only; cache/history are process-local.
+- Exact-head CI run `51712848323` failed before runner allocation with zero steps and no logs. Full tests not verified; isolated Python continuity checks passed.
+- PR #90 remains draft. No production deployment.
+
+
+## 2026-12-25 — Canonical PR #90 UI and licence reconciliation
+
+- Continued on PR #90 (feat/technical-hourly-data-integrity) as the canonical backend/API branch; a duplicate PR #91 was opened during audit and its unique changes were transferred here before closure.
+- Wired the Technical Analysis Run button and timeframe-change refresh. UI now requires completed_candles_only=true and at least 34 completed candles, renders missing numeric values safely, and shows source/timeframe/completed count/last close/completion reference/receipt/cache details.
+- Hourly research cards now display actual candle venue and last completed close. Existing endpoint remains on-demand and cached; GitHub archive workflow remains manual-only and API history/cache remain process-local.
+- CoinLore API page says website use is allowed with attribution, while its separate ToS prohibits copying/redistributing content without express written consent. Public-display rights remain ambiguous pending written clarification. CoinPaprika Free remains personal-use only; no paid plan authorized.
+- Updated source audit, checklist and handoff. No production deploy.
+
+
+## 2026-12-25 — PR #90 exact-head CI and UI follow-up
+
+- Current PR #90 head: d1d646208f9427416fbc35c9cb5f8bded5d1cac9. GitHub reports structurally mergeable=true; PR remains draft.
+- Latest exact-head Actions run: 51713861370. It failed before runner steps; job contains zero steps and no retrievable logs. No repository tests ran. Earlier run 51712848323 also failed before runner allocation.
+- Additional UI fixes now present on PR #90 branch: Run Technical Analysis button is wired; changing timeframe refreshes both chart and indicators; UI requires completed_candles_only=true and at least 34 completed candles; missing indicator values are rendered safely; source/completion/cache provenance is shown.
+- Hourly report cards now show the actual source venue and last completed candle close. These changes are covered by new frontend source regressions, but those tests have not run due runner allocation failure.
+- Duplicate PR #91 is closed, unmerged; its unique useful changes were transferred into PR #90. Continue only on PR #90.
+- Keep PR #90 draft. No merge/deploy until no-cost exact-head CI executes and passes; no paid resources.
+
+
+## 2026-12-25 — Binance market-data public hosting gate
+
+- Binance API Market Data Terms version 1.0 (2026-12-04) grants CC BY-NC-SA 4.0 non-commercial use, requires attribution/share-alike for redistributed derivatives, and includes derived charts/models/indicators.
+- The same terms prohibit compensated third-party signal distribution, commercial order generation, and hosting the datasets or derivative real-time/historical data feeds. Their scope is broad but does not expressly enumerate each USD-M Futures endpoint.
+- Because the website is publicly accessible and exposes live observations/derived research, do not assume non-commercial status alone clears public hosting. Seek written clarification from data.licensing@binance.com before public release. Keep all no-orders/no-third-party-compensation safeguards.
+- Source audit and completion checklist updated. No code or provider configuration changed.
+
+
+## 2026-12-25 — Cross-repository hourly archive publisher status
+
+- The separate New-research hourly archive publisher was merged in PR #6 (merge commit 691c2b7928a5e281e632045827a1f52626377dc0); its unit suite passed in run 51713652329. It writes latest/history/status JSON to New-research main and does not deploy the Render website.
+- A later main-branch commit f6346c2a38aa9b7961b088c3597ec7f65549f819 explicitly paused the hourly schedule. The current workflow is workflow_dispatch only (manual); there is no active hourly schedule.
+- The publisher filters to same-symbol Binance Spot rows with exchange_server_time finality, completed_candles_only=true and at least 34 completed candles. The currently deployed API commit predates PR #90's strict server-time/candle-continuity changes, so re-enabling the schedule before API verification could produce no eligible archive rows.
+- Keep the schedule paused until PR #90 passes exact-head tests, is merged and separately deployed with authorization, and a manual live archive run confirms eligible data and correct source/licence provenance. Do not describe hourly automation as currently active.
+
+
+## 2026-12-25 — Step record: multi-timeframe provenance defect
+
+- On PR #90 branch head `8707ea662070a96635ecb84a83f7b54163f87bfd`, static audit found an undefined `fallback_used` reference in the per-timeframe response assembly, duplicate completion-time dictionary keys, and misleading provider timestamp semantics.
+- Fixed fallback provenance from `primary_error`, consolidated timestamp keys, and separated provider response/server time from `last_completed_candle_close_time`.
+- Added regression assertions to `tests/test_app_features.py` for Binance primary and Bybit fallback cases.
+- GitHub Actions run `51714374721` failed before any steps/logs; tests were not executed. Do not claim validation.
+- PR #90 remains draft and unmerged. Full exact-head tests and independent browser verification remain required. No production deployment.
+
+
+## 2026-12-25 — Hourly archive safety gate
+
+- New-research hourly archive publisher merged; cron intentionally paused, workflow manual-only.
+- Archive requires exchange-server-time reference, completed-candle-only confirmation, at least 34 completed bars and last completed close timestamp.
+- Current Render API deployment lacks these fields; archive must preserve last-good and reject the report.
+- API PR #90 adds the required metadata but remains unverified due runner allocation failure. No API deployment or schedule enablement.
+
+
+## 2026-12-25 — Render/API deployment gate for hourly archive
+
+- Rechecked Render API service crypto-live-data-network-api (srv-dcme15bl550s738dak50): Free plan, one instance, Singapore, autoDeploy=no, public access allowlist, branch main.
+- Latest live Render deploy remains commit b59541ace443f72e92504773c18f96427c7bc421, created 2026-12-24 17:42 UTC. It does not contain PR #90's strict server-time/continuity changes.
+- The separate New-research hourly archive workflow is currently manual-only (workflow_dispatch); its hourly schedule was explicitly paused in New-research main commit f6346c2a38aa9b7961b088c3597ec7f65549f819 pending API verification.
+- Do not merge/deploy API PR #90 or re-enable the hourly schedule without exact-head tests, explicit production deployment authorization, and a successful manual archive run confirming exchange-server-time completed candles. No deployment performed.
+
+
+## 2026-12-25 — Cross-repository frontend and API deployment gate reconciliation
+
+- Frontend PR #5 in `subediujwal/New-research` latest head `839433ac84e9a875736c6bc87f0941a32eabad85` passed run `51714492678` (npm install, npm test, npm run build). This covers the Market movers/search UI, Technical Analysis frontend checks and Hourly Analysis archive view. Production smoke and browser/iPhone verification were not run.
+- API CORS PR #85 is merged into API main at `094985a14ff4256ab362757a46ea6ae0f69b70df`; the allowlist is present in main source. The Render API service `srv-dcme15bl550s738dak50` has `autoDeploy=no` and still runs deployed commit `b59541ace443f72e92504773c18f96427c7bc421`. CORS is therefore not yet live; do not claim browser-origin Global Coin Search works until an explicitly authorized API deployment and browser smoke.
+- API PR #90 remains draft. Latest source-code head reviewed `8707ea662070a96635ecb84a83f7b54163f87bfd`, branch head after docs `2f4c55b5008d91d44b0a8a2740d22237b86d86cd`. Actions run `51714374721` failed before steps (zero steps/no logs), so full backend tests remain unrun. Static review fixed the multi-timeframe fallback reference and separated provider server time from completed candle close time; tests were added but not executed.
+- API Render service remains Free, Singapore, one instance, auto-deploy disabled. No production deployment was performed. Website static service auto-deploys commits to `website`; keep frontend PR #5 draft because provider licensing and release gates remain unresolved.
+- CoinLore redistribution permission and Binance public-hosting scope require written clarification; non-commercial purpose alone does not establish public redistribution rights. No paid plan is authorized.
+
+
+## 2026-12-25 — Static-site CORS regression coverage
+
+- PR #90 includes exact-origin CORS for `https://new-research-market-dashboard.onrender.com`, GET/OPTIONS only, no credentials, and Retry-After exposure.
+- Added tests that the deployed website origin's preflight is allowed and an unlisted origin is not granted CORS.
+- The currently deployed Render API commit `b59541ace443f72e92504773c18f96427c7bc421` does not include this middleware. Browser Global Coin Search remains blocked until PR #90 passes exact-head tests and is deployed with explicit authorization.
+
+
+## 2026-12-25 — Step record: server-time downgrade guard
+
+- PR #90 head `ca47a494f157d558c06df437f0d2c3aae6bb74ca` now fails closed when required Binance server time is unavailable. It does not request candles with a null server-time reference or use Bybit fallback in this case.
+- Added regression coverage for a non-restricted HTTP 503 server-time error; test asserts no candle requests and no fallback. Not yet executed.
+- GitHub Actions runs `51715524827` and `51715522391` were queued at record time. Keep PR draft pending exact-head full tests.
+
+
+## 2026-12-25 — Latest canonical PR #90 runner status
+
+- Current PR #90 branch head after documentation updates: 944b74988f1086097870cfc1a25a8687fdb969b1. PR remains draft and GitHub reports structurally mergeable=true.
+- Exact-head Actions run 51715591836 failed before runner allocation; job record has no steps and no retrievable logs. This is not a test failure or a passing result. Earlier API-repository runs have the same runner-allocation issue.
+- Keep PR #90 draft. Do not merge/deploy or re-enable the New-research hourly publisher schedule until a no-cost exact-head CI run executes and passes, the API deployment is separately authorized, and a manual archive run verifies completed candles by exchange server time.
+
+
+## 2026-12-25 — Latest frontend verification checkpoint
+
+- New-research frontend PR #5 exact tested head `5b2d7649febe45949f6ab647e723837ecf3c4daa` passed Actions run `51715921018` (npm install, npm test, npm run build). It includes Market Top 10 movers, embedded Global Coin Search, Technical Analysis frontend checks, Hourly Analysis archive view, and source/licensing disclosures. Production smoke and live browser/iPhone checks remain unperformed.
+- Frontend source confirms the catalogue API is CoinLore-backed. Public display rights remain pending written consent or a licensed replacement. Binance public feed-hosting scope also requires written clarification; the user's non-commercial intent does not by itself establish redistribution permission.
+- API CORS PR #85 is merged into API main, but Render API auto-deploy is disabled and the live service still runs `b59541ace443f72e92504773c18f96427c7bc421`. Browser-origin search is not live until a separately authorized API deployment and browser verification.
+- API PR #90 remains draft. The multi-timeframe undefined fallback reference, provider timestamp semantics and required server-time downgrade path have been statically fixed with regression tests added; none of these latest backend tests have run because Actions jobs fail before runner allocation. No production deployment or schedule activation.
+
+
+## 2026-12-25 — Official provider-terms review (public feed licensing gate)
+
+- Binance API Market Data Terms v1.0 (updated 4 Dec 2026): sections 3.1–3.3 provide CC BY-NC-SA 4.0 non-commercial rights, but section 4.3 expressly prohibits hosting the Datasets or derivative real-time/historical data feeds; section 3.3 says stricter obligations apply. The current public API/site feed architecture is not cleared by the non-commercial grant alone. Obtain written Binance permission or replace the source before public hosting. Source: https://bin.bnbstatic.com/static/cms/cg08ou2ak0tn7mcplvfg/file/357e770240217327e18cb0709bffb5012253c00efaa7b52eb96add4d2fdb99c9.pdf
+- CoinLore Terms of Service section 6 prohibits copying or redistributing content without express written consent. The current public global catalogue/profile API is CoinLore-backed; public release remains blocked pending written consent or replacement. Source: https://dev.coinlore.com/terms-of-use
+- CoinGecko support guidance says data can be used on websites/research with attribution and states free API limits of 30 requests/minute (10/minute for /coins/list). Its API Terms nevertheless make rights plan-dependent, prohibit redistribution/syndication of API access, set cache/deletion requirements, and do not permit AI model training or public dataset creation. It is a possible attributed display-only alternative, not an automatic license for re-serving data to ChatGPT or a public API. Confirm the precise server-side and AI inference use before migration. Sources: https://support.coingecko.com/articles/4315804955-can-i-use-coingecko-data-and-screenshots-for-your-website-book-etc and https://www.coingecko.com/en/api_terms
+- No paid provider plan is authorized. Do not infer public-feed or AI-feed rights from non-commercial intent or attribution alone.
+
+
+## 2026-12-25 — Hourly archive provenance gate
+
+A follow-up review found that the API repository's manual hourly archive publisher accepted any correctly named research-summary response, even if the response did not prove exchange-clock candle finality or a sufficient completed-candle sample. That could archive an otherwise well-formed but unverified snapshot.
+
+Implemented on PR #90 branch:
+- The research-summary API now exposes the candle completion reference and exchange timestamp alongside the last completed candle close.
+- The archive publisher now rejects responses unless the timeframe and symbol match, completion is based on exchange server time, both the candle window and indicator analysis confirm completed-candle-only data, at least 34 completed candles and indicator samples exist, the last completed close timestamp is timezone-aware, and historical candles remain explicitly not live-verified.
+- Added publisher tests for valid provenance, missing exchange-clock proof, incomplete candle-only claims, insufficient samples and timezone-naive close timestamps.
+
+Commits: API response metadata `4ad2910bbfc97f9513b83c230c8bfd9cbb373a46`; publisher gate `a192edf805069f426fb95de3d234ca69854bc535`; regression tests `4d08f4abd9c407c470d45fa7cb0ff4fa4829bc8b`.
+
+Verification status: static source review only. No workflow run was returned for the new exact head at the time of this record; the latest known backend Actions attempts failed before runner allocation. The new tests have not been executed. PR #90 remains draft, unmerged and undeployed. The manual archive workflow must remain manual-only until exact-head tests pass and deployment is separately authorized.
+
+
+## Follow-up — exchange completion timestamp cross-check
+
+The hourly publisher gate was tightened one step further: it now requires the exchange completion-time timestamp itself, validates that both the completed-candle close and exchange timestamp are timezone-aware, and rejects a last completed candle close that lies after the exchange-time reference. This prevents a response from passing based only on a string label such as exchange_server_time.
+
+Commits: publisher `9949dfcd8b7fc202abecbe8adb4ae870c4a6358b`; regression tests `4a3d497e004bc854ecb11616d28abe9ff8fbf633`.
+
+The exact latest head has no returned Actions run yet. These tests remain unexecuted. PR #90 remains draft, unmerged and undeployed; no production deployment or schedule activation.
+
+
+## Follow-up — preserve last successful hourly archive
+
+A further failure-path review found that the API repository's publisher always overwrote latest.json, even when all five market requests failed. That could replace usable research with an empty unavailable report.
+
+Implemented on PR #90:
+- latest.json is now updated only when at least one market report succeeded, or when no prior latest.json exists.
+- A fully unavailable collection attempt is still appended to the bounded history with zero completed symbols and all failures recorded.
+- Added a regression test proving the previous successful latest report survives a subsequent all-symbol failure while the failed attempt remains visible in history.
+
+Commits: publisher `7094cdc763ea3df7a136c6201267561c418d9c1a`; regression test `230e90f958541e24cc6f9c750c21d71537ae3e40`.
+
+Verification remains static only; no Actions run was returned for this exact head. Tests remain unexecuted. PR #90 remains draft, unmerged and undeployed.
+
+
+## Latest exact-head CI result — 2026-12-25 (hourly archive safeguards)
+
+- Latest PR #90 head: `0b7832502fcc5b8388fcb4da28f51d8ca4a9db3d`.
+- GitHub Actions run `51716580638` reached completed/failure, but its job had zero executed steps and no retrievable logs; the step list is empty. It did not run the newly added archive tests or the backend suite.
+- No code test result can be claimed. Keep PR #90 draft and do not merge/deploy. Continue static review and seek a no-cost runner; do not purchase or upgrade GitHub/Render services.
+
+
+## 2026-12-25 — Avoid duplicate Global Coin Search provider-ID work
+
+PR #86 is already merged into API main (`dd95723f86477ec732d48e53777a7cb34afffdb1`). Exact numeric CoinLore provider-ID lookup is implemented in main alongside name/ticker/slug text search and fixtures for ambiguous/empty results. Do not recreate this adapter or duplicate its search path. PR #86 Actions run `51687850163` failed before runner allocation with zero steps/no logs, so the tests exist but have not been executed. Keep end-to-end search verification and current-main test verification open.
+
+
+## 2026-12-25 — Additional provider licensing screen
+
+Official terms screening added to docs/research/SOURCE_PROVIDER_AUDIT.md:
+- Coinbase Market Data restricts use to personal/research purposes and prohibits third-party redistribution/display of data and derived works absent written permission.
+- DefiLlama terms prohibit mirroring and republishing data without permission.
+- CoinGecko permits attributed website/research display under applicable plan terms, but separately restricts reusable redistribution/API access; a public ChatGPT-facing feed is not cleared by display permission alone.
+- CoinCap API v3 free access is a limited trial (500 credits/month, 5 calls/minute, bearer key, no free websocket); its terms say trial access is not intended for long-term use.
+- Kraken has public unauthenticated market-data endpoints, but the reviewed documentation did not establish redistribution rights.
+
+No new provider was integrated. No free long-term public reusable feed is cleared by this review. Keep public data-feed deployment blocked until written permission or a compliant private/internal architecture is confirmed. Sources and detailed distinctions are in SOURCE_PROVIDER_AUDIT.md.
+
+
+## 2026-12-25 — Step record: Binance-only hourly publisher gate
+
+- Publisher now rejects Bybit fallback even when it carries a valid Bybit server timestamp. The research API labels Bybit response time `bybit_response_server_time`; the Binance archive requires actual Binance venue, no fallback, and Binance exchange-server-time completion reference.
+- Added stale 1h close bound (3,660 seconds), minimum 34 completed candles/samples, timezone-aware timestamps, completed-only flags, and historical/live-verification separation. Added regression tests for all these cases and last-good preservation.
+- Latest source/test head `bc8e124daf82d740e655521c78cb9319278362b7`; Actions run `51717579412` queued. Previous `51717572869` failed before runner steps. No test pass is claimed.
+
+
+## 2026-12-25 — Cross-repository backtest status
+
+- New-research PR #5 adds a local-only Binance USD-M Futures chronological-holdout evaluator and CLI. Exact frontend source/test head `81141daacdbbb0a81b42eb66adfb4a74e5087e04` passed run `51718624807` (npm install, npm test, npm build).
+- The engine requires explicit Binance Futures aggTrades provenance, same-symbol/same-venue events, completed 1h/4h/1d candles and a source as-of cutoff; synthetic fixtures are test-only. It is not wired into the website UI and no real licensed historical trade-tape/candle dataset has been collected or supplied.
+- Backtesting is still incomplete: no walk-forward/regime validation, survivorship-complete universe, funding, liquidation/margin, exact fee tiers or depth/spread impact. No empirical performance or profitability conclusion is available. Do not mark the checklist backtesting section complete.
+
+
+## 2026-12-25 — Runner allocation follow-up for PR #90
+
+- Rechecked the previously queued Actions run `51717579412`: it is now completed with failure, and its job has an empty step list. The step-summary endpoint returned zero steps and the job-log endpoint returned `BlobNotFound`. The run did not execute pytest, frontend tests, syntax checks, or compile checks.
+- Earlier run `51717572869` is also failed without executed steps. These are runner-allocation/infrastructure failures, not test-suite results. Do not report backend tests as passing or failing assertions based on these runs.
+- No retry was initiated because the no-cost runner/account constraint remains unresolved and paid Actions usage is not authorized. Obtain an exact-head run in a confirmed no-cost environment, then execute the complete backend and frontend checks before merge.
+- A verification comment recording this evidence was added to PR #90. PR #90 remains draft, unmerged and undeployed; no production or Render deployment and no schedule activation occurred.
+
+
+## Static code review — server-time and venue provenance — 2026-12-25
+
+- Independently inspected the current `app/main.py` implementation on `feat/technical-hourly-data-integrity` (read-only source review; not an executed test).
+- In `get_multi_timeframe_analysis(require_server_time=True)`, if Binance server time is unavailable, the loop emits unavailable rows and skips both Binance and Bybit candle requests. This confirms the intended fail-closed behavior at source level; the regression test and full suite still need an executed run.
+- When server time is available but a Binance candle request fails for a non-restriction reason, the Bybit Spot fallback is kept separately attributed. The response records Bybit response-time provenance, actual venue, and fallback reason; it does not combine Binance trade data with Bybit candles.
+- The AI research-summary route obtains Binance server time before Binance candles, refuses Bybit fallback for Binance 403/418/429/451 restrictions, and labels Bybit fallback separately for ordinary upstream failures. The latest trade observation is only fetched for Binance candle data.
+- This review found no additional source-level defect in these specific branches, but it does not establish runtime correctness, complete route coverage, or a passing test suite. Keep PR #90 draft until an exact-head no-cost runner executes all tests and independent review is complete.
+
+
+## GitHub Actions runner cause assessment — 2026-12-25
+
+- Checked the official GitHub Status page during this audit: it reports All Systems Operational, Actions Operational, and no incidents reported for 2026-12-25, 2026-12-24 or 2026-12-23. This makes an active public Actions incident less likely, but does not rule out a repository/account restriction or a localized runner issue. Source: https://www.githubstatus.com/.
+- GitHub's current billing documentation says standard hosted runners for private/internal repositories draw from included compute usage, and additional usage can be billed after that allowance is consumed. For Free, the published included compute allowance is expressed as $12 of usage; if included usage is exhausted and no valid payment method is on file, usage is blocked. Source: https://docs.github.com/en/billing/concepts/product-billing/github-actions.
+- The failed job payloads available to this audit did not expose the top-level failure annotation or a definitive cause. No billing page, payment method, budget, repository Actions policy or account restriction was inspected or changed. Therefore **billing is a possibility, not a confirmed root cause**.
+- Safe diagnostic next step for the repository owner: open the failed run's Summary/Annotations and read the exact rejection reason; then inspect Actions usage/budget and repository Settings → Actions → General without changing spending limits. If no actionable annotation is present, contact GitHub Support with the run URL and workflow file. Do not upgrade, add a payment method, increase a budget, or use paid runners as part of this project without explicit approval.
+
+
+### 2026-12-25 — Follow-up static audit of backend signal and research routes
+- Re-read `app/main.py` on `feat/technical-hourly-data-integrity` (file SHA `da3dc592758c0f4b7f49272418822b7951c44213`). Static inspection confirms the public conditional signal route calls multi-timeframe analysis with `require_server_time=True`; when exchange server time is missing, the loader refuses candle requests rather than substituting local receipt time. Restricted Binance statuses 403/418/429/451 stop further provider requests and are not bypassed with Bybit fallback.
+- For ordinary Binance candle failures, Bybit Spot fallback remains separately identified per timeframe; the multi-timeframe response exposes each timeframe's venue, source, completion-time reference, completed candle count, fallback reason and status. A fresh Binance trade is only fetched when all three candle timeframes are Binance; a Binance trade is not mixed with Bybit candles.
+- Research summary likewise obtains Binance server time before Binance candles, validates Binance inclusive and Bybit exclusive close boundaries separately, and suppresses Binance trade observation when the candle venue is Bybit.
+- Exact-origin CORS configuration for `https://new-research-market-dashboard.onrender.com` is present in this PR branch for GET/OPTIONS without credentials and exposes Retry-After. This is source inspection only; it does not prove the production Render service is running this commit or that browser preflight succeeds live.
+- Backend test suite remains unverified on this branch: latest commits returned no pull-request workflow run in the connected GitHub Actions query. Earlier private-repository runs failed before runner allocation with zero steps; no pytest result is claimed. Do not merge or deploy PR #90 until an exact-head no-cost test run and independent review pass.
+- The frontend Home feed code passed Actions run `51723128568` on the frontend documentation/handoff head: `npm install`, `npm test`, and `npm run build` succeeded. Production homepage smoke and Binance API probe were skipped for the PR event.
+- Provider release blockers remain: CoinLore Terms §§4 and 6 conflict with automated collection/public redistribution absent express written consent; Binance API Market Data Terms (4 Dec 2026) restrict hosting datasets and derivative feeds. The website's direct-browser Binance path and any public display of derivative signals still need a careful scope assessment; do not infer that non-commercial intent alone grants all rights. No provider contact was sent, no paid resource, no deployment, and no trading action occurred.
+
+
+### 2026-12-25 — Backend Actions runner status rechecked
+- Checked push-triggered workflow runs for the latest backend branch commit and the audit documentation commit. Run `51723397788` completed as `failure`, but GitHub reports the single job with `steps: null`; the step-list endpoint returns an empty array and the job-log endpoint returns `BlobNotFound`. No checkout, dependency installation, syntax check or pytest step is recorded.
+- This is evidence of a pre-step runner/workflow failure, not a failing test assertion and not a passing test suite. Do not rerun automatically because the private-repository Actions usage/quota and potential overage cost are not verified; no spending is authorized.
+- Backend PR #90 remains draft and unmerged. The latest static route review is documented above; full backend runtime verification remains an explicit blocker.
+
+- Follow-up documentation commit `247dc1d98acff79f8ff7a2bc9d41769c1e708f50` also triggered push run `51723474231`, which failed with the same pre-step signature (`steps: null`); no test commands executed. This confirms the runner issue persists across a documentation-only push. No retry was made due unverified Actions quota/overage cost.
+
+
+### 2026-12-25 — Alternative provider research and replacement decision
+- User instruction: when a provider fails, find another source and replace the failed source rather than leaving the website dependent on one provider. No paid services or automatic trading are authorized.
+- Inspected existing backend adapters and routes. The repository already has separate Binance Spot, Binance USD-M Futures, Bybit, Coinbase, Kraken, CoinPaprika, CoinLore and an unused CoinGecko Demo adapter. The global /api/v1/coins directory currently calls CoinLore directly; /api/v1/coin-research/{coin_id} also uses CoinLore. /api/v1/coins/top-market-cap uses CoinPaprika with CoinLore fallback. The Home/Futures signal route has Binance-specific eligibility and should not silently mix another venue's candles/trades.
+- Provider terms review (current official pages):
+  - CoinLore: current Terms of Service §§4/6 prohibit automated bots/data mining/scraping and copying/redistribution without express written consent. It is not an acceptable automated directory fallback absent written permission. https://dev.coinlore.com/terms-of-use
+  - CoinPaprika Free: 20,000 calls/month per IP and 2,000 assets, but the Free licence is personal use; redistribution/customer-facing sharing requires Enterprise. https://coinpaprika.com/api and https://coinpaprika.com/api/licensing
+  - CoinGecko Demo: free Demo API, 100 calls/minute and 10,000 calls/month; a Demo key is required by the existing app/exchanges/coingecko.py adapter. API Terms require prominent Powered by CoinGecko attribution and limit redistribution/syndication; user agreement/privacy obligations apply if the app is offered to others. https://www.coingecko.com/en/api/pricing and https://www.coingecko.com/en/api_terms
+  - CoinMarketCap: Keyless Public API exposes /v3/cryptocurrency/listings/latest but is positioned for prototyping/evaluation. Its free Basic tier has 15,000 monthly credits and 50 requests/minute and advertises integrated-product commercial rights; no standalone data/API redistribution. A free API key is required for Basic. This is the strongest candidate to replace CoinLore for the public integrated directory, subject to exact usage and attribution terms. https://coinmarketcap.com/api/keyless/ and https://coinmarketcap.com/api/pricing/
+  - CoinCap current Terms (27 Oct 2025) grant personal-use only and prohibit copying/distribution/public display absent specific written consent. Do not use as a fallback. https://coincap.io/terms-of-service?tab=terms
+  - Coinbase Market Data Terms (7 Aug 2026) limit use to personal/research purposes and explicitly prohibit redistribution/display/derived works to third parties and use to develop/train/improve AI systems. Do not use Coinbase market data as input to the ChatGPT/AI research path absent written consent. https://www.coinbase.com/legal/market_data
+  - Bybit API Terms §§6.7/6.9 prohibit repackaging/reselling Service Data and commercial exploitation. Bybit offers a separate official read-only AI/MCP integration, but this does not automatically grant rights to re-host Bybit data through this website. https://www.bybitglobal.com/common-static/compliance/legal/BYBIT/df1923006718fbba8ba70d7d762b9866.pdf and https://agent.bybit.com/mcp/privacy
+  - Binance API Market Data Terms dated 4 Dec 2026 permit limited non-commercial research and narrowly allow an AI service provider to process permitted datasets solely as the user's processor, subject to no retention/training/independent use; they prohibit hosting derivative real-time/historical feeds and making data available to others. https://bin.bnbstatic.com/static/cms/cg08ou2ak0tn7mcplvfg/file/357e770240217327e18cb0709bffb5012253c00efaa7b52eb96add4d2fdb99c9.pdf
+- Render API service environment was inspected by key-name-only listing; it currently has no environment variables configured, so no CoinGecko Demo or CoinMarketCap API key is available. No secret values were read.
+- Implementation decision: do not switch the production directory to another provider whose free tier is explicitly personal-only or prototype-only. The intended replacement for the CoinLore global directory is CoinMarketCap Basic (free API key, attribution, integrated display only) or CoinGecko Demo after confirming its use terms. The code can be wired to a provider adapter without a key, but the new source cannot return authenticated production data until the owner creates a free key and sets it directly in Render; never paste API keys into chat or commit them.
+- Trading signal failover must be venue-complete: if Binance USD-M fails transiently, only use a complete Bybit Linear bundle (1h/4h/1d candles plus a fresh Bybit Linear trade) with Bybit server timestamps and explicit exchange=bybit; never combine Binance and Bybit data. Suppress fallback on 403/418/429/451 or any provider restriction. Bybit re-hosting terms still need to be cleared before exposing it as a public website API.
+- No source code was changed in this provider-research step. No data was bulk-collected, no provider was contacted, no paid plan/resource was created, and no deployment or merge occurred. Next: add a provider abstraction and CMC Basic adapter behind COINMARKETCAP_API_KEY, then switch the CoinLore directory/profile paths only after the free key is configured and attribution/terms are checked; keep fail-closed behavior until then.
+
+
+### 2026-12-25 — Global asset provider replacement implemented
+- Replaced the active global coin directory, Top 100 market-cap route, and coin research profile route with the existing CoinGecko integration, upgraded to the full attributed adapter already reviewed in the `feat/coingecko-licensed-global-directory` implementation branch.
+- The new adapter provides paginated global catalogue search, 100-asset market-cap rankings, asset profiles, aggregated quote data, and daily USD OHLC. It preserves provider timestamps separately from service receipt times, caches catalogue/market/profile data, honors rate-limit cooldowns, and marks aggregated observations as not live-verified. Prominent CoinGecko attribution is included in API responses.
+- The legacy CoinLore Top 10,000 collector and refresh/status endpoints now return HTTP 410 and cannot start further CoinLore collection. The API no longer imports or calls CoinLore or CoinPaprika for global-directory/profile routes. The shareable asset page now accepts CoinGecko slugs rather than numeric CoinLore IDs.
+- The CoinGecko public API works without a key subject to shared rate limits; an optional free Demo key can be configured directly in Render as `COINGECKO_DEMO_API_KEY` to obtain the Demo quota. No key was added to source or read from Render. If the provider rate-limits or fails, the API returns an explicit unavailable response rather than silently reverting to CoinLore.
+- Top 10,000 coverage is intentionally not claimed: the replacement exposes the full paginated CoinGecko catalogue and a ranked Top 100 market-cap endpoint. The legacy Top 10,000 endpoint is disabled until a provider/licence supports that scope.
+- Code commits on `feat/technical-hourly-data-integrity`: adapter `206ef493f15c6d8a060264fbe9dc7a2700b0522b`; API route replacement `56d901f0581b318252872722a6640d30563d733d`; expanded adapter tests `95ce71bfe5cf466d5c3dcc3fce8c5ffa21a48372`; slug route follow-up `4744a4383c52eb5e88b1061b0a8e46866cedd1cb`.
+- Verification: static source inspection only at this point. Backend GitHub Actions runner allocation has previously failed before executing any steps, and no test run was started here because private-repository Actions quota/overage cost is unverified. The added tests are not yet reported as executed. Production Render remains on its prior deployed commit; no deployment, merge, paid service, or API key configuration was performed.
+
+
+### Verification follow-up — provider replacement CI — 2026-12-25
+- Backend Actions run `51725326942` was triggered by the adapter-test commit and completed with failure before a test step: the only job reports `steps: null`. This run did not execute pytest or validate the new adapter. No test pass is claimed.
+- Current provider replacement commits: `206ef493f15c6d8a060264fbe9dc7a2700b0522b` (CoinGecko adapter), `56d901f0581b318252872722a6640d30563d733d` (API route switch), `95ce71bfe5cf466d5c3dcc3fce8c5ffa21a48372` (adapter tests), `4744a4383c52eb5e88b1061b0a8e46866cedd1cb` (asset slug route), and `76e6601707c079c8e6c15541a5da36f34557f9a8` (project record). A frontend follow-up updated the visible source/attribution labels in New-research PR #5: `049231c391b614b44e7976e1c70d0ec8852313b1`, `7a50d9bb3164e47cbfacc747be79a37fe10a3672`, `cf617af55969ae45b3d13f8199c9c29b859c91c9`.
+- The API service still has not been deployed. The new API code is in draft PR #90; the frontend attribution changes are in draft PR #5. No live provider replacement is claimed until both PRs are reviewed/merged and the backend is separately deployed with explicit release authorization. The optional Demo key is already documented in `.env.example`; keyless public API remains subject to shared rate limits.
+
+
+### Cross-repository provider migration verification — 2026-12-25
+- Frontend PR #5 initially failed its source audit because the audit script still required the CoinLore source label and rejected CoinGecko response fields. The assertions were updated to require CoinGecko attribution/terms disclosure and to reject CoinLore references; the directory UI also now surfaces the actual provider market-data error.
+- Frontend Actions run `51725651822` completed successfully on head `b4c34087a065d85069cea275afdf5463efc5ff55`: `npm install`, `npm test`, and `npm run build` all passed. The subsequent small UI error-message commit is `10241dee8515a54154f6c8329525f691b930b990` and still needs its own exact-head run.
+- Backend Actions run `51725552458` failed before runner allocation; its job has `steps: null`. It did not execute pytest or syntax checks. Backend test status remains unverified; do not call it a code/test failure or a pass.
+- No merge or production deployment has occurred. Backend PR #90 and frontend PR #5 remain draft. The live Render API still serves the prior deployed source until a separately authorized deployment is completed.
+
+
+### Final provider-migration checkpoint — 2026-12-25
+- Frontend PR #5 exact head `10241dee8515a54154f6c8329525f691b930b990` passed GitHub Actions run `51725730137`: `npm install`, `npm test`, and `npm run build` all completed successfully. Deployed homepage smoke and live Binance probe were skipped for this PR event.
+- Backend PR #90 latest source/doc head remains `c48298beea5def450c718f55a127238c0ed28324`; its latest Actions attempts fail before runner steps (`steps: null`). No backend pytest, import, or runtime test has been executed for this migration. Keep backend PR draft.
+- Provider rights remain a release gate: CoinGecko attribution is implemented, but the separate API Terms restrictions on redistribution/syndication and third-party/AI feed use have not been confirmed for this public backend JSON architecture. A non-commercial purpose and attribution alone do not clear those rights. Obtain written confirmation or restrict the API to a permitted private/processor arrangement before enabling public ChatGPT-facing feed access.
+- No merge, Render deployment, API key configuration, paid service, or trading action occurred. Both PRs remain draft; production website and API are unchanged.
+
+
+### 2026-12-25 — CoinGecko migration hardening, stale UI/test repair, and licensing correction
+- Corrected the backend's own dashboard after discovering it still assumed numeric CoinLore IDs even though the API had migrated to CoinGecko slugs. `app/web/app.js` now links and routes lowercase CoinGecko slugs, fetches the new profile route, displays CoinGecko attribution, and no longer labels CoinGecko values as CoinPaprika/CoinLore data. `app/web/index.html` now identifies CoinGecko for the directory and Top 100 and states that OHLC history has no volume field. The separate CoinLore MCP research section remains a distinct feature and was not conflated with the CoinGecko asset directory.
+- Hardened provider completeness: directory responses now report `unavailable` when no market rows arrive and `partial` when only some requested rows have complete market fields; profile quote sections now report `partial` / `unavailable` and enumerate missing fields instead of claiming every quote is available. Added regression tests for empty market batches, partial batches, and partial profile quotes.
+- Replaced stale backend route tests that referenced removed `coinlore_adapter` / `coinpaprika_adapter` globals. The legacy Top 10,000 tests now assert HTTP 410 for the old endpoint, status, and refresh routes. Coin research tests now use CoinGecko slugs. Updated frontend static-dashboard assertions for CoinGecko and retained independent CoinLore MCP assertions.
+- Corrected CoinGecko attribution URLs to the official API page: https://www.coingecko.com/en/api. The global directory search is alphabetical because the adapter searches the full catalogue locally; UI copy no longer implies provider-ranked search results.
+- **Important rights correction:** CoinGecko's official licensing FAQ (updated 23 Nov 2026) says standard commercial rights allow attributed public display but do not include redistribution/syndication or reusable data access; redistribution requires a custom license. It also says AI integrations do not change required licensing and public dataset/model-training use is not allowed under current standard licenses. Official references: https://support.coingecko.com/articles/1043089972-what-are-the-differences-between-commercial-and-custom-licenses and https://www.coingecko.com/en/api_terms. A free Demo/keyless key does not grant redistribution rights. Therefore this backend's public machine-readable API must not be represented as cleared for ChatGPT/third-party AI ingestion; obtain written permission or choose a provider/license that expressly allows this delivery model before enabling that use.
+- **Important Binance terms distinction:** the Binance API Market Data Terms dated 4 Dec 2026 (https://bin.bnbstatic.com/static/cms/cg08ou2ak0tn7mcplvfg/file/357e770240217327e18cb0709bffb5012253c00efaa7b52eb96add4d2fdb99c9.pdf) prohibit hosting datasets or derivative real-time/historical feeds in §4.3 and contain no AI-processor exception in the published API Market Data Terms. A separate Binance Vision Dataset Terms repository contains a processor clause for storage/computing/AI providers, but that clause must not be applied to the API Market Data Terms or assumed to cover live REST API market data. Keep these rights scopes separate.
+- Additional provider checks: DefiLlama Terms §§7–8 restrict republishing data, automated access and mirroring (https://defillama.com/terms); CoinCap Terms §1 grants personal-use-only access and restricts copying/distribution, while its API clause allows external-location use but does not clearly grant onward redistribution (https://coincap.io/terms-of-service). Neither is approved as a public AI data-feed replacement without provider clarification.
+- No paid provider, API key, or custom license was purchased or configured. CoinGecko remains a code-level replacement for the directory UI, but public AI-feed rights remain an explicit release blocker. No production deployment or merge.
+- Code commits since the prior checkpoint: CoinGecko quote/market partial states `220a4876478c39159b70e0a7a0d45d448b081e1e`; profile UI slug/source migration `415989fce78ad4ec1ad36591b1a3d0d2badcf7c2`, `b292d0e5736f1477548caf823f6825d20d8b8d5d`, `889ff91a1e6163ae3822947762450ad8dfb34164`, `bba839ad70fc53d66f1613799f19856d291759ed`; regression tests `074dcd5ec18538535e25439efca720bd7ea0a47e`, `79e478a740d8f00c05ee99ccd19a1a386122fd11`, `832bd56d0201ae10479595611a35f6e63869b6b0`, `f60b5b356d8ea0343105209b649088597cd142e5`; attribution and rights updates `244ac511ba97891573223d1df39670fe655bad84`, `43cb8111b9f404040a75dbbb6e5fff7f0eec205e`, `c96275ece908adc19fe2dddbb67745969206a141`.
+- Verification status: backend Actions runner attempts still fail before any steps are allocated (`steps: null`); these changes have not had backend pytest or Node syntax checks executed. Do not report backend tests as passed. The frontend New-research exact-head run previously passed `npm install`, `npm test`, and `npm run build`, but subsequent attribution/right-disclosure commits require a fresh exact-head run. Both PRs remain draft and production remains unchanged.
+
+
+### Final checkpoint after migration audit — 2026-12-25
+- Additional fixes after the previous migration note: `app/main.py` now maps a CoinGecko upstream asset 404 to HTTP 404 rather than a generic 503 (`21d899b00faa52db40e4aba336bb77c4963c1dd6`); the matching route regression is in `tests/test_app_features.py` (`4523340337d9cb370a0fc104166df5b815ed0666`). The API dashboard profile title now identifies a CoinGecko asset slug (`d784632cca0be62e859cd81be51e763e020868e1`). The directory/top-100 source attribution and chart labels were corrected in the earlier commits recorded above.
+- Backend PR #90 current head is `d784632cca0be62e859cd81be51e763e020868e1`. Latest workflow run `51726885341` again failed before runner allocation: its job reports `steps: null`. No backend pytest, Python import check, or Node syntax check ran. Do not describe backend tests as passing.
+- Frontend PR #5 current head `304352f32d643a311ab7a48eeb395a7d28403fa8` passed Actions run `51726694561` (frontend workflow completed successfully). This verifies the New-research frontend at that exact head, not the backend dashboard or Python service.
+- Both PRs remain open/draft/unmerged. Render production is unchanged; no deploy, merge, provider key, paid resource or trading action was performed.
+- Release gate remains explicit: the website may show CoinGecko data with prominent attribution only within the rights granted by the applicable plan; a public machine-readable feed for third-party AI retrieval/redistribution is not cleared by attribution or a free Demo/keyless key. Obtain written provider permission or implement a source/connection whose license expressly permits this exact AI data-delivery model. The user's non-commercial intent is recorded, but it does not override the provider's restrictions.
+
+
+### Additional provider licensing audit — Coin Metrics Community Data — 2026-12-25
+- Coin Metrics Community API is a technically promising non-commercial reference-price source: its official docs describe ReferenceRateUSD at 1m/1h/1d frequencies, real-time publication for 1m, and only the last 24 hours of granular 1h/1m history for Community access. The community tier is keyless, with a 10 requests / 6 seconds general IP limit and a separate 1,000 requests / 10 minutes limit for Reference Rates. Official docs: https://docs.coinmetrics.io/market-data/reference-rates-overview/reference_rate and https://github.com/coinmetrics/product-docs/blob/master/docs/packages/coin-metrics-community-data.md.
+- The Community data offering is described as Creative Commons; Coin Metrics' public data archive states CC BY-NC 4.0 (https://github.com/coinmetrics/data/blob/master/LICENSE). However, the official Coin Metrics Master Terms dated 30 June 2023 define "AI System" broadly and §5.2(ix) prohibits use of the Services or data therein to input into, develop, train, improve, generate output from, or otherwise in relation to an AI System (https://coinmetrics.io/wp-content/uploads/2023/06/Master-Terms-June-30-2023-.pdf). Those Master Terms may apply to contracted Pro services rather than every Community API user, but the interaction between the Community CC license and the AI restriction is not conclusively resolved in the public documentation. Therefore Coin Metrics is **not approved for this ChatGPT-facing feed** without written clarification from Talos/Coin Metrics. Do not integrate it as an AI source on the basis of CC BY-NC alone.
+- This confirms the current release gate is about AI-specific usage rights, not simply whether an API is free or non-commercial. No new provider adapter was added. No paid account, key, or service was created.
+
+
+### Local syntax spot-check — 2026-12-25
+- Ran Python AST parsing on the changed directory completeness logic, quote completeness logic, and rewritten Top 100 API contract tests; all three isolated snippets parsed successfully.
+- Ran Node `--check` on the edited API dashboard source-description/attribution fragment, OHLC chart-label fragment, CoinGecko slug-route fragment, and the new dashboard regression-test fragment; all isolated snippets parsed successfully.
+- These are targeted syntax spot-checks only. They do not replace importing the full FastAPI application, running the complete pytest suite, or parsing the complete `app/web/app.js` file. Backend GitHub Actions remains unable to allocate a runner, so full backend verification remains pending.
+- Backend PR #90 head at this checkpoint: `d0fe9d0c4dca5e8cd57ca5481fc1fffe80a46d1b`. Latest available backend Actions attempts are `51727516520` and `51727509623`, both failed before runner steps; no test step executed.
+
+## 2026-12-25 — Coin directory provider replacement and partial-data UI hardening
+
+- Re-inspected the active backend branch and its API/data contracts before editing. The branch now routes the global directory and individual asset profiles through the CoinGecko adapter; the previous CoinLore and CoinPaprika automated directory routes are no longer called. Legacy Top 10,000 endpoints return HTTP 410 and do not invoke either adapter.
+- Corrected browser asset routing to accept CoinGecko lowercase slug IDs (a-z0-9-hyphen) for profile pages and research API paths; the previous numeric-only path would have rejected CoinGecko asset IDs such as bitcoin.
+- Corrected dashboard provider attribution and stale CoinPaprika/CoinLore directory copy. CoinLore MCP research remains a separate optional report renderer; it is not the global directory provider.
+- Hardened adapter response status: global directory market fields now report unavailable or partial when provider rows/fields are missing. Coin research quote status now identifies missing price, market cap, volume or 24h change; partial sections are included in partial-section metadata and top-level data status.
+- Added adapter regression tests for empty market rows, partial directory batches and partial profile quote fields. Updated API contract tests for CoinGecko-only Top 100 behavior, fail-closed provider errors, slug-based research and retired Top 10,000 endpoints. Updated dashboard tests for slug routing, attribution and honest partial-data display.
+- UI follow-up fix: directory rows with missing fields now display PARTIAL · NOT LIVE-VERIFIED; profile sections with partial data are rendered with an explicit warning instead of being hidden as unavailable. Missing values remain unavailable and are not inferred.
+- Relevant commits: partial-data UI source d4cdb9e5bf3c136b0076325723e9f434f71651d4; frontend regression test d0fe9d0c4dca5e8cd57ca5481fc1fffe80a46d1b. Read current branch head from GitHub before continuing.
+- Exact-head Actions runs 51727509623 and 51727516520 both failed before runner allocation (runner_id=0, empty steps); no tests were executed. Treat all new Python and Node tests as added but unverified. Do not claim the backend test suite passes.
+- Current Render API service crypto-live-data-network-api remains on main, autoDeploy=no, Free plan; no deployment was triggered. Public Render API probes were inaccessible through the available web reader, so live endpoint behavior is not verified.
+- Provider rights remain a release gate: CoinGecko attribution is present, but its API terms do not automatically grant public JSON redistribution/syndication or third-party AI-feed access. The user's non-commercial research purpose does not itself grant those rights. Do not expose this feed to ChatGPT or third parties until exact provider rights for website display, server-side processing and AI inference are confirmed in writing or under an applicable plan. CoinMarketCap Basic remains a candidate requiring owner-created key and terms confirmation; no key is configured and no paid service is authorized.
+- PR #90 remains draft/open/unmerged/undeployed. Do not merge or deploy until exact-head tests execute successfully, the complete diff is reviewed, and provider/access rights are resolved. No secrets were read or changed; no paid resource or exchange order functionality was added.
+
+
+### Render production state audit — 2026-12-25
+- Read-only Render inspection confirms the API service `crypto-live-data-network-api` (`srv-dcme15bl550s738dak50`) is on branch `main`, with `autoDeploy=no` / trigger `off`, plan `free`; its current live deploy is commit `b59541ace443f72e92504773c18f96427c7bc421` (the older merged PR #28 build). Backend feature branch/PR #90 has not been deployed.
+- The static site `new-research-market-dashboard` (`srv-dcmlnjjrjlhs73cb4870`) is on branch `website`, auto-deploys commits to that branch, and its current live deploy is `ad61d5c32e1d5dba3dc638b07d58bad14673088f`. Frontend PR #5's feature branch has not been merged to `website`, so its changes are not live.
+- No service configuration, environment variable, secret, plan, or deployment was changed during this inspection. The API service has no auto-deploy, which preserves the existing release gate.
+
+
+### Additional candidate-provider screening — CoinCodex and CCData — 2026-12-25
+- CoinCodex's API documentation labels its API beta and states CC BY-NC 4.0 with attribution/non-commercial use; it technically offers paginated global listings, single-asset quotes, 1h/1d price-change fields and aggregate historical charts (https://coincodex.com/page/api/).
+- However, CoinCodex's own Terms of Use §30 restrict Services to personal, non-commercial use, and §§81–84 prohibit copying/aggregating Content (including data) for the purpose of making it available to any third party, even free of charge. This conflicts with the API docs' broad CC BY-NC summary for the intended hosted ChatGPT feed. Do not use it for the public AI endpoint without written confirmation/override (https://coincodex.com/page/terms-of-service/).
+- CryptoCompare's older 2019 help article described its API as CC BY-NC 3.0, but the current CCData API Licence Agreement dated 12 Nov 2024 supersedes that assumption: §2.1 grants selected data for internal use only; §§2.2 and 2.4 prohibit third-party access, display and distributing products without written permission. It is not a public AI feed source under the current agreement (https://www.cryptocompare.com/api-licence-agreement).
+- This reinforces the current conclusion: API pricing/free status and an advertised CC license do not by themselves authorize a hosted, machine-readable third-party AI feed. Continue to require explicit written terms for public API access/AI processing, or use an official provider-side AI integration that keeps the data under that provider's permitted access model.
+
+
+### Latest exact-head CI recheck — 2026-12-25
+- Frontend PR #5 latest documentation/handoff head `68666747b876fc643e7170e61fe6cd6f58987569` passed frontend Actions run `51727774472`: npm install, npm test and npm run build all succeeded. Production smoke and live Binance probe remain skipped for PR events.
+- Backend PR #90 latest head `aac1383f7775127adb77441d4d925aa2d6ea06f2` triggered runs `51727864137` and `51727857760`; both jobs completed as failure with `steps: null`. Neither run allocated a runner or executed any test command. No backend test pass is claimed.
+- Backend and frontend PRs remain draft/unmerged. No production deployment or paid resource was created.
+
+## 2026-12-25 — Top 100 partial-row and OHLC-volume correctness follow-up
+
+- Top 100 adapter now validates every row's identity and rejects a malformed response rather than silently returning fewer than 100 assets. Valid rows preserve nulls and list missing rank, price, market cap, volume, 24h change and source timestamp fields.
+- Top-level Top 100 response now reports partial aggregated status and a count of rows with missing fields; individual rows carry partial status and missing_fields. Dashboard renders PARTIAL · NOT LIVE-VERIFIED and names the missing fields.
+- CoinGecko OHLC volume is null (not zero), and profile chart label is OHLC rather than OHLCV.
+- Added deterministic adapter tests for partial Top 100 fields and malformed rows, plus frontend coverage for partial Top 100 display. These tests are not yet executed.
+- Source/test commits: adapter 7083952a5fc61dcd2221bed2a20b47a35522f3bc; UI 3ebd8897c92a10fa95369973a7e1ca5d14d9f5a0; adapter tests 861e421539ed7d46ab49c7de2e1c672638adb457; UI tests 7883a20c6ce1956f0ed172b4c3436928eacc17e0.
+- Latest branch head: 7883a20c6ce1956f0ed172b4c3436928eacc17e0. Actions run 51727916397 was queued with no runner assigned at the last check; earlier attempts in this series failed with runner_id=0 and zero steps. No tests can be claimed as run.
+
+## 2026-12-25 — Final Top 100 partial-row presentation check
+
+- Dashboard source status now reports the number of Top 100 rows with missing fields; each affected row also displays the specific missing fields and a PARTIAL label.
+- This closes the data-contract/UI gap for the Top 100 response's rows_with_missing_fields field. The adapter rejects malformed identity rows rather than returning a short list as a complete Top 100.
+- Latest code head at the time of this note: 8ebdcb4db21b25d8919db011880dd68c82d4c30f. No Actions run has yet been observed for this exact head. Recent workflow attempts for the prior documentation commits failed before runner allocation; no test results are claimed.
+
+## 2026-12-25 — Explicit unavailable coin-profile section contracts
+
+- CoinGecko profile responses now include all 12 expected research-section keys. Sections not supplied by this free aggregated adapter (markets, liquidity, social, community, developer, derivatives, on-chain and news) are explicit unavailable records with a reason; they are no longer absent from the response.
+- The profile UI therefore renders each unsupported section as unavailable rather than leaving an unexplained gap. Top-level available/partial/unavailable lists are derived from the explicit section objects.
+- Added adapter regression assertions for the 12-section contract and explicit unavailable states. Tests remain unexecuted because GitHub Actions runner allocation is failing.

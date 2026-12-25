@@ -69,7 +69,7 @@ def _install_analyst_fakes(monkeypatch, *, missing_timeframe=None, missing_same_
     candle_calls = []
     trade_calls = []
 
-    def fake_candle_payload(symbol, interval, limit):
+    def fake_candle_payload(symbol, interval, limit, *, server_time_ms=None):
         candle_calls.append((symbol, interval, limit))
         if interval == missing_timeframe:
             from app.exchanges.binance import ExchangeDataError
@@ -206,8 +206,19 @@ def test_analyst_api_reuses_fifteen_second_candle_cache_but_fetches_trades_fresh
             "is_closed": True,
         })
 
-    def fake_klines(symbol, interval, limit):
+    def fake_klines(symbol, interval, limit, *, server_time_ms=None, timeout_seconds=None):
+        from app.analysis.candles import interval_config
         candle_calls.append((symbol, interval, limit))
+        interval_ms, alignment_offset_ms = interval_config(interval)
+        base_ms = int(datetime(2025, 1, 6, tzinfo=timezone.utc).timestamp() * 1000)
+        base_ms += (alignment_offset_ms - base_ms) % interval_ms
+        valid_candles = []
+        for index, candle in enumerate(candles):
+            open_ms = base_ms + index * interval_ms
+            close_ms = open_ms + interval_ms - 1
+            opened = datetime.fromtimestamp(open_ms / 1000, timezone.utc).isoformat()
+            closed = datetime.fromtimestamp(close_ms / 1000, timezone.utc).isoformat()
+            valid_candles.append({**candle, "open_time": opened, "close_time": closed})
         return {
             "exchange": "binance",
             "symbol": symbol,
@@ -216,10 +227,7 @@ def test_analyst_api_reuses_fifteen_second_candle_cache_but_fetches_trades_fresh
             "source_url": "https://data-api.binance.vision/api/v3/klines",
             "received_at": received_at,
             "data_status": "historical_ohlcv",
-            "candles": [
-                {**candle, "close_time": 1766667599999 + index}
-                for index, candle in enumerate(candles)
-            ],
+            "candles": valid_candles,
         }
 
     def fake_binance(symbol, max_age_seconds=30):
@@ -234,6 +242,7 @@ def test_analyst_api_reuses_fifteen_second_candle_cache_but_fetches_trades_fresh
         trade_calls.append("coinbase")
         return _trade("coinbase", product_id, 99.9, event_time)
 
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda timeout_seconds=None: int(datetime(2026, 2, 1, tzinfo=timezone.utc).timestamp() * 1000))
     monkeypatch.setattr(main.binance_adapter, "get_klines", fake_klines)
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", fake_binance)
     monkeypatch.setattr(main.bybit_adapter, "get_recent_trade", fake_bybit)

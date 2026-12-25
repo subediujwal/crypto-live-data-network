@@ -20,12 +20,57 @@ SYMBOLS = ("BTCUSDT", "ETHUSDT", "BNBUSDT", "XRPUSDT", "SOLUSDT")
 TIMEFRAME = "1h"
 CANDLE_LIMIT = 100
 HISTORY_LIMIT = 24
+MAX_HOURLY_CANDLE_AGE_SECONDS = 3_660
 REQUEST_TIMEOUT_SECONDS = 180
 ATTEMPTS = 2
 
 
 def utc_now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def validate_summary(payload: dict, symbol: str) -> None:
+    """Reject research snapshots that cannot prove completed-candle integrity."""
+    if not isinstance(payload, dict) or payload.get("report_type") != "market_research_summary":
+        raise ValueError("Research API returned an unexpected report schema.")
+    request = payload.get("request")
+    window = payload.get("candle_window")
+    analysis = payload.get("technical_analysis")
+    if not isinstance(request, dict) or request.get("symbol") != symbol:
+        raise ValueError("Research API returned a different market symbol.")
+    if request.get("exchange") != "binance" or request.get("fallback_used") is not False:
+        raise ValueError("Hourly archive only accepts Binance Spot primary data; Bybit fallback is not eligible.")
+    if request.get("timeframe") != TIMEFRAME:
+        raise ValueError("Research API returned a different timeframe.")
+    if not isinstance(window, dict) or not isinstance(analysis, dict):
+        raise ValueError("Research API omitted the candle window or technical analysis.")
+    if window.get("exchange") != "binance":
+        raise ValueError("Hourly archive only accepts Binance Spot candle windows.")
+    if window.get("completion_time_reference") != "exchange_server_time":
+        raise ValueError("Candle finality is not verified against exchange server time.")
+    if window.get("completed_candles_only") is not True or analysis.get("completed_candles_only") is not True:
+        raise ValueError("Research API did not confirm completed-candle-only analysis.")
+    for label, value in (
+        ("completed candle count", window.get("completed_candle_count")),
+        ("analysis sample size", analysis.get("sample_size")),
+    ):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 34:
+            raise ValueError(f"Research API returned an insufficient {label}.")
+    close_time = window.get("last_completed_candle_close_time")
+    completion_time = window.get("completion_time_timestamp")
+    try:
+        parsed_close = datetime.fromisoformat(close_time)
+        parsed_completion = datetime.fromisoformat(completion_time)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Research API omitted valid completed-close or exchange-time timestamps.") from exc
+    if parsed_close.utcoffset() is None or parsed_completion.utcoffset() is None:
+        raise ValueError("Completed-close and exchange-time timestamps must include timezones.")
+    if parsed_close > parsed_completion:
+        raise ValueError("Last completed candle close is later than the exchange completion-time reference.")
+    if (parsed_completion - parsed_close).total_seconds() > MAX_HOURLY_CANDLE_AGE_SECONDS:
+        raise ValueError("Last completed 1h candle is stale relative to exchange server time.")
+    if window.get("live_verified") is not False:
+        raise ValueError("Historical candles must not be labelled as live-trade verified.")
 
 
 def fetch_summary(base_url: str, symbol: str) -> dict:
@@ -41,10 +86,7 @@ def fetch_summary(base_url: str, symbol: str) -> dict:
         try:
             with urlopen(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
                 payload = json.loads(response.read().decode("utf-8"))
-            if not isinstance(payload, dict) or payload.get("report_type") != "market_research_summary":
-                raise ValueError("Research API returned an unexpected report schema.")
-            if payload.get("request", {}).get("symbol") != symbol:
-                raise ValueError("Research API returned a different market symbol.")
+            validate_summary(payload, symbol)
             return payload
         except (HTTPError, URLError, TimeoutError, OSError, ValueError, json.JSONDecodeError) as exc:
             last_error = f"{type(exc).__name__}: {exc}"
@@ -67,7 +109,7 @@ def build_snapshot(results: list[dict], errors: list[dict], generated_at: str, s
         "status": status,
         "started_at": started_at or generated_at,
         "generated_at": generated_at,
-        "scheduled_interval_hours": 1,
+        "generation_mode": "manual_workflow_archive",
         "source": "Binance Spot public REST API via the existing Crypto Live Data Network research API",
         "coverage": list(SYMBOLS),
         "timeframe": TIMEFRAME,
@@ -78,7 +120,8 @@ def build_snapshot(results: list[dict], errors: list[dict], generated_at: str, s
             "Coverage is limited to the five named Binance Spot USDT pairs; it is not a scan of every listed cryptocurrency.",
             "Indicators describe historical OHLCV candles and are not predictions or trading instructions.",
             "Candle data is not latest-trade verification. A recent trade is labelled verified only when its exchange event time passes the API freshness check.",
-            "The hourly GitHub Actions schedule can be delayed or skipped; the displayed next time is an estimate, not a guarantee.",
+            "The GitHub Actions archive workflow is manual-only (workflow_dispatch); no automatic hourly schedule is configured.",
+            "This archive is written only when an owner manually dispatches the workflow and the research API is reachable.",
         ],
     }
 
@@ -117,7 +160,10 @@ def publish(snapshot: dict, output_dir: Path) -> None:
             pass
     history["reports"].append(_history_entry(snapshot))
     history["reports"] = history["reports"][-HISTORY_LIMIT:]
-    latest_path.write_text(json.dumps(snapshot, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    # Preserve the last report containing usable market research when a collection
+    # attempt has zero successful symbols. The failed attempt remains in history.
+    if snapshot.get("reports") or not latest_path.exists():
+        latest_path.write_text(json.dumps(snapshot, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     history_path.write_text(json.dumps(history, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 

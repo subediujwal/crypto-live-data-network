@@ -19,8 +19,8 @@ The redundant Top 10,000 ranked browser directory and Top Gainers/Top Losers nav
 - Search results are bounded and do not imply exhaustive coverage of every token or exchange.
 - Selecting a result opens the individual `/asset/{coin_id}` profile in a separate browser tab so the search/dashboard remains available.
 - Profiles load provider sections independently and preserve missing/unavailable states.
-- The profile chart uses daily aggregated OHLCV data where available. It is not exchange-native trade data and must not be labelled live-verified.
-- The Top 100 overview remains a separate aggregated market-cap snapshot. Current source attribution and licensing for CoinPaprika/CoinLore must be cleared before public redistribution.
+- The profile chart uses daily aggregated CoinGecko OHLC data where available. The selected endpoint supplies no volume; it is not exchange-native trade data and must not be labelled live-verified.
+- The Top 100 overview remains a separate CoinGecko aggregated market-cap snapshot. Attribution is displayed, but public API redistribution and third-party AI-feed rights must be confirmed before release.
 
 ## Market Research & BUY/SELL Scenarios — Binance Spot
 
@@ -45,8 +45,8 @@ The redundant Top 10,000 ranked browser directory and Top Gainers/Top Losers nav
 
 ## Providers, attribution and licensing
 
-- Global asset search uses CoinLore. The Top 100 market-cap snapshot uses CoinPaprika Free with a labelled CoinLore fallback in the current implementation.
-- CoinPaprika Free is personal-use only; customer-facing redistribution requires Enterprise. CoinLore API documentation advertises free access with attribution, but its Terms of Use prohibit copying/redistribution without express written consent. Neither source is marked license-cleared for the current public website use case.
+- On the active feature branch, global asset search and Top 100 market-cap snapshot use the CoinGecko adapter. Provider failures fail closed; no CoinLore/CoinPaprika directory fallback is active.
+- CoinGecko attribution is required, but its API terms do not automatically authorize public JSON re-hosting or a third-party AI feed. Confirm website display, server-side processing and AI inference rights before enabling public or ChatGPT access.
 - Binance Spot and USD-M Futures data are attributed and linked to Binance API Market Data Terms and CC BY-NC-SA 4.0. The current project use is non-commercial research, but public hosting/redistribution of derived feeds and signals still requires written licensing clarification before release.
 - No paid plan is authorized. Obtain written permission for the exact use case or replace the provider with a source whose licence clearly permits public display. Do not claim legal clearance.
 - The site is not affiliated with or endorsed by Binance. Attribution does not automatically license website source code.

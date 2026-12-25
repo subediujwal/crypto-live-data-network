@@ -103,14 +103,14 @@ test("top-100 section loads paginated aggregated market-cap rankings and labels 
   assert.match(html, /id="top-coins-next"/);
   assert.match(html, /id="top-coin-rows"/);
   assert.match(html, /MARKET CAP · USD/);
-  assert.match(source, /sourceCredit=data\.fallback_for/);
-  assert.match(source, /Data provided by CoinLore/);
-  assert.match(source, /Powered by CoinPaprika/);
+  assert.match(source, /const sourceCredit=/);
+  assert.match(source, /Data provided by CoinGecko/);
+  assert.doesNotMatch(source, /Powered by CoinPaprika/);
   assert.match(source, /top-coins-source"\)\.innerHTML=sourceDescription/);
 });
 
 
-test("hourly research dashboard loads persisted hourly reports and labels freshness", () => {
+test("hourly research dashboard labels on-demand snapshots and cache freshness", () => {
   assert.ok(source.includes('const HOURLY_RESEARCH_URL="/api/v1/research/hourly/latest";'));
   assert.ok(source.includes('const HOURLY_HISTORY_URL="/api/v1/research/hourly/history";'));
   assert.match(source, /loadHourlyResearch\(\)/);
@@ -120,7 +120,12 @@ test("hourly research dashboard loads persisted hourly reports and labels freshn
   assert.match(source, /Candle data is historical/);
   assert.match(html, /id="hourly-research"/);
   assert.match(html, /id="research-generated-at"/);
-  assert.match(html, /id="research-next-at"/);
+  assert.match(html, /id="research-cache-window"/);
+  assert.match(html, /ON-DEMAND RESEARCH/);
+  assert.match(html, /manual-only/);
+  assert.doesNotMatch(html, /AUTOMATIC RESEARCH|Next scheduled check|scheduled report/i);
+  assert.match(source, /Latest on-demand snapshot completed/);
+  assert.match(source, /SNAPSHOT STALE/);
   assert.match(html, /id="research-results"/);
   assert.match(html, /BTC · ETH · BNB · XRP · SOL/);
   assert.ok(cssForTest.includes(".research-grid"));
@@ -198,7 +203,7 @@ test("Top 10,000 browser directory is removed while global catalogue search and 
   assert.match(html, /id="coin-research"/);
 });
 
-test("Global header search uses the global CoinLore catalogue, not a preloaded Top 10,000 snapshot", () => {
+test("Global header search uses the global CoinGecko catalogue, not a preloaded Top 10,000 snapshot", () => {
   assert.match(source, /async function loadGlobalSearchSuggestions/);
   assert.match(source, /\/api\/v1\/coins\?/);
   assert.match(source, /setTimeout\(\(\)=>loadGlobalSearchSuggestions\(term,requestId\),350\)/);
@@ -265,7 +270,7 @@ test("coin research renders provider arrays and extended supply metrics", () => 
 });
 
 
-test("coin directory opens profiles in a new tab and profiles render daily OHLCV candlesticks", () => {
+test("coin directory opens profiles in a new tab and profiles render daily OHLC candlesticks", () => {
   assert.match(source, /target="_blank" rel="noopener noreferrer"/);
   assert.match(html, /id="coin-research-candles"/);
   assert.match(html, /id="coin-research-chart-range"/);
@@ -312,11 +317,11 @@ test("CoinLore MCP report adds support, resistance, benchmark correlation, forec
 });
 
 
-test("global asset directory uses keyless CoinLore search and honest search limits", () => {
-  assert.match(source, /CoinLore keyless global asset catalogue/);
+test("global asset directory uses CoinGecko search and honest search limits", () => {
+  assert.match(source, /CoinGecko global asset catalogue/);
   assert.match(source, /data\.search_limited/);
   assert.match(source, /provider search capped at 20/);
-  assert.doesNotMatch(source, /CoinGecko global asset catalogue/);
+  assert.doesNotMatch(source, /CoinLore keyless global asset catalogue/);
   assert.match(source, /class="global-coin-row" data-coin-id=/);
   assert.match(source, /globalCoinRows\.addEventListener\("click"/);
   assert.match(source, /globalCoinRows\.addEventListener\("keydown"/);
@@ -327,7 +332,54 @@ test("global asset directory uses keyless CoinLore search and honest search limi
 
 test("Top 100 provider credits use the distinct compliant attribution style", () => {
   assert.match(source, /class="provider-attribution"/);
-  assert.match(source, /Powered by CoinPaprika/);
-  assert.match(source, /Data provided by CoinLore/);
+  assert.match(source, /Data provided by CoinGecko/);
+  assert.doesNotMatch(source, /Data provided by CoinLore/);
   assert.match(cssForTest, /\.provider-attribution\{font-size:13\.333px!important/);
+});
+
+test("technical analysis button and timeframe controls run only completed-candle analysis", () => {
+  assert.match(source, /async function loadAnalysis\(\)/);
+  assert.match(source, /if\(\$\("analyze"\)\)\$\("analyze"\)\.addEventListener\("click",loadAnalysis\)/);
+  assert.match(source, /chart-interval"\)\.addEventListener\("change",\(\)=>\{loadChart\(\);loadAnalysis\(\);\}\)/);
+  assert.match(source, /completed_candles_only!==true/);
+  assert.match(source, /completed_candles\)<34/);
+  assert.match(source, /last_completed_candle_close_time/);
+  assert.match(source, /completion_time_reference/);
+  assert.match(html, /id="analysis-meta"/);
+  assert.match(html, /id="analyze"/);
+});
+
+test("hourly research displays the actual venue and completed candle close boundary", () => {
+  assert.match(source, /candles\.last_completed_candle_close_time/);
+  assert.match(source, /candles\.exchange\|\|item\.request\?\.exchange/);
+  assert.match(source, /Last completed candle close:/);
+});
+
+
+test("CoinGecko Top 100 rows expose partial fields rather than appearing complete", () => {
+  assert.match(source, /const rowStatus=Array\.isArray\(coin\.missing_fields\)/);
+  assert.match(source, /PARTIAL · NOT LIVE-VERIFIED/);
+  assert.match(source, /Missing: /);
+  assert.match(source, /rows_with_missing_fields/);
+});
+
+test("CoinGecko partial directory rows and profile sections are explicitly labelled", () => {
+  assert.match(source, /PARTIAL · NOT LIVE-VERIFIED/);
+  assert.match(source, /market-data note:/);
+  assert.match(source, /\["available","partial"\]\.includes\(section\.status\)/);
+  assert.match(source, /PARTIAL DATA · Some provider fields are missing/);
+  assert.match(source, /Missing values remain unavailable and are not inferred/);
+});
+
+test("CoinGecko asset directory uses slug-based profile links and attribution", () => {
+  assert.ok(source.includes('if(!/^[a-z0-9-]{1,120}$/.test(id))return;'));
+  assert.ok(source.includes('window.location.pathname.match(/^\\/asset\\/([a-z0-9-]{1,120})$/)'));
+  assert.ok(source.includes('const sourceCredit=\'<a class="provider-attribution" href="https://www.coingecko.com/en/api"'));
+  assert.ok(html.includes('Data provided by CoinGecko'));
+  assert.ok(!html.includes('Powered by CoinPaprika'));
+  assert.ok(source.includes('CoinGecko aggregated USD OHLC; no volume supplied; not live-verified.'));
+});
+
+test("API dashboard JavaScript parses without syntax errors", () => {
+  assert.doesNotThrow(() => new vm.Script(source, { filename: "app/web/app.js" }));
 });
