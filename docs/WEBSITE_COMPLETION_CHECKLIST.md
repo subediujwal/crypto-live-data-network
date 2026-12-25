@@ -669,3 +669,13 @@ Implementation branch is draft work only; the live site is unchanged.
 - Exact-head PR Actions run `51802432042` / job `160148505729` failed before runner allocation: `runner_id=0`, empty runner name, `steps=[]`. No test executed. CI remains NOT VERIFIED; exact evidence and no-cost help are recorded in issue #112.
 - Static source inspection confirms the strict integer parser and regression cases are present. A separate review of the candle-window status found it intentionally reports whether the requested raw input window was returned; completed candle count is separately disclosed and indicators filter to `is_closed=True`. No change made to that status semantics.
 - Next: continue independent TA route/cache/UI review, then verify exact-head full pytest/Node suites on a functioning no-cost runner. Do not merge/deploy or purchase resources.
+
+
+
+### 2026-12-25 — Technical Analysis completed-window status correction
+- Independent route review confirmed the indicator function filters candles with `is_closed=True`, but the API's `window_status` was computed from raw candle count. A response containing the requested number of raw rows but one still-forming candle could therefore be labelled `complete` even though the completed indicator window was one candle short.
+- Changed completeness to compare `len(completed)` against the requested limit. A raw 60-row response with 59 completed candles now reports `partial_candle_window` / `freshness.status=partial`, while the indicator sample remains 59 completed candles.
+- Added an isolated-symbol API regression asserting raw count, completed count, indicator sample size and partial status.
+- Commits: `0d5c0bad59257c68b65a3dfcef45a74949b00172` (route) and `58a7ee1c2ada26e8a1a9f49892e280bab884198c` (regression), on `fix/technical-analysis-server-time`; draft PR #115.
+- Exact-head push/PR Actions attempts continue to fail before runner allocation. Run `51804189148` / job `160154101881` and run `51804207596` / job `160154162889` show `runner_id=0` and `steps=[]`; no test command executed. This fix is source-reviewed but NOT TEST-VERIFIED.
+- No live Binance call, production change, merge, deployment, paid resource or trading action.
