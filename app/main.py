@@ -992,6 +992,7 @@ def get_multi_timeframe_analysis(
                 "fallback": {
                     "used": False,
                     "from": "binance" if primary_error is not None else None,
+                    "attempted": primary_error is not None,
                     "primary_error": str(primary_error) if primary_error is not None else message,
                     "primary_upstream_status": primary_error.status_code if primary_error is not None else upstream_status,
                     "primary_retry_after": primary_error.retry_after if primary_error is not None else retry_after,
@@ -1096,7 +1097,7 @@ def get_multi_timeframe_analysis(
             venue = market["exchange"]
             is_fallback = primary_error is not None
             results.append({
-                "timeframe": interval, "exchange": venue,
+                "timeframe": interval, "symbol": normalized, "exchange": venue,
                 "source": market["source"], "source_url": market["source_url"],
                 "source_timestamp": metrics["server_time"],
                 "source_timestamp_semantics": "exchange_server_time",
@@ -1113,7 +1114,8 @@ def get_multi_timeframe_analysis(
                 "timestamp_semantics": market.get("timestamp_semantics"),
                 "data_status": "fresh", "live_verified": False, "analysis": analysis,
                 "fallback": {
-                    "used": is_fallback, "from": "binance" if is_fallback else None,
+                    "used": is_fallback, "attempted": is_fallback,
+                    "from": "binance" if is_fallback else None,
                     "primary_error": str(primary_error) if is_fallback else None,
                     "primary_upstream_status": primary_error.status_code if is_fallback else None,
                     "primary_retry_after": primary_error.retry_after if is_fallback else None,
@@ -1169,7 +1171,9 @@ def get_multi_timeframe_analysis(
 
     expired_cache = apply_cache_age(bundle, cache_age)
     cache_refreshed_after_stale = False
-    if cache_status == "cached" and expired_cache:
+    if expired_cache:
+        # Invalidate and force one refresh even if the initial fill crossed the
+        # freshness boundary while this request was being assembled.
         _MULTI_TIMEFRAME_CANDLE_CACHE.delete(cache_key)
         bundle, cache_status, cache_age = _MULTI_TIMEFRAME_CANDLE_CACHE.get_or_create(cache_key, load_candle_bundle)
         cache_refreshed_after_stale = True
@@ -1201,11 +1205,26 @@ def get_multi_timeframe_analysis(
             "error": "A same-venue event-time trade observation is unavailable for these candle sources.",
             "candle_exchanges": exchanges,
         }
+    trade_event_time = parse_utc_time(market_observation.get("source_timestamp")) if isinstance(market_observation, dict) else None
+    trade_received_time = parse_utc_time(market_observation.get("received_at")) if isinstance(market_observation, dict) else None
+    trade_now = datetime.now(timezone.utc)
+    trade_event_age_ms = (trade_now - trade_event_time).total_seconds() * 1000 if trade_event_time else None
+    trade_receipt_age_ms = (trade_now - trade_received_time).total_seconds() * 1000 if trade_received_time else None
+    trade_freshness = market_observation.get("freshness") if isinstance(market_observation, dict) else None
+    declared_trade_age_ms = (
+        trade_freshness.get("age_ms") if isinstance(trade_freshness, dict)
+        else market_observation.get("source_age_ms") if isinstance(market_observation, dict) else None
+    )
     trade_verified = bool(
-        market_observation and market_observation.get("exchange") == (exchanges[0] if len(exchanges) == 1 else None)
+        market_observation
+        and market_observation.get("exchange") == (exchanges[0] if len(exchanges) == 1 else None)
         and market_observation.get("symbol") == normalized
         and market_observation.get("live_verified") is True
         and market_observation.get("data_status") == "verified_recent_trade"
+        and trade_event_age_ms is not None and -5_000 <= trade_event_age_ms <= 30_000
+        and trade_receipt_age_ms is not None and -5_000 <= trade_receipt_age_ms <= 30_000
+        and isinstance(declared_trade_age_ms, (int, float)) and not isinstance(declared_trade_age_ms, bool)
+        and abs((trade_received_time - trade_event_time).total_seconds() * 1000 - declared_trade_age_ms) <= 2_000
     )
     all_exchange_clocks = bool(successful) and all(
         item.get("completion_time_reference") == "exchange_server_time" for item in successful
@@ -1213,6 +1232,7 @@ def get_multi_timeframe_analysis(
     return {
         "schema_version": "1.1",
         "exchange": exchanges[0] if len(exchanges) == 1 else "mixed" if exchanges else "unavailable",
+        "exchanges": exchanges,
         "primary_exchange": "binance", "fallback_exchange": "bybit",
         "fallback_used": fallback_used, "symbol": normalized,
         "generated_at": datetime.now(timezone.utc).isoformat(),
