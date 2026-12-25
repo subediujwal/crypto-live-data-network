@@ -71,6 +71,7 @@ def test_http_routes_return_503_and_data_quality_reports_disabled_provider(monke
         "/api/v1/analysis/signal/BTCUSDT",
         "/api/v1/analysis/binance/BTCUSDT?interval=1h&limit=100",
         "/api/v1/research/binance-futures/BTCUSDT?interval=1h&limit=100",
+        "/assistant/market/BTCUSDT?interval=1h&limit=100",
     ):
         response = client.get(path)
         assert response.status_code == 503, path
