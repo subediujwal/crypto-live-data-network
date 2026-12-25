@@ -1340,3 +1340,10 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Confirmed current `app.js` sets data-view for normal navigation, `/asset/:id` and `/coin/:symbol` paths. This covers SPA views and individual profile/chart routes.
 - No app JS/API logic changed. PR is 2 commits ahead of main and changes only CSS and HTML (before this doc sync).
 - Latest feature commit `1ddda0b59d6db710d47caabbdb7b8ad5b786b4be` has no GitHub Actions workflow run returned. Automated tests and browser visual checks remain outstanding. Do not merge or deploy until checks and visual review pass; production deployment requires separate explicit authorization.
+
+
+## 2026-12-25 — dark theme follow-up
+- Re-audited the complete styles.css on PR #105 and identified additional white/light panels in signal, coin-research metrics, and futures research controls.
+- Added dark-surface, border, text, label, and input/select overrides scoped to `body[data-view]`; no app logic changed.
+- Commit: `7252975b12063beee3460ae1d80b6ba504f8f1e4`.
+- Required next checks: run the repository test workflow on this exact head; perform real desktop/tablet/iPhone visual review including charts, resource drawer, and generated research content. Do not claim live completion until deployment and client rendering are separately authorized and verified.
