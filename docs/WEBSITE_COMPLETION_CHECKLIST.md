@@ -30,6 +30,51 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - [x] The UI does not place orders or enable automated execution.
 - [ ] Exact-head CI and runtime/browser verification of the current feature branch are not yet green/complete.
 
+## Owner-priority tasks — requested for 2026-12-25
+
+These four items were explicitly added by the owner and are urgent. Inspect the actual New-research frontend and API before changing anything; distinguish existing but misplaced/hidden functionality from missing or broken functionality. Do not mark complete based on code presence alone.
+
+### Priority 1 — Restore/fix Top 10 Gainers and Top 10 Losers in Market
+- [ ] Inspect the current Market section, existing ranking components, API endpoints and provider payloads; identify why the Gainers/Losers section is missing or broken.
+- [ ] Implement or repair separate Top 10 Gainers and Top 10 Losers lists inside the Market section.
+- [ ] Use a clearly defined, consistent 24-hour percentage-change calculation and sort descending for gainers / ascending for losers.
+- [ ] Show symbol, coin name, price, 24-hour percentage change, source and last-updated/freshness state.
+- [ ] Handle stablecoins, duplicate assets, missing values, stale data, ties, zero/negative prices and provider errors safely.
+- [ ] Verify rankings against raw provider data and test empty, partial, stale and failed responses.
+- [ ] Keep this lightweight; do not reintroduce the retired Top 10,000 browser directory or excessive polling.
+
+### Priority 2 — Put Global Coin Search inside the Market section
+- [ ] Inspect the current Global Coin Search implementation and the New-research Market navigation/layout.
+- [ ] Integrate the existing global search into the Market section so users can search from the market view; avoid creating a duplicate search implementation.
+- [ ] Search across the supported global coin catalogue by name, ticker, slug and provider ID where supported.
+- [ ] Preserve identity disambiguation, pagination, loading/error/empty states and separate-tab profile navigation.
+- [ ] Verify search results resolve to the correct coin and profile, including ambiguous tickers and numeric IDs.
+
+### Priority 3 — Repair Technical Analysis
+- [ ] Trace the complete technical-analysis flow from UI controls through frontend requests, API routes, adapters, candle normalization and indicator calculations.
+- [ ] Identify and fix the actual failure(s); do not replace missing data with invented values or static demo output.
+- [ ] Verify supported indicators, timeframe selection, candle ordering/completeness, symbol/venue identity, numeric validation and source timestamps.
+- [ ] Ensure calculations use consistent OHLCV data and do not include unfinished candles where completed candles are required.
+- [ ] Display explicit loading, unavailable, stale, partial and error states with source/freshness information.
+- [ ] Add unit/API/frontend regression tests for normal, malformed, insufficient, stale and unavailable market data.
+- [ ] Verify technical-analysis values against independently calculated fixture examples.
+
+### Priority 4 — Restore and verify Hourly Analysis
+- [ ] Trace the Hourly Analysis UI, API route, data provider, schedule/refresh mechanism and any stored report/history.
+- [ ] Fix hourly candle retrieval, timezone/interval alignment, completed-candle handling and report generation.
+- [ ] Confirm the analysis refreshes at the intended hourly cadence without excessive repeated upstream requests.
+- [ ] Show the analysis timestamp, source, candle interval, freshness and any missing-data limitations.
+- [ ] Ensure the feature fails safely when the provider is unavailable or the hourly candle is incomplete.
+- [ ] Add deterministic tests for hourly boundary conditions, timezone handling, stale/missing candles, provider errors and successful report generation.
+- [ ] Verify the live website's hourly analysis manually after the exact audited commit is deployed with authorization.
+
+### Completion gate for the four owner-priority tasks
+- [ ] All four features are present in the intended Market/Analysis locations and work end-to-end on the exact tested commit.
+- [ ] Backend, frontend, syntax/build and relevant integration tests pass; report exact commands and results.
+- [ ] Review mobile/iPhone layout and desktop layout.
+- [ ] Confirm no new paid service, subscription, exchange secret, automated order/trading action or unapproved production deployment was introduced.
+- [ ] Update the project step record and next-agent handoff with changed files, commits, test evidence and remaining blockers.
+
 ## Active work queue — execute sequentially
 
 ### Step 1 — Stabilize current feature branch (P0)
@@ -144,6 +189,7 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 |---|---|---|---|
 | 2026-12-25 | Baseline audit | Active branch `feat/global-search-market-signals`; Global Coin Search, asset profiles, Futures research and 1h/4h/1d conditional signal UI/API found in source | Baseline recorded; exact-head CI still failing/pending after correction |
 | 2026-12-25 | CI regression correction | Commit `6fb98d11210f7171ba46212b166c93a6db3db071` | Corrected stale test expectation for actual page section order; rerun required |
+| 2026-12-25 | Owner-priority checklist update | Main documentation commit created after owner request | Added explicit Top 10 Gainers/Losers, Market global search placement, Technical Analysis and Hourly Analysis workstreams; all remain unverified/open |
 
 **Rule for future sessions:** Start at the first unchecked item in Step 1. Before editing, inspect the current branch, exact file contents and latest CI. After each discrete task, run relevant tests, audit the diff, update this checklist and the handoff, then proceed. Do not skip ahead while a P0 failure blocks reliable verification.
 
@@ -228,7 +274,7 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - Main HEAD `d4cc25e1c3c0db96c39b2ecacf4e3b7fdf1a0fae` produced workflow run `51686566903`, which again failed before a runner was assigned (`runner_id=0`, empty steps/logs). No tests ran; this is not a code-test failure. Keep Step 2 test verification open.
 
 
-Latest main verification attempt: HEAD `998b54d9e32b6d1c2e549ade6c8a1fccf21adabe`, workflow `51686727211`; job again failed before runner assignment (`runner_id=0`, no steps/logs). No test assertions executed.
+Latest main verification attempt: HEAD `998b54d9e32b6d1c2e549ade6c8a1fccf21adabe`, workflow `51686727211`; job again failed before runner assignment. No test assertions executed.
 
 
 ## 2026-12-25 — Website integration status
