@@ -1246,3 +1246,11 @@ PR #90: https://github.com/subediujwal/crypto-live-data-network/pull/90, branch 
 - The same terms prohibit compensated third-party signal distribution, commercial order generation, and hosting the datasets or derivative real-time/historical data feeds. Their scope is broad but does not expressly enumerate each USD-M Futures endpoint.
 - Because the website is publicly accessible and exposes live observations/derived research, do not assume non-commercial status alone clears public hosting. Seek written clarification from data.licensing@binance.com before public release. Keep all no-orders/no-third-party-compensation safeguards.
 - Source audit and completion checklist updated. No code or provider configuration changed.
+
+
+## 2026-12-25 — Cross-repository hourly archive publisher status
+
+- The separate New-research hourly archive publisher was merged in PR #6 (merge commit 691c2b7928a5e281e632045827a1f52626377dc0); its unit suite passed in run 51713652329. It writes latest/history/status JSON to New-research main and does not deploy the Render website.
+- A later main-branch commit f6346c2a38aa9b7961b088c3597ec7f65549f819 explicitly paused the hourly schedule. The current workflow is workflow_dispatch only (manual); there is no active hourly schedule.
+- The publisher filters to same-symbol Binance Spot rows with exchange_server_time finality, completed_candles_only=true and at least 34 completed candles. The currently deployed API commit predates PR #90's strict server-time/candle-continuity changes, so re-enabling the schedule before API verification could produce no eligible archive rows.
+- Keep the schedule paused until PR #90 passes exact-head tests, is merged and separately deployed with authorization, and a manual live archive run confirms eligible data and correct source/licence provenance. Do not describe hourly automation as currently active.
