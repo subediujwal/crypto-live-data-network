@@ -1330,3 +1330,15 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Render confirms the new instance started, passed `/api/v1/health` checks, and returned HTTP 200 for its root-page health request. No user-originated request for the new fingerprinted asset URLs has yet appeared in the logs, so actual client-side rendering remains pending confirmation.
 - GitHub Actions run `51767951275` failed before runner allocation: job `160038259784` has `steps=[]`, `runner_id=0`, and no runner name. Automated tests were NOT executed; do not claim they passed. The regression test is committed at `tests/test_homepage_cache_busting.py`.
 - Next verification: owner should open the production homepage once after this release. Check Render logs for HTTP 200 on the two fingerprinted static asset URLs; if they appear, the browser fetched the new CSS and JavaScript. Ask the owner whether the redesigned dark dashboard is now visible. Do not make another deployment unless evidence shows a remaining defect.
+
+
+## 2026-12-25 — Site-wide dark theme
+- [x] Audited the active `main` branch and confirmed the dark theme was limited to the homepage (`body:not([data-view])`); secondary workspaces and individual coin profiles retained light surfaces.
+- [x] Added a shared dark palette and consistent dark surfaces, typography, borders, controls, tables, overlays, menus, research cards, Futures panels, signal panels, chart panels, profile cards, footer and mobile navigation for all `body[data-view]` views.
+- [x] Preserved the homepage's existing dark market-terminal styling and existing layout/behavior.
+- [x] Updated custom candlestick chart grid and axis-label colors for dark backgrounds.
+- [x] Added cache-busting versions for the stylesheet and JavaScript so browsers request the updated theme assets.
+- [x] Added `tests/test_site_wide_dark_theme.py` static regression checks for dark styles across key views and cache busting.
+- [ ] Execute focused and full test suites on this branch; automated Actions runner provisioning has previously failed before tests start.
+- [ ] Perform desktop and iPhone Safari visual checks across all resource views and standalone coin profiles.
+- [ ] Merge/release and verify the deployed asset responses only after CI/static checks and the required release approval. Render auto-deploy is disabled; no deployment is implied by this branch.
