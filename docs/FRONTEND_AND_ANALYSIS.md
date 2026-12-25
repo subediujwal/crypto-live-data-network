@@ -67,3 +67,9 @@ The dashboard includes an hourly-research presentation and reads saved JSON repo
 ## Homepage market dashboard — feature branch implementation
 
 The owner-requested homepage redesign is under development on `feat/homepage-market-dashboard-20261225` (not merged/deployed). The homepage now uses a dark, mobile-first market-terminal layout. BTC and ETH cards reuse Coinbase venue-native latest-trade endpoints with a 30-second freshness limit and preserve LIVE-VERIFIED / STALE / NOT LIVE-VERIFIED / UNAVAILABLE status. Market leaders and 24-hour movers reuse the existing Top 100 aggregated market-cap response; movers are scoped to that response and known stablecoin tickers are excluded. The UI shows source and service-receipt timestamps and explicitly states that aggregated rankings are not exchange-verified trades. It does not infer total global market capitalization, hardcode prices, add polling or enable trading. Secondary resource views retain their existing styles.
+
+
+## Homepage process-health and hourly-report semantics
+- The homepage refreshes application process-health and configured-provider status every 30 seconds while visible, and immediately when the tab becomes visible again. These are local API checks, not exchange probes.
+- The status card explicitly distinguishes process health from provider connectivity; configured_not_checked must remain visible as not checked.
+- Hourly Research is on-demand and server-cache-backed. The optional archive workflow is manual dispatch only; no automatic hourly schedule is claimed. The UI shows server cache status/age and no next scheduled time.
