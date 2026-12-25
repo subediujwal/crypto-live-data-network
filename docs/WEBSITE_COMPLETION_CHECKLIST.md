@@ -650,3 +650,13 @@ Implementation branch is draft work only; the live site is unchanged.
 - A direct repository clone attempt from the available execution environment also failed because outbound DNS/network access to GitHub is unavailable. No paid runner, paid service, or new resource was created.
 - PR #106 remains draft and unmerged. Production remains on the prior `main` deployment; no production deploy was triggered. Desktop/iPhone visual verification remains pending.
 - Next safe action: obtain functioning free CI execution or a local checkout/runtime with repository access, run focused and full tests, then review visual output. Do not mark automated tests or visual verification complete based on this static audit.
+
+
+## 2026-12-25 — Site-wide dark theme production release
+- [x] PR #106 was marked ready and squash-merged into `main`; merge commit: `f36c456d9daba2ee373a981953fba6f6c0f85a5e`.
+- [x] Owner explicitly authorized making the dark theme visible on the production website; Render deployment was triggered for the existing free web service `crypto-live-data-network-api`.
+- [x] Render deploy `dep-dcn6puks728c73dd8d2g` checked out the exact merge commit, completed the Python build successfully, started Uvicorn, passed Render deployment readiness, and reached terminal status `live` at 2026-12-25 13:18:26 UTC.
+- [x] Confirmed Render deploy history now identifies this commit as the latest live deployment; previous live deployment was deactivated. No paid resources were created and auto-deploy remains off.
+- [ ] End-user browser verification of the rendered dark theme and fingerprinted CSS/JS responses is still pending. The available web retrieval client cannot access this Render host; ask owner to open the site and hard-refresh once, then inspect Render request logs for the new asset URLs if further proof is needed.
+- [ ] GitHub Actions runner allocation remains unavailable; automated pytest/CI checks were not executed. Eight independent source-level static checks passed earlier, but must not be represented as automated tests.
+- Note: production release was intentionally made at the owner's explicit request despite the disclosed CI and browser-visual verification gaps.
