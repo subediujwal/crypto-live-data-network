@@ -20,6 +20,7 @@ def test_insufficient_history_never_claims_calibration():
     assert report["status"] == "insufficient_history"
     assert report["calibrated"] is False
     assert report["calibrated_probability_bins"] == {}
+    assert all(row["calibrated_probability_up"] is None for row in report["probability_bins"])
 
 
 def test_sufficient_single_bin_reports_observed_frequency_not_forecast_score():
@@ -66,3 +67,10 @@ def test_invalid_horizon_and_sample_configuration_are_rejected():
         build_calibration_report([], "2h")
     with pytest.raises(ValueError):
         build_calibration_report([], "1h", min_samples=0)
+
+
+def test_outcome_must_be_resolved_after_the_requested_horizon():
+    early = _row(1, resolved_at="2026-01-01T23:59:59Z")
+    report = build_calibration_report([early], "24h")
+    assert report["sample_count"] == 0
+    assert report["rejected_records"] == 1
