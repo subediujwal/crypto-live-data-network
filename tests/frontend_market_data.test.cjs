@@ -487,6 +487,7 @@ test("hourly research cards preserve the actual candle venue and fallback proven
   assert.match(elements.get("research-results").innerHTML, /1s candle age at snapshot/);
   assert.match(elements.get("research-results").innerHTML, /TRADE UNVERIFIED/);
   assert.match(elements.get("research-results").innerHTML, /99\/100 completed/);
+  assert.match(elements.get("research-results").innerHTML, /Last completed close:/);
   assert.match(source, /TRADE VERIFIED AT SNAPSHOT/);
   assert.doesNotMatch(elements.get("research-results").innerHTML, /90000/);
   assert.doesNotMatch(elements.get("research-results").innerHTML, /Binance Spot/);
