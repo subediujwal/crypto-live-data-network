@@ -1,45 +1,41 @@
-# Forced Hourly Research Refresh Access Audit
+# Hourly Research refresh and archive access audit — 2026-12-25
 
-**Date:** 2026-12-25  
-**Repository:** `subediujwal/crypto-live-data-network`  
-**Branch:** `feat/hourly-force-private-guard`  
-**Base:** `2c6e327669f27d53cd5746bd91542058ae38e1d8`  
-**Status:** PR #67 merged; exact-head CI passed. Not deployed.
+## Findings in the previous implementation
 
-## Finding
+- The dashboard called `/api/v1/research/hourly/latest` and `/history`, which generated/read a process-local report cache and process-local history. A Render restart or sleep could lose that history.
+- The GitHub Actions publisher wrote `docs/research/latest.json` and `history.json`, but the dashboard did not consume those persistent files.
+- `.github/workflows/hourly-research.yml` was manual-dispatch only; no hourly schedule was configured.
+- The dashboard's “Refresh report” action bypassed only its browser-loaded flag and added a cache-busting query parameter; it did not pass `force=true`, so it could not bypass the API's report cache.
+- The API's old `force=true` path triggered five upstream market requests and required private access plus a cooldown. This behavior did not match the public dashboard refresh control.
+- The old card/provenance labels hardcoded Binance Spot even when the research summary used Bybit fallback.
+- The repository's current archived latest attempt is `unavailable` for all five requested symbols. It must not be described as a successful scheduled report.
 
-The continuation audit found that `GET /api/v1/research/hourly/latest?force=true` could bypass the report cache and trigger provider refresh while `APP_ACCESS_MODE` defaults to `public`. The existing five-minute process-local cooldown limited frequency but did not authenticate the expensive operation.
+## Draft implementation
 
-## Frontend impact check
+Branch: `fix/hourly-research-scheduled-pipeline`, stacked on draft PR #115.
 
-Inspected `app/web/app.js`. The dashboard's refresh action calls the normal latest endpoint with a cache-busting timestamp. It does not send `force=true`. Therefore a private-mode gate on the force parameter does not change the ordinary dashboard refresh path.
+- The GitHub Actions workflow now declares an hourly UTC schedule (`0 * * * *`) and retains manual dispatch. It publishes the latest attempt, a last-successful report, and bounded 24-run history.
+- `latest.json` records completed, partial or unavailable attempts. `last-successful.json` is updated only when at least one market succeeds, so an all-unavailable run cannot erase the last usable report. `history.json` records venue, fallback and generation mode.
+- The dashboard now reads the persistent GitHub archive through same-origin API proxy endpoints. The API proxy uses a 60-second read cache and can serve a last-good stale fallback if the archive host is temporarily unavailable.
+- Public `force=true` now means “bypass the archive read cache”; it does not invoke Binance or Bybit and does not trigger a report generation. This is safe for the public refresh button and avoids extra provider traffic.
+- When the latest attempt has no successful markets, the API returns the last-successful report marked stale, with latest-attempt timestamp/status/errors attached. If no successful report has ever been published, the latest unavailable status is returned honestly.
+- The dashboard now labels actual per-market venue, fallback usage, latest completed candle close, source age, candle finality, schedule/manual generation mode, archive cache state and stale status. The refresh control is labelled “Check latest report”; it reloads the published archive and does not promise to trigger a new market scan.
+- The per-symbol research API now verifies candle continuity and completed-candle finality against the correct venue server clock on every response, including cache hits. Binance uses inclusive close times; Bybit uses exclusive bucket boundaries. Recent trade data is fetched from the same venue as the candle window.
 
-## Change
+## Access and safety
 
-- Added a guard for the forced latest-report operation: if `force=true` and `APP_ACCESS_MODE` is not `private`, return HTTP 403 before provider generation.
-- In private mode, the existing outermost HTTP Basic access middleware authenticates the request.
-- The existing five-minute process-local cooldown is unchanged.
-- The history route remains read-only and is returned before the force guard.
-- Normal latest/history reads are unchanged.
-- Updated force-refresh tests to use valid private-mode Basic authentication and added a public-mode denial test that verifies the generator is not called.
-- Corrected README documentation for the Top 10,000 status endpoint, which is read-only and never starts provider work.
+- Reading the public archive and checking for a newer published report are public read-only operations.
+- No API token or GitHub secret is required to read the public raw archive.
+- The publisher's repository write permission is limited to the existing GitHub Actions workflow, which commits only generated report JSON files.
+- The scheduled workflow is in a draft PR and will not run on the default branch until the owner approves and merges it. No manual dispatch was triggered during this audit.
+- No paid runner, billing change, production deployment, trade, order or account access was used.
 
-## Safety and scope
+## Remaining verification
 
-- No Render access mode, username, password or environment variable was changed.
-- No provider credentials, paid services, trading capability or production deployment changed.
-- The private metrics endpoint from PR #64 remains the existing `/api/v1/ops/request-budgets`; this branch does not duplicate it.
+1. Restore an authorized GitHub Actions runner; issue #112 currently records repeated pre-runner failures. The hourly schedule has not yet been observed executing.
+2. After owner-approved merge, verify a scheduled run completes, `latest.json` and `history.json` update, `last-successful.json` is preserved/updated correctly, and the dashboard reads the new archive.
+3. Verify the public refresh button only bypasses the archive read cache and does not make five new market-data requests.
+4. Verify stale fallback and per-market venue labels in desktop and iPhone Safari.
+5. Confirm the Render API base URL and service health in the correct Render workspace before claiming end-to-end operation.
 
-## Verification
-
-Exact-head push CI run `51677397278` passed before merge. Backend: 212 passed / 1 existing warning; frontend JavaScript syntax passed; frontend market-data regressions: 22 passed, 0 failed. PR #67 merged to main as `4f680236b7ba7463177fd88c4384b9f923444158`.
-
-## Remaining risks
-
-- Public users cannot invoke forced report regeneration; they can still read latest/history and use the ordinary dashboard refresh.
-- The existing cooldown is process-local and resets on restart/sleep.
-- The application still has no durable distributed quota or per-client rate limit; trusted proxy verification remains a prerequisite.
-
-## Audit conclusion
-
-**PASS — merged and exact-head CI verified.** No production deployment was performed.
+Until those checks pass, the hourly schedule is configured in draft code but is not considered live or complete.
