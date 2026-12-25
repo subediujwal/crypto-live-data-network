@@ -1397,3 +1397,13 @@ Known gaps:
 - Added a deterministic API regression using fake futures and a fake monotonic clock. It verifies decreasing timeouts, cancellation of the final market after the shared deadline, a five-row response and fail-closed timeout status.
 - Commits: befebdf3319455138982d1a767adc5306c4c95ac (shared deadline route), 68dbc23e6726ae605756fce8036c1d9881909f88 (named total timeout constant), 543650f6247cc263ca2d9016c076bf3eb0701fe9 (test adjusted to actual 20-second budget).
 - No full test suite has run yet. Prior Actions run 51739838713 and earlier runs failed without exposing steps/logs; check exact current head for a new run. PR #93 remains draft, unmerged and undeployed. Production deployment remains gated.
+
+
+## 2026-12-25 — Global Coin Search and Technical Analysis audit
+
+- Confirmed the original site's Market section (section#markets) already contains Global Coin Search. It submits text or numeric provider-ID queries to GET /api/v1/coins, supports pagination and loading/empty/error states, shows symbol and provider ID, and opens research profiles in a separate tab by click or keyboard.
+- Confirmed CoinLore adapter uses /search/ for text and /price/ for numeric IDs; search supports names, symbols, slugs and contract addresses. Existing backend/frontend tests cover text search, numeric ID, pagination and separate-tab navigation. Ambiguous ticker result selection still needs a dedicated test fixture.
+- Traced Technical Analysis from loadAnalysis() to GET /api/v1/analysis/binance/{symbol}, _get_binance_analysis_payload(), BinanceSpotAdapter.get_klines() and analyze_candles(). Analysis filters unfinished candles, but get_klines is called without server_time_ms and therefore marks candle finality against local receipt time. API omits latest completed candle close/finality metadata; UI does not show source, cache or freshness metadata.
+- PR #88 already includes candle continuity validation; avoid duplicating it. PR #88 remains draft/unmerged and exact-head CI is unverified.
+- Audit report: docs/research/MARKET_SEARCH_AND_TECHNICAL_ANALYSIS_AUDIT_2026-12-25.md (commit ad892852af5aeac66654bc635343546ebc166914).
+- No application code, paid resources, secrets or production configuration changed in this audit.
