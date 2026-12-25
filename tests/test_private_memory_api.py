@@ -70,6 +70,17 @@ def test_private_memory_routes_are_hidden_in_public_mode(monkeypatch):
     response = client.get("/api/v1/private-memory/status")
     assert response.status_code == 404
 
+    created = client.post(
+        "/api/v1/private-memory/entries",
+        json={"title": "note", "content": "private"},
+    )
+    updated = client.patch(
+        "/api/v1/private-memory/entries/" + "a" * 32,
+        json={"title": "note"},
+    )
+    deleted = client.delete("/api/v1/private-memory/entries/" + "a" * 32)
+    assert created.status_code == updated.status_code == deleted.status_code == 404
+
 
 def test_private_memory_routes_require_basic_auth(monkeypatch):
     enable_private_mode(monkeypatch)
