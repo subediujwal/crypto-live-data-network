@@ -318,7 +318,7 @@ def test_ai_research_summary_contains_reproducible_provenance(monkeypatch):
     candles = _research_test_candles(server_time_ms)
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol: {
         "exchange":"binance","symbol":symbol,"price":"159","live_verified":True,
-        "data_status":"verified_recent_trade","source_timestamp":"2026-01-01T00:00:00+00:00",
+        "data_status":"verified_recent_trade","source_timestamp":received_at,
         "received_at":received_at,"freshness":{"age_ms":1000}
     })
     def fake_klines(symbol, interval, limit, *, server_time_ms=None):
@@ -359,7 +359,7 @@ def test_ai_research_summary_keeps_candle_analysis_when_trade_feed_is_limited(mo
         "exchange":"binance","symbol":symbol,"timeframe":interval,"source":"test",
         "source_url":"https://example.invalid","received_at":received_at,
         "completion_time_reference":"exchange_server_time",
-        "completion_time_timestamp":"2026-12-25T12:00:00+00:00",
+        "completion_time_timestamp":datetime.fromtimestamp(server_time_ms / 1000, timezone.utc).isoformat(),
         "timestamp_semantics":"test candle boundary","data_status":"timestamped_candles",
         "live_verified":False,"candles":candles[:limit]
     })
