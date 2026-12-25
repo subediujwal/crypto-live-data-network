@@ -102,3 +102,31 @@ Latest branch work includes commits through `35ab0c3d7441aa30d366d0a46b9e46feb5a
 ## Rate-limit policy correction — 2026-12-25
 
 The publisher's retryable HTTP set deliberately excludes 418 and 429. Binance/Bybit rate limits are not retried by the hourly collector; the provider's Retry-After is preserved for operators and the next scheduled attempt. The API propagates 418/429 rather than translating them to a generic 503. Fallback is not attempted after Binance 403/418/429/451, so the scanner does not evade provider access, regional or rate-limit restrictions.
+
+## Final technical audit additions — 2026-12-25
+
+The research-summary route now uses exchange clocks and validates the candle window before indicator analysis:
+- Binance server time is fetched and passed into the Binance candle adapter; Bybit's response-level server timestamp is used for its candle finality.
+- Every candle's open/close timestamps and `is_closed` flag are cross-checked against the venue's server time. Future-dated opens are rejected.
+- Candle coverage, fixed-interval alignment, interval continuity, close-time convention, OHLC bounds, finite positive OHLC values, and non-negative volume are validated.
+- The latest completed candle must be within one requested interval plus a 15-second tolerance of exchange server time.
+- If primary candles fail validation, an independently attributed Bybit window may be used. Binance 403/418/429/451 errors fail closed and never trigger a Bybit attempt.
+- The latest trade observation is requested from the same venue as the candle window. Binance candles are never paired with a Bybit trade or vice versa.
+- The publisher independently compares trade event time, adapter receipt time, report generation time, freshness age, max-age bound, symbol, venue, price and size before counting a symbol as freshly verified.
+- A scan is `completed` only when all five symbols have validated candles and a fresh same-venue trade event. Candle-only reports remain partial, with separate successful-candle and freshness counts.
+- `last-successful.json` is updated only by a complete five-symbol scan and is preserved through partial/unavailable attempts.
+
+The common `app/analysis/candles.py` helper was aligned byte-for-byte with the helper already present on draft PR #119, avoiding a duplicate implementation. The research summary currently supports fixed intervals through 1d; weekly research-summary candles are deliberately not enabled until their venue-specific bucket alignment is shared and verified.
+
+## Outstanding PR sequencing
+
+- PR #119 (analyst candle finality) and PR #121 both use the shared candle helper. The PR #121 helper was aligned to PR #119's implementation to avoid a content conflict.
+- PR #118 and PR #117 also touch hourly archive/on-demand research areas. PR #121 contains the current reliability implementation, but these draft PRs must be reviewed and sequenced before merge to avoid overlapping-file conflicts.
+- Do not close or merge any of those drafts based only on this audit. Rebase/reconcile after the owner selects merge order and CI becomes available.
+
+## Current verification state
+
+- Latest verified repository main remains unchanged by this PR; all code changes are on draft PR #121.
+- Repeated PR checks still fail before a runner is allocated (runner_id=0, no runner name, empty steps). The GitHub public status page reports Actions operational and no incident on 2026-12-25, so a global GitHub outage is not evidenced. The exact repository/account-level runner restriction remains unknown; do not infer billing as the cause or enable paid spending.
+- Live Render API verification remains unavailable because the current execution container cannot resolve the Render hostname. This is an environment limitation, not proof of a production outage.
+- No tests are claimed as passed, no five-symbol live scan is claimed, no issue is closed, and no production deployment is authorized or performed.
