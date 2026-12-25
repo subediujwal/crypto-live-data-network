@@ -1249,3 +1249,16 @@ Coin Metrics Community is a limited non-commercial candidate. Official docs desc
 ## Verification status correction — 2026-12-25
 
 PR #86 is merged, but its exact-head workflow `51687850163` completed as failure with `runner_id=0`, an empty steps array, and no runner logs. Therefore the PR's automated tests did not execute in GitHub Actions; merging is not evidence of a green CI run. The numeric-ID implementation is present on `main`, but it still requires successful test execution after the Actions allowance/runner issue is resolved. PR #83 run `51685386492` and PR #88 run `51703277420` show the same no-runner/no-steps pattern. PR #88's author reports a GitHub billing or spending-limit block; verify account/repository Actions allowance without enabling paid spend. No test pass is claimed for these runs.
+
+
+
+## 2026-12-25 takeover audit — progress record
+
+- Audited PR #88 and continued implementation on `feat/signal-rejection-audit`; latest head `f8e1061d44578b9a31050b050a976050468346e3`. Changes cover candle close interval checks, private analyst server-time validation, Bybit cooldown, bounded request locks/cache waits, shared 12-second strict-signal deadline, source timestamp semantics, and regression tests. **Not verified by a full test run; PR remains draft.**
+- Latest exact-head GitHub Actions run `51708020025` failed with no executed steps and no usable logs. Do not count it as a code test.
+- PR #89 was not modified.
+- Audited the live Render deployment: public React static site auto-deploys from `website`; API auto-deploy is disabled and deployed commit remains `b59541a`. No deployment was performed.
+- Audited Hourly Analysis: workflow is manual-only; API hourly data/history are process-local; old UI wording implies a schedule that does not exist; latest archive is unavailable and five summary requests returned HTTP 503.
+- Audited Technical Analysis: public analysis and hourly summary routes do not yet enforce exchange server-time candle finality/continuity; old UI uses unsafe direct `.toFixed()`; React engine does not validate candle continuity/interval close and uses different RSI/ATR smoothing from Python.
+- Audited React Market: current table is Top 10 by quote volume; market-wide gainers/losers absent. Global Coin Search in PR #4 is a separate tab and must be moved inside Market.
+- Next sequence: finish PR #88 test/review gate; then Technical Analysis; Hourly Analysis; true market-wide gainers/losers; Global Coin Search inside Market. Do not push to auto-deploy `website` branch, merge unverified code, pay for services, or deploy production without explicit authorization.
