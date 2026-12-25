@@ -16,7 +16,7 @@ def _market(symbol, interval, now):
         open_ms = latest_open_ms - (59-index) * step
         opened = datetime.fromtimestamp(open_ms / 1000, timezone.utc)
         closed = opened + timedelta(milliseconds=step)
-        base = 100 + index * 0.2 + (index % 5) * 0.08
+        base = 100 + index * 0.048 + (index % 5) * 0.112
         candles.append({
             "open_time": _iso(opened), "close_time": _iso(closed),
             "open": str(base - 0.05), "high": str(base + 0.4),
@@ -36,7 +36,7 @@ def _trade(symbol, now):
     event = now - timedelta(seconds=2)
     return {
         "exchange": "bybit", "category": "spot", "symbol": symbol,
-        "price": "112", "source": "Bybit Spot recent public trade",
+        "price": "103.4", "source": "Bybit Spot recent public trade",
         "source_url": "https://api.bybit.com/v5/market/recent-trade",
         "source_timestamp": _iso(event), "received_at": _iso(now),
         "data_status": "verified_recent_trade", "live_verified": True,
@@ -52,6 +52,10 @@ def test_bybit_report_uses_exactly_1h_4h_6h_and_same_venue_trade():
     assert [row["timeframe"] for row in report["timeframes"]] == ["1h", "4h", "6h"]
     assert all(row["exchange"] == "bybit" and row["data_status"] == "available" for row in report["timeframes"])
     assert report["current_market"]["live_verified"] is True
+    assert report["signal"] == "HOLD"
+    assert report["research_status"] == "potential_setup_awaiting_confirmation"
+    assert report["signal_direction"] == "bullish"
+    assert report["scenarios"]["bullish"]["status"] == "potential_setup_awaiting_confirmation"
     assert report["execution_enabled"] is False
 
 
@@ -63,6 +67,7 @@ def test_missing_six_hour_window_forces_hold():
     assert report["signal"] == "HOLD"
     assert report["data_quality"]["candle_coverage"] == "incomplete"
     assert report["timeframes"][2]["data_status"] == "unavailable"
+    assert report["research_status"] == "insufficient_data"
 
 
 def test_wrong_venue_trade_forces_hold():
@@ -207,3 +212,42 @@ def test_trade_event_receipt_skew_and_future_receipt_force_hold():
     report = build_bybit_signal_report(symbol, markets, trade, _iso(now))
     assert report["signal"] == "HOLD"
     assert report["current_market"]["live_verified"] is False
+
+
+def test_actionable_setup_requires_completed_4h_breakout_and_current_trade_above_trigger():
+    now = datetime.now(timezone.utc)
+    symbol = "BTCUSDT"
+    markets = {tf: _market(symbol, tf, now) for tf in TIMEFRAMES}
+    candles = markets["4h"]["candles"]
+    trigger = max(float(candle["high"]) for candle in candles[-21:-1])
+    last = candles[-1]
+    last["open"] = str(trigger - 0.05)
+    last["low"] = str(trigger - 0.4)
+    last["close"] = str(trigger + 0.1)
+    last["high"] = str(trigger + 0.4)
+    trade = _trade(symbol, now)
+    trade["price"] = str(trigger + 0.2)
+
+    report = build_bybit_signal_report(symbol, markets, trade, _iso(now))
+
+    assert report["signal"] == "BUY"
+    assert report["research_status"] == "verified_actionable_setup"
+    assert report["scenarios"]["bullish"]["activation_evidence"]["confirmed"] is True
+
+
+def test_valid_but_misaligned_timeframes_are_classified_as_no_trade():
+    now = datetime.now(timezone.utc)
+    symbol = "BTCUSDT"
+    markets = {tf: _market(symbol, tf, now) for tf in TIMEFRAMES}
+    for index, candle in enumerate(markets["6h"]["candles"]):
+        base = 200 - index * 0.08 - (index % 5) * 0.08
+        candle["open"] = str(base + 0.05)
+        candle["high"] = str(base + 0.4)
+        candle["low"] = str(base - 0.4)
+        candle["close"] = str(base)
+
+    report = build_bybit_signal_report(symbol, markets, _trade(symbol, now), _iso(now))
+
+    assert report["data_quality"]["candle_coverage"] == "complete"
+    assert report["signal"] == "HOLD"
+    assert report["research_status"] == "no_trade"
