@@ -1463,3 +1463,10 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Static checks do not replace executing `node --test` or pytest. Latest exact-head PR run `51796805903` on `7b4e813a465370223f025af926088ac578923a74` failed before any steps; job `160130598561` returned `steps=null` / `logs_url=null`.
 - Continue to keep PR #107 draft and production unchanged. The current deployed `main` service does not yet include this feature; Binance and third-party public display/AI processing permissions remain NOT CLEARED. No deployment is authorized by this code continuation.
 
+
+
+### Production coin-picker availability audit
+- Directly compared `main` with `feat/binance-futures-scalping-research`: main has neither the Futures candidate-discovery route nor the symbol-specific scalping route, and its homepage has no AI Future Trade section. The feature branch has all three.
+- This confirms the live production website cannot yet show the coin picker. Do not describe it as live or attempt to bypass the normal release path.
+- Release blockers remain: Actions runner allocation (no workflow steps), Binance and third-party data licensing/AI-processing permission not cleared, no out-of-sample validation, and separate explicit deployment authorization required.
+
