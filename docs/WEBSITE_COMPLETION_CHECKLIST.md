@@ -640,3 +640,13 @@ Implementation branch is draft work only; the live site is unchanged.
 - Focused static inspection additionally confirmed the SPA sets `document.body.dataset.view=id` for resource sections, coin-profile routes set `coin-research`, and chart routes set `chart`; the shared dark CSS therefore activates on these views. Homepage retains its existing dark styling when the view attribute is absent.
 - The live Render API service is `crypto-live-data-network-api` (`srv-dcme15bl550s738dak50`), on `main`, with automatic deploy disabled. Its latest live deploy is still `dep-dcn40vkipgvc73b8d8ng` from commit `fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11`; no dark-theme release has been made.
 - Remaining external blocker: GitHub-hosted runner allocation for this repository. Required help: restore/enable available GitHub Actions runner capacity (or provide an approved free runner). Until then, full automated tests cannot be honestly marked passed. Production release also remains pending its explicit approval gate.
+
+
+## 2026-12-25 — Independent static audit after owner authorization
+- Re-fetched PR #106 head files directly from the feature branch and ran an independent source-content audit through the connected GitHub tooling.
+- Eight checks passed: CSS brace/comment/string balance; dark root palette and `body[data-view]` activation; key coin research/Futures/signals/table/mobile-nav selectors; dark controls/menus/footer surfaces; stylesheet cache token; JavaScript cache token; dark candlestick grid/axis colors with obsolete light colors absent; regression test file and expected test functions present.
+- This is a static source audit only. It does not execute pytest, parse/execute the complete application JavaScript, or verify rendered browser appearance.
+- Latest exact-head Actions run `51787430189` remains failed. Its only job `160100704013` has `steps: null` and `logs_url: null`; no runner was assigned and no test commands ran. Re-running cannot repair GitHub's runner provisioning from this connected access.
+- A direct repository clone attempt from the available execution environment also failed because outbound DNS/network access to GitHub is unavailable. No paid runner, paid service, or new resource was created.
+- PR #106 remains draft and unmerged. Production remains on the prior `main` deployment; no production deploy was triggered. Desktop/iPhone visual verification remains pending.
+- Next safe action: obtain functioning free CI execution or a local checkout/runtime with repository access, run focused and full tests, then review visual output. Do not mark automated tests or visual verification complete based on this static audit.
