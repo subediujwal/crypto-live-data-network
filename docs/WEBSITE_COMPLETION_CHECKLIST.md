@@ -567,3 +567,7 @@ See `docs/research/HOMEPAGE_SIGNALS_AUDIT_2026-12-25.md`.
 - [x] Manual reload sends force_refresh=true; backend enforces a 60-second refresh cooldown for complete/partial cached data.
 - [x] Added tests for manual force-refresh URL and backend cooldown/refresh behavior.
 - [ ] Exact-head full backend/frontend CI, live provider verification and real desktop/iPhone browser checks remain outstanding.
+
+
+- [x] Manual refresh query forces a fresh scan only after the 60-second process-local cooldown; otherwise the API labels the returned snapshot as cached.
+- [x] Adaptive-cache limitations in the API response now match actual complete/partial/unavailable TTL behavior.
