@@ -291,6 +291,7 @@ def test_market_screen_covers_every_eligible_market_and_ranks_by_quote_volume(mo
 def test_research_batch_returns_resumable_cursor_and_per_symbol_results(monkeypatch):
     monkeypatch.setenv("APP_ACCESS_MODE", "public")
     monkeypatch.setattr(main, "get_binance_spot_market_screen", lambda: {
+        "generated_at": "2026-12-25T12:00:00+00:00",
         "coverage": {"eligible_total": 4, "screened": 4},
         "ranked_markets": [{"symbol": f"COIN{i}USDT"} for i in range(4)],
     })
@@ -299,7 +300,7 @@ def test_research_batch_returns_resumable_cursor_and_per_symbol_results(monkeypa
         calls.append(symbol)
         return {"symbol": symbol, "signal": "HOLD", "execution_enabled": False, "data_quality": {"candle_coverage": "complete", "trade_reference": "fresh_verified"}}
     monkeypatch.setattr(main, "get_public_market_signal", fake_signal)
-    response = client.get("/api/v1/scanner/binance-spot/research-batch?offset=1&batch_size=2")
+    response = client.get("/api/v1/scanner/binance-spot/research-batch?offset=1&batch_size=2&screen_generated_at=2026-12-25T12%3A00%3A00%2B00%3A00")
     assert response.status_code == 200
     report = response.json()
     assert calls == ["COIN1USDT", "COIN2USDT"]
@@ -316,20 +317,21 @@ def test_research_batch_returns_resumable_cursor_and_per_symbol_results(monkeypa
 def test_research_batch_marks_provider_failures_unavailable_and_bounds_batch(monkeypatch):
     monkeypatch.setenv("APP_ACCESS_MODE", "public")
     monkeypatch.setattr(main, "get_binance_spot_market_screen", lambda: {
+        "generated_at": "2026-12-25T12:00:00+00:00",
         "coverage": {"eligible_total": 5, "screened": 5},
         "ranked_markets": [{"symbol": f"COIN{i}USDT"} for i in range(5)],
     })
     def fail_signal(symbol):
         raise main.HTTPException(status_code=503, detail="provider unavailable")
     monkeypatch.setattr(main, "get_public_market_signal", fail_signal)
-    response = client.get("/api/v1/scanner/binance-spot/research-batch?offset=0&batch_size=3")
+    response = client.get("/api/v1/scanner/binance-spot/research-batch?offset=0&batch_size=3&screen_generated_at=2026-12-25T12%3A00%3A00%2B00%3A00")
     assert response.status_code == 200
     report = response.json()
     assert len(report["unavailable"]) == 3
     assert report["coverage"]["detailed_analysis_unavailable_this_batch"] == 3
     assert report["cursor"]["next_offset"] == 3
     assert report["cursor"]["finished"] is False
-    assert client.get("/api/v1/scanner/binance-spot/research-batch?batch_size=4").status_code == 422
+    assert client.get("/api/v1/scanner/binance-spot/research-batch?batch_size=4&screen_generated_at=2026-12-25T12%3A00%3A00%2B00%3A00").status_code == 422
 
 
 def test_research_batch_rejects_cursor_from_a_different_screen_snapshot(monkeypatch):
