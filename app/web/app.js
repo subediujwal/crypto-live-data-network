@@ -721,6 +721,7 @@ let scannerScreen=null;
 let scannerOffset=0;
 let scannerFinished=false;
 let scannerBatchRunning=false;
+let scannerAutoRun=false;
 let scannerResults={};
 function scannerSaveState(){
  try{sessionStorage.setItem(SCANNER_STATE_KEY,JSON.stringify({
@@ -759,7 +760,11 @@ function renderScannerCoverage(extra=""){
   ["Research cursor",scannerOffset+"/"+(scannerMarkets.length||0)]
  ].map(([label,value])=>'<article><span>'+safe(label)+'</span><b>'+safe(value)+'</b></article>').join("");
  if(extra)$("scanner-status").textContent=extra;
- $("scanner-next-batch").disabled=!scannerScreen||scannerFinished||scannerBatchRunning||scannerOffset>=scannerMarkets.length;
+ $("scanner-next-batch").disabled=!scannerScreen||scannerFinished||scannerBatchRunning||scannerAutoRun||scannerOffset>=scannerMarkets.length;
+ if($("scanner-run-all"))$("scanner-run-all").disabled=!scannerScreen||scannerFinished||scannerBatchRunning||scannerAutoRun||scannerOffset>=scannerMarkets.length;
+ if($("scanner-pause"))$("scanner-pause").disabled=!scannerAutoRun;
+ if($("scanner-refresh"))$("scanner-refresh").disabled=scannerAutoRun||scannerBatchRunning;
+ if($("scanner-reset"))$("scanner-reset").disabled=scannerAutoRun||scannerBatchRunning;
 }
 function renderScannerMarkets(){
  const displayMarkets=[...scannerMarkets,...(scannerScreen?.unavailable_markets||[])];
