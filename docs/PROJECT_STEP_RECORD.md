@@ -1371,3 +1371,42 @@ Known gaps:
 - PR #88 already includes candle continuity validation; avoid duplicating it. PR #88 remains draft/unmerged and exact-head CI is unverified.
 - Audit report: docs/research/MARKET_SEARCH_AND_TECHNICAL_ANALYSIS_AUDIT_2026-12-25.md (commit ad892852af5aeac66654bc635343546ebc166914).
 - No application code, paid resources, secrets or production configuration changed in this audit.
+
+
+## 2026-12-25 — Forecast calibration foundation
+
+This change adds a pure, dependency-free evaluator for historical forecast probabilities. It is the first foundation milestone for a future multi-horizon prediction engine; it does not generate forecasts, connect to an exchange, persist records, or claim predictive performance.
+
+- The main branch already has a public three-timeframe conditional signal endpoint at GET /api/v1/analysis/signal/{symbol}. It requires 1h, 4h and 1d Binance Spot completed candles verified against Binance server time, plus a fresh event-time-verified Binance trade for the same pair.
+- The public signal emits conditional BUY/SELL/HOLD research scenarios with trigger, invalidation, targets and evidence score. Its contract explicitly says the evidence score is not a probability and the report is not a calibrated prediction.
+- The five-timeframe analyst endpoint uses 15m/1h/4h/6h/1d candle analysis and same-quote trade comparison, but is private-mode-only.
+- The existing website Market Research & Signals UI already displays evidence scores and explicitly labels them as not probabilities.
+- The homepage multi-coin signals work is already in open draft PR #96; do not duplicate it. PR #97 clarifies on-demand hourly research and process-local cache limitations.
+- Screenshots from the owner show the deployed site still displaying a Top 10,000 directory stuck at 0/100 pages and Hourly Research HTTP 503. Repository code and draft PRs do not prove that production is updated or working.
+
+- Added app/analysis/forecast_calibration.py with build_calibration_report().
+- Accepts only unique, resolved, timezone-aware, out-of-sample records for a selected horizon.
+- Rejects malformed, duplicate, in-sample, future/naive timestamp, non-finite and out-of-range probability records.
+- Excludes flat outcomes from binary up/down calibration.
+- Computes Brier score, log loss, expected calibration error, reliability buckets and observed frequencies.
+- Does not expose calibrated bucket frequencies until both total sample and per-bucket minimums are satisfied.
+- Added tests/test_forecast_calibration.py for insufficient samples, observed-rate calibration, flat outcomes, invalid records, probability boundaries and configuration validation.
+
+/ not yet implemented
+- No durable forecast ledger or persistence exists in this change. In-memory cache is not an acceptable historical evaluation ledger.
+- No model currently produces calibrated probability forecasts for 1h/4h/24h/7d horizons.
+- No walk-forward backtest, leakage audit, benchmark comparison, fees/slippage model, or calibration monitoring has been run.
+- The calibration evaluator's records must be populated by a future forecast service using point-in-time features and outcomes resolved strictly after forecast publication.
+- Minimum sample thresholds are conservative starting gates, not proof of statistical sufficiency. Thresholds and binning need validation on a larger dataset.
+- Until independent out-of-sample records exist, the site must show "not calibrated / insufficient history", not invented probabilities or win rates.
+
+- GitHub source commits were created for the module and tests on feature branch feat/forecast-calibration-foundation-20261225.
+- Test source was added, but this environment did not execute the repository test suite. Automated test result is NOT VERIFIED. Do not mark the module tested until pytest runs on the exact feature head.
+- No live market provider, production browser, persistent storage, or deployment checks were performed.
+
+1. Run pytest for tests/test_forecast_calibration.py and full backend suite on this exact branch.
+2. Design a no-cost, private, durable forecast ledger with point-in-time input snapshots and immutable forecast publication timestamps.
+3. Implement walk-forward historical replay to generate out-of-sample records, including a strict no-look-ahead guarantee.
+4. Compare against simple baselines (zero-return, momentum and volatility-scaled baselines) before exposing forecast probabilities.
+5. Evaluate each horizon separately; withhold probability output when sample counts, calibration error or data quality fail the gates.
+6. Only then build the public prediction dashboard and history/accuracy views. Preserve research-only status and no execution capability.
