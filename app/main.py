@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.analysis.indicators import analyze_candles
-from app.analysis.candles import continuity_error, ohlc_error
+from app.analysis.candles import continuity_error, epoch_milliseconds, ohlc_error
 from app.analysis.analyst import TIMEFRAMES, build_analyst_report
 from app.analysis.market_signal import build_market_signal_report
 from app.cache import TTLCache
@@ -1064,7 +1064,7 @@ def get_binance_analysis(
         checked_candles = []
         for candle in candles:
             close_dt = datetime.fromisoformat(candle["close_time"])
-            close_ms = int(close_dt.timestamp() * 1000)
+            close_ms = epoch_milliseconds(close_dt)
             checked_candles.append({**candle, "is_closed": close_ms < server_time_ms})
         completed = [candle for candle in checked_candles if candle["is_closed"] is True]
         if len(completed) < 34:
@@ -1074,7 +1074,7 @@ def get_binance_analysis(
 
         latest_completed = completed[-1]
         latest_close_dt = datetime.fromisoformat(latest_completed["close_time"])
-        latest_close_ms = int(latest_close_dt.timestamp() * 1000)
+        latest_close_ms = epoch_milliseconds(latest_close_dt)
         source_age_ms = server_time_ms - latest_close_ms
         max_source_age_ms = interval_ms + ANALYSIS_SOURCE_MAX_EXTRA_AGE_MS
         if source_age_ms < 0 or source_age_ms > max_source_age_ms:
