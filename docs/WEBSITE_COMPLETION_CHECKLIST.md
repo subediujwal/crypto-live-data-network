@@ -753,3 +753,13 @@ See `docs/research/RESEARCH_SCAN_FINAL_AUDIT_2026-12-25.md`. Main's workflow rem
 - The connected GitHub integration cannot read the private run's top-level UI annotation or account-level Billing/Actions settings. Owner action required: open run `51816725926` in GitHub Actions and inspect the run/job Summary annotations; then inspect the personal account's Actions usage/budget/payment status and repository Actions policy. Do not raise spending limits or enable paid usage. If the annotation gives no cause and account settings look normal, contact GitHub Support with runs `51816725926`, `51816597719`, job IDs `160194038763` and `160193648147`, the empty steps lists, missing log blobs, and UTC timestamps.
 - Until this is resolved, no full backend/frontend test suite can be claimed as executed. PR #121 remains draft/unmerged; no deployment has occurred.
 
+
+
+## Provider eligibility gate — 2026-12-25
+
+- [ ] Bybit public Spot use from the Singapore-hosted Render service confirmed permitted; no live requests have been made because the official restricted-jurisdiction list includes Singapore.
+- [ ] Coinbase personal/research use through ChatGPT confirmed permitted; public coverage is documented for BTC/USDT, ETH/USDT, XRP/USDT and SOL/USDT, but not BNB/USDT in the current top-pair listing. BNB/USD is not a quote-equivalent substitute without an explicit conversion model.
+- [ ] Kraken public-data use and Singapore hosting eligibility confirmed; official coverage lists all five requested USDT pairs and OHLC 1h/4h/1d, but no Render request has been made and Kraken states it is not licensed/regulated in Singapore.
+- [ ] Select and implement only a provider whose terms permit this private non-commercial ChatGPT research use; verify source attribution, timestamps, candles and same-venue trades from Render after deployment approval.
+
+No provider is production-verified until all four gates above are evidenced. Public API reachability alone is not a data licence.
