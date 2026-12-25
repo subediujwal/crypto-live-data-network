@@ -857,7 +857,6 @@ def get_research_summary(
         interval_ms, alignment_offset_ms = interval_config(interval)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    close_time_inclusive = True
     fallback_used = False
     primary_error = None
 
@@ -918,7 +917,10 @@ def get_research_summary(
                 f"Candle receipt is stale or future-dated (receipt age {receipt_age_ms} ms)."
             )
 
-        analysis = analyze_candles(checked_candles)
+        try:
+            analysis = analyze_candles(checked_candles)
+        except ValueError as exc:
+            raise ExchangeDataError(f"Indicator computation failed for provider candles: {exc}") from exc
         if analysis.get("candle_count") != len(completed):
             raise ExchangeDataError("Indicator sample does not match the verified completed-candle count.")
         completion_time = datetime.fromtimestamp(server_time_ms / 1000, timezone.utc).isoformat()
