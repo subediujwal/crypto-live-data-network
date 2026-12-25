@@ -1,0 +1,39 @@
+# Dynamic all-market scanner implementation audit — 2026-12-25
+
+## Scope
+
+First implementation slice on `feat/dynamic-all-market-signal-scanner-20261225`: discover eligible Binance Spot USDT markets from public exchange metadata.
+
+## Changes
+
+- `app/exchanges/binance.py`: `get_exchange_info()` fetches public `/api/v3/exchangeInfo` through the adapter's shared serialized request/cooldown gate. It returns source URL and receipt time; it does not claim live market freshness.
+- `app/scanner/universe.py`: pure filter for `TRADING`, USDT-quoted, Spot-permitted markets. It rejects malformed records, duplicate symbols, invalid symbols, inactive markets, non-USDT pairs, Spot-restricted markets, missing base assets and known leveraged-token suffixes with reason codes.
+- `app/main.py`: `GET /api/v1/scanner/binance-spot/universe` returns eligible/excluded symbols and counts, source provenance and 60-second process-local cache metadata. Provider errors are surfaced as Binance errors; there is no fallback to another venue.
+- Tests added in `tests/test_binance_universe.py`, `tests/test_binance_adapter.py` and `tests/test_app_features.py`.
+- README and design doc updated.
+
+## Correctness and security review
+
+- Uses unauthenticated public market metadata only; no credentials or account endpoints.
+- Does not fetch prices, candles, trades, or create BUY/SELL/HOLD results.
+- `live_verified=false` is explicit because listing metadata is not market-event freshness evidence.
+- Uses Binance adapter's existing shared request lock and cooldown.
+- Cache is process-local, 60 seconds, and not durable across process restarts or multiple instances.
+- Leveraged-token suffix exclusion is heuristic and may need provider-supported classification review.
+- Response size scales with the number of eligible and excluded markets; API request budget should be considered before exposing frequent client polling.
+
+## Verification
+
+- Tests authored; not executed in this environment.
+- A shallow git clone attempt failed because DNS could not resolve `github.com`.
+- Recent GitHub Actions runs for the migration branch failed before runner allocation (runner ID 0 and zero steps). Scanner-branch exact-head CI must be checked separately.
+- No live production endpoint check, browser test, merge or deployment was performed.
+
+## Remaining work
+
+1. Verify imports, formatting, type/syntax and test execution on exact branch head.
+2. Add a provider response fixture reflecting current Binance exchangeInfo shape and test all edge cases.
+3. Add bounded 24-hour ticker retrieval/screening with per-symbol data quality and no false freshness claims.
+4. Implement restart-safe batch checkpoints and coverage/status accounting before multi-timeframe signal work.
+5. Integrate scanner output into UI only after API contracts and real provider behavior are verified.
+6. Keep production deployment gated by explicit owner approval.
