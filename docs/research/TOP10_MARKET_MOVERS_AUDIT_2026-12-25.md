@@ -51,3 +51,10 @@
 - Added a raw CoinPaprika fixture integration test: raw ticker JSON is normalized by CoinPaprikaAdapter, then ranked by the shared helper; stablecoin and ambiguous duplicate symbols are excluded.
 - Exact tested head: 65ecc679b322f7b81319a7d35d651ef4b909c5e3. Actions run 51741039794 failed before exposing any steps (steps=null); job log download returned BlobNotFound. No CI test command ran. This remains an infrastructure/runner-allocation blocker, not a test pass or a source-code test failure.
 - Branch is not merged or deployed. Live provider verification and desktop/iPhone browser verification remain outstanding.
+
+
+## Review PR
+
+- Draft PR #95 opened against main: https://github.com/subediujwal/crypto-live-data-network/pull/95.
+- PR head at creation: 32fafc5ca8952b1a6fd00a4672a30a1775d3df65; GitHub reported mergeable=true and 12 changed files. No PR-event workflow run was visible at inspection time.
+- The branch is not merged or deployed. The prior exact-head code/test run and retry did not allocate a runner, so all test execution remains unverified.
