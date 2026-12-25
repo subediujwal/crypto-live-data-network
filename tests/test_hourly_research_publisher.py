@@ -346,8 +346,8 @@ def test_verified_bybit_trade_can_complete_same_venue_scan():
 
 
 def test_run_preserves_previous_success_timestamps_when_all_symbols_fail(tmp_path, monkeypatch):
-    previous_partial = "2026-12-25T20:30:00+00:00"
-    previous_complete = "2026-12-25T19:30:00+00:00"
+    previous_partial = "2026-12-25T15:00:00+00:00"
+    previous_complete = "2026-12-25T14:00:00+00:00"
     previous_successful_report = {
         "status": "completed",
         "generated_at": previous_complete,
@@ -355,7 +355,7 @@ def test_run_preserves_previous_success_timestamps_when_all_symbols_fail(tmp_pat
     }
     (tmp_path / "latest.json").write_text(json.dumps({
         "status": "partial",
-        "generated_at": "2026-12-25T21:00:00+00:00",
+        "generated_at": "2026-12-25T15:30:00+00:00",
         "last_successful_scan_at": previous_partial,
         "last_complete_scan_at": previous_complete,
         "scan_counts": {"symbols_scanned_successfully": 3},
