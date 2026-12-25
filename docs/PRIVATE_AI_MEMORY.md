@@ -13,7 +13,7 @@ The memory workspace is a private, owner-only feature. It is not a public user d
 - Only ciphertext is committed to the private branch private-ai-memory-store, at private-memory/store.enc. Before every storage load (with a 60-second verification cache), the store checks GitHub repository metadata and fails closed unless `private: true`; a branch cannot be private if its repository is public.
 - GitHub's blob SHA is used as an optimistic concurrency token. Conflicting writes return HTTP 409 and must be retried after reloading the latest snapshot.
 - No plaintext memory is written to the Render filesystem, source repository, application logs, or any unauthenticated API response. There is no local SQLite, disk or unencrypted fallback.
-- Each API response is Cache-Control: no-store. Read budget is 30 requests/minute; mutation budget is 12 requests/minute, shared per service process.
+- Private-memory responses handled by the application middleware are marked Cache-Control: no-store and Pragma: no-cache, including auth, CORS preflight, request-budget, validation and handled storage errors. Unhandled server-level 500 behavior is not runtime-verified. Read budget is 30 requests/minute; mutation budget is 12 requests/minute, shared per service process.
 
 
 
@@ -67,7 +67,7 @@ Entry limits: 300 total entries; 120-character titles; 8,000-character content; 
 ## Retention and threat-model limitations
 
 1. **Git history:** GitHub Contents API creates a new commit for each update. Deleting an entry removes it from the current snapshot but not previous encrypted snapshots in branch history. Previous versions remain decryptable by anyone who later obtains the Fernet key. The API does not promise cryptographic erasure.
-2. **Shared account:** The existing HTTP Basic gate is one shared owner password, not separate user accounts, MFA or granular roles. It has no dedicated login brute-force protection. Keep it owner-only and use HTTPS.
+2. **Shared account and authentication throttle:** The HTTP Basic gate is one shared owner password, not separate user accounts, MFA or granular roles. Failed attempts are now limited to 8 per 60 seconds per ASGI peer, with a 2,048-peer map cap, HTTP 429 and Retry-After; successful authentication clears that peer's failure window. This is a process-local coarse control, not a distributed or identity-aware lockout. A proxy that collapses visitors to one ASGI peer can make them share a bucket. Keep access owner-only and use HTTPS.
 3. **Secret compromise:** Anyone with both the GitHub token and Fernet key can read or modify memory. Store them separately, restrict token scope and rotate/revoke compromised credentials. No automatic key-rotation workflow exists yet.
 4. **GitHub availability/quotas:** Memory reads/writes require outbound HTTPS calls to GitHub. If GitHub is unavailable, data is not served from a stale/plaintext fallback. This small workspace is not intended for high-frequency writes or large attachments.
 5. **Render Free:** The service can sleep; its local filesystem is ephemeral and cannot be relied on for data persistence. This design stores no durable memory locally and therefore does not depend on a Render disk or paid database.
