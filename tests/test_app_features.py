@@ -916,9 +916,9 @@ def test_top_market_movers_ignore_boolean_and_non_finite_metrics():
         "market_cap_rank": 1,
     }
     coins = [
-        {**base, "id": "bool-price", "price_usd": True, "change_24h_pct": 1},
-        {**base, "id": "nan-change", "price_usd": 1, "change_24h_pct": float("nan")},
-        {**base, "id": "infinite-change", "price_usd": 1, "change_24h_pct": float("inf")},
+        {**base, "id": "bool-price", "symbol": "BPR", "price_usd": True, "change_24h_pct": 1},
+        {**base, "id": "nan-change", "symbol": "NAN", "price_usd": 1, "change_24h_pct": float("nan")},
+        {**base, "id": "infinite-change", "symbol": "INF", "price_usd": 1, "change_24h_pct": float("inf")},
     ]
 
     result = _build_top_market_movers(coins, now=now)
