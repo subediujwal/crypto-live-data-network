@@ -994,7 +994,7 @@ Important: this review note may predate the current README and implementation. D
 
 - Audited expensive route families and existing protections: CoinLore per-asset research cache; Binance Futures per-symbol cache/cooldown; 15-second shared analysis candle caches; CoinLore directory query cache; CoinPaprika Top 100 cache; explicit Top 10,000 and hourly refresh cooldowns.
 - Per-client limits remain unsafe until the Render trusted-proxy chain is verified. Added a process-local global sliding-window budget per selected high-cost route family; it is shared across all visitors and does not inspect client IP or forwarded headers.
-- Budget policy: coin research 6/minute; Binance Futures research 12/minute; single-timeframe, multi-timeframe, research summary and assistant market analysis share 30/minute; CoinLore directory search 60/minute; CoinPaprika Top 100 12/minute.
+- Budget policy: coin research 6/minute; Binance Futures research and scalping share 12/minute; Futures candidate discovery 2/minute; single-timeframe, multi-timeframe, research summary and assistant market analysis share 30/minute; CoinLore directory search 60/minute; CoinPaprika Top 100 12/minute.
 - Access control is intentionally outermost: in private mode, unauthenticated requests are rejected before they consume the shared request budget.
 - HTTP 429 responses include Retry-After, RateLimit-Limit, RateLimit-Remaining and RateLimit-Reset. Health checks, Top 10,000 status polling/cache-only reads, and endpoints with their own cooldowns are excluded.
 - Limitations: one visitor can exhaust a route budget for all visitors; counters reset on process restart/sleep and are not shared across multiple workers/instances. This is a coarse cost guard, not a durable provider quota or Basic-auth brute-force control.
@@ -1474,7 +1474,7 @@ Known gaps:
 - Branch: `feat/binance-futures-scalping-research`, created from `main`; isolated from existing draft PR #88.
 - Added `app/analysis/futures_scalping.py`: fail-closed LONG/SHORT/HOLD research engine with 1m/5m/15m EMA, MACD, ATR and volume checks; same-symbol Binance USD-M provenance; completed, contiguous candle validation; source/receipt freshness checks; fresh recent trade, mark/funding and order-book checks; spread ceiling 10 bps; ATR-derived indicative stop and 1R/2R targets.
 - Extended `app/exchanges/binance_futures_research.py` with a dedicated Futures snapshot with up to eight public endpoint attempts, server-time-only candle finality and 15-second cache. No mark-time/local-clock fallback is eligible for candle completion.
-- Added `GET /api/v1/analysis/futures-scalping/{symbol}`, a shared 6-per-60-second process-local budget, data-quality inventory, and manual website workspace in `app/web/index.html` / `app/web/app.js`.
+- Added `GET /api/v1/analysis/futures-scalping/{symbol}`, sharing the existing 12-per-60-second process-local Futures-analysis budget with the Binance Futures research route, plus data-quality inventory and manual website workspace in `app/web/index.html` / `app/web/app.js`.
 - Added deterministic engine, adapter, API, budget and frontend tests.
 - Documentation updated: README, architecture, website completion checklist and next-agent handoff.
 - Verification status: **not yet run** on this branch. GitHub Actions push workflow should run for `feat/**`; check the exact latest branch head before claiming tests passed. Live Render API remains older and direct web access to its endpoints was unavailable. Production has not been deployed.
