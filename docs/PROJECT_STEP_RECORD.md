@@ -1505,3 +1505,5 @@ Known gaps:
 - PR #123 now exposes `historical_validation.status=not_performed` and describes its evidence-strength score as a heuristic, not a probability/win rate. No profitability claim is made.
 - PR #127 adds consistent boolean finality-metadata validation to the shared indicator engine; mixed/missing/non-boolean finality flags now fail closed rather than being silently dropped.
 - Latest PR #123 Actions runs `51825482844` and `51825487591`, and PR #127 run `51825523022`, failed with no job steps/logs. No tests executed.
+
+- Read-only Render inspection: production service `srv-dcme15bl550s738dak50` is configured on `main`, free plan, one Singapore instance, auto-deploy off; latest live deploy commit is `f36c456d9daba2ee373a981953fba6f6c0f85a5e`. Service-level environment key listing is empty (linked groups not included). Logs show internal health GETs returning 200 until a graceful shutdown at `2026-12-25T17:50:21Z`; no matching event/restart reason or later app logs found. HTTP metrics empty. Exact current external availability remains unverified. No production setting or deployment was changed.
