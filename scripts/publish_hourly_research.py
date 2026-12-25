@@ -167,13 +167,23 @@ def build_snapshot(results: list[dict], errors: list[dict], generated_at: str,
         for item in results if isinstance(item, dict) and isinstance(item.get("request"), dict)
     }
     successful_symbols.discard(None)
-    failed_symbols = {item.get("symbol") for item in errors if isinstance(item, dict)}
     requested_symbols = set(SYMBOLS)
     scanned_symbols = successful_symbols.intersection(requested_symbols)
+    normalized_errors = list(errors)
+    recorded_failures = {
+        item.get("symbol") for item in normalized_errors if isinstance(item, dict)
+    }
+    for missing_symbol in sorted(requested_symbols - scanned_symbols - recorded_failures):
+        normalized_errors.append({
+            "symbol": missing_symbol,
+            "error": "No valid research report was produced for this requested symbol.",
+            "data_status": "unavailable",
+            "failure_class": "missing_result",
+            "retryable": False,
+        })
     requested = len(SYMBOLS)
     scanned = len(scanned_symbols)
-    # Count every requested symbol without a valid report as failed/unavailable,
-    # including a missing report that the collector did not account for explicitly.
+    # Every requested symbol without a valid report is unavailable.
     failed = len(requested_symbols - scanned_symbols)
     fresh_verified = len({
         item.get("request", {}).get("symbol")
@@ -217,7 +227,7 @@ def build_snapshot(results: list[dict], errors: list[dict], generated_at: str,
             "fallback_symbols": fallback_count,
         },
         "reports": results,
-        "errors": errors,
+        "errors": normalized_errors,
         "limitations": [
             "Coverage is limited to the five named USDT pairs; it is not a scan of every listed cryptocurrency.",
             "A successful candle analysis does not mean a latest trade was verified; see symbols_with_verified_recent_trade.",
