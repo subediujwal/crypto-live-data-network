@@ -1406,3 +1406,7 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Render auto-deploy remains disabled; no additional resources or paid services were created.
 - Remaining verification caveats: GitHub Actions runner provisioning prevented automated tests from running; browser/device rendering and actual client asset fetches are not independently confirmed because the available web retrieval client cannot access the Render host. Ask the owner to open the website and hard-refresh, then use request logs to confirm fingerprinted CSS/JS requests if needed.
 - Do not claim CI tests passed. Eight static source checks passed before merge; these are not a substitute for test execution.
+
+## Merge-order warning
+
+Do not merge PR #117, #118, #119 or #121 blindly. #117 and #119 are based on an older `main` SHA and both edit shared API/exchange code; #118 is stacked on `fix/technical-analysis-server-time`; #121 includes integrated hourly scanner work and shares `app/main.py`, Binance/Bybit, candle helper and workflow files. Reconcile unique changes and rebase after the runner and live-data gates are fixed. Detailed sequence is in `docs/research/RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md`.

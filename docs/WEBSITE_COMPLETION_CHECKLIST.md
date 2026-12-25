@@ -695,3 +695,7 @@ Implementation branch is draft work only; the live site is unchanged.
 - [ ] End-user browser verification of the rendered dark theme and fingerprinted CSS/JS responses is still pending. The available web retrieval client cannot access this Render host; ask owner to open the site and hard-refresh once, then inspect Render request logs for the new asset URLs if further proof is needed.
 - [ ] GitHub Actions runner allocation remains unavailable; automated pytest/CI checks were not executed. Eight independent source-level static checks passed earlier, but must not be represented as automated tests.
 - Note: production release was intentionally made at the owner's explicit request despite the disclosed CI and browser-visual verification gaps.
+
+## Merge sequencing note — research scanner
+
+PRs #117/#118/#119 overlap PR #121 across `app/main.py`, exchange adapters, candle validation, tests, publisher or schedule. #118 is stacked on `fix/technical-analysis-server-time`; #117/#119 are based on an older main SHA; #121 is based on current main. Do not merge or retarget any of them until runner allocation, exact-head tests and live API verification are resolved. See `docs/research/RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md` for the path-level overlap and recommended sequence.

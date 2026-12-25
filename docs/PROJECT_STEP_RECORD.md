@@ -1501,3 +1501,25 @@ Keep Issue #120 and PR #121 open. See `docs/research/RESEARCH_SCAN_RELIABILITY_A
 - Render Cron is not free (Render free service types exclude Cron; Cron service minimum $1/month). Free external HTTP schedulers can only ping the API; they cannot run this Python publisher or commit the durable `latest.json`/history archive, and their timing is not guaranteed. No external scheduler account was created or configured.
 - GitHub hourly cron remains declared only on draft PR #121. Main remains manual-dispatch-only. No actual scheduled run on main is verified.
 - Historical Render evidence still supports—but does not prove—a Binance 418/429 shared-cooldown root cause. Current live endpoint results for the five symbols remain unverified. Issue #120 remains open; production remains unchanged and auto-deploy disabled.
+
+## Open-PR overlap and merge-order audit — 2026-12-25
+
+Read-only file-list and metadata inspection identified four open drafts touching overlapping scanner, exchange and API files:
+
+| PR | Base → head | Shared paths / role |
+|---|---|---|
+| #117 — hourly research provenance/on-demand refresh | `main` `69b7a359` → `feat/hourly-research-refresh-provenance-20261225` `5e293e75` | `app/main.py`, `app/analysis/candles.py`, Binance/Bybit adapters, frontend, hourly tests; explicitly preserves on-demand browser/cache semantics and keeps archive workflow manual-only. |
+| #118 — scheduled persistent hourly archive | `fix/technical-analysis-server-time` `af952880` → `fix/hourly-research-scheduled-pipeline-v2` `736a65ef` | `app/main.py`, `app/cache.py`, Bybit, publisher script, hourly workflow, tests; it is a stacked PR based on a non-main branch, not a direct main-based branch. |
+| #119 — private Analyst candle finality | `main` `69b7a359` → `feat/analyst-server-time-finality-audit-20261225` `b24c362f` | `app/main.py`, Binance, `app/analysis/candles.py`, analyst tests, contracts/docs; separate Analyst feature but edits shared data-integrity code. |
+| #121 — research scan reliability | `main` `282f053f` → `fix/research-scan-reliability` (current head at checkpoint `10589847`) | Scanner, adapters, candle helper, cache, request budget, publisher, hourly workflow, UI, tests and audit docs; contains integrated hourly reliability work and states the shared candle helper was aligned with #119. |
+
+### Safe merge/reconciliation sequence
+
+1. Keep all drafts open while Actions runner allocation and live provider verification are blocked. No merge can be validated in the current state.
+2. Once exact-head CI works, review #119 as a distinct private Analyst correctness change. If selected for merge first, merge only after its own full tests and review, then rebase/merge its shared candle-helper and Binance/main changes into #121 and rerun the entire suite.
+3. Compare #117's provenance/UI improvements with the equivalent changes already present in #121. Port any unique desired changes; do not merge both branches blindly because they modify the same summary/API/adapter/UI code and #117 intentionally retains an on-demand-only archive model.
+4. Review #118 as a stacked alternative to the archive work. Its base branch must be reconciled first; do not retarget or merge it directly to `main` without checking the parent branch contents. Compare its private GitHub archive proxy and publisher changes against #121 before deciding which implementation remains authoritative.
+5. After choosing/porting the unique features, update #121 against current `main`, rerun all backend/frontend checks on the final exact head, verify the five live endpoints, then verify a scheduled run. Keep Issue #120 open until those checks pass.
+6. Production deployment remains a separate gate requiring explicit owner approval.
+
+These are recommendations for safe sequencing, not merge actions. No PR was retargeted, merged, closed or deployed by this audit.
