@@ -77,6 +77,30 @@ Render workspace inspection confirmed the deployment split:
 - Website service `new-research-market-dashboard` (`srv-dcmlnjjrjlhs73cb4870`) tracks `website`, auto-deploys on commits, and is a public static site.
 - Therefore, the feature-branch AI snapshot/MCP code is not deployed. No deployment was triggered. This was a configuration/deploy-history check, not a live HTTP market-data probe.
 
+## Follow-up review of the second owner-provided ZIP (2026-12-25)
+
+The uploaded `Crypto-Live-Data-AI-Integration-Review(1).zip` contains 23 files and a later two-repository patch set. This review distinguishes evidence in the package from independent repository checks.
+
+### Test evidence included in the package
+
+- API pytest: **218 passed in 1.81s** (simulated/fake exchange fixtures).
+- The package separately records full-suite collection blocked for eight FastAPI-dependent test modules because FastAPI was not installed in that test environment. Therefore, 218 passing tests are not evidence that every API integration test ran.
+- Website `npm test`: passed; 22 Node tests recorded.
+- Website build: the package links a successful GitHub Actions build. Browser before/after tests use simulated Binance responses.
+- Official MCP Python SDK connected to a local loopback server and called the read-only tool successfully, but the returned market data was simulated.
+- The package's live verifier ended **RESULT: NOT VERIFIED**: it could not reach the exchange through the agent network proxy, and its simulated feed did not advance between reads. No live exchange verification is established.
+
+### Patch-to-repository comparison
+
+- API patch's modified-file blob hashes match the current `claude/integrated-feed-reliability` branch for the existing files; the new AI files are already present there. Treat the API patch as represented in the current feature branch, not as a second patch to apply blindly.
+- Website patch base blob hashes match the current `website` branch for all five modified existing files (`.github/workflows/website-build.yml`, `scripts/test-research-engine.mjs`, `src/App.tsx`, `src/research-engine.d.ts`, `src/research-engine.js`). Three other files are additions. This supports that the patch was based on the inspected website head, but is not a substitute for running `git apply --check` and the complete website test/build suite on a separate feature branch.
+- Current website head at review: `ef65a6bc03599a587bfc06477e430961fe0c8a42`. Render auto-deploys the `website` branch. Do not push this patch directly to `website`; stage and validate it on a separate branch first.
+- No patch was applied to the website repository in this follow-up review.
+
+### Current official ChatGPT custom MCP availability
+
+OpenAI Help Center article `https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt` currently says custom MCP server connections and full MCP support are available for ChatGPT Business and Enterprise/Edu on ChatGPT web. It does not list Free, Plus, or Pro in its availability section. The troubleshooting article says Free and Go accounts do not have plugin extensions. Mobile custom MCP connection is not supported. The owner account for this conversation is currently shown as Free; do not plan on an MCP connection being available on this account. Keep the JSON response/paste workflow usable without custom MCP. Recheck official documentation if the account plan or product availability changes.
+
 ## Next actions
 
 1. Resolve why GitHub Actions fails to start/complete and obtain a successful exact-head run.
