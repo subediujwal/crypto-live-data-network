@@ -722,6 +722,7 @@ let scannerOffset=0;
 let scannerFinished=false;
 let scannerBatchRunning=false;
 let scannerAutoRun=false;
+let scannerAutoRunToken=0;
 let scannerResults={};
 function scannerSaveState(){
  try{sessionStorage.setItem(SCANNER_STATE_KEY,JSON.stringify({
@@ -834,24 +835,33 @@ async function runScannerNextBatch(){
 }
 async function runFullMarketResearch(){
  if(!scannerScreen||scannerAutoRun||scannerBatchRunning||scannerFinished||scannerOffset>=scannerMarkets.length)return;
+ const runToken=++scannerAutoRunToken;
  scannerAutoRun=true;
  $("scanner-run-all").textContent="Full scan running…";
  renderScannerCoverage("Full research running · one batch every 15 seconds · keep this tab open. No server-side background scan.");
  try{
-  while(scannerAutoRun&&!scannerFinished){
+  while(scannerAutoRun&&runToken===scannerAutoRunToken&&!scannerFinished){
+   const previousOffset=scannerOffset;
    const succeeded=await runScannerNextBatch();
    if(!succeeded)break;
-   if(scannerAutoRun&&!scannerFinished)await new Promise(resolve=>setTimeout(resolve,15000));
+   if(!scannerFinished&&scannerOffset<=previousOffset){
+    $("scanner-status").textContent="Full scan paused because the research cursor did not advance.";
+    break;
+   }
+   if(scannerAutoRun&&runToken===scannerAutoRunToken&&!scannerFinished)await new Promise(resolve=>setTimeout(resolve,15000));
   }
  }finally{
-  scannerAutoRun=false;
-  $("scanner-run-all").textContent=scannerFinished?"Research pass finished":"Run full research";
-  renderScannerCoverage(scannerFinished?"Full research pass finished · "+scannerOffset+" / "+scannerMarkets.length+" pairs processed":$("scanner-status").textContent||"Full research paused.");
+  if(runToken===scannerAutoRunToken){
+   scannerAutoRun=false;
+   $("scanner-run-all").textContent=scannerFinished?"Research pass finished":"Run full research";
+   renderScannerCoverage(scannerFinished?"Full research pass finished · "+scannerOffset+" / "+scannerMarkets.length+" pairs processed":$("scanner-status").textContent||"Full research paused.");
+  }
  }
 }
 function pauseFullMarketResearch(){
  if(!scannerAutoRun)return;
  scannerAutoRun=false;
+ scannerAutoRunToken++;
  $("scanner-run-all").textContent="Run full research";
  renderScannerCoverage("Full research paused after the current batch.");
 }
