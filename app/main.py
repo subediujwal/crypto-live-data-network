@@ -110,7 +110,12 @@ def coin_page(symbol: str):
 
 def _upstream_http_error(exc: ExchangeDataError, source: str) -> HTTPException:
     headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
-    status_code = exc.status_code if exc.status_code in (403, 451) else 503 if exc.status_code in (418, 429) else 502
+    status_code = (
+        exc.status_code
+        if exc.status_code in (403, 451)
+        else 503 if exc.status_code in (418, 429)
+        else 502
+    )
     return HTTPException(
         status_code=status_code,
         detail={
@@ -1016,7 +1021,10 @@ def get_binance_analysis(
     interval: str = Query(default="1h"),
     limit: int = Query(default=100, ge=50, le=500),
 ) -> dict:
-    """Calculate deterministic indicators from contiguous candles closed by Binance server time; historical only, not live-trade verified."""
+    """Calculate deterministic indicators from contiguous candles closed by Binance server time.
+
+    This endpoint returns historical analysis; it is not live-trade verified.
+    """
     try:
         normalized = symbol.strip().upper()
         if not re.fullmatch(r"[A-Z0-9]{5,20}", normalized):
@@ -1043,7 +1051,9 @@ def get_binance_analysis(
                 normalized, interval, limit, server_time_ms=server_time_ms
             )
         except ValueError as exc:
-            raise ExchangeDataError(f"Binance candle analysis could not be computed: {exc}") from exc
+            raise ExchangeDataError(
+                f"Binance candle analysis could not be computed: {exc}"
+            ) from exc
 
         market = payload["market"]
         if market.get("exchange") != "binance" or market.get("symbol") != normalized:
@@ -1056,7 +1066,9 @@ def get_binance_analysis(
             candles, interval_ms, require_close_time=True, close_time_inclusive=True
         )
         if continuity_problem:
-            raise ExchangeDataError(f"Binance candle continuity validation failed: {continuity_problem}")
+            raise ExchangeDataError(
+                f"Binance candle continuity validation failed: {continuity_problem}"
+            )
         ohlc_problem = ohlc_error(candles)
         if ohlc_problem:
             raise ExchangeDataError(f"Binance OHLC validation failed: {ohlc_problem}")
@@ -1097,7 +1109,9 @@ def get_binance_analysis(
         try:
             analysis = analyze_candles(checked_candles)
         except ValueError as exc:
-            raise ExchangeDataError(f"Completed Binance candle analysis failed: {exc}") from exc
+            raise ExchangeDataError(
+                f"Completed Binance candle analysis failed: {exc}"
+            ) from exc
 
         server_time = datetime.fromtimestamp(server_time_ms / 1000, timezone.utc).isoformat()
         latest_close_time = latest_close_dt.isoformat()
@@ -1113,7 +1127,11 @@ def get_binance_analysis(
             "completion_time_timestamp": server_time,
             "completed_candles_only": True,
             "candle_continuity": "verified",
-            "data_status": "completed_candle_analysis" if window_status == "complete" else "partial_candle_window",
+            "data_status": (
+                "completed_candle_analysis"
+                if window_status == "complete"
+                else "partial_candle_window"
+            ),
             "candle_window_status": window_status,
             "live_verified": False,
             "input_candles": len(checked_candles),
