@@ -692,3 +692,11 @@ Implementation branch is draft work only; the live site is unchanged.
 - Code/test commits include `cf31a9d08f6dd43b4a648611f26d1176923c60af`, `aeb51777214106005e43548b4de54b7e15a47e58`, `23d8e44b09ae68f86b4204f2a333cfcdb4644c7c`, `8bdc58824005da2ecc7ac3b9a02644659a267494`, `9b19f362b98fc16161fb458d773fba70cb018894`, `46d9cd5ffe9181e09ceaf50dd92efe25f17548cd`, `19cf01a81fbd608cf421b7c64f7b744c21a6a3ed`, and `dce89b0e44aa648840d58fd948b082d0bfb3138e`, on `fix/technical-analysis-server-time`; draft PR #115.
 - Exact-head PR Actions run `51804639921` / job `160155541531` failed before runner allocation (`runner_id=0`, `steps=[]`). No pytest, JavaScript syntax or frontend regression command executed. All new and existing tests remain NOT VERIFIED.
 - Source-level review only; no live Binance request, production change, merge, deployment, paid resource or trading action.
+
+
+
+### 2026-12-25 — Analyst partial-window coverage semantics and exact-head CI
+- Refined analyst coverage semantics: all five timeframe analyses may be usable with 249/250 completed candles each, but the report's `candle_coverage_status` is now `partial` when any required timeframe's requested candle window is missing a completed candle. Conditional scenarios remain possible only because each timeframe still has at least 34 validated completed observations; this is not labelled complete coverage.
+- Added API assertions for per-timeframe input/completed counts, freshness, finality metadata and partial aggregate coverage.
+- Latest feature head: `71c41558bd274b8d26653fd450cd9a789ac9b61c`. Exact-head PR Actions run `51804792492` / job `160156032509` completed failure before runner allocation (`runner_id=0`, `steps=[]`). No test command executed.
+- Private analyst clock/finality changes and the aggregate partial-coverage correction remain source-reviewed only; tests NOT VERIFIED. PR #115 remains draft/open/unmerged and production is unchanged.
