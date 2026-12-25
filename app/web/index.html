@@ -104,11 +104,12 @@
  <div id="private-memory-status" class="research-message" role="status" aria-live="polite">Checking private memory availability when this section opens…</div>
  <div class="private-memory-layout">
   <div class="private-memory-form">
-   <h3>Save a memory</h3>
+   <h3 id="private-memory-form-heading">Create a memory</h3>
    <label>Title<input id="private-memory-title" type="text" maxlength="120" autocomplete="off" placeholder="e.g. Futures research rules"></label>
    <label>Memory<textarea id="private-memory-content" rows="5" maxlength="8000" placeholder="Write a project note or reusable context…"></textarea></label>
    <label>Tags <span class="muted">(comma-separated)</span><input id="private-memory-tags" type="text" maxlength="500" placeholder="research, data-quality"></label>
    <button id="private-memory-save" class="primary" type="button">Save encrypted memory</button>
+   <button id="private-memory-cancel-edit" class="outline" type="button" hidden>Cancel edit</button>
    <p id="private-memory-save-status" class="muted" role="status"></p>
   </div>
   <div class="private-memory-list">
