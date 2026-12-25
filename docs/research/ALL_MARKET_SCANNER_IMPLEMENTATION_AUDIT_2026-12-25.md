@@ -133,3 +133,10 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 - Scanner rows now open their Binance USDT pair chart in a separate tab; chart loader requests Binance Spot OHLCV for USDT pairs and retains Coinbase for USD pairs. Static JavaScript and frontend test sources passed JavaScript syntax parsing in the available V8 validation environment. This is syntax-only validation, not execution of the project test suite.
 - Current PR #103 head at the time of this note: a853ff02eb3a673449194ab43e3abc1bfef8dcb1. Latest known Actions run 51777728867 was for an earlier head and concluded failure; its job 160069708598 returned steps=null, and log download returned 404 BlobNotFound. No test command output was available. CI remains NOT VERIFIED for the current head.
 - Local repository clone is still blocked by DNS resolution for github.com. Browser testing and live API reachability remain outstanding. No merge or production deployment; Render auto-deploy remains disabled.
+
+
+## 2026-12-25 — Shared scanner request budgets
+
+- Added process-local, cross-visitor request budgets for the public scanner routes: market-screen endpoint 2 requests per 60 seconds; detailed research-batch endpoint 6 requests per 60 seconds. This limits repeated forced cache refreshes and bounds aggregate upstream candle/trade load on the single free Render instance.
+- Added regression coverage for the two default budget rules and their limits. These quotas are instance-local and reset on process restart; they are a coarse protection, not distributed or per-user quotas.
+- Frontend displays API errors and retains the current cursor when a batch is rate-limited or unavailable. Respect Retry-After; do not retry in a tight loop.
