@@ -20,6 +20,7 @@ SYMBOLS = ("BTCUSDT", "ETHUSDT", "BNBUSDT", "XRPUSDT", "SOLUSDT")
 TIMEFRAME = "1h"
 CANDLE_LIMIT = 100
 HISTORY_LIMIT = 24
+MAX_HOURLY_CANDLE_AGE_SECONDS = 3_660
 REQUEST_TIMEOUT_SECONDS = 180
 ATTEMPTS = 2
 
@@ -66,6 +67,8 @@ def validate_summary(payload: dict, symbol: str) -> None:
         raise ValueError("Completed-close and exchange-time timestamps must include timezones.")
     if parsed_close > parsed_completion:
         raise ValueError("Last completed candle close is later than the exchange completion-time reference.")
+    if (parsed_completion - parsed_close).total_seconds() > MAX_HOURLY_CANDLE_AGE_SECONDS:
+        raise ValueError("Last completed 1h candle is stale relative to exchange server time.")
     if window.get("live_verified") is not False:
         raise ValueError("Historical candles must not be labelled as live-trade verified.")
 
