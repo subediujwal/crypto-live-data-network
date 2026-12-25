@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.analysis.indicators import analyze_candles
+from app.analysis.candles import continuity_error, ohlc_error, parse_utc_time
 from app.analysis.analyst import TIMEFRAMES, build_analyst_report
 from app.analysis.market_signal import build_market_signal_report
 from app.cache import TTLCache
@@ -852,10 +853,65 @@ def get_research_summary(
     limit: int = Query(default=100, ge=50, le=500),
 ) -> dict:
     """Return a reproducible, provenance-rich research snapshot for AI clients."""
+    interval_ms_map = {
+        "1s": 1_000, "1m": 60_000, "3m": 180_000, "5m": 300_000,
+        "15m": 900_000, "30m": 1_800_000, "1h": 3_600_000,
+        "2h": 7_200_000, "4h": 14_400_000, "6h": 21_600_000,
+        "8h": 28_800_000, "12h": 43_200_000, "1d": 86_400_000,
+        "3d": 259_200_000, "1w": 604_800_000,
+    }
+    interval_ms = interval_ms_map.get(interval)
+    if interval_ms is None:
+        raise HTTPException(status_code=422, detail="Unsupported fixed-duration research interval.")
+
+    def validate_market_window(market: dict) -> None:
+        if market.get("symbol") != symbol.strip().upper() or market.get("timeframe") != interval:
+            raise ExchangeDataError("The candle source returned a different symbol or timeframe.")
+        candles = market.get("candles")
+        if not isinstance(candles, list) or len(candles) < limit:
+            raise ExchangeDataError(
+                f"The candle source returned fewer than the {limit} requested candles."
+            )
+        if market.get("exchange") not in {"binance", "bybit"}:
+            raise ExchangeDataError("The candle source venue is not recognized.")
+        if any(not isinstance(item.get("is_closed"), bool) for item in candles if isinstance(item, dict)):
+            raise ExchangeDataError("Candle finality metadata is missing or invalid.")
+        if market.get("exchange") == "binance":
+            if market.get("completion_time_reference") != "exchange_server_time":
+                raise ExchangeDataError("Binance candles were not verified against exchange server time.")
+            if parse_utc_time(market.get("completion_time_timestamp")) is None:
+                raise ExchangeDataError("Binance exchange server-time timestamp is missing or invalid.")
+            close_time_inclusive = True
+        else:
+            if (
+                isinstance(market.get("source_timestamp_ms"), bool)
+                or not isinstance(market.get("source_timestamp_ms"), int)
+                or parse_utc_time(market.get("source_timestamp")) is None
+            ):
+                raise ExchangeDataError("Bybit exchange server-time timestamp is missing or invalid.")
+            if market.get("source_age_ms") is None or not -5_000 <= market["source_age_ms"] <= 30_000:
+                raise ExchangeDataError("Bybit candle response server time is stale or clock-skewed.")
+            close_time_inclusive = False
+        continuity = continuity_error(
+            candles, interval_ms, require_close_time=True,
+            close_time_inclusive=close_time_inclusive,
+        )
+        if continuity:
+            raise ExchangeDataError(f"Candle continuity validation failed: {continuity}")
+        values_error = ohlc_error(candles)
+        if values_error:
+            raise ExchangeDataError(f"Candle OHLCV validation failed: {values_error}")
+
     def load_candle_analysis():
         fallback_used = False
         try:
-            market = binance_adapter.get_klines(symbol, interval, limit)
+            # Exchange server time, not the API host's wall clock, determines
+            # whether the current candle is complete.
+            server_time_ms = binance_adapter.get_server_time_ms()
+            market = binance_adapter.get_klines(
+                symbol, interval, limit, server_time_ms=server_time_ms
+            )
+            validate_market_window(market)
         except ValueError:
             raise
         except ExchangeDataError as primary_error:
@@ -877,6 +933,7 @@ def get_research_summary(
                 ) from primary_error
             try:
                 market = bybit_adapter.get_klines(symbol, interval, limit, category="spot")
+                validate_market_window(market)
                 fallback_used = True
             except ValueError:
                 raise
@@ -893,7 +950,7 @@ def get_research_summary(
                 retry_after = fallback_error.retry_after or primary_error.retry_after
                 headers = {"Retry-After": retry_after} if retry_after else None
                 raise HTTPException(status_code=status_code, detail={
-                    "error": "Neither Binance nor Bybit returned the requested candle window.",
+                    "error": "Neither Binance nor Bybit returned a valid contiguous candle window.",
                     "binance": {"error": str(primary_error), "upstream_status": primary_error.status_code,
                                 "retry_after": primary_error.retry_after},
                     "bybit": {"error": str(fallback_error), "upstream_status": fallback_error.status_code,
