@@ -698,3 +698,22 @@ Implementation branch is draft work only; the live site is unchanged.
 - Issue #112 records the additional run/job evidence. Treat this as GitHub Actions runner allocation/infrastructure failure, not an assertion failure and not a passing test result.
 - Source-only review of `app/analysis/futures_scalping.py` and the relevant adapter path found the expected fail-closed data gates, but does not close any test, live-data, backtesting, mobile, licensing or release checkbox.
 - PR #107 and PR #111 remain draft. Re-fetch their current heads because commits may arrive concurrently. Do not merge or deploy while exact-head CI and the separate P0 release gates remain open.
+
+
+
+### Owner continuation request — keep working until completion (2026-12-25)
+
+- [ ] Continue this project from the first incomplete checklist item in every continuation; inspect the latest repository/PR state before changing files, avoid duplicating completed work, and update this checklist after each meaningful verified task.
+- [ ] Resolve GitHub Actions runner allocation before relying on CI: inspect repository/org Actions enablement, hosted-runner entitlement/usage limits, policy restrictions and GitHub service health; obtain a functioning no-cost runner path or a user-provided local checkout/runtime. Do not change billing, enable paid capacity, create paid runners, or alter secrets.
+- [ ] After runner access is restored, run the workflow on the exact current heads of PR #107 and PR #111. Confirm checkout, dependency install, JavaScript syntax, backend pytest and frontend regression steps actually start; capture logs and fix any real test failures.
+- [ ] Avoid repeated blind reruns while jobs continue to terminate before runner assignment; retry only after a plausible infrastructure change or a meaningful interval, and record exact run/job IDs.
+- [ ] Re-audit PR #107 and #111 diffs against current main after any concurrent commits; verify no accidental workflow, production configuration, secret, billing or deployment changes.
+- [ ] Continue the remaining AI Future Trade gates in order: adapter/API/request-budget integration tests; permitted read-only live Binance endpoint evidence; historical out-of-sample validation with fees/spread/slippage/funding; desktop and iPhone Safari visual/accessibility review; provider terms and access-boundary review.
+- [ ] Keep PRs draft and do not merge/deploy until their exact heads have passing tests, independent review and release gates; production deployment still requires separate explicit owner authorization.
+
+### 2026-12-25 — Latest Actions runner recheck
+
+- PR #107 head checked: `127fdd9012656b09efc047be1188939dd983ac2d`.
+- Exact-head runs `51795313758` and `51795306367` both completed as failures; jobs `160125856674` and `160125831562` returned `steps=null` and `logs_url=null`. No test command executed.
+- Inspected `.github/workflows/tests.yml`: it requests the standard `ubuntu-latest` hosted runner and then runs checkout, Python 3.12 setup, editable dev dependency install, Node syntax check, `pytest -q`, and the frontend regression suite. No custom self-hosted runner label or unusual runner provisioning configuration is present in that workflow. This source inspection cannot establish the repository's Actions entitlement/settings or GitHub service health.
+- Issue #112 remains the durable infrastructure blocker. Repeated pre-step failures mean CI status is unverified, not a test failure. Do not keep generating documentation-only commits or blind reruns just to trigger more identical jobs.
