@@ -68,3 +68,18 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 - New tests are authored but have not been executed. The GitHub Actions workflow must run against the exact latest branch/PR head; prior scanner PR run could not provide test output. No claim of test pass is made.
 - No live production API check, browser test, merge or deployment has been performed.
 - PR #103 remains draft. Production service configuration and deployment remain unchanged.
+
+
+## User-facing scanner workspace added — 2026-12-25
+
+- app/web/index.html adds an All-market coin scanner workspace with controls, coverage cards, ranked ticker rows and per-symbol status/reasons.
+- app/web/app.js adds user-triggered screen loading and bounded two-symbol research batch requests. It displays complete, incomplete/HOLD, unavailable and ticker-missing outcomes. The browser sessionStorage cursor is restored only when the screen snapshot generated_at matches; refresh of the universe resets stale progress.
+- app/web/styles.css adds responsive coverage cards and a scrollable market table. tests/frontend_market_data.test.cjs adds static regression checks for the workspace and user-triggered behavior.
+- The UI does not automatically iterate through every market or run background requests. The user explicitly requests each next batch. This keeps provider load bounded and makes progress visible.
+
+## Latest CI evidence
+
+- Latest branch head before this audit note: ae5b4a077a34a93acd13a58d81c3d522afcaf358 (the audit commit itself advances the head).
+- GitHub Actions run 51776835369 for prior UI code head b85b32b38901076ddca1dfad926331caf1587bdb completed with failure. The workflow-job detail endpoint returned 404 on inspection; no test steps or logs were available. Another run 51776840923 was observed queued. Therefore CI is NOT VERIFIED; do not interpret a failed run without job steps as a code-test failure or pass.
+- Exact final-head Actions must be checked again after this documentation commit. Browser validation and production endpoint verification remain outstanding.
+- PR #103 remains draft. No merge, Render configuration change, production deployment or paid resource was used.
