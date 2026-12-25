@@ -929,7 +929,20 @@ def get_homepage_market_signals() -> dict:
                     },
                 })
         generated_at = datetime.now(timezone.utc).isoformat()
-        status = "completed" if all(item["research_status"] not in {"unavailable", "timeout"} for item in results) else "partial"
+        usable_count = sum(
+            item.get("research_status") not in {"unavailable", "timeout"}
+            for item in results
+        )
+        status = (
+            "completed" if usable_count == len(results) and results
+            else "partial" if usable_count
+            else "unavailable"
+        )
+        cache_ttl_seconds = (
+            HOMEPAGE_SIGNAL_CACHE_TTL_SECONDS if status == "completed"
+            else 60 if status == "partial"
+            else 15
+        )
         report = {
             "schema_version": "1.0",
             "report_type": "homepage_multi_coin_signals",
@@ -937,7 +950,7 @@ def get_homepage_market_signals() -> dict:
             "status": status,
             "coverage": list(HOMEPAGE_SIGNAL_SYMBOLS),
             "results": results,
-            "cache_ttl_seconds": HOMEPAGE_SIGNAL_CACHE_TTL_SECONDS,
+            "cache_ttl_seconds": cache_ttl_seconds,
             "limitations": [
                 "Coverage is limited to BTC, ETH, BNB, XRP and SOL Binance Spot USDT pairs; this is not a scan of every listed coin.",
                 "BUY or SELL requires completed 1h, 4h and 1d Binance Spot candles plus a fresh event-time-verified trade for the same pair.",
