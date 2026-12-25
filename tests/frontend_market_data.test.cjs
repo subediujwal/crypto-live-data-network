@@ -560,3 +560,25 @@ test("hourly research renders null indicators as unavailable rather than zero", 
   assert.match(output, /20-CANDLE MOMENTUM<\/span><b class=/);
   assert.doesNotMatch(output, /0\.0%|0\.0/);
 });
+
+
+test("hourly cached report with missing cache age does not display zero seconds", () => {
+  const helperStart = source.indexOf("const finiteNumber =");
+  const helperEnd = source.indexOf(";\\nconst safe", helperStart) + 1;
+  const finiteNumber = vm.runInNewContext("(()=>{" + source.slice(helperStart, helperEnd) + "; return finiteNumber;})()");
+  const start = source.indexOf("function renderHourlyResearch(report){");
+  const end = source.indexOf("\\nasync function loadHourlyResearch", start);
+  const renderSource = source.slice(start, end);
+  const ids = ["research-generated-at","research-next-at","research-status","research-message","research-results","research-provenance"];
+  const elements = new Map(ids.map(id => [id, { textContent: "", innerHTML: "" }]));
+  const context = {
+    $: id => elements.get(id), Date, Number, Array, String, finiteNumber,
+    researchDate: value => value ? new Date(value).toLocaleString() : "Timestamp unavailable",
+    safe: value => String(value ?? "").replace(/[<>&"]/g, ""),
+    fmt: value => value == null ? "—" : String(value),
+  };
+  const render = vm.runInNewContext("(" + renderSource + ")", context);
+  render({generated_at:new Date().toISOString(),status:"completed",reports:[],coverage:[],errors:[],cache_status:"cached",cache_age_seconds:null,limitations:[]});
+  assert.match(elements.get("research-status").textContent,/server cache age unavailable/);
+  assert.doesNotMatch(elements.get("research-status").textContent,/server cache 0s/);
+});
