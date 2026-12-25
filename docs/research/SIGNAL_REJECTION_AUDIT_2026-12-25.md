@@ -65,3 +65,6 @@ The earlier “Open” list above is historical. The following code changes are 
 The public technical-analysis route `/api/v1/analysis/binance/{symbol}` and hourly research route `/api/v1/research/summary/{symbol}` still need their own server-time, completed-candle, interval and continuity hardening. They are separate follow-up workstreams; do not assume the PR #88 signal and private analyst fixes automatically cover those routes.
 
 No live exchange or browser verification has been performed.
+
+
+- Final fail-closed guard: `build_market_signal_report` now refuses a directional signal whenever the aggregate request deadline flag is true, even if a caller supplies otherwise-valid cached evidence. A regression test verifies HOLD plus a clear deadline reason.
