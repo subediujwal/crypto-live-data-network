@@ -210,25 +210,48 @@ def _hourly_research_history_entry(report: dict) -> dict:
 
 
 def _hourly_cached_report_has_fresh_trade_events(report: dict) -> bool:
-    """Never serve a cached 'fresh' event after its 30-second source-age limit."""
+    """Fail closed on incomplete cached reports and expired same-venue trade events."""
+    if not isinstance(report, dict):
+        return False
+    status = report.get("status")
+    if status not in {"completed", "partial", "unavailable"}:
+        return False
+    reports = report.get("reports")
+    if not isinstance(reports, list):
+        return False
+
+    expected_symbols = set(HOURLY_RESEARCH_SYMBOLS)
+    seen_symbols = set()
+    if status == "completed" and len(reports) != len(HOURLY_RESEARCH_SYMBOLS):
+        return False
+
     now = datetime.now(timezone.utc)
-    for item in report.get("reports", []):
-        quality = item.get("data_quality") if isinstance(item, dict) else None
-        if not isinstance(quality, dict) or quality.get("recent_trade_live_verified") is not True:
-            continue
+    for item in reports:
+        if not isinstance(item, dict):
+            return False
         request_info = item.get("request")
+        quality = item.get("data_quality")
+        if not isinstance(request_info, dict):
+            return False
+        symbol = request_info.get("symbol")
+        if symbol not in expected_symbols or symbol in seen_symbols:
+            return False
+        seen_symbols.add(symbol)
+
+        is_fresh = isinstance(quality, dict) and quality.get("recent_trade_live_verified") is True
+        if status == "completed" and not is_fresh:
+            return False
+        if not is_fresh:
+            continue
+
         trade = item.get("market_observation")
         candles = item.get("candle_window")
-        if (
-            not isinstance(request_info, dict)
-            or not isinstance(trade, dict)
-            or not isinstance(candles, dict)
-        ):
+        if not isinstance(trade, dict) or not isinstance(candles, dict):
             return False
         if (
             trade.get("live_verified") is not True
             or trade.get("data_status") != "verified_recent_trade"
-            or trade.get("symbol") != request_info.get("symbol")
+            or trade.get("symbol") != symbol
             or trade.get("exchange") != candles.get("exchange")
         ):
             return False
@@ -255,6 +278,9 @@ def _hourly_cached_report_has_fresh_trade_events(report: dict) -> bool:
             or abs((received_time - event_time).total_seconds() * 1000 - declared_age) > 2_000
         ):
             return False
+
+    if status == "completed":
+        return seen_symbols == expected_symbols
     return True
 
 
