@@ -1586,3 +1586,10 @@ Known gaps:
 - Raw job `160126254861` again reports `runner_id=0`, empty `runner_name`, and `steps=[]` despite the `ubuntu-latest` label. No tests ran. PR run `51795444124` for the same head was queued at the time of the check.
 - The feature remains draft and not live. Render confirms the production service remains on `main` with auto-deploy disabled; no deploy action was taken.
 
+
+
+### 2026-12-25 — Latest branch-head CI runner failure
+- Push run `51795505742` on head `07ef1fc19dd2fe526de87dfc017a18016f5ddab1` failed in 9 seconds.
+- Raw job `160126469015` reports `runner_id=0`, empty `runner_name`, and `steps=[]` with `ubuntu-latest` requested. No tests executed. PR run `51795511057` for the same head was queued at the last check.
+- This is a persistent GitHub Actions runner-allocation blocker; the feature remains unmerged and not deployed.
+
