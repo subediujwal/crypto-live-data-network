@@ -704,3 +704,12 @@ No new provider was integrated. No free long-term public reusable feed is cleare
 - The existing CoinGecko adapter requires `COINGECKO_DEMO_API_KEY` and raises an explicit configuration error if it is absent. No key has been supplied or added to Render, and no paid plan is authorized.
 - Therefore the frontend must continue to label current global catalogue responses as CoinLore until a deliberate backend migration, free-key configuration with user authorization, provider-rights review, and exact-head tests are completed. Do not relabel the current CoinLore response as CoinGecko.
 - CoinGecko's website-display guidance does not automatically authorize re-serving its API as a public JSON or ChatGPT feed; confirm the exact intended inference/data redistribution use before migration.
+
+
+## 2026-12-25 — Binance-only hourly archive provenance hardening
+
+- A static audit found that the publisher could accept a Bybit fallback summary if it contained a server timestamp, despite the archive's explicit Binance Spot-only scope. The API now labels Bybit response time as `bybit_response_server_time`; the publisher requires `request.exchange == binance`, `fallback_used is False`, `candle_window.exchange == binance`, and `completion_time_reference == exchange_server_time`.
+- Publisher validation also requires completed-candle-only flags from both the candle window and analysis, at least 34 completed candles and indicator samples, timezone-aware close and exchange timestamps, close not later than exchange time, and a last completed 1h close no more than 3,660 seconds old. Historical candles must remain `live_verified=False`.
+- Added regression tests for valid Binance provenance, missing exchange clock, Bybit fallback rejection, insufficient sample, naive timestamp, stale hourly close, and preservation of last-good latest report. Fixed the timezone test to match the validator's actual error text.
+- Latest API source/test head: `bc8e124daf82d740e655521c78cb9319278362b7`. Actions run `51717579412` was queued; preceding run `51717572869` failed before any steps/logs. No backend tests are claimed as executed.
+- Keep hourly archive workflow manual-only. PR #90 remains draft and undeployed until exact-head tests run, API deployment is authorized, and a manual archive validates against live provider data.
