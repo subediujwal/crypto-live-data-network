@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.analysis.indicators import analyze_candles
+from app.analysis.candles import continuity_error, epoch_milliseconds, ohlc_error, parse_utc_time
 from app.analysis.analyst import TIMEFRAMES, build_analyst_report
 from app.analysis.market_signal import build_market_signal_report
 from app.cache import TTLCache
@@ -44,6 +45,7 @@ _ANALYST_FETCH_EXECUTOR = ThreadPoolExecutor(max_workers=24)
 ANALYST_CANDLE_LIMIT = 250
 ANALYST_MAX_TRADE_AGE_SECONDS = 30
 ANALYST_MAX_EVENT_SKEW_SECONDS = 5
+ANALYST_INTERVAL_MS = {"15m": 900_000, "1h": 3_600_000, "4h": 14_400_000, "6h": 21_600_000, "1d": 86_400_000}
 ANALYSIS_CANDLE_CACHE_TTL_SECONDS = 15
 _BINANCE_ANALYSIS_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=256)
 _MULTI_TIMEFRAME_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_SECONDS, max_entries=128)
@@ -976,16 +978,106 @@ h1{{font-size:1.5rem}}.meta{{color:#aab6c5}}pre{{white-space:pre-wrap;overflow-w
     )
 
 
-def _get_binance_analysis_payload(symbol: str, interval: str, limit: int):
-    """Shared candle-analysis cache used by the single-timeframe and analyst APIs."""
-    def load_candles():
-        market = binance_adapter.get_klines(symbol, interval, limit)
-        analysis = analyze_candles(market["candles"])
-        return {"market": market, "analysis": analysis}
+def _get_binance_analysis_payload(
+    symbol: str, interval: str, limit: int, *, server_time_ms: int | None = None
+):
+    """Return cached analysis, with a separate exchange-clocked path for the private analyst.
 
-    return _BINANCE_ANALYSIS_CACHE.get_or_create(
-        (symbol.strip().upper(), interval, limit), load_candles
+    The analyst path caches raw candles only, then reclassifies the forming candle
+    against the current exchange server time on every read. It never reuses an
+    analysis computed from local receipt time or a previous server-clock snapshot.
+    """
+    normalized = symbol.strip().upper()
+    if server_time_ms is None:
+        def load_local_clock_candles():
+            market = binance_adapter.get_klines(normalized, interval, limit)
+            analysis = analyze_candles(market["candles"])
+            return {"market": market, "analysis": analysis}
+
+        return _BINANCE_ANALYSIS_CACHE.get_or_create(
+            (normalized, interval, limit, "local_receipt_clock"),
+            load_local_clock_candles,
+        )
+
+    if isinstance(server_time_ms, bool) or not isinstance(server_time_ms, int) or server_time_ms <= 0:
+        raise ExchangeDataError("Binance server time is invalid; analyst candle finality cannot be verified.")
+    interval_ms = ANALYST_INTERVAL_MS.get(interval)
+    if interval_ms is None:
+        raise ValueError("Unsupported analyst candle interval.")
+
+    def load_exchange_clocked_candles():
+        market = binance_adapter.get_klines(
+            normalized, interval, limit, server_time_ms=server_time_ms
+        )
+        return {"market": market}
+
+    cached, cache_status, cache_age = _BINANCE_ANALYSIS_CACHE.get_or_create(
+        (normalized, interval, limit, "exchange_server_time"),
+        load_exchange_clocked_candles,
     )
+    market = deepcopy(cached.get("market")) if isinstance(cached, dict) else None
+    if not isinstance(market, dict):
+        raise ExchangeDataError("Binance returned an invalid analyst candle payload.")
+    if (
+        market.get("exchange") != "binance"
+        or market.get("symbol") != normalized
+        or market.get("timeframe") != interval
+    ):
+        raise ExchangeDataError("Binance analyst candle venue, symbol or timeframe does not match the request.")
+    candles = market.get("candles")
+    continuity_issue = continuity_error(
+        candles, interval_ms, require_close_time=True, close_time_inclusive=True
+    )
+    if continuity_issue:
+        raise ExchangeDataError("Binance analyst candle continuity failed: " + continuity_issue)
+    ohlc_issue = ohlc_error(candles)
+    if ohlc_issue:
+        raise ExchangeDataError("Binance analyst OHLCV validation failed: " + ohlc_issue)
+
+    server_clock = datetime.fromtimestamp(server_time_ms / 1000, timezone.utc)
+    received_at = parse_utc_time(market.get("received_at"))
+    if received_at is None:
+        raise ExchangeDataError("Binance analyst candle receipt timestamp is missing or invalid.")
+    receipt_age_ms = server_time_ms - epoch_milliseconds(received_at)
+    if not -5_000 <= receipt_age_ms <= 30_000:
+        raise ExchangeDataError("Binance analyst candle response receipt is stale or clock-skewed.")
+
+    completed = []
+    for candle in candles:
+        close_at = parse_utc_time(candle.get("close_time"))
+        if close_at is None:
+            raise ExchangeDataError("Binance analyst candle close time is missing or invalid.")
+        close_ms = epoch_milliseconds(close_at)
+        # Recompute finality from the current exchange clock. Never trust a
+        # cached is_closed flag or a previous request's server-time snapshot.
+        candle["is_closed"] = close_ms < server_time_ms
+        if candle["is_closed"]:
+            completed.append(candle)
+
+    if len(completed) < 34:
+        raise ExchangeDataError("At least 34 Binance server-time-confirmed completed candles are required.")
+    latest_close_at = parse_utc_time(completed[-1].get("close_time"))
+    latest_close_ms = epoch_milliseconds(latest_close_at)
+    source_age_ms = server_time_ms - latest_close_ms
+    if source_age_ms < 0 or source_age_ms > interval_ms + 15_000:
+        raise ExchangeDataError("The latest completed Binance analyst candle is stale relative to exchange server time.")
+
+    analysis = analyze_candles(candles)
+    analysed_count = analysis.get("sample_size") if isinstance(analysis, dict) else None
+    if isinstance(analysed_count, bool) or analysed_count != len(completed):
+        raise ExchangeDataError("Binance analyst indicator sample does not match the verified completed candles.")
+
+    server_clock_iso = server_clock.isoformat()
+    market["completion_time_reference"] = "exchange_server_time"
+    market["completion_time_timestamp"] = server_clock_iso
+    market["last_completed_candle_close_time_ms"] = latest_close_ms
+    market["source_timestamp"] = latest_close_ms
+    market["source_timestamp_semantics"] = "last_completed_candle_close_time_ms"
+    market["source_age_ms"] = source_age_ms
+    market["receipt_age_ms"] = receipt_age_ms
+    market["completed_candle_count"] = len(completed)
+    market["analysis_candle_count"] = int(analysed_count)
+    return {"market": market, "analysis": analysis}, cache_status, cache_age
 
 
 @app.get("/api/v1/analysis/binance/{symbol}", tags=["analysis"])
