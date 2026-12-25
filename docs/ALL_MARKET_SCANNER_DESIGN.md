@@ -37,3 +37,21 @@ The universe must be discovered from the venue at runtime and refreshed periodic
 - Run JavaScript syntax/frontend tests and full backend pytest on the exact branch head.
 - Browser-smoke test at mobile and desktop widths.
 - Verify the public endpoint from the actual Render region before claiming live market coverage.
+
+
+## Implementation progress — first vertical slice (2026-12-25)
+
+Implemented on `feat/dynamic-all-market-signal-scanner-20261225`:
+- Binance adapter now exposes public `/api/v3/exchangeInfo` metadata with source URL, receipt time and an explicit non-live-verified status.
+- A pure eligibility filter discovers all metadata rows that are `TRADING`, USDT-quoted and explicitly Spot-permitted; it excludes malformed rows, duplicate symbols and known leveraged-token suffixes with reason codes.
+- `GET /api/v1/scanner/binance-spot/universe` exposes the dynamic point-in-time universe with eligible/excluded counts, source provenance and a 60-second process-local cache.
+- Focused tests cover eligibility, exclusions, malformed metadata, adapter contract, endpoint output and provider failure without cross-venue fallback.
+
+Not implemented yet:
+- Broad 24-hour ticker collection and liquidity/activity screening.
+- Bounded resumable multi-timeframe analysis batches.
+- Persistent checkpoints, scan status/coverage API and coin detail UI integration.
+- Additional exchanges.
+- CI execution, full test suite and browser/live production verification.
+
+The endpoint must not be described as an all-market signal scanner. It is only the first universe-discovery layer. The cache is process-local and not durable across Render restarts or multiple instances. Known leveraged tokens are filtered by base-asset suffix convention (UP/DOWN/BULL/BEAR), which is a heuristic and should be reviewed against provider metadata before release.
