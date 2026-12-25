@@ -1,5 +1,33 @@
 const API = "";
 const $ = (id) => document.getElementById(id);
+
+function initTradingViewMarketMovers(){
+ const host=$("tradingview-market-overview");
+ if(!host||host.dataset.initialized==="true")return;
+ host.dataset.initialized="true";
+ const widget=document.createElement("tv-market-overview");
+ widget.setAttribute("mode","market-movers");
+ widget.setAttribute("asset-type","crypto");
+ widget.setAttribute("theme","light");
+ widget.setAttribute("locale","en");
+ const fallback=host.querySelector(".tv-market-widget-fallback");
+ if(fallback)widget.appendChild(fallback);
+ host.replaceChildren(widget);
+ let script=document.querySelector('script[data-tradingview-market-overview]');
+ if(!script){
+  script=document.createElement("script");
+  script.type="module";
+  script.src="https://widgets.tradingview-widget.com/w/en/tv-market-overview.js";
+  script.async=true;
+  script.dataset.tradingviewMarketOverview="true";
+  script.onerror=()=>{
+   if(fallback)fallback.textContent="TradingView market data could not be loaded in this browser or network. The full market list link remains available below.";
+  };
+  document.head.appendChild(script);
+ }
+}
+initTradingViewMarketMovers();
+
 const fmt = (value, quote="USD") => { if(value===null||value===undefined||value==="") return "—"; const n = Number(value); if(!Number.isFinite(n)) return "—"; const rendered=new Intl.NumberFormat("en-US",{maximumFractionDigits:n<1?8:2}).format(n); return quote==="USDT" ? rendered+" USDT" : new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:n<1?8:2}).format(n); };
 const numFmt = (value) => Number(value).toLocaleString("en-US",{maximumFractionDigits:4});
 const safe = (value) => String(value ?? "").replace(/[<>&"]/g, c=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c]));

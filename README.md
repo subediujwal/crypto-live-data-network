@@ -158,3 +158,8 @@ Public display rights for the current CoinPaprika and CoinLore aggregated data a
 - API PR #86 adds exact numeric CoinLore provider-ID search through /price/?ids=... while preserving text search and ambiguous ticker matches. It is merged to main.
 - The static website's compact Top 10 Futures overview is not a Top 10,000 directory. Global Coin Search is the path for the wider CoinLore asset catalogue.
 - The API service's currently deployed Render commit is older than main; do not claim these API changes are live until a manual deployment reaches live and browser-origin smoke tests pass.
+
+
+## Consolidated global crypto market movers display
+
+The overview includes an optional, provider-hosted TradingView cryptocurrency market-movers widget. It is a separate visual reference only: its quotes are not read by application code, are not merged with exchange-native or aggregator snapshots, and do not enter BUY/SELL/HOLD calculations. TradingView branding and links remain visible, and the full market list is available directly from TradingView. Availability, exchange coverage and quote delays depend on TradingView and the visitor's network. TradingView's widget documentation describes the component as a provider-hosted Web Component with built-in data; its FAQ says widgets do not set cookies but may process the embedding page URL, widget type, displayed symbol and visitor IP. The rest of the website remains the canonical application; no React/Vite frontend or separate API service was copied over. See [TradingView Market Overview documentation](https://www.tradingview.com/widget-docs/widgets/watchlists/market-overview/) and [widget privacy FAQ](https://www.tradingview.com/widget-docs/faq/general/).

@@ -205,3 +205,14 @@ body[data-view="coin-research"] #coin-research{display:block}
 #market-signal-quality{margin-top:12px}
 @media(max-width:850px){.signal-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.signal-scenario-grid{grid-template-columns:1fr}}
 @media(max-width:480px){.signal-summary-grid{grid-template-columns:1fr 1fr}.signal-controls label{width:100%}.signal-controls .primary{width:100%;justify-content:center}.signal-scenario{padding:12px}.signal-level-grid{gap:7px}}
+
+/* Independent TradingView market-movers display; never used by research calculations. */
+.tv-market-widget-panel{margin-top:18px;overflow:hidden}
+.tv-market-widget-panel .panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.tv-market-widget-panel .panel-head h2{margin:0}
+.tv-market-widget-panel .panel-head p{margin:5px 0 0;color:var(--muted,#64748b);font-size:12px;line-height:1.5}
+.tv-market-widget-host{min-height:360px;margin:12px 0;overflow:hidden;border:1px solid var(--line,#e2e8f0);border-radius:10px;background:#fff}
+.tv-market-widget-host tv-market-overview{display:block;min-height:360px;width:100%}
+.tv-market-widget-fallback{padding:22px;color:var(--muted,#64748b);font-size:12px;line-height:1.6}
+.tv-market-widget-credit{margin-bottom:0}
+@media(max-width:600px){.tv-market-widget-host,.tv-market-widget-host tv-market-overview{min-height:420px}.tv-market-widget-panel{padding:12px}}

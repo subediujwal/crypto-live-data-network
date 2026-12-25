@@ -331,3 +331,22 @@ test("Top 100 provider credits use the distinct compliant attribution style", ()
   assert.match(source, /Data provided by CoinLore/);
   assert.match(cssForTest, /\.provider-attribution\{font-size:13\.333px!important/);
 });
+
+
+test("TradingView market movers is an attributed display-only widget, isolated from research signals", () => {
+  assert.match(html, /id="tradingview-market-overview"/);
+  assert.match(html, /Global crypto market movers/);
+  assert.match(html, /TradingView/);
+  assert.match(html, /underlying feed; delayed data may be shown/);
+  assert.match(html, /TradingView says its widgets do not set cookies/);
+  assert.match(html, /displayed symbol and visitor IP/);
+  assert.ok(html.includes("https://www.tradingview.com/widget-docs/faq/general/"));
+  assert.match(html, /tradingview\.com\/markets\/cryptocurrencies\/prices-all/);
+  assert.match(source, /function initTradingViewMarketMovers\(\)/);
+  assert.match(source, /widgets\.tradingview-widget\.com\/w\/en\/tv-market-overview\.js/);
+  assert.match(source, /mode","market-movers"/);
+  assert.match(source, /asset-type","crypto"/);
+  assert.match(source, /initTradingViewMarketMovers\(\);/);
+  assert.doesNotMatch(source, /TradingView.*(?:signal|indicator)|(?:signal|indicator).*TradingView/i);
+  assert.ok(cssForTest.includes(".tv-market-widget-host"));
+});
