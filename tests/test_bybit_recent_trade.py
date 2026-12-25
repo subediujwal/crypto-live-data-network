@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 import json
+import time
 
 import pytest
 
@@ -178,3 +179,23 @@ def test_bybit_rate_limit_sets_shared_cooldown_across_endpoints():
 
 def test_bybit_retry_after_longer_than_one_day_is_not_truncated():
     assert BybitAdapter._retry_delay("172800", 429) == 172800
+
+def test_request_lock_contention_expires_within_bybit_request_deadline():
+    calls = []
+    adapter = BybitAdapter(
+        http_get=lambda url, timeout: calls.append((url, timeout)) or b'{}',
+        timeout_seconds=0.03,
+    )
+    assert adapter._request_lock.acquire(blocking=False)
+    started = time.monotonic()
+    try:
+        with pytest.raises(ExchangeDataError) as caught:
+            adapter.get_recent_trade("BTCUSDT")
+    finally:
+        adapter._request_lock.release()
+
+    assert time.monotonic() - started < 0.5
+    assert caught.value.status_code == 503
+    assert caught.value.retry_after == "1"
+    assert caught.value.response_detail["failure_class"] == "request_queue_timeout"
+    assert calls == []
