@@ -103,7 +103,7 @@ def test_hourly_research_partial_results_retry_sooner(monkeypatch):
         if symbol == "ETHUSDT":
             raise HTTPException(status_code=503, detail={
                 "error": "Binance and Bybit unavailable", "data_status": "unavailable",
-            })
+            }, headers={"Retry-After": "21"})
         return _summary(symbol)
 
     monkeypatch.setattr(main, "get_research_summary", fake_summary)
