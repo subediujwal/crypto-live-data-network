@@ -124,3 +124,12 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 - Local execution remains blocked: `git clone` from this environment failed with DNS resolution error for github.com. GitHub Actions had earlier failed before exposing runnable steps; a new workflow run is queued for the preceding exact head. Tests are still NOT VERIFIED until a run on the current final head provides actual test steps/output.
 - Browser interaction, live API calls and production behavior remain unverified. Render auto-deploy remains disabled; no merge or deployment was performed.
 - Current branch head at the time of this note will be recorded in the next handoff update after this commit sequence. Do not mark scanner complete or release-ready until exact-head CI, browser checks and live endpoint verification are successful.
+
+
+## 2026-12-25 — Cursor-token contract and pair-chart routing
+
+- Hardened GET /api/v1/scanner/binance-spot/research-batch: screen_generated_at is now required, and every batch compares it with the current cached screen. Missing tokens are HTTP 422; stale tokens are HTTP 409. Frontend always sends the screen timestamp.
+- Updated API regression tests for the required token, missing-token rejection and stale-snapshot rejection. Updated README endpoint guidance.
+- Scanner rows now open their Binance USDT pair chart in a separate tab; chart loader requests Binance Spot OHLCV for USDT pairs and retains Coinbase for USD pairs. Static JavaScript and frontend test sources passed JavaScript syntax parsing in the available V8 validation environment. This is syntax-only validation, not execution of the project test suite.
+- Current PR #103 head at the time of this note: a853ff02eb3a673449194ab43e3abc1bfef8dcb1. Latest known Actions run 51777728867 was for an earlier head and concluded failure; its job 160069708598 returned steps=null, and log download returned 404 BlobNotFound. No test command output was available. CI remains NOT VERIFIED for the current head.
+- Local repository clone is still blocked by DNS resolution for github.com. Browser testing and live API reachability remain outstanding. No merge or production deployment; Render auto-deploy remains disabled.
