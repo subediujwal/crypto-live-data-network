@@ -660,3 +660,12 @@ Implementation branch is draft work only; the live site is unchanged.
 - [ ] End-user browser verification of the rendered dark theme and fingerprinted CSS/JS responses is still pending. The available web retrieval client cannot access this Render host; ask owner to open the site and hard-refresh once, then inspect Render request logs for the new asset URLs if further proof is needed.
 - [ ] GitHub Actions runner allocation remains unavailable; automated pytest/CI checks were not executed. Eight independent source-level static checks passed earlier, but must not be represented as automated tests.
 - Note: production release was intentionally made at the owner's explicit request despite the disclosed CI and browser-visual verification gaps.
+
+
+### 2026-12-25 — Technical Analysis Binance kline integer-integrity audit
+- Independent source review found the Binance Spot kline adapter used `int()` directly on open/close timestamps and `trade_count`. This could coerce booleans, truncate fractional floats, and allow a malformed trade-count conversion to escape as a raw ValueError (which the single-timeframe route could misclassify as client HTTP 422).
+- Fixed adapter parsing to require integer-shaped timestamps/counts, reject booleans and fractional floats, and reject negative trade counts. Invalid provider metadata now raises ExchangeDataError so the API classifies it as an upstream-data failure. Added six parameterized adapter regressions covering boolean timestamps/count, malformed count text, negative count and fractional count.
+- Commit: `2f935791af021089f33beb2a677968e0e767a862` on `fix/technical-analysis-server-time`, PR #115 remains draft/open/unmerged.
+- Exact-head PR Actions run `51802432042` / job `160148505729` failed before runner allocation: `runner_id=0`, empty runner name, `steps=[]`. No test executed. CI remains NOT VERIFIED; exact evidence and no-cost help are recorded in issue #112.
+- Static source inspection confirms the strict integer parser and regression cases are present. A separate review of the candle-window status found it intentionally reports whether the requested raw input window was returned; completed candle count is separately disclosed and indicators filter to `is_closed=True`. No change made to that status semantics.
+- Next: continue independent TA route/cache/UI review, then verify exact-head full pytest/Node suites on a functioning no-cost runner. Do not merge/deploy or purchase resources.
