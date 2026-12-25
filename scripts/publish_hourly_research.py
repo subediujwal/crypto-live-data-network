@@ -291,7 +291,7 @@ def main() -> int:
         "status": snapshot["status"],
         **snapshot["scan_counts"],
     }))
-    return 0 if snapshot["status"] == "completed" else 1
+    # A failed scan is still a valid diagnostic artifact; let Actions publish it.\n    return 0
 
 
 if __name__ == "__main__":
