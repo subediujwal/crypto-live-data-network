@@ -1458,3 +1458,12 @@ Known gaps:
 - Fix prepared on branch `fix/homepage-cache-bust-assets-20261225`: add content-fingerprint query strings to stylesheet and script URLs so browsers must request the updated asset versions. Add a regression test that checks both homepage asset URLs carry version tokens.
 - Validation status: source replacements and GitHub contents are checked; automated tests have not yet run. Previous Actions runner-allocation failures remain a known blocker; do not claim CI passed.
 - Next: review the PR, merge under the owner's prior authorization, manually trigger Render because `autoDeploy=false`, then verify fresh requests for versioned CSS/JS return HTTP 200 and the root HTML references the versioned URLs. Do not mark visual confirmation complete until the new page is actually served and the owner can confirm its display.
+
+
+## 2026-12-25 — Cache-busting fix merged and deployed
+- PR #101 (`https://github.com/subediujwal/crypto-live-data-network/pull/101`) was squash-merged; merge commit `fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11`.
+- Render deployment `dep-dcn40vkipgvc73b8d8ng` built successfully and is `live`; Render's deploy record confirms it deployed the merge commit above. The original free Render service and manual-deploy setting are unchanged.
+- Verified GitHub `main` homepage HTML now references fingerprinted assets: `/static/styles.css?v=60017fdc7fbdd293` and `/static/app.js?v=113d338b550fe325`. This forces browsers to request URLs distinct from the pre-release asset URLs.
+- Render confirms the new instance started, passed `/api/v1/health` checks, and returned HTTP 200 for its root-page health request. No user-originated request for the new fingerprinted asset URLs has yet appeared in the logs, so actual client-side rendering remains pending confirmation.
+- GitHub Actions run `51767951275` failed before runner allocation: job `160038259784` has `steps=[]`, `runner_id=0`, and no runner name. Automated tests were NOT executed; do not claim they passed. The regression test is committed at `tests/test_homepage_cache_busting.py`.
+- Next verification: owner should open the production homepage once after this release. Check Render logs for HTTP 200 on the two fingerprinted static asset URLs; if they appear, the browser fetched the new CSS and JavaScript. Ask the owner whether the redesigned dark dashboard is now visible. Do not make another deployment unless evidence shows a remaining defect.
