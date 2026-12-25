@@ -11,7 +11,7 @@ def fake_response(payload):
     return lambda url, timeout: json.dumps(payload).encode("utf-8")
 
 
-def sample_kline(open_ms=1000, close_ms=1999):
+def sample_kline(open_ms=60_000, close_ms=119_999):
     return [
         open_ms, "100.0", "110.0", "90.0", "105.0", "12.5",
         close_ms, "1300.0", 42, "6.0", "630.0", "0",
@@ -117,7 +117,7 @@ def test_get_klines_rejects_malformed_rows():
 
 def test_get_klines_rejects_non_chronological_rows():
     adapter = BinanceSpotAdapter(
-        http_get=fake_response([sample_kline(2000, 2999), sample_kline(1000, 1999)])
+        http_get=fake_response([sample_kline(120_000, 179_999), sample_kline(60_000, 119_999)])
     )
     with pytest.raises(ExchangeDataError):
         adapter.get_klines("BTCUSDT", "1m", 10)
@@ -236,10 +236,10 @@ def test_get_server_time_ms_rejects_invalid_response():
 
 
 def test_get_klines_uses_exchange_server_time_when_provided():
-    adapter = BinanceSpotAdapter(http_get=fake_response([sample_kline(close_ms=1999)]))
-    result = adapter.get_klines("BTCUSDT", "1m", 10, server_time_ms=1500)
+    adapter = BinanceSpotAdapter(http_get=fake_response([sample_kline()]))
+    result = adapter.get_klines("BTCUSDT", "1m", 10, server_time_ms=90_000)
     assert result["completion_time_reference"] == "exchange_server_time"
-    assert result["completion_time_timestamp"].startswith("1970-01-01T00:00:01")
+    assert result["completion_time_timestamp"].startswith("1970-01-01T00:01:30")
     assert result["candles"][0]["is_closed"] is False
 
 
@@ -273,6 +273,46 @@ def test_http451_access_restriction_pauses_all_binance_endpoints():
     assert second.value.status_code == 451
     assert len(calls) == 1
 
+
+
+def test_get_klines_rejects_missing_interval_between_candles():
+    rows = [
+        sample_kline(60_000, 119_999),
+        sample_kline(180_000, 239_999),
+    ]
+    with pytest.raises(ExchangeDataError, match="missing or discontinuous"):
+        BinanceSpotAdapter(http_get=fake_response(rows)).get_klines("BTCUSDT", "1m", 10)
+
+
+def test_get_klines_rejects_inconsistent_ohlc_and_negative_trade_count():
+    invalid_ohlc = sample_kline()
+    invalid_ohlc[2] = "101"
+    with pytest.raises(ExchangeDataError, match="OHLC values are inconsistent"):
+        BinanceSpotAdapter(http_get=fake_response([invalid_ohlc])).get_klines("BTCUSDT", "1m", 10)
+
+    invalid_trade_count = sample_kline()
+    invalid_trade_count[8] = -1
+    with pytest.raises(ExchangeDataError, match="trade count is invalid"):
+        BinanceSpotAdapter(http_get=fake_response([invalid_trade_count])).get_klines("BTCUSDT", "1m", 10)
+
+
+def test_default_http_error_preserves_bounded_upstream_body_and_retry_after(monkeypatch):
+    from app.exchanges import binance as binance_module
+
+    body = b'{"code":-1003,"msg":"Too many requests"}'
+
+    def fail(request, timeout):
+        raise HTTPError(
+            request.full_url, 503, "Service Unavailable",
+            {"Retry-After": "9"}, BytesIO(body),
+        )
+
+    monkeypatch.setattr(binance_module, "urlopen", fail)
+    with pytest.raises(ExchangeDataError) as caught:
+        BinanceSpotAdapter().get_price("BTCUSDT")
+    assert caught.value.status_code == 503
+    assert caught.value.retry_after == "9"
+    assert caught.value.response_detail == {"code": -1003, "msg": "Too many requests"}
 
 def test_default_http_error_preserves_retry_after_for_regional_restriction(monkeypatch):
     from app.exchanges import binance as binance_module
