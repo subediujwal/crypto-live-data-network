@@ -1044,3 +1044,13 @@ Recorded from the owner's review of PR #88. None of these is fixed yet, and Task
 - [ ] Validate OHLC consistency (high/low must bound open and close).
 - [ ] Test malformed individual support/resistance values.
 - [ ] Add the missing FastAPI integration test (PR #88 adds one test that has never been run).
+
+
+## 2026-12-25 — Task C: quantitative risk engine (branch feat/quant-risk-engine)
+
+- Added `app/analysis/risk.py`, `tests/test_risk_metrics.py`, `docs/RISK_METRICS.md`: maximum drawdown, Sharpe, Sortino, profit factor, expectancy, VaR, CVaR, win/loss distribution, sample size and uncertainty.
+- VERIFIED locally: 67 risk tests passed. A separate numpy calculation over 500 random samples agreed within 2e-15 (drawdown, VaR, CVaR, Sharpe, Sortino, expectancy, profit factor). The numpy script is not committed.
+- NOT VERIFIED: CI (GitHub billing or spending limit) and API tests (FastAPI not installed). No code outside the new module changed.
+- Limits: library only; no costs model, block bootstrap, or intervals for drawdown, Sortino, profit factor, VaR or CVaR.
+- Task A remains open in PR #88 (not merged, not included in this branch). Expect appended-text conflicts in these three records when both merge; keep both sides.
+- Next: Task B (backtester), after the Task A candle-gap and OHLC checks it depends on.
