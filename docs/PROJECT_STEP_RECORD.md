@@ -1663,3 +1663,13 @@ Known gaps:
 ### 2026-12-25 — Latest Actions check after handoff update
 - PR #107 exact head `e9a7acbe4a6d119b664f76a052e5071b778f97d5` run `51797025695` failed; job `160131293164` returned `steps=null` and `logs_url=null`. No runner or test command started.
 - The failure is still runner allocation, not a test assertion. Exact-head CI remains NOT VERIFIED.
+
+
+### 2026-12-25 — Candidate cache malformed-payload and lock-safety follow-up
+- [x] Found and fixed two defects in stale candidate-cache eviction: non-list/missing `candidates` values could be accepted as an empty cached shortlist; and the eviction branch reacquired the already-held non-reentrant `threading.Lock`, causing a deadlock on stale cache entries.
+- [x] Malformed candidate containers now force full discovery refresh. Cache eviction uses the lock already held by the enclosing cache-read block.
+- [x] Added a regression test with a malformed cached candidate container and a fresh eligible ETHUSDT fixture.
+- [x] Targeted isolated Python harness passed four cache cases using a real non-reentrant lock: stale shortlist refresh, malformed candidate container refresh, invalid cached server-time refresh, and valid fresh-cache reuse.
+- [ ] Repository pytest and frontend suite remain unexecuted. Exact-head PR run `51797153470` / job `160131700404` on code head `5a4314b5db3bb718d15819740543f23feda4f232` failed before runner allocation (`runner_id=0`, no runner name, `steps=[]`); no test step ran.
+- [ ] PR #107 remains draft; production remains on `main` with auto-deploy disabled. No merge/deploy. Binance data-publication rights remain a release gate.
+
