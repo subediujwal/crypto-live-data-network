@@ -1445,3 +1445,12 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - The candidate shortlist cache integrity fix is committed; the two corresponding regression tests are not yet executed. Workflow runner label was restored to `ubuntu-latest` after `ubuntu-22.04` also failed before runner assignment.
 - Next agent must re-fetch PR #107's current head before making changes. Keep automated test status NOT VERIFIED. Do not merge/deploy; Binance and third-party provider public-display/AI-processing permission remains NOT CLEARED.
 
+
+
+## 2026-12-25 continuation — Market Top 10 and provider licence gates
+
+- Added Market-view Top 10 Gainers and Top 10 Losers in `app/web/index.html` and `app/web/app.js`, with responsive styles in `app/web/styles.css`. The UI reuses the existing Top 100 market-cap snapshot; no new provider request or polling timer was added. It ranks per-row `change_24h_pct`, excludes common stablecoins, deduplicates by provider ID, requires positive finite price/market cap and a fresh source timestamp (15-minute max) plus a recent snapshot receipt (10-minute max), and displays provider/source receipt time and FRESH/PARTIAL/STALE/UNAVAILABLE states.
+- Added deterministic frontend regression tests in `tests/frontend_market_data.test.cjs` for ordering/ties, stablecoins, duplicates, missing/invalid values, stale/future timestamps and empty snapshots. They are committed but NOT EXECUTED; exact-head CI is still blocked before runner allocation. A local GitHub clone attempt also failed because this runtime cannot resolve github.com, so no local full test run was possible.
+- Updated `docs/DATA_CONTRACT.md` with the exact Top 10 eligibility and provenance rules. Updated the master checklist: Priority 1 implementation items are checked; live raw-provider verification and test execution remain open.
+- Provider terms review now covers Binance, Coinbase, CoinPaprika, CoinLore, Bybit and Kraken in `docs/THIRD_PARTY_MARKET_DATA_LICENSE_REVIEW.md`; issue #114 tracks written clarification. Coinbase terms expressly restrict third-party display and AI processing; CoinPaprika Free is personal-use only for public/customer-facing redistribution; CoinLore docs/ToS conflict; Binance/Bybit/Kraken public hosting/AI processing rights remain unclear. Do not merge/deploy affected provider paths until resolved. No paid plans are authorized.
+- Keep all work inside `subediujwal/crypto-live-data-network`. Legacy references to `New-research` are out of scope and must never be inspected, modified, merged or deployed.
