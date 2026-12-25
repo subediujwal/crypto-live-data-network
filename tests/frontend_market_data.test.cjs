@@ -646,7 +646,7 @@ test("full scan pauses on Binance restrictions and retains the current batch cur
   const $ = id => elements.get(id);
   const storage = {getItem:()=>null,setItem:()=>{},removeItem:()=>{}};
   const screen = {exchange:"binance",generated_at:"2026-12-25T12:00:00+00:00",coverage:{eligible_total:2,screened:2,ticker_unavailable:0,excluded:0},ranked_markets:[{symbol:"BTCUSDT"},{symbol:"ETHUSDT"}],unavailable_markets:[],limitations:[]};
-  const restricted = {reports:[{symbol:"BTCUSDT",status:"complete",signal:"HOLD",report:{data_quality:{reasons:[]}}}],unavailable:[{symbol:"ETHUSDT",reason:"Binance cooldown"}],cursor:{next_offset:2,finished:true},provider_restricted:true,retry_after_seconds:45,coverage:{detailed_analysis_complete_this_batch:1,detailed_analysis_incomplete_this_batch:0,detailed_analysis_unavailable_this_batch:1}};
+  const restricted = {reports:[{symbol:"BTCUSDT",status:"complete",signal:"HOLD",report:{data_quality:{reasons:[]}}}],unavailable:[{symbol:"ETHUSDT",reason:"Binance cooldown"}],cursor:{next_offset:0,finished:false,batch_size:2},provider_restricted:true,retry_after_seconds:45,coverage:{detailed_analysis_complete_this_batch:1,detailed_analysis_incomplete_this_batch:0,detailed_analysis_unavailable_this_batch:1}};
   const scanner = create($,async url=>url.includes("/screen")?screen:restricted,String,String,String,String,storage,{open:()=>null});
   await scanner.loadAllMarketScreen();
   await scanner.runFullMarketResearch();
