@@ -19,7 +19,7 @@ def _report(symbol, exchange="binance", fallback_used=False):
         "report_type": "market_research_summary",
         "request": {
             "symbol": symbol, "timeframe": "1h", "requested_candles": 100,
-            "exchange": exchange, "fallback_used": fallback_used,
+            "primary_exchange": "binance", "exchange": exchange, "fallback_used": fallback_used,
             "fallback_reason": "Binance primary validation failed" if fallback_used else None,
         },
         "technical_analysis": {
