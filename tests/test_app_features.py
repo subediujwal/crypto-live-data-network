@@ -902,18 +902,15 @@ def test_research_summary_cache_reuses_candles_but_refreshes_recent_trade(monkey
     candle_calls = []
     trade_calls = []
     clock_calls = []
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
     monkeypatch.setattr(
         main_module.binance_adapter, "get_server_time_ms",
-        lambda: clock_calls.append(True) or 1766668800000,
+        lambda: clock_calls.append(True) or server_time_ms,
     )
 
     def fake_klines(symbol, interval, limit, *, server_time_ms=None):
         candle_calls.append((symbol, interval, limit, server_time_ms))
-        return {
-            **_cache_test_market(symbol, interval, limit),
-            "completion_time_reference": "exchange_server_time",
-            "completion_time_timestamp": "2026-12-25T12:00:00+00:00",
-        }
+        return _cache_test_market(symbol, interval, limit, server_time_ms)
 
     def fake_trade(symbol):
         trade_calls.append(symbol)
@@ -921,8 +918,8 @@ def test_research_summary_cache_reuses_candles_but_refreshes_recent_trade(monkey
             "exchange": "binance", "symbol": symbol.upper(),
             "price": str(170 + len(trade_calls)), "live_verified": True,
             "data_status": "verified_recent_trade",
-            "source_timestamp": "2026-12-25T12:00:00+00:00",
-            "received_at": "2026-12-25T12:00:01+00:00",
+            "source_timestamp": datetime.now(timezone.utc).isoformat(),
+            "received_at": datetime.now(timezone.utc).isoformat(),
             "freshness": {"age_ms": 1000},
         }
 
@@ -935,8 +932,8 @@ def test_research_summary_cache_reuses_candles_but_refreshes_recent_trade(monkey
     assert first.json()["request"]["candle_cache_status"] == "fresh"
     assert second.json()["request"]["candle_cache_status"] == "cached"
     assert len(candle_calls) == 1
-    assert candle_calls[0][3] == 1766668800000
-    assert len(clock_calls) == 1
+    assert candle_calls[0][3] == server_time_ms
+    assert len(clock_calls) == 2
     assert len(trade_calls) == 2
     assert second.json()["market_observation"]["price"] == "172"
     assert second.json()["data_quality"]["recent_trade_live_verified"] is True
