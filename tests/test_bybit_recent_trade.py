@@ -218,3 +218,7 @@ def test_bybit_http_timeout_includes_time_spent_waiting_for_request_slot():
 
     assert len(observed_timeouts) == 1
     assert 0.1 < observed_timeouts[0] < 0.39
+
+
+def test_bybit_418_without_retry_after_uses_maximum_conservative_cooldown():
+    assert BybitAdapter._retry_delay(None, 418) == 259_200
