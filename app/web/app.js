@@ -728,9 +728,9 @@ function renderFuturesScalpingCandidates(report){
   return;
  }
  host.innerHTML='<div class="section-head"><div><h3>Highest-volume eligible Futures pairs</h3><p class="muted">Candidate discovery only · not a directional signal</p></div><span class="muted">'+safe(report.cache_status||"fresh")+' · '+safe(report.received_at||"time unavailable")+'</span></div>'+
-  '<div class="table-wrap signal-table-wrap"><table><thead><tr><th>PAIR</th><th>LAST PRICE</th><th>24H CHANGE</th><th>24H QUOTE VOLUME</th><th>DATA AGE</th><th>RESEARCH</th></tr></thead><tbody>'+
+  '<div class="table-wrap signal-table-wrap"><table><thead><tr><th>PAIR</th><th>24H TICKER PRICE</th><th>24H CHANGE</th><th>24H QUOTE VOLUME</th><th>DATA AGE</th><th>RESEARCH</th></tr></thead><tbody>'+
   rows.map(row=>'<tr><td><b>'+safe(row.symbol)+'</b></td><td>'+signalPrice(row.last_price,"USDT")+'</td><td>'+signalPrice(row.price_change_24h_pct,"%")+'</td><td>'+safe(Number(row.quote_volume_24h).toLocaleString("en-US",{maximumFractionDigits:0}))+' USDT</td><td>'+safe(row.source_age_ms??"—")+' ms</td><td><button class="outline" type="button" data-futures-scalping-pair="'+safe(row.symbol)+'">Analyze pair ↗</button></td></tr>').join("")+
-  '</tbody></table></div><p class="notice">Source: '+safe(report.source||"Binance USD-M Futures")+'. Ranked by 24h quote volume; not by expected return. Each pair must pass the separate 1m/5m/15m research gates before a LONG/SHORT scenario is possible.</p>';
+  '</tbody></table></div><p class="notice">Source: '+safe(report.source||"Binance USD-M Futures")+'. This is a 24h ticker snapshot, not an event-time-verified live trade (live_verified=false); price and volume are for candidate discovery only. Ranking is by 24h quote volume, not expected return. Analyze each pair separately to verify a fresh trade, completed 1m/5m/15m candles, spread and derivatives before any conditional setup is considered.</p>';
 }
 async function loadFuturesScalpingCandidates(){
  const button=$("futures-scalping-scan"),status=$("futures-scalping-status");
