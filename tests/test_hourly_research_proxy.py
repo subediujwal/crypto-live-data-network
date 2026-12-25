@@ -526,7 +526,7 @@ def test_cached_completed_report_requires_all_five_fresh_unique_symbols(monkeypa
         _summary(symbol, exchange="binance", fallback=False, verified=True)
         for symbol in main.HOURLY_RESEARCH_SYMBOLS
     ]
-    cached = {"status": "completed", "reports": reports}
+    cached = {"status": "completed", "reports": reports, "errors": []}
     assert main._hourly_cached_report_has_fresh_trade_events(cached) is True
 
     missing_freshness = {
