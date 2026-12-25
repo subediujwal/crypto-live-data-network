@@ -599,6 +599,8 @@ def get_binance_spot_research_batch(
     total = len(markets)
     selected = markets[offset:offset + batch_size]
     reports, unavailable = [], []
+    provider_restricted = False
+    retry_after_seconds = None
     for market in selected:
         symbol = market["symbol"]
         try:
@@ -616,10 +618,23 @@ def get_binance_spot_research_batch(
             })
         except HTTPException as exc:
             detail = exc.detail
+            upstream_status = detail.get("upstream_status", exc.status_code) if isinstance(detail, dict) else exc.status_code
+            retry_after = detail.get("retry_after") if isinstance(detail, dict) else None
+            if retry_after is None and exc.headers:
+                retry_after = exc.headers.get("Retry-After")
+            if upstream_status in (403, 418, 429, 451):
+                provider_restricted = True
+                try:
+                    retry_value = float(retry_after)
+                    if retry_value >= 0:
+                        retry_after_seconds = max(retry_after_seconds or 0, retry_value)
+                except (TypeError, ValueError):
+                    pass
             unavailable.append({
                 "symbol": symbol, "status": "unavailable",
                 "reason": detail if isinstance(detail, (str, dict)) else str(detail),
-                "upstream_status": exc.status_code,
+                "upstream_status": upstream_status,
+                "retry_after": retry_after,
             })
         except Exception as exc:
             unavailable.append({
@@ -646,6 +661,8 @@ def get_binance_spot_research_batch(
             "detailed_analysis_remaining_after_batch": max(0, total - next_offset),
         },
         "reports": reports, "unavailable": unavailable,
+        "provider_restricted": provider_restricted,
+        "retry_after_seconds": retry_after_seconds,
         "limitations": [
             "Call the next_offset cursor repeatedly until finished=true to process the full ranked universe.",
             "The cursor is caller-managed and stateless; persist it client-side. Each batch must send screen_generated_at, and the API rejects a cursor if the screen snapshot has changed.",
