@@ -128,6 +128,36 @@ def test_top_market_cap_requests_100_usd_assets_and_caches():
     assert first["coins"][0]["live_verified"] is False
 
 
+def test_top_market_cap_marks_missing_quote_fields_as_partial():
+    payload = [_market(f"asset-{index}", index) for index in range(1, 101)]
+    payload[0]["current_price"] = None
+    payload[0]["total_volume"] = None
+
+    adapter = CoinGeckoAdapter(
+        http_get=lambda *args: json.dumps(payload).encode(),
+        api_key="test-key",
+    )
+    result = adapter.get_top_market_cap()
+
+    assert result["data_status"] == "partial_aggregated_not_exchange_specific"
+    assert result["rows_with_missing_fields"] == 1
+    assert result["coins"][0]["data_status"] == "partial_aggregated_market_data"
+    assert result["coins"][0]["missing_fields"] == ["price_usd", "volume_24h_usd"]
+    assert result["coins"][0]["price_usd"] is None
+
+
+def test_top_market_cap_rejects_malformed_rows_instead_of_returning_short_list():
+    payload = [_market(f"asset-{index}", index) for index in range(1, 101)]
+    payload[0] = {"id": "asset-1", "name": None, "symbol": "a1"}
+
+    adapter = CoinGeckoAdapter(
+        http_get=lambda *args: json.dumps(payload).encode(),
+        api_key="test-key",
+    )
+    with pytest.raises(CoinGeckoDataError, match="incomplete or malformed"):
+        adapter.get_top_market_cap()
+
+
 def test_top_market_cap_rejects_incomplete_provider_batch():
     adapter = CoinGeckoAdapter(http_get=lambda *args: json.dumps([_market("bitcoin", 1)]).encode(), api_key="test-key")
     with pytest.raises(CoinGeckoDataError, match="incomplete market-cap"):
