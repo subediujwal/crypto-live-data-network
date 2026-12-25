@@ -171,10 +171,12 @@ def build_futures_scalping_report(symbol: str, snapshot: dict, generated_at: str
     book = snapshot.get("order_book") if isinstance(snapshot, dict) else None
     spread_bps = _num(book.get("spread_bps")) if isinstance(book, dict) else None
     book_age = _age_ms(generated, _time(book.get("source_timestamp"))) if isinstance(book, dict) else None
+    book_receipt_age = _age_ms(generated, _time(book.get("received_at"))) if isinstance(book, dict) else None
     book_valid = bool(
         isinstance(book, dict) and book.get("status") == "available"
         and spread_bps is not None and 0 <= spread_bps <= 10
         and book_age is not None and -5_000 <= book_age <= 15_000
+        and book_receipt_age is not None and -5_000 <= book_receipt_age <= 30_000
     )
     if not book_valid:
         reasons.append("Fresh order-book spread at or below 10 bps is required.")
@@ -182,10 +184,12 @@ def build_futures_scalping_report(symbol: str, snapshot: dict, generated_at: str
     mark = snapshot.get("mark_funding") if isinstance(snapshot, dict) else None
     mark_price = _num(mark.get("mark_price")) if isinstance(mark, dict) else None
     mark_age = _age_ms(generated, _time(mark.get("source_timestamp"))) if isinstance(mark, dict) else None
+    mark_receipt_age = _age_ms(generated, _time(mark.get("received_at"))) if isinstance(mark, dict) else None
     mark_valid = bool(
         isinstance(mark, dict) and mark.get("status") == "available"
         and mark_price is not None and mark_price > 0
         and mark_age is not None and -5_000 <= mark_age <= 30_000
+        and mark_receipt_age is not None and -5_000 <= mark_receipt_age <= 30_000
     )
     if not mark_valid:
         reasons.append("Fresh Binance Futures mark/funding observation is required.")
@@ -237,6 +241,8 @@ def build_futures_scalping_report(symbol: str, snapshot: dict, generated_at: str
         "schema_version": "1.0", "report_type": "binance_usdm_futures_scalping_research",
         "symbol": normalized, "exchange": "binance_futures", "contract_type": "USD-M perpetual",
         "generated_at": generated.isoformat(), "signal": direction or "HOLD",
+        "cache_status": snapshot.get("cache_status", "unknown") if isinstance(snapshot, dict) else "unknown",
+        "cache_age_seconds": snapshot.get("cache_age_seconds") if isinstance(snapshot, dict) else None,
         "research_status": "conditional_setup" if scenario else "no_opportunity",
         "current_market": {
             "price": trade_price if trade_valid else None,
