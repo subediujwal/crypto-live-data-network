@@ -1007,7 +1007,11 @@ def get_research_summary(
                     status_code = 451
                 elif 403 in upstream_statuses:
                     status_code = 403
-                elif upstream_statuses.intersection({418, 429, 500, 502, 503, 504}):
+                elif 418 in upstream_statuses:
+                    status_code = 418
+                elif 429 in upstream_statuses:
+                    status_code = 429
+                elif upstream_statuses.intersection({500, 502, 503, 504}):
                     status_code = 503
                 else:
                     status_code = 502
