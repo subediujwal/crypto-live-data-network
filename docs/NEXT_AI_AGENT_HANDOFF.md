@@ -1470,3 +1470,11 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - This confirms the live production website cannot yet show the coin picker. Do not describe it as live or attempt to bypass the normal release path.
 - Release blockers remain: Actions runner allocation (no workflow steps), Binance and third-party data licensing/AI-processing permission not cleared, no out-of-sample validation, and separate explicit deployment authorization required.
 
+
+
+### Latest PR #107 CI result (2026-12-25)
+- Current head at check: `277f7f9530c3288266255227abc9290cc775a6e0`.
+- PR run `51796963554` / job `160131090713` failed before any step; raw job has `runner_id=0`, empty runner name, requested `ubuntu-latest`, and `steps=[]`.
+- No tests executed. Candidate-cache refresh/backfill and website selection-handler regressions are present in the branch but remain unexecuted.
+- Production `main` was directly checked and does not contain either scalping API route or the AI Future Trade section; feature branch contains them. Keep PR draft and do not deploy until tests, provider permissions, validation and separate deployment approval are resolved.
+
