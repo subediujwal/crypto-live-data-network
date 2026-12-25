@@ -61,6 +61,15 @@ def test_hourly_research_latest_works_without_private_github_token(monkeypatch):
     assert body["cache_status"] == "fresh"
     assert len(body["reports"]) == 5
     assert len(calls) == 5
+    assert body["scan_counts"] == {
+        "symbols_requested": 5,
+        "symbols_scanned_successfully": 5,
+        "symbols_failed": 0,
+        "symbols_with_verified_recent_trade": 0,
+        "fallback_symbols": 5,
+    }
+    assert body["last_successful_scan_at"] == body["generated_at"]
+    assert body["last_complete_scan_at"] == body["generated_at"]
     assert "GITHUB_RESEARCH_READ_TOKEN" not in response.text
 
 
@@ -106,6 +115,12 @@ def test_hourly_research_partial_results_retry_sooner(monkeypatch):
     assert len(body["reports"]) == 4
     assert body["errors"][0]["symbol"] == "ETHUSDT"
     assert body["errors"][0]["error"] == "Binance and Bybit unavailable"
+    assert body["errors"][0]["retry_after"] == "21"
+    assert body["scan_counts"]["symbols_requested"] == 5
+    assert body["scan_counts"]["symbols_scanned_successfully"] == 4
+    assert body["scan_counts"]["symbols_failed"] == 1
+    assert body["last_successful_scan_at"] == body["generated_at"]
+    assert body["last_complete_scan_at"] is None
 
 
 def test_hourly_research_rejects_unknown_report_name():
