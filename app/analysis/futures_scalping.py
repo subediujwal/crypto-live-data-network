@@ -229,6 +229,24 @@ def build_futures_scalping_report(symbol: str, snapshot: dict, generated_at: str
         else:
             reasons.append("The 5m/15m trend and 1m momentum/volume trigger are not aligned.")
 
+    raw_provider_errors = snapshot.get("provider_errors", []) if isinstance(snapshot, dict) else []
+    provider_errors = []
+    if isinstance(raw_provider_errors, list):
+        for error in raw_provider_errors:
+            if not isinstance(error, dict):
+                continue
+            item = {
+                "component": str(error.get("component") or "unknown"),
+                "message": str(error.get("message") or "Upstream data unavailable"),
+                "upstream_status": error.get("upstream_status"),
+                "retry_after": error.get("retry_after"),
+            }
+            provider_errors.append(item)
+            if item["upstream_status"] == 451:
+                reasons.append(f"{item['component']}: Binance Futures access is region-restricted (HTTP 451); no alternate provider was used.")
+            elif item["upstream_status"] == 403:
+                reasons.append(f"{item['component']}: Binance Futures access was forbidden (HTTP 403); no alternate provider was used.")
+
     scenario = None
     if direction:
         one = analyses["1m"]
@@ -282,7 +300,7 @@ def build_futures_scalping_report(symbol: str, snapshot: dict, generated_at: str
             "open_interest_source_timestamp": open_interest.get("source_timestamp") if oi_valid else None,
         },
         "data_quality": {"all_required_evidence_valid": bool(valid_all and trade_valid and book_valid and mark_valid and oi_valid),
-                         "reasons": reasons},
+                         "reasons": reasons, "provider_errors": provider_errors},
         "is_trading_signal": False, "execution_enabled": False,
         "limitations": [
             "Research only; no account, position, leverage, margin or order endpoint is used.",
