@@ -1480,3 +1480,5 @@ Known gaps:
 - Next: get CI/local tests executing; verify live Bybit 1h/4h/6h plus same-symbol fresh trade; resolve provider rights; then complete actual ChatGPT custom-MCP client test. Keep public signal on HOLD until all required evidence is verified.
 
 - Follow-up CI evidence after the Bybit budget-isolation commits: push run `51823438515` failed before runner allocation; its job returned `steps=null`. The new regression test has still not executed.
+
+- PR #123 pull-request workflow run `51823443782` also failed before runner allocation (`steps=null`); the request-budget regression remains unexecuted. Updated audit triage to avoid treating PR #111 as already merged.
