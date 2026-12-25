@@ -138,3 +138,8 @@ def test_publisher_validates_completed_candle_contract_and_same_venue_trade():
     wrong_sample["technical_analysis"]["sample_size"] = 100
     with pytest.raises(ValueError, match="sample size"):
         validate_summary(wrong_sample, "BTCUSDT")
+
+    stale = _report("BTCUSDT")
+    stale["candle_window"]["source_age_ms"] = 3_615_001
+    with pytest.raises(ValueError, match="freshness limit"):
+        validate_summary(stale, "BTCUSDT")
