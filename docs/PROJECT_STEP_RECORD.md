@@ -1564,3 +1564,10 @@ Known gaps:
 - Latest checked CI attempts again failed before any test step was recorded (`steps=null`, `logs_url=null`), including run `51794938331` for PR #107's then-current predecessor head, run `51794930639`, and retried PR #111 run `51794336262`. No test result can be inferred. Updated issue #112 with exact run/job IDs and requested investigation of Actions runner availability/policy/billing/service health.
 - Reviewed the Futures scalping engine and adapter source at the then-current PR #107 head. The implementation includes fail-closed checks for completed/contiguous same-symbol Binance Futures candles, freshness and receipt age, same-symbol recent Futures trade, mark/funding, positive same-symbol open interest, and order-book spread. This is source review only; no live Binance access, full integration test, profitability validation, or browser visual test was established.
 - Remaining release blockers: exact-head CI with actual steps/logs; full backend/API/request-budget/frontend integration verification; permitted live public Binance endpoint check; out-of-sample strategy evaluation with fees/spread/slippage/funding; desktop/iPhone Safari review; provider licensing/public-display and access review; explicit deployment approval. No paid resources, secrets, trading, merge or production deployment were used.
+
+
+### 2026-12-25 — Latest exact-head CI check including provider-error UI
+- PR run `51795244812` on exact head `96fdd7c022e153488f64016aa7d31026a46df71c` failed in 8 seconds.
+- Raw job `160125638346` again reports `runner_id=0`, empty `runner_name`, `runner_group_id=0`, and `steps=[]` for the `ubuntu-latest` label. No test command started.
+- Provider errors (including HTTP 451/403) are now preserved from the adapter, surfaced in API data-quality output, and displayed in the UI. No alternate provider is used on region/access restrictions.
+
