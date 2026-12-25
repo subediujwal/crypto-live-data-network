@@ -31,6 +31,7 @@ def _timeframes(*, trend="bullish", missing_indicators=False):
             "source_timestamp_semantics": "last_completed_candle_close_time_ms",
             "latest_completed_candle_close_time": 1766667599999,
             "completed_candles_only": True,
+            "finality_reference": "binance_server_time",
             "received_at": GENERATED,
             "analysis_candle_count": 250,
             "analysis": analysis,
@@ -264,3 +265,27 @@ def test_missing_candle_source_timestamp_is_reported_as_partial_provenance():
     )
     assert report["data_quality"]["source_timestamp_coverage"] == "partial"
     assert report["data_quality"]["source_timestamped_timeframes"] == 4
+
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("completed_candles_only", False),
+        ("finality_reference", "local_receipt_time"),
+        ("finality_reference", None),
+    ],
+)
+def test_report_excludes_timeframes_without_verified_exchange_clock_finality(field, value):
+    rows = _timeframes()
+    rows[0][field] = value
+
+    report = build_analyst_report(
+        "BTCUSDT", rows, [_trade("binance", "USDT", 100)], generated_at=GENERATED
+    )
+
+    assert report["data_quality"]["successful_timeframes"] == 4
+    assert report["data_quality"]["missing_timeframes"] == ["15m"]
+    assert report["data_quality"]["candle_coverage_status"] == "partial"
+    assert report["timeframes"][0]["analysis"] is None
+    assert "Binance server-time finality" in report["timeframes"][0]["error"]
