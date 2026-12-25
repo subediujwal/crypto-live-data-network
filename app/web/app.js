@@ -156,7 +156,7 @@ function renderTopMarketMovers(movers,source){
   }
   target.innerHTML=items.map((coin,index)=>{
    const assetId=String(coin.id||"");
-   const name=/^\\d{1,20}$/.test(assetId)
+   const name=/^\d{1,20}$/.test(assetId)
     ?'<a href="/asset/'+encodeURIComponent(assetId)+'" target="_blank" rel="noopener noreferrer">'+safe(coin.name)+'</a>'
     :safe(coin.name);
    const change=Number(coin.change_24h_pct);
