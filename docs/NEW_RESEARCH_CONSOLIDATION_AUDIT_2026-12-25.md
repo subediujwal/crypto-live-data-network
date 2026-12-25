@@ -21,7 +21,10 @@ The canonical repository already contains global coin search, separate-tab asset
 
 ## Safety, cost and deployment
 - No paid service, database, API key, exchange credential, private account endpoint, trading capability, or automatic order action was added.
-- The widget loads from TradingView's official widget host. It is optional and may be unavailable due to browser/network restrictions.
+- The widget loads from TradingView's official widget host. TradingView documents Market Overview as a Web Component with built-in provider data and says the widgets are free to embed. Quote coverage may be real-time, delayed or end-of-day depending on market.
+- TradingView's widget FAQ says widgets do not set cookies but does process the embedding page URL, widget type, displayed symbol and visitor IP for correct operation. A visible privacy note and FAQ link were added.
+- Official provider references: [Market Overview widget documentation](https://www.tradingview.com/widget-docs/widgets/watchlists/market-overview/), [widget getting started](https://www.tradingview.com/widget-docs/getting-started/), and [general widget FAQ](https://www.tradingview.com/widget-docs/faq/general/).
+- The widget is optional and may be unavailable due to browser/network restrictions.
 - This change is on feature branch `feat/new-research-market-movers-widget`; it does not change Render service configuration and does not deploy to production.
 - Do not delete `New-research` until this consolidation is reviewed, merged into the canonical repository, and the canonical website has been verified.
 
