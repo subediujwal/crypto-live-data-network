@@ -917,4 +917,4 @@ def test_bybit_and_coinbase_are_disabled_by_default(monkeypatch):
 
     assert main.BYBIT_DATA_ACCESS_ENABLED is False
     assert main.COINBASE_DATA_ACCESS_ENABLED is False
-\n
+
