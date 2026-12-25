@@ -56,6 +56,9 @@ def test_bybit_report_uses_exactly_1h_4h_6h_and_same_venue_trade():
     assert report["research_status"] == "potential_setup_awaiting_confirmation"
     assert report["signal_direction"] == "bullish"
     assert report["scenarios"]["bullish"]["status"] == "potential_setup_awaiting_confirmation"
+    assert report["historical_validation"]["status"] == "not_performed"
+    assert report["scenarios"]["bullish"]["evidence_strength"]["label"] == "strong"
+    assert "not a probability" in report["scenarios"]["bullish"]["evidence_strength"]["meaning"]
     assert report["execution_enabled"] is False
 
 
@@ -233,6 +236,7 @@ def test_actionable_setup_requires_completed_4h_breakout_and_current_trade_above
     assert report["signal"] == "BUY"
     assert report["research_status"] == "verified_actionable_setup"
     assert report["scenarios"]["bullish"]["activation_evidence"]["confirmed"] is True
+    assert report["historical_validation"]["status"] == "not_performed"
 
 
 def test_valid_but_misaligned_timeframes_are_classified_as_no_trade():
