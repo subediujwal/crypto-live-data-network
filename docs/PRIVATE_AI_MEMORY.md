@@ -75,3 +75,10 @@ The current ChatGPT GitHub connector can read and update this project's private 
 - Install cryptography from pyproject.toml and run focused storage/API tests plus the full pytest and Node suites.
 - Exact-head GitHub Actions execution remains blocked by runner allocation; no CI pass is claimed.
 - Once the owner configures secrets and separately approves deployment, verify private Basic auth, memory status, encrypted round-trip, concurrency conflict, update/delete, no-store headers and unauthorized/public-mode denial against the deployed exact commit.
+
+
+### Continuation audit — missing branch and private route fail-closed corrections (2026-12-25)
+- [x] The encrypted store now treats a missing file as a new empty store only after verifying that the configured GitHub repository branch is accessible. A missing/inaccessible branch returns a storage-unavailable error rather than falsely reporting a healthy empty store.
+- [x] Added a regression for inaccessible storage branch and updated the fake GitHub transport to model the branch preflight.
+- [x] Reordered PATCH and DELETE dependencies to check private mode before the mutation header, matching POST. Extended API regression coverage to require HTTP 404 for all private-memory route families while app mode is public.
+- [ ] These regression tests remain NOT VERIFIED because GitHub Actions still fails before runner allocation. Do not claim code-test success until a runner executes them.
