@@ -1471,3 +1471,10 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Latest code head checked: c58acd4e19017786cb0c9884403c08a75a5cbf45. JavaScript syntax and actual scanner frontend regression callbacks passed in isolated V8 validation. Full Node/Python test suites and browser checks remain unexecuted.
 - No exact-head Actions run is returned for the current documentation successor. Previous run 51778812969 on head 565dd8ab1fb5fe63b32de9b6337ae9abf12f04c9 failed with steps=null and 404 BlobNotFound. CI remains NOT VERIFIED.
 - Production unchanged; Render autoDeploy remains disabled. Continue only after exact CI, full suites, browser tests and live endpoint checks become available.
+
+
+## 2026-12-25 — Render deployment guard confirmation
+
+- Re-read Render service `srv-dcme15bl550s738dak50`: branch main, autoDeploy=no, autoDeployTrigger=off. Latest live deployment commit is `fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11`. No scanner code is in production.
+- No Render settings, deployment, paid resource or plan were changed. Keep this guard until explicit release authorization.
+- Feature branch head at this checkpoint: 0f5f14e6d05e7c02faa02dcef1bbb03e7512126c. Exact-head CI, browser, and API verification remain unresolved.
