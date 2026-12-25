@@ -62,6 +62,7 @@ class BinanceSpotAdapter:
         # One shared gate for every Binance endpoint on this adapter instance.
         # The lock prevents parallel requests from racing past a newly set cooldown.
         self._request_lock = threading.Lock()
+        self._cooldown_lock = threading.Lock()
         self._cooldown_until = 0.0
         self._cooldown_status = 429
         self._server_time_cache_lock = threading.Lock()
@@ -120,31 +121,66 @@ class BinanceSpotAdapter:
             raise ExchangeDataError("Binance request timed out.") from exc
 
     def _get_json(self, url: str, timeout_seconds: float | None = None):
-        # Serialize Binance REST calls per process and enforce one adapter-wide
-        # cooldown, so a 429/418 on one endpoint pauses every endpoint.
-        with self._request_lock:
-            now = time.monotonic()
-            remaining = self._cooldown_until - now
-            if remaining > 0:
-                retry_after = str(max(1, int(remaining + 0.999)))
+        """Bound queue wait and network time by one per-request deadline."""
+        request_timeout = self.timeout_seconds if timeout_seconds is None else timeout_seconds
+        if (
+            isinstance(request_timeout, bool)
+            or not isinstance(request_timeout, (int, float))
+            or not isfinite(request_timeout)
+            or request_timeout <= 0
+        ):
+            raise ValueError("timeout_seconds must be a finite positive number.")
+
+        deadline = time.monotonic() + float(request_timeout)
+        if not self._request_lock.acquire(timeout=float(request_timeout)):
+            raise ExchangeDataError(
+                "Binance request deadline expired while waiting for the serialized adapter slot.",
+                status_code=503,
+                retry_after="1",
+                response_detail={
+                    "failure_class": "request_queue_timeout",
+                    "timeout_seconds": float(request_timeout),
+                },
+            )
+        try:
+            remaining_timeout = deadline - time.monotonic()
+            if remaining_timeout <= 0:
+                raise ExchangeDataError(
+                    "Binance request deadline expired before an upstream request could start.",
+                    status_code=503,
+                    retry_after="1",
+                    response_detail={
+                        "failure_class": "request_queue_timeout",
+                        "timeout_seconds": float(request_timeout),
+                    },
+                )
+
+            with self._cooldown_lock:
+                cooldown_remaining = self._cooldown_until - time.monotonic()
+                cooldown_status = self._cooldown_status
+            if cooldown_remaining > 0:
+                retry_after = str(max(1, int(cooldown_remaining + 0.999)))
                 raise ExchangeDataError(
                     "Binance requests paused by the shared rate-limit cooldown.",
-                    status_code=self._cooldown_status,
+                    status_code=cooldown_status,
                     retry_after=retry_after,
                 )
             try:
-                raw = self._http_get(url, self.timeout_seconds if timeout_seconds is None else timeout_seconds)
+                raw = self._http_get(url, max(0.001, remaining_timeout))
             except ExchangeDataError as exc:
                 if exc.status_code in (403, 418, 429, 451):
                     delay = self._retry_delay(exc.retry_after, exc.status_code)
-                    self._cooldown_until = time.monotonic() + delay
-                    self._cooldown_status = exc.status_code
+                    with self._cooldown_lock:
+                        self._cooldown_until = time.monotonic() + delay
+                        self._cooldown_status = exc.status_code
                     raise ExchangeDataError(
                         str(exc), status_code=exc.status_code,
                         retry_after=str(max(1, int(delay + 0.999))),
                         response_detail=exc.response_detail,
                     ) from exc
                 raise
+        finally:
+            self._request_lock.release()
 
         try:
             return json.loads(raw.decode("utf-8"))
