@@ -280,7 +280,76 @@ async function loadExchangeSnapshots(){
   return '<tr><td class="asset">'+item.name+'</td><td class="pair">'+item.pair+'</td><td>'+fmt(d.last_price,item.quote)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+changeText+'</td><td>'+volume+'</td><td><span class="tag">SNAPSHOT · NOT LIVE-VERIFIED</span><small class="coin-time">'+safe(new Date(d.received_at).toLocaleString())+'</small></td></tr>';
  }).join("");
 }
-async function loadAnalysis(){const target=$("analysis-result");target.innerHTML='<div class="empty">Calculating indicators…</div>';try{const symbol=$("chart-symbol").value.trim().toUpperCase();const interval=$("chart-interval").value;if(!/^[A-Z0-9]{5,20}$/.test(symbol))throw new Error("Enter a valid venue pair such as BTCUSDT.");const d=await get("/api/v1/analysis/binance/"+encodeURIComponent(symbol)+"?interval="+encodeURIComponent(interval)+"&limit=100");const a=d.analysis;const rows=[["RSI · 14",a.rsi_14.toFixed(2)],["MACD",a.macd.toFixed(3)],["MACD SIGNAL",a.macd_signal.toFixed(3)],["EMA · 20",numFmt(a.ema_20)],["ATR · 14",a.atr_14.toFixed(3)],["TREND",a.trend.toUpperCase()],["BB · LOWER",numFmt(a.bollinger_20.lower)],["BB · UPPER",numFmt(a.bollinger_20.upper)],["MOMENTUM · 5",a.momentum_pct["5_candles"].toFixed(2)+"%"],["REALIZED VOLATILITY",a.realized_volatility_pct_per_candle.toFixed(3)+"%"],["SUPPORT",numFmt(a.support_levels[0])],["RESISTANCE",numFmt(a.resistance_levels[0])],["BREAKOUT",a.breakout.toUpperCase()],["MARKET STRUCTURE",a.market_structure.toUpperCase()]];target.innerHTML=rows.map(([k,v])=>'<div class="indicator"><span>'+k+'</span><b>'+v+'</b></div>').join("");}catch(e){target.innerHTML='<div class="empty">Analysis unavailable: '+safe(e.message)+'</div>';}}
+function analysisNumber(value,digits=2){
+ if(value===null||value===undefined||value==="")return "—";
+ const number=Number(value);
+ return Number.isFinite(number)?number.toFixed(digits):"—";
+}
+function analysisPercent(value,digits=2){
+ const formatted=analysisNumber(value,digits);
+ return formatted==="—"?"—":formatted+"%";
+}
+function analysisText(value){
+ return typeof value==="string"&&value.trim()?value.replace(/_/g," ").toUpperCase():"—";
+}
+function analysisIndicatorRows(analysis){
+ const a=analysis&&typeof analysis==="object"?analysis:{};
+ return [
+  ["SAMPLE SIZE",analysisNumber(a.sample_size,0)],
+  ["RSI · 14",analysisNumber(a.rsi_14)],
+  ["MACD",analysisNumber(a.macd,3)],
+  ["MACD SIGNAL",analysisNumber(a.macd_signal,3)],
+  ["MACD HISTOGRAM",analysisNumber(a.macd_histogram,3)],
+  ["EMA · 20",analysisNumber(a.ema_20)],
+  ["EMA · 50",analysisNumber(a.ema_50)],
+  ["ATR · 14",analysisNumber(a.atr_14,3)],
+  ["VWAP WINDOW",analysisNumber(a.vwap_window)],
+  ["TREND",analysisText(a.trend)],
+  ["BB · LOWER",analysisNumber(a.bollinger_20?.lower)],
+  ["BB · MIDDLE",analysisNumber(a.bollinger_20?.middle)],
+  ["BB · UPPER",analysisNumber(a.bollinger_20?.upper)],
+  ["MOMENTUM · 5",analysisPercent(a.momentum_pct?.["5_candles"])],
+  ["MOMENTUM · 20",analysisPercent(a.momentum_pct?.["20_candles"])],
+  ["REALIZED VOLATILITY",analysisPercent(a.realized_volatility_pct_per_candle,3)],
+  ["SUPPORT",analysisNumber(a.support_levels?.[0])],
+  ["RESISTANCE",analysisNumber(a.resistance_levels?.[0])],
+  ["BREAKOUT",analysisText(a.breakout)],
+  ["MARKET STRUCTURE",analysisText(a.market_structure)]
+ ];
+}
+function analysisMetadataText(data){
+ const formatTime=value=>{if(!value)return "unavailable";const parsed=Date.parse(value);return Number.isFinite(parsed)?new Date(parsed).toLocaleString():"invalid";};
+ const age=value=>value===null||value===undefined||!Number.isFinite(Number(value))?"n/a":Math.round(Number(value))+" ms";
+ const freshness=String(data.freshness?.status||"unknown").toUpperCase();
+ const finality=data.completion_time_reference==="exchange_server_time"?"Binance server-time verified":"FINALITY UNVERIFIED";
+ const cacheAge=data.candle_cache_age_seconds===null||data.candle_cache_age_seconds===undefined?"n/a":Number(data.candle_cache_age_seconds).toFixed(3)+" s";
+ return (data.source||"Binance Spot REST")+" · "+(data.symbol||"unknown")+" · "+(data.timeframe||"unknown")+" · "+freshness+
+  " · latest completed close "+formatTime(data.latest_completed_candle_close_time)+
+  " · "+finality+" at "+formatTime(data.completion_time_timestamp)+
+  " · source age "+age(data.freshness?.source_age_ms)+
+  " · received "+formatTime(data.received_at)+" (receipt age "+age(data.freshness?.receipt_age_ms)+")"+
+  " · cache "+(data.candle_cache_status||"unknown")+" ("+cacheAge+")"+
+  " · "+analysisNumber(data.completed_candles,0)+" completed candles";
+}
+async function loadAnalysis(){
+ const target=$("analysis-result"),status=$("analysis-status");
+ if(!target||!status)return;
+ const symbol=String($("analysis-symbol")?.value||"").trim().toUpperCase();
+ const interval=String($("analysis-interval")?.value||"1h");
+ target.innerHTML='<div class="empty">Calculating indicators from completed candles…</div>';
+ status.textContent="Loading "+symbol+" · "+interval+" · checking Binance server time and candle continuity…";
+ try{
+  if(!/^[A-Z0-9]{5,20}$/.test(symbol))throw new Error("Enter a valid Binance Spot pair such as BTCUSDT.");
+  const data=await get("/api/v1/analysis/binance/"+encodeURIComponent(symbol)+"?interval="+encodeURIComponent(interval)+"&limit=100");
+  if(!data||!data.analysis||typeof data.analysis!=="object")throw new Error("The provider returned no valid indicator summary.");
+  const rows=analysisIndicatorRows(data.analysis);
+  target.innerHTML=rows.map(([key,value])=>'<div class="indicator"><span>'+safe(key)+'</span><b>'+safe(value)+'</b></div>').join("");
+  status.textContent=analysisMetadataText(data);
+ }catch(error){
+  target.innerHTML='<div class="empty">Analysis unavailable: '+safe(error.message)+'</div>';
+  status.textContent="UNAVAILABLE · "+error.message;
+ }
+}
 
 function researchObject(section){
  const value=section?.data;
