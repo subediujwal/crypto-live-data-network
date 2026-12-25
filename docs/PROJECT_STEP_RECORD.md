@@ -1534,3 +1534,10 @@ No new provider was integrated. No free long-term public reusable feed is cleare
 - Publisher now rejects Bybit fallback even when it carries a valid Bybit server timestamp. The research API labels Bybit response time `bybit_response_server_time`; the Binance archive requires actual Binance venue, no fallback, and Binance exchange-server-time completion reference.
 - Added stale 1h close bound (3,660 seconds), minimum 34 completed candles/samples, timezone-aware timestamps, completed-only flags, and historical/live-verification separation. Added regression tests for all these cases and last-good preservation.
 - Latest source/test head `bc8e124daf82d740e655521c78cb9319278362b7`; Actions run `51717579412` queued. Previous `51717572869` failed before runner steps. No test pass is claimed.
+
+
+## 2026-12-25 — Cross-repository backtest status
+
+- New-research PR #5 adds a local-only Binance USD-M Futures chronological-holdout evaluator and CLI. Exact frontend source/test head `81141daacdbbb0a81b42eb66adfb4a74e5087e04` passed run `51718624807` (npm install, npm test, npm build).
+- The engine requires explicit Binance Futures aggTrades provenance, same-symbol/same-venue events, completed 1h/4h/1d candles and a source as-of cutoff; synthetic fixtures are test-only. It is not wired into the website UI and no real licensed historical trade-tape/candle dataset has been collected or supplied.
+- Backtesting is still incomplete: no walk-forward/regime validation, survivorship-complete universe, funding, liquidation/margin, exact fee tiers or depth/spread impact. No empirical performance or profitability conclusion is available. Do not mark the checklist backtesting section complete.
