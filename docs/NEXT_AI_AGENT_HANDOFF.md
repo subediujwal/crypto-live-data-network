@@ -1,5 +1,37 @@
 # Next AI Agent Handoff — Crypto Live Data Network
 
+## P0 — Latest runner/scheduling handoff
+
+## P0 — Hourly research scan: runner and schedule blocker
+
+**NOT VERIFIED COMPLETE.** Detailed trace is in `docs/research/RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md`.
+
+- Latest exact-head GitHub Actions run inspected: `51812577070`, job `160180785115`, head `99d70e3bff6805f77b7130bd91007c931af2fc46`. Job data has `runner_id=0`, empty runner/group names, `runner_group_id=0`, requested label `ubuntu-latest`, `steps=[]`, and no downloadable logs (`BlobNotFound`); it failed within 9 seconds before checkout or tests.
+- One rerun of the previous exact-head job also failed with the same runner/group zero and no steps. This is a hosted-runner allocation failure, not a code/test failure or test pass. GitHub public status showed Actions operational/no public Dec 25 incident; account/workspace budget, billing, policy or runner backend cause remains unknown.
+- Owner action: check GitHub account/organization Billing & licensing, Actions included usage/budgets, spending caps and payment/policy notices. If no visible cause, contact GitHub Support with run `51812577070`, job `160180785115`, `runner_id=0`, empty runner group, `steps=[]` and `BlobNotFound`. No paid upgrade or runner change is authorized.
+- Local isolated harness: 25 publisher/cache/cached-report tests passed. It is a copied source/test subset, not full repo pytest or exact-head CI.
+- Render Cron is not free (Render free service types exclude Cron; Cron service minimum $1/month). Free external HTTP schedulers can only ping the API; they cannot run this Python publisher or commit the durable `latest.json`/history archive, and their timing is not guaranteed. No external scheduler account was created or configured.
+- GitHub hourly cron remains declared only on draft PR #121. Main remains manual-dispatch-only. No actual scheduled run on main is verified.
+- Historical Render evidence still supports—but does not prove—a Binance 418/429 shared-cooldown root cause. Current live endpoint results for the five symbols remain unverified. Issue #120 remains open; production remains unchanged and auto-deploy disabled.
+
+
+## Latest P0 handoff — Hourly research scan reliability (2026-12-25)
+
+**Not verified complete.** Detailed audit: `docs/research/RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md`. Issue #120 and draft PR #121 remain open.
+
+- Scope: only `subediujwal/crypto-live-data-network`, active branch `fix/research-scan-reliability`. Do not inspect or modify `subediujwal/New-research`.
+- PR #121 now includes structured upstream diagnostics, bounded retry/Retry-After, fail-closed restriction handling, venue-specific cooldowns, strict candle integrity/freshness validation, same-venue fresh-trade checks, exact scan accounting, stale cache invalidation, bounded scan/report locks, request budget, report history and an hourly cron declaration.
+- New historical Render evidence: deployed commit `b59541ace443f72e92504773c18f96427c7bc421` returned HTTP 503 twice for each of five symbols on 2026-12-24; each retry followed ~8 seconds later. That deployed route was Binance-only and mapped upstream 418/429 to public 503. Shared Binance cooldown (120s for 418 / 60s for 429 without Retry-After) makes a Binance rate-limit/IP restriction the strongest hypothesis, not a confirmed upstream status.
+- Old publisher discarded response bodies and Retry-After; old logs have only Uvicorn status completions, no error detail. Exact upstream 418 vs 429 cannot be recovered.
+- Focused local isolated harness: 25 tests passed (publisher/cache/cached-report helper subsets under `/tmp/cldn-check`). Not full repository pytest or exact-head CI.
+- Exact-head Actions still fails before test steps (`steps: null`, no logs). Full backend/frontend suites have not run successfully.
+- Current Render and direct Binance/Bybit API reads are blocked by DNS/request access from this execution environment. No current live result is claimed for any symbol.
+- Cron is present only on PR #121; `main` remains manual-dispatch-only. Do not call scheduling fixed until an actual scheduled run occurs on main.
+- Render production remains on `f36c456d9daba2ee373a981953fba6f6c0f85a5e`, free plan, auto-deploy disabled. No merge, deployment, paid resource, secret operation or trade occurred.
+
+Next contributor: re-check current PR head/Actions, obtain a free runner execution, test the five live summary endpoints, verify a real scheduled archive, sequence overlapping PRs #119/#118/#117, and only deploy after explicit approval. Keep Issue #120 open.
+
+
 **Current status — 2026-12-25 (verified from GitHub main)**
 
 **Market search and Technical Analysis audit — 2026-12-25**
@@ -1374,3 +1406,24 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Render auto-deploy remains disabled; no additional resources or paid services were created.
 - Remaining verification caveats: GitHub Actions runner provisioning prevented automated tests from running; browser/device rendering and actual client asset fetches are not independently confirmed because the available web retrieval client cannot access the Render host. Ask the owner to open the website and hard-refresh, then use request logs to confirm fingerprinted CSS/JS requests if needed.
 - Do not claim CI tests passed. Eight static source checks passed before merge; these are not a substitute for test execution.
+
+## Merge-order warning
+
+Do not merge PR #117, #118, #119 or #121 blindly. #117 and #119 are based on an older `main` SHA and both edit shared API/exchange code; #118 is stacked on `fix/technical-analysis-server-time`; #121 includes integrated hourly scanner work and shares `app/main.py`, Binance/Bybit, candle helper and workflow files. Reconcile unique changes and rebase after the runner and live-data gates are fixed. Detailed sequence is in `docs/research/RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md`.
+
+
+## Latest test/network checkpoint — 2026-12-25 16:22 UTC
+
+- Isolated copied-source publisher/cache/cached-report harness now: **32 passed in 0.17s**. It includes the four publisher fallback/coverage/sample-count tests and the new permanent 403/418/451 and transient HTTP 500 retry cases. This is not full repo pytest/Node/frontend CI.
+- Latest PR #121 head at checkpoint: `91557fb1fad21fb3b780d36aa27cc9e94aa71698`. GitHub Actions remains blocked before test steps (`runner_id=0`, `runner_group_id=0`, empty runner names and `steps=[]`).
+- Direct DNS failed for Render, Binance and Bybit hosts; web retrieval could not access Render summary or exchange time. Do not claim current live market-data success or failure from this evidence.
+- Keep Issue #120 and PR #121 open; `main` remains manual-dispatch-only; no merge/deployment or paid service.
+
+
+## 2026-12-25 handoff — owner-confirmed Binance 418 and independent Bybit failover
+
+The owner supplied live Render UI evidence showing Binance HTTP 418 for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT across 1h/4h/1d, with zero completed candles and fallback suppressed. Coinbase BTC/ETH observations were live-verified at the time; Bybit direct Render availability remains unknown. Full record: `docs/research/RESEARCH_SCAN_FINAL_AUDIT_2026-12-25.md`.
+
+PR #121 now permits independently attributed Bybit Spot candles after Binance 418 while the Binance adapter remains in its shared cooldown. Bybit must provide its own validated candles and a fresh same-venue trade; no cross-venue mixing, proxying, IP rotation or early Binance retry. HTTP 403/429/451 remain fail-closed. Regression tests were added to both research-summary and multi-timeframe paths, but have not run successfully. Latest Actions run 51815070689/job 160188751844 failed before runner allocation (runner_id=0, zero steps). The PR remains draft.
+
+Main workflow is still `workflow_dispatch` only; hourly cron is only on the PR branch. Render service is Free, configured to main, auto-deploy disabled; latest live deploy remains commit `f36c456d9daba2ee373a981953fba6f6c0f85a5e`. No production deployment has been performed. Keep Issue #120 and PR #121 open until exact-head CI, Bybit five-symbol verification, a successful scheduled run and separately approved production deployment are evidenced.

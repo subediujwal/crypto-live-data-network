@@ -1467,3 +1467,77 @@ Known gaps:
 - Render confirms the new instance started, passed `/api/v1/health` checks, and returned HTTP 200 for its root-page health request. No user-originated request for the new fingerprinted asset URLs has yet appeared in the logs, so actual client-side rendering remains pending confirmation.
 - GitHub Actions run `51767951275` failed before runner allocation: job `160038259784` has `steps=[]`, `runner_id=0`, and no runner name. Automated tests were NOT executed; do not claim they passed. The regression test is committed at `tests/test_homepage_cache_busting.py`.
 - Next verification: owner should open the production homepage once after this release. Check Render logs for HTTP 200 on the two fingerprinted static asset URLs; if they appear, the browser fetched the new CSS and JavaScript. Ask the owner whether the redesigned dark dashboard is now visible. Do not make another deployment unless evidence shows a remaining defect.
+
+
+## Research scan reliability mission — 2026-12-25
+
+Draft PR #121 contains the research-scanner reliability implementation on `fix/research-scan-reliability`; it remains unmerged and undeployed. The branch includes structured Binance/Bybit HTTP/API diagnostics, bounded Retry-After/backoff, restriction-safe fallback, server-time candle continuity/OHLCV/finality validation, same-venue event-time trade verification, exact five-symbol report accounting, cache-age-aware refresh, fresh-event cache revalidation, request budgets, bounded scan/report locks, diagnostic report persistence and a scheduled-workflow declaration.
+
+### Historical incident evidence
+
+Render application logs for the active December 24 deploy (commit `b59541ace443f72e92504773c18f96427c7bc421`) recorded two HTTP 503 responses for each of BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT. The publisher retry occurred about eight seconds later. That deployed code fetched Binance Spot only, mapped upstream Binance HTTP 418/429 to public HTTP 503, and used a shared process cooldown across recent-trade and kline requests (default 120 seconds for 418 / 60 seconds for 429 without Retry-After). The old publisher discarded response bodies/Retry-After and retried after a fixed eight seconds.
+
+The strongest hypothesis is a Binance 418/429 rate-limit/IP restriction followed by the adapter-wide cooldown, causing kline requests for all five symbols to fail. This is not proven because the exact provider status/body/Retry-After was not retained. The old hourly/latest/history proxy also returned 503; its deployed code required a private GitHub read token or GitHub reachability, which is a separate publication/display path. No secret values were read.
+
+### Verification
+
+Focused local harness: 25 tests passed using copied publisher/cache/cached-report-helper source and test subsets under `/tmp/cldn-check`. This is not a full checkout test run. GitHub Actions exact-head runs continue to fail before executing any job step (`steps: null`); no full pytest or frontend pass is claimed.
+
+Current live Render and direct exchange API verification remains unavailable from this execution environment because DNS/request access fails. No fresh current results are claimed for the five symbols. Main's hourly workflow remains manual-dispatch-only; the cron schedule is only on the unmerged PR branch. Production remains on `f36c456d9daba2ee373a981953fba6f6c0f85a5e`, free plan, auto-deploy disabled. No deployment, paid resource, secret operation or trade occurred.
+
+Keep Issue #120 and PR #121 open. See `docs/research/RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md` for exact symbol timestamps, logs, current code inventory, CI evidence and remaining acceptance gates. Only claim completion after exact-head test success, all five live API scans, a scheduled run on main, and separately authorized production verification.
+
+
+## Runner and schedule blocker — 2026-12-25
+
+## P0 — Hourly research scan: runner and schedule blocker
+
+**NOT VERIFIED COMPLETE.** Detailed trace is in `docs/research/RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md`.
+
+- Latest exact-head GitHub Actions run inspected: `51812577070`, job `160180785115`, head `99d70e3bff6805f77b7130bd91007c931af2fc46`. Job data has `runner_id=0`, empty runner/group names, `runner_group_id=0`, requested label `ubuntu-latest`, `steps=[]`, and no downloadable logs (`BlobNotFound`); it failed within 9 seconds before checkout or tests.
+- One rerun of the previous exact-head job also failed with the same runner/group zero and no steps. This is a hosted-runner allocation failure, not a code/test failure or test pass. GitHub public status showed Actions operational/no public Dec 25 incident; account/workspace budget, billing, policy or runner backend cause remains unknown.
+- Owner action: check GitHub account/organization Billing & licensing, Actions included usage/budgets, spending caps and payment/policy notices. If no visible cause, contact GitHub Support with run `51812577070`, job `160180785115`, `runner_id=0`, empty runner group, `steps=[]` and `BlobNotFound`. No paid upgrade or runner change is authorized.
+- Local isolated harness: 25 publisher/cache/cached-report tests passed. It is a copied source/test subset, not full repo pytest or exact-head CI.
+- Render Cron is not free (Render free service types exclude Cron; Cron service minimum $1/month). Free external HTTP schedulers can only ping the API; they cannot run this Python publisher or commit the durable `latest.json`/history archive, and their timing is not guaranteed. No external scheduler account was created or configured.
+- GitHub hourly cron remains declared only on draft PR #121. Main remains manual-dispatch-only. No actual scheduled run on main is verified.
+- Historical Render evidence still supports—but does not prove—a Binance 418/429 shared-cooldown root cause. Current live endpoint results for the five symbols remain unverified. Issue #120 remains open; production remains unchanged and auto-deploy disabled.
+
+## Open-PR overlap and merge-order audit — 2026-12-25
+
+Read-only file-list and metadata inspection identified four open drafts touching overlapping scanner, exchange and API files:
+
+| PR | Base → head | Shared paths / role |
+|---|---|---|
+| #117 — hourly research provenance/on-demand refresh | `main` `69b7a359` → `feat/hourly-research-refresh-provenance-20261225` `5e293e75` | `app/main.py`, `app/analysis/candles.py`, Binance/Bybit adapters, frontend, hourly tests; explicitly preserves on-demand browser/cache semantics and keeps archive workflow manual-only. |
+| #118 — scheduled persistent hourly archive | `fix/technical-analysis-server-time` `af952880` → `fix/hourly-research-scheduled-pipeline-v2` `736a65ef` | `app/main.py`, `app/cache.py`, Bybit, publisher script, hourly workflow, tests; it is a stacked PR based on a non-main branch, not a direct main-based branch. |
+| #119 — private Analyst candle finality | `main` `69b7a359` → `feat/analyst-server-time-finality-audit-20261225` `b24c362f` | `app/main.py`, Binance, `app/analysis/candles.py`, analyst tests, contracts/docs; separate Analyst feature but edits shared data-integrity code. |
+| #121 — research scan reliability | `main` `282f053f` → `fix/research-scan-reliability` (current head at checkpoint `10589847`) | Scanner, adapters, candle helper, cache, request budget, publisher, hourly workflow, UI, tests and audit docs; contains integrated hourly reliability work and states the shared candle helper was aligned with #119. |
+
+### Safe merge/reconciliation sequence
+
+1. Keep all drafts open while Actions runner allocation and live provider verification are blocked. No merge can be validated in the current state.
+2. Once exact-head CI works, review #119 as a distinct private Analyst correctness change. If selected for merge first, merge only after its own full tests and review, then rebase/merge its shared candle-helper and Binance/main changes into #121 and rerun the entire suite.
+3. Compare #117's provenance/UI improvements with the equivalent changes already present in #121. Port any unique desired changes; do not merge both branches blindly because they modify the same summary/API/adapter/UI code and #117 intentionally retains an on-demand-only archive model.
+4. Review #118 as a stacked alternative to the archive work. Its base branch must be reconciled first; do not retarget or merge it directly to `main` without checking the parent branch contents. Compare its private GitHub archive proxy and publisher changes against #121 before deciding which implementation remains authoritative.
+5. After choosing/porting the unique features, update #121 against current `main`, rerun all backend/frontend checks on the final exact head, verify the five live endpoints, then verify a scheduled run. Keep Issue #120 open until those checks pass.
+6. Production deployment remains a separate gate requiring explicit owner approval.
+
+These are recommendations for safe sequencing, not merge actions. No PR was retargeted, merged, closed or deployed by this audit.
+
+
+## Latest scanner verification checkpoint — 2026-12-25 16:22 UTC
+
+The isolated copied-source harness was updated for the new publisher fallback provenance and exact candle sample checks, plus permanent HTTP 403/418/451 and transient HTTP 500 handling. Result: **32 passed in 0.17s**. This is limited test evidence and is not the full repository suite.
+
+The latest PR #121 head at this checkpoint is `91557fb1fad21fb3b780d36aa27cc9e94aa71698`. GitHub Actions run `51813542497` on the prior code head failed before steps with runner/group ID 0 and empty steps; no checkout/tests executed. Direct DNS resolution from this environment fails for Render, Binance and Bybit, and the web retrieval path also cannot open their test endpoints. Current live market data remains unverified.
+
+Keep Issue #120 open; keep PR #121 draft. Main hourly workflow is not scheduled, production remains unchanged and auto-deploy remains disabled. No merge, deploy, paid resource or trade occurred.
+
+
+## Owner-confirmed production Binance 418 and recovery proposal — 2026-12-25
+
+The owner independently inspected the live Render root UI and reports Binance HTTP 418 for all five configured symbols (BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT, SOLUSDT) on 1h/4h/1d, zero completed candles and suppressed fallback. Coinbase BTC/ETH spot events were live-verified at the time; Bybit direct Render endpoints were not independently checked. This confirms the active production failure is Binance 418, not merely the older historical 503 symptom. The complete owner-evidence ledger is `docs/research/RESEARCH_SCAN_FINAL_AUDIT_2026-12-25.md`.
+
+On PR #121, HTTP 418 is now treated as a Binance-only IP ban: the Binance adapter respects Retry-After and shared cooldown, while the API can query Bybit Spot as an independent source with separate validated candles and a fresh same-venue Bybit trade. This does not retry, proxy or rotate access to Binance. HTTP 403/429/451 remain fail-closed. New tests cover both the hourly research-summary and multi-timeframe fallback paths; they have not yet passed in CI.
+
+Latest PR head at this record update: `c45bcc35b801083930162380204e3be87ac631fb` (verify current head before further edits). Latest exact-head Actions run `51815070689` / job `160188751844` failed before runner assignment with `runner_id=0`, no runner name and zero steps. Main workflow remains manual-only; hourly cron exists only on the PR branch. Render Free service auto-deploy is disabled and production remains on commit `f36c456d9daba2ee373a981953fba6f6c0f85a5e`. No merge or deployment was performed.

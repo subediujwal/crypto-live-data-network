@@ -19,3 +19,245 @@ The archived hourly research report at `docs/research/latest.json` is unavailabl
 
 ## Safety / deployment
 No code, service configuration, secrets, or production deployment were changed as part of this diagnosis. No paid services or trading actions were used. Do not mark the scan as fixed until a fresh API request and report are verified.
+
+## 2026-12-25 implementation follow-up — PR #121
+
+**Branch:** `fix/research-scan-reliability`  
+**Pull request:** https://github.com/subediujwal/crypto-live-data-network/pull/121  
+**Latest inspected branch commit at this audit:** `f170d4940b08eaab0618dbdbac5fbe1a0b3e1cb9`
+
+Implemented on the PR branch:
+- Structured publisher failures now retain HTTP status, bounded JSON response details, Retry-After, retryability and attempt count.
+- Retries use bounded exponential backoff and jitter for eligible transient HTTP/network failures. HTTP 418 is never retried against Binance; 429 is retried only when the full Retry-After fits the publisher's bounded wait budget. HTTP 403/451 are not retried.
+- Retry-After supports delta-seconds and HTTP-date. If the server delay exceeds the retry bound, the publisher stops rather than retrying too early.
+- Malformed JSON, invalid response schema, wrong symbol identity and permanent HTTP statuses are not retried.
+- Report status requires all five unique configured symbols for `completed`; missing results are explicitly listed as unavailable.
+- Reports expose requested, successfully scanned, failed/unavailable, recent-trade-verified and fallback counts, plus actual source venues.
+- Partial/unavailable reports exit the collector successfully after writing the diagnostic artifact, allowing the Actions publish step to preserve failure evidence.
+- Hourly workflow cron trigger added at minute 17 of every hour; manual dispatch remains available.
+- Publisher tests expanded for complete/partial/unavailable accounting, missing/duplicate symbol coverage, Retry-After parsing, 503 body retention, permanent 451 behavior, malformed JSON and history retention.
+
+Verification blockers:
+- GitHub Actions run `51808028139` for the PR branch completed as failure before any job steps. The job record reports `runner_id=0`, blank runner name, and `steps=[]`. This is a runner-allocation failure, not a test failure and not a test pass.
+- A direct live request from the current execution container to the Render hostname failed at DNS resolution with `Temporary failure in name resolution`. This does not establish that Render or the API is down; it means live API status cannot be measured from this environment.
+- Render auto-deploy remains disabled. No deployment was started.
+
+Remaining release gates:
+1. Obtain a CI run with an allocated runner and execute the full pytest and frontend checks.
+2. Verify the exact PR branch syntax and tests once a runner is available.
+3. Execute fresh live research API requests for all five symbols and capture response/source/freshness evidence.
+4. Review and merge PR #121 only after tests and review are successful.
+5. Obtain explicit production deployment approval, then deploy and verify the exact deployed commit.
+6. Close Issue #120 only after live scan and deployed behavior are verified.
+
+No paid services, secrets, production configuration, or trading actions were used.
+
+## Additional adapter/API hardening — 2026-12-25
+
+The PR branch was extended after reviewing the complete upstream error path:
+- The research-summary route now preserves HTTP 451 and 403 instead of flattening regional/access restrictions into a generic 503. Transient provider failures remain retryable server errors.
+- When both candle venues fail, the route includes both venue-specific statuses and error messages, plus a top-level `Retry-After` header when either venue supplied one.
+- Binance's HTTP adapter now retains `Retry-After` for non-rate-limit HTTP errors as well, including 403/451; its existing shared cooldown still prevents repeated requests during a restriction window.
+- Added route tests for regional restriction propagation and transient provider retry metadata, and an adapter test for Binance 451 Retry-After preservation.
+- The tests workflow now ignores pushes that change only `docs/research/**`, preventing hourly report commits from triggering the entire backend/frontend suite. Pull-request checks remain enabled.
+
+Latest verification attempt for the updated branch:
+- Workflow run `51808283627` (head `c0431fa8c82aecbb27dc5b0053505e116ba59f25`) completed as failure before tests started.
+- Its job record has `runner_id=0`, empty runner name, and no steps. No Python or JavaScript test was executed.
+- Live Render DNS lookup from the current execution container remains unavailable; API health and all five symbol results therefore remain unverified.
+
+The changes remain in draft PR #121 and are not deployed.
+
+## Restriction-safe fallback policy — 2026-12-25
+
+A further review found that the original route attempted Bybit after any Binance candle error, including explicit 403/451 access or regional restrictions. That could circumvent a provider restriction. The PR now fails closed on Binance 403/451 and returns the restriction status and Retry-After without calling Bybit. Temporary provider failures may still use the separately attributed Bybit fallback. When both venues fail, the route preserves both venue errors and emits a top-level Retry-After when available.
+
+Added regression coverage:
+- A Binance 451 response must not call the Bybit adapter.
+- Transient Binance/Bybit failures must retain upstream status and Retry-After.
+- Binance's HTTP adapter must retain Retry-After for 451 responses.
+- Publisher must not mark missing, duplicate, or unrequested symbols as successful coverage.
+
+Latest branch head: `9d60439bedb0a492a3da5b8fb6a46a50832b9e99`.
+
+The exact-head Actions run `51808432778` initially failed before any step with runner_id 0. One rerun was requested; attempt 2 is still queued without an allocated runner at the time of this note. This is not a test result.
+
+## Report completeness update — 2026-12-25
+
+Both the archived publisher report and the on-demand hourly API response now expose:
+- `last_attempted_at`
+- `last_successful_scan_at` (null when no requested symbol returned a valid report)
+- `last_complete_scan_at` (null unless all five requested symbols succeeded)
+- Exact requested/successful/failed counts
+- Number of symbols with an exchange-time-verified recent trade
+- Number of symbols using the Bybit fallback
+- Actual source venues
+
+The API hourly endpoint also preserves each failed symbol's upstream detail and response Retry-After header. Publisher reports normalize results to one valid entry per configured symbol; duplicate/unrequested symbols cannot inflate successful coverage, and missing symbols are explicitly represented as unavailable.
+
+New tests cover these timestamp/count fields for complete, partial and unavailable snapshots. These tests have not executed because GitHub Actions continues to fail before runner allocation. The current execution container cannot resolve the Render hostname, so live endpoints remain unverified.
+
+Latest branch work includes commits through `35ab0c3d7441aa30d366d0a46b9e46feb5a3918e`; verify the branch ref before using this as the final head SHA.
+
+## Rate-limit policy correction — 2026-12-25
+
+The publisher's current retry policy includes HTTP 429 as transient and retries only within a bounded three-attempt budget. It honors delta-seconds and HTTP-date Retry-After values, adds small jitter, and stops without retrying early when the server delay exceeds the 30-second retry bound. HTTP 418 remains non-retryable; 403/451 remain permanent restrictions. The API propagates Binance 418 as the upstream diagnostic and uses a separately attributed Bybit data request as an independent-source failover; it never retries Binance during the ban. Binance 403/429/451 remain fail-closed. The hourly publisher retries 429 only when its bounded Retry-After/backoff budget can honor the wait; it does not retry 418.
+
+## Final technical audit additions — 2026-12-25
+
+The research-summary route now uses exchange clocks and validates the candle window before indicator analysis:
+- Binance server time is fetched and passed into the Binance candle adapter; Bybit's response-level server timestamp is used for its candle finality.
+- Every candle's open/close timestamps and `is_closed` flag are cross-checked against the venue's server time. Future-dated opens are rejected.
+- Candle coverage, fixed-interval alignment, interval continuity, close-time convention, OHLC bounds, finite positive OHLC values, and non-negative volume are validated.
+- The latest completed candle must be within one requested interval plus a 15-second tolerance of exchange server time.
+- If primary candles fail validation, an independently attributed Bybit window may be used. Binance 403/429/451 errors fail closed. Binance 418 triggers an independent Bybit Spot failover while the Binance adapter remains in its IP-ban cooldown; no Binance retry or proxying is attempted.
+- The latest trade observation is requested from the same venue as the candle window. Binance candles are never paired with a Bybit trade or vice versa.
+- The publisher independently compares trade event time, adapter receipt time, report generation time, freshness age, max-age bound, symbol, venue, price and size before counting a symbol as freshly verified.
+- A scan is `completed` only when all five symbols have validated candles and a fresh same-venue trade event. Candle-only reports remain partial, with separate successful-candle and freshness counts.
+- `last-successful.json` is updated only by a complete five-symbol scan and is preserved through partial/unavailable attempts.
+
+The common `app/analysis/candles.py` helper was aligned byte-for-byte with the helper already present on draft PR #119, avoiding a duplicate implementation. The research summary currently supports fixed intervals through 1d; weekly research-summary candles are deliberately not enabled until their venue-specific bucket alignment is shared and verified.
+
+## Outstanding PR sequencing
+
+- PR #119 (analyst candle finality) and PR #121 both use the shared candle helper. The PR #121 helper was aligned to PR #119's implementation to avoid a content conflict.
+- PR #118 and PR #117 also touch hourly archive/on-demand research areas. PR #121 contains the current reliability implementation, but these draft PRs must be reviewed and sequenced before merge to avoid overlapping-file conflicts.
+- Do not close or merge any of those drafts based only on this audit. Rebase/reconcile after the owner selects merge order and CI becomes available.
+
+## Current verification state
+
+- Latest verified repository main remains unchanged by this PR; all code changes are on draft PR #121.
+- Repeated PR checks still fail before a runner is allocated (runner_id=0, no runner name, empty steps). The GitHub public status page reports Actions operational and no incident on 2026-12-25, so a global GitHub outage is not evidenced. The exact repository/account-level runner restriction remains unknown; do not infer billing as the cause or enable paid spending.
+- Live Render API verification remains unavailable because the current execution container cannot resolve the Render hostname. This is an environment limitation, not proof of a production outage.
+- No tests are claimed as passed, no five-symbol live scan is claimed, no issue is closed, and no production deployment is authorized or performed.
+
+## Bybit request protection — 2026-12-25
+
+The Bybit adapter now serializes public API requests and enforces a shared process-local cooldown after HTTP or API-level 403/418/429/451 responses. It preserves upstream response details and the full Retry-After duration (including values longer than one day). Subsequent Bybit ticker, candle, and recent-trade calls are paused until the cooldown expires; this prevents repeated calls across endpoints from bypassing a rate limit. Tests were added for API retCode classification, shared cooldown behavior, response-body retention, and long Retry-After values.
+
+## Render request-log evidence — 2026-12-25
+
+Read-only Render application-log inspection over the available seven-day window shows repeated `GET /api/v1/health` health checks returning HTTP 200. A filtered search for `/api/v1/research/summary/*` returned no application requests. This confirms process health checks are active but provides no evidence that a fresh market-research scan has run during the inspected window. The old GitHub `latest.json` report remains the only available scan artifact and is not current. This is not evidence that the research endpoint itself is down; direct requests remain blocked by DNS resolution in this execution environment.
+
+## Cache-age verification correction — 2026-12-25
+
+A focused audit found that the 15-second candle cache retained the latest completed-candle age measured at cache fill. Returning that unchanged age on a cache hit understated the true age at response time. The PR branch now:
+- adds elapsed cache age to the latest completed candle age before returning cached data;
+- also adds elapsed cache age to Bybit's exchange-server timestamp age;
+- invalidates only the affected symbol/timeframe cache entry and performs one bounded single-flight refresh if a cache hit has become stale;
+- returns explicit HTTP 503 with stale diagnostics if the refreshed data still fails freshness validation;
+- exposes the applied cache-age milliseconds and whether the stale cache entry was refreshed in the research-summary request metadata.
+
+Added deterministic tests for targeted cache deletion/refill and Binance/Bybit cache-age freshness thresholds. This patch is on draft PR #121, not on main or the deployed service.
+
+## Transient 429 retry correction — 2026-12-25
+
+The hourly publisher now treats HTTP 429 as retryable only under the bounded attempt/backoff policy. Retry-After is honoured when present; an indicated delay greater than the configured 30-second retry bound causes the publisher to stop and record the failure rather than retry early. HTTP 418 remains non-retryable. The API adapter's shared cooldown continues to protect Binance. A 429 is retried only if the publisher can wait for the full Retry-After within its bounded retry budget; otherwise the attempt is recorded and stopped. Regression tests cover a 429 followed by success and a long Retry-After that must not be retried early.
+
+## Independent verification checkpoint — 2026-12-25
+
+- Draft PR #121 remains open and unmerged. Latest inspected branch head when this record was written: 516ae27c08a2d2e94e3e827c31a4b4572d7682a8; base is main at 282f053f0bda7e2165098d3f7e3a5e411cd3bb6a.
+- A local isolated regression harness ran 22 focused tests (publisher + cache tests): 22 passed. The harness used copies of the relevant source/test logic under /tmp/cldn-check; this is not a full checkout test run and is not an exact-head repository pytest result.
+- GitHub Actions runs 51810907779 and 51810918946 failed before a runner executed steps. The job payloads have steps: null; no checkout, dependency install, pytest, JavaScript check or frontend test ran. The account/repository runner-allocation cause remains unknown. No paid plan or runner change is authorized.
+- The previous archived report remains the only available market-scan artifact: generated 2026-12-24T17:52:54.268605+00:00, requested 5 symbols, scanned successfully 0, failed 5, all recorded as generic HTTP 503. Its missing response bodies and Retry-After values mean the original upstream failure cannot now be attributed to Binance versus Bybit from that artifact.
+- Read-only Render logs show health checks returning HTTP 200, but the filtered research-summary request-log search returned no research requests in the inspected window. This is not evidence that market-data providers worked.
+- From this execution environment, direct DNS resolution of the Render hostname failed. Independent direct reads of Binance /api/v3/time and Bybit /v5/market/time were also inaccessible through the available request path. These are tooling/network reachability failures, not proof that the exchange services are down.
+- GitHub workflow cron 17 * * * * exists on PR #121 only. The main workflow remains manual-dispatch-only; Actions schedule activation must be checked after an approved merge to the default branch. No scheduled run for this unmerged PR can establish active production scheduling.
+- Production Render remains on commit f36c456d9daba2ee373a981953fba6f6c0f85a5e, free plan, Singapore, autoDeploy=no. No deployment, service setting change, paid resource, secret operation or trade was performed.
+- Current live verification: NOT VERIFIED. No fresh API response for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT or SOLUSDT is available in this audit. No successful scan count or source venue is invented. Issue #120 stays open.
+
+### Remaining gates
+
+1. Obtain a permitted route to the Render API and test all five summary endpoints individually, capturing actual HTTP code/body/Retry-After/source/age and response timestamps.
+2. Obtain GitHub Actions runner allocation for exact-head tests and run full backend and frontend checks; investigate account/repository runner eligibility without spending.
+3. Review overlapping drafts #119, #118 and #117 and sequence their shared-file changes before merging PR #121.
+4. Merge/activate the hourly schedule only after CI and review are satisfactory; verify an actual scheduled run and persisted latest/history report.
+5. Obtain explicit deployment approval before touching production; then verify exact deployed SHA and repeat the five-symbol live scan.
+
+
+## Final reliability audit pointer — 2026-12-25
+
+The full implementation and completion checklist are recorded in [RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md](RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md). That audit supersedes the intermediate branch-head and verification notes above.
+
+The latest PR-head Actions run `51811245580` (run number 3872) and rerun attempt 2 of `51811133037` both ended before any job step ran (`steps: null`, no logs). A static parser check succeeded for the changed frontend script and frontend test source, but this is not a test pass. The PR remains draft/open and mergeable; Issue #120 remains open. Render is still live on `f36c456d9daba2ee373a981953fba6f6c0f85a5e`, not the PR branch. No fresh five-symbol API result was obtained because DNS resolution of the Render and public exchange hosts is unavailable from this execution environment. Production remains unchanged and undeployed.
+
+
+### Exact-head CI recheck — 2026-12-25 16:02 UTC
+
+The latest exact-head run observed for PR #121 was `51811312254` on head `9360fac717b981183e45e956b9f2a26a778a2706` (PR API head: `9360fac717b981183e45e956b9f2a26a778a2706`). The run failed before test execution; its only job `160176742822` had `steps: null` and no logs. No test assertion results are available. See the final audit file for the full code-change inventory and completion gates.
+
+
+### Cached report freshness safeguard — 2026-12-25
+
+A cached completed hourly report is now rechecked against each fresh trade's actual event timestamp, receipt timestamp and same-venue identity before it can be served. If a once-fresh event is older than its allowed 30-second window, the cached report is discarded and a fresh scan is generated. The dashboard adds report-cache age to each stored event age before displaying the fresh state. A regression test verifies that an expired cached event triggers a rescan. Exact-head Actions run `51811552442` also failed before any steps ran (`steps: null`, no logs). The detailed evidence remains in [RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md](RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md).
+
+
+### Free scheduling alternatives checked — 2026-12-25
+
+The connected Render workspace has no Cron Job services or Render Workflows. Render's official documentation says Cron Jobs have a $1/month minimum and are not eligible for Free instances; no such service was created. GitHub's private-repository Actions compute allowance depends on the account plan, and the connected tools do not expose account usage. The repeated runner-allocation failure therefore remains unexplained; no billing/quota cause is assumed. The existing hourly GitHub Actions cron in PR #121 is retained as the no-new-service path, but only becomes active after review/merge to `main` and only if GitHub can allocate its runner.
+
+Latest adapter regression: Bybit recent-trade records missing or mismatching the requested symbol are rejected. Current exact-head PR run `51811693376` failed before any step execution (`steps: null`, no logs). Details are in [RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md](RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md).
+
+## Historical Render request-log trace and deployed-code analysis — 2026-12-25
+
+Additional read-only evidence was obtained from the Render application logs for 2026-12-24 17:45–18:05 UTC. The active deploy during this trace was deploy dep-dcmlj7flot8c73a79us0, which Render records as commit b59541ace443f72e92504773c18f96427c7bc421 (deploy completed 17:43:34 UTC).
+
+### Actual per-symbol API responses
+
+Render's Uvicorn application logs recorded two HTTP 503 responses for each direct research-summary endpoint. The second request for each symbol followed the first by approximately eight seconds, matching the old publisher's fixed eight-second retry:
+
+| Symbol | First HTTP 503 (UTC) | Second HTTP 503 (UTC) |
+|---|---|---|
+| BTCUSDT | 2026-12-24 17:52:11.577624 | 2026-12-24 17:52:19.815280 |
+| ETHUSDT | 2026-12-24 17:52:20.060902 | 2026-12-24 17:52:28.806483 |
+| BNBUSDT | 2026-12-24 17:52:29.035455 | 2026-12-24 17:52:37.264740 |
+| XRPUSDT | 2026-12-24 17:52:37.496894 | 2026-12-24 17:52:45.721419 |
+| SOLUSDT | 2026-12-24 17:52:45.957785 | 2026-12-24 17:52:54.178081 |
+
+Therefore the old collector did reach the Render API for all five symbols, and the Render application returned HTTP 503 for all ten summary requests. This is direct application-log evidence; it is not a current/live result.
+
+### What the deployed source proves
+
+Inspection of app/main.py and app/exchanges/binance.py at the exact deployed commit b59541ace443f72e92504773c18f96427c7bc421 establishes:
+
+- The deployed get_research_summary implementation fetched a Binance latest trade and then Binance Spot klines. It had no Bybit candle fallback in that deployed version. Bybit was not an alternative source on that historical route.
+- The latest-trade request's ExchangeDataError was caught and retained as trade_error, but the subsequent Binance kline request was still attempted. The Binance adapter used a shared process-level lock/cooldown across recent-trade and kline calls.
+- The deployed _upstream_http_error mapped Binance upstream HTTP 418 and 429 to the public research-summary HTTP 503. Other ExchangeDataError statuses were mapped to HTTP 502.
+- The deployed Binance adapter classified HTTP 418/429 as rate-limit/IP-restriction responses and, if Retry-After was absent, applied a shared 120-second cooldown for 418 or 60-second cooldown for 429. A rate-limit response on the earlier trade request could therefore put the later kline request, and then other symbols' requests, inside the same cooldown.
+- The deployed publisher retried each summary request after a fixed eight seconds and did not respect or preserve the response Retry-After header. The observed second request for each symbol is approximately eight seconds after its first request.
+
+### Strongest root-cause hypothesis (not proven)
+
+The most consistent explanation is that Binance returned HTTP 418 or 429 to the Render service, possibly on the initial recent-trade request, and the shared Binance cooldown then caused the following kline requests for all five symbols to fail. The historical API code would expose those provider statuses as HTTP 503. The publisher's fixed eight-second retry would occur during the 60/120-second cooldown and could not recover the scan. The fact that all five requests returned 503 over a roughly 43-second window is consistent with one venue-wide cooldown.
+
+This is a stronger, code-path-based hypothesis than the earlier broad guess that both Binance and Bybit failed. It is still **not a proven upstream status**: the historic publisher discarded response bodies and Retry-After, and the Render logs contain only the Uvicorn completion status. No 418 vs 429 value or provider body can be recovered from those log lines. Do not report this as a confirmed provider-side root cause.
+
+### Separate hourly-report proxy failures
+
+The same Render log window recorded HTTP 503 for /api/v1/research/hourly/latest and /api/v1/research/hourly/history. At the deployed commit these routes proxied private GitHub report files and returned 503 when GITHUB_RESEARCH_READ_TOKEN was absent, when GitHub rate/access errors were mapped to 503, or when GitHub was unreachable. No environment variable values or secrets were read in this audit. Those proxy responses are a separate publication/display path and do not identify the cause of the five summary-endpoint failures.
+
+Read-only error-level logs and text searches for Binance, Bybit, ExchangeDataError and Retry-After returned no additional entries for the historical interval. No upstream response body is available.
+
+### Corrective work on PR #121
+
+The PR branch preserves provider HTTP bodies/status/Retry-After, distinguishes 418/429 from transient 5xx, and shares a venue-wide cooldown. Binance 418 pauses Binance requests and permits independent Bybit Spot sourcing with separate candles and same-venue trades; 403/429/451 remain fail-closed. The publisher honours bounded Retry-After backoff. These changes address the likely failure mechanism, but current live API tests are still required to verify behavior.
+
+## Production 418 finding and independent-provider recovery — 2026-12-25
+
+The owner supplied a live Render UI audit (25 December 2026, local +05:45) showing Binance HTTP 418 for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT on each of 1h, 4h and 1d. All five rows had zero completed candles, no source, and unavailable/stale trade references; the UI suppressed fallback. The owner also observed fresh Coinbase BTC/ETH spot observations and a loaded CoinPaprika catalogue. Bybit's direct Render routes were not independently verified in that audit. These observations are owner-supplied production evidence, not an automated test performed by this PR.
+
+Interpretation: Binance 418 is a Binance egress-IP ban/rate-limit condition. The adapter must honor Retry-After, maintain a venue-wide cooldown, and make no further Binance network calls while the ban is active. Do not rotate IPs, disguise requests, or retry early. This does not require the entire research service to fail if another exchange is independently available and permitted. Bybit Spot can be queried as its own source, with its own timestamps, candles, trade event, validation, and attribution; it must never be used as a proxy for Binance data. Coinbase is a separate available observation source for supported products only and must not be assumed to support all five requested symbols.
+
+The PR now implements this distinction:
+- Binance 418 triggers independently attributed Bybit Spot candle failover in the 1h research-summary route.
+- The multi-timeframe route also permits Bybit candle failover after a Binance 418; Binance 403, 429 and 451 remain fail-closed and do not trigger alternate-provider access.
+- For Bybit candles, the latest trade must also come from Bybit. Cross-venue candle/trade mixing remains rejected.
+- The Binance adapter's shared 418 cooldown remains in force; subsequent symbols do not send more Binance requests during the ban.
+- If Bybit is unavailable, stale, incomplete, or rate-limited, the API returns unavailable/partial diagnostics and never claims fresh success.
+- Tests were added for 418-to-Bybit failover in both research-summary and multi-timeframe paths, including same-venue trade provenance. These tests are added but have not yet executed in CI.
+
+Owner-reported production coverage at audit time: 0/5 Binance scans fresh; 5/5 Binance requests returned 418; 2/2 Coinbase BTC/ETH spot observations were live-verified. Bybit status from Render remained unverified. No production deployment was performed.
+
+## 418 cooldown default and successful-fallback provenance — 2026-12-25
+
+The PR branch now uses a 259,200-second (three-day) default cooldown for HTTP 418 when the provider omits Retry-After, rather than the previous 120-second default. This is deliberately conservative because the owner-reviewed Binance documentation describes bans that can extend to three days. If Retry-After is present, its full value is honored instead. Tests were added for this default on both adapters. When Bybit independently supplies valid data after Binance 418, the successful research-summary report now retains the Binance upstream status and Retry-After in request metadata and the candle fallback object, rather than losing the restriction details when the HTTP response succeeds.

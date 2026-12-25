@@ -76,6 +76,11 @@ class TTLCache:
                 if state["users"] == 0 and self._key_locks.get(key) is state:
                     self._key_locks.pop(key, None)
 
+    def delete(self, key: Hashable) -> bool:
+        """Invalidate one cached value without disturbing unrelated keys."""
+        with self._guard:
+            return self._entries.pop(key, None) is not None
+
     def clear(self):
         """Clear cached values; in-flight loads may still populate the cache."""
         with self._guard:

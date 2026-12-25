@@ -1,5 +1,36 @@
 # Website Completion Master Checklist
 
+## P0 — Hourly research scan: runner and schedule blocker
+
+**NOT VERIFIED COMPLETE.** Detailed trace is in `docs/research/RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md`.
+
+- Latest exact-head GitHub Actions run inspected: `51812577070`, job `160180785115`, head `99d70e3bff6805f77b7130bd91007c931af2fc46`. Job data has `runner_id=0`, empty runner/group names, `runner_group_id=0`, requested label `ubuntu-latest`, `steps=[]`, and no downloadable logs (`BlobNotFound`); it failed within 9 seconds before checkout or tests.
+- One rerun of the previous exact-head job also failed with the same runner/group zero and no steps. This is a hosted-runner allocation failure, not a code/test failure or test pass. GitHub public status showed Actions operational/no public Dec 25 incident; account/workspace budget, billing, policy or runner backend cause remains unknown.
+- Owner action: check GitHub account/organization Billing & licensing, Actions included usage/budgets, spending caps and payment/policy notices. If no visible cause, contact GitHub Support with run `51812577070`, job `160180785115`, `runner_id=0`, empty runner group, `steps=[]` and `BlobNotFound`. No paid upgrade or runner change is authorized.
+- Local isolated harness: 25 publisher/cache/cached-report tests passed. It is a copied source/test subset, not full repo pytest or exact-head CI.
+- Render Cron is not free (Render free service types exclude Cron; Cron service minimum $1/month). Free external HTTP schedulers can only ping the API; they cannot run this Python publisher or commit the durable `latest.json`/history archive, and their timing is not guaranteed. No external scheduler account was created or configured.
+- GitHub hourly cron remains declared only on draft PR #121. Main remains manual-dispatch-only. No actual scheduled run on main is verified.
+- Historical Render evidence still supports—but does not prove—a Binance 418/429 shared-cooldown root cause. Current live endpoint results for the five symbols remain unverified. Issue #120 remains open; production remains unchanged and auto-deploy disabled.
+
+
+## P0 — Hourly research scan reliability (2026-12-25)
+
+**Status: NOT VERIFIED COMPLETE.** Detailed evidence: `docs/research/RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md` and `docs/research/RESEARCH_SCAN_HTTP_503_DIAGNOSTIC_2026-12-25.md`.
+
+- [x] PR #121 adds structured Binance/Bybit diagnostics, Retry-After/backoff, restriction-safe fallback, exchange-time candle integrity checks, same-venue trade freshness, exact five-symbol scan counts, stale cache invalidation, bounded request/lock behavior, diagnostic report persistence and an hourly cron declaration on the PR branch.
+- [x] Historical Render logs recovered 10 HTTP 503 responses from the December 24 deployed research-summary routes: each of BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT failed twice. Each retry was about 8 seconds later.
+- [x] Historical deployed code inspection shows the December 24 route was Binance-only and mapped Binance HTTP 418/429 to public HTTP 503. The old Binance adapter had a process-wide cooldown and the publisher retried after 8 seconds. This makes a Binance rate-limit/IP restriction followed by shared cooldown the strongest hypothesis, but exact 418 vs 429 remains unproven because response bodies and Retry-After were not archived.
+- [x] Isolated local publisher/cache/helper harness: 25 focused tests passed. The harness uses copied source/test subsets under `/tmp/cldn-check`; it is not the full repository test suite.
+- [ ] Obtain an allocated Actions runner and pass full backend and frontend suites on the final exact PR head.
+- [ ] Verify current Render API results independently for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT, capturing HTTP responses/headers, provider detail, candle coverage, source venue and event-time freshness.
+- [ ] Run the publisher end-to-end against live data and inspect the actual generated latest/history/last-successful report.
+- [ ] Activate and verify a real scheduled workflow run on `main`. The cron declaration is on the unmerged PR branch; main remains manual-dispatch-only.
+- [ ] Sequence overlapping PRs #119, #118 and #117 before merge.
+- [ ] Obtain explicit production-deployment approval; only then deploy and verify the exact live SHA.
+
+Current blockers: GitHub Actions jobs continue to fail before executing steps; live Render/Binance/Bybit API requests are inaccessible from this verification environment due DNS/request-path limitations. Issue #120 remains open. Do not mark complete.
+
+
 **Last updated:** 2026-12-25  
 **Repository:** `subediujwal/crypto-live-data-network`  
 **Active development branch:** `main`  
@@ -150,11 +181,15 @@ These four items were explicitly added by the owner and are urgent. Inspect the 
 - [ ] Ensure accessible labels, focus states, semantic headings and readable contrast.
 
 ### Step 8 — Scheduling, history and operations (P2)
-- [ ] Audit the current hourly research workflow and establish whether it is manual-only or scheduled; do not assume the schedule works.
+- [x] Audit current main: the hourly archive workflow is manual-only; draft PR #121 adds a best-effort hourly cron but is not active until approved and merged.
+- [x] PR #121 adds bounded transient retries, upstream HTTP body/Retry-After retention, exact five-symbol coverage counts, and a preserved last-successful snapshot.
+- [x] PR #121 makes the hourly publisher save partial/unavailable diagnostics before marking the Actions run unsuccessful; research-only archive commits skip the full test workflow.
+- [x] PR #121 adds exchange-server-time candle finality, strict OHLCV and interval-continuity checks, stale-candle rejection, and restriction-safe fallback in the research-summary route.
+- [ ] Obtain an allocated GitHub Actions runner and execute the full backend/frontend test suite; repeated jobs currently fail before any step with runner_id=0.
+- [ ] Verify fresh live API results for all five configured symbols and confirm the scheduled archive writes actual evidence.
 - [ ] Evaluate free-tier workflow limits, quotas, concurrency, artifact expiry and persistence before relying on GitHub Actions or Render Free.
-- [ ] Add durable history only with verified retention and recovery semantics.
-- [ ] Monitor source failures, stale data, rate limits, job duration and missed schedules without exposing secrets.
-- [ ] Add a documented recovery procedure for failed scheduled reports and stale last-good snapshots.
+- [ ] Verify the last-successful snapshot and recovery behavior after a real partial/unavailable scan.
+- [ ] Obtain explicit production deployment approval and verify the deployed commit after CI and live scans pass.
 
 ### Step 9 — Security, access and licensing (P0 release gate)
 - [ ] Decide whether the website/API is public, private or split into public research and authenticated owner-only tools.
@@ -388,17 +423,17 @@ No production deploy, paid service, subscription, secret handling or trading act
 
 ### Hourly Analysis audit evidence
 
-- `.github/workflows/hourly-research.yml` has `workflow_dispatch` only; there is no cron schedule.
-- `scripts/publish_hourly_research.py` writes `docs/research/latest.json` and history into the private API repository. The public React repository cannot read this private archive directly.
-- Current main's `/api/v1/research/hourly/latest` and `/history` endpoints use an on-demand process-local cache/history. Render Free sleep/restarts clear that state.
-- The old API web UI describes a scheduled report and next scheduled check, although the workflow is manual-only and the API endpoint is on-demand. The labels are misleading.
+- Current main's `.github/workflows/hourly-research.yml` remains `workflow_dispatch` only. Draft PR #121 adds an hourly schedule and preserves the last complete snapshot, but is not active on main.
+- PR #121 updates `scripts/publish_hourly_research.py` to retain upstream HTTP details and Retry-After, retry only transient failures, validate the full 5-symbol report evidence, and write `latest.json`, `history.json`, and `last-successful.json`.
+- Current main's `/api/v1/research/hourly/latest` and `/history` endpoints use an on-demand process-local cache/history. Render Free sleep/restarts clear that state; PR #121 adds exact scan counts and last-attempt/success/complete timestamps to the on-demand report.
+- PR #121 also changes `/api/v1/research/summary/{symbol}` to use Binance exchange server time, verify completed-candle finality, reject stale/short/non-contiguous or invalid OHLCV windows, and only use Bybit fallback for eligible failures. Binance 403/451 restrictions fail closed without trying another venue.
 - The committed `docs/research/latest.json` currently reports an unavailable snapshot generated 2026-12-24 17:52 UTC; its five requested market summaries each returned HTTP 503. Render request logs around the same period show 503 responses from the summary endpoints. This is a real production-data blocker, not proof of an indicator calculation defect.
 - Do not add a public hourly schedule or publish more market data until provider redistribution terms and the private/public repository boundary are reviewed. No paid cron service or subscription is authorized.
 
 ### Technical Analysis audit evidence
 
 - Current main's public `/api/v1/analysis/binance/{symbol}` path uses the shared Binance analysis payload built without an explicit Binance server-time reference and without candle continuity/interval-close validation.
-- `/api/v1/research/summary/{symbol}`, which feeds hourly research, likewise requests candles without exchange server time and does not apply the strict continuity check before indicator analysis.
+- Current main's `/api/v1/research/summary/{symbol}` still lacks server-time and strict continuity validation. Draft PR #121 implements these controls, but it is unmerged and untested because Actions cannot allocate a runner.
 - The old API UI's technical indicator renderer calls `.toFixed()` directly on returned values; missing/null indicator values can throw and hide the panel instead of rendering an unavailable state.
 - Python's `app/analysis/indicators.py` uses Wilder-style RSI/ATR smoothing. The React Futures research engine uses arithmetic-window RSI/ATR calculations, so the two frontends currently do not share the same indicator methodology.
 - The React research engine's candle parser checks OHLC validity and completed status but does not validate expected interval close time or continuity. Missing hourly bars can therefore be treated as adjacent observations.
@@ -660,3 +695,27 @@ Implementation branch is draft work only; the live site is unchanged.
 - [ ] End-user browser verification of the rendered dark theme and fingerprinted CSS/JS responses is still pending. The available web retrieval client cannot access this Render host; ask owner to open the site and hard-refresh once, then inspect Render request logs for the new asset URLs if further proof is needed.
 - [ ] GitHub Actions runner allocation remains unavailable; automated pytest/CI checks were not executed. Eight independent source-level static checks passed earlier, but must not be represented as automated tests.
 - Note: production release was intentionally made at the owner's explicit request despite the disclosed CI and browser-visual verification gaps.
+
+## Merge sequencing note — research scanner
+
+PRs #117/#118/#119 overlap PR #121 across `app/main.py`, exchange adapters, candle validation, tests, publisher or schedule. #118 is stacked on `fix/technical-analysis-server-time`; #117/#119 are based on an older main SHA; #121 is based on current main. Do not merge or retarget any of them until runner allocation, exact-head tests and live API verification are resolved. See `docs/research/RESEARCH_SCAN_RELIABILITY_AUDIT_2026-12-25.md` for the path-level overlap and recommended sequence.
+
+
+## Latest scanner verification — 2026-12-25 16:22 UTC
+
+Supersedes the earlier 25-test local checkpoint: the isolated copied-source harness now reports **32 passed in 0.17s** after publisher fallback-provenance, candle sample-count, permanent restriction (403/418/451), and transient HTTP 500 retry tests were included. This is not the full repository suite or exact-head CI.
+
+Latest PR #121 head at this checkpoint: `91557fb1fad21fb3b780d36aa27cc9e94aa71698`. Exact-head Actions still fails before steps with runner/group ID 0, empty names and `steps=[]` (run `51813542497` on previous code head `d27c015a3682fc29a02ec7b6e7da2268ce6c1382`; latest DNS/log path also blocks live verification).
+
+Direct DNS resolution failed for the Render API host, Binance `data-api.binance.vision`, and Bybit `api.bybit.com`. Web retrieval also could not open the research-summary and exchange-time URLs. This proves only this execution environment cannot reach them, not that the services are down.
+
+Issue #120 remains open. Current five-symbol scans remain unverified; main's workflow remains manual-dispatch-only; cron is only on PR #121. Production stays on the previous live commit, with auto-deploy disabled and no deployment performed.
+
+
+## Production Binance HTTP 418 audit — 2026-12-25
+
+The owner subsequently verified the live Render UI for all five configured symbols across 1h/4h/1d: all five returned Binance HTTP 418, zero completed candles, no source and suppressed fallback. Coinbase BTC/ETH spot observations were fresh at the time of the owner audit; Bybit direct Render endpoints remain unverified. This supersedes the earlier uncertainty about whether the provider-side status was 418 vs 429, while preserving that no raw JSON endpoint response was independently captured here.
+
+PR #121 now proposes independent Bybit Spot failover after Binance 418, with Binance held in its shared IP-ban cooldown and a fresh same-venue Bybit trade required. It does not retry or proxy Binance. Binance 403/429/451 remain fail-closed. Added tests cover the research-summary and multi-timeframe 418 failover paths, but they have not executed successfully. Latest exact-head Actions run 51815070689 / job 160188751844 still failed before runner allocation (runner_id=0, no steps).
+
+See `docs/research/RESEARCH_SCAN_FINAL_AUDIT_2026-12-25.md`. Main's workflow remains manual-only; cron is present only on draft PR #121. No production deployment has occurred; auto-deploy is disabled.
