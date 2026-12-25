@@ -420,7 +420,7 @@ class BinanceFuturesResearchAdapter:
         minimum = self._finite(min_quote_volume)
         if minimum is None or minimum < 0:
             raise ValueError("min_quote_volume must be a finite non-negative number")
-        cache_key = ("FUTURES_SCALPING_CANDIDATES", f"USDT:{minimum:g}", limit)
+        cache_key = ("FUTURES_SCALPING_CANDIDATES", f"USDT:{minimum:.15g}", limit)
         with self._lock_for_key(cache_key):
             now = time.monotonic()
             with self._cache_lock:
