@@ -115,3 +115,11 @@ This section supersedes the earlier SHA/run values above:
 - Latest code/test-head Actions run: `51816032608`, job `160191826261`, head `3ce917cc92a4682ca66213b6c36184efcf8b5bce`. It failed before runner assignment with `runner_id=0`, no runner name and zero steps. No test process started.
 - The PR now also updates the public signal builder to accept homogeneous same-venue Bybit evidence, exposes the actual Bybit reference-price source, and includes primary fallback status/Retry-After diagnostics. Regression assertions cover this path and the original Binance 418 response body.
 - The Render service remains Free, one instance, auto-deploy disabled. Latest deploy remains `dep-dcn6puks728c73dd8d2g` at `f36c456d9daba2ee373a981953fba6f6c0f85a5e`. No PR code has been deployed.
+
+## Latest exact-head verification status — 2026-12-25 16:41 UTC
+
+- Current code/test branch head at this update: `08ffedb41059390c102811d3fa92a916abb3d80a`.
+- Latest Actions run on that exact head: `51816224689`, job `160192439168`; it completed as failure before runner assignment (`runner_id=0`, no runner name, zero steps). No tests ran.
+- The same-venue signal builder now validates homogeneous Binance or Bybit Spot evidence, exposes the actual selected exchange, and carries fallback status, upstream body, and Retry-After into signal diagnostics. Existing Binance-specific diagnostic wording remains covered by the regression tests.
+- The 418 failover regression tests cover hourly summary fallback, multi-timeframe fallback, same-venue trade freshness, fallback attribution, and retained Binance status/Retry-After/body. They are still unexecuted due the runner blocker.
+- Production remains on Render deploy `dep-dcn6puks728c73dd8d2g` / commit `f36c456d9daba2ee373a981953fba6f6c0f85a5e`; auto-deploy remains disabled.
