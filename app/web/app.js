@@ -143,7 +143,8 @@ function renderTopCoins(){
   const received=coin.received_at?new Date(coin.received_at).toLocaleString():"receipt time unavailable";
   const assetId=String(coin.id||"");
   const assetName=/^[a-z0-9-]{1,120}$/.test(assetId)?'<a class="coin-research-link" href="/asset/'+encodeURIComponent(assetId)+'?rank='+encodeURIComponent(coin.market_cap_rank)+'" target="_blank" rel="noopener noreferrer">'+safe(coin.name)+'</a>':safe(coin.name);
-  return '<tr><td class="pair">#'+safe(coin.market_cap_rank)+'</td><td class="asset">'+coinLogo(coin)+'<span class="coin-name">'+assetName+'</span> <span class="pair">'+safe(coin.symbol)+'</span></td><td>'+fmt(coin.price_usd)+'</td><td>'+compactUsd(coin.market_cap_usd)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+changeText+'</td><td><span class="tag">AGGREGATED · NOT LIVE-VERIFIED</span><small class="coin-time">Provider: '+safe(updated)+'<br>Received: '+safe(received)+'</small></td></tr>';
+  const rowStatus=Array.isArray(coin.missing_fields)&&coin.missing_fields.length?"PARTIAL · NOT LIVE-VERIFIED":"AGGREGATED · NOT LIVE-VERIFIED";
+  return '<tr><td class="pair">#'+safe(coin.market_cap_rank??"—")+'</td><td class="asset">'+coinLogo(coin)+'<span class="coin-name">'+assetName+'</span> <span class="pair">'+safe(coin.symbol)+'</span></td><td>'+fmt(coin.price_usd)+'</td><td>'+compactUsd(coin.market_cap_usd)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+changeText+'</td><td><span class="tag">'+rowStatus+'</span><small class="coin-time">'+(coin.missing_fields?.length?"Missing: "+safe(coin.missing_fields.join(", "))+"<br>":"")+'Provider: '+safe(updated)+'<br>Received: '+safe(received)+'</small></td></tr>';
  }).join("");
  $("top-coins-page-label").textContent="Page "+topCoinsPage+" of "+pages+" · showing "+(start+1)+"–"+(start+visible.length)+" of "+topCoinsData.length;
  $("top-coins-prev").disabled=topCoinsPage<=1;
