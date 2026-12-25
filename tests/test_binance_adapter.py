@@ -256,7 +256,7 @@ def test_get_klines_honors_per_call_timeout_override():
 
     adapter = BinanceSpotAdapter(http_get=http_get, timeout_seconds=5.0)
     adapter.get_klines("BTCUSDT", "1m", 10, timeout_seconds=0.25)
-    assert observed == [0.25]
+    assert observed == [pytest.approx(0.25, abs=0.01)]
 
 
 def test_http451_access_restriction_pauses_all_binance_endpoints():

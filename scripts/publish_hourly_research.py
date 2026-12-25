@@ -12,12 +12,16 @@ from email.utils import parsedate_to_datetime
 import json
 from pathlib import Path
 import random
+import sys
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
-from app.analysis.candles import parse_utc_time
+# Run as `python scripts/...`, only scripts/ is on the import path.
+sys.path.append(str(Path(__file__).resolve().parents[1]))
+
+from app.analysis.candles import parse_utc_time  # noqa: E402
 
 SYMBOLS = ("BTCUSDT", "ETHUSDT", "BNBUSDT", "XRPUSDT", "SOLUSDT")
 TIMEFRAME = "1h"

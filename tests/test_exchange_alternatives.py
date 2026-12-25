@@ -87,7 +87,7 @@ def test_bybit_klines_reject_unsuccessful_or_inconsistent_provider_data():
     try:
         adapter.get_klines("BTCUSDT", "1h")
     except ExchangeDataError as exc:
-        assert "unsuccessful kline response" in str(exc)
+        assert "retCode 10001" in str(exc)
     else:
         raise AssertionError("Expected Bybit error response to be rejected")
 
