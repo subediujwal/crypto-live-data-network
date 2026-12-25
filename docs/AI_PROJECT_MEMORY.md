@@ -103,3 +103,13 @@ Build a reliable, secure cryptocurrency market-data and research workspace for C
 - Verification limitation: GitHub Actions exact-head run 51766287625 failed before runner allocation; job 160032903888 has steps=null. Automated tests were NOT executed and must not be reported as passed. Prior source-level syntax/static checks remain the only local verification.
 - Post-deploy discrepancy requiring follow-up: the web retrieval inspection of the public root URL still returned the previous research-first homepage content even after Render reported the new commit live. This may be retrieval/cache staleness, but end-user browser rendering has not yet been independently confirmed. Ask owner to hard-refresh / use a private tab and capture screenshot if old view persists; then inspect actual response/cache/static asset paths before further changes.
 - Do not redeploy for documentation-only commits; Render autoDeploy is off. Do not modify the separate New-research repository.
+
+
+## 2026-12-25 — Bybit Spot 1h/4h/6h regression coverage expansion
+- Continued from current main commit f68c0899146cceadf22e15695b90d58fb5ed0d92 on draft PR #123 / branch feat/public-bybit-1h-4h-6h-signal. The branch was 15 commits ahead and 0 behind main before this follow-up.
+- Source review confirmed the endpoint requests only Bybit Spot 1h, 4h and 6h candles plus a same-symbol Bybit Spot recent trade; it checks exchange/server and receipt timestamps, candle alignment/continuity/finality/OHLCV, trade freshness, and fails closed to HOLD. The route is read-only and has no execution capability.
+- Added focused regression cases in tests/test_bybit_signal.py for wrong venue/symbol/timeframe/category, candle gaps and finality mismatch, malformed OHLCV including booleans/NaN, server timestamp mismatch/missing clock, wrong/future/stale trade identity and event/receipt skew.
+- Test-only commit: 7dfaa59886f5dbac855561778579e4e856a6cd86. These tests have NOT been executed in a local test runtime or CI. The exact-head workflow lookup returned no run at the time of this note; do not report them as passing.
+- Live Bybit API smoke verification is NOT DONE. No market prices or eligible coin are certified by this implementation review. No production merge, deployment, paid resource or trading action occurred.
+- Release blockers remain: exact-head pytest and frontend suite execution, live Bybit read-only smoke test with advancing source timestamps, provider data-access/licensing review for public/AI processing, and owner approval before any production release.
+- Separate PR #116 private AI memory workspace remains draft and runtime-unconfigured; its credentials/encryption key have not been added to Render. Do not combine or deploy that feature as part of PR #123.
