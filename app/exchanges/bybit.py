@@ -100,7 +100,7 @@ class BybitAdapter:
 
         parsed = []
         for row in rows:
-            if not isinstance(row, dict) or row.get("symbol") not in (None, normalized):
+            if not isinstance(row, dict) or str(row.get("symbol") or "").strip().upper() != normalized:
                 raise ExchangeDataError("Bybit recent trade did not match the requested symbol.")
             if isinstance(row.get("time"), bool):
                 raise ExchangeDataError("Bybit returned an invalid recent-trade timestamp.")
@@ -179,7 +179,18 @@ class BybitAdapter:
                 f"Bybit returned an unsuccessful kline response{': ' + str(message) if message else ''}."
             )
         result = payload.get("result")
-        rows = result.get("list") if isinstance(result, dict) else None
+        if not isinstance(result, dict):
+            raise ExchangeDataError("Bybit returned a malformed kline result.")
+        response_symbol = result.get("symbol")
+        response_category = result.get("category")
+        if (
+            not isinstance(response_symbol, str)
+            or response_symbol.strip().upper() != normalized
+            or not isinstance(response_category, str)
+            or response_category.strip().lower() != category
+        ):
+            raise ExchangeDataError("Bybit kline response did not match the requested symbol or category.")
+        rows = result.get("list")
         if not isinstance(rows, list) or not rows:
             raise ExchangeDataError("Bybit returned no kline records.")
 
