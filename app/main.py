@@ -1162,11 +1162,13 @@ def get_multi_timeframe_analysis(
                 "deadline_exceeded": any(item.get("deadline_exceeded") is True for item in results),
             }
         if not successful:
+            retry_after = binance_ban_error.retry_after if binance_ban_error is not None else None
+            headers = {"Retry-After": retry_after} if retry_after else None
             raise HTTPException(status_code=503, detail={
-                "error": "No timeframe data could be retrieved and validated from Binance or Bybit.",
+                "error": "No timeframe data could be retrieved and validated from the enabled research providers.",
                 "server_time_error": server_time_error, "results": results,
                 "deadline_seconds": MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS,
-            })
+            }, headers=headers)
         exchanges = sorted({item["exchange"] for item in successful})
         return {
             "results": results, "exchanges": exchanges,
@@ -1463,7 +1465,7 @@ def get_research_summary(
                         "data_status": "unavailable",
                     },
                     "data_status": "unavailable", "fallback_attempted": False,
-                }) from primary_error
+                }, headers={"Retry-After": primary_error.retry_after} if primary_error.retry_after else None) from primary_error
             try:
                 market = bybit_adapter.get_klines(symbol, interval, limit, category="spot")
                 validate_market_window(market)
