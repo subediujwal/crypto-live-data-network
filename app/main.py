@@ -879,7 +879,7 @@ def get_homepage_market_signals() -> dict:
         results = []
         for symbol, future in futures.items():
             try:
-                results.append(future.result(timeout=MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS + 3))
+                results.append(future.result(timeout=MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS + 13))
             except FutureTimeoutError:
                 future.cancel()
                 results.append({
