@@ -104,7 +104,7 @@ async function loadHourlyResearch(force=false){
  hourlyResearchLoading=true;
  try{
   const stamp=Date.now();
-  const report=await get(HOURLY_RESEARCH_URL+"?t="+stamp,{timeoutMs:90000});
+  const report=await get(HOURLY_RESEARCH_URL+"?t="+stamp,{timeoutMs:135000});
   if(report.report_type!=="hourly_market_research"||!Array.isArray(report.reports))throw new Error("Research report has an unsupported format.");
   renderHourlyResearch(report);
   try{
