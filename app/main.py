@@ -894,6 +894,15 @@ def get_research_summary(
         except ValueError:
             raise
         except ExchangeDataError as primary_error:
+            if primary_error.status_code in (403, 418, 429, 451):
+                raise HTTPException(status_code=503, detail={
+                    "error": "Binance access or rate restriction detected; Bybit fallback was not attempted.",
+                    "binance": {"error": str(primary_error), "upstream_status": primary_error.status_code,
+                                "retry_after": primary_error.retry_after},
+                    "bybit": {"skipped": True, "reason": "Provider access/rate restrictions are never bypassed through another venue."},
+                    "data_status": "unavailable",
+                    "restricted_provider": True,
+                }) from primary_error
             try:
                 market = bybit_adapter.get_klines(symbol, interval, limit, category="spot")
                 gap = continuity_error(
@@ -904,8 +913,14 @@ def get_research_summary(
                 if gap:
                     raise ExchangeDataError("Bybit candle window failed continuity validation: " + gap)
                 fallback_used = True
-            except ValueError:
-                raise
+            except ValueError as fallback_validation_error:
+                raise HTTPException(status_code=503, detail={
+                    "error": "Binance candle retrieval failed and Bybit cannot serve the requested interval or symbol.",
+                    "binance": {"error": str(primary_error), "upstream_status": primary_error.status_code,
+                                "retry_after": primary_error.retry_after},
+                    "bybit": {"error": str(fallback_validation_error), "upstream_status": None},
+                    "data_status": "unavailable",
+                }) from fallback_validation_error
             except ExchangeDataError as fallback_error:
                 raise HTTPException(status_code=503, detail={
                     "error": "Neither Binance nor Bybit returned a complete, interval-aligned candle window.",
