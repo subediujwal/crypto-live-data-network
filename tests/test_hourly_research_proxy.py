@@ -129,6 +129,28 @@ def test_hourly_report_exposes_stale_observation_without_promoting_to_fresh(monk
     assert body["last_complete_scan_at"] is None
 
 
+def test_hourly_scan_deadline_marks_unattempted_symbols_unavailable(monkeypatch):
+    _reset_cache(monkeypatch)
+    monkeypatch.setattr(main, "HOURLY_RESEARCH_SCAN_DEADLINE_SECONDS", 0.0)
+    calls = []
+
+    def should_not_run(symbol, interval, limit):
+        calls.append(symbol)
+        return _summary(symbol, verified=True)
+
+    monkeypatch.setattr(main, "get_research_summary", should_not_run)
+    response = client.get("/api/v1/research/hourly/latest")
+    body = response.json()
+    assert response.status_code == 200
+    assert calls == []
+    assert body["status"] == "unavailable"
+    assert body["scan_deadline_seconds"] == 0.0
+    assert body["scan_counts"]["symbols_requested"] == 5
+    assert body["scan_counts"]["symbols_scanned_successfully"] == 0
+    assert body["scan_counts"]["symbols_failed"] == 5
+    assert {item["failure_class"] for item in body["errors"]} == {"scan_deadline_exceeded"}
+
+
 def test_hourly_latest_returns_bounded_retry_after_when_another_scan_holds_lock(monkeypatch):
     monkeypatch.setattr(main, "HOURLY_RESEARCH_LOCK_WAIT_SECONDS", 0.01)
     assert main._hourly_research_lock.acquire(blocking=False)
