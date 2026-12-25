@@ -724,3 +724,11 @@ Implementation branch is draft work only; the live site is unchanged.
 - PR #116 private-memory feature remains draft/open/unmerged. Its latest observed PR run 51802371388 / job 160148319249 and push run 51802374404 / job 160148329410 both failed before runner allocation with runner_id=0, empty runner_name and steps=[]. No tests ran on the updated global documentation head.
 - No-cost unblock remains a functioning GitHub-hosted runner or owner-authorized local checkout/runtime with Python 3.11+ and Node 22. Do not buy runner capacity, change billing, or weaken workflow/security settings.
 - Both PRs remain drafts; production main/Render configuration remain unchanged. No secrets, spend, orders or deployment have occurred.
+
+
+### 2026-12-25 — Private-memory storage error classification
+- Corrected encrypted GitHub snapshot write handling: HTTP 409 is treated as a SHA/concurrent-write conflict; HTTP 422 and other non-success statuses now fail closed as storage unavailable instead of incorrectly telling the user to reload and retry.
+- Added regression coverage for HTTP 422 on an existing encrypted snapshot. Existing 409 conflict regression remains.
+- Commit: `a2b445a4e28626496235486b406c2cd263da32bb` on `feat/private-ai-memory-workspace-20261225`, draft PR #116.
+- Exact-head GitHub Actions run was not visible at audit time. Prior exact-head jobs failed before runner allocation; no test execution is claimed. Full pytest/Node verification remains NOT VERIFIED.
+- Evidence and blocker recorded in issue #112. No merge, deployment, spending, secrets or production changes.
