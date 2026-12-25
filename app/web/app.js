@@ -43,13 +43,16 @@ function renderHourlyResearch(report){
  const fresh=Number(counts.symbols_with_verified_recent_trade??0);
  const unverified=Number(counts.symbols_with_unverified_freshness??Math.max(0,scanned-fresh));
  const fallback=Number(counts.fallback_symbols??0);
+ const reportCacheStatus=String(report.cache_status||"unknown").toUpperCase();
+ const reportCacheAge=Number(report.cache_age_seconds);
+ const cacheLabel=reportCacheStatus+" CACHE"+(Number.isFinite(reportCacheAge)?" · "+Math.round(reportCacheAge)+"s":"");
  const sourceNames=Array.isArray(report.sources)?report.sources.filter(Boolean):[];
  const sourceLabel=sourceNames.length?sourceNames.map(value=>String(value).toUpperCase()).join(" + "):"No verified source";
  $("research-generated-at").textContent=researchDate(report.generated_at)+" (local time)";
  $("research-next-at").textContent=next?researchDate(next.toISOString())+(Date.now()>next.getTime()?" · overdue":" · approximate")+" (cache)":"Not available";
  const ageState=ageMs>2*3600000?"REPORT STALE":ageMs>75*60000?"REPORT AGING":"";
  const state=ageState||String(report.status||"unknown").toUpperCase();
- $("research-status").textContent=state+" · candles "+scanned+"/"+requested+" · fresh trades "+fresh+"/"+requested;
+ $("research-status").textContent=state+" · candles "+scanned+"/"+requested+" · fresh trades "+fresh+"/"+requested+" · "+cacheLabel;
  const errors=Array.isArray(report.errors)?report.errors:[];
  const statusCopy=report.status==="completed"
   ?"All requested symbols have valid candle coverage and fresh same-venue trade observations."
@@ -78,7 +81,10 @@ function renderHourlyResearch(report){
   const eventAge=quality.recent_trade_age_ms??trade?.freshness?.age_ms??trade?.source_age_ms;
   const candleAge=candles.latest_completed_candle_age_ms;
   const fallbackUsed=item.request?.fallback_used===true;
-  return '<article class="research-card"><div class="research-card-head"><div><b>'+safe(item.request?.symbol||"Unknown pair")+'</b><small>'+safe(venue)+' · '+safe(item.request?.timeframe||"1h")+' candles'+(fallbackUsed?' · FALLBACK':'')+'</small></div><span class="research-pill '+(verified?"verified":"unverified")+'">'+itemState+'</span></div><strong class="research-price">'+fmt(price,"USDT")+'</strong><small class="research-price-label">'+priceLabel+'</small><div class="research-metrics"><div><span>TREND</span><b>'+safe(trend)+'</b></div><div><span>RSI · 14</span><b>'+(Number.isFinite(rsi)?rsi.toFixed(1):"—")+'</b></div><div><span>20-CANDLE MOMENTUM</span><b class="'+(momentum>0?"positive":momentum<0?"negative":"")+'">'+(Number.isFinite(momentum)?(momentum>0?"+":"")+momentum.toFixed(2)+"%":"—")+'</b></div><div><span>BREAKOUT</span><b>'+safe(breakout)+'</b></div></div><div class="research-card-foot"><span>Trade event: '+safe(eventTime)+'</span><span>Event age: '+(eventAge!=null&&Number.isFinite(Number(eventAge))?safe(Math.round(Number(eventAge))+" ms"):"Unavailable")+'</span><span>Completed candle age: '+(candleAge!=null&&Number.isFinite(Number(candleAge))?safe(Math.round(Number(candleAge))+" ms"):"Unavailable")+'</span><span>Candles received: '+safe(candleTime)+'</span><span>Historical candle analysis · not a prediction</span></div></article>';
+  const candleCacheStatus=String(item.request?.candle_cache_status||"unknown").toUpperCase();
+  const candleCacheAge=Number(item.request?.candle_cache_age_seconds);
+  const candleCacheLabel=" · candle cache "+candleCacheStatus+(Number.isFinite(candleCacheAge)?" "+Math.round(candleCacheAge)+"s":"");
+  return '<article class="research-card"><div class="research-card-head"><div><b>'+safe(item.request?.symbol||"Unknown pair")+'</b><small>'+safe(venue)+' · '+safe(item.request?.timeframe||"1h")+' candles'+(fallbackUsed?' · FALLBACK':'')+safe(candleCacheLabel)+'</small></div><span class="research-pill '+(verified?"verified":"unverified")+'">'+itemState+'</span></div><strong class="research-price">'+fmt(price,"USDT")+'</strong><small class="research-price-label">'+priceLabel+'</small><div class="research-metrics"><div><span>TREND</span><b>'+safe(trend)+'</b></div><div><span>RSI · 14</span><b>'+(Number.isFinite(rsi)?rsi.toFixed(1):"—")+'</b></div><div><span>20-CANDLE MOMENTUM</span><b class="'+(momentum>0?"positive":momentum<0?"negative":"")+'">'+(Number.isFinite(momentum)?(momentum>0?"+":"")+momentum.toFixed(2)+"%":"—")+'</b></div><div><span>BREAKOUT</span><b>'+safe(breakout)+'</b></div></div><div class="research-card-foot"><span>Trade event: '+safe(eventTime)+'</span><span>Event age: '+(eventAge!=null&&Number.isFinite(Number(eventAge))?safe(Math.round(Number(eventAge))+" ms"):"Unavailable")+'</span><span>Completed candle age: '+(candleAge!=null&&Number.isFinite(Number(candleAge))?safe(Math.round(Number(candleAge))+" ms"):"Unavailable")+'</span><span>Candles received: '+safe(candleTime)+'</span><span>Historical candle analysis · not a prediction</span></div></article>';
  }).join("");
  $("research-results").innerHTML=cards||'<div class="empty">No successful market reports in this run.</div>';
  if(errors.length){
