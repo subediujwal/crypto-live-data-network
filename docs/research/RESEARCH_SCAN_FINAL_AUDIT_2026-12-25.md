@@ -102,3 +102,7 @@ Latest Render deploy inspected: `dep-dcn6puks728c73dd8d2g`, live, commit `f36c45
 ### 418 cooldown and fallback diagnostics refinement
 
 If Binance or Bybit returns HTTP 418 without a Retry-After header, the PR branch now applies a conservative 259,200-second (three-day) cooldown, matching the maximum ban duration described in the owner-supplied Binance documentation review. An explicit Retry-After is always honored instead. Successful Bybit fallback reports retain the primary Binance upstream status and Retry-After in both request metadata and the candle fallback object. Regression assertions cover the 418 status and Retry-After provenance. These changes are untested until CI runs.
+
+### Multi-timeframe signal-builder compatibility
+
+A further code-path audit found the public signal report builder still hard-coded Binance-only validation even after the multi-timeframe fetcher could retrieve Bybit candles and a Bybit trade. The PR now accepts homogeneous, same-venue Binance or Bybit Spot evidence, requires the trade source to match that venue, and reports the actual source exchange in the reference-price object. Bybit multi-timeframe rows now explicitly carry exchange-server-time completion provenance. A regression test asserts complete candle coverage, a fresh same-venue Bybit trade, and Bybit attribution after a Binance 418. This test remains unexecuted until CI can allocate a runner.
