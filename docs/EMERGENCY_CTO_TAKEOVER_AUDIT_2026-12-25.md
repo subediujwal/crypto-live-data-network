@@ -189,7 +189,7 @@ Every tool must return source, symbol, venue, timeframe, source timestamp, recei
 
 - Main-head push runs `51817737583` and `51814950347` completed as failures.
 - Their jobs returned `steps=null`; no test command executed.
-- PR #123 exact-head runs `51821337259`, `51823438515`, `51823443782`, `51824827960` (push), and `51824830437` (pull request) failed with `steps=null` and no job logs. PR #124 run `51824978144`, PR #126 consolidated-head run `51825137398`, and PR #127 expanded-head run `51825024559` have the same no-step/no-log failure. PR #125 run `51823934429` and earlier PR #126 run `51824198074` also failed before steps; PR #125 is now closed as superseded. These match the previously documented runner-allocation blocker in issue #112; no test assertion has run.
+- PR #123 exact-head runs `51821337259`, `51823438515`, `51823443782`, `51824827960` (push), and `51824830437` (pull request) failed with `steps=null` and no job logs. PR #124 runs `51824978144` and latest `51825250702`, PR #126 consolidated-head run `51825137398`, and PR #127 expanded-head runs `51825024559` and latest `51825286330` have the same no-step/no-log failure. PR #125 run `51823934429` and earlier PR #126 run `51824198074` also failed before steps; PR #125 is now closed as superseded. These match the previously documented runner-allocation blocker in issue #112; no test assertion has run.
 - These results are runner provisioning/allocation failures, not test assertion failures. They are **not** evidence that tests pass or fail.
 
 ### Local execution
