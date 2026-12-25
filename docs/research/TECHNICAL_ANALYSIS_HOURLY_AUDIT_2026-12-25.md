@@ -116,3 +116,10 @@ Verification remains static only; no Actions run was returned for this exact hea
 - Latest PR #90 head: `0b7832502fcc5b8388fcb4da28f51d8ca4a9db3d`.
 - GitHub Actions run `51716580638` reached completed/failure, but its job had zero executed steps and no retrievable logs; the step list is empty. It did not run the newly added archive tests or the backend suite.
 - No code test result can be claimed. Keep PR #90 draft and do not merge/deploy. Continue static review and seek a no-cost runner; do not purchase or upgrade GitHub/Render services.
+
+
+## Latest publisher integrity review — 2026-12-25
+
+The hourly publisher now rejects Bybit fallback even when its response includes a valid exchange timestamp; the API labels that clock as `bybit_response_server_time`, while the Binance-only archive requires actual Binance Spot venue and `exchange_server_time`. Publisher checks include request/window venue, no fallback, completed-only flags, at least 34 completed candles and indicator samples, timezone-aware timestamps, last close not later than exchange time, last completed hourly close no more than 3,660 seconds old, and historical candles not live-verified. Regression tests cover Bybit fallback, stale candles, missing provenance, insufficient sample, naive timestamp and last-good report preservation. The timezone assertion was aligned with the actual validator error text.
+
+Latest source/test head: `bc8e124daf82d740e655521c78cb9319278362b7`. Actions run `51717579412` was queued; previous run `51717572869` failed before steps/logs. Tests remain unexecuted; PR #90 stays draft.
