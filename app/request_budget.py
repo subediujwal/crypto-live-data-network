@@ -37,6 +37,7 @@ class GlobalRequestBudgetRule:
 DEFAULT_GLOBAL_REQUEST_BUDGETS = (
     GlobalRequestBudgetRule("coin-research", "/api/v1/coin-research/", 6, 60),
     GlobalRequestBudgetRule("futures-research", "/api/v1/research/binance-futures/", 12, 60),
+    GlobalRequestBudgetRule("futures-scalping", "/api/v1/analysis/futures-scalping/", 6, 60),
     GlobalRequestBudgetRule("market-signal", "/api/v1/analysis/signal/", 6, 60),
     GlobalRequestBudgetRule("analysis-candles", "/api/v1/analysis/binance/", 30, 60),
     GlobalRequestBudgetRule("analysis-candles", "/api/v1/analysis/multi-timeframe/", 30, 60),
