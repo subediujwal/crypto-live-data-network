@@ -664,7 +664,7 @@ class BinanceFuturesResearchAdapter:
                 "order_book": book, "mark_funding": mark,
                 "open_interest": sections["open_interest"],
                 "server_time": sections["server_time"],
-                "request_count": 8, "cache_status": "fresh", "cache_age_seconds": 0,
+                "endpoint_attempt_count": 8, "cache_status": "fresh", "cache_age_seconds": 0,
                 "limitations": [
                     "Only completed 1m, 5m and 15m Binance USD-M Futures candles are considered.",
                     "Candle completion requires Binance server time; no local-clock fallback is eligible.",
