@@ -411,6 +411,8 @@ def get_research_summary(
                 or market.get("symbol") != normalized
                 or market.get("timeframe") != interval):
             raise ExchangeDataError("Research candle venue, symbol or timeframe identity did not match the request.")
+        if any(not market.get(field) for field in ("received_at", "source", "source_url", "timestamp_semantics")):
+            raise ExchangeDataError("Research candle response is missing required source/receipt metadata.")
 
         candles = market.get("candles")
         continuity_problem = continuity_error(
@@ -543,7 +545,7 @@ def get_research_summary(
             ],
         }
     except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        raise HTTPException(status_code=502, detail={"error": str(exc), "data_status": "invalid_provider_data"}) from exc
     except ExchangeDataError as exc:
         raise _upstream_http_error(exc, "research market-data provider") from exc
 
