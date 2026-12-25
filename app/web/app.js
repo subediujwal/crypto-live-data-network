@@ -871,7 +871,7 @@ function openResource(id){
  if(id==="futures-research"){$("futures-research-status").textContent="Ready. Press Load Futures research to request a fresh snapshot; no data is fetched automatically.";}
  if(id==="market-signals")$("market-signal-status").textContent="Ready. Enter a Binance Spot pair and request a source-verified three-timeframe report.";
  if(id==="futures-scalping")$("futures-scalping-status").textContent="AI Future Trade ready. Enter a Binance USD-M USDT perpetual symbol and request a rules-based research run.";
- if(id==="markets")loadGlobalCoins();
+ if(id==="markets"){loadGlobalCoins();if(!topCoinsData.length&&!topCoinsLoading)loadTopCoins();}
  if(id==="top-coins")loadTopCoins();
  if(id==="overview"){loadHealth();loadPrices();}
  if(id==="exchange-comparison")loadExchangeSnapshots();
