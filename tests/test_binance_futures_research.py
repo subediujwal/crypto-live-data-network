@@ -487,19 +487,57 @@ def test_futures_scalping_candidate_universe_is_cached_and_validates_limit():
         adapter.get_scalping_candidates(min_quote_volume=True)
 
 
-def test_futures_scalping_candidate_cache_drops_tickers_that_become_stale():
-    adapter = BinanceFuturesResearchAdapter(http_get=lambda *_: b"[]")
+def test_futures_scalping_candidate_cache_refreshes_instead_of_returning_partial_stale_list():
+    calls = []
+    now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+
+    def http_get(url, timeout):
+        calls.append(url)
+        path = urlparse(url).path
+        if path.endswith("exchangeInfo"):
+            payload = {"symbols": []}
+        elif path.endswith("ticker/24hr"):
+            payload = []
+        else:
+            payload = {"serverTime": now_ms}
+        return json.dumps(payload).encode()
+
+    adapter = BinanceFuturesResearchAdapter(http_get=http_get)
     old = (datetime.now(timezone.utc) - timedelta(minutes=2)).isoformat()
     adapter._cache[("FUTURES_SCALPING_CANDIDATES", "USDT:10000000", 5)] = (time.monotonic(), {
         "server_time": datetime.now(timezone.utc).isoformat(),
         "candidates": [{"symbol": "BTCUSDT", "source_timestamp": old, "source_age_ms": 0}],
         "returned_candidates": 1, "stale_or_invalid_tickers_excluded": 0,
     })
+
     report = adapter.get_scalping_candidates(limit=5)
-    assert report["cache_status"] == "cached"
+    assert report["cache_status"] == "fresh"
     assert report["candidates"] == []
     assert report["returned_candidates"] == 0
-    assert report["stale_or_invalid_tickers_excluded"] == 1
+    assert len(calls) == 3
+
+
+def test_futures_scalping_candidate_cache_refreshes_when_cached_server_time_is_invalid():
+    calls = []
+    now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+
+    def http_get(url, timeout):
+        calls.append(url)
+        path = urlparse(url).path
+        payload = {"symbols": []} if path.endswith("exchangeInfo") else (
+            [] if path.endswith("ticker/24hr") else {"serverTime": now_ms}
+        )
+        return json.dumps(payload).encode()
+
+    adapter = BinanceFuturesResearchAdapter(http_get=http_get)
+    adapter._cache[("FUTURES_SCALPING_CANDIDATES", "USDT:10000000", 5)] = (time.monotonic(), {
+        "server_time": "not-a-timestamp", "candidates": [],
+        "returned_candidates": 0, "stale_or_invalid_tickers_excluded": 0,
+    })
+
+    report = adapter.get_scalping_candidates(limit=5)
+    assert report["cache_status"] == "fresh"
+    assert len(calls) == 3
 
 
 def test_futures_scalping_candidate_universe_stops_if_server_time_is_unavailable():
