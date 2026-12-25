@@ -76,6 +76,15 @@ class TTLCache:
                 if state["users"] == 0 and self._key_locks.get(key) is state:
                     self._key_locks.pop(key, None)
 
+    def set(self, key: Hashable, value: T) -> None:
+        """Store a caller-validated value and refresh its TTL."""
+        stored_at = time.monotonic()
+        with self._guard:
+            self._entries[key] = (stored_at, deepcopy(value))
+            self._entries.move_to_end(key)
+            while len(self._entries) > self.max_entries:
+                self._entries.popitem(last=False)
+
     def clear(self):
         """Clear cached values; in-flight loads may still populate the cache."""
         with self._guard:
