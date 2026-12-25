@@ -1371,3 +1371,11 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Frontend regression test added to tests/frontend_market_data.test.cjs. CSS includes responsive layout for mobile and desktop. Static tests and browser behavior remain unverified until CI/browser execution is available.
 - The latest observed failed Actions run 51776835369 targeted code head b85b32b38901076ddca1dfad926331caf1587bdb. Workflow job detail lookup returned 404 and no steps/logs were available; treat as NOT VERIFIED. A further run 51776840923 was queued. Recheck Actions for the exact current branch head before any merge.
 - Remaining: inspect final diff for frontend/backend issues; obtain real CI execution; test screen and batch endpoints against Binance from an authorized test/development environment; browser-smoke desktop/mobile; confirm scan cursor and coverage behavior; add durable aggregate scan-run status if feasible within free-tier limits; only then seek release approval. PR #103 remains draft and no production deployment has occurred.
+
+
+## 2026-12-25 — Exact scanner UI head CI blocker
+
+- Exact feature head `03a7eababee1e7fccc3647b9b2a4e11580a2f5a8` was checked by Actions run `51776924881`; run conclusion failure. Job `160067120451` returned steps=null; job-log download returned 404 / BlobNotFound. No tests ran or no test steps are exposed; do not infer source-level failure or pass. Automated verification remains NOT VERIFIED.
+- PR comment `8064544857` documents the evidence. Avoid more duplicate Actions attempts until runner allocation becomes available. The PR is still draft.
+- Latest code/UI implementation in the feature branch includes dynamic universe, all-symbol 24h screen, ranked market list, per-symbol ticker gaps, bounded cursor-based research batches, responsive UI, sessionStorage cursor/results and regression tests. Latest code head before the documentation-only CI note: `03a7eababee1e7fccc3647b9b2a4e11580a2f5a8`; latest code changes are unchanged by the following docs-only commits.
+- Remaining blockers: exact tests need a functioning runner/local Python environment; browser visual/interaction testing; live test endpoint verification; no durable server checkpoint/aggregate run record; scope is Binance Spot USDT only. PR #103 stays draft; do not merge/deploy without verification and explicit release approval.
