@@ -584,3 +584,11 @@ Known gaps:
 - The publisher now rejects reports unless the Binance candle window declares `completion_time_reference=exchange_server_time`, `completed_candles_only=true`, at least 34 completed candles and a last completed close timestamp.
 - Current Render API deployment `b59541ace443f72e92504773c18f96427c7bc421` uses local receipt time for candle completion and does not return the required exchange-server-time metadata. It must not be used for a “verified hourly” public archive.
 - API PR #90 adds the required server-time and continuity metadata. Its full test suite has not run because the private repository runner failed before steps. Do not deploy or re-enable the hourly schedule until PR #90 is fully tested and explicitly approved for deployment.
+
+
+## 2026-12-25 — Render/API deployment gate for hourly archive
+
+- Rechecked Render API service crypto-live-data-network-api (srv-dcme15bl550s738dak50): Free plan, one instance, Singapore, autoDeploy=no, public access allowlist, branch main.
+- Latest live Render deploy remains commit b59541ace443f72e92504773c18f96427c7bc421, created 2026-12-24 17:42 UTC. It does not contain PR #90's strict server-time/continuity changes.
+- The separate New-research hourly archive workflow is currently manual-only (workflow_dispatch); its hourly schedule was explicitly paused in New-research main commit f6346c2a38aa9b7961b088c3597ec7f65549f819 pending API verification.
+- Do not merge/deploy API PR #90 or re-enable the hourly schedule without exact-head tests, explicit production deployment authorization, and a successful manual archive run confirming exchange-server-time completed candles. No deployment performed.
