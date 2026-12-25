@@ -1330,3 +1330,13 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Render confirms the new instance started, passed `/api/v1/health` checks, and returned HTTP 200 for its root-page health request. No user-originated request for the new fingerprinted asset URLs has yet appeared in the logs, so actual client-side rendering remains pending confirmation.
 - GitHub Actions run `51767951275` failed before runner allocation: job `160038259784` has `steps=[]`, `runner_id=0`, and no runner name. Automated tests were NOT executed; do not claim they passed. The regression test is committed at `tests/test_homepage_cache_busting.py`.
 - Next verification: owner should open the production homepage once after this release. Check Render logs for HTTP 200 on the two fingerprinted static asset URLs; if they appear, the browser fetched the new CSS and JavaScript. Ask the owner whether the redesigned dark dashboard is now visible. Do not make another deployment unless evidence shows a remaining defect.
+
+
+## 2026-12-25 — all-pages dark theme
+- User explicitly asked for every website window/page to look like the homepage dark theme.
+- Implementation is on `feat/unified-dark-theme-all-pages`, draft PR #105: https://github.com/subediujwal/crypto-live-data-network/pull/105
+- Shared dark tokens and overrides were appended to `app/web/styles.css` for all `body[data-view]` views, including top bar, menus, search, cards, tables, inputs, chart/research/coin panels and mobile nav. Homepage dark styling remains unchanged.
+- `app/web/index.html` stylesheet query changed to `?v=unified-dark-20261225`.
+- Confirmed current `app.js` sets data-view for normal navigation, `/asset/:id` and `/coin/:symbol` paths. This covers SPA views and individual profile/chart routes.
+- No app JS/API logic changed. PR is 2 commits ahead of main and changes only CSS and HTML (before this doc sync).
+- Latest feature commit `1ddda0b59d6db710d47caabbdb7b8ad5b786b4be` has no GitHub Actions workflow run returned. Automated tests and browser visual checks remain outstanding. Do not merge or deploy until checks and visual review pass; production deployment requires separate explicit authorization.
