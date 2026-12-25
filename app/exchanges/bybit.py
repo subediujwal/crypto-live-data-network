@@ -46,7 +46,7 @@ class BybitAdapter:
                         return max(1.0, seconds)
                 except (TypeError, ValueError, OverflowError):
                     pass
-        return 300.0 if status_code in (403, 451) else 120.0 if status_code == 418 else 60.0
+        return 300.0 if status_code in (403, 451) else 259_200.0 if status_code == 418 else 60.0
 
     def _request_bytes(self, url: str, timeout: float) -> bytes:
         """Bound queue wait and network time by one per-request deadline."""
