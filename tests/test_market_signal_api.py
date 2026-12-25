@@ -351,6 +351,11 @@ def test_research_batch_rejects_cursor_from_a_different_screen_snapshot(monkeypa
     assert response.json()["detail"]["data_status"] == "cursor_snapshot_mismatch"
     missing_token = client.get("/api/v1/scanner/binance-spot/research-batch?offset=0&batch_size=1")
     assert missing_token.status_code == 422
+    with pytest.raises(main.HTTPException) as out_of_range:
+        main.get_binance_spot_research_batch(
+            offset=2, batch_size=1, screen_generated_at="2026-12-25T12:00:00+00:00"
+        )
+    assert out_of_range.value.status_code == 422
 
 
 
