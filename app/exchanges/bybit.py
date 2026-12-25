@@ -184,6 +184,11 @@ class BybitAdapter:
             "source_timestamp": event_time.isoformat(),
             "received_at": received.isoformat(),
             "source_age_ms": age_ms,
+            "freshness": {
+                "age_ms": age_ms,
+                "max_age_ms": max_age_seconds * 1000,
+                "reason": "Bybit execution event timestamp compared with local receipt time.",
+            },
             "timestamp_semantics": "Bybit recent-trade time is the exchange execution event timestamp in milliseconds.",
             "data_status": "verified_recent_trade" if verified else "stale_recent_trade",
             "live_verified": verified,
