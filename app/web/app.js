@@ -296,6 +296,7 @@ function analysisIndicatorRows(analysis){
  const a=analysis&&typeof analysis==="object"?analysis:{};
  return [
   ["SAMPLE SIZE",analysisNumber(a.sample_size,0)],
+  ["LATEST CLOSE",analysisNumber(a.latest_close)],
   ["RSI · 14",analysisNumber(a.rsi_14)],
   ["MACD",analysisNumber(a.macd,3)],
   ["MACD SIGNAL",analysisNumber(a.macd_signal,3)],
