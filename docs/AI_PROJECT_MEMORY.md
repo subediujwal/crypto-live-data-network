@@ -116,3 +116,12 @@ Build a reliable, secure cryptocurrency market-data and research workspace for C
 - Verification status: NOT VERIFIED. The focused storage/API tests and full backend/frontend suite have not yet executed. GitHub Actions runner allocation is an existing blocker (runner_id=0, no steps). No CI pass is claimed.
 - ChatGPT connection: the existing connected GitHub app remains the immediate supported route for project docs. Direct custom-MCP connections are not available on the owner's current Free plan per current OpenAI help documentation; the REST/OpenAPI surface is a foundation for a future eligible MCP app, not a claimed live ChatGPT connection.
 - Next: local checkout/runtime or healthy no-cost GitHub runner is needed to run exact-head tests; then conduct code/security review. Owner-side secrets and a deployment approval are required before verifying hosted private memory.
+
+
+## 2026-12-25 — Private memory PR #116 and exact-head CI checkpoint
+
+- Draft PR #116: https://github.com/subediujwal/crypto-live-data-network/pull/116, base main, branch feat/private-ai-memory-workspace-20261225, exact head 637238f42fc102e79372da267a1c7be802547e55. PR is open and unmerged; production remains untouched.
+- Compare against main: 29 commits ahead, 0 behind, 23 changed files. The diff includes the encrypted private store/API, private memory UI, dedicated tests, dependencies, request budgets and setup/documentation updates.
+- Exact-head push run 51800950816 / job 160143802227 completed failure before runner allocation: runner_id=0, runner_name empty, steps=[]. No checkout, install, pytest, Node syntax check or frontend test ran.
+- Exact-head PR run 51801121750 / job 160144355854 was queued at the latest status check, with runner_id and steps not yet assigned. Recheck it before reporting; no CI pass is claimed.
+- Required owner assistance remains a no-cost check of repository/account Actions enablement and hosted runner capacity, or an authorized local checkout/runtime capable of Python 3.11+ and Node 22. Do not purchase capacity or change billing/secrets.
