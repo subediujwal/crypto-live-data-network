@@ -240,6 +240,7 @@ def test_research_summary_does_not_fallback_to_bybit_when_provider_access_is_dis
         main.get_research_summary("BTCUSDT", interval="1h", limit=50)
 
     assert caught.value.status_code == 503
+    assert caught.value.headers["Retry-After"] == "120"
     assert caught.value.detail["fallback_attempted"] is False
     assert caught.value.detail["bybit"]["provider_access_enabled"] is False
     assert caught.value.detail["data_status"] == "unavailable"
