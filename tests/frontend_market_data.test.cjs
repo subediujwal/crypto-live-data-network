@@ -434,3 +434,19 @@ test("homepage treats missing 24h changes as unavailable and excludes them from 
   assert.match(elements.get("home-losers").innerHTML, /BET/);
   assert.doesNotMatch(elements.get("home-losers").innerHTML, /BTC|USDT|MISS/);
 });
+
+
+test("Futures scalping workspace uses the dedicated USD-M 1m/5m/15m research API", () => {
+  assert.match(html, /id="futures-scalping"/);
+  assert.match(html, /id="futures-scalping-symbol"/);
+  assert.match(html, /id="futures-scalping-run"/);
+  assert.match(html, /BINANCE USD-M FUTURES · 1M \/ 5M \/ 15M/);
+  assert.match(source, /async function loadFuturesScalping\(\)/);
+  assert.match(source, /\/api\/v1\/analysis\/futures-scalping\//);
+  assert.match(source, /binance_usdm_futures_scalping_research/);
+  assert.match(source, /futures-scalping-run.*addEventListener\("click",loadFuturesScalping\)/);
+  assert.match(source, /HOLD · no eligible setup/);
+  assert.match(source, /STOP LOSS/);
+  assert.match(source, /TAKE PROFIT 1/);
+  assert.match(source, /execution_enabled/);
+});
