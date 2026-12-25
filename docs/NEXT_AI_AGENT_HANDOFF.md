@@ -1,5 +1,17 @@
 # Next AI Agent Handoff — Crypto Live Data Network
 
+## Active continuation checkpoint — 2026-12-25 (read before older history)
+
+- Active working branch: feat/technical-hourly-data-integrity; backend PR #90 is open, draft, unmerged and undeployed. The existing top-of-file "verified from GitHub main" summary below is historical main-branch context, not the active feature-branch state.
+- Global coin directory and individual profile API routes on this branch have been migrated from the old CoinLore/CoinPaprika directory paths to the CoinGecko adapter. CoinGecko slugs are now accepted for /asset/{slug} and /api/v1/coin-research/{slug}; legacy Top 10,000 routes return 410 without calling the old adapters.
+- Partial-data behavior has been hardened in the adapter and UI: missing market fields produce partial/unavailable status, partial profile sections are displayed with an explicit warning, and no missing values are inferred. Dashboard attribution/copy now identifies CoinGecko as the directory source. CoinLore MCP report rendering is a separate optional section, not the directory adapter.
+- Tests added/updated: adapter empty/partial data tests, API route slug/fail-closed/legacy-route tests, and frontend partial-state/attribution tests. No full test suite has run on the current branch head. Actions attempts 51727509623 and 51727516520 failed before runner allocation (runner_id=0, zero steps/no logs); this is an infrastructure/runner failure, not a test assertion result.
+- Render API service remains on main, auto-deploy OFF, Free plan; no deployment has been triggered. Live API probes could not be verified with the available reader.
+- Critical rights gate: CoinGecko API attribution does not itself authorize re-hosting its API responses as a public JSON feed or supplying a third-party AI service. The user's non-commercial purpose is not sufficient by itself. Confirm website display, server-side processing and AI inference/feed rights before enabling public/ChatGPT access. Do not silently fall back to CoinLore or CoinPaprika. CoinMarketCap Basic is a possible replacement candidate, but requires a key configured by the owner in Render and terms confirmation; no key exists in current service-level variable listing.
+- Next actions: (1) inspect exact current branch head and all modified files; (2) run tests in a no-cost environment that actually allocates a runner, without spending/plan upgrades; (3) resolve provider licence/access model; (4) independently review PR #90; (5) only then request explicit deployment authorization. Keep PR draft and production untouched until all gates pass.
+
+
+
 **Current status — 2026-12-25 (verified from GitHub main)**
 
 - Repository: `subediujwal/crypto-live-data-network`; active branch: `main`.
