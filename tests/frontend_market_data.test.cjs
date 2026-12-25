@@ -103,9 +103,9 @@ test("top-100 section loads paginated aggregated market-cap rankings and labels 
   assert.match(html, /id="top-coins-next"/);
   assert.match(html, /id="top-coin-rows"/);
   assert.match(html, /MARKET CAP · USD/);
-  assert.match(source, /sourceCredit=data\.fallback_for/);
-  assert.match(source, /Data provided by CoinLore/);
-  assert.match(source, /Powered by CoinPaprika/);
+  assert.match(source, /const sourceCredit=/);
+  assert.match(source, /Data provided by CoinGecko/);
+  assert.doesNotMatch(source, /Powered by CoinPaprika/);
   assert.match(source, /top-coins-source"\)\.innerHTML=sourceDescription/);
 });
 
@@ -203,7 +203,7 @@ test("Top 10,000 browser directory is removed while global catalogue search and 
   assert.match(html, /id="coin-research"/);
 });
 
-test("Global header search uses the global CoinLore catalogue, not a preloaded Top 10,000 snapshot", () => {
+test("Global header search uses the global CoinGecko catalogue, not a preloaded Top 10,000 snapshot", () => {
   assert.match(source, /async function loadGlobalSearchSuggestions/);
   assert.match(source, /\/api\/v1\/coins\?/);
   assert.match(source, /setTimeout\(\(\)=>loadGlobalSearchSuggestions\(term,requestId\),350\)/);
@@ -317,11 +317,11 @@ test("CoinLore MCP report adds support, resistance, benchmark correlation, forec
 });
 
 
-test("global asset directory uses keyless CoinLore search and honest search limits", () => {
-  assert.match(source, /CoinLore keyless global asset catalogue/);
+test("global asset directory uses CoinGecko search and honest search limits", () => {
+  assert.match(source, /CoinGecko global asset catalogue/);
   assert.match(source, /data\.search_limited/);
   assert.match(source, /provider search capped at 20/);
-  assert.doesNotMatch(source, /CoinGecko global asset catalogue/);
+  assert.doesNotMatch(source, /CoinLore keyless global asset catalogue/);
   assert.match(source, /class="global-coin-row" data-coin-id=/);
   assert.match(source, /globalCoinRows\.addEventListener\("click"/);
   assert.match(source, /globalCoinRows\.addEventListener\("keydown"/);
@@ -332,8 +332,8 @@ test("global asset directory uses keyless CoinLore search and honest search limi
 
 test("Top 100 provider credits use the distinct compliant attribution style", () => {
   assert.match(source, /class="provider-attribution"/);
-  assert.match(source, /Powered by CoinPaprika/);
-  assert.match(source, /Data provided by CoinLore/);
+  assert.match(source, /Data provided by CoinGecko/);
+  assert.doesNotMatch(source, /Data provided by CoinLore/);
   assert.match(cssForTest, /\.provider-attribution\{font-size:13\.333px!important/);
 });
 
