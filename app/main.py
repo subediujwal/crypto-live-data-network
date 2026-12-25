@@ -209,6 +209,67 @@ def _hourly_research_history_entry(report: dict) -> dict:
     }
 
 
+def _hourly_trade_event_is_fresh(item: dict, now: datetime | None = None) -> bool:
+    """Independently verify same-symbol, same-venue event-time freshness."""
+    if not isinstance(item, dict):
+        return False
+    request_info = item.get("request")
+    quality = item.get("data_quality")
+    trade = item.get("market_observation")
+    candles = item.get("candle_window")
+    if (
+        not isinstance(request_info, dict)
+        or not isinstance(quality, dict)
+        or quality.get("recent_trade_live_verified") is not True
+        or not isinstance(trade, dict)
+        or not isinstance(candles, dict)
+    ):
+        return False
+    symbol = request_info.get("symbol")
+    if (
+        symbol not in HOURLY_RESEARCH_SYMBOLS
+        or trade.get("live_verified") is not True
+        or trade.get("data_status") != "verified_recent_trade"
+        or trade.get("symbol") != symbol
+        or trade.get("exchange") != candles.get("exchange")
+        or request_info.get("exchange") != candles.get("exchange")
+    ):
+        return False
+    event_time = parse_utc_time(trade.get("source_timestamp"))
+    received_time = parse_utc_time(trade.get("received_at"))
+    if event_time is None or received_time is None:
+        return False
+    current_time = now or datetime.now(timezone.utc)
+    age_ms = (current_time - event_time).total_seconds() * 1000
+    receipt_age_ms = (current_time - received_time).total_seconds() * 1000
+    if not -5_000 <= age_ms <= 30_000 or receipt_age_ms < -5_000:
+        return False
+    freshness = trade.get("freshness")
+    if isinstance(freshness, dict):
+        declared_age = freshness.get("age_ms")
+        max_age = freshness.get("max_age_ms")
+    else:
+        declared_age = trade.get("source_age_ms")
+        max_age = 30_000
+    if (
+        isinstance(declared_age, bool) or not isinstance(declared_age, (int, float))
+        or isinstance(max_age, bool) or not isinstance(max_age, int)
+        or not 1 <= max_age <= 30_000
+        or not -5_000 <= age_ms <= max_age
+        or abs((received_time - event_time).total_seconds() * 1000 - declared_age) > 2_000
+    ):
+        return False
+    try:
+        price = float(trade.get("price"))
+        size = float(trade.get("size"))
+    except (TypeError, ValueError, OverflowError):
+        return False
+    return (
+        price > 0 and size > 0
+        and price < float("inf") and size < float("inf")
+    )
+
+
 def _hourly_cached_report_has_fresh_trade_events(report: dict) -> bool:
     """Fail closed on incomplete cached reports and expired same-venue trade events."""
     if not isinstance(report, dict):
@@ -217,12 +278,15 @@ def _hourly_cached_report_has_fresh_trade_events(report: dict) -> bool:
     if status not in {"completed", "partial", "unavailable"}:
         return False
     reports = report.get("reports")
-    if not isinstance(reports, list):
+    errors = report.get("errors")
+    if not isinstance(reports, list) or not isinstance(errors, list):
         return False
 
     expected_symbols = set(HOURLY_RESEARCH_SYMBOLS)
     seen_symbols = set()
-    if status == "completed" and len(reports) != len(HOURLY_RESEARCH_SYMBOLS):
+    if status == "completed" and (
+        len(reports) != len(HOURLY_RESEARCH_SYMBOLS) or errors
+    ):
         return False
 
     now = datetime.now(timezone.utc)
@@ -230,59 +294,25 @@ def _hourly_cached_report_has_fresh_trade_events(report: dict) -> bool:
         if not isinstance(item, dict):
             return False
         request_info = item.get("request")
-        quality = item.get("data_quality")
         if not isinstance(request_info, dict):
             return False
         symbol = request_info.get("symbol")
         if symbol not in expected_symbols or symbol in seen_symbols:
             return False
         seen_symbols.add(symbol)
-
-        is_fresh = isinstance(quality, dict) and quality.get("recent_trade_live_verified") is True
-        if status == "completed" and not is_fresh:
+        quality = item.get("data_quality")
+        is_claimed_fresh = (
+            isinstance(quality, dict)
+            and quality.get("recent_trade_live_verified") is True
+        )
+        if status == "completed" and not is_claimed_fresh:
             return False
-        if not is_fresh:
-            continue
-
-        trade = item.get("market_observation")
-        candles = item.get("candle_window")
-        if not isinstance(trade, dict) or not isinstance(candles, dict):
-            return False
-        if (
-            trade.get("live_verified") is not True
-            or trade.get("data_status") != "verified_recent_trade"
-            or trade.get("symbol") != symbol
-            or trade.get("exchange") != candles.get("exchange")
-        ):
-            return False
-        event_time = parse_utc_time(trade.get("source_timestamp"))
-        received_time = parse_utc_time(trade.get("received_at"))
-        if event_time is None or received_time is None:
-            return False
-        age_ms = (now - event_time).total_seconds() * 1000
-        receipt_age_ms = (now - received_time).total_seconds() * 1000
-        if not -5_000 <= age_ms <= 30_000 or receipt_age_ms < -5_000:
-            return False
-        freshness = trade.get("freshness")
-        if isinstance(freshness, dict):
-            declared_age = freshness.get("age_ms")
-            max_age = freshness.get("max_age_ms")
-        else:
-            declared_age = trade.get("source_age_ms")
-            max_age = 30_000
-        if (
-            isinstance(declared_age, bool) or not isinstance(declared_age, (int, float))
-            or isinstance(max_age, bool) or not isinstance(max_age, int)
-            or not 1 <= max_age <= 30_000
-            or not -5_000 <= age_ms <= max_age
-            or abs((received_time - event_time).total_seconds() * 1000 - declared_age) > 2_000
-        ):
+        if is_claimed_fresh and not _hourly_trade_event_is_fresh(item, now):
             return False
 
     if status == "completed":
         return seen_symbols == expected_symbols
     return True
-
 
 def _generate_hourly_research_snapshot() -> dict:
     started_at = datetime.now(timezone.utc).isoformat()
@@ -301,7 +331,19 @@ def _generate_hourly_research_snapshot() -> dict:
                 })
             break
         try:
-            reports.append(get_research_summary(symbol, interval="1h", limit=HOURLY_RESEARCH_CANDLES))
+            summary = get_research_summary(
+                symbol, interval="1h", limit=HOURLY_RESEARCH_CANDLES,
+            )
+            request_info = summary.get("request") if isinstance(summary, dict) else None
+            if not isinstance(request_info, dict) or request_info.get("symbol") != symbol:
+                raise HTTPException(
+                    status_code=502,
+                    detail={
+                        "error": "Research API returned a mismatched or missing symbol identity.",
+                        "data_status": "unavailable",
+                    },
+                )
+            reports.append(summary)
         except HTTPException as exc:
             detail = exc.detail
             message = detail.get("error", str(detail)) if isinstance(detail, dict) else str(detail)
@@ -343,10 +385,11 @@ def _generate_hourly_research_snapshot() -> dict:
         ),
         None,
     )
+    freshness_checked_at = datetime.now(timezone.utc)
     fresh_symbols = {
         item.get("request", {}).get("symbol")
         for item in reports
-        if item.get("data_quality", {}).get("recent_trade_live_verified") is True
+        if _hourly_trade_event_is_fresh(item, freshness_checked_at)
     }
     verified_fresh = len(fresh_symbols)
     unverified_freshness = len(reports) - verified_fresh
@@ -368,7 +411,7 @@ def _generate_hourly_research_snapshot() -> dict:
         item.get("request", {}).get("symbol"): {
             **item,
             "data_status": (
-                "fresh" if item.get("data_quality", {}).get("recent_trade_live_verified") is True
+                "fresh" if _hourly_trade_event_is_fresh(item, freshness_checked_at)
                 else "stale_or_unverified"
             ),
         }
@@ -416,7 +459,7 @@ def _generate_hourly_research_snapshot() -> dict:
                 or "No fresh, same-venue event timestamp was verified.",
             }
             for item in reports
-            if item.get("data_quality", {}).get("recent_trade_live_verified") is not True
+            if not _hourly_trade_event_is_fresh(item, freshness_checked_at)
         ],
         "limitations": [
             "The dashboard generates this snapshot on demand and caches it for up to one hour only when all five symbols have valid candles and verified fresh same-venue trades; partial or unavailable snapshots retry sooner.",
