@@ -114,3 +114,25 @@ def test_bybit_http_error_preserves_retry_after_and_upstream_body(monkeypatch):
     assert caught.value.status_code == 429
     assert caught.value.retry_after == "17"
     assert caught.value.response_detail == {"retCode": 10006, "retMsg": "Too many visits"}
+
+
+def test_bybit_rate_limit_sets_shared_cooldown_across_endpoints():
+    calls = []
+    payload = {
+        "retCode": 10006, "retMsg": "Too many visits",
+        "result": {"list": []},
+    }
+    adapter = BybitAdapter(
+        http_get=lambda url, timeout: calls.append(url) or json.dumps(payload).encode(),
+    )
+    with pytest.raises(ExchangeDataError) as first:
+        adapter.get_recent_trade("BTCUSDT")
+    assert first.value.status_code == 429
+    assert int(first.value.retry_after) >= 1
+
+    with pytest.raises(ExchangeDataError) as second:
+        adapter.get_klines("BTCUSDT", "1h", 100)
+    assert second.value.status_code == 429
+    assert int(second.value.retry_after) >= 1
+    assert "cooldown" in str(second.value).lower()
+    assert len(calls) == 1
