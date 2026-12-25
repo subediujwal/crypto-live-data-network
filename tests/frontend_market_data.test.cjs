@@ -123,6 +123,10 @@ test("hourly research dashboard loads persisted hourly reports and labels freshn
   assert.match(source, /last_successful_scan_at/);
   assert.match(source, /last_complete_scan_at/);
   assert.match(source, /fallback_symbols/);
+  assert.match(source, /cache_status/);
+  assert.match(source, /cache_age_seconds/);
+  assert.match(source, /candle_cache_status/);
+  assert.match(source, /candle_cache_age_seconds/);
   assert.match(source, /Source venues:/);
   assert.match(source, /STALE \/ UNVERIFIED/);
   assert.match(source, /Latest \"\+venue\+\" trade observation/);
