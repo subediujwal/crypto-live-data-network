@@ -379,7 +379,8 @@ def test_research_batch_stops_after_first_provider_restriction(monkeypatch):
     report = response.json()
     assert calls == ["BTCUSDT"]
     assert report["provider_restricted"] is True
-    assert report["cursor"]["next_offset"] == 2
+    assert report["cursor"]["next_offset"] == 0
+    assert report["cursor"]["finished"] is False
     assert [row["symbol"] for row in report["unavailable"]] == ["BTCUSDT", "ETHUSDT"]
     assert report["unavailable"][1]["reason"] == "not_attempted_after_provider_restriction"
     assert report["retry_after_seconds"] == 30
