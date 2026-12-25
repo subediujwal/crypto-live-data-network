@@ -58,7 +58,7 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 ### Important limitations
 - This is still an API implementation, not a completed user-facing scanner. Homepage/UI integration and automated iteration through every batch are not implemented yet.
 - The offset cursor is stateless and must be stored by the caller. No durable server-side checkpoint or aggregate multi-request scan-run record exists.
-- The screen cache is process-local for 60 seconds, not durable across restarts or multiple instances.
+- The screen cache is process-local for up to six hours to preserve one ranked snapshot across batches; it is not durable across restarts or multiple instances. Batch requests submit screen_generated_at and receive HTTP 409 on snapshot mismatch.
 - Research advances only when the batch endpoint is called; no background worker or scheduler exists.
 - Initial universe remains Binance Spot USDT only. Other exchanges and quote assets are not covered.
 - Leveraged-token suffix filtering remains heuristic.
