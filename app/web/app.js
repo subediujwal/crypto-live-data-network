@@ -31,63 +31,102 @@ function researchDate(value){
  const date=value?new Date(value):null;
  return date&&!Number.isNaN(date.getTime())?date.toLocaleString():"Timestamp unavailable";
 }
+function researchAge(value){
+ const milliseconds=Number(value);
+ if(value===null||value===undefined||!Number.isFinite(milliseconds))return "age unavailable";
+ const magnitude=Math.abs(milliseconds),future=milliseconds<0?" (future)":"";
+ if(magnitude<1000)return Math.round(milliseconds)+" ms"+future;
+ if(magnitude<60000)return (magnitude/1000).toFixed(1)+" s"+future;
+ if(magnitude<3600000)return (magnitude/60000).toFixed(1)+" min"+future;
+ return (magnitude/3600000).toFixed(2)+" h"+future;
+}
 function renderHourlyResearch(report){
  const generated=report.generated_at?new Date(report.generated_at):null;
  const validDate=generated&&!Number.isNaN(generated.getTime());
- const cacheTtlSeconds=Number.isFinite(Number(report.cache_ttl_seconds))&&Number(report.cache_ttl_seconds)>0?Number(report.cache_ttl_seconds):3600;
- const cacheAgeSeconds=Number.isFinite(Number(report.cache_age_seconds))?Math.max(0,Number(report.cache_age_seconds)):(validDate?Math.max(0,(Date.now()-generated.getTime())/1000):Infinity);
- const remainingSeconds=Math.max(0,cacheTtlSeconds-cacheAgeSeconds);
- const next=validDate?new Date(Date.now()+remainingSeconds*1000):null;
+ const ageMs=validDate?Date.now()-generated.getTime():Infinity;
+ const scheduleAnchor=report.latest_attempt_at||report.generated_at;
+ const scheduleDate=scheduleAnchor?new Date(scheduleAnchor):null;
+ const validScheduleDate=scheduleDate&&!Number.isNaN(scheduleDate.getTime());
+ const next=validScheduleDate?new Date(scheduleDate.getTime()+3600000):null;
+ const stale=report.stale===true||report.status==="stale";
+ const mode=String(report.generation_mode||"unknown");
+ const scheduled=mode==="github_actions_scheduled";
  $("research-generated-at").textContent=researchDate(report.generated_at)+" (local time)";
- $("research-next-at").textContent=remainingSeconds>0&&next?"Refresh eligible "+researchDate(next.toISOString()):"Refresh eligible now";
- const state=String(report.status||"unknown").toUpperCase();
- $("research-status").textContent=state+" · "+(report.reports||[]).length+"/"+(report.coverage||[]).length+" markets · "+Math.round(cacheAgeSeconds)+"s cached";
- const errors=Array.isArray(report.errors)?report.errors:[];
- const statusCopy=report.status==="completed"?"Latest on-demand research snapshot completed.":report.status==="partial"?"Partial on-demand research snapshot: some markets could not be retrieved.":"The latest on-demand snapshot could not retrieve market research.";
- $("research-message").textContent=statusCopy+" This is an on-demand 1h research snapshot, not a scheduled hourly job. Cache TTL: "+cacheTtlSeconds+" seconds.";
+ $("research-next-at").textContent=next?researchDate(next.toISOString())+(Date.now()>next.getTime()?" · overdue":""):"Not available";
+ const state=stale?"LAST SUCCESSFUL REPORT · STALE":ageMs>2*3600000?"REPORT STALE":ageMs>75*60000?"SCHEDULE DELAYED":String(report.status||"unknown").toUpperCase();
+ $("research-status").textContent=state+" · "+(report.reports||[]).length+"/"+(report.coverage||[]).length+" markets";
+ const errors=stale&&Array.isArray(report.latest_attempt_errors)?report.latest_attempt_errors:(Array.isArray(report.errors)?report.errors:[]);
+ const statusCopy=stale
+  ?"Latest publisher attempt was unavailable; showing the last successful saved report."
+  :report.status==="completed"
+   ?(scheduled?"Latest scheduled research completed.":"Latest published research report loaded.")
+   :report.status==="partial"
+    ?"Partial research: one or more markets returned shorter candle windows or failed retrieval."
+    :"The latest published research attempt could not retrieve market data.";
+ $("research-message").textContent=statusCopy+
+  (stale&&report.latest_attempt_at?" Latest attempt: "+researchDate(report.latest_attempt_at)+".":"")+
+  (ageMs>75*60000?" The saved report is older than the expected hourly cadence.":"");
  const cards=(report.reports||[]).map(item=>{
   const analysis=item.technical_analysis||{};
   const quality=item.data_quality||{};
   const trade=item.market_observation;
   const candles=item.candle_window||{};
+  const venue=String(candles.exchange||item.request?.exchange||"unknown").toUpperCase();
+  const timeframe=String(item.request?.timeframe||candles.timeframe||report.timeframe||"1h");
+  const fallbackUsed=item.request?.fallback_used===true||candles.fallback?.used===true;
+  const tradeVenue=String(trade?.exchange||venue).toUpperCase();
   const price=trade&&trade.price!=null?trade.price:analysis.latest_close;
-  const priceLabel=trade&&trade.price!=null?"Latest Binance trade observation":"Last 1h candle close";
+  const priceLabel=trade&&trade.price!=null?"Latest "+tradeVenue+" trade observation":"Last "+timeframe+" candle close";
   const verified=quality.recent_trade_live_verified===true;
-  const rsi=Number(analysis.rsi_14), momentum=Number(analysis.momentum_pct?.["20_candles"]);
+  const rsi=Number(analysis.rsi_14),momentum=Number(analysis.momentum_pct?.["20_candles"]);
   const trend=String(analysis.trend||"unknown").replace(/_/g," ");
   const breakout=String(analysis.breakout||"not available").replace(/_/g," ");
-  const structure=String(analysis.market_structure||"not available").replace(/_/g," ");
-  const candleTime=researchDate(candles.received_at);
-  const eventTime=trade?.source_timestamp?researchDate(trade.source_timestamp):"No verified trade timestamp";
-  return '<article class="research-card"><div class="research-card-head"><div><b>'+safe(item.request?.symbol||"Unknown pair")+'</b><small>Binance Spot · '+safe(item.request?.timeframe||"1h")+' candles</small></div><span class="research-pill '+(verified?"verified":"unverified")+'">'+(verified?"TRADE VERIFIED":"TRADE UNVERIFIED")+'</span></div><strong class="research-price">'+fmt(price,"USDT")+'</strong><small class="research-price-label">'+priceLabel+'</small><div class="research-metrics"><div><span>TREND</span><b>'+safe(trend)+'</b></div><div><span>RSI · 14</span><b>'+(Number.isFinite(rsi)?rsi.toFixed(1):"—")+'</b></div><div><span>20-CANDLE MOMENTUM</span><b class="'+(momentum>0?"positive":momentum<0?"negative":"")+'">'+(Number.isFinite(momentum)?(momentum>0?"+":"")+momentum.toFixed(2)+"%":"—")+'</b></div><div><span>BREAKOUT</span><b>'+safe(breakout)+'</b></div></div><div class="research-card-foot"><span>Trade event: '+safe(eventTime)+'</span><span>Candles received: '+safe(candleTime)+'</span><span>Historical candle analysis · not a prediction</span></div></article>';
+  const candleTime=researchDate(candles.latest_completed_candle_close_time||candles.source_timestamp||candles.received_at);
+  const eventTime=trade?.source_timestamp?researchDate(trade.source_timestamp):"No trade event timestamp";
+  const candleAge=researchAge(candles.source_age_ms);
+  const candleState=candles.completed_candles_only===true&&candles.candle_continuity==="verified"
+   ?"Completed candles · continuity verified"
+   :"Candle finality unverified";
+  return '<article class="research-card"><div class="research-card-head"><div><b>'+safe(item.request?.symbol||"Unknown pair")+'</b><small>'+safe(venue)+' Spot · '+safe(timeframe)+' candles'+(fallbackUsed?" · fallback":"")+'</small></div><span class="research-pill '+(verified?"verified":"unverified")+'">'+(verified?"TRADE VERIFIED":"TRADE UNVERIFIED")+'</span></div><strong class="research-price">'+fmt(price,"USDT")+'</strong><small class="research-price-label">'+safe(priceLabel)+'</small><div class="research-metrics"><div><span>TREND</span><b>'+safe(trend)+'</b></div><div><span>RSI · 14</span><b>'+(Number.isFinite(rsi)?rsi.toFixed(1):"—")+'</b></div><div><span>20-CANDLE MOMENTUM</span><b class="'+(momentum>0?"positive":momentum<0?"negative":"")+'">'+(Number.isFinite(momentum)?(momentum>0?"+":"")+momentum.toFixed(2)+"%":"—")+'</b></div><div><span>BREAKOUT</span><b>'+safe(breakout)+'</b></div></div><div class="research-card-foot"><span>Trade event: '+safe(eventTime)+'</span><span>Latest completed close: '+safe(candleTime)+' · age '+safe(candleAge)+'</span><span>'+safe(candleState)+' · received '+safe(researchDate(candles.received_at))+'</span><span>Historical candle analysis · not a prediction</span></div></article>';
  }).join("");
- $("research-results").innerHTML=cards||'<div class="empty">No successful market reports in this run.</div>';
+ $("research-results").innerHTML=cards||'<div class="empty">No successful market reports in this published run.</div>';
  if(errors.length){
   const failed=errors.map(error=>safe(error.symbol)+": "+safe(error.error)).join(" · ");
   $("research-message").textContent+=" Failed markets: "+failed;
  }
- $("research-provenance").textContent="Generated "+researchDate(report.generated_at)+" · Source: Binance Spot public REST API · 1h OHLCV · "+(report.requested_candles||100)+" candles per pair · "+(report.reports||[]).length+" successful / "+errors.length+" unavailable. Candle data is historical and never marked live-verified. "+(report.limitations||[]).join(" ");
+ const sources=Array.isArray(report.sources)&&report.sources.length?report.sources.join(", "):String(report.source||"venue not reported");
+ const modeLabel=scheduled?"GitHub Actions hourly schedule":mode==="github_actions_manual"?"GitHub Actions manual run":"published archive";
+ const cacheLabel=report.cache_status?" · archive cache "+report.cache_status+" ("+researchAge(Number(report.cache_age_seconds)*1000)+")":"";
+ const fallbackLabel=report.fallback_used?" · Bybit fallback used":"";
+ const attemptLabel=report.latest_attempt_at?" · latest attempt "+researchDate(report.latest_attempt_at)+" ("+safe(report.latest_attempt_status||"unknown")+")":"";
+ $("research-provenance").textContent="Generated "+researchDate(report.generated_at)+" · "+modeLabel+" · venues: "+sources+fallbackLabel+cacheLabel+attemptLabel+" · "+(report.reports||[]).length+" successful / "+(report.partial_symbols||[]).length+" partial windows / "+errors.length+" unavailable. Candle data is historical and never marked live-verified. "+(report.limitations||[]).join(" ");
 }
 async function loadHourlyResearch(force=false){
  if(hourlyResearchLoading||(!force&&hourlyResearchLoaded))return;
  hourlyResearchLoading=true;
+ const refreshButton=$("research-refresh");
+ if(refreshButton){refreshButton.disabled=true;refreshButton.textContent="Checking…";}
+ $("research-status").textContent="Checking published hourly archive…";
  try{
-  const stamp=Date.now();
-  const report=await get(HOURLY_RESEARCH_URL+"?t="+stamp,{timeoutMs:90000});
-  if(report.report_type!=="hourly_market_research"||!Array.isArray(report.reports))throw new Error("Research report has an unsupported format.");
+  const stamp=Date.now(),refreshQuery=force?"&force=true":"";
+  const report=await get(HOURLY_RESEARCH_URL+"?t="+stamp+refreshQuery,{timeoutMs:90000});
+  if(report.report_type!=="hourly_market_research"||!Array.isArray(report.reports))throw new Error("Published report has an unsupported format.");
   renderHourlyResearch(report);
   try{
-   const history=await get(HOURLY_HISTORY_URL+"?t="+stamp,{timeoutMs:30000});
+   const history=await get(HOURLY_HISTORY_URL+"?t="+stamp+refreshQuery,{timeoutMs:30000});
    const runs=Array.isArray(history.reports)?history.reports.slice(-6).reverse():[];
-   $("research-history").innerHTML=runs.length?runs.map(run=>'<div class="research-history-row"><span>'+safe(researchDate(run.generated_at))+'</span><b class="'+(run.status==="completed"?"positive":run.status==="partial"?"warn":"negative")+'">'+safe(String(run.status||"unknown").toUpperCase())+'</b><small>'+safe(run.symbols_completed)+' completed · '+safe(run.symbols_failed)+' unavailable</small></div>').join(""):'<span class="muted">No completed research runs recorded yet.</span>';
+   $("research-history").innerHTML=runs.length?runs.map(run=>'<div class="research-history-row"><span>'+safe(researchDate(run.generated_at))+'</span><b class="'+(run.status==="completed"?"positive":run.status==="partial"?"warn":"negative")+'">'+safe(String(run.status||"unknown").toUpperCase())+'</b><small>'+safe(run.symbols_completed)+' completed · '+safe(run.symbols_partial||0)+' partial · '+safe(run.symbols_failed)+' unavailable · venues '+safe(Array.isArray(run.sources)?run.sources.join(", "):"unknown")+(run.fallback_used?" · fallback used":"")+' · '+safe(run.generation_mode||"publisher mode unknown")+'</small></div>').join(""):'<span class="muted">No published research runs recorded yet.</span>';
   }catch(historyError){
-   $("research-history").innerHTML='<span class="muted">Recent history is unavailable in this process.</span>';
+   $("research-history").innerHTML='<span class="muted">Persisted report history is unavailable: '+safe(historyError.message)+'</span>';
   }
   hourlyResearchLoaded=true;
  }catch(error){
-  $("research-status").textContent="REPORT UNAVAILABLE";
-  $("research-message").textContent="On-demand hourly research is unavailable: "+error.message+" Provider errors and missing sections are not replaced with fabricated values.";
- }finally{hourlyResearchLoading=false;}
+  $("research-status").textContent="PUBLISHED ARCHIVE UNAVAILABLE";
+  $("research-message").textContent="Saved hourly research archive unavailable: "+error.message+". Missing or restricted data is not replaced with fabricated values.";
+ }finally{
+  hourlyResearchLoading=false;
+  if(refreshButton){refreshButton.disabled=false;refreshButton.textContent="Check latest report";}
+ }
 }
 
 let pricesLoading=false;
