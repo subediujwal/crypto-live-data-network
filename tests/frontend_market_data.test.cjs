@@ -118,6 +118,10 @@ test("hourly research dashboard loads persisted hourly reports and labels freshn
   assert.match(source, /if\(\$\("research-refresh"\)\)\$\("research-refresh"\)\.addEventListener\("click",\(\)=>loadHourlyResearch\(true\)\)/);
   assert.match(source, /recent_trade_live_verified===true/);
   assert.match(source, /Candle data is historical/);
+  assert.match(source, /on-demand 1h research snapshot, not a scheduled hourly job/);
+  assert.doesNotMatch(source, /SCHEDULE DELAYED|Latest scheduled research completed|schedule appears overdue/);
+  assert.match(html, /ON-DEMAND RESEARCH · 1H CANDLES/);
+  assert.match(html, /Next cache refresh eligible/);
   assert.match(html, /id="hourly-research"/);
   assert.match(html, /id="research-generated-at"/);
   assert.match(html, /id="research-next-at"/);

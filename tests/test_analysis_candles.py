@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from app.analysis.candles import continuity_error, epoch_milliseconds, ohlc_error
+from app.analysis.candles import continuity_error, epoch_milliseconds, interval_config, ohlc_error
 
 HOUR_MS = 3_600_000
 START = datetime(2026, 12, 25, 0, 0, tzinfo=timezone.utc)
@@ -98,3 +98,27 @@ def test_epoch_milliseconds_preserves_inclusive_millisecond_boundaries():
 @pytest.mark.parametrize("value", [True, False])
 def test_boolean_ohlcv_values_are_rejected_instead_of_coerced_to_numbers(field, value):
     assert "boolean OHLCV" in ohlc_error([candle(0, **{field: value})])
+
+
+def test_fixed_interval_configuration_includes_utc_aligned_weekly_offset():
+    assert interval_config("1h") == (3_600_000, 0)
+    assert interval_config("1w") == (604_800_000, 345_600_000)
+
+
+def test_calendar_month_interval_is_rejected_until_calendar_boundaries_are_supported():
+    with pytest.raises(ValueError, match="Calendar-month"):
+        interval_config("1M")
+
+
+def test_weekly_candle_alignment_uses_monday_utc_offset():
+    weekly_ms, offset_ms = interval_config("1w")
+    monday = datetime(2026, 12, 21, tzinfo=timezone.utc)
+    assert epoch_milliseconds(monday) % weekly_ms == offset_ms
+    weekly_candle = {
+        "open_time": monday.isoformat(),
+        "close_time": (monday + timedelta(days=7) - timedelta(milliseconds=1)).isoformat(),
+    }
+    assert continuity_error(
+        [weekly_candle], weekly_ms, require_close_time=True,
+        close_time_inclusive=True, alignment_offset_ms=offset_ms,
+    ) is None

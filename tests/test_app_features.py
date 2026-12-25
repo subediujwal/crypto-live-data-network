@@ -8,6 +8,27 @@ from app.main import app
 
 client = TestClient(app)
 
+def _research_hourly_candles(server_time_ms, limit, *, inclusive=True, age_intervals=0):
+    interval_ms = 3_600_000
+    current_open = (server_time_ms // interval_ms) * interval_ms
+    latest_open = current_open - interval_ms - age_intervals * interval_ms
+    first_open = latest_open - (limit - 1) * interval_ms
+    rows = []
+    for index in range(limit):
+        open_ms = first_open + index * interval_ms
+        close_ms = open_ms + interval_ms - 1 if inclusive else open_ms + interval_ms
+        close = 100 + index
+        rows.append({
+            "open_time": datetime.fromtimestamp(open_ms / 1000, timezone.utc).isoformat(),
+            "close_time": datetime.fromtimestamp(close_ms / 1000, timezone.utc).isoformat(),
+            **({"close_time_ms": close_ms} if not inclusive else {}),
+            "open": str(close - 0.5), "high": str(close + 1),
+            "low": str(close - 1), "close": str(close), "volume": "10",
+            "is_closed": close_ms < server_time_ms if inclusive else close_ms <= server_time_ms,
+        })
+    return rows
+
+
 
 @pytest.fixture(autouse=True)
 def clear_analysis_response_caches():
@@ -368,19 +389,17 @@ def test_recent_trade_routes_keep_exchange_identity(monkeypatch):
 
 def test_ai_research_summary_contains_reproducible_provenance(monkeypatch):
     from app import main
-    candles=[]
-    for i in range(60):
-        close=100+i
-        candles.append({"open":str(close-0.5),"high":str(close+1),"low":str(close-1),
-                        "close":str(close),"volume":"10","open_time":str(i),"close_time":str(i+1)})
+    server_time_ms = int(datetime(2026, 12, 25, 12, 30, tzinfo=timezone.utc).timestamp() * 1000)
+    candles = _research_hourly_candles(server_time_ms, 60)
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol: {
         "exchange":"binance","symbol":symbol,"price":"159","live_verified":True,
         "data_status":"verified_recent_trade","source_timestamp":"2026-01-01T00:00:00+00:00",
         "received_at":"2026-01-01T00:00:01+00:00","freshness":{"age_ms":1000}
     })
-    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit: {
+    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit, *, server_time_ms=None: {
         "exchange":"binance","symbol":symbol,"timeframe":interval,"source":"test",
-        "source_url":"https://example.invalid","received_at":"2026-01-01T00:00:01+00:00",
+        "source_url":"https://example.invalid","received_at":"2026-12-25T12:30:01+00:00",
         "timestamp_semantics":"test candle boundary","data_status":"timestamped_candles",
         "live_verified":False,"candles":candles[:limit]
     })

@@ -7,6 +7,24 @@ from math import isfinite
 
 _EPOCH_UTC = datetime(1970, 1, 1, tzinfo=timezone.utc)
 
+INTERVAL_CONFIG = {
+    "1s": (1_000, 0), "1m": (60_000, 0), "3m": (180_000, 0),
+    "5m": (300_000, 0), "15m": (900_000, 0), "30m": (1_800_000, 0),
+    "1h": (3_600_000, 0), "2h": (7_200_000, 0), "4h": (14_400_000, 0),
+    "6h": (21_600_000, 0), "8h": (28_800_000, 0), "12h": (43_200_000, 0),
+    "1d": (86_400_000, 0), "3d": (259_200_000, 0),
+    "1w": (604_800_000, 345_600_000),
+}
+
+
+def interval_config(interval: str) -> tuple[int, int]:
+    if interval == "1M":
+        raise ValueError("Calendar-month candles are not supported by fixed-interval validation.")
+    try:
+        return INTERVAL_CONFIG[interval]
+    except (KeyError, TypeError):
+        raise ValueError("Unsupported fixed candle interval.") from None
+
 
 def epoch_milliseconds(value: datetime) -> int:
     """Convert a timezone-aware datetime to integer Unix milliseconds exactly."""
@@ -22,6 +40,7 @@ def continuity_error(
     *,
     require_close_time: bool = False,
     close_time_inclusive: bool = True,
+    alignment_offset_ms: int = 0,
 ) -> str | None:
     """Return why a candle series is not contiguous or interval-consistent.
 
@@ -35,6 +54,10 @@ def continuity_error(
         return "Candle history must be a non-empty list."
     if not isinstance(close_time_inclusive, bool):
         return "The candle close-time convention must be explicitly boolean."
+    if isinstance(alignment_offset_ms, bool) or not isinstance(alignment_offset_ms, int):
+        return "The candle alignment offset must be an integer number of milliseconds."
+    if not 0 <= alignment_offset_ms < interval_ms:
+        return "The candle alignment offset must be within the interval."
 
     step = timedelta(milliseconds=interval_ms)
     expected_close_delta = step - timedelta(milliseconds=1) if close_time_inclusive else step
@@ -49,7 +72,7 @@ def continuity_error(
         if opened.utcoffset() is None:
             return "A candle open time has no timezone."
         opened_ms = epoch_milliseconds(opened)
-        if opened_ms % interval_ms != 0:
+        if (opened_ms - alignment_offset_ms) % interval_ms != 0:
             return "A candle open time does not align with the requested interval."
         if require_close_time:
             try:

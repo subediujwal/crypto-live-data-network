@@ -34,15 +34,17 @@ function researchDate(value){
 function renderHourlyResearch(report){
  const generated=report.generated_at?new Date(report.generated_at):null;
  const validDate=generated&&!Number.isNaN(generated.getTime());
- const ageMs=validDate?Date.now()-generated.getTime():Infinity;
- const next=validDate?new Date(generated.getTime()+3600000):null;
+ const cacheTtlSeconds=Number.isFinite(Number(report.cache_ttl_seconds))&&Number(report.cache_ttl_seconds)>0?Number(report.cache_ttl_seconds):3600;
+ const cacheAgeSeconds=Number.isFinite(Number(report.cache_age_seconds))?Math.max(0,Number(report.cache_age_seconds)):(validDate?Math.max(0,(Date.now()-generated.getTime())/1000):Infinity);
+ const remainingSeconds=Math.max(0,cacheTtlSeconds-cacheAgeSeconds);
+ const next=validDate?new Date(Date.now()+remainingSeconds*1000):null;
  $("research-generated-at").textContent=researchDate(report.generated_at)+" (local time)";
- $("research-next-at").textContent=next?researchDate(next.toISOString())+(Date.now()>next.getTime()?" · overdue":""):"Not available";
- const state=ageMs>2*3600000?"REPORT STALE":ageMs>75*60000?"SCHEDULE DELAYED":String(report.status||"unknown").toUpperCase();
- $("research-status").textContent=state+" · "+(report.reports||[]).length+"/"+(report.coverage||[]).length+" markets";
+ $("research-next-at").textContent=remainingSeconds>0&&next?"Refresh eligible "+researchDate(next.toISOString()):"Refresh eligible now";
+ const state=String(report.status||"unknown").toUpperCase();
+ $("research-status").textContent=state+" · "+(report.reports||[]).length+"/"+(report.coverage||[]).length+" markets · "+Math.round(cacheAgeSeconds)+"s cached";
  const errors=Array.isArray(report.errors)?report.errors:[];
- const statusCopy=report.status==="completed"?"Latest scheduled research completed.":report.status==="partial"?"Partial research run: some markets could not be retrieved.":"The latest scheduled run could not retrieve market research.";
- $("research-message").textContent=statusCopy+(ageMs>75*60000?" The hourly schedule appears overdue; the last saved report remains visible.":"");
+ const statusCopy=report.status==="completed"?"Latest on-demand research snapshot completed.":report.status==="partial"?"Partial on-demand research snapshot: some markets could not be retrieved.":"The latest on-demand snapshot could not retrieve market research.";
+ $("research-message").textContent=statusCopy+" This is an on-demand 1h research snapshot, not a scheduled hourly job. Cache TTL: "+cacheTtlSeconds+" seconds.";
  const cards=(report.reports||[]).map(item=>{
   const analysis=item.technical_analysis||{};
   const quality=item.data_quality||{};
