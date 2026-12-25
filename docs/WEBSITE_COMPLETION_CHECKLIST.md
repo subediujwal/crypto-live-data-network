@@ -22,7 +22,7 @@ A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, p
 - [x] Global Coin Search is implemented using the global coin catalogue API (`GET /api/v1/coins`); it is not dependent on a browser-preloaded Top 10,000 list.
 - [x] Search results open individual asset research profiles in a separate tab.
 - [x] Individual profiles expose provider-sourced detail sections and a historical daily candlestick chart where data is available.
-- [x] The website's redundant Top 10,000 directory and Top Gainers/Top Losers navigation/UI have been retired on the active feature branch. Keep the backend Top 10,000 API/cache only for optional future research use; do not restore the heavy directory without a demonstrated need.
+- [x] The heavy Top 10,000 browser directory remains retired. Separate Top 10 Gainers and Top 10 Losers panels and Global Coin Search inside Market are implemented in `subediujwal/New-research` PR #5 (draft); exact-head website CI passed, but live browser/iPhone verification and production release remain open.
 - [x] The smaller Top 100 market overview remains a distinct, useful market snapshot.
 - [x] A Binance USD-M Futures research panel exists for on-demand descriptive funding/open-interest/taker-flow/order-book and candle evidence; it does not use account or order endpoints.
 - [x] A separate three-timeframe Binance Spot market-signal panel exists (`GET /api/v1/analysis/signal/{symbol}`) and renders conditional BUY/SELL scenarios, 1h/4h/1d evidence, reference price, source/freshness state and quality reasons.
@@ -511,3 +511,19 @@ Known gaps:
 - Exact-head Actions run `51710218500` failed before any steps executed; the job had zero steps and no retrievable logs. No test result can be claimed.
 - Isolated checks passed for candle close conventions, interval alignment/gap rejection, analyst evidence eligibility, TTLCache single-flight timeout, and Binance price float-range validation. These are not repository pytest results.
 - Full backend pytest, FastAPI BUY/SELL/HOLD route integration, exact-head frontend tests and compile checks remain outstanding. Keep PR #88 draft; do not merge or deploy.
+
+
+## 2026-12-25 — Technical Analysis and Hourly Research UI repair (frontend/API PR #91)
+
+- Backend/API PR: https://github.com/subediujwal/crypto-live-data-network/pull/91
+- Branch: `fix/technical-analysis-hourly-ui`; latest code head after the candle-boundary provenance fix: `07e00c37f8b66277b497f66c5832f42450499f29`.
+- PR is open, draft and structurally mergeable. It has not been merged or deployed.
+- Audit found the Technical Analysis button `#analyze` had no click handler. Indicator requests only happened indirectly when the pair was applied or Enter was pressed; timeframe changes refreshed the chart but not the indicators. The UI also assumed all returned indicator fields were finite and present.
+- Fixed explicit Run Technical Analysis button wiring and refresh-on-timeframe-change. The UI now rejects responses unless `completed_candles_only=true` and at least 34 completed candles are confirmed; malformed/missing numeric fields render as unavailable rather than crashing. It displays exchange, pair, timeframe, sample size, completion reference/time, receipt time and cache age.
+- `_get_binance_analysis_payload` and the Binance primary path in `get_research_summary` now obtain Binance exchange server time before classifying completed candles. If the exchange clock cannot be obtained, the Binance-only technical endpoint fails closed; the general research summary uses its existing separately attributed Bybit Spot fallback. The hourly report now exposes the actual last candle close separately from the provider server-time timestamp.
+- The Hourly Research UI previously described the endpoint as automatically scheduled, but the API is an on-demand snapshot cached up to one hour when complete (shorter retry TTL for partial/unavailable results). The GitHub Actions archive workflow is `workflow_dispatch` only. The UI now labels the real on-demand/cache behavior, actual venue, candle boundary, process-local history, and estimated cache expiry.
+- No automatic cron schedule was added: the private API repository's Actions jobs are currently failing before runner allocation with zero steps and no retrievable logs, and a paid scheduler/Render service is prohibited. Do not describe the hourly job as automatic until a confirmed no-cost scheduler is available and verified.
+- Added `tests/test_technical_analysis_finality.py` and frontend source regressions for exchange-clock finality, exclusion of a forming candle, explicit analysis button/timeframe wiring, and accurate hourly cache semantics.
+- Exact-head Actions attempts for PR #91 (including latest run `51713252258`) failed before any steps executed; job records contain zero steps and no logs. No repository tests can be claimed as passed. Do not infer a code failure or a passing test result from a runner-allocation failure.
+- Independent frontend PR #5 in `subediujwal/New-research` has separate exact-head CI run `51711981758` passing npm install, npm test and npm build. Its browser smoke was skipped for the PR event.
+- Remaining: obtain an Actions runner without spending money, run the full backend and frontend suites on exact PR #91 head, independently validate indicator fixture values, verify actual live browser and iPhone/Safari behavior after separately authorized deployment, and resolve a no-cost hourly scheduler/history persistence strategy.
