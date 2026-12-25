@@ -53,6 +53,7 @@ def validate_summary(payload: dict, symbol: str) -> dict:
         raise ValueError("Research API fallback metadata is missing or inconsistent.")
     if request.get("fallback_used") and (
         fallback.get("from") != "binance" or not request.get("fallback_reason")
+        or fallback.get("reason") != request.get("fallback_reason")
     ):
         raise ValueError("Research API Bybit fallback reason/source is not explicitly reported.")
     if not request.get("fallback_used") and (
