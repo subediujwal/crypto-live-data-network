@@ -591,3 +591,10 @@ Implementation branch is draft work only; the live site is unchanged.
 - [ ] Execute the focused frontend test and full repository test suite on the exact updated branch head.
 - [ ] Complete iPhone Safari/desktop browser visual verification and production endpoint smoke checks after owner-approved release.
 - [ ] Keep PR #100 draft; production remains unchanged pending explicit owner approval.
+
+
+## Exact-head CI result after homepage integrity follow-up — 2026-12-25
+- Updated feature head: 71ed79b8f58bb76b6d557bf9581250e3c5cf23f1.
+- Push workflow run 51766064172 completed as failure; its job 160032180353 has steps=null and no runner execution. No dependency installation, JavaScript syntax check, frontend test or backend pytest ran.
+- This is another runner provisioning/infrastructure failure, not a code test failure. Exact-head automated verification remains NOT VERIFIED.
+- Do not spend money or upgrade Actions. Keep PR #100 draft and production unchanged until the owner approves release and CI can execute.
