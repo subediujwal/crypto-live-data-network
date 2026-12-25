@@ -581,11 +581,11 @@ def get_binance_spot_market_screen(refresh: bool = Query(default=False)) -> dict
 def get_binance_spot_research_batch(
     offset: int = Query(default=0, ge=0),
     batch_size: int = Query(default=2, ge=1, le=3),
-    screen_generated_at: str | None = Query(default=None),
+    screen_generated_at: str = Query(..., min_length=10, max_length=64),
 ) -> dict:
     """Research a bounded slice of one screen snapshot; reject stale cursors."""
     screen = get_binance_spot_market_screen()
-    if screen_generated_at and screen_generated_at != screen.get("generated_at"):
+    if screen_generated_at != screen.get("generated_at"):
         raise HTTPException(
             status_code=409,
             detail={
