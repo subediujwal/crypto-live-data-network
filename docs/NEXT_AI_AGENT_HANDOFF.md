@@ -1418,3 +1418,11 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 
 - Added shared process-local request budgets: scanner screen 2/minute and research batch 6/minute, with regression coverage. This protects the free single-instance API from repeated public refresh/batch calls. Quotas are instance-local and not a distributed or per-user quota.
 - When rate-limited, retain the cursor and honor Retry-After; no tight-loop retries.
+
+
+## 2026-12-25 — Scanner UI smoke-test evidence and release gate
+
+- Isolated V8 UI logic harness passed: screen rendering, incomplete HOLD reasons, unavailable reasons, same-snapshot session restore, finished cursor state and separate-tab Binance pair chart navigation. app.js and frontend test file passed syntax parsing. This is not the full Node/Python test suite and not a browser test.
+- Exact latest branch head: 0b67e4d5e2a2b4c584ae0fc3dec3fe7ca4f34192. No Actions run is currently returned for this head. Prior run 51777917421 on earlier head 2957c3bfcf5d83497c9207e448598d8a954895f2 failed with steps=null and no downloadable logs. Automated tests remain NOT VERIFIED. Local clone remains blocked by github.com DNS.
+- Render remains on production main commit fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11; autoDeploy=no, trigger=off. Scanner changes are not deployed. Public health endpoint inaccessible from current verification environment. No merge or deployment.
+- Next: obtain exact-head CI test output, run Python + Node suites, browser test on desktop/mobile, verify API against Binance from reachable test environment, then seek release authorization before production deployment.
