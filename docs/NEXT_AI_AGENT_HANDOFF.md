@@ -1098,3 +1098,39 @@ After Task A is verified, implement in order:
 4. Repair Hourly Analysis end-to-end.
 
 For each, inspect first, make a focused change, add deterministic tests, run build/tests, verify browser/mobile/desktop, and update docs. No production deploy, paid resources, exchange secrets, or automated trading.
+
+
+
+## 2026-12-25 follow-up — latest audit findings
+
+PR #88 latest head: `f8e1061d44578b9a31050b050a976050468346e3`; open/draft/mergeable=true. Exact-head Actions run `51708020025` failed with no executed steps and no usable logs. All new PR #88 changes remain unverified; do not merge.
+
+Additional PR #88 changes since the prior checkpoint include Bybit server-time provenance, correct last-completed-candle source timestamps, strict analyst row eligibility (symbol/source/freshness/server-time/continuity), mandatory verified 4h timeframe for scenario construction, and fail-closed regression tests for server-time loss and gapped 4h candles.
+
+### Hourly Analysis findings
+
+- Hourly workflow is manual-only (`workflow_dispatch`), not scheduled.
+- API hourly latest/history are process-local on-demand cache/history and disappear on Render sleep/restart.
+- Old API UI says “scheduled” and displays a next scheduled check, which is inaccurate.
+- Private archive `docs/research/latest.json` reports unavailable data at 2026-12-24 17:52 UTC; all five requested market summaries returned HTTP 503. Render request logs show 503s on those summary routes.
+- The private API repo's report archive is not directly accessible from the public React repo. Do not publish data publicly or add a scheduled public workflow before reviewing provider terms.
+
+### Technical Analysis findings
+
+- Public Binance analysis route and the hourly research summary route currently fetch candles without explicit exchange server time and without continuity/interval-close checks.
+- Old API UI formats indicator values with direct `.toFixed()`, which can throw for missing values.
+- Python indicators use Wilder-style RSI/ATR; React Futures research engine uses arithmetic-window RSI/ATR. The React candle parser lacks interval-close and continuity checks.
+- These separate Technical/Hourly fixes are not yet implemented; keep open.
+
+### Deployment and frontend
+
+Render static site `new-research-market-dashboard.onrender.com` deploys from `website` with auto-deploy enabled. API service `crypto-live-data-network-api.onrender.com` has auto-deploy disabled and remains on deployed commit `b59541a`; current main CORS configuration has not reached production. API repo is private; New-research repo is public. Never push unfinished code to `website` or deploy without explicit authorization.
+
+React New-research Market currently shows Top 10 by quote volume, not market-wide gainers/losers. PR #4 has Global Coin Search as a separate top-level tab; move it into Market. Old API web UI's separate market search does not satisfy the React Market requirement.
+
+### Order
+1. Complete PR #88 independent review and full exact-head tests.
+2. Technical Analysis correctness and UI safe rendering.
+3. Hourly Analysis correctness, availability, and honest scheduling/persistence behavior.
+4. True Top 10 Gainers/Losers and Global Coin Search inside Market.
+5. Update tests, browser verification, checklist and handoff after every task. No paid resources, secrets, trading, or production deployment.
