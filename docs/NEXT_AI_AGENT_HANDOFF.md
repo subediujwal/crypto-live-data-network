@@ -2,6 +2,16 @@
 
 ## Active continuation checkpoint — 2026-12-25 (read before older history)
 
+## 2026-12-25 — Top 100 partial-row and OHLC-volume correctness follow-up
+
+- Top 100 adapter now validates every row's identity and rejects a malformed response rather than silently returning fewer than 100 assets. Valid rows preserve nulls and list missing rank, price, market cap, volume, 24h change and source timestamp fields.
+- Top-level Top 100 response now reports partial aggregated status and a count of rows with missing fields; individual rows carry partial status and missing_fields. Dashboard renders PARTIAL · NOT LIVE-VERIFIED and names the missing fields.
+- CoinGecko OHLC volume is null (not zero), and profile chart label is OHLC rather than OHLCV.
+- Added deterministic adapter tests for partial Top 100 fields and malformed rows, plus frontend coverage for partial Top 100 display. These tests are not yet executed.
+- Source/test commits: adapter 7083952a5fc61dcd2221bed2a20b47a35522f3bc; UI 3ebd8897c92a10fa95369973a7e1ca5d14d9f5a0; adapter tests 861e421539ed7d46ab49c7de2e1c672638adb457; UI tests 7883a20c6ce1956f0ed172b4c3436928eacc17e0.
+- Latest branch head: 7883a20c6ce1956f0ed172b4c3436928eacc17e0. Actions run 51727916397 was queued with no runner assigned at the last check; earlier attempts in this series failed with runner_id=0 and zero steps. No tests can be claimed as run.
+
+
 - Active working branch: feat/technical-hourly-data-integrity; backend PR #90 is open, draft, unmerged and undeployed. The existing top-of-file "verified from GitHub main" summary below is historical main-branch context, not the active feature-branch state.
 - Global coin directory and individual profile API routes on this branch have been migrated from the old CoinLore/CoinPaprika directory paths to the CoinGecko adapter. CoinGecko slugs are now accepted for /asset/{slug} and /api/v1/coin-research/{slug}; legacy Top 10,000 routes return 410 without calling the old adapters.
 - Partial-data behavior has been hardened in the adapter and UI: missing market fields produce partial/unavailable status, partial profile sections are displayed with an explicit warning, and no missing values are inferred. Dashboard attribution/copy now identifies CoinGecko as the directory source. CoinLore MCP report rendering is a separate optional section, not the directory adapter.
