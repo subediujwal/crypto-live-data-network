@@ -189,7 +189,6 @@ def _generate_hourly_research_snapshot() -> dict:
         "status": status,
         "started_at": started_at,
         "generated_at": generated_at,
-        "scheduled_interval_hours": 1,
         "cache_ttl_seconds": cache_ttl,
         "source": "Binance Spot primary with Bybit Spot fallback; each report preserves its actual venue.",
         "sources": sources,
