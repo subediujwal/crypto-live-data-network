@@ -1424,3 +1424,10 @@ Known gaps:
 - PR #93 is open/draft and was synchronized with current main. GitHub reports mergeable=true; compare shows 45 commits ahead and 0 behind at this checkpoint. Current PR branch head is 0baeef33a4ff31937b574168bb207d50094394d4; base is main at 69e8e1dade2d06162cbd30a2266c88278c361121.
 - Exact code/test head run 51742320274 failed before any runner steps were exposed (`steps=null`). One retry also failed with no steps; job log retrieval returned BlobNotFound. No backend, Node or syntax test command executed. CI remains unverified, not a source-code failure and not a pass.
 - No merge or production deploy. The live Render service remains on its older deployed commit and auto-deploy is disabled.
+
+
+## 2026-12-25 — PR #93 pull-request CI retry
+
+- Current PR #93 head after homepage reload and frontend fail-closed guard: 0b9e6c17a294a3fe8bb31b4136516b79f0073a94. PR is open/draft, mergeable=true, and synchronized with main (0 behind at last comparison).
+- Exact-head push run 51742320274 and pull_request run 51742387184 both failed before exposing any job steps (steps=null). The push run was retried once and again failed without a runner. Job logs are unavailable (BlobNotFound). No tests actually executed; do not mark the code as failed by test assertions or as passed.
+- Remaining gate is GitHub Actions runner allocation, followed by real backend/frontend/syntax execution and browser/provider verification. No merge or production deployment.
