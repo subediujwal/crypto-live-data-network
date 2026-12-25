@@ -261,3 +261,34 @@ def delete_private_memory(
     return Response(status_code=status.HTTP_204_NO_CONTENT, headers={"Cache-Control": "no-store"})
 
 
+
+
+class PrivateMemoryNoStoreMiddleware:
+    """Mark every private-memory response as non-cacheable, including errors."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if (
+            scope.get("type") != "http"
+            or not scope.get("path", "").startswith("/api/v1/private-memory/")
+        ):
+            await self.app(scope, receive, send)
+            return
+
+        async def send_no_store(message):
+            if message.get("type") == "http.response.start":
+                headers = [
+                    (name, value)
+                    for name, value in message.get("headers", [])
+                    if name.lower() not in (b"cache-control", b"pragma")
+                ]
+                headers.extend([
+                    (b"cache-control", b"no-store"),
+                    (b"pragma", b"no-cache"),
+                ])
+                message = {**message, "headers": headers}
+            await send(message)
+
+        await self.app(scope, receive, send_no_store)
