@@ -183,6 +183,7 @@ def test_scalping_report_preserves_provider_restriction_without_fallback():
         "component": "order_book", "message": "Region restricted",
         "upstream_status": 451, "retry_after": None,
     }]
+    snapshot["order_book"]["status"] = "unavailable"
     report = build_futures_scalping_report("BTCUSDT", snapshot)
     assert report["signal"] == "HOLD"
     assert report["data_quality"]["provider_errors"][0]["upstream_status"] == 451
