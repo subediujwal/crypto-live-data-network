@@ -1689,3 +1689,14 @@ Known gaps:
 - Found homepage Top 100 leader click path was resolving non-numeric CoinPaprika IDs into CoinLore by ticker alone, then choosing the highest-ranked result. This could open the wrong asset for a shared ticker. Replaced ticker-only resolution with exact case-insensitive name + symbol matching and require one numeric CoinLore ID; multiple exact matches or no exact match fail closed. Search suggestions now show provider ID.
 - Added frontend tests for exact matching, ambiguous duplicate exact matches and non-numeric IDs. Tests remain unexecuted in the full suite due runner-allocation failure; run 51797356023 / job 160132351090 failed with steps=null/logs_url=null.
 - Updated checklist and audit doc. Next is Priority 3 Technical Analysis. PR #88 is 23 commits behind current main and diverged; do not merge or copy its full branch. Build a clean current-main follow-up and port only required continuity validation.
+
+
+### 2026-12-25 — Technical Analysis server-time repair (draft PR #115)
+
+- Created clean current-main branch `fix/technical-analysis-server-time` and draft PR https://github.com/subediujwal/crypto-live-data-network/pull/115; exact audited head `542d2d5849b0351ba9513f79c8d553c8b0a9931c`.
+- Added candle integrity helpers for fixed-interval alignment/continuity, no gaps/duplicates/out-of-order rows, timezone-aware timestamps, Binance inclusive close time, OHLC bounds, finite positive OHLC, non-negative volume and exact integer epoch milliseconds.
+- Single-timeframe Technical Analysis now uses Binance server time on every response including cache hits, recomputes candle completion, analyzes completed candles only, checks source/receipt freshness and emits source/finality/cache metadata. Unsupported weekly/monthly intervals fail with 422. Upstream 403/451 are preserved.
+- UI has dedicated symbol/timeframe controls, null-safe indicator rendering and explicit loading/fresh/partial/stale/restricted/rate-limited/unavailable states with source/receipt/cache details.
+- Added API/helper/frontend regression tests, including independently calculated EMA-20 fixture. Isolated local tests: 16 Python candle helper tests passed; isolated Node formatting/provenance/error-state checks passed. Full repository tests remain unexecuted.
+- CI run `51799089009` / job `160137837941` failed before runner allocation (`steps=null`, `logs_url=null`). Issue #112 updated. No test step ran.
+- Remaining gates: exact-head full Python/API/frontend tests and `node --check`, permitted read-only Binance verification, desktop/iPhone Safari, independent review. Private multi-timeframe analyst route remains separate follow-up. No merge/deploy.
