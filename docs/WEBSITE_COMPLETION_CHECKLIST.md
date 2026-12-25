@@ -746,3 +746,11 @@ Implementation branch is draft work only; the live site is unchanged.
 - [ ] Verify Render/ASGI peer-address behavior; if visitors share a proxy peer address, throttle buckets may be shared. Do not enable private mode before this is understood.
 - [ ] Complete remaining security review: GitHub token scope, encrypted Git history retention, cross-instance write conflicts, secret/key rotation and owner authentication/MFA limitations.
 - [ ] Owner configures secrets and separately approves deployment only after review and tests. PR #116 remains draft/unmerged.
+
+
+
+### Exact-head CI recheck — 2026-12-25 15:01 UTC
+- Latest branch head at this checkpoint: `bca80a6c011be14a5998d7744df5daff8c2312db`.
+- Push run `51803704227` / job `160152548973` and PR run `51803711706` / job `160152570453` both completed failure before runner allocation. Both job records show `runner_id=0`, empty runner name and `steps=[]`.
+- No checkout, dependency installation, Python tests, Node syntax check or frontend tests executed. New authentication-throttle regression tests remain NOT VERIFIED.
+- No runner rerun was initiated; repeated attempts without runner-capacity change have consistently failed before job steps. No spending or billing changes.
