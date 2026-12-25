@@ -575,3 +575,39 @@ test("missing/future source timestamps and empty snapshots never produce movers"
   assert.equal(providerFailure.status, "unavailable");
   assert.match(providerFailure.reason, /HTTP 429 rate limited/);
 });
+
+
+const exactProfileStart = source.indexOf("function matchExactCoinProfile(");
+const exactProfileEnd = source.indexOf("\n}\n", exactProfileStart);
+assert.notEqual(exactProfileStart, -1, "exact profile identity matcher must exist");
+assert.notEqual(exactProfileEnd, -1, "exact profile identity matcher must be complete");
+const matchExactCoinProfile = vm.runInNewContext("(" + source.slice(exactProfileStart, exactProfileEnd + 2) + ")");
+
+test("home market rows resolve profiles by exact name and symbol, not ticker alone", () => {
+  const candidates = [
+    { id: "100", name: "One Protocol", symbol: "ONE", rank: 40 },
+    { id: "200", name: "Harmony", symbol: "ONE", rank: 150 },
+  ];
+  const one = matchExactCoinProfile(candidates, "One Protocol", "one");
+  const harmony = matchExactCoinProfile(candidates, "HARMONY", "ONE");
+  assert.equal(one.status, "exact");
+  assert.equal(one.coin.id, "100");
+  assert.equal(harmony.status, "exact");
+  assert.equal(harmony.coin.id, "200");
+  assert.equal(matchExactCoinProfile(candidates, "Unknown Asset", "ONE").status, "not_found");
+  assert.match(source, /data-home-name=/);
+  assert.match(source, /data-home-symbol=/);
+  assert.match(source, /matchExactCoinProfile\(result\.coins,name,symbol\)/);
+  assert.match(source, /Multiple exact name\/symbol matches were found/);
+  assert.match(source, /CoinLore ID '\+safe\(coin\.id\)/);
+});
+
+test("ambiguous exact identity and non-numeric IDs never select an arbitrary profile", () => {
+  const duplicate = [
+    { id: "101", name: "Duplicate Asset", symbol: "DUP" },
+    { id: "202", name: "Duplicate Asset", symbol: "DUP" },
+  ];
+  assert.equal(matchExactCoinProfile(duplicate, "Duplicate Asset", "DUP").status, "ambiguous");
+  assert.equal(matchExactCoinProfile([{ id: "btc-bitcoin", name: "Bitcoin", symbol: "BTC" }], "Bitcoin", "BTC").status, "not_found");
+  assert.equal(matchExactCoinProfile([{ id: "90", name: "Bitcoin", symbol: "BTC" }], "Bitcoin", "ETH").status, "not_found");
+});
