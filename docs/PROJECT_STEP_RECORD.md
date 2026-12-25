@@ -1519,3 +1519,5 @@ Known gaps:
 - PR #126 targeted V8 checks passed: `app.js` and frontend test file syntax compile; null/undefined/boolean/NaN handling, valid zero formatting, null hourly RSI/momentum rendering, and 30-second visible/home-only refresh with visibility-restoration were exercised using mocks. Full Node suite and real mobile/browser tests remain unrun.
 
 - Expanded targeted local test harness: **49 passed in 0.44s** — 13 indicator tests, 16 Bybit signal tests, 2 FastAPI route tests, 12 request-budget regression cases, and 6 adapter identity/freshness cases. No external exchange requests were made; full repository/CI/frontend suites remain unverified.
+
+- Added successful source-aware Bybit signal API test (potential setup remains HOLD); targeted local harness now totals **50 passed in 0.64s** across indicators, signal builder, API route, request budget, and adapter contract cases.
