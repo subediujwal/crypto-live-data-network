@@ -461,11 +461,12 @@ test("Technical Analysis exposes its own symbol/timeframe controls and source fr
 
 test("Technical Analysis renders missing indicators as unavailable rather than throwing", () => {
   const rows = analysisDisplay.analysisIndicatorRows({
-    rsi_14: null, macd: "not-a-number", trend: null,
+    latest_close: 123.45, rsi_14: null, macd: "not-a-number", trend: null,
     bollinger_20: null, momentum_pct: null, support_levels: [],
     resistance_levels: [], breakout: undefined, market_structure: null,
   });
   const values = Object.fromEntries(Array.from(rows, ([key, value]) => [key, value]));
+  assert.equal(values["LATEST CLOSE"], "123.45");
   assert.equal(values["RSI · 14"], "—");
   assert.equal(values["MACD"], "—");
   assert.equal(values["TREND"], "—");
