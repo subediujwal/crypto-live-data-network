@@ -1465,3 +1465,11 @@ Known gaps:
 - Latest exact-head push runs 51744422501/51744573416 and PR runs 51744426662/51744577619 failed before exposing steps. No automated tests executed or passed.
 - Focused V8 syntax parsing and direct renderer fixture check passed; these do not replace pytest or Node test suite.
 - Remain blocked on Actions runner, live provider and real-browser checks; do not merge/deploy.
+
+
+## 2026-12-25 — Manual homepage signal refresh semantics
+
+- Manual reload previously bypassed only the browser's five-minute local guard, not the backend cache. It now requests force_refresh=true.
+- Backend force-refresh behavior: complete/partial cached results are refreshed no more than once per 60 seconds per process; requests inside cooldown receive cache_status=cached. Shorter partial/unavailable TTLs still expire naturally.
+- Added API regression for immediate cached response and refresh after cooldown, plus frontend request URL assertion. README/audit updated.
+- No automated test run is confirmed because Actions jobs continue to fail before steps; no merge or production deployment.
