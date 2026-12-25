@@ -600,7 +600,7 @@ def test_research_summary_uses_independent_bybit_source_after_binance_418(monkey
     calls = []
 
     def binance_ban(*args, **kwargs):
-        raise ExchangeDataError("Binance IP ban.", status_code=418, retry_after="120")
+        raise ExchangeDataError("Binance IP ban.", status_code=418, retry_after="120", response_detail={"message": "banned"})
 
     def bybit_candles(symbol, interval, limit, category="spot"):
         calls.append(("candles", symbol, interval, category))
@@ -650,8 +650,10 @@ def test_research_summary_uses_independent_bybit_source_after_binance_418(monkey
     assert report["request"]["fallback_used"] is True
     assert report["request"]["primary_upstream_status"] == 418
     assert report["request"]["primary_retry_after"] == "120"
+    assert report["request"]["primary_upstream_detail"] == {"message": "banned"}
     assert report["candle_window"]["fallback"]["primary_upstream_status"] == 418
     assert report["candle_window"]["fallback"]["primary_retry_after"] == "120"
+    assert report["candle_window"]["fallback"]["primary_upstream_detail"] == {"message": "banned"}
     assert report["candle_window"]["exchange"] == "bybit"
     assert report["market_observation"]["exchange"] == "bybit"
     assert report["data_quality"]["recent_trade_live_verified"] is True
