@@ -1490,3 +1490,11 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - PR workflow run `51797110080` / job `160131560118` failed before execution with `steps=null` and `logs_url=null`; no runner was assigned and no tests ran.
 - A further malformed-candidate-container regression was added to prove cache corruption triggers a fresh universe fetch and returns a newly eligible ETHUSDT candidate. It is present but unexecuted.
 
+
+
+## Latest continuation checkpoint — 2026-12-25
+- Candidate shortlist cache was further hardened after a second code audit found malformed cache payloads could appear as empty results and a nested reacquisition of the non-reentrant cache lock could deadlock. Both were fixed; a malformed-cache regression test was added.
+- Targeted isolated Python harness passed four cache scenarios (stale shortlist refresh, malformed candidate container refresh, invalid cached server-time refresh, and valid cache reuse). This is not full repository test execution.
+- Exact-head PR run `51797153470` / job `160131700404` for code head `5a4314b5db3bb718d15819740543f23feda4f232` failed before runner allocation (`runner_id=0`, no runner name, `steps=[]`). No tests executed. GitHub Actions repository/account runner entitlement and settings remain inaccessible to the connected integration; owner-side settings check or an authorized no-cost local runner is still needed.
+- Production remains on Render `main`, auto-deploy off; this branch is not live. Do not merge or deploy until exact-head full tests pass, provider licensing is cleared, and the owner separately approves production deployment.
+
