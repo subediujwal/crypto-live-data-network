@@ -143,3 +143,13 @@ Build a reliable, secure cryptocurrency market-data and research workspace for C
 - Code head `711e80f9690703f80224d3bcf2ccb83bd3a23c32` was tested by push run `51803235516` / job `160151069762` and PR run `51803240685` / job `160151086421`.
 - Both jobs failed before runner allocation: `runner_id=0`, empty runner name, `steps=[]`. No checkout, dependency installation, pytest or Node test executed. Automated verification remains NOT VERIFIED; this is an infrastructure failure, not an assertion failure.
 - Exact evidence recorded in issue #112. No paid runner, merge, deployment, spending, secrets or trading actions.
+
+
+
+### 2026-12-25 — AI Future Trade actual network-attempt accounting
+- Found a provenance edge case in `endpoint_attempt_count`: the counter was incremented before the adapter's shared cooldown check, so local cooldown rejections (for example after an HTTP 5xx) could be counted as upstream requests even though no HTTP request was sent.
+- Added an optional `on_request` callback to the adapter request/section path. The Futures scalping counter now increments only after the cooldown check, immediately before invoking the actual HTTP transport.
+- Added a regression using a first-endpoint HTTP 503: the shared cooldown blocks subsequent endpoint lookups locally, and both the returned attempt count and fake transport call count must equal one.
+- Commits: `79604121a822e8b8a3f21426cc8d83fb471d77fe` (adapter), `bd2446bb1caceded505abe21ff806d682e8f1772` (regression), `a4b0922bd42d0ac6a06b0841010fe3786fed8234` (assertion cleanup), on `feat/binance-futures-scalping-research`; draft PR #107.
+- Exact-head push run `51804022918` / job `160153562391` and PR run `51804027881` / job `160153578733` both failed before runner allocation: runner_id=0, empty runner name and steps=[]. No test command executed; this regression remains NOT VERIFIED.
+- No live provider requests were made by this source audit; no trading, paid resources, merge or production deployment.
