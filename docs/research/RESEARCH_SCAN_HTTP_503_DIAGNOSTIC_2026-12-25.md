@@ -414,3 +414,20 @@ Final consistency read confirmed PR #121 remained open/draft at head 5de209207d0
 5. Merge/activate hourly scheduling only after CI and review pass; verify an actual scheduled run. Request explicit production deployment approval separately.
 
 No production state, secrets, paid resources, provider access flags, or trading functionality were changed in this checkpoint.
+
+
+## Production-code-path safety finding — deployed commit rechecked
+
+The deployed Render commit `f36c456d9daba2ee373a981953fba6f6c0f85a5e` was checked directly, not inferred from a later feature-branch diff. Its `app/main.py` blob is `51a700b0cc60bb795ee969b99a15cf9c88f87e61` and contains no `BYBIT_DATA_ACCESS_ENABLED` or `COINBASE_DATA_ACCESS_ENABLED` opt-in gates.
+
+Observed deployed-code paths:
+- Direct Bybit ticker route `/api/v1/market/bybit/{symbol}` calls `bybit_adapter.get_ticker` (around line 457).
+- Direct Bybit candle route `/api/v1/candles/bybit/{symbol}` calls `bybit_adapter.get_klines` (around line 563).
+- Direct Coinbase trade and candle routes call Coinbase adapters (around lines 511 and 539).
+- Multi-timeframe analysis attempts Bybit after non-restriction Binance errors, but explicitly stops on Binance 403/418/429/451 (around line 660).
+- **The deployed single-timeframe research-summary route attempts Bybit fallback for every Binance `ExchangeDataError`, including HTTP 418** (around line 842). This differs from the multi-timeframe route and from the intended restriction handling. Whether that Bybit request succeeded or was blocked was not independently observed; this is a code-path finding, not a live network claim.
+- The analyst path schedules Bybit trade observations and schedules Coinbase observations for USD-quoted pairs without the new provider opt-in gates (around lines 1110–1135).
+
+The feature branch `fix/research-scan-reliability` contains default-off Bybit/Coinbase gates and checks them on direct routes, fallback paths, and analyst scheduling. However, that branch is not deployed. Therefore the current production deployment is not yet protected by the feature-branch provider access policy. No production request was made and no environment setting or deployment was changed.
+
+**Required disposition:** keep PR #121 open/draft and do not deploy until exact-head CI passes and the provider-gate changes are reviewed. Treat production's existing Bybit/Coinbase paths as a potential unauthorized-access exposure if those endpoints are called; available filtered logs did not show a recent research-summary request, and do not prove that no other endpoint was used.
