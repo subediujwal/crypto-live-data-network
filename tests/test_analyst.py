@@ -1,3 +1,5 @@
+import pytest
+
 from app.analysis.analyst import TIMEFRAMES, build_analyst_report
 
 
