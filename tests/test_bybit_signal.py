@@ -240,7 +240,7 @@ def test_valid_but_misaligned_timeframes_are_classified_as_no_trade():
     symbol = "BTCUSDT"
     markets = {tf: _market(symbol, tf, now) for tf in TIMEFRAMES}
     for index, candle in enumerate(markets["6h"]["candles"]):
-        base = 200 - index * 0.08 - (index % 5) * 0.08
+        base = 200 - index * 0.048 - (index % 5) * 0.112
         candle["open"] = str(base + 0.05)
         candle["high"] = str(base + 0.4)
         candle["low"] = str(base - 0.4)
@@ -251,3 +251,56 @@ def test_valid_but_misaligned_timeframes_are_classified_as_no_trade():
     assert report["data_quality"]["candle_coverage"] == "complete"
     assert report["signal"] == "HOLD"
     assert report["research_status"] == "no_trade"
+
+
+def test_bearish_potential_setup_remains_hold_until_completed_4h_breakdown():
+    now = datetime.now(timezone.utc)
+    symbol = "BTCUSDT"
+    markets = {}
+    for timeframe in TIMEFRAMES:
+        market = _market(symbol, timeframe, now)
+        for index, candle in enumerate(market["candles"]):
+            base = 200 - index * 0.048 - (index % 5) * 0.112
+            candle["open"] = str(base + 0.05)
+            candle["high"] = str(base + 0.4)
+            candle["low"] = str(base - 0.4)
+            candle["close"] = str(base)
+        markets[timeframe] = market
+    trade = _trade(symbol, now)
+    trade["price"] = "196.6"
+
+    report = build_bybit_signal_report(symbol, markets, trade, _iso(now))
+
+    assert report["signal"] == "HOLD"
+    assert report["research_status"] == "potential_setup_awaiting_confirmation"
+    assert report["signal_direction"] == "bearish"
+
+
+def test_bearish_actionable_setup_requires_completed_4h_breakdown_and_trade_below_trigger():
+    now = datetime.now(timezone.utc)
+    symbol = "BTCUSDT"
+    markets = {}
+    for timeframe in TIMEFRAMES:
+        market = _market(symbol, timeframe, now)
+        for index, candle in enumerate(market["candles"]):
+            base = 200 - index * 0.048 - (index % 5) * 0.112
+            candle["open"] = str(base + 0.05)
+            candle["high"] = str(base + 0.4)
+            candle["low"] = str(base - 0.4)
+            candle["close"] = str(base)
+        markets[timeframe] = market
+    candles = markets["4h"]["candles"]
+    trigger = min(float(candle["low"]) for candle in candles[-21:-1])
+    last = candles[-1]
+    last["open"] = str(trigger + 0.05)
+    last["high"] = str(trigger + 0.4)
+    last["close"] = str(trigger - 0.1)
+    last["low"] = str(trigger - 0.4)
+    trade = _trade(symbol, now)
+    trade["price"] = str(trigger - 0.2)
+
+    report = build_bybit_signal_report(symbol, markets, trade, _iso(now))
+
+    assert report["signal"] == "SELL"
+    assert report["research_status"] == "verified_actionable_setup"
+    assert report["scenarios"]["bearish"]["activation_evidence"]["confirmed"] is True
