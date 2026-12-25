@@ -121,7 +121,7 @@ class CoinGeckoAdapter:
                         status_code=429,
                         retry_after=retry_after,
                     )
-                min_interval = 0.65 if self._api_key else 2.1
+                min_interval = 6.1 if path == "/coins/list" else (0.65 if self._api_key else 2.1)
                 wait = min_interval - (now - self._last_request_started)
                 if wait > 0:
                     self._sleep(wait)
@@ -337,8 +337,8 @@ class CoinGeckoAdapter:
             "sparkline": "false",
             "price_change_percentage": "24h",
         })
-        if not isinstance(payload, list) or not payload:
-            raise CoinGeckoDataError("CoinGecko returned an empty or invalid market-cap response.")
+        if not isinstance(payload, list) or len(payload) < limit:
+            raise CoinGeckoDataError("CoinGecko returned an incomplete market-cap response.")
         received_at = self._utc_now()
         rows = []
         for item in payload:
@@ -501,7 +501,7 @@ class CoinGeckoAdapter:
             "links": {"status": "available", "data": links_data, "source_timestamp": detail.get("last_updated"), "received_at": received_at},
         }
         available = [name for name, section in sections.items() if section.get("status") == "available"]
-        unavailable = [name for name in ("markets", "liquidity", "social", "community", "developer", "derivatives", "on_chain", "news") if name not in sections]
+        unavailable = [name for name, section in sections.items() if section.get("status") != "available"] + [name for name in ("markets", "liquidity", "social", "community", "developer", "derivatives", "on_chain", "news") if name not in sections]
         result = {
             "schema_version": "1.0",
             "asset_id": coin_id,
