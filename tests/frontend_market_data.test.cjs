@@ -472,6 +472,10 @@ test("scanner client has one implementation and opens CoinLore research with Bin
   assert.match(source, /data-scanner-symbol=/);
   assert.ok(source.includes('get("/api/v1/candles/"+encodeURIComponent(symbol)+"?"+params.toString())'));
   assert.ok(source.includes('venue==="BINANCE SPOT"?symbol:product'));
+  assert.match(source, /async function runFullMarketResearch/);
+  assert.match(source, /one batch every 15 seconds/);
+  assert.match(html, /id="scanner-run-all"/);
+  assert.match(html, /id="scanner-pause"/);
   assert.ok(source.includes("{5,30})$/i);if(coinMatch)"));
   assert.ok(source.includes('const assetSymbol=symbol.endsWith("USDT")?symbol.slice(0,-4):symbol;'));
   assert.ok(source.includes('tab.location.replace("/asset/"+encodeURIComponent(exact.id))'));
@@ -487,9 +491,9 @@ test("scanner persists results, displays reasons, and opens a detailed profile o
   assert.notEqual(start, -1);
   assert.notEqual(end, -1);
   const scannerSource = source.slice(start, end);
-  const create = vm.runInNewContext("(function($,get,safe,fmt,compactUsd,researchDate,sessionStorage,window){" + scannerSource + ";return {loadAllMarketScreen,runScannerNextBatch,getState:()=>({scannerOffset,scannerFinished,scannerResults})};})",{URLSearchParams});
+  const create = vm.runInNewContext("(function($,get,safe,fmt,compactUsd,researchDate,sessionStorage,window){" + scannerSource + ";return {loadAllMarketScreen,runScannerNextBatch,runFullMarketResearch,pauseFullMarketResearch,getState:()=>({scannerOffset,scannerFinished,scannerResults,scannerAutoRun})};})",{URLSearchParams});
   const makeElements = () => {
-    const ids = ["scanner-refresh","scanner-next-batch","scanner-reset","scanner-status","scanner-coverage","scanner-market-rows","scanner-provenance"];
+    const ids = ["scanner-refresh","scanner-next-batch","scanner-run-all","scanner-pause","scanner-reset","scanner-status","scanner-coverage","scanner-market-rows","scanner-provenance"];
     const elements = new Map(ids.map(id => [id, {innerHTML:"",textContent:"",disabled:false,listeners:{},addEventListener(name,fn){this.listeners[name]=fn;}}]));
     return {elements,$:id=>elements.get(id)};
   };
@@ -508,9 +512,10 @@ test("scanner persists results, displays reasons, and opens a detailed profile o
   const get = async url => url.includes("/screen") ? screen : url.includes("/api/v1/coins?") ? {coins:coinMatches} : batch;
   const scanner = create(ui.$,get,safe,fmt,compactUsd,researchDate,storage,window);
   await scanner.loadAllMarketScreen();
-  await scanner.runScannerNextBatch();
+  await scanner.runFullMarketResearch();
   assert.equal(scanner.getState().scannerOffset,2);
   assert.equal(scanner.getState().scannerFinished,true);
+  assert.equal(scanner.getState().scannerAutoRun,false);
   assert.match(ui.elements.get("scanner-market-rows").innerHTML,/4h candle evidence unavailable/);
   assert.match(ui.elements.get("scanner-market-rows").innerHTML,/trade endpoint throttled/);
   assert.match(ui.elements.get("scanner-coverage").innerHTML,/Incomplete · HOLD/);
@@ -524,6 +529,7 @@ test("scanner persists results, displays reasons, and opens a detailed profile o
   assert.equal(restored.getState().scannerOffset,2);
   assert.equal(restored.getState().scannerFinished,true);
   assert.equal(ui.elements.get("scanner-next-batch").disabled,true);
+  assert.equal(ui.elements.get("scanner-run-all").disabled,true);
   await ui.elements.get("scanner-market-rows").listeners.click({target:{closest:()=>({dataset:{scannerSymbol:"BTCUSDT"}})}});
   assert.deepEqual(opened,[["about:blank","_blank"]]);
   assert.deepEqual(navigated,["/asset/1"]);
@@ -560,4 +566,6 @@ test("all-market scanner is present only once in resource navigation and starts 
   assert.equal((source.match(/id:"all-market-scanner"/g) || []).length, 1);
   assert.match(source, /if\(id==="all-market-scanner"&&!scannerScreen\)loadAllMarketScreen\(\);/);
   assert.match(source, /scannerMarketRows\.addEventListener\("click"/);
+  assert.match(source, /scanner-run-all.*addEventListener\("click",runFullMarketResearch/);
+  assert.match(source, /scanner-pause.*addEventListener\("click",pauseFullMarketResearch/);
 });
