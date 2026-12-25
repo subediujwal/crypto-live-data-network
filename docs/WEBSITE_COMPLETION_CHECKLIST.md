@@ -1,5 +1,20 @@
 # Website Completion Master Checklist
 
+## Active provider migration checkpoint — 2026-12-25
+
+- [x] Replaced the legacy CoinLore/CoinPaprika directory route usage on the active feature branch with CoinGecko-backed directory and profile routes.
+- [x] Migrated profile URL/API validation from numeric IDs to lowercase CoinGecko slugs.
+- [x] Disabled legacy Top 10,000 API routes with HTTP 410; no automatic fallback to the retired provider.
+- [x] Added explicit partial/unavailable status for missing market quote fields and profile quote sections.
+- [x] Updated dashboard provider attribution and added visible partial-data warnings; missing values are not inferred.
+- [x] Added regression tests for partial directory batches, unavailable market rows, partial profile quote fields, slug routing and UI labels.
+- [ ] Exact-head backend and frontend tests remain unverified: Actions runs 51727509623 and 51727516520 failed before runner allocation (runner_id=0, zero steps). No test assertions ran.
+- [ ] CoinGecko website display, API re-hosting and third-party AI-feed rights must be confirmed before public/ChatGPT data access. Attribution alone is not a redistribution licence; non-commercial intent alone is insufficient.
+- [ ] Render API is still on main with auto-deploy disabled; no deployment/live verification has occurred.
+- [ ] PR #90 remains draft and must not be merged/deployed until exact-head tests, independent review and provider-rights gate pass.
+
+
+
 **Last updated:** 2026-12-25  
 **Repository:** `subediujwal/crypto-live-data-network`  
 **Active development branch:** `main`  
