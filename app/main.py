@@ -633,6 +633,27 @@ def get_multi_timeframe_analysis(
                 },
             })
 
+        def append_server_time_unavailable_row(interval: str):
+            error = server_time_error or {
+                "source": "binance",
+                "error": "Binance exchange server time is unavailable.",
+                "upstream_status": None,
+                "retry_after": None,
+            }
+            results.append({
+                "timeframe": interval, "exchange": "binance",
+                "data_status": "unavailable", "live_verified": False,
+                "error": "Binance exchange server time is unavailable; refusing to infer candle completion from local receipt time.",
+                "upstream_status": error.get("upstream_status"),
+                "retry_after": error.get("retry_after"),
+                "server_time_required": True,
+                "fallback": {
+                    "used": False, "from": None,
+                    "primary_error": error.get("error"),
+                    "primary_upstream_status": error.get("upstream_status"),
+                },
+            })
+
         for interval in ("1h", "4h", "1d"):
             primary_error = None
             if restricted_error is not None:
@@ -640,6 +661,9 @@ def get_multi_timeframe_analysis(
                 continue
             if deadline is not None and deadline - time.monotonic() <= 0:
                 append_deadline_row(interval)
+                continue
+            if require_server_time and server_time_ms is None:
+                append_server_time_unavailable_row(interval)
                 continue
             try:
                 if require_server_time:
@@ -743,8 +767,13 @@ def get_multi_timeframe_analysis(
             }
         if not successful:
             raise HTTPException(status_code=503, detail={
-                "error": "No timeframe data could be retrieved from Binance or Bybit before the bundle deadline.",
+                "error": (
+                    "Exchange server time was unavailable; no local-clock candle fallback was attempted."
+                    if require_server_time and server_time_ms is None
+                    else "No timeframe data could be retrieved from Binance or Bybit before the bundle deadline."
+                ),
                 "results": results,
+                "server_time_error": server_time_error,
                 "deadline_seconds": MULTI_TIMEFRAME_SIGNAL_BUNDLE_TIMEOUT_SECONDS if require_server_time else None,
             })
         exchanges = sorted({item["exchange"] for item in successful})
