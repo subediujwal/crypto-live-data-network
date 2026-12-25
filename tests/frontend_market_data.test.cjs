@@ -339,7 +339,7 @@ test("homepage shows a compact five-market BUY SELL HOLD watchlist from the back
   assert.match(html, /id="home-market-signals-results"/);
   assert.match(html, /id="home-market-signals-status"/);
   assert.match(html, /id="home-market-signals-refresh"/);
-  assert.match(source, /async function loadHomepageSignals\(\)/);
+  assert.match(source, /async function loadHomepageSignals\(force=false\)\{/);
   assert.match(source, /\/api\/v1\/analysis\/homepage-signals/);
   assert.match(source, /report\.report_type!=="homepage_multi_coin_signals"/);
   assert.match(source, /\["BUY","SELL","HOLD"\]/);
@@ -455,4 +455,38 @@ test("partial homepage signal response shortens the next home-entry refresh", as
   await load();
   assert.equal(context.homepageSignalsRefreshMs, 60000);
   assert.match(elements.get("home-market-signals-status").textContent, /PARTIAL/);
+});
+
+
+test("manual homepage reload requests a rate-limited fresh scan", async () => {
+  const start = source.indexOf("async function loadHomepageSignals(force=false){");
+  const end = source.indexOf("\n}\n\nlet pricesLoading", start);
+  const loaderSource = source.slice(start, end + 2);
+  const requested = [];
+  const elements = new Map([
+    ["home-market-signals-refresh", { disabled: false }],
+    ["home-market-signals-status", { textContent: "" }],
+    ["home-market-signals-results", { innerHTML: "" }],
+    ["home-market-signals-note", { textContent: "" }],
+  ]);
+  const context = {
+    homepageSignalsLoading: false, homepageSignalsLoaded: true,
+    homepageSignalsLoadedAt: Date.now(), HOMEPAGE_SIGNALS_REFRESH_MS: 300000,
+    homepageSignalsRefreshMs: 300000, Date,
+    get: async url => {
+      requested.push(url);
+      return {
+        report_type: "homepage_multi_coin_signals", status: "completed",
+        generated_at: "2026-12-25T00:00:00Z", cache_status: "fresh",
+        cache_ttl_seconds: 300, coverage: [], limitations: [],
+        results: [],
+      };
+    },
+    $: id => elements.get(id), safe: value => String(value ?? ""),
+    fmt: (value, quote) => value == null ? "—" : String(value) + " " + quote,
+    researchDate: value => String(value),
+  };
+  const load = new Function("context", "with(context){ return (" + loaderSource + "); }")(context);
+  await load(true);
+  assert.deepEqual(requested, ["/api/v1/analysis/homepage-signals?force_refresh=true"]);
 });
