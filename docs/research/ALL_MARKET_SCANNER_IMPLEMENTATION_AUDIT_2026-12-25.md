@@ -356,3 +356,10 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 - Existing isolated V8 audit recorded 37/37 frontend callbacks passing. This is not official Node `node --test`, browser automation, or backend pytest.
 - Production Render service remains branch `main`, `autoDeploy=no`, `autoDeployTrigger=off`, plan `free`; latest live deployment remains `fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11`. Do not deploy without explicit approval.
 - Remaining release gates: official Python and Node suites on the exact final code head; desktop/mobile browser smoke tests; reachable development API validation of universe/screen/batch/409/restriction handling; representative exact base-asset CoinLore profiles and Binance pair candlestick charts. Keep PR draft until all gates pass.
+
+## 2026-12-25 — Static asset cache token refreshed after final frontend edits
+
+- After the final scanner/frontend fixes, refreshed both homepage static asset URLs to `?v=scanner-cursor-integrity-20261225` and updated `tests/test_homepage_cache_busting.py`. CSS and JavaScript use the same new token.
+- Re-ran the isolated V8 frontend regression harness after this change: 37/37 callbacks PASS; CSS/JS cache tokens match. This still does not replace official Node or backend Python tests.
+- Current Render service was re-read: branch `main`, plan `free`, `autoDeploy=no`, `autoDeployTrigger=off`, one Singapore instance. Latest live deploy remains `fe0e4c9f3ac26c994134b22fe3b05c64f7eb9c11`; scanner branch is not deployed. No service settings or deployments were changed.
+- PR #103 remains draft/open and unmerged. Exact current PR head was `473b0ef46d619d9c6cd5de2802ddec0d7613d419`; its push/PR Actions runs `51784394159` / `51784396539` were queued at last inspection. Verify their final job state before reporting.
