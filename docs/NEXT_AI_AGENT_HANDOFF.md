@@ -1387,3 +1387,11 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Bulk 24h ticker adapter now validates openTime/closeTime/count types and reports the rolling ticker window boundaries. The ticker remains not live-verified.
 - Latest code head with UI and snapshot hardening: `2bf6edd5d0555dc64246f1c433d1901ea9e978ed`. Actions run `51777164624` ended failure; job `160067879734` returned steps=null. No test steps/output are available. Test status is NOT VERIFIED. PR comment `8064587757` records this.
 - Commits after that code head are documentation-only. Do not merge PR #103 or deploy while test execution and browser checks remain unverified. No production changes were made.
+
+
+## 2026-12-25 — Latest scanner adapter edge-case review
+
+- Bulk ticker adapter converts 24-hour window boundaries inside per-row validation and skips out-of-range timestamp rows rather than failing the whole snapshot. Quote-volume ranking now uses Decimal rather than float to avoid overflow/precision loss.
+- Regression fixture includes an extreme timestamp row.
+- Latest code head `e5a4758272cac370cae85b331c4273eafae51f88`: Actions run `51777381320` failed; job `160068570960` has steps=null. No test steps or output are available. Tests remain NOT VERIFIED. PR comment `8064615946` records the exact evidence.
+- The subsequent audit/handoff commits are documentation-only. Keep PR #103 draft. No merge or production deployment until tests actually execute, UI/browser behavior is checked, and endpoint behavior is verified.
