@@ -119,7 +119,9 @@ def analyze_candles(candles):
         raise ValueError("Every candle must be a mapping.")
     completed_only = any("is_closed" in candle for candle in candles)
     if completed_only:
-        candles = [candle for candle in candles if candle.get("is_closed") is True]
+        if any("is_closed" not in candle or not isinstance(candle["is_closed"], bool) for candle in candles):
+            raise ValueError("Candle finality metadata must be present and boolean for every candle.")
+        candles = [candle for candle in candles if candle["is_closed"]]
     # MACD(12, 26, 9) needs 34 closes after its signal line is seeded.
     # Enforce that true minimum after incomplete candles have been removed.
     if len(candles) < 34:
