@@ -153,7 +153,10 @@ def publish(snapshot: dict, output_dir: Path) -> None:
             pass
     history["reports"].append(_history_entry(snapshot))
     history["reports"] = history["reports"][-HISTORY_LIMIT:]
-    latest_path.write_text(json.dumps(snapshot, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    # Preserve the last report containing usable market research when a collection
+    # attempt has zero successful symbols. The failed attempt remains in history.
+    if snapshot.get("reports") or not latest_path.exists():
+        latest_path.write_text(json.dumps(snapshot, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     history_path.write_text(json.dumps(history, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
