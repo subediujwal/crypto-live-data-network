@@ -52,12 +52,16 @@ def validate_summary(payload: dict, symbol: str) -> None:
         if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 34:
             raise ValueError(f"Research API returned an insufficient {label}.")
     close_time = window.get("last_completed_candle_close_time")
+    completion_time = window.get("completion_time_timestamp")
     try:
         parsed_close = datetime.fromisoformat(close_time)
+        parsed_completion = datetime.fromisoformat(completion_time)
     except (TypeError, ValueError) as exc:
-        raise ValueError("Research API omitted a valid last completed candle close timestamp.") from exc
-    if parsed_close.utcoffset() is None:
-        raise ValueError("Last completed candle close timestamp has no timezone.")
+        raise ValueError("Research API omitted valid completed-close or exchange-time timestamps.") from exc
+    if parsed_close.utcoffset() is None or parsed_completion.utcoffset() is None:
+        raise ValueError("Completed-close and exchange-time timestamps must include timezones.")
+    if parsed_close > parsed_completion:
+        raise ValueError("Last completed candle close is later than the exchange completion-time reference.")
     if window.get("live_verified") is not False:
         raise ValueError("Historical candles must not be labelled as live-trade verified.")
 
