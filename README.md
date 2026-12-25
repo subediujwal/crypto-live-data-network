@@ -168,3 +168,6 @@ The current Crypto Live Data Network website is developed from this repository, 
 - The current website may be inspected read-only for diagnosis and post-release smoke tests. Never edit its deployed instance directly; make changes in this repository and deploy only through the authorized process.
 - Do not inspect, edit, deploy, or otherwise work in `subediujwal/New-research` unless the owner explicitly reverses this restriction.
 - If a requested change appears to require modifying the old website, stop and document the blocker in this repository rather than making that change.
+
+
+The Bybit 1h/4h/6h AI-facing signal endpoint is disabled by default through `BYBIT_SIGNAL_DATA_ACCESS_ENABLED=false` pending written provider permission for hosting and ChatGPT-assisted analysis. See `docs/research/PROVIDER_DATA_LICENSE_REVIEW_2026-12-26.md` and issue #114.
