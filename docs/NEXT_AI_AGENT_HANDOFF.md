@@ -1264,3 +1264,8 @@ PR #90: https://github.com/subediujwal/crypto-live-data-network/pull/90, branch 
 - Exact-head Actions run `51714374721` failed with zero steps/no logs before execution. Do not interpret as a test failure or pass; the test suite did not start. Previous run `51714127478` was similarly blocked.
 - Continue from this branch; inspect current PR head before changes. Run full pytest, frontend Node tests and compile checks on exact head when a no-cost runner becomes available. Keep PR draft; no merge/deploy until verified and approved.
 - Hourly archive remains paused/manual-only; process-local report history is not durable. Do not reactivate schedule until API is deployed and manual archive validation succeeds.
+
+
+## 2026-12-25 hourly archive gate correction
+
+The hourly archive publisher is merged in New-research main but its cron is paused; workflow is manual-only. The publisher requires `completion_time_reference=exchange_server_time`, `completed_candles_only=true`, at least 34 completed candles and a last completed close timestamp. Current Render API deployment `b59541ace443f72e92504773c18f96427c7bc421` only uses local receipt time and lacks this metadata, so it will not pass the archive gate. API PR #90 adds the required server-time and continuity metadata but has no executed full test suite (runner failed before steps). Do not deploy PR #90 or enable the hourly schedule until exact-head tests and release approval pass.
