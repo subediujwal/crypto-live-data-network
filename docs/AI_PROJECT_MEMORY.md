@@ -132,3 +132,11 @@ Build a reliable, secure cryptocurrency market-data and research workspace for C
 - Removed the inaccurate scheduled_interval_hours claim. This branch has no background collector, GitHub Actions archival workflow or cron schedule. Separate draft PR #118 proposes scheduled persistence; it is not adopted, merged or deployed, and must not be enabled without confirming no-cost quota and owner authorization.
 - Regression coverage added/updated for Binance and Bybit timestamp validation, Bybit server clock, stale cache revalidation, Bybit fallback provenance, history metadata, hourly UI and on-demand metadata. Exact-head Actions run 51807377977 / job 160164252926 failed before runner allocation (runner_id=0, steps=[]); no checkout or test command ran. All tests remain NOT VERIFIED.
 - No live public endpoint request, production change, merge, deployment, paid resource, secret or trading capability was used.
+
+
+
+### Exact-head verification checkpoint — 2026-12-25
+- Latest PR #117 head after the memory/handoff/checklist/audit updates: `ffb1d6429c3526b03f4492cfc80760670ace6a29`.
+- Exact-head PR Actions run `51807615154` / job `160164986742` completed failure before runner allocation: `runner_id=0`, `steps=[]`. No checkout, dependency installation, pytest, Node syntax check or frontend test ran.
+- The earlier code-head run `51807377977` / job `160164252926` had the same no-runner result. No test pass is claimed.
+- The on-demand hourly source-integrity implementation is committed, but remains draft and unmerged. Provider licensing, live public-endpoint verification, desktop/iPhone visual review and exact-head test execution remain open.
