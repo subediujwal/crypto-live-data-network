@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -5,6 +7,27 @@ from app import main as main_module
 from app.main import app
 
 client = TestClient(app)
+
+def _research_hourly_candles(server_time_ms, limit, *, inclusive=True, age_intervals=0):
+    interval_ms = 3_600_000
+    current_open = (server_time_ms // interval_ms) * interval_ms
+    latest_open = current_open - interval_ms - age_intervals * interval_ms
+    first_open = latest_open - (limit - 1) * interval_ms
+    rows = []
+    for index in range(limit):
+        open_ms = first_open + index * interval_ms
+        close_ms = open_ms + interval_ms - 1 if inclusive else open_ms + interval_ms
+        close = 100 + index
+        rows.append({
+            "open_time": datetime.fromtimestamp(open_ms / 1000, timezone.utc).isoformat(),
+            "close_time": datetime.fromtimestamp(close_ms / 1000, timezone.utc).isoformat(),
+            **({"close_time_ms": close_ms} if not inclusive else {}),
+            "open": str(close - 0.5), "high": str(close + 1),
+            "low": str(close - 1), "close": str(close), "volume": "10",
+            "is_closed": close_ms < server_time_ms if inclusive else close_ms <= server_time_ms,
+        })
+    return rows
+
 
 
 @pytest.fixture(autouse=True)
@@ -257,25 +280,101 @@ def test_coinbase_candle_endpoint_rejects_bad_granularity():
     assert response.status_code == 422
 
 
+def test_server_clocked_and_analyst_payloads_use_distinct_cache_entries(monkeypatch):
+    clock_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    calls = []
+
+    def fake_klines(symbol, interval, limit, *, server_time_ms=None):
+        calls.append(server_time_ms)
+        return _cache_test_market(symbol, interval, limit, server_time_ms)
+
+    monkeypatch.setattr(main_module.binance_adapter, "get_klines", fake_klines)
+
+    raw_payload, raw_status, _raw_age = main_module._get_binance_analysis_payload(
+        "DOGEUSDT", "1h", 60, server_time_ms=clock_ms
+    )
+    analyst_payload, analyst_status, _analyst_age = main_module._get_binance_analysis_payload(
+        "DOGEUSDT", "1h", 60
+    )
+
+    assert raw_status == "fresh"
+    assert raw_payload["analysis"] is None
+    assert analyst_status == "fresh"
+    assert isinstance(analyst_payload["analysis"], dict)
+    assert analyst_payload["analysis"]["completed_candles_only"] is True
+    assert calls == [clock_ms, None]
+
+
 def test_analysis_endpoint_returns_source_aware_indicators(monkeypatch):
-    from app import main
-    candles=[]
-    for i in range(60):
-        close=100+i
-        candles.append({"open":str(close-0.5),"high":str(close+1),"low":str(close-1),
-                        "close":str(close),"volume":"10","open_time":str(i),"close_time":str(i+1)})
-    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit: {
-        "exchange":"binance","symbol":symbol,"timeframe":interval,
-        "source":"test","source_url":"https://example.invalid","received_at":"2026-01-01T00:00:00+00:00",
-        "data_status":"timestamped_candles","live_verified":False,"candles":candles[:limit]
-    })
-    response=client.get("/api/v1/analysis/binance/BTCUSDT?interval=1h&limit=60")
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    monkeypatch.setattr(main_module.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
+    monkeypatch.setattr(
+        main_module.binance_adapter, "get_klines",
+        lambda symbol, interval, limit, *, server_time_ms=None:
+            _cache_test_market(symbol, interval, limit, server_time_ms),
+    )
+    response = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1h&limit=60")
     assert response.status_code == 200
-    body=response.json()
+    body = response.json()
     assert body["exchange"] == "binance"
     assert body["live_verified"] is False
     assert body["analysis"]["rsi_14"] == 100
     assert body["analysis"]["trend"] == "bullish"
+    assert body["analysis"]["sample_size"] == body["completed_candles"]
+    assert body["analysis"]["latest_close"] == 158
+    closes = list(range(100, 159))
+    alpha = 2 / 21
+    expected_ema20 = sum(closes[:20]) / 20
+    for close in closes[20:]:
+        expected_ema20 = alpha * close + (1 - alpha) * expected_ema20
+    assert body["analysis"]["ema_20"] == pytest.approx(expected_ema20)
+    assert body["analysis"]["completed_candles_only"] is True
+    assert body["source_timestamp"] == body["latest_completed_candle_close_time"]
+    assert body["completion_time_reference"] == "exchange_server_time"
+    assert body["candle_continuity"] == "verified"
+    assert body["freshness"]["status"] == "fresh"
+
+def test_analysis_route_rejects_boolean_ohlcv_without_running_indicators(monkeypatch):
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    monkeypatch.setattr(main_module.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
+
+    def malformed_klines(symbol, interval, limit, *, server_time_ms=None):
+        market = _cache_test_market(symbol, interval, limit, server_time_ms)
+        market["candles"][0]["open"] = True
+        return market
+
+    monkeypatch.setattr(main_module.binance_adapter, "get_klines", malformed_klines)
+    response = client.get("/api/v1/analysis/binance/ETHUSDT?interval=1h&limit=60")
+    assert response.status_code == 502
+    assert "boolean OHLCV" in response.json()["detail"]["error"]
+
+
+def test_analysis_route_rejects_malformed_none_ohlcv_without_internal_error(monkeypatch):
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    monkeypatch.setattr(main_module.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
+
+    def malformed_klines(symbol, interval, limit, *, server_time_ms=None):
+        market = _cache_test_market(symbol, interval, limit, server_time_ms)
+        market["candles"][0]["close"] = None
+        return market
+
+    monkeypatch.setattr(main_module.binance_adapter, "get_klines", malformed_klines)
+    response = client.get("/api/v1/analysis/binance/SOLUSDT?interval=1h&limit=60")
+    assert response.status_code == 502
+    assert "invalid OHLCV" in response.json()["detail"]["error"]
+
+
+def test_analysis_route_rejects_non_object_provider_response(monkeypatch):
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    monkeypatch.setattr(main_module.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
+    monkeypatch.setattr(
+        main_module.binance_adapter, "get_klines",
+        lambda symbol, interval, limit, *, server_time_ms=None: None,
+    )
+    response = client.get("/api/v1/analysis/binance/XRPUSDT?interval=1h&limit=60")
+    assert response.status_code == 502
+    assert "invalid candle response object" in response.json()["detail"]["error"]
+
 
 def test_recent_trade_routes_keep_exchange_identity(monkeypatch):
     from app import main
@@ -290,19 +389,17 @@ def test_recent_trade_routes_keep_exchange_identity(monkeypatch):
 
 def test_ai_research_summary_contains_reproducible_provenance(monkeypatch):
     from app import main
-    candles=[]
-    for i in range(60):
-        close=100+i
-        candles.append({"open":str(close-0.5),"high":str(close+1),"low":str(close-1),
-                        "close":str(close),"volume":"10","open_time":str(i),"close_time":str(i+1)})
+    server_time_ms = int(datetime(2026, 12, 25, 12, 30, tzinfo=timezone.utc).timestamp() * 1000)
+    candles = _research_hourly_candles(server_time_ms, 60)
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda **kwargs: server_time_ms)
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol: {
         "exchange":"binance","symbol":symbol,"price":"159","live_verified":True,
         "data_status":"verified_recent_trade","source_timestamp":"2026-01-01T00:00:00+00:00",
         "received_at":"2026-01-01T00:00:01+00:00","freshness":{"age_ms":1000}
     })
-    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit: {
+    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit, *, server_time_ms=None: {
         "exchange":"binance","symbol":symbol,"timeframe":interval,"source":"test",
-        "source_url":"https://example.invalid","received_at":"2026-01-01T00:00:01+00:00",
+        "source_url":"https://example.invalid","received_at":"2026-12-25T12:30:01+00:00",
         "timestamp_semantics":"test candle boundary","data_status":"timestamped_candles",
         "live_verified":False,"candles":candles[:limit]
     })
@@ -317,17 +414,15 @@ def test_ai_research_summary_contains_reproducible_provenance(monkeypatch):
 def test_ai_research_summary_keeps_candle_analysis_when_trade_feed_is_limited(monkeypatch):
     from app import main
     from app.exchanges.binance import ExchangeDataError
-    candles=[]
-    for i in range(60):
-        close=100+i
-        candles.append({"open":str(close-0.5),"high":str(close+1),"low":str(close-1),
-                        "close":str(close),"volume":"10","open_time":str(i),"close_time":str(i+1)})
+    server_time_ms = int(datetime(2026, 12, 25, 12, 30, tzinfo=timezone.utc).timestamp() * 1000)
+    candles = _research_hourly_candles(server_time_ms, 60)
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
     def limited(symbol):
         raise ExchangeDataError("rate limited", status_code=429, retry_after="5")
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", limited)
-    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit: {
+    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit, *, server_time_ms=None: {
         "exchange":"binance","symbol":symbol,"timeframe":interval,"source":"test",
-        "source_url":"https://example.invalid","received_at":"2026-01-01T00:00:01+00:00",
+        "source_url":"https://example.invalid","received_at":"2026-12-25T12:30:01+00:00",
         "timestamp_semantics":"test candle boundary","data_status":"timestamped_candles",
         "live_verified":False,"candles":candles[:limit]
     })
@@ -360,19 +455,23 @@ def test_assistant_html_snapshot_is_uncached_and_contains_readable_json(monkeypa
 
 def test_multi_timeframe_analysis_keeps_each_timeframe_separate(monkeypatch):
     from app import main
+    server_time_ms = int(datetime(2026, 12, 25, 12, 30, tzinfo=timezone.utc).timestamp() * 1000)
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
     candles=[]
     for i in range(60):
         close=100+i
         candles.append({"open":str(close-0.5),"high":str(close+1),"low":str(close-1),
-                        "close":str(close),"volume":"10","open_time":str(i),"close_time":str(i+1)})
-    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit: {
+                        "close":str(close),"volume":"10","open_time":str(i),"close_time":str(i+1),
+                        "is_closed":True})
+    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit, **kwargs: {
         "exchange":"binance","symbol":symbol,"timeframe":interval,"source":"test",
-        "source_url":"https://example.invalid","received_at":"2026-01-01T00:00:01+00:00",
-        "data_status":"timestamped_candles","live_verified":False,"candles":candles[:limit]
+        "source_url":"https://example.invalid","received_at":"2026-12-25T12:30:01+00:00",
+        "timestamp_semantics":"test exchange clock","data_status":"timestamped_candles",
+        "live_verified":False,"candles":candles[:limit]
     })
-    monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol: {
+    monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol, **kwargs: {
         "exchange": "binance", "symbol": symbol, "price": "160", "live_verified": True,
-        "source_timestamp": "2026-01-01T00:00:02+00:00",
+        "source_timestamp": "2026-12-25T12:29:59+00:00",
     })
     response=client.get("/api/v1/analysis/multi-timeframe/BTCUSDT?limit=60")
     assert response.status_code == 200
@@ -706,37 +805,57 @@ def test_top_10000_refresh_retry_cooldown_returns_429_and_retry_after(monkeypatc
     assert response.json()["detail"]["retry_after_seconds"] == 75
 
 
-def _cache_test_candles(limit=60):
+def _cache_test_candles(limit=60, interval="1h", server_time_ms=None):
+    epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
+    interval_ms = {
+        "1m": 60_000, "5m": 300_000, "15m": 900_000,
+        "1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000,
+    }[interval]
+    clock_ms = server_time_ms or int(datetime.now(timezone.utc).timestamp() * 1000)
+    current_open_ms = (clock_ms // interval_ms) * interval_ms
+    first_open_ms = current_open_ms - (limit - 1) * interval_ms
     candles = []
     for index in range(limit):
+        open_ms = first_open_ms + index * interval_ms
+        close_ms = open_ms + interval_ms - 1
         close = 100 + index
         candles.append({
             "open": str(close - 0.5), "high": str(close + 1),
             "low": str(close - 1), "close": str(close), "volume": "10",
-            "open_time": str(index), "close_time": str(index + 1),
+            "open_time": (epoch + timedelta(milliseconds=open_ms)).isoformat(),
+            "close_time": (epoch + timedelta(milliseconds=close_ms)).isoformat(),
+            "is_closed": close_ms < clock_ms,
         })
     return candles
 
 
-def _cache_test_market(symbol, interval, limit):
+def _cache_test_market(symbol, interval, limit, server_time_ms=None):
+    clock_ms = server_time_ms or int(datetime.now(timezone.utc).timestamp() * 1000)
+    candles = _cache_test_candles(limit, interval, clock_ms)
+    completed = [candle for candle in candles if candle["is_closed"]]
     return {
         "exchange": "binance", "symbol": symbol.upper(), "timeframe": interval,
         "source": "test Binance Spot candles", "source_url": "https://example.invalid",
-        "received_at": "2026-12-25T12:00:00+00:00",
-        "source_timestamp": "2026-12-25T11:59:59+00:00",
+        "received_at": datetime.now(timezone.utc).isoformat(),
+        "source_timestamp": completed[-1]["close_time"] if completed else None,
+        "completion_time_reference": "exchange_server_time",
+        "completion_time_timestamp": (datetime(1970, 1, 1, tzinfo=timezone.utc) + timedelta(milliseconds=clock_ms)).isoformat(),
         "timestamp_semantics": "test candle boundary",
         "data_status": "timestamped_candles", "live_verified": False,
-        "candles": _cache_test_candles(limit),
+        "candles": candles,
     }
 
 
 def test_binance_analysis_route_caches_historical_candles(monkeypatch):
     calls = []
-    monkeypatch.setattr(
-        main_module.binance_adapter, "get_klines",
-        lambda symbol, interval, limit: calls.append((symbol, interval, limit))
-        or _cache_test_market(symbol, interval, limit),
-    )
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    monkeypatch.setattr(main_module.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
+
+    def fake_klines(symbol, interval, limit, *, server_time_ms=None):
+        calls.append((symbol, interval, limit, server_time_ms))
+        return _cache_test_market(symbol, interval, limit, server_time_ms)
+
+    monkeypatch.setattr(main_module.binance_adapter, "get_klines", fake_klines)
     first = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1h&limit=60")
     second = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1h&limit=60")
 
@@ -744,6 +863,8 @@ def test_binance_analysis_route_caches_historical_candles(monkeypatch):
     assert first.json()["candle_cache_status"] == "fresh"
     assert second.json()["candle_cache_status"] == "cached"
     assert second.json()["candle_cache_age_seconds"] >= 0
+    assert first.json()["completion_time_reference"] == "exchange_server_time"
+    assert second.json()["completed_candles_only"] is True
     assert len(calls) == 1
 
 
@@ -814,11 +935,14 @@ def test_research_summary_cache_reuses_candles_but_refreshes_recent_trade(monkey
 
 def test_analysis_caches_use_symbol_interval_and_limit_as_distinct_keys(monkeypatch):
     calls = []
-    monkeypatch.setattr(
-        main_module.binance_adapter, "get_klines",
-        lambda symbol, interval, limit: calls.append((symbol, interval, limit))
-        or _cache_test_market(symbol, interval, limit),
-    )
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    monkeypatch.setattr(main_module.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
+
+    def fake_klines(symbol, interval, limit, *, server_time_ms=None):
+        calls.append((symbol, interval, limit, server_time_ms))
+        return _cache_test_market(symbol, interval, limit, server_time_ms)
+
+    monkeypatch.setattr(main_module.binance_adapter, "get_klines", fake_klines)
     first = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1h&limit=60")
     same_key = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1h&limit=60")
     other_interval = client.get("/api/v1/analysis/binance/BTCUSDT?interval=4h&limit=60")
@@ -826,6 +950,156 @@ def test_analysis_caches_use_symbol_interval_and_limit_as_distinct_keys(monkeypa
 
     assert all(response.status_code == 200 for response in (first, same_key, other_interval, other_limit))
     assert len(calls) == 3
+
+
+def test_analysis_route_revalidates_cached_candle_finality_with_fresh_exchange_time(monkeypatch):
+    interval_ms = 60_000
+    local_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    current_open_ms = (local_ms // interval_ms) * interval_ms
+    server_times = [current_open_ms + interval_ms - 500, current_open_ms + interval_ms + 1_000]
+    clock_calls = []
+    candle_calls = []
+
+    def fake_server_time():
+        clock_calls.append(True)
+        return server_times[len(clock_calls) - 1]
+
+    def fake_klines(symbol, interval, limit, *, server_time_ms=None):
+        candle_calls.append(server_time_ms)
+        return _cache_test_market(symbol, interval, limit, server_time_ms)
+
+    monkeypatch.setattr(main_module.binance_adapter, "get_server_time_ms", fake_server_time)
+    monkeypatch.setattr(main_module.binance_adapter, "get_klines", fake_klines)
+    first = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1m&limit=60")
+    second = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1m&limit=60")
+
+    assert first.status_code == second.status_code == 200
+    assert first.json()["candle_cache_status"] == "fresh"
+    assert second.json()["candle_cache_status"] == "cached"
+    assert first.json()["completed_candles"] + 1 == second.json()["completed_candles"]
+    assert first.json()["latest_completed_candle_close_time"] != second.json()["latest_completed_candle_close_time"]
+    assert len(clock_calls) == 2
+    assert len(candle_calls) == 1
+
+
+def test_analysis_route_fails_closed_when_exchange_clock_is_restricted(monkeypatch):
+    calls = []
+
+    def restricted_clock():
+        raise main_module.ExchangeDataError("regional restriction", status_code=451)
+
+    monkeypatch.setattr(main_module.binance_adapter, "get_server_time_ms", restricted_clock)
+    monkeypatch.setattr(
+        main_module.binance_adapter, "get_klines",
+        lambda *args, **kwargs: calls.append((args, kwargs)),
+    )
+    response = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1h&limit=60")
+    assert response.status_code == 451
+    assert calls == []
+
+
+def test_analysis_route_rejects_gapped_candle_history(monkeypatch):
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    monkeypatch.setattr(main_module.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
+
+    def gapped_klines(symbol, interval, limit, *, server_time_ms=None):
+        market = _cache_test_market(symbol, interval, limit, server_time_ms)
+        market["candles"][10]["open_time"] = (
+            datetime.fromisoformat(market["candles"][10]["open_time"]) + timedelta(hours=2)
+        ).isoformat()
+        market["candles"][10]["close_time"] = (
+            datetime.fromisoformat(market["candles"][10]["close_time"]) + timedelta(hours=2)
+        ).isoformat()
+        return market
+
+    monkeypatch.setattr(main_module.binance_adapter, "get_klines", gapped_klines)
+    response = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1h&limit=60")
+    assert response.status_code == 502
+    assert "continuity validation failed" in response.json()["detail"]["error"]
+
+
+def test_analysis_route_rejects_stale_candle_receipt(monkeypatch):
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    monkeypatch.setattr(main_module.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
+
+    def stale_klines(symbol, interval, limit, *, server_time_ms=None):
+        market = _cache_test_market(symbol, interval, limit, server_time_ms)
+        market["received_at"] = (datetime.now(timezone.utc) - timedelta(seconds=31)).isoformat()
+        return market
+
+    monkeypatch.setattr(main_module.binance_adapter, "get_klines", stale_klines)
+    response = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1h&limit=60")
+    assert response.status_code == 502
+    assert "receipt is stale" in response.json()["detail"]["error"]
+
+
+def test_analysis_route_rejects_inconsistent_ohlc_bounds(monkeypatch):
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    monkeypatch.setattr(main_module.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
+
+    def invalid_ohlc(symbol, interval, limit, *, server_time_ms=None):
+        market = _cache_test_market(symbol, interval, limit, server_time_ms)
+        market["candles"][12]["high"] = "1"
+        return market
+
+    monkeypatch.setattr(main_module.binance_adapter, "get_klines", invalid_ohlc)
+    response = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1h&limit=60")
+    assert response.status_code == 502
+    assert "OHLC validation failed" in response.json()["detail"]["error"]
+
+
+def test_analysis_route_rejects_stale_completed_source_candle(monkeypatch):
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    old_candle_clock = server_time_ms - 4 * 60_000
+    monkeypatch.setattr(main_module.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
+    monkeypatch.setattr(
+        main_module.binance_adapter, "get_klines",
+        lambda symbol, interval, limit, *, server_time_ms=None:
+            _cache_test_market(symbol, interval, limit, old_candle_clock),
+    )
+    response = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1m&limit=60")
+    assert response.status_code == 502
+    assert "latest completed Binance candle is stale" in response.json()["detail"]["error"]
+
+
+def test_analysis_route_marks_short_but_usable_candle_window_partial(monkeypatch):
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    monkeypatch.setattr(main_module.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
+    monkeypatch.setattr(
+        main_module.binance_adapter, "get_klines",
+        lambda symbol, interval, limit, *, server_time_ms=None:
+            _cache_test_market(symbol, interval, 40, server_time_ms),
+    )
+    response = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1h&limit=60")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["data_status"] == "partial_candle_window"
+    assert body["freshness"]["status"] == "partial"
+    assert body["completed_candles"] == 39
+
+
+def test_analysis_route_rejects_insufficient_completed_history(monkeypatch):
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    monkeypatch.setattr(main_module.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
+    monkeypatch.setattr(
+        main_module.binance_adapter, "get_klines",
+        lambda symbol, interval, limit, *, server_time_ms=None:
+            _cache_test_market(symbol, interval, 20, server_time_ms),
+    )
+    response = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1h&limit=60")
+    assert response.status_code == 502
+    assert "insufficient or invalid candle history" in response.json()["detail"]["error"]
+
+
+def test_analysis_route_rejects_monthly_interval_before_upstream_calls(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        main_module.binance_adapter, "get_server_time_ms",
+        lambda: calls.append("server_time") or int(datetime.now(timezone.utc).timestamp() * 1000),
+    )
+    response = client.get("/api/v1/analysis/binance/BTCUSDT?interval=1M&limit=60")
+    assert response.status_code == 422
+    assert calls == []
 
 
 def test_request_budget_metrics_endpoint_is_hidden_in_public_mode(monkeypatch):
@@ -858,3 +1132,97 @@ def test_request_budget_metrics_endpoint_requires_private_auth(monkeypatch):
     assert "coin-research" in body["budgets"]
     assert "analysis-candles" in body["budgets"]
     assert body["budgets"]["coin-research"]["allowed_total"] >= 0
+
+
+
+def test_analysis_route_marks_full_raw_window_partial_when_last_candle_is_forming(monkeypatch):
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    monkeypatch.setattr(main_module.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
+    monkeypatch.setattr(
+        main_module.binance_adapter, "get_klines",
+        lambda symbol, interval, limit, *, server_time_ms=None:
+            _cache_test_market(symbol, interval, limit, server_time_ms),
+    )
+
+    response = client.get("/api/v1/analysis/binance/WINDOWUSDT?interval=1h&limit=60")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["input_candles"] == 60
+    assert body["completed_candles"] == 59
+    assert body["analysis"]["sample_size"] == 59
+    assert body["data_status"] == "partial_candle_window"
+    assert body["freshness"]["status"] == "partial"
+
+
+def test_multi_timeframe_analysis_rejects_local_receipt_time_mode():
+    response = client.get(
+        "/api/v1/analysis/multi-timeframe/BTCUSDT?require_server_time=false"
+    )
+    assert response.status_code == 422
+    assert "Exchange server time is mandatory" in response.json()["detail"]
+
+
+def test_multi_timeframe_analysis_rejects_local_receipt_time_mode():
+    response = client.get("/api/v1/analysis/multi-timeframe/BTCUSDT?require_server_time=false")
+    assert response.status_code == 422
+    assert "Exchange server time is mandatory" in response.json()["detail"]
+
+
+def test_multi_timeframe_uses_bybit_server_clock_if_binance_clock_is_unavailable(monkeypatch):
+    from app import main
+    from app.exchanges.binance import ExchangeDataError
+
+    server_time_ms = int(datetime(2026, 12, 25, 12, 30, tzinfo=timezone.utc).timestamp() * 1000)
+    binance_calls = []
+    monkeypatch.setattr(
+        main.binance_adapter, "get_server_time_ms",
+        lambda **kwargs: (_ for _ in ()).throw(ExchangeDataError("Binance time endpoint unavailable", status_code=502)),
+    )
+    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda *args, **kwargs: binance_calls.append((args, kwargs)))
+    monkeypatch.setattr(
+        main.bybit_adapter, "get_klines",
+        lambda symbol, interval, limit, **kwargs: {
+            "exchange": "bybit", "symbol": symbol, "timeframe": interval,
+            "source": "Bybit Spot OHLCV", "source_url": "https://example.invalid",
+            "received_at": "2026-12-25T12:30:01+00:00",
+            "source_timestamp_ms": server_time_ms,
+            "timestamp_semantics": "Bybit server timestamp",
+            "data_status": "timestamped_candles", "live_verified": False,
+            "candles": [{"open": "1", "high": "2", "low": "0.5", "close": "1.5",
+                         "volume": "10", "open_time": str(i), "close_time": str(i+1),
+                         "is_closed": True} for i in range(60)],
+        },
+    )
+
+    response = client.get("/api/v1/analysis/multi-timeframe/BTCUSDT?limit=60")
+
+    assert response.status_code == 200
+    assert binance_calls == []
+    body = response.json()
+    assert body["fallback_used"] is True
+    assert body["exchanges"] == ["bybit"]
+    assert body["candle_completion_time_reference"] == "per_exchange_server_time"
+    assert all(row["exchange"] == "bybit" for row in body["timeframes"] if "analysis" in row)
+
+
+def test_multi_timeframe_does_not_fallback_after_binance_clock_rate_limit(monkeypatch):
+    from app import main
+    from app.exchanges.binance import ExchangeDataError
+
+    calls = []
+    monkeypatch.setattr(
+        main.binance_adapter, "get_server_time_ms",
+        lambda **kwargs: (_ for _ in ()).throw(ExchangeDataError("Binance rate limited", status_code=429, retry_after="15")),
+    )
+    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda *args, **kwargs: calls.append("binance"))
+    monkeypatch.setattr(main.bybit_adapter, "get_klines", lambda *args, **kwargs: calls.append("bybit"))
+
+    response = client.get("/api/v1/analysis/multi-timeframe/BTCUSDT?limit=60")
+
+    assert response.status_code == 200
+    assert calls == []
+    body = response.json()
+    assert body["restricted_provider"] is True
+    assert body["candle_completion_time_reference"] == "unavailable"
+    assert all(row.get("restricted_provider") is True for row in body["timeframes"])

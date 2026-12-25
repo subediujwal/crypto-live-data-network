@@ -106,7 +106,17 @@ def _normalize_timeframes(timeframe_rows):
             sample_size = _number(analysis.get("sample_size"))
         if sample_size is None and isinstance(row, dict):
             sample_size = _number(row.get("analysis_candle_count"))
-        valid = isinstance(analysis, dict) and sample_size is not None and sample_size >= _REQUIRED_CANDLE_COUNT
+        finality_verified = (
+            isinstance(row, dict)
+            and row.get("completed_candles_only", analysis.get("completed_candles_only") if isinstance(analysis, dict) else False) is True
+            and row.get("finality_reference") == "binance_server_time"
+        )
+        valid = (
+            isinstance(analysis, dict)
+            and sample_size is not None
+            and sample_size >= _REQUIRED_CANDLE_COUNT
+            and finality_verified
+        )
         if valid:
             clean = dict(row)
             clean["analysis"] = analysis
@@ -123,7 +133,7 @@ def _normalize_timeframes(timeframe_rows):
                 "analysis_candle_count": 0,
                 "error": (
                     row.get("error") if isinstance(row, dict) and row.get("error")
-                    else f"At least {_REQUIRED_CANDLE_COUNT} completed candles are required."
+                    else f"At least {_REQUIRED_CANDLE_COUNT} completed candles with Binance server-time finality are required."
                 ),
             }
         normalized.append(clean)
@@ -356,7 +366,15 @@ def build_analyst_report(
     support = _number(supports[0]) if isinstance(supports, list) and supports else None
     resistance = _number(resistances[0]) if isinstance(resistances, list) and resistances else None
 
-    coverage_status = "complete" if len(successful) == len(TIMEFRAMES) else "partial" if len(successful) >= 3 else "insufficient"
+    all_windows_complete = (
+        len(successful) == len(TIMEFRAMES)
+        and all(row.get("data_status") != "partial_candle_window" for row in successful)
+    )
+    coverage_status = (
+        "complete" if all_windows_complete
+        else "partial" if len(successful) >= 3
+        else "insufficient"
+    )
     reasons = []
     if quote is None:
         reasons.append("The candle quote currency is unknown; a compatible reference trade cannot be selected.")
@@ -409,6 +427,11 @@ def build_analyst_report(
             "completed_candles_only": bool(
                 row.get("completed_candles_only", analysis.get("completed_candles_only", False))
             ),
+            "finality_reference": row.get("finality_reference"),
+            "completion_time_timestamp": row.get("completion_time_timestamp"),
+            "input_candles": row.get("input_candles"),
+            "completed_candle_count": row.get("completed_candles"),
+            "freshness": row.get("freshness"),
             "received_at": row.get("received_at"),
             "candle_cache_status": row.get("candle_cache_status"),
             "candle_cache_age_seconds": row.get("candle_cache_age_seconds"),
@@ -473,6 +496,11 @@ def build_analyst_report(
             ),
             "source_timestamped_timeframes": sum(
                 row.get("source_timestamp") is not None for row in successful
+            ),
+            "exchange_clock_finality_timeframes": sum(
+                row.get("finality_reference") == "binance_server_time"
+                and row.get("completed_candles_only") is True
+                for row in successful
             ),
             "source_timestamp_coverage": (
                 "complete" if successful and all(row.get("source_timestamp") is not None for row in successful)

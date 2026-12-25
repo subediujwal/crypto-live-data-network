@@ -118,6 +118,10 @@ test("hourly research dashboard loads persisted hourly reports and labels freshn
   assert.match(source, /if\(\$\("research-refresh"\)\)\$\("research-refresh"\)\.addEventListener\("click",\(\)=>loadHourlyResearch\(true\)\)/);
   assert.match(source, /recent_trade_live_verified===true/);
   assert.match(source, /Candle data is historical/);
+  assert.match(source, /on-demand 1h research snapshot, not a scheduled hourly job/);
+  assert.doesNotMatch(source, /SCHEDULE DELAYED|Latest scheduled research completed|schedule appears overdue/);
+  assert.match(html, /ON-DEMAND RESEARCH · 1H CANDLES/);
+  assert.match(html, /Next cache refresh eligible/);
   assert.match(html, /id="hourly-research"/);
   assert.match(html, /id="research-generated-at"/);
   assert.match(html, /id="research-next-at"/);
@@ -433,4 +437,74 @@ test("homepage treats missing 24h changes as unavailable and excludes them from 
   assert.doesNotMatch(elements.get("home-gainers").innerHTML, /BTC|USDT|MISS/);
   assert.match(elements.get("home-losers").innerHTML, /BET/);
   assert.doesNotMatch(elements.get("home-losers").innerHTML, /BTC|USDT|MISS/);
+});
+
+
+const analysisHelpersStart = source.indexOf("function analysisNumber(");
+const analysisHelpersEnd = source.indexOf("\nasync function loadAnalysis()", analysisHelpersStart);
+assert.notEqual(analysisHelpersStart, -1, "safe analysis display helpers must exist");
+assert.notEqual(analysisHelpersEnd, -1, "analysis display helpers must be complete");
+const analysisHelpersSource = source.slice(analysisHelpersStart, analysisHelpersEnd);
+const analysisDisplay = vm.runInNewContext(
+  "(function(){" + analysisHelpersSource + ";return {analysisIndicatorRows,analysisMetadataText,analysisErrorState};})()"
+);
+
+test("Technical Analysis exposes its own symbol/timeframe controls and source freshness", () => {
+  assert.match(html, /id="analysis-symbol"/);
+  assert.match(html, /id="analysis-interval"/);
+  assert.match(html, /id="analysis-status"/);
+  assert.match(source, /\$\("analysis-symbol"\)/);
+  assert.match(source, /\$\("analysis-interval"\)/);
+  assert.match(source, /analysisMetadataText\(data\)/);
+  assert.match(source, /latest completed close/);
+  assert.match(source, /Binance server-time verified/);
+  assert.doesNotMatch(source, /a\.rsi_14\.toFixed/);
+  assert.match(cssForTest, /\.analysis-controls/);
+  assert.match(cssForTest, /\.analysis-status/);
+});
+
+test("Technical Analysis renders missing indicators as unavailable rather than throwing", () => {
+  const rows = analysisDisplay.analysisIndicatorRows({
+    latest_close: 123.45, rsi_14: null, macd: "not-a-number", trend: null,
+    bollinger_20: null, momentum_pct: null, support_levels: [],
+    resistance_levels: [], breakout: undefined, market_structure: null,
+  });
+  const values = Object.fromEntries(Array.from(rows, ([key, value]) => [key, value]));
+  assert.equal(values["LATEST CLOSE"], "123.45");
+  assert.equal(values["RSI · 14"], "—");
+  assert.equal(values["MACD"], "—");
+  assert.equal(values["TREND"], "—");
+  assert.equal(values["BB · LOWER"], "—");
+  assert.equal(values["MOMENTUM · 5"], "—");
+  assert.equal(values["SUPPORT"], "—");
+  assert.equal(values["BREAKOUT"], "—");
+});
+
+test("Technical Analysis provenance reports Binance clock, source/receipt age and cache state", () => {
+  const metadata = analysisDisplay.analysisMetadataText({
+    source: "Binance Spot REST API", symbol: "BTCUSDT", timeframe: "1h",
+    freshness: { status: "fresh", source_age_ms: 900, receipt_age_ms: 1200 },
+    latest_completed_candle_close_time: "2026-12-25T12:00:00.000Z",
+    completion_time_reference: "exchange_server_time", candle_continuity: "verified",
+    completion_time_timestamp: "2026-12-25T12:00:01.000Z",
+    received_at: "2026-12-25T12:00:00.100Z",
+    candle_cache_status: "cached", candle_cache_age_seconds: 4.5,
+    completed_candles: 99,
+  });
+  assert.match(metadata, /Binance Spot REST API/);
+  assert.match(metadata, /FRESH/);
+  assert.match(metadata, /server-time verified/);
+  assert.match(metadata, /continuity verified/);
+  assert.match(metadata, /source age 0\.9 s/);
+  assert.match(metadata, /receipt age 1\.2 s/);
+  assert.match(metadata, /cached \(4\.500 s\)/);
+});
+
+
+test("Technical Analysis distinguishes stale, restricted, rate-limited and unavailable states", () => {
+  assert.equal(analysisDisplay.analysisErrorState({ message: "latest completed candle is stale", status: 502 }), "STALE");
+  assert.equal(analysisDisplay.analysisErrorState({ message: "Binance restricted", status: 451 }), "RESTRICTED");
+  assert.equal(analysisDisplay.analysisErrorState({ message: "Too many requests", status: 429 }), "RATE LIMITED");
+  assert.equal(analysisDisplay.analysisErrorState({ message: "Upstream unavailable", status: 503, retryAfter: 30 }), "RATE LIMITED");
+  assert.equal(analysisDisplay.analysisErrorState({ message: "Candle gap detected", status: 502 }), "UNAVAILABLE");
 });

@@ -113,6 +113,18 @@ def test_get_klines_rejects_malformed_rows():
         adapter.get_klines("BTCUSDT", "1m", 10)
 
 
+
+@pytest.mark.parametrize(
+    ("index", "value"),
+    [(0, True), (6, False), (8, True), (8, "not-a-count"), (8, -1), (8, 42.5)],
+)
+def test_get_klines_rejects_invalid_integer_timestamps_and_trade_counts(index, value):
+    row = sample_kline()
+    row[index] = value
+    adapter = BinanceSpotAdapter(http_get=fake_response([row]))
+    with pytest.raises(ExchangeDataError):
+        adapter.get_klines("BTCUSDT", "1m", 10)
+
 def test_get_klines_rejects_non_chronological_rows():
     adapter = BinanceSpotAdapter(
         http_get=fake_response([sample_kline(2000, 2999), sample_kline(1000, 1999)])
@@ -270,3 +282,28 @@ def test_http451_access_restriction_pauses_all_binance_endpoints():
         adapter.get_klines("BTCUSDT", "1h", 100)
     assert second.value.status_code == 451
     assert len(calls) == 1
+
+
+
+def test_access_restriction_invalidates_previously_cached_server_time():
+    calls = []
+
+    def http_get(url, timeout):
+        calls.append(url)
+        if url.endswith("/api/v3/time"):
+            return json.dumps({"serverTime": 1_700_000_000_000}).encode("utf-8")
+        raise ExchangeDataError("region restricted", status_code=451)
+
+    adapter = BinanceSpotAdapter(http_get=http_get)
+    assert adapter.get_server_time_ms() == 1_700_000_000_000
+
+    with pytest.raises(ExchangeDataError) as restriction:
+        adapter.get_recent_trade("BTCUSDT")
+    assert restriction.value.status_code == 451
+
+    # The cached clock is cleared; the active shared cooldown is surfaced
+    # rather than allowing another analysis response to use old candle cache.
+    with pytest.raises(ExchangeDataError) as retry:
+        adapter.get_server_time_ms()
+    assert retry.value.status_code == 451
+    assert len(calls) == 2

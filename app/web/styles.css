@@ -632,3 +632,12 @@ body[data-view] .signal-scenario.unavailable{border-color:#4b5563}
  body[data-view] .app-topbar{background:#0b1019f7}
  body[data-view] main{background:transparent}
 }
+
+
+/* Single-timeframe Technical Analysis controls and provenance. */
+.analysis-controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:0 0 14px}
+.analysis-controls label{display:grid;gap:6px;color:var(--muted);font:700 9px system-ui;letter-spacing:.55px;text-transform:uppercase}
+.analysis-controls input,.analysis-controls select{min-width:170px;max-width:240px;padding:10px 11px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--text);font:12px system-ui}
+.analysis-controls input:focus,.analysis-controls select:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px #3861fb18}
+.analysis-status{margin:12px 0 0;padding:11px 13px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--muted);font:10px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+@media(max-width:480px){.analysis-controls{display:grid;grid-template-columns:1fr 1fr;gap:8px}.analysis-controls label{min-width:0}.analysis-controls input,.analysis-controls select{min-width:0;width:100%;max-width:none}}

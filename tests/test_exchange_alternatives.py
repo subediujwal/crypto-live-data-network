@@ -32,8 +32,8 @@ def test_bybit_public_klines_normalize_and_sort_venue_native_candles():
 
     payload = (
         b'{"retCode":0,"time":1700007200000,"result":{"list":['
-        b'["1700003600000","101","103","100","102","12","1200"],'
-        b'["1700000000000","100","102","99","101","10","1000"]'
+        b'["1700002800000","101","103","100","102","12","1200"],'
+        b'["1699999200000","100","102","99","101","10","1000"]'
         b']}}'
     )
     requested = []
@@ -56,21 +56,21 @@ def test_bybit_public_klines_normalize_and_sort_venue_native_candles():
 def test_bybit_kline_finality_uses_exchange_server_time_not_local_receipt_time():
     payload = (
         b'{"retCode":0,"time":1700005400000,"result":{"list":['
-        b'["1700003600000","101","103","100","102","12","1200"],'
-        b'["1700000000000","100","102","99","101","10","1000"]'
+        b'["1700002800000","101","103","100","102","12","1200"],'
+        b'["1699999200000","100","102","99","101","10","1000"]'
         b']}}'
     )
     result = BybitAdapter(http_get=lambda url, timeout: payload).get_klines("BTCUSDT", "1h")
     by_start = {candle["open_time_ms"] if "open_time_ms" in candle else int(datetime.fromisoformat(candle["open_time"]).timestamp() * 1000): candle for candle in result["candles"]}
-    assert by_start[1700000000000]["is_closed"] is True
-    assert by_start[1700003600000]["is_closed"] is False
+    assert by_start[1699999200000]["is_closed"] is True
+    assert by_start[1700002800000]["is_closed"] is False
     assert result["source_age_ms"] >= 0
 
 
 def test_bybit_klines_require_exchange_server_time_for_candle_finality():
     from app.exchanges.binance import ExchangeDataError
 
-    payload = b'{"retCode":0,"result":{"list":[["1700000000000","100","102","99","101","10","1000"]]}}'
+    payload = b'{"retCode":0,"result":{"list":[["1699999200000","100","102","99","101","10","1000"]]}}'
     adapter = BybitAdapter(http_get=lambda url, timeout: payload)
     try:
         adapter.get_klines("BTCUSDT", "1h")
@@ -91,7 +91,7 @@ def test_bybit_klines_reject_unsuccessful_or_inconsistent_provider_data():
     else:
         raise AssertionError("Expected Bybit error response to be rejected")
 
-    bad = b'{"retCode":0,"time":1700003600000,"result":{"list":[["1700000000000","100","90","99","101","10","1000"]]}}'
+    bad = b'{"retCode":0,"time":1700002800000,"result":{"list":[["1699999200000","100","90","99","101","10","1000"]]}}'
     adapter = BybitAdapter(http_get=lambda url, timeout: bad)
     try:
         adapter.get_klines("BTCUSDT", "1h")
@@ -99,3 +99,49 @@ def test_bybit_klines_reject_unsuccessful_or_inconsistent_provider_data():
         assert "invalid or inconsistent" in str(exc)
     else:
         raise AssertionError("Expected inconsistent OHLC data to be rejected")
+
+
+
+def test_bybit_server_time_uses_exchange_milliseconds_and_short_cache():
+    payload = b'{"retCode":0,"time":1700007200000,"result":{"timeSecond":"1700007200"}}'
+    calls = []
+    adapter = BybitAdapter(http_get=lambda url, timeout: calls.append(url) or payload)
+
+    assert adapter.get_server_time_ms() == 1700007200000
+    assert adapter.get_server_time_ms() == 1700007200000
+    assert len(calls) == 1
+    assert "/v5/market/time" in calls[0]
+
+
+def test_bybit_server_time_rejects_boolean_and_fractional_timestamps():
+    from app.exchanges.binance import ExchangeDataError
+
+    for payload in (
+        b'{"retCode":0,"time":true,"result":{}}',
+        b'{"retCode":0,"time":1700007200000.5,"result":{}}',
+    ):
+        adapter = BybitAdapter(http_get=lambda url, timeout, body=payload: body)
+        try:
+            adapter.get_server_time_ms()
+        except ExchangeDataError:
+            pass
+        else:
+            raise AssertionError("Expected malformed Bybit server time to be rejected")
+
+
+def test_bybit_klines_reject_boolean_and_fractional_open_timestamps():
+    from app.exchanges.binance import ExchangeDataError
+
+    for start in (b"true", b"1700002800000.5"):
+        payload = (
+            b'{"retCode":0,"time":1700007200000,"result":{"list":[['
+            + start
+            + b',"100","102","99","101","10","1000"]]}}'
+        )
+        adapter = BybitAdapter(http_get=lambda url, timeout, body=payload: body)
+        try:
+            adapter.get_klines("BTCUSDT", "1h")
+        except ExchangeDataError as exc:
+            assert "timestamp" in str(exc)
+        else:
+            raise AssertionError("Expected malformed Bybit kline timestamp to be rejected")

@@ -110,6 +110,10 @@ class BinanceSpotAdapter:
                     delay = self._retry_delay(exc.retry_after, exc.status_code)
                     self._cooldown_until = time.monotonic() + delay
                     self._cooldown_status = exc.status_code
+                    # A previously cached server clock must not mask a new
+                    # access/rate restriction on any Binance endpoint.
+                    self._server_time_cache_ms = None
+                    self._server_time_cache_at = 0.0
                     raise ExchangeDataError(
                         str(exc), status_code=exc.status_code,
                         retry_after=str(max(1, int(delay + 0.999))),
@@ -311,12 +315,26 @@ class BinanceSpotAdapter:
         for row in payload:
             if not isinstance(row, list) or len(row) < 11:
                 raise ExchangeDataError("Binance returned a malformed kline record.")
+            def strict_integer(value, field):
+                if (
+                    isinstance(value, bool)
+                    or (isinstance(value, float) and not value.is_integer())
+                    or (isinstance(value, str) and not re.fullmatch(r"-?\d+", value.strip()))
+                ):
+                    raise ValueError(f"invalid {field}")
+                return int(value)
+
             try:
-                open_ms, close_ms = int(row[0]), int(row[6])
-            except (TypeError, ValueError) as exc:
-                raise ExchangeDataError("Binance returned invalid kline timestamps.") from exc
-            if open_ms < 0 or close_ms < open_ms or (previous_open is not None and open_ms <= previous_open):
-                raise ExchangeDataError("Binance kline timestamps are invalid or not chronological.")
+                open_ms = strict_integer(row[0], "open timestamp")
+                close_ms = strict_integer(row[6], "close timestamp")
+                trade_count = strict_integer(row[8], "trade count")
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ExchangeDataError("Binance returned invalid kline timestamps or trade count.") from exc
+            if (
+                open_ms < 0 or close_ms < open_ms or trade_count < 0
+                or (previous_open is not None and open_ms <= previous_open)
+            ):
+                raise ExchangeDataError("Binance kline timestamps or trade count are invalid.")
             previous_open = open_ms
             candles.append({
                 "open_time": datetime.fromtimestamp(open_ms / 1000, timezone.utc).isoformat(),
@@ -327,7 +345,7 @@ class BinanceSpotAdapter:
                 "close": self._decimal(row[4], "close", positive=True),
                 "volume": self._decimal(row[5], "base volume"),
                 "quote_volume": self._decimal(row[7], "quote volume"),
-                "trade_count": int(row[8]),
+                "trade_count": trade_count,
                 "taker_buy_base_volume": self._decimal(row[9], "taker buy base volume"),
                 "taker_buy_quote_volume": self._decimal(row[10], "taker buy quote volume"),
                 "is_closed": close_ms < completion_time_ms,

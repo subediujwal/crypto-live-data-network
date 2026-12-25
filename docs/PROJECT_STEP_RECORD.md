@@ -1467,3 +1467,68 @@ Known gaps:
 - Render confirms the new instance started, passed `/api/v1/health` checks, and returned HTTP 200 for its root-page health request. No user-originated request for the new fingerprinted asset URLs has yet appeared in the logs, so actual client-side rendering remains pending confirmation.
 - GitHub Actions run `51767951275` failed before runner allocation: job `160038259784` has `steps=[]`, `runner_id=0`, and no runner name. Automated tests were NOT executed; do not claim they passed. The regression test is committed at `tests/test_homepage_cache_busting.py`.
 - Next verification: owner should open the production homepage once after this release. Check Render logs for HTTP 200 on the two fingerprinted static asset URLs; if they appear, the browser fetched the new CSS and JavaScript. Ask the owner whether the redesigned dark dashboard is now visible. Do not make another deployment unless evidence shows a remaining defect.
+
+
+### 2026-12-25 — Technical Analysis Binance kline integer-integrity audit
+- Independent source review found the Binance Spot kline adapter used `int()` directly on open/close timestamps and `trade_count`. This could coerce booleans, truncate fractional floats, and allow a malformed trade-count conversion to escape as a raw ValueError (which the single-timeframe route could misclassify as client HTTP 422).
+- Fixed adapter parsing to require integer-shaped timestamps/counts, reject booleans and fractional floats, and reject negative trade counts. Invalid provider metadata now raises ExchangeDataError so the API classifies it as an upstream-data failure. Added six parameterized adapter regressions covering boolean timestamps/count, malformed count text, negative count and fractional count.
+- Commit: `2f935791af021089f33beb2a677968e0e767a862` on `fix/technical-analysis-server-time`, PR #115 remains draft/open/unmerged.
+- Exact-head PR Actions run `51802432042` / job `160148505729` failed before runner allocation: `runner_id=0`, empty runner name, `steps=[]`. No test executed. CI remains NOT VERIFIED; exact evidence and no-cost help are recorded in issue #112.
+- Static source inspection confirms the strict integer parser and regression cases are present. A separate review of the candle-window status found it intentionally reports whether the requested raw input window was returned; completed candle count is separately disclosed and indicators filter to `is_closed=True`. No change made to that status semantics.
+- Next: continue independent TA route/cache/UI review, then verify exact-head full pytest/Node suites on a functioning no-cost runner. Do not merge/deploy or purchase resources.
+
+
+
+## 2026-12-25 — Private multi-timeframe analyst candle-finality hardening
+- Independent audit found the private five-timeframe analyst path still called the candle cache without a Binance server-time reference. The adapter classified candle closure using local receipt time; the report then trusted `completed_candles_only` and did not independently revalidate candle continuity, OHLCV, source age or receipt age. This was weaker than the single-timeframe Technical Analysis path.
+- The analyst route now obtains one Binance server-time reference before launching its five timeframe jobs. If the clock is unavailable/restricted/invalid, it fails closed before fetching candles; it never falls back to local time.
+- Each timeframe now revalidates exact fixed-interval alignment and Binance inclusive close boundaries, full-window continuity, finite/positive OHLCV, completed-candle count, latest completed-candle age (one interval + 15s), and response receipt age (30s). It recomputes `is_closed` from the shared exchange clock even on cache hits and calculates indicators only from completed candles.
+- Analyst output now preserves the finality reference, completion clock, raw/completed counts and source/receipt freshness per timeframe; the API contract also exposes the shared Binance server-time timestamp.
+- Added API regressions for no local-clock fallback when Binance server time is restricted, 249 completed observations from a 250-row window with the forming candle excluded, and per-timeframe finality/freshness metadata. Updated existing analyst fixtures to provide realistic contiguous, timestamped OHLCV windows.
+- Additional Technical Analysis correction: a raw candle count equal to the requested limit is no longer sufficient to label a window complete; completeness is based on completed candles, with a regression for 59 completed out of 60 raw rows.
+- Code/test commits include `cf31a9d08f6dd43b4a648611f26d1176923c60af`, `aeb51777214106005e43548b4de54b7e15a47e58`, `23d8e44b09ae68f86b4204f2a333cfcdb4644c7c`, `8bdc58824005da2ecc7ac3b9a02644659a267494`, `9b19f362b98fc16161fb458d773fba70cb018894`, `46d9cd5ffe9181e09ceaf50dd92efe25f17548cd`, `19cf01a81fbd608cf421b7c64f7b744c21a6a3ed`, and `dce89b0e44aa648840d58fd948b082d0bfb3138e`, on `fix/technical-analysis-server-time`; draft PR #115.
+- Exact-head PR Actions run `51804639921` / job `160155541531` failed before runner allocation (`runner_id=0`, `steps=[]`). No pytest, JavaScript syntax or frontend regression command executed. All new and existing tests remain NOT VERIFIED.
+- Source-level review only; no live Binance request, production change, merge, deployment, paid resource or trading action.
+
+
+
+### 2026-12-25 — Analyst partial-window coverage semantics and exact-head CI
+- Refined analyst coverage semantics: all five timeframe analyses may be usable with 249/250 completed candles each, but the report's `candle_coverage_status` is now `partial` when any required timeframe's requested candle window is missing a completed candle. Conditional scenarios remain possible only because each timeframe still has at least 34 validated completed observations; this is not labelled complete coverage.
+- Added API assertions for per-timeframe input/completed counts, freshness, finality metadata and partial aggregate coverage.
+- Latest feature head: `71c41558bd274b8d26653fd450cd9a789ac9b61c`. Exact-head PR Actions run `51804792492` / job `160156032509` completed failure before runner allocation (`runner_id=0`, `steps=[]`). No test command executed.
+- Private analyst clock/finality changes and the aggregate partial-coverage correction remain source-reviewed only; tests NOT VERIFIED. PR #115 remains draft/open/unmerged and production is unchanged.
+
+
+## 2026-12-25 — Research Summary and Hourly Analysis finality follow-up
+- Extended exchange-server-time finality beyond the single-timeframe Technical Analysis route to `GET /api/v1/research/summary/{symbol}`, which also feeds the hourly research report. The route obtains Binance server time, validates fixed-interval alignment and close-boundary convention, continuity, OHLCV integrity, at least 34 completed candles, and latest completed close age (one interval + 15 seconds). Indicators receive only completed candles.
+- If Binance candle evidence is malformed/stale/unavailable, a separately attributed Bybit Spot candle fallback is allowed. Binance 403/418/429/451 restrictions are never bypassed. Binance trade observations are never combined with Bybit candles. Cached candle age is added before response; stale cache is rejected.
+- Added fixed interval configuration including Monday-UTC weekly offset; calendar-month intervals are rejected. Added regressions for exchange-clock use, restriction no-fallback, fresh Bybit fallback, stale Bybit rejection, monthly interval rejection and weekly alignment.
+- Corrected Hourly Analysis semantics: this is an on-demand 1h research snapshot cached in process memory, not a cron-scheduled hourly job. Removed the misleading `scheduled_interval_hours` field, added an explicit no-cron limitation, and changed the UI to show cache refresh eligibility instead of a scheduled next-run time.
+- Updated the remaining limited-trade regression fixture to use timestamped candles and the server-time adapter signature.
+- Current code/test commit for the fixture correction: `6f0ef5572e5a09229c86da0a4faf8181681af530` on `fix/technical-analysis-server-time`, draft PR #115. This branch also contains the concurrent analyst finality work documented above.
+- Exact-head PR run `51804915657` / job `160156413398` failed before runner allocation: `runner_id=0`, empty runner name, `steps=[]`. No pytest, Node syntax or frontend test executed. All full-suite verification remains NOT VERIFIED; this is the same GitHub Actions infrastructure blocker, not a code-test failure.
+- Static source re-fetch confirms the new routes, weekly interval helper, on-demand UI copy and updated test fixture are present. No live provider call, merge, deployment, paid runner or trading action.
+
+
+
+### 2026-12-25 — Analyst contract requires explicit Binance exchange-clock finality
+- Hardened the pure analyst report normalizer so a timeframe is not counted as successful merely because its analysis contains 34+ samples. It now requires both `completed_candles_only=true` and `finality_reference=binance_server_time`; rows based on local receipt time or missing finality metadata are excluded and listed as missing.
+- The aggregate quality summary now exposes `exchange_clock_finality_timeframes`, allowing downstream consumers to verify the number of accepted timeframes with explicit exchange-clock provenance.
+- Added unit regressions for false completed-candle metadata, local-receipt finality and missing finality references; added API regressions for stale/gapped cached analyst candle windows.
+- Latest exact feature head `979c40cb4219b8741b4bde750c254201d526f8b5`; PR run `51805142319` / job `160157122074` failed before runner allocation (`runner_id=0`, `steps=[]`). No test command ran. The stricter analyst contract remains NOT TEST-VERIFIED.
+
+
+### Remaining public multi-timeframe API risk — 2026-12-25
+- Separate public `GET /api/v1/analysis/multi-timeframe/{symbol}` still defaults `require_server_time=false`. The Binance adapter uses local receipt time when no `server_time_ms` is supplied, so direct API consumers can receive locally-finalized candle evidence through this legacy endpoint.
+- Website source audit found the frontend does not call this endpoint directly; it calls the public signal endpoint, and the private analyst/signal paths explicitly require exchange-server time. This does not remove the risk for direct API consumers.
+- The legacy multi-timeframe candle cache also needs source-age/finality revalidation on cache hits. Required follow-up: make exchange time mandatory and reject explicit false; validate each timeframe's continuity, OHLC, completed-candle count and source age; add cache-age revalidation; prohibit fallback after Binance 403/418/429/451; add regression tests for default/false mode, clock failure, stale cache and fallback provenance.
+- Finding recorded in GitHub issue #112. No code changed for this audit finding; no merge/deployment. Keep this endpoint out of decision-grade claims until fixed and tested.
+
+
+### Public multi-timeframe local-clock bypass closed — 2026-12-25
+- Commit `f4afbe1807f53be1e9f1dcaf2df1cb69bb137168`: public `GET /api/v1/analysis/multi-timeframe/{symbol}` now defaults to `require_server_time=true` and rejects explicit false with HTTP 422.
+- If Binance server time fails transiently, Binance klines are not called with `server_time_ms=None` (the adapter's local-receipt-time path). Separately attributed Bybit candles may be used with Bybit response server time. Binance 403/418/429/451 restrictions still stop fallback.
+- Added regressions for default server-time mode, explicit local-clock rejection, transient clock failure with Bybit fallback, and no fallback after Binance 429.
+- Exact-head push run `51805812503` / job `160159232659` failed before runner allocation (`runner_id=0`, `steps=[]`). No test command executed; NOT TEST-VERIFIED.
+- Remaining public multi-timeframe follow-up: validate continuity/OHLC and latest completed candle age for every timeframe, then add cache-age/finality revalidation on cache hits. The local-clock bypass is closed, but the route is not yet release-cleared for decision-grade use.
+- Evidence recorded in issue #112. No merge/deployment.

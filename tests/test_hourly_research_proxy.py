@@ -55,6 +55,8 @@ def test_hourly_research_latest_works_without_private_github_token(monkeypatch):
     body = response.json()
     assert body["report_type"] == "hourly_market_research"
     assert body["generation_mode"] == "on_demand_hourly_cache"
+    assert "scheduled_interval_hours" not in body
+    assert any("no hourly cron schedule is configured" in item for item in body["limitations"])
     assert body["status"] == "completed"
     assert body["sources"] == ["bybit"]
     assert body["fallback_used"] is True

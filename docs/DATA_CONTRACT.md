@@ -210,3 +210,38 @@ The hourly JSON files are currently written into a private GitHub repository. Pu
 - Bybit V5 kline responses carry an exchange response timestamp. Candle completion is classified against that timestamp; missing server time is rejected. Candle timestamps are bucket boundaries, not latest-trade timestamps, and `live_verified` remains false.
 - Technical analysis excludes incomplete candles. The current MACD(12,26,9) signal calculation requires at least 34 completed observations; fewer candles are unavailable rather than filled or extrapolated.
 - The hourly GitHub Actions workflow no longer runs on a cron schedule. It is available only through manual workflow dispatch for optional archival.
+
+
+## Binance Spot single-timeframe Technical Analysis
+
+The `/api/v1/analysis/binance/{symbol}` route uses a 15-second process-local candle cache, but it fetches/revalidates Binance server time for every response, including cache hits. The cached candle window is checked against the current exchange clock before indicator calculation. Only fixed-length intervals with known UTC alignment are accepted (`1s`, `1m`, `3m`, `5m`, `15m`, `30m`, `1h`, `2h`, `4h`, `6h`, `8h`, `12h`, `1d`, `3d`); weekly and calendar-month intervals are rejected because they require different alignment rules.
+
+Integrity gates: require a non-empty candle list; timezone-aware open/close timestamps; open times aligned to the interval; exact one-interval spacing with no gaps, duplicates or out-of-order rows; Binance's inclusive close boundary (`close_time = open_time + interval - 1 ms`); finite positive OHLC; finite non-negative volume; and at least 34 completed candles. `is_closed` is recomputed from `close_time < Binance server_time_ms` on every request. The still-forming candle is excluded from indicators. The latest completed close must be no older than one interval plus 15 seconds, and the local receipt timestamp must be no older than 30 seconds (a 5-second future-clock tolerance is allowed).
+
+Response provenance includes `source_timestamp` and `latest_completed_candle_close_time` (both the last completed candle's inclusive close), `source_timestamp_semantics`, `completion_time_reference=exchange_server_time`, `completion_time_timestamp`, `completed_candles_only`, `candle_continuity`, input/completed/requested candle counts, `freshness` with source/receipt ages and thresholds, and candle cache status/age. `live_verified` remains false: historical OHLCV is not a latest-trade observation. Upstream HTTP 403 and 451 are preserved so access restrictions are not hidden as generic gateway errors. The frontend exposes symbol/timeframe controls, source/receipt/finality/cache metadata and null-safe indicator values.
+
+
+### Integrity hardening addendum — 2026-12-25
+
+The single-timeframe API's strict path rejects JSON booleans in any OHLCV field; validates object shape, finite values, positive OHLC, non-negative volume and internally consistent high/low; and verifies continuity, timezone-aware boundaries, exchange-clock candle finality and source/receipt freshness before computing indicators. A malformed provider payload is returned as an upstream-data failure instead of an unhandled internal error.
+
+The strict single-timeframe Technical Analysis route and the private multi-timeframe analyst route both use the server-time cache-key variant and defer indicator calculation until after exchange-clock validation. The legacy no-server-time cache variant remains separate for other legacy consumers; it must not be used to authorize the private analyst's timeframe evidence. The shared Binance adapter invalidates its short-lived server-time cache whenever it receives HTTP 403/418/429/451, preventing a previously cached clock from hiding a new restriction. A separate 26-test copied-source helper harness passed, but the full repository tests and exact-head CI remain NOT VERIFIED due to runner allocation failure. Full evidence and limitations: `docs/research/TECHNICAL_ANALYSIS_AUDIT_2026-12-25.md`.
+
+
+### 2026-12-25 — Technical Analysis Binance kline integer-integrity audit
+- Independent source review found the Binance Spot kline adapter used `int()` directly on open/close timestamps and `trade_count`. This could coerce booleans, truncate fractional floats, and allow a malformed trade-count conversion to escape as a raw ValueError (which the single-timeframe route could misclassify as client HTTP 422).
+- Fixed adapter parsing to require integer-shaped timestamps/counts, reject booleans and fractional floats, and reject negative trade counts. Invalid provider metadata now raises ExchangeDataError so the API classifies it as an upstream-data failure. Added six parameterized adapter regressions covering boolean timestamps/count, malformed count text, negative count and fractional count.
+- Commit: `2f935791af021089f33beb2a677968e0e767a862` on `fix/technical-analysis-server-time`, PR #115 remains draft/open/unmerged.
+- Exact-head PR Actions run `51802432042` / job `160148505729` failed before runner allocation: `runner_id=0`, empty runner name, `steps=[]`. No test executed. CI remains NOT VERIFIED; exact evidence and no-cost help are recorded in issue #112.
+- Static source inspection confirms the strict integer parser and regression cases are present. A separate review of the candle-window status found it intentionally reports whether the requested raw input window was returned; completed candle count is separately disclosed and indicators filter to `is_closed=True`. No change made to that status semantics.
+- Next: continue independent TA route/cache/UI review, then verify exact-head full pytest/Node suites on a functioning no-cost runner. Do not merge/deploy or purchase resources.
+
+
+
+## Private five-timeframe analyst finality contract
+
+The private `/api/v1/analysis/analyst/{symbol}` endpoint obtains one Binance Spot server-time reference before starting its five timeframe requests (15m, 1h, 4h, 6h and 1d). If that clock is unavailable or invalid, the route fails closed before requesting candle windows; it never substitutes local receipt time for exchange finality.
+
+Every timeframe revalidates Binance venue/symbol/interval identity, timezone-aware interval-aligned opens, exact contiguous spacing, Binance inclusive close boundaries, finite positive OHLC and non-negative volume. It recomputes `is_closed` against the shared server time even when raw candles come from the short-lived cache, requires at least 34 completed candles, rejects a latest completed close older than one interval plus 15 seconds, and rejects receipts older than 30 seconds (with a 5-second future tolerance). Indicators use only the recomputed completed candles.
+
+Each returned timeframe includes source timestamp in Unix milliseconds, finality reference, server-time timestamp, input and completed counts, source/receipt freshness and cache metadata. A 250-row response with one still-forming candle contains 249 completed observations and is labelled `partial_candle_window`; aggregate `candle_coverage_status` is also partial when any required timeframe has a partial requested window. The report normalizer excludes timeframe analyses unless `completed_candles_only=true` and `finality_reference=binance_server_time`. A conditional research scenario may still be returned when each timeframe has at least 34 validated completed candles, but the report must not claim complete coverage. These scores are evidence weights, not calibrated probabilities or executable trade instructions.
