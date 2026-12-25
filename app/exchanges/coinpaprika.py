@@ -25,12 +25,19 @@ class CoinPaprikaAdapter:
     base_url = "https://api.coinpaprika.com/v1"
     source = "CoinPaprika Free API (aggregated market data)"
     cache_seconds = 300
+    movers_max_age_seconds = 15 * 60
+    stablecoin_symbols = {
+        "USDT", "USDC", "DAI", "FDUSD", "USDE", "USDS", "TUSD", "USDP",
+        "PYUSD", "USD1", "USDD", "FRAX", "LUSD", "GUSD", "CRVUSD",
+        "SUSD", "USDX", "USDX", "USTC", "UST", "EURS", "EURC",
+    }
 
     def __init__(self, http_get=None, timeout_seconds: float = 12.0):
         self._http_get = http_get or self._default_http_get
         self.timeout_seconds = timeout_seconds
         self._lock = threading.Lock()
         self._cache: tuple[float, dict] | None = None
+        self._movers_cache: tuple[float, dict] | None = None
 
     @staticmethod
     def _default_http_get(url: str, timeout: float) -> bytes:
@@ -193,4 +200,135 @@ class CoinPaprikaAdapter:
                 ],
             }
             self._cache = (time.monotonic(), result)
+            return result
+
+
+    def get_top_market_movers(self) -> dict:
+        """Return source-fresh top 10 gainers/losers from CoinPaprika's returned universe."""
+        now_mono = time.monotonic()
+        with self._lock:
+            if self._movers_cache and now_mono - self._movers_cache[0] < self.cache_seconds:
+                cached_at, cached = self._movers_cache
+                return {
+                    **cached,
+                    "cache_status": "cached",
+                    "cache_age_seconds": round(now_mono - cached_at, 2),
+                }
+
+            url = f"{self.base_url}/tickers?quotes=USD"
+            try:
+                payload = json.loads(self._http_get(url, self.timeout_seconds).decode("utf-8"))
+            except CoinPaprikaDataError:
+                raise
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise CoinPaprikaDataError("CoinPaprika returned malformed JSON.") from exc
+            if not isinstance(payload, list):
+                raise CoinPaprikaDataError("CoinPaprika returned an invalid ticker list.")
+
+            now = datetime.now(timezone.utc)
+            now_epoch = now.timestamp()
+            received_at = now.isoformat()
+            seen_ids = set()
+            raw_rows = []
+            excluded = {
+                "duplicate_id": 0, "stablecoin": 0, "ambiguous_symbol": 0,
+                "missing_or_invalid": 0, "stale_or_unknown_timestamp": 0,
+            }
+            for item in payload:
+                if not isinstance(item, dict):
+                    excluded["missing_or_invalid"] += 1
+                    continue
+                coin_id, name, symbol = item.get("id"), item.get("name"), item.get("symbol")
+                if not all(isinstance(value, str) and value.strip() for value in (coin_id, name, symbol)):
+                    excluded["missing_or_invalid"] += 1
+                    continue
+                coin_id = coin_id.strip()
+                symbol = symbol.strip().upper()
+                if coin_id in seen_ids:
+                    excluded["duplicate_id"] += 1
+                    continue
+                seen_ids.add(coin_id)
+                if symbol in self.stablecoin_symbols:
+                    excluded["stablecoin"] += 1
+                    continue
+                quotes = item.get("quotes")
+                quote = quotes.get("USD") if isinstance(quotes, dict) else None
+                if not isinstance(quote, dict):
+                    excluded["missing_or_invalid"] += 1
+                    continue
+                price = self._optional_finite_number(quote.get("price"))
+                change = self._optional_finite_number(quote.get("percent_change_24h"))
+                if price is None or price <= 0 or change is None:
+                    excluded["missing_or_invalid"] += 1
+                    continue
+                source_timestamp = self._source_timestamp(item.get("last_updated"))
+                if source_timestamp is None:
+                    excluded["stale_or_unknown_timestamp"] += 1
+                    continue
+                age_seconds = now_epoch - datetime.fromisoformat(source_timestamp).timestamp()
+                if age_seconds < -120 or age_seconds > self.movers_max_age_seconds:
+                    excluded["stale_or_unknown_timestamp"] += 1
+                    continue
+                market_cap = self._optional_finite_number(quote.get("market_cap"))
+                provider_rank = item.get("rank")
+                if not isinstance(provider_rank, int) or isinstance(provider_rank, bool) or provider_rank < 1:
+                    provider_rank = None
+                raw_rows.append({
+                    "id": coin_id, "name": name.strip(), "symbol": symbol,
+                    "price_usd": price, "market_cap_usd": market_cap,
+                    "change_24h_pct": change, "source_timestamp": source_timestamp,
+                    "provider_rank": provider_rank,
+                    "freshness": "fresh", "live_verified": False,
+                })
+
+            symbol_counts = {}
+            for row in raw_rows:
+                symbol_counts[row["symbol"]] = symbol_counts.get(row["symbol"], 0) + 1
+            unique_rows = []
+            for row in raw_rows:
+                if symbol_counts[row["symbol"]] > 1:
+                    excluded["ambiguous_symbol"] += 1
+                    continue
+                unique_rows.append(row)
+
+            def rank_key(row):
+                # Resolve equal percentage moves consistently without relying on input order.
+                return (-((row["market_cap_usd"] or 0)), row["symbol"], row["id"])
+
+            gainers = sorted(
+                (row for row in unique_rows if row["change_24h_pct"] > 0),
+                key=lambda row: (-row["change_24h_pct"], *rank_key(row)),
+            )[:10]
+            losers = sorted(
+                (row for row in unique_rows if row["change_24h_pct"] < 0),
+                key=lambda row: (row["change_24h_pct"], *rank_key(row)),
+            )[:10]
+            result = {
+                "schema_version": "1.0",
+                "source": self.source,
+                "source_url": url,
+                "generated_at": received_at,
+                "received_at": received_at,
+                "quote_currency": "USD",
+                "change_metric": "CoinPaprika percent_change_24h (provider-reported rolling 24-hour percentage)",
+                "universe": "All assets returned by the CoinPaprika Free tickers endpoint (provider coverage limit applies)",
+                "universe_count": len(payload),
+                "eligible_asset_count": len(unique_rows),
+                "excluded_counts": excluded,
+                "max_source_age_seconds": self.movers_max_age_seconds,
+                "gainers": gainers,
+                "losers": losers,
+                "data_status": "aggregated_not_exchange_specific",
+                "live_verified": False,
+                "cache_status": "fresh",
+                "cache_age_seconds": 0,
+                "limitations": [
+                    "Rankings cover only the assets returned by CoinPaprika's public tickers endpoint, not every cryptocurrency or every exchange market.",
+                    "Stablecoin symbols, duplicate IDs, ambiguous duplicate symbols, missing/invalid prices or changes, and timestamps older than 15 minutes or over 2 minutes in the future are excluded.",
+                    "The 24-hour percentage is the provider-reported rolling metric; it is not recalculated from exchange candles.",
+                    "Prices and changes are aggregated provider observations, not exchange-specific trades, executable liquidity or live-verified quotes.",
+                    "CoinPaprika Free API access is for personal use and requires attribution.",
+                ],
+            }
+            self._movers_cache = (time.monotonic(), result)
             return result
