@@ -57,6 +57,7 @@ def test_bybit_report_uses_exactly_1h_4h_6h_and_same_venue_trade():
     assert report["signal_direction"] == "bullish"
     assert report["scenarios"]["bullish"]["status"] == "potential_setup_awaiting_confirmation"
     assert report["historical_validation"]["status"] == "not_performed"
+    assert "conditional and inactive until" not in " ".join(report["limitations"])
     assert report["scenarios"]["bullish"]["evidence_strength"]["label"] == "strong"
     assert "not a probability" in report["scenarios"]["bullish"]["evidence_strength"]["meaning"]
     assert report["execution_enabled"] is False
