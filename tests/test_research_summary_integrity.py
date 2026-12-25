@@ -1,5 +1,8 @@
 from datetime import datetime, timedelta, timezone
 
+import pytest
+from fastapi import HTTPException
+
 from app import main
 from app.analysis.candles import continuity_error, ohlc_error
 from app.exchanges.binance import ExchangeDataError
@@ -152,3 +155,47 @@ def test_research_summary_falls_back_on_candle_integrity_failure(monkeypatch):
     assert report["market_observation"]["live_verified"] is True
     assert report["data_quality"]["recent_trade_source"] == "bybit"
     assert report["data_quality"]["recent_trade_live_verified"] is True
+
+
+def test_candle_validators_reject_naive_timestamps_and_wrong_close_convention():
+    server_time = datetime(2026, 12, 25, 12, 0, tzinfo=timezone.utc)
+    candles = _market("binance", "BTCUSDT", server_time)["candles"]
+    naive = [dict(item) for item in candles]
+    naive[0]["open_time"] = "2026-12-23T10:00:00"
+    assert "timezone-naive" in continuity_error(
+        naive, 3_600_000, require_close_time=True, close_time_inclusive=True,
+    )
+    wrong_close = [dict(item) for item in candles]
+    wrong_close[0]["close_time"] = (
+        datetime.fromisoformat(wrong_close[0]["open_time"]) + timedelta(hours=1)
+    ).isoformat()
+    assert "close time does not match" in continuity_error(
+        wrong_close, 3_600_000, require_close_time=True, close_time_inclusive=True,
+    )
+    negative_volume = [dict(item) for item in candles]
+    negative_volume[0]["volume"] = "-1"
+    assert "negative volume" in ohlc_error(negative_volume)
+
+
+def test_research_summary_rejects_stale_completed_candles_from_both_venues(monkeypatch):
+    _reset_research_cache()
+    server_time = datetime(2026, 12, 25, 12, 0, tzinfo=timezone.utc)
+    server_ms = int(server_time.timestamp() * 1000)
+    primary = _market("binance", "XRPUSDT", server_time, 50)
+    fallback = _market("bybit", "XRPUSDT", server_time, 50)
+    for market in (primary, fallback):
+        for candle in market["candles"]:
+            opened = datetime.fromisoformat(candle["open_time"]) - timedelta(hours=2)
+            closed = datetime.fromisoformat(candle["close_time"]) - timedelta(hours=2)
+            candle["open_time"] = opened.isoformat()
+            candle["close_time"] = closed.isoformat()
+
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: server_ms)
+    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda *a, **k: primary)
+    monkeypatch.setattr(main.bybit_adapter, "get_klines", lambda *a, **k: fallback)
+
+    with pytest.raises(HTTPException) as caught:
+        main.get_research_summary("XRPUSDT", interval="1h", limit=50)
+    assert caught.value.status_code == 502
+    assert "stale or future-dated" in caught.value.detail["binance"]["error"]
+    assert "stale or future-dated" in caught.value.detail["bybit"]["error"]
