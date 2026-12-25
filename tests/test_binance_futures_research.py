@@ -539,3 +539,28 @@ def test_futures_scalping_snapshot_stops_followup_requests_after_provider_restri
     assert all(row["status"] == "unavailable" for row in result["timeframes"])
     assert result["provider_errors"]
     assert all(error["upstream_status"] == 451 for error in result["provider_errors"])
+
+
+def test_futures_scalping_snapshot_stops_after_restriction_on_later_endpoint():
+    calls = []
+    server_time = int(datetime.now(timezone.utc).timestamp() * 1000)
+
+    def http_get(url, timeout):
+        calls.append(url)
+        path = urlparse(url).path
+        if path == "/fapi/v1/time":
+            return json.dumps({"serverTime": server_time}).encode()
+        if path == "/fapi/v1/premiumIndex":
+            raise BinanceFuturesResearchError("access forbidden", status_code=403)
+        raise AssertionError("No upstream request should follow a provider restriction.")
+
+    adapter = BinanceFuturesResearchAdapter(http_get=http_get)
+    result = adapter.get_scalping_research("BTCUSDT")
+
+    assert [urlparse(url).path for url in calls] == [
+        "/fapi/v1/time", "/fapi/v1/premiumIndex",
+    ]
+    assert all(row["status"] == "unavailable" for row in result["timeframes"])
+    assert len(result["provider_errors"]) == 1
+    assert result["provider_errors"][0]["component"] == "mark_funding"
+    assert result["provider_errors"][0]["upstream_status"] == 403
