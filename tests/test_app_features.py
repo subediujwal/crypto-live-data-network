@@ -858,3 +858,51 @@ def test_request_budget_metrics_endpoint_requires_private_auth(monkeypatch):
     assert "coin-research" in body["budgets"]
     assert "analysis-candles" in body["budgets"]
     assert body["budgets"]["coin-research"]["allowed_total"] >= 0
+
+
+def test_binance_spot_usdt_universe_route_uses_dynamic_exchange_metadata(monkeypatch):
+    from app import main
+
+    main._BINANCE_SPOT_UNIVERSE_CACHE.clear()
+    monkeypatch.setattr(main.binance_adapter, "get_exchange_info", lambda: {
+        "exchange": "binance",
+        "source": "Binance Spot public REST API",
+        "source_url": "https://data-api.binance.vision/api/v3/exchangeInfo",
+        "received_at": "2026-12-25T00:00:00+00:00",
+        "source_timestamp": None,
+        "symbols": [
+            {"symbol": "BTCUSDT", "baseAsset": "BTC", "quoteAsset": "USDT",
+             "status": "TRADING", "isSpotTradingAllowed": True},
+            {"symbol": "ETHUSDT", "baseAsset": "ETH", "quoteAsset": "USDT",
+             "status": "TRADING", "isSpotTradingAllowed": True},
+            {"symbol": "OLDUSDT", "baseAsset": "OLD", "quoteAsset": "USDT",
+             "status": "BREAK", "isSpotTradingAllowed": True},
+        ],
+    })
+    response = client.get("/api/v1/scanner/binance-spot/universe")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["exchange"] == "binance"
+    assert body["market_type"] == "spot"
+    assert body["eligible_count"] == 2
+    assert [row["symbol"] for row in body["eligible_symbols"]] == ["BTCUSDT", "ETHUSDT"]
+    assert body["excluded_symbols"] == [{"symbol": "OLDUSDT", "reason": "not_trading"}]
+    assert body["live_verified"] is False
+    assert body["source_url"].endswith("/api/v3/exchangeInfo")
+    assert body["cache_status"] == "fresh"
+
+
+def test_binance_spot_universe_route_returns_source_error_without_fallback(monkeypatch):
+    from app import main
+    from app.exchanges.binance import ExchangeDataError
+
+    main._BINANCE_SPOT_UNIVERSE_CACHE.clear()
+
+    def unavailable():
+        raise ExchangeDataError("Binance unavailable", status_code=429, retry_after="60")
+
+    monkeypatch.setattr(main.binance_adapter, "get_exchange_info", unavailable)
+    response = client.get("/api/v1/scanner/binance-spot/universe")
+    assert response.status_code == 503
+    assert response.headers.get("retry-after") == "60"
+    assert response.json()["detail"]["source"] == "binance"
