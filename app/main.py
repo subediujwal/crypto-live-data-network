@@ -966,7 +966,7 @@ def get_homepage_market_signals(force_refresh: bool = Query(default=False)) -> d
                 "BUY or SELL requires completed 1h, 4h and 1d Binance Spot candles plus a fresh event-time-verified trade for the same pair.",
                 "HOLD includes insufficient, stale, mixed-venue, restricted or unavailable evidence; it is not a bearish view.",
                 "Research scenarios are not predictions, personal recommendations or executable trading signals. No orders or automated trading are enabled.",
-                "The five-market result is cached in process memory for five minutes; a Render restart clears the cache.",
+                "Complete five-market results are cached in process memory for five minutes, partial results for 60 seconds and fully unavailable results for 15 seconds; a Render restart clears the cache.",
             ],
         }
         _homepage_signal_cache["report"] = report
