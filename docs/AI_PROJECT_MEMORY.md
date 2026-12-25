@@ -103,3 +103,17 @@ Build a reliable, secure cryptocurrency market-data and research workspace for C
 - Verification limitation: GitHub Actions exact-head run 51766287625 failed before runner allocation; job 160032903888 has steps=null. Automated tests were NOT executed and must not be reported as passed. Prior source-level syntax/static checks remain the only local verification.
 - Post-deploy discrepancy requiring follow-up: the web retrieval inspection of the public root URL still returned the previous research-first homepage content even after Render reported the new commit live. This may be retrieval/cache staleness, but end-user browser rendering has not yet been independently confirmed. Ask owner to hard-refresh / use a private tab and capture screenshot if old view persists; then inspect actual response/cache/static asset paths before further changes.
 - Do not redeploy for documentation-only commits; Render autoDeploy is off. Do not modify the separate New-research repository.
+
+
+## Private multi-timeframe Analyst server-time audit — 2026-12-25
+
+- Active feature branch: `feat/analyst-server-time-finality-audit-20261225`, based on `main`; no merge/deployment. Work remains entirely in `subediujwal/crypto-live-data-network`.
+- The private five-timeframe analyst route previously requested Binance candles without passing Binance server time; the adapter could use local-receipt candle finality, and report normalization relied too heavily on indicator sample size.
+- Added `app/analysis/candles.py` with timezone-aware candle-boundary/continuity and OHLCV validation (including boolean rejection).
+- The strict analyst path now obtains Binance server time per timeframe, uses a distinct raw-candle cache key, deep-copies cached market data and recomputes finality against the latest exchange clock on every read. It validates venue/symbol/timeframe, continuity, close-time boundary, OHLCV, receipt freshness, completed-candle count and source age before calculating indicators.
+- Binance HTTP 403/418/429/451 now invalidates the short-lived server-time cache so a prior clock cannot mask a new restriction. No local-clock fallback or alternate-venue bypass is used in the private analyst path.
+- `_normalize_timeframes` now requires Binance venue and the requested symbol, server-time completion metadata, matching source/last-close timestamp, completed-only flags, fresh receipt/source times, and exact equality between `analysis_candle_count` and indicator `sample_size` (minimum 34). Invalid timeframe rows are unavailable and excluded from directional evidence.
+- Added `tests/test_analyst_data_integrity.py`; updated `tests/test_analyst.py` fixtures to use consistent 2026 source/finality timestamps and completed-only indicator metadata; added Binance server-clock cache invalidation regression in `tests/test_binance_adapter.py`.
+- Added `docs/research/ANALYST_SERVER_TIME_AUDIT_2026-12-25.md` and updated `docs/DATA_CONTRACT.md`.
+- **Verification NOT VERIFIED:** no local checkout/runtime could run repository tests. GitHub Actions has repeatedly failed before runner allocation (`runner_id=0`, `steps=[]`); no test command has executed on this branch. Live Binance verification and device/browser checks are also pending.
+- Next: finish source/test audit, ensure normalizer call and all existing fixtures align with new contract, then create a draft PR; recheck exact-head Actions. No merge, production deploy, spending, secrets, or trading execution.
