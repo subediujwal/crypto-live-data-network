@@ -1708,3 +1708,9 @@ No new provider was integrated. No free long-term public reusable feed is cleare
 - Added deterministic adapter tests for partial Top 100 fields and malformed rows, plus frontend coverage for partial Top 100 display. These tests are not yet executed.
 - Source/test commits: adapter 7083952a5fc61dcd2221bed2a20b47a35522f3bc; UI 3ebd8897c92a10fa95369973a7e1ca5d14d9f5a0; adapter tests 861e421539ed7d46ab49c7de2e1c672638adb457; UI tests 7883a20c6ce1956f0ed172b4c3436928eacc17e0.
 - Latest branch head: 7883a20c6ce1956f0ed172b4c3436928eacc17e0. Actions run 51727916397 was queued with no runner assigned at the last check; earlier attempts in this series failed with runner_id=0 and zero steps. No tests can be claimed as run.
+
+## 2026-12-25 — Final Top 100 partial-row presentation check
+
+- Dashboard source status now reports the number of Top 100 rows with missing fields; each affected row also displays the specific missing fields and a PARTIAL label.
+- This closes the data-contract/UI gap for the Top 100 response's rows_with_missing_fields field. The adapter rejects malformed identity rows rather than returning a short list as a complete Top 100.
+- Latest code head at the time of this note: 8ebdcb4db21b25d8919db011880dd68c82d4c30f. No Actions run has yet been observed for this exact head. Recent workflow attempts for the prior documentation commits failed before runner allocation; no test results are claimed.
