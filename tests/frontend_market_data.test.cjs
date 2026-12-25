@@ -422,3 +422,37 @@ test("homepage signals render conditional trigger, invalidation, targets and act
   assert.match(elements.get("home-market-signals-status").textContent, /COMPLETED/);
   assert.match(elements.get("home-market-signals-note").textContent, /Research only/);
 });
+
+
+test("partial homepage signal response shortens the next home-entry refresh", async () => {
+  const start = source.indexOf("async function loadHomepageSignals(force=false){");
+  const end = source.indexOf("\n}\n\nlet pricesLoading", start);
+  const loaderSource = source.slice(start, end + 2);
+  const elements = new Map([
+    ["home-market-signals-refresh", { disabled: false }],
+    ["home-market-signals-status", { textContent: "" }],
+    ["home-market-signals-results", { innerHTML: "" }],
+    ["home-market-signals-note", { textContent: "" }],
+  ]);
+  const context = {
+    homepageSignalsLoading: false, homepageSignalsLoaded: false,
+    homepageSignalsLoadedAt: 0, HOMEPAGE_SIGNALS_REFRESH_MS: 300000,
+    homepageSignalsRefreshMs: 300000, Date,
+    get: async () => ({
+      report_type: "homepage_multi_coin_signals", status: "partial",
+      generated_at: "2026-12-25T00:00:00Z", cache_status: "fresh",
+      cache_ttl_seconds: 60, coverage: ["BTCUSDT"],
+      limitations: ["Partial source coverage."],
+      results: [{ symbol: "BTCUSDT", signal: "HOLD", research_status: "unavailable",
+        live_verified: false, price: null, quote_currency: "USDT",
+        data_quality: { reasons: ["Provider unavailable."] } }],
+    }),
+    $: id => elements.get(id), safe: value => String(value ?? ""),
+    fmt: (value, quote) => value == null ? "—" : String(value) + " " + quote,
+    researchDate: value => String(value),
+  };
+  const load = vm.runInNewContext("(" + loaderSource + ")", context);
+  await load();
+  assert.equal(context.homepageSignalsRefreshMs, 60000);
+  assert.match(elements.get("home-market-signals-status").textContent, /PARTIAL/);
+});
