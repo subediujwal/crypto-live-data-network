@@ -643,6 +643,36 @@ def test_research_summary_does_not_fallback_after_binance_access_restriction(
     assert bybit_calls == []
 
 
+def test_research_summary_preserves_bybit_fallback_restrictions(monkeypatch):
+    from app import main
+    from app.exchanges.binance import ExchangeDataError
+
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: 1766668800000)
+    monkeypatch.setattr(
+        main.binance_adapter, "get_klines",
+        lambda symbol, interval, limit, *, server_time_ms=None: (
+            _ for _ in ()
+        ).throw(ExchangeDataError("Binance temporarily unavailable", status_code=503)),
+    )
+
+    bybit_calls = []
+    def restricted_bybit(symbol, interval, limit, category="spot"):
+        bybit_calls.append(symbol)
+        raise ExchangeDataError("Bybit region restricted", status_code=451, retry_after="30")
+
+    monkeypatch.setattr(main.bybit_adapter, "get_klines", restricted_bybit)
+    response = client.get("/api/v1/research/summary/ETHUSDT?interval=1h&limit=60")
+    assert response.status_code == 451
+    detail = response.json()["detail"]
+    assert detail["source"] == "bybit"
+    assert detail["upstream_status"] == 451
+    assert detail["retry_after"] == "30"
+    assert detail["primary_source_error"]["source"] == "binance"
+    assert detail["primary_source_error"]["upstream_status"] == 503
+    assert response.headers["retry-after"] == "30"
+    assert bybit_calls == ["ETHUSDT"]
+
+
 def test_research_summary_uses_bybit_candles_without_mixing_binance_trade(monkeypatch):
     from app import main
     from app.exchanges.binance import ExchangeDataError
