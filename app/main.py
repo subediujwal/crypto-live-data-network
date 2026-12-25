@@ -510,8 +510,10 @@ def get_binance_spot_usdt_universe() -> dict:
 
 
 @app.get("/api/v1/scanner/binance-spot/screen", tags=["market scanner"])
-def get_binance_spot_market_screen() -> dict:
+def get_binance_spot_market_screen(refresh: bool = Query(default=False)) -> dict:
     """Screen every currently eligible Binance Spot USDT pair using one 24h snapshot."""
+    if refresh:
+        _BINANCE_SPOT_MARKET_SCREEN_CACHE.clear()
     def load_screen():
         metadata = binance_adapter.get_exchange_info()
         universe = build_binance_spot_usdt_universe(metadata)
