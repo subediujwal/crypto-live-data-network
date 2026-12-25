@@ -403,3 +403,41 @@ def test_homepage_signal_mapper_preserves_conditional_scenario_and_evidence(monk
     assert result["evidence"] == evidence
     assert result["source"] == "Binance Spot public trade"
     assert result["live_verified"] is True
+
+
+
+def test_homepage_signal_status_and_cache_ttl_shorten_for_partial_or_unavailable(monkeypatch):
+    symbols = ("BTCUSDT", "ETHUSDT", "BNBUSDT", "XRPUSDT", "SOLUSDT")
+    monkeypatch.setattr(main, "HOMEPAGE_SIGNAL_SYMBOLS", symbols)
+
+    def unavailable(symbol):
+        return {
+            "symbol": symbol, "signal": "HOLD", "research_status": "unavailable",
+            "price": None, "quote_currency": "USDT", "live_verified": False,
+            "source_timestamp": None, "generated_at": datetime.now(timezone.utc).isoformat(),
+            "data_quality": {"reasons": ["Provider unavailable."]},
+        }
+
+    monkeypatch.setattr(main, "_homepage_signal_for_symbol", unavailable)
+    monkeypatch.setattr(main, "_homepage_signal_cache", {"cached_at": 0.0, "report": None})
+    unavailable_response = client.get("/api/v1/analysis/homepage-signals")
+    assert unavailable_response.status_code == 200
+    assert unavailable_response.json()["status"] == "unavailable"
+    assert unavailable_response.json()["cache_ttl_seconds"] == 15
+
+    def partial(symbol):
+        if symbol == "BTCUSDT":
+            return unavailable(symbol)
+        return {
+            "symbol": symbol, "signal": "HOLD", "research_status": "no_opportunity",
+            "price": None, "quote_currency": "USDT", "live_verified": False,
+            "source_timestamp": None, "generated_at": datetime.now(timezone.utc).isoformat(),
+            "data_quality": {"reasons": ["No eligible directional setup."]},
+        }
+
+    monkeypatch.setattr(main, "_homepage_signal_for_symbol", partial)
+    monkeypatch.setattr(main, "_homepage_signal_cache", {"cached_at": 0.0, "report": None})
+    partial_response = client.get("/api/v1/analysis/homepage-signals")
+    assert partial_response.status_code == 200
+    assert partial_response.json()["status"] == "partial"
+    assert partial_response.json()["cache_ttl_seconds"] == 60
