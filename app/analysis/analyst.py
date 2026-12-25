@@ -409,6 +409,11 @@ def build_analyst_report(
             "completed_candles_only": bool(
                 row.get("completed_candles_only", analysis.get("completed_candles_only", False))
             ),
+            "finality_reference": row.get("finality_reference"),
+            "completion_time_timestamp": row.get("completion_time_timestamp"),
+            "input_candles": row.get("input_candles"),
+            "completed_candle_count": row.get("completed_candles"),
+            "freshness": row.get("freshness"),
             "received_at": row.get("received_at"),
             "candle_cache_status": row.get("candle_cache_status"),
             "candle_cache_age_seconds": row.get("candle_cache_age_seconds"),
