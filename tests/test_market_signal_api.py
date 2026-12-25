@@ -359,3 +359,71 @@ def test_multi_timeframe_uses_bybit_after_binance_418_without_mixing_trade_sourc
         ("candles", "1h", "spot"), ("candles", "4h", "spot"),
         ("candles", "1d", "spot"), ("trade", "spot"),
     ]
+
+
+
+def test_multi_timeframe_rejects_discontinuous_bybit_fallback_after_binance_418(monkeypatch):
+    main._MULTI_TIMEFRAME_CANDLE_CACHE.clear()
+    now = datetime.now(timezone.utc)
+    server_time = now - timedelta(milliseconds=100)
+    server_time_ms = int(server_time.timestamp() * 1000)
+    bybit_requests = []
+    binance_candle_requests = []
+    trade_requests = []
+
+    def banned_binance_time(timeout_seconds=None):
+        raise main.ExchangeDataError(
+            "Binance IP ban; honor Retry-After.", status_code=418, retry_after="120",
+        )
+
+    def should_not_fetch_binance(*args, **kwargs):
+        binance_candle_requests.append(args)
+        raise AssertionError("No Binance candle request is allowed during its 418 cooldown.")
+
+    def bybit_with_gap(symbol, interval, limit, category="spot", timeout_seconds=None):
+        bybit_requests.append((symbol, interval, category))
+        interval_ms = {"1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}[interval]
+        anchor_ms = (server_time_ms // interval_ms) * interval_ms
+        candles = []
+        for index in range(limit):
+            opened_ms = anchor_ms - interval_ms * (limit - index)
+            if index == limit // 2:
+                opened_ms += 1_000
+            closed_ms = opened_ms + interval_ms
+            opened = datetime.fromtimestamp(opened_ms / 1000, timezone.utc)
+            closed = datetime.fromtimestamp(closed_ms / 1000, timezone.utc)
+            candles.append({
+                "open_time": opened.isoformat(), "close_time": closed.isoformat(),
+                "open": "100", "high": "102", "low": "99", "close": "101",
+                "volume": "10", "is_closed": closed_ms <= server_time_ms,
+            })
+        return {
+            "exchange": "bybit", "symbol": symbol, "timeframe": interval,
+            "source": "Bybit Spot public candles",
+            "source_url": "https://example.invalid/bybit",
+            "received_at": now.isoformat(), "source_timestamp": server_time.isoformat(),
+            "source_timestamp_ms": server_time_ms,
+            "source_age_ms": int((now-server_time).total_seconds()*1000),
+            "candles": candles, "candle_count": len(candles),
+            "data_status": "timestamped_candles",
+        }
+
+    def unexpected_trade(*args, **kwargs):
+        trade_requests.append(args)
+        raise AssertionError("A trade must not be fetched when all candle windows fail validation.")
+
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", banned_binance_time)
+    monkeypatch.setattr(main.binance_adapter, "get_klines", should_not_fetch_binance)
+    monkeypatch.setattr(main.bybit_adapter, "get_klines", bybit_with_gap)
+    monkeypatch.setattr(main.bybit_adapter, "get_recent_trade", unexpected_trade)
+
+    with pytest.raises(main.HTTPException) as error:
+        main.get_multi_timeframe_analysis("GAPTESTUSDT", limit=50, require_server_time=True)
+
+    assert error.value.status_code == 503
+    assert len(error.value.detail["results"]) == 3
+    assert all(row["data_status"] == "unavailable" for row in error.value.detail["results"])
+    assert all("Candle continuity validation failed" in row["error"] for row in error.value.detail["results"])
+    assert [item[1] for item in bybit_requests] == ["1h", "4h", "1d"]
+    assert binance_candle_requests == []
+    assert trade_requests == []
