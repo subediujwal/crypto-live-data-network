@@ -588,9 +588,15 @@ def get_bybit_candles(
 def get_multi_timeframe_analysis(
     symbol: str,
     limit: int = Query(default=100, ge=50, le=500),
-    require_server_time: bool = False,
+    require_server_time: bool = True,
 ) -> dict:
     """Compare separate Binance timeframes, caching candles but refreshing the trade."""
+    if not require_server_time:
+        raise HTTPException(
+            status_code=422,
+            detail="Exchange server time is mandatory for multi-timeframe analysis; local receipt-time finality is not accepted.",
+        )
+
     def load_candle_bundle():
         results = []
         deadline = (

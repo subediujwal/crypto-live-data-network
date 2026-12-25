@@ -455,19 +455,23 @@ def test_assistant_html_snapshot_is_uncached_and_contains_readable_json(monkeypa
 
 def test_multi_timeframe_analysis_keeps_each_timeframe_separate(monkeypatch):
     from app import main
+    server_time_ms = int(datetime(2026, 12, 25, 12, 30, tzinfo=timezone.utc).timestamp() * 1000)
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
     candles=[]
     for i in range(60):
         close=100+i
         candles.append({"open":str(close-0.5),"high":str(close+1),"low":str(close-1),
-                        "close":str(close),"volume":"10","open_time":str(i),"close_time":str(i+1)})
-    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit: {
+                        "close":str(close),"volume":"10","open_time":str(i),"close_time":str(i+1),
+                        "is_closed":True})
+    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit, **kwargs: {
         "exchange":"binance","symbol":symbol,"timeframe":interval,"source":"test",
-        "source_url":"https://example.invalid","received_at":"2026-01-01T00:00:01+00:00",
-        "data_status":"timestamped_candles","live_verified":False,"candles":candles[:limit]
+        "source_url":"https://example.invalid","received_at":"2026-12-25T12:30:01+00:00",
+        "timestamp_semantics":"test exchange clock","data_status":"timestamped_candles",
+        "live_verified":False,"candles":candles[:limit]
     })
-    monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol: {
+    monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol, **kwargs: {
         "exchange": "binance", "symbol": symbol, "price": "160", "live_verified": True,
-        "source_timestamp": "2026-01-01T00:00:02+00:00",
+        "source_timestamp": "2026-12-25T12:29:59+00:00",
     })
     response=client.get("/api/v1/analysis/multi-timeframe/BTCUSDT?limit=60")
     assert response.status_code == 200
@@ -1149,3 +1153,11 @@ def test_analysis_route_marks_full_raw_window_partial_when_last_candle_is_formin
     assert body["analysis"]["sample_size"] == 59
     assert body["data_status"] == "partial_candle_window"
     assert body["freshness"]["status"] == "partial"
+
+
+def test_multi_timeframe_analysis_rejects_local_receipt_time_mode():
+    response = client.get(
+        "/api/v1/analysis/multi-timeframe/BTCUSDT?require_server_time=false"
+    )
+    assert response.status_code == 422
+    assert "Exchange server time is mandatory" in response.json()["detail"]
