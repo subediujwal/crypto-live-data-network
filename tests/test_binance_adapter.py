@@ -308,6 +308,8 @@ def test_get_all_24h_stats_normalizes_all_symbols_and_rejects_bad_rows():
          "priceChangePercent": "1", "count": 1, "openTime": 1700000000000, "closeTime": 1700086399999},
         {"symbol": "ETHUSDT", "quoteVolume": "6000", "lastPrice": "2501",
          "priceChangePercent": "2.6", "count": 201, "openTime": 1700000000000, "closeTime": 1700086399999},
+        {"symbol": "EXTREMEUSDT", "quoteVolume": "100", "lastPrice": "1",
+         "priceChangePercent": "1", "count": 1, "openTime": 10 ** 1000, "closeTime": 10 ** 1000},
         None,
     ]
     result = BinanceSpotAdapter(http_get=fake_response(payload)).get_all_24h_stats()
