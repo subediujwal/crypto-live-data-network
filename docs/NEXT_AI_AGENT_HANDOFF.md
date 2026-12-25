@@ -1448,3 +1448,11 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Added static frontend regressions and keyboard focus styling; updated cache-busting query strings and test assertions. V8 syntax parsing passed for app.js and frontend test source. This is syntax-only validation.
 - Exact head 72538ed24c23d2cfb246095e7f07fba7e5ed212f had no Actions push run and no combined commit checks returned. Python and Node test suites are NOT VERIFIED. Browser and API tests remain pending.
 - Do not merge/deploy until test execution, browser desktop/mobile checks, and real API verification. Preserve Render autoDeploy=no / autoDeployTrigger=off; no deployment has occurred.
+
+
+## 2026-12-25 — Scanner profile navigation correction
+
+- Fixed scanner pair click lookup to search CoinLore by the base asset (BTC from BTCUSDT), not the full trading pair. Exact numeric CoinLore ID opens the detailed `/asset/{id}` profile in a separate tab; missing profile/search failure falls back to `/coin/{symbol}` Binance Spot candlestick chart.
+- Fixed scanner numeric-ID regex and aligned pair route/input validation to 30-character Binance symbols.
+- Actual frontend regression test callback and structural assertions passed in isolated V8 harness; JavaScript syntax checks pass. Full Node/Python suites remain unverified.
+- Actions run 51778812969 for head 565dd8ab1fb5fe63b32de9b6337ae9abf12f04c9 failed with steps=null; job log 404 BlobNotFound. No test execution evidence. Keep PR draft; browser/live API checks remain pending.
