@@ -92,8 +92,9 @@ let homepageSignalsLoading=false;
 let homepageSignalsLoaded=false;
 let homepageSignalsLoadedAt=0;
 const HOMEPAGE_SIGNALS_REFRESH_MS=5*60*1000;
+let homepageSignalsRefreshMs=HOMEPAGE_SIGNALS_REFRESH_MS;
 async function loadHomepageSignals(force=false){
- if(homepageSignalsLoading||(!force&&homepageSignalsLoaded&&Date.now()-homepageSignalsLoadedAt<HOMEPAGE_SIGNALS_REFRESH_MS))return;
+ if(homepageSignalsLoading||(!force&&homepageSignalsLoaded&&Date.now()-homepageSignalsLoadedAt<homepageSignalsRefreshMs))return;
  homepageSignalsLoading=true;
  const refreshButton=$("home-market-signals-refresh");if(refreshButton)refreshButton.disabled=true;
  const status=$("home-market-signals-status");
@@ -117,10 +118,13 @@ async function loadHomepageSignals(force=false){
   const when=report.generated_at?researchDate(report.generated_at):"time unavailable";
   status.textContent=(report.status||"unknown").toUpperCase()+" · "+when+" · "+(report.cache_status||"fresh");
   $("home-market-signals-note").textContent="Coverage: "+(report.coverage||[]).join(", ")+". "+(report.limitations||[]).join(" ");
+  const cacheTtlSeconds=Number(report.cache_ttl_seconds);
+  homepageSignalsRefreshMs=Number.isFinite(cacheTtlSeconds)&&cacheTtlSeconds>0?Math.min(HOMEPAGE_SIGNALS_REFRESH_MS,Math.max(10000,cacheTtlSeconds*1000)):HOMEPAGE_SIGNALS_REFRESH_MS;
   homepageSignalsLoaded=true;
   homepageSignalsLoadedAt=Date.now();
  }catch(error){
   homepageSignalsLoaded=false;
+  homepageSignalsRefreshMs=30000;
   status.textContent="RESEARCH UNAVAILABLE";
   results.innerHTML='<div class="empty">Homepage market analysis is unavailable: '+safe(error.message)+'. No BUY or SELL result is inferred from missing data.</div>';
  }finally{homepageSignalsLoading=false;if(refreshButton)refreshButton.disabled=false;}
