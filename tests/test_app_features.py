@@ -306,6 +306,8 @@ def test_analysis_endpoint_returns_source_aware_indicators(monkeypatch):
     assert body["live_verified"] is False
     assert body["analysis"]["rsi_14"] == 100
     assert body["analysis"]["trend"] == "bullish"
+    assert body["completed_candles"] == 60
+    assert body["last_completed_candle_close_time"] == candles[-1]["close_time"]
 
 def test_analysis_endpoint_passes_server_time_and_rejects_gapped_windows(monkeypatch):
     from app import main
