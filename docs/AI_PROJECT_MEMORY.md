@@ -192,3 +192,11 @@ Build a reliable, secure cryptocurrency market-data and research workspace for C
 - Exact-head Actions run `51803590124`, job `160152214464`, failed before runner allocation: runner_id=0, runner_name empty, steps=[]. A second PR-triggered run was queued at last check. No test command ran.
 - Hosting topology caveat: if Render's ASGI peer address is shared by multiple visitors, they share one throttle bucket. Verify before private-mode enablement. This is process-local protection, not distributed rate limiting or MFA.
 - Production, secrets, billing and deployments were not changed. Keep PR #116 draft pending actual test execution, security review and owner approval.
+
+
+
+### Exact-head CI recheck — 2026-12-25 15:01 UTC
+- Latest branch head at this checkpoint: `bca80a6c011be14a5998d7744df5daff8c2312db`.
+- Push run `51803704227` / job `160152548973` and PR run `51803711706` / job `160152570453` both completed failure before runner allocation. Both job records show `runner_id=0`, empty runner name and `steps=[]`.
+- No checkout, dependency installation, Python tests, Node syntax check or frontend tests executed. New authentication-throttle regression tests remain NOT VERIFIED.
+- No runner rerun was initiated; repeated attempts without runner-capacity change have consistently failed before job steps. No spending or billing changes.
