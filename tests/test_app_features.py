@@ -654,6 +654,11 @@ def test_multi_timeframe_uses_bybit_only_for_failed_binance_interval(monkeypatch
     assert body["timeframes"][1]["source_timestamp"] == "2026-01-01T00:00:00+00:00"
     assert all(item["live_verified"] is False for item in body["timeframes"])
 
+def test_research_summary_rejects_calendar_month_interval():
+    response = client.get("/api/v1/research/summary/BTCUSDT?interval=1M&limit=60")
+    assert response.status_code == 422
+
+
 def test_research_summary_uses_bybit_candles_without_mixing_binance_trade(monkeypatch):
     from app import main
     from app.exchanges.binance import ExchangeDataError
