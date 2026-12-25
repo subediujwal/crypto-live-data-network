@@ -339,7 +339,7 @@ test("Top 10 market movers reuse the Top 100 snapshot and expose separate gainer
   assert.match(html, /id="market-losers-list"/);
   assert.match(source, /function renderTopMarketMovers\(/);
   assert.match(source, /renderTopMarketMovers\(data\.market_movers/);
-  assert.match(source, /provider timestamps/);
+  assert.match(source, /source_timestamp/);
   assert.match(cssForTest, /\.market-movers-grid/);
   assert.match(cssForTest, /\.market-mover-row/);
 });
