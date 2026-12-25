@@ -1501,3 +1501,11 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Added frontend contract assertions for the edit/PATCH flow and updated checklist/README/PRIVATE_AI_MEMORY documentation.
 - PR #116 remains draft/open/unmerged. Exact-head commit a04023894696431c6db1fa2393c74695832c8ca7; Actions run 51808404188 / job 160167500529 failed before runner allocation (runner_id=0, steps=[]). No checkout, pytest, Node syntax check or frontend test ran; tests remain NOT VERIFIED.
 - Security review still has open items: shared Basic-auth/no MFA, per-process rate limiting, Git-history retention of old ciphertext, and live private-mode end-to-end verification after owner configuration. Production remains public and unchanged; no deployment, paid resource or trading action occurred.
+
+
+
+### Exact-head private-memory verification checkpoint — 2026-12-25
+- Latest PR #116 head after private-repository guard, edit UI, and documentation updates: 59f9f0f0927ce3ee3d3a5a3e6f76e1e115c950e1.
+- Exact-head Actions run 51808633418 / job 160168226571 failed before runner allocation (runner_id=0, steps=[]). No checkout or test command ran. The previous exact-head run 51808404188 / job 160167500529 had the same result.
+- Static source audit confirms the repository privacy guard executes before Contents API access; public repositories are rejected; same-origin mutation header is not CORS-allowed cross-origin; app CORS credentials are disabled; HTTP Basic uses hmac.compare_digest and per-peer failure throttling; memory content is HTML-escaped and not placed in browser storage.
+- PR #116 remains draft/open/unmerged. The owner still must configure secrets, confirm password/key backup and separately approve private-mode deployment before runtime verification. No deployment has occurred.
