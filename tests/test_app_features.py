@@ -665,7 +665,9 @@ def test_research_summary_preserves_bybit_fallback_restrictions(monkeypatch):
     from app import main
     from app.exchanges.binance import ExchangeDataError
 
-    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: 1766668800000)
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: server_time_ms)
+    monkeypatch.setattr(main.bybit_adapter, "get_server_time_ms", lambda: server_time_ms)
     monkeypatch.setattr(
         main.binance_adapter, "get_klines",
         lambda symbol, interval, limit, *, server_time_ms=None: (
@@ -694,29 +696,37 @@ def test_research_summary_preserves_bybit_fallback_restrictions(monkeypatch):
 def test_research_summary_uses_bybit_candles_without_mixing_binance_trade(monkeypatch):
     from app import main
     from app.exchanges.binance import ExchangeDataError
-    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: 1766668800000)
 
-    candles = []
-    for i in range(60):
-        close = 100 + i
-        candles.append({
-            "open": str(close - 0.5), "high": str(close + 1), "low": str(close - 1),
-            "close": str(close), "volume": "10",
-            "open_time": f"2026-01-01T{i % 24:02d}:00:00+00:00",
-            "close_time": f"2026-01-01T{i % 24:02d}:59:59+00:00",
-        })
+    local_now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    server_time_ms = (local_now_ms // 3_600_000) * 3_600_000 + 30_000
+    received_at = datetime.now(timezone.utc).isoformat()
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: local_now_ms)
+    monkeypatch.setattr(main.bybit_adapter, "get_server_time_ms", lambda: server_time_ms)
 
-    monkeypatch.setattr(main.binance_adapter, "get_recent_trade",
-                        lambda symbol: (_ for _ in ()).throw(ExchangeDataError("Binance trade unavailable", status_code=503)))
-    monkeypatch.setattr(main.binance_adapter, "get_klines",
-                        lambda symbol, interval, limit, *, server_time_ms=None: (_ for _ in ()).throw(ExchangeDataError("Binance candles unavailable", status_code=503)))
+    candles = _cache_test_candles(
+        60, "1h", server_time_ms, close_time_inclusive=False
+    )
+    monkeypatch.setattr(
+        main.binance_adapter, "get_recent_trade",
+        lambda symbol: (_ for _ in ()).throw(
+            ExchangeDataError("Binance trade unavailable", status_code=503)
+        ),
+    )
+    monkeypatch.setattr(
+        main.binance_adapter, "get_klines",
+        lambda symbol, interval, limit, *, server_time_ms=None: (_ for _ in ()).throw(
+            ExchangeDataError("Binance candles unavailable", status_code=503)
+        ),
+    )
     monkeypatch.setattr(main.bybit_adapter, "get_klines", lambda symbol, interval, limit, category="spot": {
         "exchange": "bybit", "symbol": symbol, "timeframe": interval,
         "source": "Bybit test", "source_url": "https://example.invalid/bybit",
-        "received_at": "2026-01-01T01:00:00+00:00",
-        "source_timestamp": "2026-01-01T00:59:59+00:00", "source_age_ms": 1000,
-        "timestamp_semantics": "Bybit candle bucket time", "data_status": "timestamped_candles",
-        "live_verified": False, "candles": candles[:limit],
+        "received_at": received_at,
+        "source_timestamp": datetime.fromtimestamp(server_time_ms / 1000, timezone.utc).isoformat(),
+        "source_timestamp_ms": server_time_ms,
+        "timestamp_semantics": "Bybit response server time and exclusive candle boundaries",
+        "data_status": "timestamped_candles", "live_verified": False,
+        "candles": candles[:limit],
     })
     response = client.get("/api/v1/research/summary/BTCUSDT?interval=1h&limit=50")
     assert response.status_code == 200
@@ -726,9 +736,14 @@ def test_research_summary_uses_bybit_candles_without_mixing_binance_trade(monkey
     assert body["market_observation"] is None
     assert body["candle_window"]["exchange"] == "bybit"
     assert body["candle_window"]["fallback"]["used"] is True
-    assert body["candle_window"]["source_timestamp"] == "2026-01-01T00:59:59+00:00"
+    assert body["candle_window"]["source_timestamp"] == candles[-2]["close_time"]
+    assert body["candle_window"]["source_timestamp_semantics"] == "last_completed_candle_close_time"
+    assert body["candle_window"]["completion_time_reference"] == "bybit_response_server_time"
+    assert body["candle_window"]["completed_candles"] == 59
+    assert body["candle_window"]["freshness"]["status"] == "partial"
     assert body["data_quality"]["recent_trade_live_verified"] is False
-    assert body["data_quality"]["status"] == "bybit_candles_unverified"
+    assert body["data_quality"]["status"] == "bybit_completed_candle_fallback"
+
 
 def test_bybit_candle_api_route_keeps_venue_and_historical_status(monkeypatch):
     from app import main
