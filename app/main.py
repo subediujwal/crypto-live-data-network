@@ -864,6 +864,18 @@ def get_research_summary(
             except ValueError:
                 raise
             except ExchangeDataError as fallback_error:
+                if fallback_error.status_code in (403, 418, 429, 451):
+                    # Preserve the fallback venue's own restriction status and
+                    # Retry-After header; never disguise it as a generic 503.
+                    restricted = _upstream_http_error(fallback_error, "bybit")
+                    if isinstance(restricted.detail, dict):
+                        restricted.detail["primary_source_error"] = {
+                            "source": "binance",
+                            "error": str(primary_error),
+                            "upstream_status": primary_error.status_code,
+                            "retry_after": primary_error.retry_after,
+                        }
+                    raise restricted from fallback_error
                 raise HTTPException(status_code=503, detail={
                     "error": "Neither Binance nor Bybit returned the requested candle window.",
                     "binance": {"error": str(primary_error), "upstream_status": primary_error.status_code,
