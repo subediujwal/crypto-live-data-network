@@ -1463,3 +1463,11 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Latest feature branch head checked: aef4c3258e47ecceccbc16936c6455187558b049. Frontend V8 syntax parsing passes; exact-symbol CoinLore profile ID validation is numeric before opening /asset/{id}. Daily candle coverage is still provider-dependent and must be tested with representative Binance USDT symbols.
 - Actions run 51778807847 was retried; latest job 160073257049 concluded failure with steps null (no runner step records). No test command output is available. Full Python/Node test suites remain NOT VERIFIED.
 - Obtain a runnable CI environment or reproduce the suites in a reachable clone; then browser desktop/mobile and live API checks. Keep PR draft and do not deploy. Preserve Render autoDeploy disabled.
+
+
+## 2026-12-25 — Latest scanner navigation validation
+
+- Corrected scanner profile resolution to search the base asset ticker, not the full Binance pair; exact numeric CoinLore IDs open `/asset/{id}`, with `/coin/{symbol}` Binance Spot chart fallback when no exact profile is available. Pair route/input validation now supports 30-character symbols.
+- Latest code head checked: c58acd4e19017786cb0c9884403c08a75a5cbf45. JavaScript syntax and actual scanner frontend regression callbacks passed in isolated V8 validation. Full Node/Python test suites and browser checks remain unexecuted.
+- No exact-head Actions run is returned for the current documentation successor. Previous run 51778812969 on head 565dd8ab1fb5fe63b32de9b6337ae9abf12f04c9 failed with steps=null and 404 BlobNotFound. CI remains NOT VERIFIED.
+- Production unchanged; Render autoDeploy remains disabled. Continue only after exact CI, full suites, browser tests and live endpoint checks become available.
