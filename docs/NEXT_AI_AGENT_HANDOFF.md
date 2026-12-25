@@ -1293,3 +1293,10 @@ The hourly archive publisher is merged in New-research main but its cron is paus
 - PR #90 includes exact-origin CORS for `https://new-research-market-dashboard.onrender.com`, GET/OPTIONS only, no credentials, and Retry-After exposure.
 - Added tests that the deployed website origin's preflight is allowed and an unlisted origin is not granted CORS.
 - The currently deployed Render API commit `b59541ace443f72e92504773c18f96427c7bc421` does not include this middleware. Browser Global Coin Search remains blocked until PR #90 passes exact-head tests and is deployed with explicit authorization.
+
+
+## 2026-12-25 — Latest PR #90 fail-closed server-time guard
+
+- Latest source/test head `ca47a494f157d558c06df437f0d2c3aae6bb74ca` fixes a critical downgrade path: a non-restricted Binance server-time failure previously allowed multi-timeframe candle requests to proceed with `server_time_ms=None`, which caused the adapter to use local receipt time.
+- The route now refuses all candle requests when exchange server time is required but unavailable, reports the server-time error, and does not use Binance or Bybit candles as a local-clock substitute. A regression test covers HTTP 503 and asserts no provider candle calls.
+- Actions runs `51715524827` and `51715522391` were queued; tests remain unverified. Do not merge/deploy without exact-head tests.
