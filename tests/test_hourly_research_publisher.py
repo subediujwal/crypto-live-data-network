@@ -343,3 +343,58 @@ def test_verified_bybit_trade_can_complete_same_venue_scan():
     assert snapshot["status"] == "completed"
     assert snapshot["sources"] == ["bybit"]
     assert snapshot["scan_counts"]["symbols_with_verified_recent_trade"] == 5
+
+
+def test_run_preserves_previous_success_timestamps_when_all_symbols_fail(tmp_path, monkeypatch):
+    previous_partial = "2026-12-25T20:30:00+00:00"
+    previous_complete = "2026-12-25T19:30:00+00:00"
+    previous_successful_report = {
+        "status": "completed",
+        "generated_at": previous_complete,
+        "last_complete_scan_at": previous_complete,
+    }
+    (tmp_path / "latest.json").write_text(json.dumps({
+        "status": "partial",
+        "generated_at": "2026-12-25T21:00:00+00:00",
+        "last_successful_scan_at": previous_partial,
+        "last_complete_scan_at": previous_complete,
+        "scan_counts": {"symbols_scanned_successfully": 3},
+    }), encoding="utf-8")
+    (tmp_path / "history.json").write_text(json.dumps({
+        "reports": [
+            {
+                "generated_at": "2026-12-25T18:00:00+00:00",
+                "status": "completed", "symbols_completed": 5,
+            },
+            {
+                "generated_at": previous_partial,
+                "status": "partial", "symbols_completed": 3,
+            },
+        ],
+    }), encoding="utf-8")
+    last_good_path = tmp_path / "last-successful.json"
+    last_good_path.write_text(json.dumps(previous_successful_report), encoding="utf-8")
+
+    def unavailable(base_url, symbol):
+        raise publisher.ResearchFetchError(
+            "Research API unavailable.", http_status=503,
+            response_body={"error": "upstream unavailable"},
+            retryable=True, attempts=publisher.ATTEMPTS,
+        )
+
+    monkeypatch.setattr(publisher, "fetch_summary", unavailable)
+    snapshot = publisher.run("https://example.invalid", tmp_path)
+
+    assert snapshot["status"] == "unavailable"
+    assert snapshot["last_attempted_at"] == snapshot["generated_at"]
+    assert snapshot["last_successful_scan_at"] == previous_partial
+    assert snapshot["last_complete_scan_at"] == previous_complete
+    assert snapshot["last_successful_fresh_scan_at"] == previous_complete
+    assert snapshot["scan_counts"]["symbols_requested"] == 5
+    assert snapshot["scan_counts"]["symbols_scanned_successfully"] == 0
+    assert snapshot["scan_counts"]["symbols_failed"] == 5
+    assert json.loads(last_good_path.read_text(encoding="utf-8")) == previous_successful_report
+    latest = json.loads((tmp_path / "latest.json").read_text(encoding="utf-8"))
+    assert latest["status"] == "unavailable"
+    assert latest["last_successful_scan_at"] == previous_partial
+    assert latest["last_complete_scan_at"] == previous_complete
