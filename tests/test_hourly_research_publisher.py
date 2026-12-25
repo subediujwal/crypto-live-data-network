@@ -30,7 +30,9 @@ def test_hourly_snapshot_requires_all_five_symbols_for_completed_status():
         "symbols_with_verified_recent_trade": 5,
         "fallback_symbols": 0,
     }
-    assert snapshot["sources"] == ["binance"]\n    assert snapshot["last_successful_scan_at"] == snapshot["generated_at"]\n    assert snapshot["last_complete_scan_at"] == snapshot["generated_at"]
+    assert snapshot["sources"] == ["binance"]
+    assert snapshot["last_successful_scan_at"] == snapshot["generated_at"]
+    assert snapshot["last_complete_scan_at"] == snapshot["generated_at"]
 
 
 def test_partial_and_unavailable_snapshots_report_exact_counts():
@@ -49,9 +51,13 @@ def test_partial_and_unavailable_snapshots_report_exact_counts():
     assert partial["scan_counts"]["symbols_failed"] == 4
     assert len(partial["errors"]) == 3
     assert partial["scan_counts"]["symbols_with_verified_recent_trade"] == 0
-    assert partial["scan_counts"]["fallback_symbols"] == 1\n    assert partial["last_successful_scan_at"] == partial["generated_at"]\n    assert partial["last_complete_scan_at"] is None
+    assert partial["scan_counts"]["fallback_symbols"] == 1
+    assert partial["last_successful_scan_at"] == partial["generated_at"]
+    assert partial["last_complete_scan_at"] is None
     assert partial["sources"] == ["bybit"]
-    assert unavailable["status"] == "unavailable"\n    assert unavailable["last_successful_scan_at"] is None\n    assert unavailable["last_complete_scan_at"] is None
+    assert unavailable["status"] == "unavailable"
+    assert unavailable["last_successful_scan_at"] is None
+    assert unavailable["last_complete_scan_at"] is None
     assert unavailable["scan_counts"]["symbols_failed"] == 5
 
 
