@@ -58,6 +58,22 @@ def test_hourly_snapshot_requires_all_five_symbols_for_completed_status():
 
 
 
+def test_duplicate_or_stray_errors_do_not_contradict_successful_symbol_results():
+    reports = [_report(symbol) for symbol in publisher.SYMBOLS]
+    errors = [
+        {"symbol": "BTCUSDT", "error": "stale retry from an earlier attempt"},
+        {"symbol": "UNKNOWNUSDT", "error": "not in configured coverage"},
+        {"symbol": "ETHUSDT", "error": "duplicate error record"},
+    ]
+    snapshot = publisher.build_snapshot(
+        reports, errors, "2026-12-24T12:00:00+00:00",
+    )
+    assert snapshot["status"] == "completed"
+    assert snapshot["scan_counts"]["symbols_scanned_successfully"] == 5
+    assert snapshot["scan_counts"]["symbols_failed"] == 0
+    assert snapshot["errors"] == []
+
+
 def test_same_venue_bybit_trade_can_verify_a_fallback_report():
     reports = [
         _report(symbol, exchange="bybit", verified=True, fallback=True)
