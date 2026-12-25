@@ -691,3 +691,10 @@ Implementation branch is draft work only; the live site is unchanged.
 - [x] Added a regression for inaccessible storage branch and updated the fake GitHub transport to model the branch preflight.
 - [x] Reordered PATCH and DELETE dependencies to check private mode before the mutation header, matching POST. Extended API regression coverage to require HTTP 404 for all private-memory route families while app mode is public.
 - [ ] These regression tests remain NOT VERIFIED because GitHub Actions still fails before runner allocation. Do not claim code-test success until a runner executes them.
+
+
+### Latest CI evidence after memory branch-validation and access-order fixes — 2026-12-25
+- Current documented feature head: fdd352590275f9e97d074e10c89cb627143ea0be.
+- PR #116 remains draft/open/unmerged. The latest inspected push run 51801446896 / job 160145379219 completed failure before runner allocation; the raw job has runner_id=0, empty runner_name and steps=[]. The most recent PR run 51801431699 / job 160145332410 showed the same result.
+- No checkout, dependency installation, pytest, Node syntax validation or frontend test ran. The exact branch test suite remains NOT VERIFIED. This is the existing repository/account Actions runner allocation blocker, not an assertion failure.
+- The next unblock is owner-side verification of repository/account Actions settings and hosted-runner availability at no cost, or an authorized local checkout/runtime with Python 3.11+ and Node 22. Do not buy runner capacity or modify billing/secrets.
