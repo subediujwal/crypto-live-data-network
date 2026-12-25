@@ -316,3 +316,11 @@ Latest PR #103 head after documentation updates: `4ecc71865fd755d9147b16f24ce04f
 - Replaced that extra HTTP request with an assertion against the FastAPI route's declared `batch_size` query constraint (`le == 3`). This verifies the bound without consuming the runtime request budget. The remaining API test calls total six, within the configured budget.
 - Commit: `2fa4fd1ff890f6c857805fe8cdd74308b1143312`.
 - Exact-head push run `51783575465` failed before steps; PR run `51783580393` was queued at last check. No completed test output available yet. Continue checking the PR run and do not claim pytest pass without actual steps/logs.
+
+## 2026-12-25 — Provider restriction cursor semantics
+
+- Refined the provider-restriction response so its `cursor.next_offset` points to the first restricted symbol, not past the selected batch. The API tracks the index of the symbol that first triggered 403/418/429/451, stops further upstream requests, and labels only later symbols `not_attempted_after_provider_restriction`.
+- Updated the browser to validate full selected-slice outcome coverage separately from cursor progress when `provider_restricted=true`. It retains completed outcomes before the restricted symbol, holds the cursor at the restricted symbol for retry, and pauses the full scan with Retry-After guidance.
+- Updated API and frontend fixtures to assert the cursor remains at offset 0 when the first symbol is restricted. This prevents external clients from accidentally skipping the restricted symbol if they honor the cursor.
+- Commits: backend `d4936ff02424310498994b241bb41bd3c338474f`; frontend `36c5737b31a5c7463132c061fe55f0d2607da741`; tests `078e6cdad539480764b494006e4756f3178ac38f` and `1667531a1bb824e584d9578bcf40adabab7f2324`.
+- Re-ran all 36 frontend regression callbacks in isolated V8 after these changes: 36/36 PASS. Official Node/Python suites and browser/live API checks remain NOT VERIFIED.
