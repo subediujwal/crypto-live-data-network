@@ -148,11 +148,6 @@ def health() -> dict:
 
 HOURLY_RESEARCH_SYMBOLS = ("BTCUSDT", "ETHUSDT", "BNBUSDT", "XRPUSDT", "SOLUSDT")
 HOURLY_RESEARCH_CANDLES = 100
-_hourly_research_lock = threading.Lock()
-_hourly_research_cache: dict = {"cached_at": 0.0, "report": None}
-_hourly_research_history: list[dict] = []
-_hourly_force_refresh_cooldown_seconds = 300
-_hourly_force_refresh_last_started_at: dict[str, float] = {}
 
 
 HOURLY_PUBLISHED_REPORT_API_URL = (
