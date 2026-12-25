@@ -1593,3 +1593,10 @@ Known gaps:
 - Raw job `160126469015` reports `runner_id=0`, empty `runner_name`, and `steps=[]` with `ubuntu-latest` requested. No tests executed. PR run `51795511057` for the same head was queued at the last check.
 - This is a persistent GitHub Actions runner-allocation blocker; the feature remains unmerged and not deployed.
 
+
+
+### 2026-12-25 — Current exact-head PR CI confirmation
+- PR run `51795588002` on exact branch head `41e11ec8419dbe2f52efe92cd1f85499ec49cfeb` failed in 8 seconds.
+- Raw job `160126736108` reports `runner_id=0`, empty `runner_name`, and `steps=[]` for requested label `ubuntu-latest`. No test command executed on the current head.
+- The branch is still draft PR #107; all previous local checks remain targeted harness checks only.
+
