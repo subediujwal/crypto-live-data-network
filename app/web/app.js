@@ -155,8 +155,8 @@ function buildMarketMoverLists(data,limit=10,now=Date.now()){
  const receivedAt=data?.received_at||null,receivedMs=Date.parse(receivedAt||"");
  const receivedAgeMs=now-receivedMs;
  const safeLimit=Math.min(20,Math.max(1,Number.isInteger(Number(limit))?Number(limit):10));
- const empty={source,receivedAt,eligibleCount:0,staleCount:0,invalidCount:0,stablecoinsExcluded:0,duplicatesExcluded:0,gainers:[],losers:[]};
- if(!coins.length)return {...empty,status:"unavailable",reason:"No market snapshot is available."};
+ const empty={source,receivedAt,eligibleCount:0,staleCount:0,invalidCount:0,stablecoinsExcluded:0,duplicatesExcluded:0,gainers:[],losers:[],reason:String(data?.error||data?.message||"No market snapshot is available.")};
+ if(!coins.length)return {...empty,status:"unavailable"};
  if(!Number.isFinite(receivedMs)||receivedAgeMs < -futureToleranceMs||receivedAgeMs>maxReceiptAgeMs)
   return {...empty,status:"stale",reason:"The market snapshot receipt is missing, in the future or older than 10 minutes."};
  const seen=new Set(),eligible=[];
@@ -184,7 +184,8 @@ function buildMarketMoverLists(data,limit=10,now=Date.now()){
  const byGainer=(a,b)=>b._moverChange-a._moverChange||rankOf(a)-rankOf(b)||String(a.name).localeCompare(String(b.name));
  const byLoser=(a,b)=>a._moverChange-b._moverChange||rankOf(a)-rankOf(b)||String(a.name).localeCompare(String(b.name));
  const status=eligible.length===0?(staleCount>0?"stale":"unavailable"):(staleCount>0||invalidCount>0?"partial":"fresh");
- return {...empty,status,eligibleCount:eligible.length,staleCount,invalidCount,stablecoinsExcluded,duplicatesExcluded,
+ const reason=eligible.length===0?(staleCount>0?"All candidate rows were excluded because source timestamps are stale or invalid.":"No rows met the mover eligibility checks."):(staleCount>0||invalidCount>0?"Partial snapshot; incomplete or stale rows were excluded.":"");
+ return {...empty,status,reason,eligibleCount:eligible.length,staleCount,invalidCount,stablecoinsExcluded,duplicatesExcluded,
   gainers:eligible.filter(coin=>coin._moverChange>0).sort(byGainer).slice(0,safeLimit),
   losers:eligible.filter(coin=>coin._moverChange<0).sort(byLoser).slice(0,safeLimit)};
 }
@@ -198,7 +199,7 @@ function renderMarketMoverBoard(data){
  const result=buildMarketMoverLists(data,10),received=result.receivedAt&&Number.isFinite(Date.parse(result.receivedAt))?new Date(result.receivedAt).toLocaleString():"receipt time unavailable";
  const status=result.status.toUpperCase();
  updatedNode.textContent=result.source+" · "+status+" · received "+received;
- const emptyMessage=result.status==="stale"?"STALE: rankings withheld until fresh source timestamps are available.":result.status==="unavailable"?"No eligible market-mover data is available.":"No eligible positive or negative movers in this snapshot.";
+ const emptyMessage=result.status==="stale"?"STALE: rankings withheld until fresh source timestamps are available.":result.status==="unavailable"?result.reason:"No eligible positive or negative movers in this snapshot.";
  gainersNode.innerHTML=result.gainers.map(marketMoverMarkup).join("")||'<div class="home-empty">'+emptyMessage+'</div>';
  losersNode.innerHTML=result.losers.map(marketMoverMarkup).join("")||'<div class="home-empty">'+emptyMessage+'</div>';
  provenanceNode.textContent=result.source+" · ranked within the returned Top 100 market-cap snapshot only, not the entire crypto market. Stablecoins are excluded; only positive-price, positive-market-cap assets with finite 24-hour change and source timestamps no older than 15 minutes are eligible. "+result.eligibleCount+" eligible assets; "+result.staleCount+" stale rows and "+result.invalidCount+" incomplete/invalid rows excluded. Aggregated observations are not exchange-specific trades or executable liquidity.";
@@ -254,7 +255,7 @@ async function loadTopCoins(){
   $("top-coins-source").innerHTML=sourceDescription+" · "+sourceCredit;
  }catch(e){
   topCoinsData=[];
-  renderHomeMarketBoard({coins:[]});
+  renderHomeMarketBoard({coins:[],source:"Top 100 provider",error:e.message});
   $("home-market-status").textContent="Rankings unavailable";$("home-market-updated").textContent=e.message;
   body.innerHTML='<tr><td colspan="6" class="empty">Top-100 market data unavailable. '+safe(e.message)+(e.setup?"<br>"+safe(e.setup):"")+'</td></tr>';
   $("top-coins-updated").textContent="Rankings unavailable";
