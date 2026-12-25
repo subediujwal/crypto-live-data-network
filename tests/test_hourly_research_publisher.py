@@ -76,9 +76,15 @@ def test_retry_after_longer_than_bound_prevents_early_retry(monkeypatch):
 
 
 def test_http_503_preserves_json_body_and_retry_after(monkeypatch):
+    calls = []
     body = json.dumps({"detail": {"binance": {"upstream_status": 503}, "bybit": {"upstream_status": 429}}}).encode()
-    error = HTTPError("https://example.invalid", 503, "Unavailable", {"Retry-After": "7"}, BytesIO(body))
-    monkeypatch.setattr(publisher, "urlopen", lambda *a, **k: (_ for _ in ()).throw(error))
+
+    def fail(*args, **kwargs):
+        calls.append(True)
+        error = HTTPError("https://example.invalid", 503, "Unavailable", {"Retry-After": "7"}, BytesIO(body))
+        raise error
+
+    monkeypatch.setattr(publisher, "urlopen", fail)
     sleeps = []
     monkeypatch.setattr(publisher.time, "sleep", sleeps.append)
     with pytest.raises(publisher.ResearchFetchError) as caught:
@@ -89,6 +95,7 @@ def test_http_503_preserves_json_body_and_retry_after(monkeypatch):
     assert failure.response_body["detail"]["bybit"]["upstream_status"] == 429
     assert failure.retryable is True
     assert failure.attempts == publisher.ATTEMPTS
+    assert len(calls) == publisher.ATTEMPTS
     assert len(sleeps) == publisher.ATTEMPTS - 1
 
 
