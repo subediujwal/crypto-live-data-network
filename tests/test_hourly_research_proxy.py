@@ -205,14 +205,19 @@ def test_research_summary_does_not_fallback_on_binance_regional_restriction(monk
 
     calls = []
 
-    def binance_failure(*args, **kwargs):
+    def binance_server_time_failure(*args, **kwargs):
         raise ExchangeDataError("Binance regional restriction.", status_code=451, retry_after="123")
 
+    def binance_klines_should_not_run(*args, **kwargs):
+        calls.append("binance")
+        raise AssertionError("Klines must not be requested after a server-time restriction.")
+
     def bybit_should_not_run(*args, **kwargs):
-        calls.append(True)
+        calls.append("bybit")
         raise AssertionError("A regional restriction must not be bypassed with another venue.")
 
-    monkeypatch.setattr(main.binance_adapter, "get_klines", binance_failure)
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", binance_server_time_failure)
+    monkeypatch.setattr(main.binance_adapter, "get_klines", binance_klines_should_not_run)
     monkeypatch.setattr(main.bybit_adapter, "get_klines", bybit_should_not_run)
     response = client.get("/api/v1/research/summary/BTCUSDT?interval=1h&limit=100")
     assert response.status_code == 451
@@ -233,7 +238,7 @@ def test_research_summary_returns_retryable_status_for_transient_provider_failur
     def bybit_failure(*args, **kwargs):
         raise ExchangeDataError("Bybit unavailable.", status_code=502)
 
-    monkeypatch.setattr(main.binance_adapter, "get_klines", binance_failure)
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", binance_failure)
     monkeypatch.setattr(main.bybit_adapter, "get_klines", bybit_failure)
     response = client.get("/api/v1/research/summary/ETHUSDT?interval=1h&limit=100")
     assert response.status_code == 503
