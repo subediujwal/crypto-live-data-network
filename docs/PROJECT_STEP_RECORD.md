@@ -1436,3 +1436,10 @@ Known gaps:
 - PR #90 includes exact-origin CORS for `https://new-research-market-dashboard.onrender.com`, GET/OPTIONS only, no credentials, and Retry-After exposure.
 - Added tests that the deployed website origin's preflight is allowed and an unlisted origin is not granted CORS.
 - The currently deployed Render API commit `b59541ace443f72e92504773c18f96427c7bc421` does not include this middleware. Browser Global Coin Search remains blocked until PR #90 passes exact-head tests and is deployed with explicit authorization.
+
+
+## 2026-12-25 — Step record: server-time downgrade guard
+
+- PR #90 head `ca47a494f157d558c06df437f0d2c3aae6bb74ca` now fails closed when required Binance server time is unavailable. It does not request candles with a null server-time reference or use Bybit fallback in this case.
+- Added regression coverage for a non-restricted HTTP 503 server-time error; test asserts no candle requests and no fallback. Not yet executed.
+- GitHub Actions runs `51715524827` and `51715522391` were queued at record time. Keep PR draft pending exact-head full tests.
