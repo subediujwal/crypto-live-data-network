@@ -919,6 +919,8 @@ def get_research_summary(
             raise ExchangeDataError(
                 f"The latest completed candle is stale or future-dated (age {candle_age_ms} ms)."
             )
+        market["latest_completed_candle_close_time"] = latest_closed["close_time"]
+        market["latest_completed_candle_age_ms"] = candle_age_ms
         values_error = ohlc_error(candles)
         if values_error:
             raise ExchangeDataError(f"Candle OHLCV validation failed: {values_error}")
@@ -1031,8 +1033,13 @@ def get_research_summary(
                 "timeframe": market["timeframe"], "source": market["source"],
                 "source_url": market["source_url"],
                 "source_timestamp": market.get("source_timestamp"),
+                "source_timestamp_ms": market.get("source_timestamp_ms"),
+                "completion_time_reference": market.get("completion_time_reference"),
+                "completion_time_timestamp": market.get("completion_time_timestamp"),
                 "source_age_ms": market.get("source_age_ms"),
                 "received_at": market["received_at"],
+                "latest_completed_candle_close_time": market.get("latest_completed_candle_close_time"),
+                "latest_completed_candle_age_ms": market.get("latest_completed_candle_age_ms"),
                 "candle_count": len(market["candles"]),
                 "analysis_candle_count": analysis.get("candle_count"),
                 "completed_candles_only": analysis.get("completed_candles_only", False),
