@@ -1330,3 +1330,11 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Render confirms the new instance started, passed `/api/v1/health` checks, and returned HTTP 200 for its root-page health request. No user-originated request for the new fingerprinted asset URLs has yet appeared in the logs, so actual client-side rendering remains pending confirmation.
 - GitHub Actions run `51767951275` failed before runner allocation: job `160038259784` has `steps=[]`, `runner_id=0`, and no runner name. Automated tests were NOT executed; do not claim they passed. The regression test is committed at `tests/test_homepage_cache_busting.py`.
 - Next verification: owner should open the production homepage once after this release. Check Render logs for HTTP 200 on the two fingerprinted static asset URLs; if they appear, the browser fetched the new CSS and JavaScript. Ask the owner whether the redesigned dark dashboard is now visible. Do not make another deployment unless evidence shows a remaining defect.
+
+
+## 2026-12-25 — New-research migration handoff
+
+- Migration audit: `docs/research/NEW_RESEARCH_REPOSITORY_MIGRATION_AUDIT_2026-12-25.md`.
+- Branch `chore/migrate-new-research-assets-20261225` copies the Binance-only hourly archive publisher/tests, focused test workflow, licensing notes and archive README from `subediujwal/New-research` main. Check PR CI before merging.
+- Do not activate the copied publisher yet: existing `scripts/publish_hourly_research.py` and `.github/workflows/hourly-research.yml` already publish a similar five-symbol report. Consolidate to one publisher/path/workflow first.
+- Critical: New-research is not a duplicate API repository. Its `website` branch contains a separate React/Vite USDⓈ-M Futures website, Render config, build workflow, audits and handoff. PR #9 is an open homepage redesign on that product. Do not bulk-copy it into this FastAPI repository or delete New-research until a deliberate website consolidation is completed and verified.
