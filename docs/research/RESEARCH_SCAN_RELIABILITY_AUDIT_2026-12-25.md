@@ -139,3 +139,17 @@ A final review identified that a successful recent-trade observation could age p
 The dashboard now adds `cache_age_seconds` to the stored event age before assigning the `FRESH EVENT` state or showing event age. It therefore does not keep displaying an old cached event as current.
 
 The current code head at this follow-up was `3bc47e721771ab179f2060fccaf46751294ade4c`. Exact-head Actions run `51811552442` ended in failure before executing any steps; its job payload had `steps: null` and no logs. The updated frontend app and frontend test source both passed a static JavaScript syntax parse check. No test suite ran and no live scan was verified.
+
+
+## Scheduling fallback investigation and latest adapter check — 2026-12-25
+
+The connected Render workspace was checked read-only:
+- No Render Cron Job service exists.
+- No Render Workflow is registered.
+- Render's official Cron Jobs documentation states that Cron Jobs are billed by running time with a **$1/month minimum per cron service**; Render's Free plan documentation excludes Cron Jobs from the free-instance service types. See [Render Cron Jobs](https://render.com/docs/cronjobs), [Render free services](https://render.com/docs/free), and [Render pricing](https://render.com/pricing). No Render Cron Job or paid alternative was created.
+- GitHub documents that private repositories receive included Actions compute according to the owning account's plan, while additional usage may be billed. The connected GitHub tooling does not expose that account's allowance/usage. Thus the runner-allocation failure cannot be attributed to exhausted minutes, account billing, or any other specific cause from current evidence. See [GitHub Actions billing and usage](https://docs.github.com/en/actions/concepts/billing-and-usage).
+- The existing scheduled GitHub Actions workflow on this PR branch remains the only already-integrated scheduling path that does not add an external paid service; it is not active until reviewed/merged to `main` and still requires a working runner.
+
+Bybit recent-trade parsing now requires the response row to explicitly include the requested symbol; a missing or different symbol is rejected. This avoids assigning a queried symbol to malformed provider evidence. A specific regression test was added.
+
+At this check, PR #121 head was `382bb985876e57bb5fe06122d688ba323b356f6e`, open/draft and mergeable. Exact-head run `51811693376` concluded failure; its job `160177956786` had `steps: null` and no logs. The Python/backend/frontend tests remain unexecuted. The frontend files still pass static JavaScript parser checks only.
