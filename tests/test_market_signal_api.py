@@ -87,7 +87,7 @@ def test_signal_multi_timeframe_fetch_uses_one_exchange_server_time(monkeypatch)
     monkeypatch.setattr(main, "analyze_candles", lambda candles: {
         "candle_count": 1, "sample_size": 1, "completed_candles_only": True,
     })
-    monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol: {
+    monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol, **kwargs: {
         "exchange": "binance", "symbol": symbol, "live_verified": True,
     })
 
@@ -127,7 +127,7 @@ def test_signal_multi_timeframe_records_server_time_failure_and_local_clock_refe
     monkeypatch.setattr(main, "analyze_candles", lambda candles: {
         "candle_count": 1, "sample_size": 1, "completed_candles_only": True,
     })
-    monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol: {
+    monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol, **kwargs: {
         "exchange": "binance", "symbol": symbol, "live_verified": True,
     })
 
