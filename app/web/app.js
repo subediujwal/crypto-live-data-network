@@ -335,7 +335,7 @@ function analysisMetadataText(data){
 function analysisErrorState(error){
  const message=String(error?.message||"");
  if(error?.status===403||error?.status===451)return "RESTRICTED";
- if(error?.status===418||error?.status===429)return "RATE LIMITED";
+ if(error?.status===418||error?.status===429||Number(error?.retryAfter)>0||/rate.?limit|too many requests|http (?:418|429)/i.test(message))return "RATE LIMITED";
  if(/stale|future-dated/i.test(message))return "STALE";
  return "UNAVAILABLE";
 }
