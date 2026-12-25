@@ -196,10 +196,13 @@ def _fetch_hourly_published_file(filename: str, *, cache_bust: bool = False) -> 
 
 def _load_hourly_published_report(report_name: str, *, cache_bust: bool = False) -> dict:
     if report_name == "history":
-        return _fetch_hourly_published_file("history.json", cache_bust=cache_bust)
+        history = _fetch_hourly_published_file("history.json", cache_bust=cache_bust)
+        history["archive_file"] = "history.json"
+        return history
 
     latest = _fetch_hourly_published_file("latest.json", cache_bust=cache_bust)
     if latest.get("status") != "unavailable" and latest.get("reports"):
+        latest["archive_file"] = "latest.json"
         return latest
 
     try:
@@ -219,6 +222,7 @@ def _load_hourly_published_report(report_name: str, *, cache_bust: bool = False)
         "latest_attempt_status": latest.get("status"),
         "latest_attempt_errors": latest.get("errors", []),
         "latest_attempt_generation_mode": latest.get("generation_mode"),
+        "archive_file": "last-successful.json",
     })
     return combined
 
@@ -238,7 +242,7 @@ def get_hourly_research_report(report_name: str, force: bool = False) -> dict:
         result = dict(payload)
         result.update({
             "storage": "github_repository",
-            "report_source_url": f"{HOURLY_PUBLISHED_REPORT_BASE_URL}/{report_name}.json",
+            "report_source_url": f"{HOURLY_PUBLISHED_REPORT_BASE_URL}/{payload.get('archive_file', report_name + '.json')}",
             "cache_status": cache_status,
             "cache_age_seconds": cache_age,
             "stale": bool(payload.get("stale", False)),
