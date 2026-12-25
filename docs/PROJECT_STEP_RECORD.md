@@ -1387,3 +1387,13 @@ Known gaps:
 - Commits: 05800da2134be98cf618e24ba394dc631b0f6ead (route fix), 95ca6ebd7302d6dab46a6d2f9199e3c6d1c512b0 (regression test).
 - Exact-head Actions push run 51739741262 failed before exposing any steps (steps=null); this is consistent with the previously observed runner-allocation problem, but exact cause is not proven. It does not count as a test failure inside code and does not count as a pass. No local full test suite was run in this environment.
 - PR #93 remains draft/unmerged. Branch comparison against current main: 16 commits ahead, 4 behind; the four main-only commits are documentation changes. Synchronize and inspect before merge. No production deploy.
+
+
+## 2026-12-25 — Homepage five-market shared deadline
+
+- Reviewed the homepage signal scan after the bounded lock change. Found that `future.result(timeout=12 + 13)` was applied independently to each symbol; five slow futures could therefore extend total request time to five times the intended per-symbol budget.
+- Added HOMEPAGE_SIGNAL_TOTAL_TIMEOUT_SECONDS, derived from the 12-second multi-timeframe candle bundle timeout, Binance adapter request timeout and a 3-second margin.
+- All five symbol futures now share one monotonic deadline. Each future receives only the remaining time; once expired, outstanding futures are cancelled and represented as HOLD/timeout with no price or live verification.
+- Added a deterministic API regression using fake futures and a fake monotonic clock. It verifies decreasing timeouts, cancellation of the final market after the shared deadline, a five-row response and fail-closed timeout status.
+- Commits: befebdf3319455138982d1a767adc5306c4c95ac (shared deadline route), 68dbc23e6726ae605756fce8036c1d9881909f88 (named total timeout constant), 543650f6247cc263ca2d9016c076bf3eb0701fe9 (test adjusted to actual 20-second budget).
+- No full test suite has run yet. Prior Actions run 51739838713 and earlier runs failed without exposing steps/logs; check exact current head for a new run. PR #93 remains draft, unmerged and undeployed. Production deployment remains gated.
