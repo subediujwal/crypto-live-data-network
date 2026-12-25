@@ -304,3 +304,45 @@ def test_analyst_api_reports_forming_candle_as_excluded_from_completed_window(mo
     assert all(row["analysis_candle_count"] == 249 for row in rows)
     assert all(row["freshness"]["status"] == "partial" for row in rows)
     assert response.json()["data_quality"]["candle_coverage_status"] == "partial"
+
+
+
+def test_analyst_timeframe_rejects_stale_completed_candle_window(monkeypatch):
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    received_at = datetime.now(timezone.utc).isoformat()
+    interval_ms = 900_000
+    market = _analyst_market("BTCUSDT", "15m", 250, server_time_ms, received_at)
+    for candle in market["candles"]:
+        candle["open_time"] = (
+            datetime.fromisoformat(candle["open_time"]) - timedelta(milliseconds=2 * interval_ms)
+        ).isoformat()
+        candle["close_time"] = (
+            datetime.fromisoformat(candle["close_time"]) - timedelta(milliseconds=2 * interval_ms)
+        ).isoformat()
+    monkeypatch.setattr(
+        main, "_get_binance_analysis_payload",
+        lambda *args, **kwargs: ({"market": market}, "cached", 1.0),
+    )
+
+    row = main._load_analyst_timeframe("BTCUSDT", "15m", server_time_ms)
+
+    assert row["data_status"] == "unavailable"
+    assert row["analysis"] is None
+    assert "latest completed 15m candle is stale" in row["error"]
+
+
+def test_analyst_timeframe_rejects_gapped_cached_candle_window(monkeypatch):
+    server_time_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    received_at = datetime.now(timezone.utc).isoformat()
+    market = _analyst_market("BTCUSDT", "15m", 250, server_time_ms, received_at)
+    market["candles"].pop(100)
+    monkeypatch.setattr(
+        main, "_get_binance_analysis_payload",
+        lambda *args, **kwargs: ({"market": market}, "cached", 1.0),
+    )
+
+    row = main._load_analyst_timeframe("BTCUSDT", "15m", server_time_ms)
+
+    assert row["data_status"] == "unavailable"
+    assert row["analysis"] is None
+    assert "continuity validation failed" in row["error"]
