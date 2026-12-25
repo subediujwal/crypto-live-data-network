@@ -44,7 +44,7 @@ def validate_summary(payload: dict, symbol: str) -> dict:
     exchange = window.get("exchange")
     if exchange not in {"binance", "bybit"} or request.get("exchange") != exchange:
         raise ValueError("Research API venue identity is missing or inconsistent.")
-    if request.get("fallback_used") not in {True, False}:
+    if not isinstance(request.get("fallback_used"), bool):
         raise ValueError("Research API fallback usage is not explicitly reported.")
     if window.get("completion_time_reference") != "exchange_server_time":
         raise ValueError("Research API did not verify candle finality against exchange server time.")
@@ -59,6 +59,7 @@ def validate_summary(payload: dict, symbol: str) -> dict:
     completed_count = window.get("completed_candle_count")
     sample_size = analysis.get("sample_size")
     if (isinstance(completed_count, bool) or not isinstance(completed_count, int)
+            or isinstance(sample_size, bool) or not isinstance(sample_size, int)
             or completed_count < 34 or sample_size != completed_count):
         raise ValueError("Research API indicator sample size does not match its completed candle count.")
     for age_key, limit_key in (("source_age_ms", "max_source_age_ms"),
@@ -69,7 +70,7 @@ def validate_summary(payload: dict, symbol: str) -> dict:
                 or age < -5_000 or age > maximum):
             raise ValueError(f"Research API {age_key} is missing, invalid or outside its freshness limit.")
     trade = payload.get("market_observation")
-    if trade is not None and trade.get("exchange") != exchange:
+    if trade is not None and (not isinstance(trade, dict) or trade.get("exchange") != exchange):
         raise ValueError("Research API mixed trade and candle venues in one market report.")
     return payload
 
