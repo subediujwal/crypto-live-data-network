@@ -443,3 +443,5 @@ The repository currently has ten open PRs. Classification and release decision:
 - Final exact-head CI checkpoint after the last audit and Bybit API-test commits: PR #123 run `51827424630` and PR #124 run `51827959965` and PR #126 run `51827862704` both completed `failure` with `steps=null` and `logs_url=null`. No test command executed; the precise runner failure reason remains unavailable.
 
 - PR #126 final frontend regression: a targeted V8 run found and fixed a null `cache_age_seconds` conversion that would have displayed `0s`. The renderer now uses `finiteNumber`, and a regression test asserts `age unavailable`. Rechecked the updated `app.js` and test file: both compile; 13 targeted formatter/render/cache/refresh assertions pass. Full Node/browser/mobile tests remain unexecuted.
+
+- GitHub's public Status API reported `All Systems Operational` at `2026-12-25T14:49:14Z` (`https://www.githubstatus.com/api/v2/status.json`). This reduces the likelihood of a broad GitHub Actions outage but does not verify repository/org Actions enablement, hosted-runner entitlement, usage limits or policy; those settings remain inaccessible through the connected integration.
