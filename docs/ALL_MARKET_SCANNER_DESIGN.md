@@ -99,3 +99,7 @@ The ticker adapter validates rows, skips malformed/duplicate symbols, preserves 
 
 - When a batch encounters a Binance restriction, the API cursor now points to the first restricted symbol, not beyond the batch. The API stops requesting additional symbols, reports the remaining slice as not attempted, and returns `finished=false`.
 - The browser validates all outcomes in the selected slice while keeping its resumable cursor at the restricted symbol. Previously completed symbols before the restriction remain recorded; the restricted symbol can be retried after the cooldown.
+
+## 2026-12-25 — Cursor bounds and browser-session integrity
+- API rejects offsets greater than the current ranked-market count with HTTP 422.
+- Browser session restoration requires an integer cursor between zero and the ranked-market count. Invalid/fractional saved cursor state is discarded and the session starts at zero.
