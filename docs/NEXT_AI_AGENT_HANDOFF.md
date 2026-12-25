@@ -1437,3 +1437,11 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Binance public API terms review and multi-provider licensing review remain release blockers. No production deployment was triggered; Render still serves `main` with auto-deploy disabled.
 - Next: re-fetch PR #107 head, check the latest workflow run, and run the two cache regressions plus full suite only when a real runner/runtime is available. Do not claim test pass or live website availability. Keep PR draft and production unchanged pending licensing clearance and separate owner deployment approval.
 
+
+
+### Latest exact-head CI checkpoint
+- PR #107 head at this checkpoint: `e1bfdcfa8788049f7c51ed93a2dd60c0f4b97fc8`.
+- PR workflow run `51796537258` failed; job `160129746391` has `steps=null` and `logs_url=null`. No runner allocation or test execution occurred.
+- The candidate shortlist cache integrity fix is committed; the two corresponding regression tests are not yet executed. Workflow runner label was restored to `ubuntu-latest` after `ubuntu-22.04` also failed before runner assignment.
+- Next agent must re-fetch PR #107's current head before making changes. Keep automated test status NOT VERIFIED. Do not merge/deploy; Binance and third-party provider public-display/AI-processing permission remains NOT CLEARED.
+
