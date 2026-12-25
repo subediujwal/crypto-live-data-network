@@ -58,3 +58,5 @@ After the initial audit, the full 28-file tree from New-research `website` branc
 This preserves the website source as a subdirectory in the destination repository, but does not make it the root application or switch the Render static site's repository/branch. The nested `render.yaml` and nested workflow are archival/project files and are not automatically active from their nested location. The original New-research repository still contains PRs, issues, branches and commit history that a file copy does not preserve.
 
 Updated copied website tree: 28/28 files copied successfully. Exact-head tests for the migration PR are still pending; do not delete New-research until CI passes and the copied source is independently validated/build-tested from its new subdirectory.
+
+A root-level CI workflow `.github/workflows/migrated-futures-website.yml` was added to run `npm test` and `npm run build` from the copied website subdirectory. The website's original nested workflow is preserved as source but is not automatically active there.
