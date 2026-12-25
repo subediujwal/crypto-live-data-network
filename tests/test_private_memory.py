@@ -1,0 +1,176 @@
+import base64
+import json
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+from cryptography.fernet import Fernet
+
+from app.memory.store import (
+    GitHubEncryptedMemoryStore,
+    MemoryEntryNotFound,
+    MemoryStoreConflict,
+    MemoryStoreCorrupt,
+    MemoryStoreLimit,
+    MemoryStoreNotConfigured,
+)
+
+
+class FakeGitHubContents:
+    def __init__(self):
+        self.sha = None
+        self.raw = None
+        self.requests = []
+
+    def transport(self, method, url, headers, body, timeout):
+        self.requests.append((method, url, headers, body, timeout))
+        assert url.startswith("https://api.github.com/repos/subediujwal/crypto-live-data-network/contents/")
+        assert "top-secret-token" not in url
+        assert headers["Authorization"] == "Bearer top-secret-token"
+        assert parse_qs(urlsplit(url).query).get("ref") == ["private-ai-memory-store"]
+        if method == "GET":
+            if self.raw is None:
+                return 404, b""
+            payload = {
+                "sha": self.sha,
+                "encoding": "base64",
+                "content": base64.b64encode(self.raw).decode("ascii"),
+                "size": len(self.raw),
+            }
+            return 200, json.dumps(payload).encode()
+        payload = json.loads(body)
+        assert payload["branch"] == "private-ai-memory-store"
+        assert payload["message"] == "Update encrypted private AI memory"
+        incoming_sha = payload.get("sha")
+        if self.raw is not None and incoming_sha != self.sha:
+            return 409, b""
+        if self.raw is None and incoming_sha is not None:
+            return 422, b""
+        self.raw = base64.b64decode(payload["content"])
+        self.sha = f"{(len(self.requests) + 1):040x}"
+        return 201, json.dumps({"content": {"sha": self.sha}}).encode()
+
+
+def make_store(fake=None, key=None):
+    fake = fake or FakeGitHubContents()
+    encryption_key = key or Fernet.generate_key()
+    store = GitHubEncryptedMemoryStore(
+        repository="subediujwal/crypto-live-data-network",
+        branch="private-ai-memory-store",
+        path="private-memory/store.enc",
+        token="top-secret-token",
+        encryption_key=encryption_key,
+        transport=fake.transport,
+    )
+    return store, fake, encryption_key
+
+
+def test_private_memory_round_trip_search_update_and_delete_are_encrypted():
+    store, fake, key = make_store()
+    created = store.create_entry(
+        title="Market research",
+        content="BTC support and data-quality notes",
+        tags=["BTC", "research"],
+    )
+    assert len(created["id"]) == 32
+    assert fake.raw is not None
+    assert b"BTC support" not in fake.raw
+
+    # The active GitHub file contains only a Fernet token, never the plaintext note.
+    decoded = Fernet(key).decrypt(fake.raw)
+    assert b"BTC support and data-quality notes" in decoded
+
+    status = store.status()
+    assert status["enabled"] is True
+    assert status["entries"] == 1
+    assert status["revision"] == 1
+
+    fetched = store.get_entry(created["id"])
+    assert fetched["content"] == "BTC support and data-quality notes"
+    assert store.search("support")["total"] == 1
+    assert store.list_entries()["total"] == 1
+
+    updated = store.update_entry(created["id"], {"title": "Updated title", "tags": ["btc", "BTC"]})
+    assert updated["title"] == "Updated title"
+    assert updated["tags"] == ["btc"]
+
+    store.delete_entry(created["id"])
+    assert store.list_entries()["total"] == 0
+    with pytest.raises(MemoryEntryNotFound):
+        store.get_entry(created["id"])
+    assert all(request[2]["Authorization"] == "Bearer top-secret-token" for request in fake.requests)
+
+
+def test_wrong_encryption_key_fails_closed():
+    fake = FakeGitHubContents()
+    first, _, _ = make_store(fake=fake)
+    first.create_entry(title="Secret", content="do not leak")
+    second, _, _ = make_store(fake=fake)
+    with pytest.raises(MemoryStoreCorrupt):
+        second.list_entries()
+
+
+def test_github_sha_conflict_is_not_silently_overwritten():
+    fake = FakeGitHubContents()
+    store, _, _key = make_store(fake=fake)
+
+    def conflict(method, url, headers, body, timeout):
+        if method == "GET":
+            empty_document = {
+                "schema_version": 1,
+                "revision": 0,
+                "updated_at": "2026-12-25T00:00:00+00:00",
+                "entries": [],
+            }
+            encrypted = store._fernet.encrypt(json.dumps(
+                empty_document, separators=(",", ":"), sort_keys=True
+            ).encode())
+            payload = {
+                "sha": "a" * 40,
+                "encoding": "base64",
+                "content": base64.b64encode(encrypted).decode(),
+                "size": len(encrypted),
+            }
+            return 200, json.dumps(payload).encode()
+        return 409, b""
+
+    store._transport = conflict
+    with pytest.raises(MemoryStoreConflict):
+        store.create_entry(title="Concurrent", content="conflict")
+
+
+def test_invalid_fields_are_rejected_and_snapshot_size_is_bounded():
+    store, _fake, _key = make_store()
+    with pytest.raises(ValueError):
+        store.create_entry(title="  ", content="not blank")
+    with pytest.raises(ValueError):
+        store.create_entry(title="title", content="content", tags=["x" * 41])
+    with pytest.raises(ValueError):
+        store.create_entry(title="title", content="x" * 8_001)
+    with pytest.raises(MemoryStoreLimit):
+        store._save({"oversized": "x" * 360_000}, None)
+
+
+def test_environment_requires_both_server_side_secrets(monkeypatch):
+    monkeypatch.delenv("AI_MEMORY_GITHUB_TOKEN", raising=False)
+    monkeypatch.delenv("AI_MEMORY_ENCRYPTION_KEY", raising=False)
+    with pytest.raises(MemoryStoreNotConfigured):
+        GitHubEncryptedMemoryStore.from_environment()
+
+
+def test_github_contents_transport_uses_https_and_bounded_timeout():
+    store, fake, _key = make_store()
+    store.status()
+    method, url, headers, _body, timeout = fake.requests[0]
+    assert method == "GET"
+    assert url.startswith("https://")
+    assert 2 <= timeout <= 20
+    assert headers["X-GitHub-Api-Version"] == "2022-11-28"
+
+
+def test_corrupt_encrypted_snapshot_is_not_overwritten():
+    fake = FakeGitHubContents()
+    store, _, _ = make_store(fake=fake)
+    fake.raw = b"not-a-fernet-token"
+    fake.sha = "b" * 40
+    with pytest.raises(MemoryStoreCorrupt):
+        store.create_entry(title="Do not replace", content="corrupt data")
