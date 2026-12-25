@@ -83,8 +83,16 @@ def validate_summary(payload: dict, symbol: str) -> dict:
                 or age < -5_000 or age > maximum):
             raise ValueError(f"Research API {age_key} is missing, invalid or outside its freshness limit.")
     trade = payload.get("market_observation")
-    if trade is not None and (not isinstance(trade, dict) or trade.get("exchange") != exchange):
-        raise ValueError("Research API mixed trade and candle venues in one market report.")
+    trade_verified = quality.get("recent_trade_live_verified")
+    if not isinstance(trade_verified, bool):
+        raise ValueError("Research API recent-trade verification status is not explicit.")
+    if trade is not None and (
+        not isinstance(trade, dict) or trade.get("exchange") != exchange
+        or not isinstance(trade.get("live_verified"), bool)
+    ):
+        raise ValueError("Research API mixed trade and candle venues or omitted trade verification.")
+    if trade_verified and (trade is None or trade.get("live_verified") is not True):
+        raise ValueError("Research API claims a verified trade without a matching verified trade observation.")
     return payload
 
 
