@@ -83,9 +83,9 @@ def dashboard():
 
 @app.get("/asset/{coin_id}", include_in_schema=False)
 def asset_research_page(coin_id: str):
-    """Serve a shareable research page for a numeric CoinLore asset ID."""
-    if not re.fullmatch(r"\d{1,20}", coin_id):
-        raise HTTPException(status_code=404, detail="Unknown or invalid asset ID.")
+    """Serve a shareable research page for a CoinGecko asset slug."""
+    if not re.fullmatch(r"[a-z0-9-]{1,120}", coin_id):
+        raise HTTPException(status_code=404, detail="Unknown or invalid asset slug.")
     return FileResponse(WEB_DIR / "index.html")
 
 
