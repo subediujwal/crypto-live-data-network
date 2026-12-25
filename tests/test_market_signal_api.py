@@ -298,3 +298,53 @@ def test_homepage_signal_endpoint_fails_fast_when_another_refresh_holds_lock():
     assert response.status_code == 503
     assert response.headers["retry-after"] == "1"
     assert response.json()["detail"]["data_status"] == "temporarily_unavailable"
+
+
+
+def test_homepage_signal_uses_one_shared_deadline_for_all_five_markets(monkeypatch):
+    from types import SimpleNamespace
+
+    clock = [100.0]
+    timeouts = []
+    cancelled = []
+
+    class FakeFuture:
+        def __init__(self, symbol):
+            self.symbol = symbol
+
+        def result(self, timeout):
+            timeouts.append(timeout)
+            clock[0] += 10.0
+            return {
+                "symbol": self.symbol, "signal": "HOLD",
+                "research_status": "no_opportunity", "price": None,
+                "quote_currency": "USDT", "live_verified": False,
+                "source_timestamp": None, "generated_at": datetime.now(timezone.utc).isoformat(),
+                "data_quality": {"reasons": ["No eligible setup."]},
+            }
+
+        def cancel(self):
+            cancelled.append(self.symbol)
+            return True
+
+    class FakeExecutor:
+        def submit(self, function, symbol):
+            return FakeFuture(symbol)
+
+    monkeypatch.setattr(main, "_homepage_signal_lock", main.threading.Lock())
+    monkeypatch.setattr(main, "_homepage_signal_cache", {"cached_at": 0.0, "report": None})
+    monkeypatch.setattr(main, "_ANALYST_FETCH_EXECUTOR", FakeExecutor())
+    monkeypatch.setattr(main, "HOMEPAGE_SIGNAL_SYMBOLS", ("BTCUSDT", "ETHUSDT", "BNBUSDT", "XRPUSDT", "SOLUSDT"))
+    monkeypatch.setattr(main, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+
+    response = client.get("/api/v1/analysis/homepage-signals")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "partial"
+    assert len(payload["results"]) == 5
+    assert timeouts == [25.0, 15.0, 5.0]
+    assert cancelled == ["XRPUSDT", "SOLUSDT"]
+    assert [item["research_status"] for item in payload["results"]] == [
+        "no_opportunity", "no_opportunity", "no_opportunity", "timeout", "timeout",
+    ]
