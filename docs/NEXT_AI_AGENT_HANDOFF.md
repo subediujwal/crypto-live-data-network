@@ -1278,3 +1278,14 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - All overrides are scoped to `body:not([data-view])`; the existing individual research views retain their separate styling.
 - Added a frontend regression test for the dark homepage shell and mobile breakpoints.
 - Verification: `app/web/app.js` and `tests/frontend_market_data.test.cjs` parse successfully; CSS braces balanced (560/560); HTML has 101 unique IDs. This is static/syntax verification only. GitHub Actions test execution remains blocked by the previously recorded runner provisioning issue; no browser screenshot test was performed.
+
+
+## 2026-12-25 — Original homepage market-data integrity follow-up
+- Correct repository is subediujwal/crypto-live-data-network; do not use the separate subediujwal/New-research repository for this mission.
+- Original homepage redesign is PR #100: https://github.com/subediujwal/crypto-live-data-network/pull/100, branch feat/homepage-market-dashboard-20261225, base main. The branch is draft/unmerged; Render production has not been updated.
+- Reviewed renderHomeMarketBoard() and found a correctness issue: Number(null) equals zero, so absent 24h changes could be shown as 0.00%. A missing price could also be coerced to zero before validation.
+- Updated app/web/app.js to treat null/undefined/empty/non-finite 24h changes as unavailable, exclude invalid/missing prices, and apply the same parser to mover eligibility and ordering.
+- Added a focused regression test in tests/frontend_market_data.test.cjs for missing 24h change, missing price, stablecoin exclusion and positive/negative movers.
+- Latest homepage code changes: app/web/app.js commit 9298296aac658868201c5adb9505d1129c1eeaff; frontend regression test commit 41b008c9c2a8f442c2175f54c3d712b8b1513cba.
+- CI remains NOT VERIFIED. Existing PR #100 Actions runs 51763809552 and 51763802999 failed with zero job steps; no test command ran. Retry on the updated exact head is required. Local clone was unavailable because the execution environment could not resolve github.com; do not claim local tests ran.
+- Next: inspect latest PR head and retry GitHub Actions; if runner provisioning still fails, record the exact failure and request owner help rather than upgrading/spending. Do not merge or deploy without explicit approval.
