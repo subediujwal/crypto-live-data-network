@@ -25,12 +25,19 @@ class CoinPaprikaAdapter:
     base_url = "https://api.coinpaprika.com/v1"
     source = "CoinPaprika Free API (aggregated market data)"
     cache_seconds = 300
+    movers_max_age_seconds = 15 * 60
+    stablecoin_symbols = {
+        "USDT", "USDC", "DAI", "FDUSD", "USDE", "USDS", "TUSD", "USDP",
+        "PYUSD", "USD1", "USDD", "FRAX", "LUSD", "GUSD", "CRVUSD",
+        "SUSD", "USDX", "USDX", "USTC", "UST", "EURS", "EURC",
+    }
 
     def __init__(self, http_get=None, timeout_seconds: float = 12.0):
         self._http_get = http_get or self._default_http_get
         self.timeout_seconds = timeout_seconds
         self._lock = threading.Lock()
         self._cache: tuple[float, dict] | None = None
+        self._movers_cache: tuple[float, dict] | None = None
 
     @staticmethod
     def _default_http_get(url: str, timeout: float) -> bytes:

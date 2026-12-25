@@ -2,6 +2,15 @@
 
 **Current status — 2026-12-25 (verified from GitHub main)**
 
+**Next Market feature audit — Top 10 Gainers / Losers**
+
+- Initial audit and feature implementation are on branch feat/top10-market-movers. The original Market Leaders section now has separate Top 10 Gainers and Top 10 Losers panels on this branch.
+- The backend adds source-freshness and duplicate/invalid/stablecoin filtering to the existing Top 100 response for both CoinPaprika primary and attributed CoinLore fallback. The frontend reuses the one existing Top 100 request; no additional market polling was added.
+- Tests cover ranking edge cases, raw CoinPaprika payload-to-ranking integration, fallback behavior, empty/partial results, ten-item caps, dual-provider failure and frontend integration. Exact-head GitHub Actions run 51741039794 failed before exposing any job steps (steps=null); job logs are unavailable (BlobNotFound). This is consistent with the repository's runner-allocation issue, not evidence of a code-test assertion failure or a pass. Browser/runtime verification remains outstanding; branch is not merged or deployed.
+- Draft PR #95 is open: https://github.com/subediujwal/crypto-live-data-network/pull/95. Latest PR head: 32fafc5ca8952b1a6fd00a4672a30a1775d3df65; mergeable=true at last read, but checks have not run. The code/test head 65ecc679b322f7b81319a7d35d651ef4b909c5e3 had Actions run 51741039794 and a retry; both failed before runner steps were exposed. The lists intentionally reuse the existing Top 100 response; do not add a second provider request or imply global all-coin coverage.
+- Audit and implementation notes: docs/research/TOP10_MARKET_MOVERS_AUDIT_2026-12-25.md.
+- Implementation must rank only within the Top 100 universe, exclude stale/missing/invalid/duplicate/ambiguous rows and known stablecoins, preserve provider attribution, and show aggregated-data limitations.
+
 - Repository: `subediujwal/crypto-live-data-network`; active branch: `main`.
 - Latest completed website stabilization: PR #75 merged as `0e824bc1812378bb3fa7cc7d148483065f5a7151`. Exact-head CI run `51682692783` passed. Global Coin Search, separate-tab profiles, Top 100, and conditional BUY/SELL/HOLD workspace remain; Top 10,000 and Gainers/Losers frontend paths are retired.
 - Latest Futures provenance correction: PR #77 merged as `a6ad9a0fa81254d55eb837ddc4e902c2ea29f8a8`; exact-head CI `51683051986` passed 243 backend tests / 1 warning and 22 frontend regressions. Receipt time is captured after the upstream response.

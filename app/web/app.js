@@ -145,6 +145,40 @@ function renderTopCoins(){
  $("top-coins-prev").disabled=topCoinsPage<=1;
  $("top-coins-next").disabled=topCoinsPage>=pages;
 }
+function renderTopMarketMovers(movers,source){
+ const status=$("market-movers-status");
+ const note=$("market-movers-note");
+ const renderList=(items,targetId,kind)=>{
+  const target=$(targetId);
+  if(!Array.isArray(items)||items.length===0){
+   target.innerHTML='<div class="empty">No eligible fresh '+kind+' in the current Top 100 snapshot.</div>';
+   return;
+  }
+  target.innerHTML=items.map((coin,index)=>{
+   const assetId=String(coin.id||"");
+   const name=/^\d{1,20}$/.test(assetId)
+    ?'<a href="/asset/'+encodeURIComponent(assetId)+'" target="_blank" rel="noopener noreferrer">'+safe(coin.name)+'</a>'
+    :safe(coin.name);
+   const change=Number(coin.change_24h_pct);
+   const age=Number(coin.age_seconds);
+   const ageLabel=Number.isFinite(age)?(age<60?age+"s":Math.floor(age/60)+"m")+" old":"age unavailable";
+   const sourceTime=coin.source_timestamp?new Date(coin.source_timestamp).toLocaleString():"provider timestamp unavailable";
+   return '<article class="market-mover-row"><span class="market-mover-rank">#'+(index+1)+'</span><span class="market-mover-asset"><b>'+safe(coin.symbol)+'</b><small>'+name+'</small></span><span class="market-mover-values"><b class="'+(change>0?"positive":"negative")+'">'+(change>0?"+":"")+change.toFixed(2)+'%</b><small>'+safe(fmt(coin.price_usd))+'</small><small>Source: '+safe(sourceTime)+' · '+safe(ageLabel)+'</small></span></article>';
+  }).join("");
+ };
+ if(!movers||!Array.isArray(movers.gainers)||!Array.isArray(movers.losers)){
+  status.textContent="MOVERS UNAVAILABLE";
+  renderList([],"market-gainers-list","gainers");
+  renderList([],"market-losers-list","losers");
+  note.textContent="No valid mover ranking was returned by the market-data API.";
+  return;
+ }
+ renderList(movers.gainers,"market-gainers-list","gainers");
+ renderList(movers.losers,"market-losers-list","losers");
+ status.textContent=(source||"Market data")+" · "+Number(movers.eligible_assets||0)+" eligible · provider data up to "+Math.round(Number(movers.max_source_age_seconds||0)/60)+" minutes old";
+ note.textContent=(Array.isArray(movers.limitations)?movers.limitations:[]).join(" ");
+}
+
 async function loadTopCoins(){
  if(topCoinsLoading)return;
  topCoinsLoading=true;
@@ -154,6 +188,7 @@ async function loadTopCoins(){
   if(!Array.isArray(data.coins)||data.coins.length<1||data.coins.length>100)throw new Error("Provider returned an invalid Top 100 asset list.");
   topCoinsData=data.coins;
   renderTopCoins();
+  renderTopMarketMovers(data.market_movers,data.source||"Market data");
   const cache=data.cache_status==="cached"?" · cached "+Number(data.cache_age_seconds||0).toFixed(0)+"s":" · refreshed";
   $("top-coins-updated").textContent=(data.source||"CoinPaprika")+" · "+(data.received_at?new Date(data.received_at).toLocaleString():"receipt time unavailable")+cache;
   const sourceDescription=data.fallback_for
@@ -165,6 +200,7 @@ async function loadTopCoins(){
   $("top-coins-source").innerHTML=sourceDescription+" · "+sourceCredit;
  }catch(e){
   topCoinsData=[];
+  renderTopMarketMovers(null);
   body.innerHTML='<tr><td colspan="6" class="empty">Top-100 market data unavailable. '+safe(e.message)+(e.setup?"<br>"+safe(e.setup):"")+'</td></tr>';
   $("top-coins-updated").textContent="Rankings unavailable";
   $("top-coins-page-label").textContent="Rankings unavailable";

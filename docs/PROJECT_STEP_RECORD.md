@@ -1361,3 +1361,45 @@ Known gaps:
 - Main and PR #88 Actions attempts show `runner_id=0` and empty steps. No workflow commands ran; do not treat these as code test results. No paid plan/billing change is authorized.
 - PR #88 remains draft and unmerged. Manual source inspection confirms its bounded cache wait and request-deadline propagation, candle continuity checks and stricter exchange parsing, but none is a substitute for exact-head automated tests.
 - Next gate: owner checks Actions allowance; then run full PR #88 tests, complete independent review, and only then consider merge. Production deployment remains separately gated.
+
+
+## 2026-12-25 — Top 10 Gainers / Losers initial audit
+
+- Created isolated branch feat/top10-market-movers from current main.
+- Confirmed app/web/index.html section#top-coins contains the Top 100 market-cap table but no Gainers/Losers panels.
+- Confirmed app/web/app.js loadTopCoins() already fetches the Top 100 response once and renderTopCoins() displays provider 24h change and timestamps; no extra browser polling is needed.
+- Confirmed app/main.py Top 100 route uses CoinPaprika primary and an explicitly attributed CoinLore fallback. Both adapters expose 24h percentage change, price, source timestamp and receipt timestamp. CoinPaprika normalizes invalid optional metrics to null.
+- Existing tests/test_app_features.py explicitly assert that the Gainers/Losers UI is absent; those assertions need to be updated when the feature is implemented.
+- Safe implementation and required test matrix are documented in docs/research/TOP10_MARKET_MOVERS_AUDIT_2026-12-25.md (commit 84761adc55f77548399a5c4496b87912e0aae67a).
+- No application code, provider request cadence, production configuration, paid resource or deployment was changed in this audit.
+
+
+## 2026-12-25 — Top 10 Gainers / Losers implementation
+
+- Implemented on branch feat/top10-market-movers after the initial Market Leaders audit.
+- Added _build_top_market_movers() to app/main.py and included its result in GET /api/v1/coins/top-market-cap for both CoinPaprika primary and CoinLore fallback responses.
+- Ranking universe is explicitly the current Top 100 by market capitalization. Provider 24h percentage change is used as supplied; gainers are positive/descending, losers negative/ascending, with deterministic symbol/ID tie-breakers.
+- Filters known stablecoin symbols, duplicate provider IDs, ambiguous tickers, invalid/non-positive prices, invalid changes, missing/invalid provider timestamps, stale timestamps (>15 minutes), timestamps more than 60 seconds in the future and unchanged rows. Service receipt time is never substituted for provider time.
+- Added responsive Top 10 Gainers/Losers panels inside section#top-coins. The browser renders from the existing Top 100 response; no extra provider request or polling loop.
+- Added backend tests for sorting/ties, stablecoins, duplicates, ambiguous symbols, stale/future/missing timestamps, invalid price/change, NaN/infinity, unchanged values and CoinLore fallback. Updated frontend assertions.
+- Commits include backend helper 20c249c7f95aac2df0848f6d7a145677e964799c, UI markup a144dbec36bf5e274f1dc2589e15cd23a53b6837, frontend renderer 5c7ac2747f5153f07389e277d9f69704b3fff7a8, CSS 7a61d99820d30f61e19d37e7a2af382e7f9b970f, and final API test 9954c4a5caa8b7801ce81e2d94fd76c84fdbbf97.
+- Verification remains pending: exact-head GitHub Actions runner availability has been unreliable; no claim of passing tests or live deployment. Review syntax, test assertions, and exact-head CI before merge. No deployment.
+
+
+## 2026-12-25 — Top 10 Market Movers review and verification expansion
+
+- Re-read the current handoff and completion checklist before continuing the Top 10 Gainers/Losers task.
+- Confirmed the intended implementation is the existing _build_top_market_movers() helper in app/main.py, attached to the Top 100 endpoint for both CoinPaprika and attributed CoinLore fallback. The frontend renders both lists from the same Top 100 response; no extra endpoint, provider request or polling loop is required.
+- Removed a redundant parallel implementation introduced during this continuation so the repository retains one source of truth and does not make duplicate market-data calls.
+- Added tests for empty and partial eligible sets, exact ten-row cap/order on both sides, and explicit 503 response when both primary and fallback providers fail.
+- Added an adapter-to-ranking integration fixture starting from raw CoinPaprika /tickers?quotes=USD-shaped rows, verifying that provider-reported percentage changes flow into the rankings and that stablecoin/ambiguous symbols remain excluded.
+- Exact-head Actions run 51741039794 for commit 65ecc679b322f7b81319a7d35d651ef4b909c5e3 failed without exposing job steps (steps=null); log retrieval returned BlobNotFound. No tests actually executed in the runner, so CI is neither a code failure nor a pass. No local full application test suite was run.
+- Remaining: diagnose/resolve GitHub runner availability without enabling paid spending; run exact-head backend/frontend/syntax tests; inspect raw live provider response and browser/mobile rendering; then open/review a PR. No merge or production deployment.
+
+
+## 2026-12-25 — Draft review PR opened
+
+- Opened draft PR #95: https://github.com/subediujwal/crypto-live-data-network/pull/95 (base main, head feat/top10-market-movers).
+- PR head at creation: 32fafc5ca8952b1a6fd00a4672a30a1775d3df65. GitHub reported mergeable=true, draft=true, and 12 changed files. No pull_request workflow run was present at the time of inspection.
+- Code/test head 65ecc679b322f7b81319a7d35d651ef4b909c5e3 had push run 51741039794; first attempt and one retry failed with no runner steps, no usable job logs. This is an infrastructure blocker; no tests are reported as passing.
+- PR remains draft and must not be merged until exact-head backend/frontend/syntax CI and independent review pass. No production deployment.
