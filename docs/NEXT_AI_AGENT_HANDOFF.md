@@ -1044,3 +1044,20 @@ The owner requested these urgent tasks for completion today. The canonical check
 4. Restore/verify Hourly Analysis end-to-end: hourly candles, timezone/boundary alignment, completed-candle rules, intended refresh cadence, report generation, timestamps and failure handling.
 
 Owner requested same-day completion. Work estimate is roughly 8–12 focused engineering hours if the existing API/data sources are usable and the GitHub Actions runner issue does not block verification. Treat this as a planning estimate, not a guarantee. If a provider, architecture or CI blocker expands scope, report it immediately with the evidence and revised estimate. No paid resources or spending, no exchange secrets, no automated trading/orders, and no production deployment without explicit authorization. Continue to handle PR #88 Task A first; do not start Task B or modify PR #89 while Task A remains unverified. Keep the four owner-priority tasks open until end-to-end tests and browser verification pass on the exact commit.
+
+
+## PR #88 latest status — 2026-12-25
+
+Latest head independently checked: `b4f4c6dd9072e36cbbc14003f596121a34ff1c87`. PR #88 is still open, draft and currently reported `mergeable=false`; do not merge or deploy.
+
+Claude reports:
+- 291 tests passed in the subset that does not require FastAPI.
+- 22/22 frontend tests passed.
+- `node --check app/web/app.js` and `python3 -m compileall -q app tests` passed.
+- Full `pytest -q` stopped at collection because FastAPI is unavailable; nine test files remain unexecuted, including the actual FastAPI BUY/SELL/HOLD integration tests.
+- GitHub's job annotation reportedly confirms the Actions job was not started due to failed account payments or a spending limit. No test steps ran. Do not enable paid spend or upgrade a plan to unblock this.
+- Latest pass adds tests/fixes for misleading server-time diagnostics on unfetched windows and Binance prices that underflow/overflow float use.
+
+These are author-reported local results and have not been independently reproduced here. The real FastAPI route remains unverified. Additional open risks reported: private analyst route lacks continuity/server-time checks; Bybit lacks rate-limit cooldown; candle close times are not validated against interval boundaries; provider socket reads can outlast the 12-second aggregate deadline; no live exchange or browser verification.
+
+Next required action: reconcile the branch against current main (GitHub currently reports mergeable=false), then run all dependencies and the complete test suite in a clean Python 3.11+ environment with FastAPI and httpx available. Capture output proving the nine blocked files and actual FastAPI integration tests ran. Independently review the complete diff, then decide readiness. Keep Task A open; do not start Task B or alter PR #89. The four owner-priority website tasks remain urgent but should not be treated as completed or allowed to obscure this P0 verification gate.
