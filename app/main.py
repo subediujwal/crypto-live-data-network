@@ -996,8 +996,14 @@ def get_multi_timeframe_analysis(
                 "received_at": market["received_at"], "candle_count": len(market["candles"]),
                 "analysis_candle_count": analysis.get("candle_count"),
                 "completed_candles_only": analysis.get("completed_candles_only", False),
-                "completion_time_reference": market.get("completion_time_reference"),
-                "completion_time_timestamp": market.get("completion_time_timestamp"),
+                "completion_time_reference": (
+                    market.get("completion_time_reference")
+                    or ("exchange_server_time" if market.get("exchange") == "bybit" else None)
+                ),
+                "completion_time_timestamp": (
+                    market.get("completion_time_timestamp")
+                    or (market.get("source_timestamp") if market.get("exchange") == "bybit" else None)
+                ),
                 "timestamp_semantics": market.get("timestamp_semantics"),
                 "data_status": market["data_status"], "live_verified": False,
                 "analysis": analysis,
