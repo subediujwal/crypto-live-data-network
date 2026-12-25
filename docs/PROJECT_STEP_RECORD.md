@@ -1500,3 +1500,12 @@ Known gaps:
 - Updated deterministic scalping fixtures and added regressions for stale/mismatched open interest and wrong venue/symbol mark/order-book evidence.
 - Exact-head Actions run `51793161091` failed before runner allocation on two attempts (`steps=null`, no logs). **No tests executed and no test pass is claimed.**
 - Follow-up: rerun full exact-head backend/frontend/syntax tests when Actions runner allocation is healthy; verify live Futures endpoints without bypassing any regional restriction; retain draft/release gates. No production merge or deployment.
+
+
+### 2026-12-25 — Exact-head CI runner blocker (latest observed)
+- Latest completed push run observed during this pass: GitHub Actions run `51793856406`, head `c9836a0c23060cdc36d6380c32cad0c287952b58`; job `160121225671` ended `failure` with `steps=null` and no `logs_url`.
+- Fetching the job logs returned HTTP 404 BlobNotFound; the run did not expose build/test steps. A newer push run `51793867066` for commit `01b88157f27efc52223efbc6557415e9ca3cb199` was queued when checked.
+- This is an infrastructure/runner allocation failure, not a test assertion failure. **No backend tests, frontend tests or JavaScript syntax checks can be claimed as executed.**
+- Specific help needed: restore GitHub Actions runner availability for this private repository, or provide an already-authorized no-cost test runner. Do not add paid services or upgrade plans to work around it.
+- Continue source review and deterministic test authoring, but do not merge or deploy until CI actually executes on the exact PR head and passes.
+
