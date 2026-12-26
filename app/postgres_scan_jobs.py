@@ -35,8 +35,9 @@ class _HybridRow(dict):
         return super().__getitem__(key)
 
 
-def _hybrid_row_factory(cursor, row):
-    return _HybridRow((column.name, value) for column, value in zip(cursor.description, row))
+def _hybrid_row_factory(cursor):
+    columns = tuple(column.name for column in cursor.description)
+    return lambda row: _HybridRow(zip(columns, row))
 
 
 class _PostgresConnection:
