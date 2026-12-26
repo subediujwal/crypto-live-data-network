@@ -207,6 +207,7 @@ The scanner also exposes a queued job interface for long-running research:
 - `GET /api/v1/scanner/latest` — reads the latest job status.
 - `GET /api/v1/scanner/scans/{scan_id}` — reads one job's status.
 - `GET /api/v1/scanner/scans/{scan_id}/result` — retrieves the full report after completion (HTTP 409 while running).
+- `GET /api/v1/scanner/backtest/{symbol}?interval=1h&limit=500` — private, bounded long-only Spot walk-forward baseline with exact BTC candle alignment, fees, slippage, ATR stops and chronological out-of-sample folds.
 
 These routes require private application mode, and job creation additionally requires the existing Binance provider flags to be explicitly enabled. Both flags remain disabled by default. Supply an `Idempotency-Key` header to make retries return the original job. A second distinct active job is rejected with HTTP 409.
 
@@ -221,7 +222,7 @@ The scanner work is an engineering release candidate, not a completed or product
 - BTC-relative-strength calculations use exact matching completed-candle close timestamps and reject incomplete or misaligned samples.
 - The directional research ranking uses configurable factor weights: trend 20, momentum 15, BTC relative strength 20, volume 15, market structure 15, volatility 10 and data quality 5. These are heuristic ranking points, not probabilities.
 - Each job can analyze up to 1,000 discovered pairs in sequential 500-pair batches with two workers. If the eligible universe exceeds 1,000, the job reports partial coverage; multi-job aggregation is not implemented. The actual live eligible-pair count has not been measured.
-- A responsive scanner dashboard is integrated with the private job API; it has not yet been exercised against live provider data. Historical walk-forward backtesting remains outstanding.
+- A responsive scanner dashboard is integrated with the private job API and offers per-candidate baseline backtests. The fixed-rule long-only Spot backtest uses the seven-factor gates, fees, slippage, ATR stops, conservative stop-first same-candle handling and expanding-window out-of-sample folds. It is experimental, not evidence of profitability; historical universe/survivorship control remains outstanding.
 - Provider access flags remain disabled pending confirmation of the intended private/public exposure and written-use/redistribution permission. No live market-wide scan is claimed.
 - SQLite job state on Render Free's ephemeral filesystem is not durable across service restarts.
 
