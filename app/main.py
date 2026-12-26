@@ -129,6 +129,14 @@ def dashboard():
     return FileResponse(WEB_DIR / "index.html")
 
 
+@app.get("/futures/{symbol}", include_in_schema=False)
+def futures_research_page(symbol: str):
+    """Serve a dedicated USD-M Futures research page, separate from Spot detail routes."""
+    if not re.fullmatch(r"[A-Z0-9]{2,16}USDT", symbol.upper()):
+        raise HTTPException(status_code=404, detail="Unknown or invalid Futures USDT perpetual symbol.")
+    return FileResponse(WEB_DIR / "futures-detail.html")
+
+
 @app.get("/asset/{coin_id}", include_in_schema=False)
 def asset_research_page(coin_id: str):
     """Serve a shareable research page for a numeric CoinLore asset ID."""
