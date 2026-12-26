@@ -216,6 +216,9 @@ def test_checkpoint_resume_skips_completed_intervals_and_preserves_scan_weight()
 def test_provider_block_is_persisted_and_not_retried_after_restart():
     from app.exchanges.binance_futures_research import BinanceFuturesResearchError
 
+    class SimulatedCrash(RuntimeError):
+        pass
+
     class BlockOnHourlyAdapter(FakeFuturesAdapter):
         def _get_json(self, path, params=None):
             if path == "/fapi/v1/klines" and params and params.get("interval") == "1h":
@@ -225,12 +228,21 @@ def test_provider_block_is_persisted_and_not_retried_after_restart():
 
     first = BlockOnHourlyAdapter([market()], [ticker()], kline_rows=kline())
     saved = {}
-    report = BinanceFuturesCandleScanner(
-        first, request_weight_budget=45, max_pairs=1, candle_limit=30
-    ).scan(checkpoint_callback=lambda checkpoint, progress: saved.update(checkpoint=deepcopy(checkpoint)))
 
-    assert report["sections"]["candles"]["provider_circuit_breaker"]["halted"] is True
-    assert report["sections"]["candles"]["provider_halted_symbol_interval_pairs"] == 1
+    def crash_after_persisting_provider_block(checkpoint, progress):
+        saved["checkpoint"] = deepcopy(checkpoint)
+        if checkpoint["futures_scan"]["provider_halted"]:
+            raise SimulatedCrash("simulate restart immediately after 418")
+
+    try:
+        BinanceFuturesCandleScanner(
+            first, request_weight_budget=45, max_pairs=1, candle_limit=30
+        ).scan(checkpoint_callback=crash_after_persisting_provider_block)
+    except SimulatedCrash:
+        pass
+    else:
+        raise AssertionError("expected simulated restart after provider block")
+
     assert [params["interval"] for path, params in first.calls if path == "/fapi/v1/klines"] == ["15m", "1h"]
 
     class NeverCallAdapter(FakeFuturesAdapter):
@@ -241,4 +253,44 @@ def test_provider_block_is_persisted_and_not_retried_after_restart():
         NeverCallAdapter([market()], [ticker()], kline_rows=kline()),
         request_weight_budget=45, max_pairs=1, candle_limit=30,
     ).scan(checkpoint=saved["checkpoint"])
-    assert resumed == report
+    assert resumed["sections"]["candles"]["provider_circuit_breaker"]["halted"] is True
+    assert resumed["sections"]["candles"]["provider_halted_symbol_interval_pairs"] == 1
+    assert set(resumed["results"][0]["candles"]) == {"15m", "1h", "4h"}
+    assert resumed["results"][0]["candles"]["4h"]["status"] == "not_requested_provider_halted"
+
+
+def test_budget_exhaustion_checkpoint_does_not_spend_more_weight_after_restart():
+    class SimulatedCrash(RuntimeError):
+        pass
+
+    markets = [market("BTCUSDT", "BTC"), market("ETHUSDT", "ETH")]
+    tickers = [ticker("BTCUSDT"), ticker("ETHUSDT")]
+    first = FakeFuturesAdapter(markets, tickers, kline_rows=kline())
+    saved = {}
+
+    def crash_after_budget_stop(checkpoint, progress):
+        saved["checkpoint"] = deepcopy(checkpoint)
+        if checkpoint["futures_scan"]["budget_exhausted"]:
+            raise SimulatedCrash("simulate restart after request budget exhaustion")
+
+    try:
+        BinanceFuturesCandleScanner(
+            first, request_weight_budget=45, max_pairs=2, candle_limit=30
+        ).scan(checkpoint_callback=crash_after_budget_stop)
+    except SimulatedCrash:
+        pass
+    else:
+        raise AssertionError("expected simulated restart after budget exhaustion")
+
+    used_before_restart = saved["checkpoint"]["futures_scan"]["weight_used"]
+
+    class NeverCallAdapter(FakeFuturesAdapter):
+        def _get_json(self, path, params=None):
+            raise AssertionError("budget-exhausted job must not issue a new request")
+
+    resumed = BinanceFuturesCandleScanner(
+        NeverCallAdapter(markets, tickers, kline_rows=kline()),
+        request_weight_budget=45, max_pairs=2, candle_limit=30,
+    ).scan(checkpoint=saved["checkpoint"])
+    assert resumed["request_budget"]["weight_used"] == used_before_restart
+    assert resumed["sections"]["candles"]["budget_skipped_symbol_interval_pairs"] > 0
