@@ -244,7 +244,7 @@ def test_provider_block_is_persisted_and_not_retried_after_restart():
     saved = {}
 
     def crash_after_persisting_provider_block(checkpoint, progress):
-        saved["checkpoint"] = deepcopy(checkpoint)
+        _save_checkpoint_with_deltas(saved, checkpoint)
         if checkpoint["futures_scan"]["provider_halted"]:
             raise SimulatedCrash("simulate restart immediately after 418")
 
@@ -283,7 +283,7 @@ def test_budget_exhaustion_checkpoint_does_not_spend_more_weight_after_restart()
     saved = {}
 
     def crash_after_budget_stop(checkpoint, progress):
-        saved["checkpoint"] = deepcopy(checkpoint)
+        _save_checkpoint_with_deltas(saved, checkpoint)
         if checkpoint["futures_scan"]["budget_exhausted"]:
             raise SimulatedCrash("simulate restart after request budget exhaustion")
 
@@ -319,7 +319,7 @@ def test_resume_rejects_old_ticker_snapshot_before_requesting_more_candles():
     first = FakeFuturesAdapter([market()], [ticker()], kline_rows=kline())
 
     def interrupt_after_first_interval(checkpoint, progress):
-        saved["checkpoint"] = deepcopy(checkpoint)
+        _save_checkpoint_with_deltas(saved, checkpoint)
         row = checkpoint["futures_scan"].get("results_by_symbol_delta", checkpoint["futures_scan"].get("results_by_symbol", {})).get("BTCUSDT")
         if row and "15m" in row.get("candles", {}):
             raise SimulatedCrash("stop after first interval")
@@ -429,8 +429,8 @@ def test_resume_finalizes_all_completed_intervals_without_extra_server_time_requ
     first = FakeFuturesAdapter([market()], [ticker()], kline_rows=kline())
 
     def crash_after_all_intervals(checkpoint, progress):
-        saved["checkpoint"] = deepcopy(checkpoint)
-        row = checkpoint["futures_scan"]["results_by_symbol"].get("BTCUSDT")
+        _save_checkpoint_with_deltas(saved, checkpoint)
+        row = checkpoint["futures_scan"].get("results_by_symbol_delta", checkpoint["futures_scan"].get("results_by_symbol", {})).get("BTCUSDT")
         if row and set(row.get("candles", {})) == {"15m", "1h", "4h"}:
             raise SimulatedCrash("restart after last interval checkpoint")
 
