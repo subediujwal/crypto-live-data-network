@@ -109,6 +109,36 @@ def _validate_candles(candles: list[dict]) -> list[str]:
     return errors
 
 
+def _wilder_atr_series(candles: list[dict], period: int = 14) -> list[float | None]:
+    """Compute ATR causally; value at index i uses only OHLC rows through i."""
+    values: list[float | None] = [None] * len(candles)
+    if period < 1 or len(candles) < period:
+        return values
+
+    true_ranges = []
+    previous_close = None
+    for candle in candles:
+        high = _finite(candle.get("high"))
+        low = _finite(candle.get("low"))
+        close = _finite(candle.get("close"))
+        if high is None or low is None or close is None:
+            return values
+        true_range = high - low if previous_close is None else max(
+            high - low,
+            abs(high - previous_close),
+            abs(low - previous_close),
+        )
+        true_ranges.append(true_range)
+        previous_close = close
+
+    current = sum(true_ranges[:period]) / period
+    values[period - 1] = current
+    for index in range(period, len(true_ranges)):
+        current = (current * (period - 1) + true_ranges[index]) / period
+        values[index] = current
+    return values
+
+
 def _point_in_time_signal(candle: dict) -> dict:
     decision_time = candle["close_time_ms"]
     timeframes = candle.get("timeframes")
@@ -136,7 +166,8 @@ def _point_in_time_signal(candle: dict) -> dict:
 def _simulate(candles: list[dict], start: int, end: int, initial_equity: float,
               fee_bps: float, slippage_bps: float, risk_per_trade: float,
               stop_atr_multiple: float, target_r_multiple: float,
-              max_hold_bars: int, funding_events: list[dict]) -> dict:
+              max_hold_bars: int, funding_events: list[dict],
+              atr_values: list[float | None]) -> dict:
     equity = initial_equity
     peak = equity
     max_drawdown = 0.0
@@ -156,7 +187,7 @@ def _simulate(candles: list[dict], start: int, end: int, initial_equity: float,
 
         entry_index = index + 1
         entry_bar = candles[entry_index]
-        atr = _finite(candle.get("atr_15m"))
+        atr = atr_values[index] if index < len(atr_values) else None
         if atr is None or atr <= 0:
             index += 1
             continue
@@ -293,7 +324,9 @@ def run_usdm_futures_walk_forward_backtest(
     """Backtest the exact #162 rules on closed 15m candles and point-in-time HTF snapshots.
 
     Signal is decided at candle t close; execution is no earlier than t+1 open.
-    The OOS segment is the final chronological fraction; rules are fixed, not fitted.
+    ATR14 is computed from the closed 15m candle history through t. The OOS
+    segment uses the requested chronological fraction or fails if training
+    history would fall below 50 bars; rules are fixed, not fitted.
     """
     normalized_symbol = str(symbol or "").strip().upper()
     if not normalized_symbol:
@@ -329,7 +362,6 @@ def run_usdm_futures_walk_forward_backtest(
         return {"status": "invalid_data", "symbol": normalized_symbol,
                 "data_quality": {"errors": [str(exc)]}}
 
-    split = max(50, min(len(rows) - 2, int(len(rows) * (1 - out_of_sample_fraction))))
     initial_equity = _finite(initial_equity)
     fee_bps = _finite(fee_bps_per_side)
     slip_bps = _finite(slippage_bps_per_side)
@@ -337,11 +369,32 @@ def run_usdm_futures_walk_forward_backtest(
     stop_atr_multiple = _finite(stop_atr_multiple)
     target_r_multiple = _finite(target_r_multiple)
     out_of_sample_fraction = _finite(out_of_sample_fraction)
-    train = _simulate(rows, 0, split, initial_equity, fee_bps, slip_bps,
-                      risk_per_trade, stop_atr_multiple, target_r_multiple, max_hold_bars, normalized_funding)
+    split = int(len(rows) * (1 - out_of_sample_fraction))
+    if split < 50 or len(rows) - split < 2:
+        return {
+            "status": "insufficient_history",
+            "symbol": normalized_symbol,
+            "data_quality": {
+                "completed_15m_candles": len(rows),
+                "requested_out_of_sample_fraction": out_of_sample_fraction,
+                "available_training_candles": split,
+                "minimum_training_candles": 50,
+                "message": "The requested holdout leaves fewer than 50 training candles; the split was not silently adjusted.",
+            },
+        }
+
+    atr_values = _wilder_atr_series(rows, period=14)
+    train = _simulate(
+        rows, 0, split, initial_equity, fee_bps, slip_bps,
+        risk_per_trade, stop_atr_multiple, target_r_multiple,
+        max_hold_bars, normalized_funding, atr_values,
+    )
     # OOS equity starts at the original capital: in-sample results do not compound into test.
-    test = _simulate(rows, split, len(rows), initial_equity, fee_bps, slip_bps,
-                     risk_per_trade, stop_atr_multiple, target_r_multiple, max_hold_bars, normalized_funding)
+    test = _simulate(
+        rows, split, len(rows), initial_equity, fee_bps, slip_bps,
+        risk_per_trade, stop_atr_multiple, target_r_multiple,
+        max_hold_bars, normalized_funding, atr_values,
+    )
     return {
         "status": "completed",
         "symbol": normalized_symbol,
@@ -354,7 +407,13 @@ def run_usdm_futures_walk_forward_backtest(
             "train_end_index_exclusive": split,
             "out_of_sample_start_index": split,
             "strictly_increasing_contiguous_15m_candles": True,
+            "atr_14_derived_from_15m_ohlc": True,
+            "atr_14_method": "wilder_rma_using_closed_candles_through_signal_time",
+            "atr_14_first_valid_index": 13,
             "signals_require_timestamped_closed_quality_valid_snapshots": True,
+            "training_candles": split,
+            "out_of_sample_candles": len(rows) - split,
+            "realized_out_of_sample_fraction": round((len(rows) - split) / len(rows), 6),
             "funding_events_supplied": len(normalized_funding),
             "funding_data_status": funding_status,
         },
@@ -365,7 +424,8 @@ def run_usdm_futures_walk_forward_backtest(
             "slippage": "configured adverse slippage on both sides of each fill",
             "same_bar_stop_and_target": "stop loss assumed first",
             "drawdown": "closed-trade equity only; intra-trade unrealized drawdown is not included",
-            "position_sizing": "risk budget divided by stop distance, capped at 1x equity notional",
+            "position_sizing": "risk budget divided by internally derived Wilder ATR14 stop distance, capped at 1x equity notional",
+            "atr_stop_distance": "ATR14 is recomputed causally from closed 15m OHLC through the signal candle; caller-supplied atr_15m fields are ignored",
             "funding": (
                 "supplied historical funding settlements applied using event mark prices; event completeness is not independently verified"
                 if funding_status == "provided_completeness_unverified"
@@ -384,6 +444,7 @@ def run_usdm_futures_walk_forward_backtest(
             "target_r_multiple": target_r_multiple,
             "max_hold_bars": max_hold_bars,
             "out_of_sample_fraction": out_of_sample_fraction,
+            "realized_out_of_sample_fraction": round((len(rows) - split) / len(rows), 6),
         },
         "in_sample": _metrics(train["trades"], initial_equity, train["final_equity"], train["max_drawdown_pct"]),
         "out_of_sample": _metrics(test["trades"], initial_equity, test["final_equity"], test["max_drawdown_pct"]),
@@ -399,6 +460,7 @@ def run_usdm_futures_walk_forward_backtest(
             ),
             "Exchange spread, market impact, partial fills, outages and liquidation mechanics are not modeled.",
             "The provisional #162 rules and ATR exit assumptions require independent validation and robustness checks.",
+            "ATR14 is calculated inside the backtester from closed 15m OHLC; unverified caller-supplied ATR fields are not used.",
             "Maximum drawdown is measured on closed-trade equity; intra-trade unrealized drawdown is not included.",
             "The OOS segment is a single chronological holdout, not proof against all forms of data snooping.",
         ],
