@@ -2,11 +2,13 @@
 
 ## Scope and status
 
+**Critical current finding (2026-12-26):** GitHub repository metadata returns private=false for the project repository. The private-ai-memory-store branch therefore inherits public visibility. The expected private-memory/store.enc file is absent. The store's runtime guard correctly refuses to access Contents unless the repository is private. Do not configure secrets or use this repository for memory. A separate private repository is required.
+
 - Repository: `subediujwal/crypto-live-data-network`.
 - Feature branch: `feat/private-ai-memory-workspace-20261225`.
 - Draft PR #116: https://github.com/subediujwal/crypto-live-data-network/pull/116.
 - Exact reviewed head at audit start: `b7baf9c7ee22e5df7a4043e5643f4dcb0ce164c6`.
-- Branch comparison to current `main`: 104 commits ahead, 2 behind; diverged. Reconcile before any merge.
+- At audit start the branch was diverged from main. This continuation reconciles the branch with current main; exact head and CI must be recorded after the reconciliation.
 - No merge, deployment, production setting change, secret configuration or memory write was performed.
 
 ## Source-level controls observed
@@ -60,3 +62,13 @@
 4. Only after owner review, configure a unique strong Basic password, fine-grained token and Fernet key through the approved secure hosting-secret interface. Never paste them into chat or commit them.
 5. Require explicit owner approval before changing the production access mode or deploying. Verify the exact deployed SHA, authentication boundary, encrypted round-trip, conflict behavior, update/delete and response cache headers.
 6. Decide and document how the owner accepts Git-history retention, key backup/rotation, and lack of MFA/distributed limits. Do not claim completion until those decisions and tests are resolved.
+
+
+## 2026-12-26 continuation — repository visibility recheck
+
+- Queried GitHub repository metadata directly: private=false; this contradicts prior documentation that the repository was private.
+- Queried branch private-ai-memory-store: branch exists, but inherits public repository visibility.
+- Queried private-memory/store.enc on that branch: HTTP 404; no encrypted snapshot file is present.
+- The runtime _verify_private_repository() guard checks metadata before Contents access and requires private is True. This is a useful fail-closed control; do not weaken it.
+- Operational blocker: the existing project repository cannot be used as private memory storage. The owner must create a separate private repository and configure AI_MEMORY_GITHUB_REPOSITORY to it, after code/test review and explicit deployment approval.
+- No token, encryption key, password, memory entry, repository setting or deployment was created/changed.
