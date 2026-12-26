@@ -123,3 +123,7 @@ Branch head a76b1e5f5b41ea6a09b44b1f65c8959a719f73c2 passed Tests runs 519653250
 
 ---
 
+
+## Provider data-use exact test update
+
+- Added cached Binance Spot universe and Futures research cache denial tests. Exact code head `be6b21cd92efb3360132bfd787506a92a19ab5be` passed Tests run `51972223263`: 679 backend passed, 6 skipped, 5 warnings; 53 coin-comparison; 47 frontend; JS syntax passed. PostgreSQL migration workflow passed on prior code head; no DB schema changes.
