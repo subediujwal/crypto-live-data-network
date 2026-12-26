@@ -89,7 +89,7 @@ def test_futures_scan_route_queues_private_job_with_bounded_payload(monkeypatch)
         "request_weight_budget": 642,
         "benchmark_symbol": "BTCUSDT",
     }
-    assert store.request_key == "futures-scan-001"
+    assert store.request_key == "binance_usdm_futures:futures-scan-001"
     assert worker.notified is True
     assert response.headers["Cache-Control"] == "no-store"
 
