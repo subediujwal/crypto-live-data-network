@@ -1,7 +1,7 @@
 """Bybit V5 public spot market-data adapter (no credentials required)."""
 from __future__ import annotations
 
-from app.provider_data_use import guarded_transport
+from app.provider_data_use import guarded_transport, require_provider_clearance
 
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
@@ -35,6 +35,7 @@ class BybitAdapter:
             raise ExchangeDataError("Unable to reach Bybit public market-data host.") from exc
 
     def get_ticker(self, symbol: str, category: str = "spot") -> dict:
+        require_provider_clearance("bybit", ExchangeDataError)
         normalized = symbol.strip().upper()
         if not normalized.isalnum() or not 5 <= len(normalized) <= 30:
             raise ValueError("Use a venue-native Bybit symbol such as BTCUSDT.")
@@ -74,6 +75,7 @@ class BybitAdapter:
         }
 
     def get_recent_trade(self, symbol: str, max_age_seconds: int = 30, category: str = "spot") -> dict:
+        require_provider_clearance("bybit", ExchangeDataError)
         """Fetch the latest Bybit V5 trade and verify its exchange event timestamp."""
         normalized = symbol.strip().upper()
         if not normalized.isalnum() or not 5 <= len(normalized) <= 30:
@@ -145,6 +147,7 @@ class BybitAdapter:
         }
 
     def get_klines(self, symbol: str, interval: str, limit: int = 100, category: str = "spot", *, timeout_seconds: float | None = None) -> dict:
+        require_provider_clearance("bybit", ExchangeDataError)
         """Fetch Bybit V5 OHLCV candles without blending them with another venue."""
         normalized = symbol.strip().upper()
         if not normalized.isalnum() or not 5 <= len(normalized) <= 30:
