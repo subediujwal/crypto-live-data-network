@@ -167,7 +167,11 @@ function renderHomeMarketBoard(data){
  const gainers=movers.filter(c=>changeOf(c)>0).sort((a,b)=>changeOf(b)-changeOf(a)).slice(0,5);
  const losers=movers.filter(c=>changeOf(c)<0).sort((a,b)=>changeOf(a)-changeOf(b)).slice(0,5);
  const moverMarkup=c=>'<div class="home-mover-row"><span>'+coinLogo(c)+'<span><b>'+safe(c.symbol.toUpperCase())+'</b><small>'+safe(c.name)+'</small></span></span><strong class="'+(Number(c.change_24h_pct)>0?"positive":"negative")+'">'+(Number(c.change_24h_pct)>0?"+":"")+Number(c.change_24h_pct).toFixed(2)+'%</strong></div>';
- leaders.innerHTML=unique.slice(0,10).map(assetMarkup).join("")||'<div class="home-empty">No market leaders are available in this snapshot.</div>';
+ const leadersList=unique.slice().sort((a,b)=>{
+  const rankA=Number(a.market_cap_rank),rankB=Number(b.market_cap_rank);
+  return (Number.isFinite(rankA)?rankA:Infinity)-(Number.isFinite(rankB)?rankB:Infinity);
+ }).slice(0,5);
+ leaders.innerHTML=leadersList.map(assetMarkup).join("")||'<div class="home-empty">No eligible market leaders in this snapshot.</div>';
  gainersNode.innerHTML=gainers.map(moverMarkup).join("")||'<div class="home-empty">No eligible positive movers in this snapshot.</div>';
  losersNode.innerHTML=losers.map(moverMarkup).join("")||'<div class="home-empty">No eligible negative movers in this snapshot.</div>';
  const source=data.source||"Market data provider";
