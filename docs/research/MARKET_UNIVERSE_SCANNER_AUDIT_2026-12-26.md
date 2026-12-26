@@ -27,7 +27,7 @@ Adds a deterministic, network-free screening function that accepts:
 
 It then:
 - Requires a fresh, timezone-aware venue snapshot timestamp.
-- Requires fresh, timezone-aware asset-identity receipt timestamps and a fresh venue ticker snapshot.
+- Requires a fresh, timezone-aware catalogue receipt timestamp for asset identity and a fresh venue ticker snapshot.
 - Matches only unique base-asset symbols to an explicitly confirmed `TRADING` spot pair and the requested quote asset.
 - Excludes ambiguous asset symbols, duplicate IDs, duplicate market/ticker symbols and known stablecoin base assets.
 - Rejects invalid/non-positive ticker prices and quote volumes. Market capitalization is optional unless the caller explicitly supplies a market-cap threshold.
@@ -47,7 +47,7 @@ Adds deterministic fixture coverage for:
 - Ambiguous symbols and duplicate asset IDs.
 - Duplicate ticker and exchange-market symbols.
 - Stablecoin and inactive/non-spot exclusion.
-- Missing/stale source timestamps and stale venue snapshots.
+- Missing/stale identity receipt timestamps and stale venue snapshots.
 - Invalid values and market-cap/volume thresholds.
 - Candidate caps and argument validation.
 
@@ -56,7 +56,7 @@ Adds deterministic fixture coverage for:
 1. **No live scan yet.** The private route and both catalogue/snapshot adapters are wired, but the Binance route is disabled by default and no provider call or live scan has been made.
 2. **Provider permission gate.** The new route requires both `BINANCE_DATA_ACCESS_ENABLED=true` and `UNIVERSE_SCAN_BINANCE_ENABLED=true` (both default false) plus private app mode. PR #121 and the provider audit record that Binance Spot/Futures, Bybit and Coinbase access should remain disabled pending written terms clarification for the hosted ChatGPT-assisted use. This branch does not enable the flag or make provider calls.
 3. **Catalogue scope.** The route reads the full CoinLore `/assets/` identity catalogue rather than limiting discovery to the Top 10,000 ticker snapshot. The exact number of discovered and valid identities must be measured from the actual response; the provider documentation describes more than 15,000 assets, but this has not been verified live in this session.
-4. **Venue coverage.** A first integration should discover active spot markets from one permitted venue, preserve venue identity, and never infer a tradable pair from a ticker symbol alone. Multi-venue support should follow only after each source is cleared and tested.
+4. **Venue coverage.** The current integration supports Binance Spot only, behind both explicit default-off flags and private-mode access. It preserves venue identity and never infers a tradable pair from a ticker symbol alone. Multi-venue support should follow only after each source is cleared and tested.
 5. **Deep verification.** The shortlist must be passed to a bounded second stage that retrieves completed 1h, 4h and 6h candles from one venue, validates continuity/freshness, and uses a fresh same-venue trade before any conditional scenario is considered.
 6. **Runtime verification.** GitHub Actions runner allocation has recently failed before job steps. The new tests are authored but are not claimed as executed or passed.
 
@@ -72,7 +72,7 @@ Adds deterministic fixture coverage for:
 
 - Source files and existing Top 10,000/global-catalogue routes were inspected on GitHub `main`.
 - Pure screening implementation, full CoinLore identity-catalogue reader, Binance snapshot collector, private provider-gated API route, README contract and regression tests were committed to the feature branch.
-- **Automated test execution: NOT VERIFIED.** The exact-head GitHub Actions run failed before exposing any job steps (`steps=[]`); no pytest or syntax-check step ran. No test pass is claimed.
+- **Automated test execution: NOT VERIFIED.** Exact-head push run `51872355311` and PR run `51872361740` both failed before exposing any job steps (`steps=[]`); no pytest or syntax-check step ran. No test pass is claimed. The 15,000-row API fixture is synthetic test data, not a measured live catalogue count.
 - **Live provider scan: NOT RUN.** The provider flag remains default-off and no exchange endpoint was called.
 - **API endpoint integration: IMPLEMENTED IN THE DRAFT BRANCH; NOT LIVE-VERIFIED.**
 - **Production deployment: NOT PERFORMED.**
