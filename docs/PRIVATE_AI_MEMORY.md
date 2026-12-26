@@ -66,4 +66,12 @@ Routes:
 - Backend modules, API, tests, request budgets, frontend UI, styles and tests have been ported.
 - Added CORS regression coverage for PATCH/DELETE and the custom mutation header.
 - Added regression tests requiring an explicit separate memory repository and rejecting the project repository as a target.
-- Exact-head GitHub Actions must finish before this branch can be described as tested. No live secrets, private repository, Render changes, merge or deployment exist.
+- Exact-head GitHub Actions passed on commit `d0ca4a0b809924ced7c1a3938a3fc6dde05ec7f0`: 685 backend tests passed, 6 skipped, 5 warnings; 53 coin-comparison regressions passed; 47 frontend tests passed; JavaScript syntax passed. PostgreSQL migration workflow also passed. These are code tests using a fake GitHub transport, not a real private-repository persistence round-trip. No live secrets, private repository, Render changes, merge or deployment exist.
+
+
+## Exact-head CI result
+
+- Tests run `51967608610`: 685 backend passed, 6 skipped, 5 warnings; 53 coin-comparison tests passed; 47 frontend tests passed; JavaScript syntax passed.
+- PostgreSQL migration run `51967608608`: passed.
+- The first CI attempt caught a missing cryptography dependency. Added `cryptography>=42` to `pyproject.toml` and verified the corrected dependency install in the successful run.
+- Real private repository persistence remains blocked pending owner setup and explicit deployment approval.
