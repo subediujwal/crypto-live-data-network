@@ -1225,6 +1225,7 @@ async function scannerRequest(path,options={},retryAuth=true){
 function scannerMessage(message){const node=$("scanner-job-message");if(node)node.textContent=message;}
 let scannerCooldownTimer=null;
 let scannerCooldownUntil=0;
+let scannerCooldownDurable=false;
 let scannerAutoLoopEnabled=false;
 let scannerAutoLoopTimer=null;
 let scannerAutoLoopNextAt=0;
@@ -1242,6 +1243,10 @@ function stopScannerAutoLoop(message){
 }
 function scheduleNextScannerCycle(cooldownSeconds=0,upstreamStatus=null){
  if(!scannerAutoLoopEnabled)return;
+ if(!scannerCooldownDurable){
+  stopScannerAutoLoop("Automatic scanning paused: durable provider cooldown storage is not confirmed.");
+  return;
+ }
  clearScannerAutoLoopTimer();
  const providerWait=Math.max(0,Number(cooldownSeconds)||0);
  const totalWait=providerWait+SCANNER_AUTO_LOOP_BUFFER_SECONDS;
@@ -1283,6 +1288,11 @@ function beginScannerCooldown(seconds,upstreamStatus){
 async function refreshScannerCooldown(){
  try{
   const state=await get("/api/v1/scanner/cooldown");
+  scannerCooldownDurable=state.cooldown_durable===true;
+  if(scannerAutoLoopEnabled&&!scannerCooldownDurable){
+   stopScannerAutoLoop("Automatic scanning paused: saved Binance cooldowns are not confirmed durable across service restarts. Manual scans remain separate.");
+   return state;
+  }
   if(state.active&&!scannerAutoLoopEnabled)beginScannerCooldown(state.retry_after_seconds,state.upstream_status);
   else if(!state.active&&!scannerAutoLoopEnabled){stopScannerCooldownTimer();setScannerStartVisible(true);}
   return state;
