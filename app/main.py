@@ -342,7 +342,8 @@ def scan_binance_futures_signals(
 ) -> dict:
     """Run a bounded, owner-authenticated, read-only USD-M Futures scan."""
     enabled = os.getenv("BINANCE_FUTURES_SCANNER_ENABLED", "false").strip().lower()
-    if not BINANCE_DATA_ACCESS_ENABLED or enabled not in {"1", "true", "yes"}:
+    futures_data_enabled = os.getenv("BINANCE_FUTURES_DATA_ACCESS_ENABLED", "false").strip().lower()
+    if futures_data_enabled not in {"1", "true", "yes"} or enabled not in {"1", "true", "yes"}:
         raise HTTPException(
             status_code=503,
             detail="Binance Futures scanner is disabled pending explicit provider enablement, written data-hosting permission and owner-only configuration.",

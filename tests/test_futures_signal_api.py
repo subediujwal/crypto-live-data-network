@@ -15,7 +15,7 @@ def _request(headers=None):
 
 
 def _enable_owner_scan(monkeypatch):
-    monkeypatch.setattr(main, "BINANCE_DATA_ACCESS_ENABLED", True)
+    monkeypatch.setenv("BINANCE_FUTURES_DATA_ACCESS_ENABLED", "true")
     monkeypatch.setenv("BINANCE_FUTURES_SCANNER_ENABLED", "true")
     monkeypatch.setenv("APP_ACCESS_USERNAME", "owner")
     monkeypatch.setenv("APP_ACCESS_PASSWORD", "test-only-strong-password-123")
@@ -24,7 +24,7 @@ def _enable_owner_scan(monkeypatch):
 
 
 def test_binance_futures_scan_is_disabled_by_default(monkeypatch):
-    monkeypatch.setattr(main, "BINANCE_DATA_ACCESS_ENABLED", False)
+    monkeypatch.delenv("BINANCE_FUTURES_DATA_ACCESS_ENABLED", raising=False)
     monkeypatch.delenv("BINANCE_FUTURES_SCANNER_ENABLED", raising=False)
     with pytest.raises(HTTPException) as error:
         main.scan_binance_futures_signals(_request(), limit=50)

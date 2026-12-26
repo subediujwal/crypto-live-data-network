@@ -18,7 +18,7 @@
 - Existing Futures adapter timeout and cooldown; no provider rotation.
 - No per-symbol funding/OI enrichment in the first pass.
 - Synchronous process-local execution only; no durable queue or persistent cache.
-- **Disabled by default:** `BINANCE_FUTURES_SCANNER_ENABLED=false`. Enabling requires written Binance data-hosting permission and owner Basic authentication (`APP_ACCESS_PASSWORD` >=16 characters; optional `APP_ACCESS_USERNAME`). No secret values are committed.
+- **Disabled by default:** `BINANCE_FUTURES_DATA_ACCESS_ENABLED=false` and `BINANCE_FUTURES_SCANNER_ENABLED=false`. Enabling both flags requires written Binance data-hosting permission and owner Basic authentication (`APP_ACCESS_PASSWORD` >=16 characters; optional `APP_ACCESS_USERNAME`). No secret values are committed.
 
 ## Signal contract
 - BUY/SELL: 15m/1h/4h agree, evidence score >=90, each timeframe relative volume >=0.8, and no opposing breakout/EMA conflict.
