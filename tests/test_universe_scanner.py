@@ -224,3 +224,76 @@ def test_missing_market_cap_is_allowed_when_no_market_cap_threshold_is_requested
     assert result["counts"]["missing_or_invalid_market_cap"] == 1
     assert result["candidates"][0]["market_cap_usd"] is None
     assert result["candidates"][0]["market_cap_source"] is None
+
+
+
+def test_universe_selector_caps_at_10000_and_orders_by_provider_rank():
+    from app.analysis.universe_scanner import select_asset_universe
+
+    rows = [
+        {"id": str(index), "provider_rank": index}
+        for index in range(10_001, 0, -1)
+    ]
+    selected = select_asset_universe(rows)
+
+    assert len(selected) == 10_000
+    assert selected[0]["id"] == "1"
+    assert selected[-1]["id"] == "10000"
+    assert len(rows) == 10_001  # selection does not mutate or truncate source rows
+
+
+def test_universe_selector_uses_stable_provider_id_for_rank_ties_and_unranked():
+    from app.analysis.universe_scanner import select_asset_universe
+
+    rows = [
+        {"id": "z", "provider_rank": 5},
+        {"id": "b", "provider_rank": None},
+        {"id": "a", "provider_rank": 5},
+        {"id": "c", "provider_rank": None},
+        {"id": "earlier", "provider_rank": 2},
+    ]
+    result = select_asset_universe(rows, limit=5)
+
+    assert [row["id"] for row in result] == ["earlier", "a", "z", "b", "c"]
+
+
+def test_universe_selector_rejects_invalid_limits():
+    from app.analysis.universe_scanner import select_asset_universe
+
+    for value in (0, -1, 10_001, True, 1.5):
+        with pytest.raises(ValueError, match="limit"):
+            select_asset_universe([], limit=value)
+
+
+def test_market_without_explicit_spot_permission_is_not_eligible():
+    unconfirmed = market("BTCUSDT", "BTC")
+    unconfirmed.pop("isSpotTradingAllowed")
+    result = run(
+        markets=[unconfirmed],
+        tickers=[ticker("BTCUSDT")],
+    )
+
+    assert result["counts"]["tradable_spot_markets"] == 0
+    assert result["candidates"] == []
+
+
+def test_market_cap_provenance_is_never_invented():
+    row = asset("1", "Bitcoin", "BTC")
+    row["market_cap_source"] = None
+    row["market_cap_source_timestamp"] = None
+    result = run(assets=[row], min_market_cap_usd=None)
+
+    assert result["candidates"][0]["market_cap_source"] is None
+    assert result["candidates"][0]["market_cap_source_timestamp"] is None
+
+
+def test_invalid_asset_identity_rows_are_counted():
+    result = run(assets=[
+        asset("1", "Bitcoin", "BTC"),
+        {"id": "", "name": "Invalid", "symbol": "BAD"},
+        None,
+    ])
+
+    assert result["counts"]["assets_requested"] == 3
+    assert result["counts"]["invalid_asset_identity_rows"] == 2
+    assert result["counts"]["eligible_pairs"] == 1
