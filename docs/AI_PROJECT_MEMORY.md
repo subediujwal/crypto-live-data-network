@@ -342,3 +342,8 @@ Feature branch head a76b1e5f5b41ea6a09b44b1f65c8959a719f73c2 passed all four Git
 - Local policy blocks return HTTP 451 with `data_use_gate=blocked` and `provider_request_made=false`; genuine upstream HTTP 451 remains distinguishable with its original status.
 - Exact code head `dffd61c84c3be329e2ad25a1662009bb33b8728e`: 678 backend passed, 6 skipped, 5 warnings; 53 coin-comparison; 47 frontend; JS syntax; PostgreSQL migration/outage/concurrency workflow passed.
 - All flags remain false by default. No Render settings, provider flags, secrets, live provider requests, merge or deployment were changed.
+
+
+## Provider data-use enforcement — exact test head update
+
+- Added cache regression coverage for Binance Spot universe snapshots and Binance USD-M Futures research reports. Exact code head `be6b21cd92efb3360132bfd787506a92a19ab5be` passed Actions Tests run `51972223263`: 679 backend passed, 6 skipped, 5 warnings; 53 coin-comparison; 47 frontend; JS syntax passed. PostgreSQL migration workflow run `51971934209` passed on the preceding code head; no database schema code changed in the added test.
