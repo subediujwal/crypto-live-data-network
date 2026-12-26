@@ -57,8 +57,8 @@ def build_usdm_futures_signal_report(
     The benchmark must be present and independently quality-valid on every
     timeframe. Every symbol/timeframe section is independently validated.
     """
-    if isinstance(min_candles, bool) or not isinstance(min_candles, int) or min_candles < 35:
-        raise ValueError("min_candles must be an integer >= 35")
+    if isinstance(min_candles, bool) or not isinstance(min_candles, int) or not 35 <= min_candles <= 499:
+        raise ValueError("min_candles must be an integer from 35 through 499")
     normalized_benchmark = str(benchmark_symbol or "").strip().upper()
     if not normalized_benchmark:
         raise ValueError("benchmark_symbol is required")
@@ -166,12 +166,20 @@ def build_usdm_futures_signal_report(
             "orders_created": False,
         })
 
+    usable_results = sum(item["signal_status"] in ("candidate", "wait") for item in results)
+    unavailable_results = sum(item["signal_status"] == "unavailable" for item in results)
+    pipeline_status = (
+        "complete" if scan_report.get("status") == "complete" and results and unavailable_results == 0
+        else "partial" if usable_results > 0
+        else "unavailable"
+    )
     counts = {
         "symbols_received": len(results),
         "signals_buy": sum(item["signal"] == "BUY" for item in results),
         "signals_sell": sum(item["signal"] == "SELL" for item in results),
         "signals_wait": sum(item["signal"] == "WAIT" and item["signal_status"] == "wait" for item in results),
-        "unavailable": sum(item["signal_status"] == "unavailable" for item in results),
+        "unavailable": unavailable_results,
+        "usable_symbols": usable_results,
         "benchmark_symbol": normalized_benchmark,
         "benchmark_timeframes_valid": sum(item.get("status") == "valid" for item in benchmark_quality.values()),
     }
@@ -182,7 +190,7 @@ def build_usdm_futures_signal_report(
         "contract_type": "USD-M perpetual",
         "source": scan_report.get("source"),
         "generated_at": scan_report.get("generated_at"),
-        "status": "complete" if scan_report.get("status") == "complete" else "partial",
+        "status": pipeline_status,
         "live_verified": False,
         "trading_enabled": False,
         "orders_created": False,
