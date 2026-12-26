@@ -782,30 +782,29 @@ function scannerOwnerAuthHarness(fetchImpl, promptValue) {
   assert.notEqual(end, -1, "scanner owner auth helper must be complete");
   const authSource = source.slice(start, end);
   const logout = { hidden: true };
+  let promptCount = 0;
   const context = {
     API: "",
     fetch: fetchImpl,
-    window: { prompt: () => promptValue },
+    window: { prompt: () => { promptCount += 1; return promptValue; } },
     $: id => id === "scanner-owner-logout" ? logout : null,
   };
   const ensureLogin = vm.runInNewContext(authSource + "\nensureScannerOwnerLogin;", context);
-  return { ensureLogin, logout };
+  return { ensureLogin, logout, get promptCount() { return promptCount; } };
 }
 
 test("scanner owner auth reuses an existing same-origin HttpOnly session without prompting", async () => {
   const calls = [];
-  let prompts = 0;
   const h = scannerOwnerAuthHarness(async (url, options) => {
     calls.push({ url, options });
     return { ok: true, status: 200, json: async () => ({ authenticated: true }) };
   }, null);
-  h.ensureLogin = await h.ensureLogin();
-  assert.equal(h.ensureLogin, true);
+  assert.equal(await h.ensureLogin(), true);
   assert.equal(calls.length, 1);
   assert.match(calls[0].url, /\/api\/v1\/scanner\/auth\/session$/);
   assert.equal(calls[0].options.credentials, "same-origin");
   assert.equal(h.logout.hidden, false);
-  assert.equal(prompts, 0);
+  assert.equal(h.promptCount, 0);
 });
 
 test("scanner owner auth posts the prompted password only to the same-origin login endpoint", async () => {
@@ -818,6 +817,7 @@ test("scanner owner auth posts the prompted password only to the same-origin log
     return { ok: true, status: 200, json: async () => ({ authenticated: true }) };
   }, "test-owner-password");
   assert.equal(await h.ensureLogin(), true);
+  assert.equal(h.promptCount, 1);
   assert.equal(calls.length, 2);
   assert.match(calls[1].url, /\/api\/v1\/scanner\/auth\/login$/);
   assert.equal(calls[1].options.method, "POST");
@@ -835,6 +835,7 @@ test("scanner owner auth cancellation never sends a login request", async () => 
     return { ok: true, status: 200, json: async () => ({ authenticated: false }) };
   }, null);
   assert.equal(await h.ensureLogin(), false);
+  assert.equal(h.promptCount, 1);
   assert.equal(calls.length, 1);
   assert.match(calls[0].url, /\/api\/v1\/scanner\/auth\/session$/);
   assert.equal(h.logout.hidden, true);
