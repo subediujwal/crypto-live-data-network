@@ -253,3 +253,22 @@ def test_research_summary_does_not_fallback_to_bybit_when_provider_access_is_dis
     assert caught.value.detail["source"] == "binance"
     assert caught.value.detail["upstream_status"] == 418
     assert caught.value.detail["data_status"] == "unavailable"
+
+
+def test_research_summary_fails_closed_when_binance_access_is_disabled(monkeypatch):
+    _reset_research_cache()
+    monkeypatch.setattr(main, "BINANCE_DATA_ACCESS_ENABLED", False)
+
+    def should_not_fetch(*args, **kwargs):
+        raise AssertionError("Disabled Binance access must not contact the provider.")
+
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", should_not_fetch)
+    monkeypatch.setattr(main.binance_adapter, "get_klines", should_not_fetch)
+    monkeypatch.setattr(main.binance_adapter, "get_recent_trade", should_not_fetch)
+
+    with pytest.raises(HTTPException) as caught:
+        main.get_research_summary("BTCUSDT", interval="1h", limit=50)
+
+    assert caught.value.status_code == 503
+    assert caught.value.detail["provider_access_enabled"] is False
+    assert caught.value.detail["policy_gate"] == "provider_terms_review"
