@@ -16,3 +16,5 @@ Date: 26 December 2026.
 - The immediately preceding run failed one owner-auth test because it still set the old global Spot data flag; the test now uses the dedicated Futures flag and verifies the flags are independent.
 
 Mocked tests do not establish Binance availability or production freshness. Written data-hosting permission and a real provider-backed scan remain separate release gates.
+
+- Added regression coverage for out-of-order candle rejection and process-local last-success timestamp; frontend now tests UNAVAILABLE counts/filter and last-success visibility.

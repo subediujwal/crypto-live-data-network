@@ -14,7 +14,7 @@
 - Three concurrent kline requests maximum.
 - 90-second scan work budget.
 - Shared API budget: two scan requests per five-minute window.
-- 60-second process-local cache, keyed by requested scan limit.
+- 60-second process-local cache, keyed by requested scan limit; last-success timestamp is also process-local.
 - Existing Futures adapter timeout and cooldown; no provider rotation.
 - No per-symbol funding/OI enrichment in the first pass.
 - Synchronous process-local execution only; no durable queue or persistent cache.

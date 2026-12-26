@@ -60,6 +60,7 @@ class BinanceFuturesSignalScanner:
         self._cache = None
         self._cached_at = 0.0
         self._cache_limit = None
+        self._last_successful_scan_at = None
 
     def _get(self, path, params=None):
         # The shared adapter owns the process-local cooldown and preserves the
@@ -147,6 +148,7 @@ class BinanceFuturesSignalScanner:
             raise ValueError("Kline response must be a list.")
         candles = []
         seen = set()
+        previous_open = None
         for row in rows:
             if not isinstance(row, list) or len(row) < 12:
                 raise ValueError("Malformed kline row.")
@@ -156,6 +158,9 @@ class BinanceFuturesSignalScanner:
                 raise ValueError("Invalid kline timestamps.")
             if opened in seen:
                 raise ValueError("Duplicate candle timestamp.")
+            if previous_open is not None and opened < previous_open:
+                raise ValueError("Candle timestamps are out of order.")
+            previous_open = opened
             seen.add(opened)
             if opened % interval != 0 or closed != opened + interval - 1:
                 raise ValueError("Candle interval boundaries are misaligned.")
@@ -309,6 +314,7 @@ class BinanceFuturesSignalScanner:
                     "requested_symbol_count": limit, "eligible_symbol_count": 0,
                     "scanned_symbol_count": 0, "failed_symbol_count": 0,
                     "coverage_pct": 0.0, "results": [],
+                    "last_successful_scan_at": self._last_successful_scan_at,
                     "provider_restriction": {
                         "active": status in RESTRICTED_STATUSES, "http_status": status,
                         "retry_after": getattr(exc, "retry_after", None),
@@ -366,8 +372,11 @@ class BinanceFuturesSignalScanner:
             finished = self.clock()
             requested = len(selected)
             status = "completed" if requested > 0 and scanned == requested and not restricted and not failures else "partial" if scanned > 0 else "unavailable"
+            if status == "completed":
+                self._last_successful_scan_at = finished.isoformat()
             result = {
                 "schema_version": "1.0", "scan_id": scan_id, "status": status,
+                "last_successful_scan_at": self._last_successful_scan_at,
                 "started_at": started.isoformat(), "completed_at": finished.isoformat(),
                 "source": self.adapter.source, "exchange": "Binance",
                 "market_type": "USD-M Futures USDT perpetual",

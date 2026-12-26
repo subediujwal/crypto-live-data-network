@@ -1106,8 +1106,9 @@ function renderFuturesScan(){
  const counts=report.signal_counts||{};
  $("futures-scan-counts").textContent=[counts.BUY||0,counts.SELL||0,counts.WAIT||0].join(" / ");
  $("futures-scan-failed").textContent=String(report.failed_symbol_count??"—");
+ $("futures-scan-unavailable").textContent=String(counts.UNAVAILABLE||0);
  const restriction=report.provider_restriction?.active?" · Binance restriction HTTP "+safe(report.provider_restriction.http_status)+"; requests stopped.":"";
- $("futures-scan-status").textContent=String(report.status||"unknown").toUpperCase()+" · "+safe(report.started_at||"start unavailable")+" → "+safe(report.completed_at||"completion unavailable")+" · "+safe(report.cache_status||"cache unknown")+restriction;
+ $("futures-scan-status").textContent=String(report.status||"unknown").toUpperCase()+" · "+safe(report.started_at||"start unavailable")+" → "+safe(report.completed_at||"completion unavailable")+" · "+safe(report.cache_status||"cache unknown")+" · Last successful scan: "+safe(report.last_successful_scan_at||"none in this process")+restriction;
  const filter=$("futures-scan-filter").value,sort=$("futures-scan-sort").value;
  let rows=Array.isArray(report.results)?report.results.slice():[];
  if(filter!=="ALL")rows=rows.filter(row=>row.signal===filter);

@@ -630,6 +630,8 @@ test("USD-M whole-market signal scanner is manually triggered and exposes truthf
   assert.match(html, /id="futures-scan-scanned"/);
   assert.match(html, /id="futures-scan-coverage"/);
   assert.match(html, /id="futures-scan-failed"/);
+  assert.match(html, /id="futures-scan-unavailable"/);
+  assert.match(html, /value="UNAVAILABLE"/);
   assert.match(source, /function runFuturesSignalScan\(\)/);
   assert.match(source, /\/api\/v1\/signals\/binance-futures\/scan\?limit=50/);
   assert.match(source, /intentionally not auto-started on page load/);
@@ -650,6 +652,7 @@ test("Futures signal cards expose component scores, timeframe conflicts and char
   assert.match(source, /Open candlestick chart/);
   assert.match(source, /Ticker age/);
   assert.match(source, /Ticker as of/);
+  assert.match(source, /Last successful scan/);
   assert.match(source, /source_timestamp/);
   assert.match(source, /support_levels/);
   assert.match(source, /resistance_levels/);

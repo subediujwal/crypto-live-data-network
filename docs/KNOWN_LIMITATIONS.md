@@ -11,3 +11,5 @@
 - No conditional entry, invalidation or target levels are generated.
 - Scores are heuristic evidence rankings, not probabilities of profit.
 - Production deployment remains pending explicit authorization and live verification.
+
+- The displayed last-successful-scan timestamp is process-local and resets when the Render Free process sleeps or restarts; it is not durable historical state.

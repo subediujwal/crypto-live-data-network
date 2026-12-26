@@ -1623,3 +1623,8 @@ Known gaps:
 - Rebased feature branch against current main `9e29acc9d7917cc9fffbfa9d254f1997532821a8`; current branch is ahead by feature commits and not behind main.
 - Exact-head commit `05cd1733d6e9a584f76a92411711b3fb2b01ddef`, GitHub Actions run `51910905968`: 474 backend tests, 53 coin-comparison regressions, frontend syntax and frontend market-data regression steps all passed.
 - Provider access remains disabled by default; no real Binance scan or production deployment is claimed.
+
+## 2026-12-26 — coverage visibility and candle ordering
+- Added explicit UNAVAILABLE filter/count and last-successful-scan timestamp to the homepage.
+- Reject out-of-order candles instead of sorting malformed provider rows into an apparently valid sequence.
+- Added regression tests for candle order and last-success timestamp behavior.

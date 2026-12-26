@@ -72,6 +72,10 @@ def test_candle_validation_accepts_completed_contiguous_history_and_rejects_bad_
     duplicate[-1] = duplicate[-2]
     with pytest.raises(ValueError):
         BinanceFuturesSignalScanner._validate_candles(duplicate, symbol="BTCUSDT", timeframe="15m", server_time_ms=now, received_at=received)
+    out_of_order = rows()
+    out_of_order[10], out_of_order[11] = out_of_order[11], out_of_order[10]
+    with pytest.raises(ValueError, match="out of order"):
+        BinanceFuturesSignalScanner._validate_candles(out_of_order, symbol="BTCUSDT", timeframe="15m", server_time_ms=now, received_at=received)
     malformed = rows()
     malformed[5][2] = "8"
     with pytest.raises(ValueError):
@@ -147,6 +151,7 @@ def test_full_scan_uses_metadata_and_three_completed_timeframes_without_enrichme
     scanner = BinanceFuturesSignalScanner(adapter, clock=lambda: now)
     report = scanner.scan(limit=1)
     assert report["status"] == "completed"
+    assert report["last_successful_scan_at"] == report["completed_at"]
     assert report["eligible_symbol_count"] == 1
     assert report["scanned_symbol_count"] == 1
     assert report["coverage_pct"] == 100
@@ -268,6 +273,7 @@ def test_all_binance_restriction_statuses_stop_without_provider_rotation(status)
     assert report["status"] == "unavailable"
     assert report["provider_restriction"]["active"] is True
     assert report["provider_restriction"]["http_status"] == status
+    assert report["last_successful_scan_at"] is None
     assert adapter.calls == ["/fapi/v1/time"]
 
 
