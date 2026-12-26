@@ -1782,3 +1782,9 @@ The stale recovery PR was found to be based eight commits behind current main, s
 - Local policy blocks return HTTP 451 with `data_use_gate=blocked` and `provider_request_made=false`; genuine upstream HTTP 451 remains distinguishable with its original status.
 - Exact code head `dffd61c84c3be329e2ad25a1662009bb33b8728e`: 678 backend passed, 6 skipped, 5 warnings; 53 coin-comparison; 47 frontend; JS syntax; PostgreSQL migration/outage/concurrency workflow passed.
 - All flags remain false by default. No Render settings, provider flags, secrets, live provider requests, merge or deployment were changed.
+
+
+## Provider data-use enforcement — cache test update
+
+- Added tests that Binance Spot universe snapshots and Futures research caches cannot be served when the data-use gate is false.
+- Exact code head `be6b21cd92efb3360132bfd787506a92a19ab5be`: 679 backend passed, 6 skipped, 5 warnings; 53 coin-comparison; 47 frontend; JS syntax passed.
