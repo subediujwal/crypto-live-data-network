@@ -57,7 +57,7 @@ class _PostgresConnection:
         sql = query.strip()
         if sql.upper() == "BEGIN IMMEDIATE":
             sql = "BEGIN"
-        sql = re.sub(r"\bIS\s+%s\b", "IS NOT DISTINCT FROM %s", sql, flags=re.IGNORECASE)
+        sql = re.sub(r"\bIS\s+\?", "IS NOT DISTINCT FROM ?", sql, flags=re.IGNORECASE)
         sql = sql.replace("LIMIT -1 OFFSET %s", "LIMIT ALL OFFSET %s")
         sql = self._placeholder.sub("%s", sql)
         return self._connection.execute(sql, params)
