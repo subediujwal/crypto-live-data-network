@@ -102,9 +102,12 @@ def test_universe_analyze_endpoint_requires_fresh_trade_for_conditional_decision
         trade_calls = 0
 
         def get_server_time_ms(self):
-            return 1_798_000_000_000
+            return int(datetime.now(timezone.utc).timestamp() * 1000)
 
         def get_klines(self, symbol, interval, limit, *, server_time_ms):
+            now = datetime.now(timezone.utc)
+            received = now.isoformat()
+            close_time = (now - timedelta(seconds=1)).isoformat()
             return {
                 "exchange": "binance",
                 "symbol": symbol,
