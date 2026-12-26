@@ -55,9 +55,12 @@ def is_provider_cleared(provider: str) -> bool:
     return provider_clearance(provider).cleared
 
 
-def require_provider_clearance(provider: str) -> None:
+def require_provider_clearance(provider: str, error_type=None) -> None:
     if not is_provider_cleared(provider):
-        raise ProviderDataUseError(provider)
+        error = ProviderDataUseError(provider)
+        if error_type is not None:
+            raise error_type(str(error), status_code=451) from error
+        raise error
 
 
 def guarded_transport(provider: str, transport, error_type):
