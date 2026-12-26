@@ -210,13 +210,14 @@ def test_scanner_session_endpoint_reports_missing_or_weak_owner_configuration(mo
     monkeypatch.delenv("SCANNER_OWNER_PASSWORD", raising=False)
     monkeypatch.delenv("SCANNER_SESSION_SECRET", raising=False)
 
-    missing = client.get("/api/v1/scanner/auth/session")
-    assert missing.status_code == 503
-    assert missing.json()["detail"]["error"] == "scanner_owner_auth_not_configured"
-    assert missing.headers["cache-control"] == "no-store"
+    with TestClient(main.app, base_url="https://testserver") as client:
+        missing = client.get("/api/v1/scanner/auth/session")
+        assert missing.status_code == 503
+        assert missing.json()["detail"]["error"] == "scanner_owner_auth_not_configured"
+        assert missing.headers["cache-control"] == "no-store"
 
-    monkeypatch.setenv("SCANNER_OWNER_PASSWORD", "short")
-    monkeypatch.setenv("SCANNER_SESSION_SECRET", SESSION_SECRET)
-    weak = client.get("/api/v1/scanner/auth/session")
-    assert weak.status_code == 503
-    assert weak.json()["detail"]["error"] == "scanner_owner_auth_not_configured"
+        monkeypatch.setenv("SCANNER_OWNER_PASSWORD", "short")
+        monkeypatch.setenv("SCANNER_SESSION_SECRET", SESSION_SECRET)
+        weak = client.get("/api/v1/scanner/auth/session")
+        assert weak.status_code == 503
+        assert weak.json()["detail"]["error"] == "scanner_owner_auth_not_configured"
