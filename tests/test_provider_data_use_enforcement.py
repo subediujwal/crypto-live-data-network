@@ -115,6 +115,7 @@ def test_provider_gate_status_does_not_conflate_connectivity_with_clearance(monk
     assert status["gate_enforced"] is True
     assert status["clearance_enabled"] is False
     assert status["required_environment_variable"] == "BINANCE_SPOT_DATA_USE_CLEARED"
+    assert status["clearance_basis"] == "owner_attestation_only_not_verified_by_application"
 
 
 def test_api_returns_451_and_does_not_call_bybit_when_not_cleared(monkeypatch):
@@ -135,4 +136,23 @@ def test_api_returns_451_and_does_not_fallback_when_coinpaprika_not_cleared(monk
     response = TestClient(main.app).get("/api/v1/coins/top-market-cap")
     assert response.status_code == 451
     assert response.json()["detail"]["source"] == "coinpaprika"
+    assert calls == []
+
+
+def test_uncleared_coingecko_cache_is_not_served(monkeypatch):
+    monkeypatch.setenv("COINGECKO_DATA_USE_CLEARED", "false")
+    adapter = CoinGeckoAdapter(api_key="demo")
+    adapter._top_market_cache = (time.monotonic(), {"coins": [{"id": "bitcoin"}]})
+    with pytest.raises(CoinGeckoDataError) as error:
+        adapter.get_top_market_cap(limit=10)
+    assert error.value.status_code == 451
+
+
+def test_api_returns_451_and_does_not_call_coinlore_when_not_cleared(monkeypatch):
+    monkeypatch.setenv("COINLORE_DATA_USE_CLEARED", "false")
+    calls = []
+    monkeypatch.setattr(main.coinlore_adapter, "_request_json", lambda url: calls.append(url) or b"{}")
+    response = TestClient(main.app).get("/api/v1/coins?search=bitcoin")
+    assert response.status_code == 451
+    assert response.json()["source"] == "coinlore"
     assert calls == []
