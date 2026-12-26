@@ -1,8 +1,8 @@
-"""Configurable owner-only HTTP Basic access control.
+"""Enforce public dashboard access and signed owner sessions on privileged routes.
 
-The middleware is opt-in: APP_ACCESS_MODE=private protects the dashboard,
-static assets and every API route except the process-health endpoint. It fails
-closed when private mode is misconfigured. No credentials are stored in code.
+APP_ACCESS_MODE=private retains the legacy site-wide Basic-auth option. In
+public mode, scanner and explicitly privileged API routes still require the
+separate signed owner session and same-origin protections.
 """
 from __future__ import annotations
 
@@ -13,10 +13,10 @@ import os
 import math
 import time
 from collections import deque
+from threading import Lock
 from urllib.parse import parse_qs
 
 from app.scanner_auth import verify_scanner_session
-from threading import Lock
 
 
 _HEALTH_PATH = "/api/v1/health"
