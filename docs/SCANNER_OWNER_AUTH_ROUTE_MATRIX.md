@@ -57,11 +57,11 @@ This branch now connects the signed token primitives to AccessControlMiddleware 
 
 The browser prompts once when the scanner section is opened, relies on the HttpOnly cookie for subsequent reads and polling, adds the required same-origin header for mutations, and offers sign-out. The password is not persisted in browser storage. The session expires after 30 minutes.
 
-The new middleware test module exercises anonymous denial, valid session access, expiry, CSRF rejection and acceptance, public dashboard access, forced hourly refresh protection, and missing-secret fail-closed behavior. These tests have not yet been locally executed. GitHub Actions is running the test and PostgreSQL migration workflows; results are pending.
+The new middleware test module exercises anonymous denial, valid session access, expiry, CSRF rejection and acceptance, public dashboard access, forced hourly refresh protection, and missing-secret fail-closed behavior. These tests have not been locally executed, but GitHub Actions completed the full backend, frontend market-data, and JavaScript syntax suites successfully on code/test commit 6f33855f7ebfbbba99003d59258d189b7cad1be1. The PostgreSQL migration, outage, concurrency, schema, and idempotent-rerun workflow also completed successfully (run 51982634738).
 
 ## Remaining gaps before release
 
-- Endpoint-level login/logout tests, route-by-route authorization coverage, provider-clearance regression tests, and frontend end-to-end tests remain outstanding.
+- Login/logout cookie lifecycle and one provider-clearance separation test now run in CI. Broader route-by-route endpoint authorization, provider-clearance coverage for every provider route, and frontend expiry/re-login end-to-end tests remain outstanding.
 - The in-memory login throttle is per process and resets on restart; it is not a distributed rate limiter.
 - The Render service still needs owner-approved SCANNER_OWNER_PASSWORD and SCANNER_SESSION_SECRET values before owner sessions can be used. No Render environment variables or production settings have been changed.
 - Keep APP_ACCESS_MODE=public only when intentionally serving the dashboard publicly; if left private, legacy site-wide Basic auth will still protect the dashboard.
