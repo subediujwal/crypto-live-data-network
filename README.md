@@ -137,6 +137,10 @@ The private analyst API response preserves per-timeframe source URLs, latest com
 See [Website Completion Master Checklist](docs/WEBSITE_COMPLETION_CHECKLIST.md) for the authoritative step-by-step implementation, verification, research-quality, historical-validation and release plan. This file is updated as work progresses and should be read before each future website task.
 
 
+## Coin vs Bitcoin intelligence
+
+The coin detail drawer includes a same-venue comparison workspace for uniquely verified BTC, ETH, BNB, XRP and SOL identities against Binance Spot USDT candles. It aligns completed candles by exact UTC timestamps, reports relative returns/correlation, withholds scores on stale or insufficient evidence, and labels the 0–100 relative-strength value as an evidence weight rather than a profit probability. Supported requested views are 5m, 15m, 1h, 4h, 1d, 7d and 30d; 7d/30d use daily candles as lookback horizons. See [Coin vs Bitcoin Intelligence](docs/COIN_VS_BITCOIN_INTELLIGENCE.md). This implementation is integrated into the coin-detail feature branch and remains research-only until all release checks pass.
+
 ## Coin detail drawer
 
 See [Coin detail drawer](docs/COIN_DETAIL_DRAWER.md) for the source-aware asset detail view, identity handling, existing API reuse, signal eligibility guardrails and known limits.
