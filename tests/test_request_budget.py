@@ -100,6 +100,7 @@ def test_default_budgets_cover_expensive_routes_not_health_or_status():
         ("analysis-candles", "/assistant/market/"),
         ("analyst-report", "/api/v1/analysis/analyst/"),
         ("coin-directory-search", "/api/v1/coins"),
+        ("coin-directory-resolve", "/api/v1/coins/resolve"),
         ("coinpaprika-top100", "/api/v1/coins/top-market-cap"),
     }
     actual = {(rule.name, rule.path) for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS}
