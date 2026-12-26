@@ -48,12 +48,14 @@ DEFAULT_GLOBAL_REQUEST_BUDGETS = (
         "market-universe-analysis", "/api/v1/research/universe/analyze", 2, 300,
         methods=("POST",), exact=True, private_only=True,
     ),
+    # Keep Spot and Futures start limits independent: one scanner must not
+    # consume the other scanner's private-owner retry allowance.
     GlobalRequestBudgetRule(
-        "durable-scanner-job", "/api/v1/scanner/scan", 2, 300,
+        "spot-durable-scanner-job", "/api/v1/scanner/scan", 5, 300,
         methods=("POST",), exact=True, private_only=True,
     ),
     GlobalRequestBudgetRule(
-        "durable-scanner-job", "/api/v1/scanner/futures/scan", 2, 300,
+        "futures-durable-scanner-job", "/api/v1/scanner/futures/scan", 2, 300,
         methods=("POST",), exact=True, private_only=True,
     ),
     GlobalRequestBudgetRule("market-signal", "/api/v1/analysis/signal/", 6, 60),
