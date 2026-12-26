@@ -8,13 +8,13 @@ The path identifier is a numeric CoinLore asset ID. Supported requested timefram
 
 ## Coverage and identity safety
 
-The first implementation intentionally supports only the exact CoinLore identities Bitcoin (BTC), Ethereum (ETH), BNB, XRP and Solana (SOL), paired against their Binance Spot USDT markets. The API checks the selected numeric provider ID, exact provider name and symbol, and uniqueness of the symbol in the provider search result before using the explicitly supported pair mapping. It separately verifies the Bitcoin provider identity. Ambiguous tickers, unsupported assets and missing mappings return an explicit error; the API does not construct a pair from an arbitrary ticker.
+The first implementation intentionally supports only the exact CoinLore identities Bitcoin (BTC), Ethereum (ETH), BNB, XRP and Solana (SOL), paired against their Binance Spot USDT markets. The API accepts only an exact numeric CoinLore ID or exact CoinPaprika slug present in the shared allowlist (`docs/COIN_IDENTITY_MAPPING.md`). It verifies the CoinLore profile's numeric ID, canonical name and symbol, then confirms the exact numeric ID through CoinLore's ID lookup. Bitcoin is independently verified by numeric ID 90. It does not use the capped 20-result ticker search as an identity oracle and never constructs a pair by appending `USDT` to an arbitrary ticker.
 
 Both market legs are fetched from Binance Spot using the same interval and server-time reference. Bybit, Coinbase, CoinLore and CoinPaprika candles/quotes are not blended into this comparison. This endpoint does not yet provide a cross-provider fallback.
 
 ## Time alignment and calculations
 
-Only completed candles are considered. Coin and BTC observations are joined by exact UTC candle `open_time`; unmatched timestamps are dropped. Duplicate timestamps, non-positive prices and invalid volumes are excluded or rejected. Correlation uses synchronized log returns and is withheld below 20 paired return observations. The response provides separate correlation samples for 1h, 24h, 7d and 30d horizons where the selected candle interval covers the full horizon and contains at least 20 paired returns; shorter or unsupported samples are explicitly marked insufficient.
+Only completed candles are considered. Coin and BTC observations are joined by exact UTC candle `open_time`; unmatched timestamps are dropped. Duplicate timestamps, non-positive prices and invalid volumes are excluded or rejected. Correlation uses synchronized log returns and is withheld below 20 paired return observations. Relative-return and correlation status are independent. A point-to-point relative return is available when the selected interval can represent the horizon and the complete lookback exists; Pearson correlation additionally requires at least 20 paired log returns. A horizon shorter than the candle interval is `unavailable_for_interval`; a complete interval is missing history when fewer than the required returns exist (`insufficient_history`); a complete but sub-20 Pearson sample is `insufficient_sample`. For example, 7d on daily candles can report a simple 7d relative return with seven daily returns while its correlation remains `insufficient_sample`; 7d on hourly candles with only 40 hourly returns is `insufficient_history`; 1h on 4h or 1d candles is `unavailable_for_interval`.
 
 For a horizon that fits the selected candle interval:
 
@@ -32,7 +32,7 @@ The API derives each latest source timestamp from the completed candle close bou
 
 The API caches each numeric asset/timeframe comparison for 15 seconds using the existing process-local TTL cache. Render restarts clear this cache. Binance candles are historical OHLCV observations, not latest-trade verification. CoinLore's aggregated quote sections remain separately attributed in the coin drawer and are not substituted for Binance candle prices. The initial market-status panel still contains aggregated CoinLore metrics; this comparison workspace uses venue-native USDT candle data.
 
-RSI is not currently emitted by the comparison endpoint; the UI must show it as unavailable rather than infer it from a different source or timeframe. Pair coverage is deliberately narrow. 30-day hourly returns may be unavailable when the 500-candle venue limit does not cover the requested horizon. No order execution or automated trading is included.
+The endpoint emits same-series Wilder RSI (period 14) for both legs when sufficient fresh matched candle data exists; the drawer displays it alongside returns, trends and per-candle volatility. It must remain unavailable when the calculation is not supported by the current data. Pair coverage is deliberately narrow. 30-day hourly returns may be unavailable when the 500-candle venue limit does not cover the requested horizon. No order execution or automated trading is included.
 
 ## Tests
 
