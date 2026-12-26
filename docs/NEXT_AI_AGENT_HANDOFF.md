@@ -1,3 +1,9 @@
+# Latest CI confirmation — 2026-12-26
+
+Branch head a76b1e5f5b41ea6a09b44b1f65c8959a719f73c2 passed Tests runs 51965325066 and 51965322664, Futures integration run 51965325077, and PostgreSQL migrations run 51965325093. Results: 663 backend passed (6 skipped, 5 warnings), 53 coin-comparison passed, 46 frontend passed, JS syntax passed, 54 focused Futures tests passed, migration/outage/concurrency/schema/idempotency checks passed. No merge/deploy/provider enablement/live exchange request.
+
+---
+
 # Private AI memory blockers — current handoff
 
 - Draft PR #116 is useful but stale (133 commits ahead / 260 behind current main); do not merge/rebase blindly.
