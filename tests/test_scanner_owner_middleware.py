@@ -1,5 +1,8 @@
 import asyncio
 
+from fastapi.testclient import TestClient
+
+from app import main
 from app.scanner_auth import create_scanner_session
 from app.security import AccessControlMiddleware
 
@@ -150,3 +153,54 @@ def test_scanner_auth_session_endpoint_is_public_to_check_status(monkeypatch):
     messages, called = _invoke_middleware(monkeypatch, "/api/v1/scanner/auth/session")
     assert _status(messages) == 200
     assert called
+
+
+def test_login_session_cookie_and_logout_lifecycle(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setenv("SCANNER_SESSION_SECRET", SESSION_SECRET)
+    monkeypatch.setenv("SCANNER_OWNER_PASSWORD", OWNER_PASSWORD)
+    with TestClient(main.app, base_url="https://testserver") as client:
+        headers = {
+            "Origin": "https://testserver",
+            "X-Requested-With": "XMLHttpRequest",
+        }
+        login = client.post(
+            "/api/v1/scanner/auth/login",
+            json={"password": OWNER_PASSWORD},
+            headers=headers,
+        )
+        assert login.status_code == 200
+        cookie_header = login.headers.get("set-cookie", "").lower()
+        assert "httponly" in cookie_header
+        assert "secure" in cookie_header
+        assert "samesite=strict" in cookie_header
+        assert "path=/api/v1/" in cookie_header
+        session = client.get("/api/v1/scanner/auth/session")
+        assert session.status_code == 200
+        assert session.json()["authenticated"] is True
+
+        logout = client.post("/api/v1/scanner/auth/logout", headers=headers)
+        assert logout.status_code == 200
+        session_after_logout = client.get("/api/v1/scanner/auth/session")
+        assert session_after_logout.status_code == 200
+        assert session_after_logout.json()["authenticated"] is False
+
+
+def test_signed_session_reaches_owner_guarded_fastapi_route(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setenv("SCANNER_SESSION_SECRET", SESSION_SECRET)
+    monkeypatch.setenv("SCANNER_OWNER_PASSWORD", OWNER_PASSWORD)
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_SCAN_ENABLED", True)
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_DATA_USE_CLEARED", False)
+    token = create_scanner_session(secret=SESSION_SECRET)
+    with TestClient(main.app, base_url="https://testserver") as client:
+        denied = client.get("/api/v1/research/binance-futures/BTCUSDT")
+        assert denied.status_code == 401
+        owner = client.get(
+            "/api/v1/research/binance-futures/BTCUSDT",
+            headers={"Cookie": f"cldn_scanner_session={token}"},
+        )
+        # The owner gate passes, then the independent provider-clearance gate denies.
+        assert owner.status_code == 503
+        assert owner.json()["detail"]["status"] == "provider_access_disabled"
+        assert owner.json()["detail"]["upstream_request_performed"] is False
