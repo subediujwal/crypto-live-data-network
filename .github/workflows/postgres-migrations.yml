@@ -84,7 +84,7 @@ jobs:
                   "scan_job_migrations",
               } <= tables
               version = db.execute(
-                  "SELECT version FROM scan_job_migrations"
+                  "SELECT MAX(version) FROM scan_job_migrations"
               ).fetchone()[0]
               assert version == 2
               lock = db.execute(
