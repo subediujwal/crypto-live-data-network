@@ -239,7 +239,13 @@ def _simulate_segment(
             continue
 
         risk_budget = equity * risk_per_trade
-        risk_quantity = risk_budget / risk_distance
+        planned_stop_fill = stop_price * (1 - slippage_rate if side == "long" else 1 + slippage_rate)
+        fee_cost_per_unit_at_stop = fee_rate * (entry_fill + planned_stop_fill)
+        all_in_risk_per_unit = abs(entry_fill - planned_stop_fill) + fee_cost_per_unit_at_stop
+        if all_in_risk_per_unit <= 0:
+            index += 1
+            continue
+        risk_quantity = risk_budget / all_in_risk_per_unit
         notional_cap = equity * max_leverage
         quantity = min(risk_quantity, notional_cap / entry_fill)
         if quantity <= 0:
@@ -321,7 +327,10 @@ def _simulate_segment(
             "notional": round(entry_notional, 8),
             "leverage_cap": max_leverage,
             "risk_budget": round(risk_budget, 8),
-            "risk_at_stop": round(quantity * risk_distance, 8),
+            "price_risk_at_stop": round(quantity * risk_distance, 8),
+            "all_in_risk_at_planned_stop": round(quantity * all_in_risk_per_unit, 8),
+            "risk_at_stop": round(quantity * all_in_risk_per_unit, 8),
+            "planned_stop_exit_fill": round(planned_stop_fill, 10),
             "gross_pnl_after_slippage": round(gross_pnl, 8),
             "fees_paid": round(fees, 8),
             "slippage_estimated": round(slippage_cost, 8),
@@ -529,61 +538,87 @@ def run_usdm_futures_backtest(
         target_r_multiple=target_r_multiple, max_hold_bars=max_hold_bars,
     )
     test_start = train_end
-    test_length = max(1, (len(execution_candles) - test_start) // folds)
-    test_results = []
-    equity = initial_equity
-    for fold_index in range(folds):
-        fold_start = test_start + fold_index * test_length
-        fold_end = len(execution_candles) if fold_index == folds - 1 else min(
-            len(execution_candles), fold_start + test_length
-        )
-        if fold_start >= fold_end:
-            continue
-        result = _simulate_segment(
-            execution_candles, signals, fold_start, fold_end, equity,
-            symbol=normalized_symbol, fee_bps_per_side=fee_bps_per_side,
-            slippage_bps_per_side=slippage_bps_per_side, risk_per_trade=risk_per_trade,
-            max_leverage=max_leverage, stop_atr_multiple=stop_atr_multiple,
-            target_r_multiple=target_r_multiple, max_hold_bars=max_hold_bars,
-        )
-        test_results.append(result)
-        equity = result["final_equity"]
-
-    combined_curve = [initial_equity] + [
-        value for result in test_results for value in result["equity_curve"][1:]
-    ]
-    peak = initial_equity
-    combined_drawdown = 0.0
-    for value in combined_curve:
-        peak = max(peak, value)
-        if peak > 0:
-            combined_drawdown = max(combined_drawdown, (peak - value) / peak * 100.0)
-    combined_test = {
-        "initial_equity": initial_equity,
-        "final_equity": equity,
-        "trades": [trade for result in test_results for trade in result["trades"]],
-        "equity_curve": combined_curve,
-        "max_drawdown_pct": combined_drawdown,
-        "exposure_bars": sum(result["exposure_bars"] for result in test_results),
-    }
+    # Simulate the entire OOS window continuously. Periods below are reporting
+    # slices by signal time, not separate simulations; open trades are never
+    # force-closed merely because a reporting period ended.
+    test_result = _simulate_segment(
+        execution_candles, signals, test_start, len(execution_candles), initial_equity,
+        symbol=normalized_symbol, fee_bps_per_side=fee_bps_per_side,
+        slippage_bps_per_side=slippage_bps_per_side, risk_per_trade=risk_per_trade,
+        max_leverage=max_leverage, stop_atr_multiple=stop_atr_multiple,
+        target_r_multiple=target_r_multiple, max_hold_bars=max_hold_bars,
+    )
     in_sample_metrics = _metrics(train_result, initial_equity)
-    out_of_sample_metrics = _metrics(combined_test, initial_equity)
-    out_of_sample_metrics["fold_count"] = len(test_results)
+    out_of_sample_metrics = _metrics(test_result, initial_equity)
+
+    test_length = max(1, (len(execution_candles) - test_start) // folds)
+    period_boundaries = []
+    for period_index in range(folds):
+        period_start = test_start + period_index * test_length
+        period_end = len(execution_candles) if period_index == folds - 1 else min(
+            len(execution_candles), period_start + test_length
+        )
+        if period_start >= period_end:
+            continue
+        period_boundaries.append((period_index + 1, period_start, period_end))
+
+    period_summaries = []
+    period_by_signal = {}
+    for period_number, period_start, period_end in period_boundaries:
+        period_signals = signals[period_start:period_end]
+        period_trades = [
+            trade for trade in test_result["trades"]
+            if period_start <= trade["signal_index"] < period_end
+        ]
+        winners = [trade for trade in period_trades if trade["net_pnl"] > 0]
+        losers = [trade for trade in period_trades if trade["net_pnl"] < 0]
+        gross_profit = sum(trade["net_pnl"] for trade in winners)
+        gross_loss = abs(sum(trade["net_pnl"] for trade in losers))
+        period_summaries.append({
+            "period": period_number,
+            "start_index": period_start,
+            "end_index_exclusive": period_end,
+            "signal_observations": len(period_signals),
+            "buy_candidates": sum(
+                row.get("status") == "candidate" and row.get("signal") == "BUY"
+                for row in period_signals
+            ),
+            "sell_candidates": sum(
+                row.get("status") == "candidate" and row.get("signal") == "SELL"
+                for row in period_signals
+            ),
+            "trade_count": len(period_trades),
+            "long_trade_count": sum(trade["side"] == "long" for trade in period_trades),
+            "short_trade_count": sum(trade["side"] == "short" for trade in period_trades),
+            "win_rate_pct": round(len(winners) / len(period_trades) * 100.0, 4) if period_trades else None,
+            "profit_factor_net": round(gross_profit / gross_loss, 6) if gross_loss > 0 else None,
+            "net_pnl": round(sum(trade["net_pnl"] for trade in period_trades), 8),
+            "fees_paid": round(sum(trade["fees_paid"] for trade in period_trades), 8),
+            "slippage_estimated": round(sum(trade["slippage_estimated"] for trade in period_trades), 8),
+            "reporting_basis": "trade_attributed_to_signal_index; execution_may_continue_into_later_period",
+        })
+        for trade in period_trades:
+            period_by_signal[trade["signal_index"]] = period_number
+
+    out_of_sample_metrics["period_count"] = len(period_summaries)
     out_of_sample_metrics["minimum_trades_for_review"] = 30
 
     all_trades = []
     for trade in train_result["trades"]:
         all_trades.append({**trade, "segment": "in_sample"})
-    for fold_index, result in enumerate(test_results):
-        for trade in result["trades"]:
-            all_trades.append({**trade, "segment": "out_of_sample", "fold": fold_index + 1})
+    for trade in test_result["trades"]:
+        all_trades.append({
+            **trade,
+            "segment": "out_of_sample",
+            "period": period_by_signal.get(trade["signal_index"]),
+        })
 
     return {
         "schema_version": "1.0",
         "status": "completed",
         "symbol": normalized_symbol,
         "benchmark_symbol": normalized_benchmark,
-        "methodology": "point_in_time_multi_timeframe_walk_forward",
+        "methodology": "point_in_time_multi_timeframe_fixed_rules_train_oos",
         "strategy_ruleset_version": RULESET_VERSION,
         "execution_model_version": EXECUTION_MODEL_VERSION,
         "data_provenance": "caller_supplied_historical_candles",
@@ -602,22 +637,13 @@ def run_usdm_futures_backtest(
             "target_r_multiple": target_r_multiple,
             "max_hold_bars": max_hold_bars,
             "same_bar_stop_target_order": "stop_first",
-            "funding_costs_modelled": False,
+            "funding_costs_modelled": False,\n            "position_sizing_risk_basis": "planned_stop_price_including_exit_slippage_and_entry_exit_fees; stop-gap loss can exceed budget",
             "liquidation_modelled": False,
         },
         "in_sample": in_sample_metrics,
         "out_of_sample": out_of_sample_metrics,
-        "walk_forward_folds": [
-            {
-                "fold": index + 1,
-                "start_index": test_start + index * test_length,
-                "end_index": len(execution_candles) if index == len(test_results) - 1 else min(
-                    len(execution_candles), test_start + (index + 1) * test_length
-                ),
-                **_metrics(result, result["initial_equity"]),
-            }
-            for index, result in enumerate(test_results)
-        ],
+        "out_of_sample_periods": period_summaries,
+        "out_of_sample_period_policy": "one_continuous_OOS_simulation; period reports attribute trades by signal_index and do not close positions at reporting boundaries",
         "trades": all_trades,
         "strategy_validation_status": (
             "insufficient_out_of_sample_trades"
@@ -636,7 +662,10 @@ def run_usdm_futures_backtest(
             "Historical data source rights and completeness must be established separately.",
             "Intrabar ordering is unknowable from OHLC candles; stop-loss is conservatively assumed first if stop and target both touch.",
             "Fees and slippage are assumptions; actual account tier, maker/taker mix and execution quality may differ.",
-            "Drawdown is measured at trade-close equity points, not intrabar mark-to-market equity."
-            "No parameter optimization is performed; all rules and execution parameters are fixed for this run.",
+            "Drawdown is measured at trade-close equity points, not intrabar mark-to-market equity.",
+            "Funding payments are not supplied or modeled; perpetual-futures results are incomplete without verified historical funding.",
+            "Out-of-sample reporting periods are attribution slices within one continuous simulation; trades may close in a later reporting period.",
+            "Position sizing includes planned stop slippage and entry/exit fees, but an adverse stop gap may still exceed the risk budget.",
+            "No parameter optimization or walk-forward refitting is performed; all rules and execution parameters are fixed for this run.",
         ],
     }
