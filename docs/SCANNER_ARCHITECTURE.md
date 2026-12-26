@@ -43,4 +43,5 @@ Binance's official Vision FAQ distinguishes historical `data.binance.vision` arc
 - `GET /api/v1/futures/{symbol}/candles?interval=15m|1h|4h` returns 200 validated completed OHLCV candles for a currently eligible TRADING USDT perpetual.
 - The detail endpoint reuses the scanner's server-time, metadata/ticker identity and candle validation routines and serializes with the scanner lock so the shared provider cooldown is respected.
 - Detail responses require both Futures flags plus owner Basic authentication, receive `Cache-Control: no-store`, and share a process-wide budget of six requests per minute. No Spot or alternate-provider fallback is allowed.
+- The detail API also returns the repository's candle-derived EMA20/EMA50, RSI14, MACD histogram, ATR, breakout, structure and support/resistance metrics. The page overlays EMA20/EMA50 on the candle chart.
 - The chart's last completed candle close is explicitly not represented as a live latest-trade price. The page remains unavailable while the data-use permission gate is closed.
