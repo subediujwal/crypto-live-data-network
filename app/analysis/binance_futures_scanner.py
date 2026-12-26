@@ -262,7 +262,11 @@ class BinanceFuturesSignalScanner:
             (timeframes[frame]["analysis"].get("relative_volume") or 0) >= 0.8
             for frame in TIMEFRAMES
         )
-        if chosen and chosen_score >= 75 and volume_ok:
+        breakout_conflict = any(
+            any("breakout conflicts" in str(conflict) for conflict in item.get("conflicting_indicators", []))
+            for item in analyses
+        )
+        if chosen and chosen_score >= 90 and volume_ok and not breakout_conflict:
             return {
                 "direction": "BUY" if chosen == "bullish" else "SELL",
                 "score": chosen_score, "components": components,
@@ -271,7 +275,7 @@ class BinanceFuturesSignalScanner:
         return {
             "direction": "WAIT", "score": max(components.values()) if components else 0,
             "components": components,
-            "reason": "Required 15m/1h/4h directional agreement or the minimum relative-volume condition is not satisfied.",
+            "reason": "The 15m/1h/4h alignment, minimum aggregate evidence score (90), relative-volume floor or breakout consistency gate is not satisfied.",
         }
 
     def scan(self, limit=DEFAULT_LIMIT, *, force=False):

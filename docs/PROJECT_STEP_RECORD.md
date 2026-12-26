@@ -1537,3 +1537,7 @@ Known gaps:
 ## 2026-12-26 — ticker provenance wording
 - Homepage labels the displayed reference price explicitly as the Binance 24h ticker last price and displays its event-time age; it does not imply a separate trade endpoint was queried.
 - Added a frontend regression assertion for this provenance label.
+
+## 2026-12-26 — signal evidence threshold hardening
+- Raised the aggregate evidence score threshold to 90 and added a no-opposing-breakout conflict gate, in addition to full 15m/1h/4h alignment and per-timeframe relative-volume floor.
+- Added regression coverage for weak aggregate volume and conflicting breakout evidence.

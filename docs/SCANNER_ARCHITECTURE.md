@@ -7,7 +7,7 @@
 5. Fetch 200 completed klines for 15m, 1h and 4h with bounded concurrency.
 6. Validate timestamp alignment, finality, OHLCV integrity, duplicate/gap detection, minimum history and freshness.
 7. Reuse repository indicator functions for EMA, RSI, MACD, ATR, breakout/structure and relative volume.
-8. BUY/SELL requires all three timeframes to agree, evidence score >=75 and relative volume >=0.8 on each interval. Otherwise WAIT or INSUFFICIENT_DATA.
+8. BUY/SELL requires all three timeframes to agree, evidence score >=90 and relative volume >=0.8 on each interval, with no opposing breakout/EMA conflict. Otherwise WAIT or INSUFFICIENT_DATA.
 
 ## Controls
 - Three concurrent kline requests maximum.

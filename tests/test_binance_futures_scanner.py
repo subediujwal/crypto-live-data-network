@@ -86,7 +86,11 @@ def test_signal_requires_all_three_timeframes_and_relative_volume():
     assert BinanceFuturesSignalScanner._signal(rows)["direction"] == "INSUFFICIENT_DATA"
     rows["4h"] = {"status":"complete","analysis":{"direction":"bearish","trend_direction":"bearish","momentum_direction":"bearish","relative_volume":2}}
     assert BinanceFuturesSignalScanner._signal(rows)["direction"] == "WAIT"
+    rows = {frame:{"status":"complete","analysis":{"direction":"bullish","trend_direction":"bullish","momentum_direction":"bullish","relative_volume":0.9}} for frame in ("15m","1h","4h")}
+    assert BinanceFuturesSignalScanner._signal(rows)["direction"] == "WAIT"
     rows["4h"] = {"status":"complete","analysis":{"direction":"bullish","trend_direction":"bullish","momentum_direction":"bullish","relative_volume":0.2}}
+    assert BinanceFuturesSignalScanner._signal(rows)["direction"] == "WAIT"
+    rows["4h"] = {"status":"complete","analysis":{"direction":"bullish","trend_direction":"bullish","momentum_direction":"bullish","relative_volume":1.2,"conflicting_indicators":["Bearish range breakout conflicts with bullish EMA trend."]}}
     assert BinanceFuturesSignalScanner._signal(rows)["direction"] == "WAIT"
 
 

@@ -23,3 +23,5 @@ Mocked tests do not establish Binance availability or production freshness. A re
 - Added tests for open-candle exclusion, missing intervals, timeframe boundary mismatch, stale candles, and all four Binance restriction codes (403/418/429/451). Exact-head CI for this added set is pending.
 
 - Added frontend assertions that the Futures panel is manual-trigger only, displays eligible/scanned/coverage/failure counts, has no invented progress percentage, and links to the existing candlestick page. Exact-head CI pending.
+
+- Signal gate hardened to require an aggregate evidence score of at least 90, all three timeframes aligned, per-timeframe relative volume >=0.8, and no opposing breakout/EMA conflict. Regression tests cover this gate.
