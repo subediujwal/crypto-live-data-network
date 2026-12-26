@@ -426,6 +426,7 @@ def test_binance_access_and_rate_limit_statuses_never_trigger_bybit_fallback(mon
 
 def test_research_summary_returns_retryable_status_for_transient_provider_failures(monkeypatch):
     main._RESEARCH_SUMMARY_CANDLE_CACHE.clear()
+    monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", True)
     from app.exchanges.binance import ExchangeDataError
 
     def binance_failure(*args, **kwargs):
@@ -446,6 +447,7 @@ def test_research_summary_returns_retryable_status_for_transient_provider_failur
 
 def test_research_summary_preserves_bybit_rate_limit_status(monkeypatch):
     main._RESEARCH_SUMMARY_CANDLE_CACHE.clear()
+    monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", True)
     from app.exchanges.binance import ExchangeDataError
 
     def binance_failure(*args, **kwargs):
@@ -548,7 +550,7 @@ def test_partial_cached_report_can_remain_cached_but_never_become_complete():
         _summary(symbol, exchange="binance", fallback=False, verified=False)
         for symbol in main.HOURLY_RESEARCH_SYMBOLS
     ]
-    partial = {"status": "partial", "reports": reports}
+    partial = {"status": "partial", "reports": reports, "errors": []}
     assert main._hourly_cached_report_has_fresh_trade_events(partial) is True
 
     invalid_status = {"status": "completed", "reports": reports}
@@ -593,6 +595,7 @@ def test_unavailable_hourly_attempt_preserves_prior_success_timestamps(monkeypat
 
 def test_research_summary_uses_independent_bybit_source_after_binance_418(monkeypatch):
     main._RESEARCH_SUMMARY_CANDLE_CACHE.clear()
+    monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", True)
     from datetime import datetime, timedelta, timezone
     from app.exchanges.binance import ExchangeDataError
 
