@@ -215,7 +215,7 @@ The worker uses a local SQLite file selected by `SCAN_JOB_DB_PATH` (default `dat
 
 ## Whole-market scanner development status — 2026-12-26
 
-The scanner work is still an engineering release candidate, not a completed or production-enabled whole-market scan.
+The scanner work is an engineering release candidate, not a completed or production-enabled whole-market scan. Exact-head PR #155 CI passed 441 backend tests and 28 frontend tests; no live market scan has been performed.
 
 - The Binance-native scanner discovers eligible Spot USDT pairs directly from exchangeInfo and 24h tickers, without relying on CoinLore identity matches, and supports completed 15m, 1h, 4h and 1d candles.
 - BTC-relative-strength calculations use exact matching completed-candle close timestamps and reject incomplete or misaligned samples.
