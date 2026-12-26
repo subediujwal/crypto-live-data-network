@@ -865,7 +865,7 @@ test("scanner page distinguishes missing results from owner and provider access 
 
 test("scanner start handler uses accurate error presentation and stops on provider policy blocks", () => {
   const start = source.indexOf("async function startWholeMarketScan(options={})");
-  const end = source.indexOf("  }finally{", start);
+  const end = source.indexOf("}finally{", start);
   assert.notEqual(start, -1);
   assert.notEqual(end, -1);
   const handler = source.slice(start, end);
