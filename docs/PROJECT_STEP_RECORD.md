@@ -1647,3 +1647,11 @@ Known gaps:
 - Futures scan cards now offer both the internal detail page and the official Binance Futures chart link.
 - Added API, route, timeframe, response-validation and request-budget tests. Latest CI results are pending; mocked tests do not establish real provider availability.
 - No secrets, Render settings, production deployment, provider flags, Spot/Futures cross-fallbacks or trading endpoints were changed.
+
+
+## 2026-12-26 — BTC-relative strength evidence
+- Added per-timeframe period returns from the same 200 completed Futures candles already fetched for each selected market.
+- Added BTC-relative excess return in percentage points only when the asset and BTCUSDT candle windows match exactly by start, end and count. No additional exchange requests are made.
+- BTC itself is represented as 0.0 pp vs its own benchmark. Missing BTC data or a misaligned timeframe is explicitly unavailable; it is never filled with zero.
+- Displayed relative strength in Futures scan cards and timeframe rows. It is informational only and does not alter BUY/SELL thresholds.
+- Added aligned/misaligned/missing-benchmark tests and frontend null-state checks. Latest PR and push CI passed at `587cec3718212cbc80048549f86d68ccf6c37ee0`.
