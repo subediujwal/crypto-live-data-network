@@ -56,7 +56,7 @@ jobs:
       - name: Apply migrations
         run: python -m scripts.migrate_scan_jobs
       - name: Run PostgreSQL store concurrency integration tests
-        run: pytest -q tests/test_postgres_scan_jobs.py
+        run: pytest -q tests/test_scan_jobs.py tests/test_postgres_scan_jobs.py
       - name: Verify schema, constraints, and idempotent rerun
         run: |
           python -m scripts.migrate_scan_jobs
