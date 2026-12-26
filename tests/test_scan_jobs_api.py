@@ -95,6 +95,24 @@ def test_private_scanner_job_api_is_idempotent_and_reports_progress(monkeypatch,
         assert completed_result.json()["decision"]["signal"] == "HOLD"
 
 
+
+def test_scanner_job_routes_never_cache_auth_or_public_mode_errors(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setenv("APP_ACCESS_USERNAME", "owner")
+    monkeypatch.setenv("APP_ACCESS_PASSWORD", "a-strong-test-password")
+    with TestClient(main.app) as client:
+        unauthorized = client.get("/api/v1/scanner/latest")
+        assert unauthorized.status_code == 401
+        assert unauthorized.headers["cache-control"] == "no-store"
+        assert unauthorized.headers["pragma"] == "no-cache"
+
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    with TestClient(main.app) as client:
+        hidden = client.get("/api/v1/scanner/latest")
+        assert hidden.status_code == 404
+        assert hidden.headers["cache-control"] == "no-store"
+        assert hidden.headers["pragma"] == "no-cache"
+
 def test_scanner_job_api_fails_closed_when_provider_flags_are_disabled(monkeypatch, tmp_path):
     monkeypatch.setenv("APP_ACCESS_MODE", "private")
     monkeypatch.setenv("APP_ACCESS_USERNAME", "owner")
