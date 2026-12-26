@@ -49,7 +49,7 @@ The scanner has a scan-wide Binance request-weight budget (default 342):
 | `/fapi/v1/ticker/24hr` (all symbols) | 40 |
 | Each `/fapi/v1/klines` request | Depends on requested `limit`: [1,100) = 1; [100,500) = 2; [500,1000] = 5; >1000 = 10 |
 
-The official Binance USD-M documentation specifies weight 40 for all-symbol 24-hour tickers and limit-based weights for klines. The scanner requests `candle_limit + 1` (101 by default), so each default kline request costs 2. The default budget 342 exactly covers discovery (42) plus 50 symbols × 3 intervals × 2. A 100-symbol scan at the same history depth would require 642 weight. Budget is reserved and checkpointed before dispatch, so failed requests still consume local budget. The scanner never exceeds the configured budget.
+The official Binance USD-M documentation specifies weight 40 for all-symbol 24-hour tickers and limit-based weights for klines. The scanner requests `candle_limit + 1` (101 by default), so each default kline request costs 2. The default budget 342 exactly covers discovery (42) plus 50 symbols × 3 intervals × 2. A 100-symbol scan at the same history depth would require 642 weight. Ticker age is rechecked against an advancing server-time estimate before each symbol, not only at discovery/resume. Budget is reserved and checkpointed before dispatch, so failed requests still consume local budget. The scanner never exceeds the configured budget.
 
 Concurrency is fixed at one worker. This deliberately serializes calls through the existing adapter's shared cooldown and avoids a burst while Render Free capacity and upstream behavior remain unmeasured.
 
