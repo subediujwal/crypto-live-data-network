@@ -168,7 +168,8 @@ class BinanceFuturesCandleScanner:
         budget_exhausted = state.get("budget_exhausted") is True
         current_stage = state.get("current_stage", "scan_discovery")
 
-        def persist(stage: str, *, completed: int | None = None, total: int | None = None):
+        def persist(stage: str, *, completed: int | None = None, total: int | None = None,
+                    changed_symbol: str | None = None, changed_interval: str | None = None):
             state.update({
                 "generated_at": generated_at,
                 "weight_used": self._weight_used,
@@ -183,8 +184,21 @@ class BinanceFuturesCandleScanner:
             if checkpoint_callback is not None:
                 done = completed if completed is not None else len(results_by_symbol)
                 count = total if total is not None else (len(universe.get("pairs", [])) if isinstance(universe, dict) else 1)
+                # Do not deep-copy/serialize the accumulated candle universe on
+                # every weight reservation. Send only the symbol whose interval
+                # section changed; the SQLite store merges it into normalized rows.
+                checkpoint_state = {key: value for key, value in state.items() if key != "results_by_symbol"}
+                if stage == "completed" and isinstance(state.get("final_report"), dict):
+                    checkpoint_state["results_by_symbol"] = {}
+                elif changed_symbol and isinstance(results_by_symbol.get(changed_symbol), dict):
+                    changed_market = deepcopy(results_by_symbol[changed_symbol])
+                    if changed_interval and isinstance(changed_market.get("candles"), dict):
+                        changed_market["candles"] = {
+                            changed_interval: changed_market["candles"].get(changed_interval)
+                        }
+                    checkpoint_state["results_by_symbol_delta"] = {changed_symbol: changed_market}
                 checkpoint_callback(
-                    {"schema_version": 1, "current_stage": "futures_scan", "futures_scan": deepcopy(state)},
+                    {"schema_version": 1, "current_stage": "futures_scan", "futures_scan": checkpoint_state},
                     {"stage": stage, "completed": done, "total": max(1, count)},
                 )
 
@@ -410,7 +424,7 @@ class BinanceFuturesCandleScanner:
                     "ticker_status": market["ticker_status"],
                     "candles": interval_results,
                 }
-                persist("candle_collection", completed=market_index, total=total_pairs)
+                persist("candle_collection", completed=market_index, total=total_pairs, changed_symbol=symbol, changed_interval=interval)
 
             results[symbol] = {
                 "symbol": symbol,
