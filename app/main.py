@@ -404,27 +404,37 @@ def get_coin_bitcoin_comparison(
             symbol = str(quote.get("symbol") or "").upper()
             name = str(quote.get("name") or "")
             expected_name = _COMPARISON_BASES.get(symbol)
+            if str(quote.get("id") or "") != coin_id:
+                raise HTTPException(status_code=409, detail={
+                    "error": "CoinLore profile ID does not match the requested asset ID.",
+                    "data_status": "identity_mismatch", "coin_id": coin_id,
+                    "profile_id": str(quote.get("id") or ""),
+                })
             if not expected_name or name.casefold() != expected_name.casefold():
                 raise HTTPException(status_code=409, detail={
                     "error": "No verified Binance Spot pair mapping exists for this asset identity.",
                     "data_status": "unsupported_pair", "coin_id": coin_id,
                     "symbol": symbol, "name": name,
                 })
-            exact = coinlore_adapter.get_directory(search=symbol, page=1, limit=20).get("coins", [])
-            matches = [item for item in exact if str(item.get("symbol", "")).upper() == symbol]
-            if len(matches) != 1 or len(exact) >= 20 or str(matches[0].get("id")) != coin_id or str(matches[0].get("name", "")).casefold() != name.casefold():
-                raise HTTPException(status_code=409, detail={
-                    "error": "The provider ticker is duplicated or does not resolve uniquely to this asset.",
-                    "data_status": "ambiguous_identity", "coin_id": coin_id,
-                    "symbol": symbol, "match_count": len(matches),
-                })
-            btc_rows = coinlore_adapter.get_directory(search="bitcoin", page=1, limit=20).get("coins", [])
-            btc_matches = [item for item in btc_rows if str(item.get("symbol", "")).upper() == "BTC" and str(item.get("name", "")).casefold() == "bitcoin"]
-            if len(btc_matches) != 1 or len(btc_rows) >= 20:
-                raise HTTPException(status_code=503, detail="Bitcoin provider identity could not be uniquely verified from the complete search result.")
-            btc_id = str(btc_matches[0]["id"])
-            if not re.fullmatch(r"\d{1,20}", btc_id):
-                raise HTTPException(status_code=503, detail="Bitcoin provider ID is not a verified numeric asset ID.")
+            # The profile endpoint is already keyed by the exact numeric provider ID.
+            # Do not use CoinLore's 20-result text search as an identity oracle.
+            btc_id = coin_id if symbol == "BTC" else "90"
+            if symbol != "BTC":
+                btc_profile = coinlore_adapter.get_coin_research(btc_id)
+                btc_section = btc_profile.get("sections", {}).get("quote", {})
+                btc_quote = btc_section.get("data") if isinstance(btc_section, dict) else {}
+                if isinstance(btc_quote, list):
+                    btc_quote = btc_quote[0] if btc_quote and isinstance(btc_quote[0], dict) else {}
+                if (
+                    not isinstance(btc_quote, dict)
+                    or str(btc_quote.get("id") or "") != btc_id
+                    or str(btc_quote.get("symbol") or "").upper() != "BTC"
+                    or str(btc_quote.get("name") or "").casefold() != "bitcoin"
+                ):
+                    raise HTTPException(status_code=503, detail={
+                        "error": "The canonical Bitcoin provider identity could not be verified.",
+                        "data_status": "bitcoin_identity_unavailable",
+                    })
             server_time_ms = binance_adapter.get_server_time_ms(force_refresh=True)
             if isinstance(server_time_ms, bool) or not isinstance(server_time_ms, int) or server_time_ms <= 0:
                 raise ExchangeDataError("Binance server time is unavailable or invalid.")
