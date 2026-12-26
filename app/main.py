@@ -417,31 +417,45 @@ def get_binance_futures_research(
 @app.get("/api/v1/data-quality", tags=["data"])
 def data_quality() -> dict:
     return {
-        "status": "configured_not_checked", "live_verified": False, "sources_configured": 7,
+        "status": "configured_not_checked",
+        "live_verified": False,
+        "data_use_status": "not_cleared",
+        "data_use_message": (
+            "Provider connectivity has not been checked. Separate written data-use clearance "
+            "for cloud hosting, relaying and ChatGPT/third-party processing has not been verified."
+        ),
+        "sources_configured": 7,
         "sources": [
             {"exchange": "binance", "status": "configured_not_checked", "live_verified": False,
+             "data_use_status": "not_cleared",
              "available_data": ["ticker_price", "recent_trade", "rolling_24h_statistics", "ohlcv_klines"],
-             "limitations": ["Ticker endpoint has no source event timestamp; use recent_trade for event-time freshness.", "Recent trade is live_verified only when event age is within the requested threshold.", "Kline timestamps are candle boundaries, not latest-trade timestamps."]},
+             "limitations": ["Ticker endpoint has no source event timestamp; use recent_trade for event-time freshness.", "Recent trade is live_verified only when event age is within the requested threshold.", "Kline timestamps are candle boundaries, not latest-trade timestamps.", "API Market Data Terms govern derived charts/models and create unresolved hosting/redistribution restrictions."]},
             {"exchange": "binance_futures", "status": "configured_not_checked", "live_verified": False,
+             "data_use_status": "not_cleared",
              "available_data": ["mark_and_index_price", "funding_history", "open_interest", "open_interest_history", "taker_flow", "global_long_short_ratio", "order_book_depth", "completed_ohlcv"],
              "limitations": ["USD-M Futures public market data only; no account or order endpoints.", "Each section is loaded only when requested and cached for 60 seconds.", "Top-trader ratio endpoints requiring an API key are intentionally omitted.", "Historical liquidation event stream is not included; no liquidation risk score is produced."]},
             {"exchange": "coinbase", "status": "configured_not_checked", "live_verified": False,
+             "data_use_status": "not_cleared",
              "available_data": ["recent_trade", "ohlcv_candles"],
-             "limitations": ["Recent trade is live_verified only when event age is within the requested threshold.", "Candle start is a bucket boundary, not a latest-trade timestamp.", "Public candle endpoint is window-limited to 350 records."]},
+             "limitations": ["Recent trade is live_verified only when event age is within the requested threshold.", "Candle start is a bucket boundary, not a latest-trade timestamp.", "Market Data terms limit use to personal/research and prohibit third-party redistribution of raw or derived data without written consent.", "Public candle endpoint is window-limited to 350 records."]},
             {"provider": "coinpaprika", "status": "configured_not_checked", "live_verified": False,
+             "data_use_status": "personal_use_only_no_redistribution",
              "available_data": ["top_market_cap_tickers", "aggregated_usd_prices"],
-             "limitations": ["Free endpoint requires no API key; 20,000 requests/month per IP and up to 2,000 assets.", "Free data refreshes on average every five minutes; personal use and attribution required.", "Aggregated prices are not exchange-specific trades."]},
+             "limitations": ["Free Keyless plan is personal use; current licensing page reserves redistribution/sharing for Enterprise.", "Current free plan is limited to 20,000 requests/month per IP and 2,000 assets; aggregated prices are not exchange-specific trades.", "Cloud relaying or third-party display is not cleared."]},
             {"provider": "coinlore", "status": "configured_not_checked", "live_verified": False,
+             "data_use_status": "clarification_required",
              "available_data": ["top_10000_market_cap_rankings", "aggregated_usd_prices"],
-             "limitations": ["Keyless API; CoinLore documents free personal and commercial use with visible attribution.", "No monthly quota; fair-use guidance recommends about one request per second and caching.", "Market snapshots refresh every few minutes; dashboard refreshes every five minutes.", "Aggregated prices are not exchange-specific trades."]},
+             "limitations": ["API product page says free personal/commercial use with attribution, but general Terms restrict redistribution and automated bots; written scope clarification is required.", "Fair-use guidance recommends about one request per second and caching.", "Market snapshots refresh every few minutes; dashboard refreshes every five minutes.", "Aggregated prices are not exchange-specific trades."]},
             {"exchange": "bybit", "status": "configured_not_checked", "live_verified": False,
+             "data_use_status": "not_cleared",
              "available_data": ["spot_tickers", "linear_derivatives_tickers", "inverse_derivatives_tickers", "spot_ohlcv_klines"],
-             "limitations": ["Ticker snapshots do not include a latest-trade event timestamp; live_verified remains false.", "Kline timestamps are candle bucket boundaries, not latest-trade timestamps.", "Bybit Spot candles are used only as a separately attributed fallback when Binance candles fail.", "Only markets listed on Bybit are available."]},
+             "limitations": ["Ticker snapshots do not include a latest-trade event timestamp; live_verified remains false.", "Kline timestamps are candle bucket boundaries, not latest-trade timestamps.", "Bybit Spot candles are used only as a separately attributed fallback when Binance candles fail.", "API terms restrict use/repackaging of Service Data; cloud relaying/redistribution is not cleared.", "Only markets listed on Bybit are available."]},
             {"exchange": "kraken", "status": "configured_not_checked", "live_verified": False,
+             "data_use_status": "not_reviewed",
              "available_data": ["spot_tickers", "best_bid_ask", "24h_volume"],
              "limitations": ["Ticker snapshots do not include a latest-trade event timestamp; live_verified remains false.", "Kraken uses venue-native pair identifiers such as XBTUSD."]},
         ],
-        "message": "Four spot/venue adapters, one Binance USD-M Futures research adapter, and two aggregated global asset-data providers are configured. This endpoint does not probe upstream connectivity.",
+        "message": "Seven adapters are configured, but this endpoint does not probe upstream connectivity. Data-use clearance is tracked separately and is not currently verified for cloud relaying or third-party processing.",
         "checked_at": datetime.now(timezone.utc).isoformat(),
     }
 
