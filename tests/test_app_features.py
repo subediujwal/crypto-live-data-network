@@ -667,7 +667,7 @@ def test_top_10000_refresh_retry_cooldown_returns_429_and_retry_after(monkeypatc
 
 
 def _cache_test_market(symbol, interval, limit, exchange="binance"):
-    interval_ms = {"15m": 900_000, "1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}[interval]
+    interval_ms = {"15m": 900_000, "1h": 3_600_000, "4h": 14_400_000, "6h": 21_600_000, "1d": 86_400_000}[interval]
     delta = timedelta(milliseconds=interval_ms)
     server_time = _TEST_SERVER_TIME or datetime.now(timezone.utc).replace(microsecond=0)
     received_at = server_time
