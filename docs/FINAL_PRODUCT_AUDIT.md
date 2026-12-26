@@ -7,7 +7,7 @@ Render latest deployment inspected: `f9eb57f43e5d62c8aa366a3bb8bc91fb812983d1`.
 Production API reads were unavailable to the inspection connector; this is not proof the site is down.
 
 ## Confirmed defects and impact
-- No whole-market USD-M Futures signal route existed on audited main; only one-symbol `/api/v1/research/binance-futures/{symbol}` research existed. User impact: no ranked market-wide Futures signal feed. A feature-branch scan route is now being added.
+- No whole-market USD-M Futures signal route existed on audited main; only one-symbol `/api/v1/research/binance-futures/{symbol}` research existed. User impact: no ranked market-wide Futures signal feed. A feature-branch scan route and homepage panel have been added; exact-head verification remains in progress.
 - Homepage had no whole-market Futures signal panel; existing homepage research was Spot-centric. User impact: Futures candidates were not visible on home.
 - The one-symbol Futures adapter fetches funding, OI, taker flow, long/short ratio, depth and candles. Calling it for every market would be unnecessarily expensive. The scanner instead uses exchange metadata, 24h ticker and klines.
 - Render Free and process-local caches mean cache/cooldown state is lost on sleep/restart. No durable background job can be claimed.

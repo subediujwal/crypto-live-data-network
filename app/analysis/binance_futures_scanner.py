@@ -13,6 +13,7 @@ import threading
 import time
 
 from app.analysis.indicators import analyze_candles
+from app.exchanges.binance_futures_research import BinanceFuturesResearchError
 
 TIMEFRAMES = ("15m", "1h", "4h")
 INTERVAL_MS = {"15m": 900_000, "1h": 3_600_000, "4h": 14_400_000}
@@ -58,6 +59,7 @@ class BinanceFuturesSignalScanner:
         self._lock = threading.Lock()
         self._cache = None
         self._cached_at = 0.0
+        self._cache_limit = None
 
     def _get(self, path, params=None):
         # The shared adapter owns the process-local cooldown and preserves the
@@ -189,15 +191,29 @@ class BinanceFuturesSignalScanner:
         trend_direction = "bullish" if bullish else "bearish" if bearish else "neutral"
         momentum_direction = "bullish" if macd_bull and 50 <= rsi < 75 else "bearish" if macd_bear and 25 < rsi <= 50 else "neutral"
         direction = trend_direction if trend_direction == momentum_direction else "neutral"
+        conflicts = []
+        if trend_direction != momentum_direction:
+            conflicts.append("EMA trend and MACD/RSI momentum disagree.")
+        if relative_volume is None or relative_volume < 0.8:
+            conflicts.append("Relative volume is below the 0.8x minimum.")
+        if metrics["breakout"] == "bullish" and trend_direction == "bearish":
+            conflicts.append("Bullish range breakout conflicts with bearish EMA trend.")
+        if metrics["breakout"] == "bearish" and trend_direction == "bullish":
+            conflicts.append("Bearish range breakout conflicts with bullish EMA trend.")
         return {
             "direction": direction, "trend_direction": trend_direction,
-            "momentum_direction": momentum_direction, "close": closes[-1], "rsi_14": rsi,
+            "momentum_direction": momentum_direction, "conflicting_indicators": conflicts,
+            "close": closes[-1], "rsi_14": rsi,
             "macd": metrics["macd"], "macd_signal": metrics["macd_signal"],
             "macd_histogram": metrics["macd_histogram"],
             "ema_20": ema20, "ema_50": ema50,
             "relative_volume": relative_volume,
             "atr_14": metrics["atr_14"], "breakout": metrics["breakout"],
             "market_structure": metrics["market_structure"],
+            "support_levels": metrics["support_levels"],
+            "resistance_levels": metrics["resistance_levels"],
+            "momentum_pct": metrics["momentum_pct"],
+            "realized_volatility_pct_per_candle": metrics["realized_volatility_pct_per_candle"],
             "source_timestamp": _iso(candles[-1]["close_time_ms"]),
             "candle_count": len(candles),
         }
@@ -209,7 +225,15 @@ class BinanceFuturesSignalScanner:
         valid = all(direction in {"bullish", "bearish", "neutral"} for direction in directions)
         components = {}
         if not valid:
-            return {"direction": "INSUFFICIENT_DATA", "score": None, "components": {}, "reason": "One or more required timeframes failed validation."}
+            provider_failure = any(
+                row.get("failure_type") == "provider" or row.get("upstream_status") is not None
+                for row in timeframes.values() if isinstance(row, dict)
+            )
+            return {
+                "direction": "UNAVAILABLE" if provider_failure else "INSUFFICIENT_DATA",
+                "score": None, "components": {},
+                "reason": "Provider data is unavailable." if provider_failure else "One or more required timeframes failed candle validation.",
+            }
         bullish_count, bearish_count = directions.count("bullish"), directions.count("bearish")
         chosen = "bullish" if bullish_count == 3 else "bearish" if bearish_count == 3 else None
         if chosen:
@@ -233,12 +257,12 @@ class BinanceFuturesSignalScanner:
             return {
                 "direction": "BUY" if chosen == "bullish" else "SELL",
                 "score": chosen_score, "components": components,
-                "reason": "All three completed timeframes agree, momentum is aligned, and relative volume clears the minimum.",
+                "reason": "All three completed timeframes agree, EMA trend and MACD/RSI momentum align, and relative volume clears the minimum.",
             }
         return {
             "direction": "WAIT", "score": max(components.values()) if components else 0,
             "components": components,
-            "reason": "Required 15m/1h/4h alignment and volume conditions are not all satisfied.",
+            "reason": "Required 15m/1h/4h directional agreement or the minimum relative-volume condition is not satisfied.",
         }
 
     def _scan_one(self, candidate, server_time_ms):
@@ -282,7 +306,7 @@ class BinanceFuturesSignalScanner:
             raise ValueError(f"limit must be between 1 and {MAX_LIMIT}")
         with self._lock:
             now_mono = time.monotonic()
-            if not force and self._cache is not None and now_mono - self._cached_at < CACHE_TTL_SECONDS:
+            if not force and self._cache is not None and self._cache_limit == limit and now_mono - self._cached_at < CACHE_TTL_SECONDS:
                 cached = deepcopy(self._cache)
                 cached["cache_status"] = "cached"
                 cached["cache_age_seconds"] = round(now_mono - self._cached_at, 2)
@@ -314,6 +338,8 @@ class BinanceFuturesSignalScanner:
                 return result
 
             selected = eligible[:limit]
+            for candidate in selected:
+                candidate["ticker_source_url"] = ticker_url
             results, failures = [], []
             restricted = None
             # Only three concurrent kline requests are ever in flight. Each symbol
@@ -338,7 +364,11 @@ class BinanceFuturesSignalScanner:
                                 tf_rows[frame] = future.result()
                             except Exception as exc:
                                 status = getattr(exc, "status_code", None)
-                                tf_rows[frame] = {"status": "unavailable", "error": str(exc), "upstream_status": status}
+                                tf_rows[frame] = {
+                                    "status": "unavailable", "error": str(exc),
+                                    "upstream_status": status,
+                                    "failure_type": "provider" if isinstance(exc, BinanceFuturesResearchError) else "validation",
+                                }
                                 if status in RESTRICTED_STATUSES:
                                     restricted = {"active": True, "http_status": status, "message": "Scanning stopped; Binance restriction is honored without provider rotation."}
                     if restricted:
@@ -375,7 +405,7 @@ class BinanceFuturesSignalScanner:
                     "A complete scan means every selected market returned validated candles on all three required timeframes; BUY/SELL additionally requires full directional alignment.",
                 ],
             }
-            self._cache, self._cached_at = deepcopy(result), time.monotonic()
+            self._cache, self._cached_at, self._cache_limit = deepcopy(result), time.monotonic(), limit
             return result
 
     def _fetch_one_timeframe(self, symbol, timeframe, server_time_ms):

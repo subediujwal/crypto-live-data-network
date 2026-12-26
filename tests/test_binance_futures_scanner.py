@@ -105,3 +105,90 @@ def test_ticker_timestamp_must_be_recent_when_server_time_is_supplied():
     tickers = [{"symbol":"BTCUSDT","quoteVolume":"10","lastPrice":"1","closeTime":1}]
     rows, _, _ = BinanceFuturesSignalScanner._discover(markets, tickers, server_time_ms=1_800_000_000_000)
     assert rows == []
+
+
+def test_full_scan_uses_metadata_and_three_completed_timeframes_without_enrichment():
+    from datetime import timedelta
+    from urllib.parse import urlencode
+
+    now = datetime.now(timezone.utc)
+    server_ms = int(now.timestamp() * 1000)
+
+    class ScanAdapter:
+        source = "Binance USD-M Futures public REST API"
+        def __init__(self):
+            self.calls = []
+        def _get_json(self, path, params=None):
+            params = params or {}
+            self.calls.append((path, dict(params)))
+            if path == "/fapi/v1/time":
+                return {"serverTime": server_ms}, "https://fapi.binance.com" + path
+            if path == "/fapi/v1/exchangeInfo":
+                return {"symbols":[{"symbol":"BTCUSDT","baseAsset":"BTC","quoteAsset":"USDT","contractType":"PERPETUAL","status":"TRADING"}]}, "https://fapi.binance.com" + path
+            if path == "/fapi/v1/ticker/24hr":
+                return [{"symbol":"BTCUSDT","quoteVolume":"1000000","lastPrice":"100","closeTime":server_ms-1000}], "https://fapi.binance.com" + path
+            if path == "/fapi/v1/klines":
+                interval = {"15m":900000,"1h":3600000,"4h":14400000}[params["interval"]]
+                end = (server_ms // interval) * interval
+                base = end - 200 * interval
+                rows = []
+                for index in range(200):
+                    opened = base + index * interval
+                    close = 100 + index * 0.1
+                    rows.append([opened,str(close-0.05),str(close+0.1),str(close-0.1),str(close),"100",opened+interval-1,"10000",20,"50","5000","0"])
+                return rows, "https://fapi.binance.com" + path + "?" + urlencode(params)
+            raise AssertionError("Unexpected provider endpoint: " + path)
+
+    adapter = ScanAdapter()
+    scanner = BinanceFuturesSignalScanner(adapter, clock=lambda: now)
+    report = scanner.scan(limit=1)
+    assert report["status"] == "completed"
+    assert report["eligible_symbol_count"] == 1
+    assert report["scanned_symbol_count"] == 1
+    assert report["coverage_pct"] == 100
+    assert report["results"][0]["symbol"] == "BTCUSDT"
+    assert report["results"][0]["signal"] == "WAIT"
+    assert set(report["results"][0]["timeframes"]) == {"15m","1h","4h"}
+    assert len(adapter.calls) == 6
+    assert not any("/premiumIndex" in path or "/openInterest" in path for path, _ in adapter.calls)
+
+
+def test_scan_cache_is_scoped_to_requested_limit():
+    class CacheAdapter:
+        source = "Binance USD-M Futures public REST API"
+        def __init__(self):
+            self.calls = 0
+        def _get_json(self, path, params=None):
+            self.calls += 1
+            if path == "/fapi/v1/time":
+                return {"serverTime": int(datetime.now(timezone.utc).timestamp()*1000)}, "url"
+            if path == "/fapi/v1/exchangeInfo":
+                return {"symbols":[]}, "url"
+            if path == "/fapi/v1/ticker/24hr":
+                return [], "url"
+            raise AssertionError(path)
+    adapter = CacheAdapter()
+    scanner = BinanceFuturesSignalScanner(adapter)
+    first = scanner.scan(limit=1)
+    second = scanner.scan(limit=1)
+    assert first["cache_status"] == "fresh"
+    assert second["cache_status"] == "cached"
+    scanner.scan(limit=2)
+    assert adapter.calls == 6
+
+
+def test_binance_restriction_stops_market_scan_without_provider_rotation():
+    from app.exchanges.binance_futures_research import BinanceFuturesResearchError
+    class RestrictedAdapter:
+        source = "Binance USD-M Futures public REST API"
+        def __init__(self):
+            self.calls = []
+        def _get_json(self, path, params=None):
+            self.calls.append(path)
+            raise BinanceFuturesResearchError("HTTP 418", status_code=418, retry_after="60")
+    adapter = RestrictedAdapter()
+    report = BinanceFuturesSignalScanner(adapter).scan(limit=1)
+    assert report["status"] == "unavailable"
+    assert report["provider_restriction"]["active"] is True
+    assert report["provider_restriction"]["http_status"] == 418
+    assert adapter.calls == ["/fapi/v1/time"]
