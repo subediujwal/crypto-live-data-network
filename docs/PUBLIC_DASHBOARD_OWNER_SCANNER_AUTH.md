@@ -55,36 +55,30 @@ This is an access-control separation, not a request to make the GitHub repositor
 5. Deploy only with explicit approval, then verify from the owner's mobile browser: public homepage without password, scanner login once, stable authenticated polling, logout, expiry, and fail-closed provider-disabled message.
 6. Do not enable live provider calls until provider-specific hosted/AI-relay data-use clearance is documented and separately approved.
 
-## Current known blockers
+## Current implementation and release status — 2026-12-26
 
-- Existing scanner routes are gated directly on `APP_ACCESS_MODE=private`, so public mode currently makes them return 404.
-- Existing site-wide HTTP Basic middleware protects all routes in private mode, causing the repeated sign-in experience on mobile browsers.
-- Provider data-use flags intentionally default to false. Scanner login must not change that policy.
-- Render Free uses ephemeral local storage; scanner job durability across restarts remains a separate release concern.
+The owner-session implementation is now wired into the application on PR #245 (`feat/scanner-owner-auth-route-integration`):
 
+- `app/scanner_auth.py` creates and verifies signed HMAC-SHA256 session tokens with strict expiry (30-minute browser session; helper supports a bounded maximum of 8 hours), constant-time signature/password comparisons, and fail-closed secret validation.
+- `app/security.py` centrally classifies scanner routes and privileged operations. In public mode, ordinary dashboard routes remain public while owner-only routes require a valid signed session. Legacy `APP_ACCESS_MODE=private` Basic authentication remains available for backward compatibility.
+- `app/main.py` exposes login, logout, and session-status endpoints. Login issues a `Secure; HttpOnly; SameSite=Strict; Path=/api/v1/` cookie. Missing or weak owner secrets now cause the session-status endpoint to return a clear HTTP 503 configuration error.
+- `app/web/app.js` checks session status before prompting, reuses a valid cookie for subsequent scanner reads/polling, and provides sign-out. If the server reports that owner authentication is not configured, the UI shows that setup error instead of prompting for a password that cannot work. Passwords and tokens are not stored in browser storage.
+- State-changing owner routes require same-origin request protections. Provider-use flags remain separate from login and default-deny.
 
-## Implementation checkpoint — 2026-12-26
+### Verification
 
-A first isolated implementation slice has been added on this branch:
+- GitHub Actions backend suite and frontend market-data regressions passed on commit `934cebdfd3911fa723d8f6f2d420296d4f2efbaf` (run `51983121362`). JavaScript syntax and coin-comparison regressions also passed in that run.
+- The PostgreSQL scan-job migration workflow for the same commit was still running at the time of this update; do not call the full CI matrix green until it completes.
+- An earlier run caught a test setup error in the new missing-secret regression test. The test now uses an HTTPS TestClient, and the corrected backend/frontend run passed.
+- No Render environment variables, secrets, provider flags, or production settings have been changed. No production deployment has been made.
 
-- `app/scanner_auth.py` implements URL-safe HMAC-SHA256 session token creation/verification, strict expiry (default 30 minutes, maximum 8 hours), constant-time signature/password comparisons, and fail-closed secret validation.
-- `tests/test_scanner_auth.py` adds unit tests for valid sessions, expiry, tampering, wrong/weak secrets, malformed tokens, future issue times, TTL bounds, and owner password comparison.
+### Remaining release blockers
 
-This is **not yet active authentication**. The helpers are not wired into FastAPI routes or browser cookies. The scanner endpoints still use their existing APP_ACCESS_MODE=private checks, so the live public dashboard will continue to show PRIVATE MODE REQUIRED until route and frontend integration is complete. No Render secrets were added, no provider flags were enabled, and no deployment was made.
+- The Render service needs owner-approved `SCANNER_OWNER_PASSWORD` and `SCANNER_SESSION_SECRET` values, and `APP_ACCESS_MODE=public`, before the public-dashboard/owner-scanner split can be enabled in production. Until then, the existing live website configuration is unchanged.
+- The login failure throttle is process-local and resets on restart; it is bounded but not distributed across multiple instances.
+- Logout removes the browser cookie. Because the signed token is stateless, a separately copied token remains valid until its 30-minute expiry or session-secret rotation.
+- Browser-level expiry/re-login and mobile acceptance testing remain outstanding.
+- Render Free local storage is ephemeral; durable scan-job behavior across restarts must be checked against the actual configured storage/database before relying on saved scan history.
+- Provider-use flags remain false until provider-specific hosted/AI-relay data-use clearance is documented and separately approved. Owner login does not enable provider calls or trading.
 
-### Exact route inventory requiring authorization refactor
-
-Current `app/main.py` contains direct private-mode checks in:
-- forced hourly research refresh;
-- Binance Futures research endpoint;
-- five-timeframe analyst endpoint;
-- request-budget metrics;
-- market-cap/universe refresh and Binance Spot universe discovery;
-- checkpoint persistence path;
-- Spot and USD-M Futures scanner cooldown, scan creation, latest job, job status, result, and backtest routes.
-
-Each route must be classified individually: owner-only mutation/diagnostics versus public read-only research. Do not blindly replace every private-mode check with a scanner cookie. The public read-only dashboard must remain public while provider data-use gates continue to guard outbound exchange calls.
-
-### Verification status
-
-The new tests have been committed but are not yet executed by CI. The latest push commit did not produce a workflow run in the GitHub Actions API check. Do not describe these tests as passing until a runner executes them. Endpoint integration, browser cookie behavior, CSRF/origin checks, login rate limiting, logout, and full route-coverage tests remain outstanding.
+Do not merge or deploy until the remaining CI workflow completes, the route/security review is accepted, and the owner explicitly approves Render configuration and deployment.
