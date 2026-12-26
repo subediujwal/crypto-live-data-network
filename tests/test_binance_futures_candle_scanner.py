@@ -326,7 +326,6 @@ def test_resume_rejects_old_ticker_snapshot_before_requesting_more_candles():
     ).scan(checkpoint=saved["checkpoint"])
 
     assert report["status"] == "partial"
-    assert report["coverage"] if "coverage" in report else True
     assert report["universe"]["coverage"]["resume_ticker_freshness"]["selected_stale"] == 1
     assert report["results"][0]["candles"]["1h"]["status"] == "not_requested_ticker_unavailable"
     assert [path for path, _ in resume_adapter.calls] == ["/fapi/v1/time"]
