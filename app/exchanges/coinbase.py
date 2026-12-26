@@ -24,7 +24,8 @@ class CoinbaseAdapter:
     }
 
     def __init__(self, http_get=None, timeout_seconds: float = 6.0):
-        self._http_get = http_get or self._default_http_get
+from app.provider_data_use import guarded_transport
+        self._http_get = guarded_transport("coinbase", http_get or self._default_http_get, ExchangeDataError)
         self.timeout_seconds = timeout_seconds
 
     @staticmethod
