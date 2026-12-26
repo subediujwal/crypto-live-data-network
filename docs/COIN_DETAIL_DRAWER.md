@@ -9,3 +9,8 @@ The drawer reuses `GET /api/v1/coin-research/{coin_id}`; it does not add duplica
 A Binance Spot signal is requested only for the five explicitly mapped USDT pairs already used by the hourly research workflow (BTC, ETH, BNB, XRP and SOL). Other assets do not get a guessed venue pair or fabricated signal. A conditional BUY/SELL label is permitted only when the signal response explicitly reports `research_status: "conditional_scenario"`, contains a matching directional scenario, marks the current market as live-verified, and keeps execution disabled. Otherwise the drawer displays HOLD or WATCHLIST. The drawer is research-only and cannot place orders.
 
 The existing CoinLore research endpoint may return partial/unavailable sections and is provider-paced. Do not interpret a successful HTTP response, a populated chart, a provider technical snapshot, or an evidence score as proof of a live trade or a profitable setup. CoinLore aggregation and Binance Spot conditional research retain separate provenance. The drawer is a client-side detail view, not a new backend data source.
+
+
+## Identity safety regression guard
+
+For rows with a provider-supplied name, the resolver requires an exact case-insensitive name match AND exact ticker match before opening a numeric CoinLore profile. It must not fall back to a ticker-only match if the name differs. If the provider row has no name, only a unique exact ticker match is accepted. Multiple matches, no matches, invalid IDs and provider failures remain explicit unavailable states. Regression tests cover exact name selection, mismatched name rejection, ambiguous ticker rejection and unique ticker matching only when the name is absent.
