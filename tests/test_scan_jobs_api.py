@@ -73,6 +73,9 @@ def test_scanner_job_api_fails_closed_when_provider_flags_are_disabled(monkeypat
     monkeypatch.setenv("APP_ACCESS_PASSWORD", "a-strong-test-password")
     monkeypatch.setenv("BINANCE_DATA_ACCESS_ENABLED", "false")
     monkeypatch.setenv("UNIVERSE_SCAN_BINANCE_ENABLED", "false")
+    budget_middleware = main._find_request_budget_middleware(main.app)
+    if budget_middleware is not None:
+        budget_middleware._events["durable-scanner-job"].clear()
     store = ScanJobStore(str(tmp_path / "disabled-api-jobs.sqlite3"))
     monkeypatch.setattr(main, "_ensure_scan_job_worker", lambda: (store, FakeWorker()))
 
