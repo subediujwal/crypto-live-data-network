@@ -543,3 +543,19 @@ def test_sub_twenty_pair_horizon_prioritizes_insufficient_sample_over_history():
     item = result["correlation_by_horizon"]["7d"]
     assert item["sample_pairs"] == 2
     assert item["status"] == "insufficient_sample"
+
+
+def test_btc_coinlore_id_and_coinpaprika_slug_resolve_to_same_binance_pair():
+    from app.analysis.coin_identity import resolve_coin_identity
+
+    numeric = resolve_coin_identity("90")
+    slug = resolve_coin_identity("btc-bitcoin")
+    assert numeric is not None and slug is not None
+    assert numeric == slug
+    assert numeric["binance_pair"] == "BTCUSDT"
+
+
+def test_unknown_coinpaprika_slug_fails_closed_without_ticker_guess():
+    from app.analysis.coin_identity import resolve_coin_identity
+
+    assert resolve_coin_identity("xyz-random-slug") is None
