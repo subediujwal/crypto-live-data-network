@@ -25,10 +25,10 @@ class FakeGitHubContents:
 
     def transport(self, method, url, headers, body, timeout):
         self.requests.append((method, url, headers, body, timeout))
-        assert url.startswith("https://api.github.com/repos/subediujwal/crypto-live-data-network")
+        assert url.startswith("https://api.github.com/repos/subediujwal/private-ai-memory-store")
         assert "top-secret-token" not in url
         assert headers["Authorization"] == "Bearer top-secret-token"
-        if method == "GET" and url.rstrip("/").endswith("/repos/subediujwal/crypto-live-data-network"):
+        if method == "GET" and url.rstrip("/").endswith("/repos/subediujwal/private-ai-memory-store"):
             return 200, json.dumps({"private": self.private}).encode()
         if "/contents/" in url:
             assert parse_qs(urlsplit(url).query).get("ref") == ["private-ai-memory-store"]
@@ -61,7 +61,7 @@ def make_store(fake=None, key=None):
     fake = fake or FakeGitHubContents()
     encryption_key = key or Fernet.generate_key()
     store = GitHubEncryptedMemoryStore(
-        repository="subediujwal/crypto-live-data-network",
+        repository="subediujwal/private-ai-memory-store",
         branch="private-ai-memory-store",
         path="private-memory/store.enc",
         token="top-secret-token",
@@ -121,7 +121,7 @@ def test_github_sha_conflict_is_not_silently_overwritten():
     store, _, _key = make_store(fake=fake)
 
     def conflict(method, url, headers, body, timeout):
-        if method == "GET" and url.rstrip("/").endswith("/repos/subediujwal/crypto-live-data-network"):
+        if method == "GET" and url.rstrip("/").endswith("/repos/subediujwal/private-ai-memory-store"):
             return 200, json.dumps({"private": True}).encode()
         if method == "GET":
             empty_document = {
@@ -204,7 +204,7 @@ def test_missing_store_requires_a_real_configured_branch():
     store, fake, _key = make_store()
 
     def inaccessible(method, url, headers, body, timeout):
-        if method == "GET" and url.rstrip("/").endswith("/repos/subediujwal/crypto-live-data-network"):
+        if method == "GET" and url.rstrip("/").endswith("/repos/subediujwal/private-ai-memory-store"):
             return 200, json.dumps({"private": True}).encode()
         if method == "GET" and "/contents/" in url:
             return 404, b""
@@ -228,3 +228,23 @@ def test_public_github_repository_is_rejected_before_memory_contents_are_read():
     assert len(fake.requests) == 1
     assert "/contents/" not in fake.requests[0][1]
     assert "/branches/" not in fake.requests[0][1]
+
+
+def test_environment_requires_an_explicit_separate_memory_repository(monkeypatch):
+    from cryptography.fernet import Fernet
+
+    monkeypatch.setenv("AI_MEMORY_GITHUB_TOKEN", "token")
+    monkeypatch.setenv("AI_MEMORY_ENCRYPTION_KEY", Fernet.generate_key().decode())
+    monkeypatch.delenv("AI_MEMORY_GITHUB_REPOSITORY", raising=False)
+    with pytest.raises(MemoryStoreNotConfigured, match="separate owner-controlled private repository"):
+        GitHubEncryptedMemoryStore.from_environment()
+
+
+def test_environment_rejects_project_repository_even_if_configured(monkeypatch):
+    from cryptography.fernet import Fernet
+
+    monkeypatch.setenv("AI_MEMORY_GITHUB_TOKEN", "token")
+    monkeypatch.setenv("AI_MEMORY_ENCRYPTION_KEY", Fernet.generate_key().decode())
+    monkeypatch.setenv("AI_MEMORY_GITHUB_REPOSITORY", "subediujwal/crypto-live-data-network")
+    with pytest.raises(MemoryStoreNotConfigured, match="separate repository"):
+        GitHubEncryptedMemoryStore.from_environment()
