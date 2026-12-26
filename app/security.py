@@ -215,10 +215,12 @@ class AccessControlMiddleware:
             owner_password = os.getenv("SCANNER_OWNER_PASSWORD", "")
             if len(session_secret) < 32 or len(owner_password) < 16:
                 path = scope.get("path", "")
-                status = 403 if path.startswith("/api/v1/analysis/analyst/") or (
-                    path.startswith("/api/v1/research/hourly/") and scope.get("method") == "GET"
-                ) else 404
-                await self._respond(send, status, _OWNER_AUTH_CONFIG_ERROR)
+                if path.startswith("/api/v1/analysis/analyst/"):
+                    await self._respond(send, 403, b'{"detail":{"error":"analyst_api_requires_private_mode","message":"The five-timeframe analyst API requires owner authentication."}}')
+                elif path.startswith("/api/v1/research/hourly/"):
+                    await self._respond(send, 403, _OWNER_AUTH_CONFIG_ERROR)
+                else:
+                    await self._respond(send, 404, _OWNER_AUTH_CONFIG_ERROR)
                 return
             if not verify_scanner_session(_owner_cookie(scope), secret=session_secret):
                 await self._respond(send, 401, _OWNER_AUTH_REQUIRED)
