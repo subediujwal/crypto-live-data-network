@@ -111,3 +111,8 @@ The Binance USD-M Futures adapter persists HTTP 403/418/429/451 and 5xx cooldown
 ## Worker recovery behavior
 
 The local worker now catches transient SQLite/store failures during stale-job recovery, job claiming and heartbeat updates. Recovery/claim errors use bounded exponential backoff and are logged; the worker thread remains alive and retries. Persistent database corruption still requires operator recovery and is tracked separately.
+
+
+## Corrupt scan-job database recovery
+
+At startup, a SQLite `DatabaseError` causes the scan-job database and any WAL/SHM sidecars to be moved to a timestamped `.corrupt-...` quarantine filename. A fresh empty database is created so the web application can boot, but scan-job operations and Binance research remain disabled with HTTP 503 until owner review. The quarantined file is preserved; no automatic attempt is made to repair or discard its contents.
