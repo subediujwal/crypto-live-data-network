@@ -719,16 +719,46 @@ def _cache_test_candles(limit=60):
     return candles
 
 
-def _cache_test_market(symbol, interval, limit):
-    return {
-        "exchange": "binance", "symbol": symbol.upper(), "timeframe": interval,
-        "source": "test Binance Spot candles", "source_url": "https://example.invalid",
-        "received_at": "2026-12-25T12:00:00+00:00",
-        "source_timestamp": "2026-12-25T11:59:59+00:00",
-        "timestamp_semantics": "test candle boundary",
+def _cache_test_market(symbol, interval, limit, exchange="binance"):
+    interval_ms = {"15m": 900_000, "1h": 3_600_000, "4h": 14_400_000, "6h": 21_600_000, "1d": 86_400_000}[interval]
+    delta = timedelta(milliseconds=interval_ms)
+    server_time = _TEST_SERVER_TIME or datetime.now(timezone.utc).replace(microsecond=0)
+    boundary_ms = (int(server_time.timestamp() * 1000) // interval_ms) * interval_ms
+    candle_boundary = datetime.fromtimestamp(boundary_ms / 1000, tz=timezone.utc)
+    candles = []
+    start = candle_boundary - delta * limit
+    for index in range(limit):
+        opened = start + delta * index
+        closed = (
+            opened + delta - timedelta(milliseconds=1)
+            if exchange == "binance" else opened + delta
+        )
+        candles.append({
+            "open": str(100 + index - 0.5), "high": str(102 + index),
+            "low": str(99 + index), "close": str(101 + index), "volume": "10",
+            "open_time": opened.isoformat(), "close_time": closed.isoformat(),
+            "is_closed": closed < server_time if exchange == "binance" else closed <= server_time,
+        })
+    market = {
+        "exchange": exchange, "symbol": symbol.upper(), "timeframe": interval,
+        "source": f"test {exchange} candles", "source_url": "https://example.invalid",
+        "received_at": server_time.isoformat(),
+        "timestamp_semantics": "test exchange-server-time candle boundary",
         "data_status": "timestamped_candles", "live_verified": False,
-        "candles": _cache_test_candles(limit),
+        "candles": candles,
     }
+    if exchange == "binance":
+        market.update({
+            "completion_time_reference": "exchange_server_time",
+            "completion_time_timestamp": server_time.isoformat(),
+        })
+    else:
+        market.update({
+            "source_timestamp": server_time.isoformat(),
+            "source_timestamp_ms": int(server_time.timestamp() * 1000),
+            "source_age_ms": 0,
+        })
+    return market
 
 
 def test_binance_analysis_route_caches_historical_candles(monkeypatch):
