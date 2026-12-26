@@ -112,6 +112,8 @@ def test_stale_market_data_withholds_score():
     result = build_coin_comparison(coin, btc, interval="1h", now=NOW)
     assert result["status"] == "stale"
     assert result["relative_strength"]["score"] is None
+    assert result["relative_returns"]["24h"]["status"] == "stale"
+    assert result["correlation"]["status"] == "stale"
 
 
 def test_insufficient_history_withholds_score():
