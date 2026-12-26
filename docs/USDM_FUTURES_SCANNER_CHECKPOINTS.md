@@ -13,7 +13,7 @@ The scanner checkpoints:
 - The shared request-weight total, progress stage and provider circuit-breaker state.
 - The final report, so a completed job can be read after a worker restart without another provider request.
 
-On resume, the scanner refreshes Binance server time before requesting more candles, reuses the original ranked universe, and rechecks selected ticker timestamps against the fresh server time. If the ticker snapshot is now stale, it preserves prior completed intervals but does not request new candles for that market.
+On resume, the scanner refreshes Binance server time before requesting more candles, reuses the original ranked universe, and rechecks selected ticker timestamps against the fresh server time. It also advances an in-process server-time estimate using a monotonic clock and rechecks ticker age before each symbol during a long sequential scan. If the ticker snapshot is stale, it preserves prior completed intervals but does not request new candles for that market. Completed checkpoints store one final-report copy rather than duplicating raw candles in both progress and result state.
 
 ## Provider and budget safety
 
