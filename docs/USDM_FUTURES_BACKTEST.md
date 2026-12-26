@@ -65,3 +65,8 @@ Tests use deterministic synthetic fixtures solely to verify arithmetic, validati
 - A settlement during the exit candle of an intrabar stop/target is omitted and counted as ambiguous because OHLC cannot establish whether the position was open at the settlement instant.
 - Funding at the exact entry timestamp is not charged.
 - Reports include funding paid/received, cashflow, events applied/omitted and `provided_completeness_unverified` provenance status. No source completeness is assumed.
+
+
+## Legacy engine policy
+
+`app.analysis.futures_walk_forward_backtest` is deprecated and retained only for compatibility/regression tests. New USD-M research must use `app.analysis.usdm_futures_backtest`. The legacy engine's stop-gap fill is corrected for safety, but it is not the canonical reference implementation.
