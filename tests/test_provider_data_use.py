@@ -45,3 +45,30 @@ def test_connectivity_flag_does_not_override_data_use_clearance(monkeypatch):
     monkeypatch.setenv("BINANCE_SPOT_DATA_USE_CLEARED", "false")
     with pytest.raises(ProviderDataUseError):
         require_provider_clearance("binance")
+
+
+def test_api_middleware_blocks_shared_research_cache_before_handler(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    monkeypatch.setenv("BINANCE_SPOT_DATA_USE_CLEARED", "true")
+    monkeypatch.setenv("BYBIT_DATA_USE_CLEARED", "false")
+    with TestClient(app) as client:
+        response = client.get("/api/v1/research/summary/BTCUSDT?interval=1h&limit=100")
+    assert response.status_code == 451
+    payload = response.json()["detail"]
+    assert payload["data_status"] == "blocked_by_policy"
+    assert payload["blocked_providers"] == ["bybit"]
+    assert payload["upstream_request_made"] is False
+
+
+def test_api_middleware_blocks_aggregator_cache_until_all_providers_cleared(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    monkeypatch.setenv("COINPAPRIKA_DATA_USE_CLEARED", "true")
+    monkeypatch.setenv("COINLORE_DATA_USE_CLEARED", "false")
+    with TestClient(app) as client:
+        response = client.get("/api/v1/coins/top-market-cap")
+    assert response.status_code == 451
+    assert response.json()["detail"]["blocked_providers"] == ["coinlore"]
