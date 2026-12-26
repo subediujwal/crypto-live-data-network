@@ -17,7 +17,7 @@ import time
 import uuid
 from typing import Callable
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 MAX_PAYLOAD_BYTES = 32_768
 MAX_CHECKPOINT_BYTES = 16_777_216
 MAX_CANDLE_SECTION_BYTES = 1_000_000
@@ -276,12 +276,6 @@ class ScanJobStore:
         connection.execute("PRAGMA foreign_keys=ON")
         return connection
 
-    def check_ready(self) -> bool:
-        """Check that the configured job store can execute a trivial read."""
-        with self._connect() as db:
-            row = db.execute("SELECT 1").fetchone()
-            return row is not None and row[0] == 1
-
     def _initialize(self):
         with self._lock, self._connect() as db:
             db.execute("PRAGMA journal_mode=WAL")
@@ -316,14 +310,68 @@ class ScanJobStore:
                     PRIMARY KEY(scan_id, symbol, interval)
                 )
             """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS provider_cooldowns (
+                    provider TEXT PRIMARY KEY,
+                    cooldown_until_ms INTEGER NOT NULL,
+                    status_code INTEGER,
+                    reason TEXT NOT NULL DEFAULT '',
+                    updated_at TEXT NOT NULL
+                )
+            """)
             db.execute("CREATE TABLE IF NOT EXISTS scan_job_schema (version INTEGER NOT NULL)")
             row = db.execute("SELECT version FROM scan_job_schema LIMIT 1").fetchone()
             if row is None:
                 db.execute("INSERT INTO scan_job_schema(version) VALUES (?)", (SCHEMA_VERSION,))
-            elif row["version"] == 1:
+            elif row["version"] in (1, 2):
                 db.execute("UPDATE scan_job_schema SET version=?", (SCHEMA_VERSION,))
             elif row["version"] != SCHEMA_VERSION:
                 raise RuntimeError("Unsupported scan-job database schema version.")
+
+
+    def get_provider_cooldown(self, provider: str, *, now_ms: int | None = None) -> dict | None:
+        """Return an active persisted provider cooldown, pruning expired entries."""
+        normalized = str(provider or "").strip().lower()
+        if not normalized:
+            raise ValueError("provider is required")
+        now = int(time.time() * 1000) if now_ms is None else int(now_ms)
+        with self._lock, self._connect() as db:
+            row = db.execute(
+                "SELECT provider, cooldown_until_ms, status_code, reason, updated_at "
+                "FROM provider_cooldowns WHERE provider=?",
+                (normalized,),
+            ).fetchone()
+            if row is None:
+                return None
+            if int(row["cooldown_until_ms"]) <= now:
+                db.execute("DELETE FROM provider_cooldowns WHERE provider=?", (normalized,))
+                return None
+            return dict(row)
+
+    def set_provider_cooldown(
+        self, provider: str, cooldown_until_ms: int, status_code: int | None, reason: str
+    ) -> None:
+        normalized = str(provider or "").strip().lower()
+        until_ms = int(cooldown_until_ms)
+        if not normalized or until_ms <= 0:
+            raise ValueError("provider and positive cooldown_until_ms are required")
+        with self._lock, self._connect() as db:
+            db.execute("""
+                INSERT INTO provider_cooldowns(provider, cooldown_until_ms, status_code, reason, updated_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(provider) DO UPDATE SET
+                    cooldown_until_ms=MAX(provider_cooldowns.cooldown_until_ms, excluded.cooldown_until_ms),
+                    status_code=excluded.status_code,
+                    reason=excluded.reason,
+                    updated_at=excluded.updated_at
+            """, (normalized, until_ms, status_code, str(reason or "")[:500], utc_now()))
+
+    def clear_provider_cooldown(self, provider: str) -> None:
+        normalized = str(provider or "").strip().lower()
+        if not normalized:
+            raise ValueError("provider is required")
+        with self._lock, self._connect() as db:
+            db.execute("DELETE FROM provider_cooldowns WHERE provider=?", (normalized,))
 
     def create_or_get(self, payload: dict, request_key: str | None = None) -> tuple[dict, bool]:
         payload_json = _json_bytes(payload, MAX_PAYLOAD_BYTES)
@@ -607,7 +655,7 @@ class ActiveScanExists(RuntimeError):
 
 
 class ScanJobWorker:
-    """One worker thread per process; the configured store coordinates claims across instances when supported."""
+    """One background worker thread; no cross-process coordination is provided."""
 
     def __init__(
         self,
@@ -682,13 +730,3 @@ class ScanJobWorker:
             finally:
                 heartbeat_stop.set()
                 heartbeat_thread.join(timeout=1.0)
-
-def create_scan_job_store():
-    """Build the explicitly configured scan-job backend; never silently fall back."""
-    backend = os.getenv("SCAN_JOB_STORAGE", "sqlite").strip().lower()
-    if backend == "sqlite":
-        return ScanJobStore()
-    if backend == "postgres":
-        from app.postgres_scan_jobs import PostgresScanJobStore
-        return PostgresScanJobStore()
-    raise RuntimeError("SCAN_JOB_STORAGE must be either 'sqlite' or 'postgres'.")
