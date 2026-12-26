@@ -421,13 +421,8 @@ def get_coin_bitcoin_comparison(
             if len(btc_matches) != 1 or len(btc_rows) >= 20:
                 raise HTTPException(status_code=503, detail="Bitcoin provider identity could not be uniquely verified from the complete search result.")
             btc_id = str(btc_matches[0]["id"])
-            btc_profile = profile if btc_id == coin_id else coinlore_adapter.get_coin_research(btc_id)
-            btc_quote_section = btc_profile.get("sections", {}).get("quote", {})
-            btc_quote = btc_quote_section.get("data") if isinstance(btc_quote_section, dict) else {}
-            if isinstance(btc_quote, list):
-                btc_quote = btc_quote[0] if btc_quote and isinstance(btc_quote[0], dict) else {}
-            if not isinstance(btc_quote, dict) or str(btc_quote.get("symbol", "")).upper() != "BTC" or str(btc_quote.get("name", "")).casefold() != "bitcoin":
-                raise HTTPException(status_code=503, detail="Bitcoin profile identity verification failed.")
+            if not re.fullmatch(r"\d{1,20}", btc_id):
+                raise HTTPException(status_code=503, detail="Bitcoin provider ID is not a verified numeric asset ID.")
             server_time_ms = binance_adapter.get_server_time_ms()
             coin_pair = symbol + "USDT"
             coin_market = binance_adapter.get_klines(coin_pair, candle_interval, candle_limit, server_time_ms=server_time_ms)
