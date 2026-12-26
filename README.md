@@ -59,6 +59,8 @@ Recent-trade endpoints mark an observation verified only when the exchange event
 - `GET /api/v1/analysis/analyst/BTCUSDT` — private-mode-only five-timeframe research (15m, 1h, 4h, 6h, 1d), with fresh Binance, Bybit Spot and Coinbase recent-trade observations, quote/event-time alignment, and explicit partial-data states. Requires `APP_ACCESS_MODE=private` plus HTTP Basic authentication; the shared process-local budget is 3 requests per 60 seconds. Research only; no order execution.
 - `GET /docs` and `GET /openapi.json` — interactive and machine-readable API contracts.
 
+- `app/analysis/universe_technical.py` — pure, fail-closed 1h/4h/1d candidate technical ranking for supplied Binance candle bundles. Requires at least 200 sequential, closed candles per timeframe, exchange-server-time completion metadata, fresh receipts, OHLCV consistency, and positive venue quote volume. Reuses existing RSI/MACD/ATR/EMA20/EMA50 calculations and adds EMA200, volume expansion, ATR-percent, liquidity, directional trend/momentum, timeframe-agreement and data-quality components. This is a research shortlist helper only: it always returns `signal=HOLD` and `signal_eligible=false`; no scan worker invokes it yet.
+
 ## Deployment
 - API/dashboard: https://crypto-live-data-network-api.onrender.com
 - Render dashboard: https://dashboard.render.com/web/srv-dcme15bl550s738dak50
