@@ -15,7 +15,7 @@ The repository already contains:
 - Per-asset research profiles.
 - Separate venue-specific market-data adapters and multi-timeframe technical-analysis logic.
 
-The missing feature is a safe, auditable bridge from the broad asset catalogue to confirmed, tradable spot pairs and then to a ranked candidate list. A pure screening module and regression tests have been added on this branch. It is not yet wired to exchange HTTP adapters or an API route, and it has not scanned any live assets.
+The missing feature is a safe, auditable bridge from the broad asset catalogue to confirmed, tradable spot pairs and then to a ranked candidate list. A pure screening module, a bounded Binance bulk-snapshot adapter, a private API route that is disabled by default, and regression tests have been added on this branch. The route is wired but has not been enabled or used for a live scan.
 
 ## Changes on this branch
 
@@ -38,7 +38,10 @@ It then:
 
 It deliberately does not calculate technical indicators or issue BUY/SELL/HOLD decisions.
 
-### `tests/test_universe_scanner.py`
+### `app/exchanges/binance.py` and `app/main.py`
+Adds a cached 30-second, two-request Binance Spot snapshot (`exchangeInfo` plus `ticker/24hr`) and `POST /api/v1/research/universe/scan`. The API requires `APP_ACCESS_MODE=private`, valid owner Basic authentication through the existing middleware, an explicit `UNIVERSE_SCAN_BINANCE_ENABLED=true` setting, and an already-complete fresh cached CoinLore Top 10,000 snapshot. It never starts the 100-page CoinLore refresh itself. Binance 403/418/429/451 errors are preserved and no alternate venue is attempted. The result remains first-pass screening only.
+
+### `tests/test_universe_scanner.py`, `tests/test_binance_adapter.py`, and `tests/test_app_features.py`
 Adds deterministic fixture coverage for:
 - Liquidity ranking and exact counts.
 - Ambiguous symbols and duplicate asset IDs.
@@ -50,8 +53,8 @@ Adds deterministic fixture coverage for:
 
 ## Critical integration and release blockers
 
-1. **No live integration yet.** The module currently accepts normalized inputs; it does not fetch CoinLore, Binance, Bybit or any other provider.
-2. **Provider permission gate.** PR #121 and the provider audit record that Binance Spot/Futures, Bybit and Coinbase access should remain disabled pending written terms clarification for the hosted ChatGPT-assisted use. This branch does not bypass that gate or make provider calls.
+1. **No live scan yet.** The private route and Binance adapter are wired, but the route is disabled by default and no provider call or live scan has been made.
+2. **Provider permission gate.** The new route requires a separate `UNIVERSE_SCAN_BINANCE_ENABLED=true` flag (default false) and private app mode. PR #121 and the provider audit record that Binance Spot/Futures, Bybit and Coinbase access should remain disabled pending written terms clarification for the hosted ChatGPT-assisted use. This branch does not enable the flag or make provider calls.
 3. **Catalogue scope.** The existing Top 10,000 snapshot is not the same as all assets in the global catalogue. The exact number of discovered, uniquely identified assets must be measured from the actual catalogue response; no 10,000+ coverage claim is made here.
 4. **Venue coverage.** A first integration should discover active spot markets from one permitted venue, preserve venue identity, and never infer a tradable pair from a ticker symbol alone. Multi-venue support should follow only after each source is cleared and tested.
 5. **Deep verification.** The shortlist must be passed to a bounded second stage that retrieves completed 1h, 4h and 6h candles from one venue, validates continuity/freshness, and uses a fresh same-venue trade before any conditional scenario is considered.
@@ -60,7 +63,7 @@ Adds deterministic fixture coverage for:
 ## Proposed staged delivery
 
 - **Stage 1 — implemented on this branch:** Pure deterministic screening and exact accounting.
-- **Stage 2 — next:** Add a provider-gated, read-only snapshot collector and API endpoint. Use the existing cached Top 10,000 snapshot only; do not trigger the 100-page refresh implicitly. Return a clear not-ready response when the snapshot is absent or stale.
+- **Stage 2 — implemented on this branch:** Add a provider-gated, owner-only read-only API route and a 30-second cached two-request Binance Spot snapshot collector. It uses the existing cached Top 10,000 snapshot only; it does not trigger the 100-page refresh implicitly and returns a clear not-ready response when the snapshot is absent.
 - **Stage 3:** Confirm written provider permission and enable one venue only after explicit owner configuration. Fetch exchange market metadata and 24h tickers with bounded requests, cache and exact source timestamps.
 - **Stage 4:** Deep-analyse only the strongest bounded shortlist (for example, 10–20), with 1h/4h/6h same-venue completed candles and fresh event-time trade checks.
 - **Stage 5:** Publish an audit report containing discovered, identity-valid, pair-matched, stale, filtered, failed, eligible, deeply analysed and final-shortlist counts. Never label partial scans complete.
@@ -68,10 +71,10 @@ Adds deterministic fixture coverage for:
 ## Verification record
 
 - Source files and existing Top 10,000/global-catalogue routes were inspected on GitHub `main`.
-- Pure screening implementation and regression tests were committed to the feature branch.
-- **Automated test execution: NOT VERIFIED.** No pytest result is claimed.
-- **Live provider scan: NOT RUN.**
-- **API endpoint integration: NOT IMPLEMENTED.**
+- Pure screening implementation, Binance snapshot collector, private provider-gated API route, README contract and regression tests were committed to the feature branch.
+- **Automated test execution: NOT VERIFIED.** The exact-head GitHub Actions run failed before exposing any job steps (`steps=[]`); no pytest or syntax-check step ran. No test pass is claimed.
+- **Live provider scan: NOT RUN.** The provider flag remains default-off and no exchange endpoint was called.
+- **API endpoint integration: IMPLEMENTED IN THE DRAFT BRANCH; NOT LIVE-VERIFIED.**
 - **Production deployment: NOT PERFORMED.**
 - **Merge: NOT PERFORMED.**
 - No paid service, subscription, secret, exchange account, order endpoint or automated trading capability was added.
