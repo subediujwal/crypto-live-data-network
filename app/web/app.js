@@ -20,8 +20,30 @@ document.addEventListener("error",event=>{
  img.remove();
 },true);
 
-async function get(path,{timeoutMs=15000}={}){const controller=new AbortController();const duration=Math.max(1000,Number(timeoutMs)||15000);const timer=setTimeout(()=>controller.abort(),duration);try{const r=await fetch(API+path,{cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json"},signal:controller.signal});let body={};try{body=await r.json();}catch{}if(!r.ok){const detail=body.detail;const retryAfter=Number(r.headers.get("Retry-After")||detail?.retry_after_seconds||detail?.retry_after||body.retry_after_seconds||0);const message=detail?.error||detail?.message||(typeof detail==="string"?detail:"Request failed (HTTP "+r.status+")");const error=new Error(retryAfter>0?message+" Retry in "+retryAfter+" seconds.":message);error.status=r.status;error.retryAfter=retryAfter;error.setup=detail?.setup;throw error;}return body;}catch(error){if(error?.name==="AbortError")throw new Error("Request timed out after "+Math.round(duration/1000)+" seconds.");throw error;}finally{clearTimeout(timer);}}
-async function post(path,{timeoutMs=15000,headers={}}={}){
+async function get(path,{timeoutMs=15000,retryAuth=true}={}){
+ const controller=new AbortController();
+ const duration=Math.max(1000,Number(timeoutMs)||15000);
+ const timer=setTimeout(()=>controller.abort(),duration);
+ try{
+  const response=await fetch(API+path,{cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json"},signal:controller.signal});
+  let body={};try{body=await response.json();}catch{}
+  if(!response.ok){
+   const detail=body.detail;
+   if(retryAuth&&response.status===401&&detail?.error==="scanner_owner_auth_required"){
+    if(await ensureScannerOwnerLogin())return get(path,{timeoutMs,retryAuth:false});
+   }
+   const retryAfter=Number(response.headers.get("Retry-After")||detail?.retry_after_seconds||detail?.retry_after||body.retry_after_seconds||0);
+   const message=detail?.error||detail?.message||(typeof detail==="string"?detail:"Request failed (HTTP "+response.status+")");
+   const error=new Error(retryAfter>0?message+" Retry in "+retryAfter+" seconds.":message);
+   error.status=response.status;error.retryAfter=retryAfter;error.setup=detail?.setup;throw error;
+  }
+  return body;
+ }catch(error){
+  if(error?.name==="AbortError")throw new Error("Request timed out after "+Math.round(duration/1000)+" seconds.");
+  throw error;
+ }finally{clearTimeout(timer);}
+}
+async function post(path,{timeoutMs=15000,headers={},retryAuth=true}={}){
  const controller=new AbortController();
  const duration=Math.max(1000,Number(timeoutMs)||15000);
  const timer=setTimeout(()=>controller.abort(),duration);
@@ -30,6 +52,9 @@ async function post(path,{timeoutMs=15000,headers={}}={}){
   let body={};try{body=await response.json();}catch{}
   if(!response.ok){
    const detail=body.detail;
+   if(retryAuth&&response.status===401&&detail?.error==="scanner_owner_auth_required"){
+    if(await ensureScannerOwnerLogin())return post(path,{timeoutMs,headers,retryAuth:false});
+   }
    const message=detail?.error||detail?.message||(typeof detail==="string"?detail:"Request failed (HTTP "+response.status+")");
    const error=new Error(message);error.status=response.status;error.activeScan=detail?.active_scan;throw error;
   }
@@ -39,7 +64,6 @@ async function post(path,{timeoutMs=15000,headers={}}={}){
   throw error;
  }finally{clearTimeout(timer);}
 }
-
 async function loadHealth(){try{const [health,quality]=await Promise.all([get("/api/v1/health"),get("/api/v1/data-quality")]);$("api-health").textContent=health.status.toUpperCase();$("venue-count").textContent=quality.sources_configured;$("network-status").textContent="API online";$("status-copy").textContent=quality.message||"Source status loaded. Review each feed's limitations.";}catch(e){$("network-status").textContent="API unavailable";$("api-health").textContent="Unavailable";$("status-copy").textContent=e.message;}}
 
 const HOURLY_RESEARCH_URL="/api/v1/research/hourly/latest";
@@ -967,7 +991,7 @@ function openResource(id){
  if(id==="futures-research"){$("futures-research-status").textContent="Ready. Press Load Futures research to request a fresh snapshot; no data is fetched automatically.";}
  if(id==="futures-market-scanner"){$("futures-scan-job-status").textContent="On-demand only. Requires private owner mode and explicit data-use clearance; no scan is started automatically.";updateFuturesScanBudget();}
  if(id==="market-signals")$("market-signal-status").textContent="Ready. Enter a Binance Spot pair and request a source-verified three-timeframe report.";
- if(id==="market-scanner"){refreshScannerCooldown();loadLatestScannerJob();}
+ if(id==="market-scanner"){ensureScannerOwnerLogin().then(ok=>{if(ok){refreshScannerCooldown();loadLatestScannerJob();}else scannerMessage("Owner sign-in is required before scanner status or results can be viewed.");}).catch(error=>scannerMessage(error.message));}
  if(id==="markets")loadGlobalCoins();
  if(id==="top-coins")loadTopCoins();
  if(id==="overview"){loadHealth();loadPrices();}
@@ -1154,16 +1178,41 @@ let scannerActiveJobId=null;
 let scannerPollTimer=null;
 let scannerRequestBusy=false;
 
-async function scannerRequest(path,options={}){
+let scannerOwnerLoginPromise=null;
+async function ensureScannerOwnerLogin(){
+ if(scannerOwnerLoginPromise)return scannerOwnerLoginPromise;
+ scannerOwnerLoginPromise=(async()=>{
+  const statusResponse=await fetch(API+"/api/v1/scanner/auth/session",{cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json"}});
+  let status={};try{status=await statusResponse.json();}catch{}
+  if(!statusResponse.ok){
+   const detail=status.detail;
+   throw new Error(detail?.message||detail?.error||"Scanner sign-in status is unavailable (HTTP "+statusResponse.status+").");
+  }
+  if(status.authenticated){const logout=$("scanner-owner-logout");if(logout)logout.hidden=false;return true;}
+  const password=window.prompt("Enter the Crypto Live Data Network owner password to unlock private scanner research:");
+  if(password===null||password.length===0)return false;
+  const response=await fetch(API+"/api/v1/scanner/auth/login",{method:"POST",cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json","Content-Type":"application/json","X-Requested-With":"XMLHttpRequest"},body:JSON.stringify({password})});
+  let body={};try{body=await response.json();}catch{}
+  if(!response.ok){const detail=body.detail;throw new Error(typeof detail==="string"?detail:detail?.message||"Owner sign-in failed (HTTP "+response.status+").");}
+  const logout=$("scanner-owner-logout");if(logout)logout.hidden=false;
+  return true;
+ })().finally(()=>{scannerOwnerLoginPromise=null;});
+ return scannerOwnerLoginPromise;
+}
+async function scannerRequest(path,options={},retryAuth=true){
  const response=await fetch(API+path,{
   ...options,
   cache:"no-store",
-  headers:{Accept:"application/json",...(options.headers||{})}
+  credentials:"same-origin",
+  headers:{Accept:"application/json","X-Requested-With":"XMLHttpRequest",...(options.headers||{})}
  });
  let body={};
  try{body=await response.json();}catch{}
  if(!response.ok){
   const detail=body.detail;
+  if(retryAuth&&response.status===401&&detail?.error==="scanner_owner_auth_required"){
+   if(await ensureScannerOwnerLogin())return scannerRequest(path,options,false);
+  }
   const message=detail?.message||detail?.error||(typeof detail==="string"?detail:"Scanner request failed (HTTP "+response.status+").");
   const error=new Error(message);
   error.status=response.status;
@@ -1404,6 +1453,13 @@ async function startWholeMarketScan(options={}){
  }
 }
 if($("scanner-run"))$("scanner-run").addEventListener("click",startWholeMarketScan);
+if($("scanner-owner-logout"))$("scanner-owner-logout").addEventListener("click",async()=>{
+ try{
+  const response=await fetch(API+"/api/v1/scanner/auth/logout",{method:"POST",cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json","X-Requested-With":"XMLHttpRequest"}});
+  if(!response.ok)throw new Error("Sign out failed (HTTP "+response.status+").");
+  $("scanner-owner-logout").hidden=true;stopScannerAutoLoop("Signed out. Sign in again to access scanner results.");scannerSetStatus("OWNER SIGN-IN REQUIRED");
+ }catch(error){scannerMessage(error.message);}
+});
 if($("scanner-stop"))$("scanner-stop").addEventListener("click",()=>{stopScannerAutoLoop("Automatic scanning stopped. The current scan, if any, will finish, but no further scan will start.");refreshScannerCooldown();});
 if(scannerAutoLoopEnabled){setScannerAutoLoopEnabled(true);}
 
