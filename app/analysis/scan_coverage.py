@@ -102,12 +102,9 @@ def build_scan_coverage(
 ) -> dict:
     """Build the nine-stage measured funnel; unmeasured stages remain null."""
     scan = scan if isinstance(scan, dict) else {}
-    asset = scan.get("asset_universe") if isinstance(scan.get("asset_universe"), dict) else {}
+    pair_universe = scan.get("binance_pair_universe") if isinstance(scan.get("binance_pair_universe"), dict) else {}
     venue = scan.get("venue_snapshot") if isinstance(scan.get("venue_snapshot"), dict) else {}
-    counts = scan.get("counts") if isinstance(scan.get("counts"), dict) else {}
     quote = scan.get("quote_asset") or "USDT"
-    thresholds = scan.get("thresholds") if isinstance(scan.get("thresholds"), dict) else {}
-    asset_time = asset.get("received_at")
     venue_time = venue.get("received_at")
     scan_started = scan.get("scan_started_at")
     results = deep.get("results") if isinstance(deep, dict) and isinstance(deep.get("results"), list) else []
@@ -116,43 +113,38 @@ def build_scan_coverage(
     started = scan_started or (deep.get("started_at") if isinstance(deep, dict) else None)
 
     coverage = {
-        "1_discovered_global": _stage(
-            asset.get("raw_asset_row_count"),
-            source=asset.get("source") or "coinlore",
-            method="raw catalogue rows before invalid-row and duplicate-ID rejection",
-            measured_at=asset_time,
-        ),
-        "2_verified_identity": _stage(
-            asset.get("discovered_asset_count"),
-            source=asset.get("source") or "coinlore",
-            method="unique valid provider identities after exact catalogue accounting",
-            measured_at=asset_time,
-        ),
-        "3_mapped_to_exchange_market": _stage(
-            counts.get("asset_symbols_with_spot_pair"),
-            source="CoinLore identity catalogue + Binance Spot exchangeInfo",
-            method="unique non-ambiguous asset symbols mapped to a TRADING Spot market for the requested quote asset",
+        "1_discovered_market_rows": _stage(
+            pair_universe.get("market_rows_received"),
+            source="Binance Spot exchangeInfo",
+            method="raw exchange market rows returned by the venue metadata snapshot",
             measured_at=venue_time,
-            exchange="binance_spot",
         ),
-        "4_valid_trading_pair": _stage(
-            counts.get("valid_trading_assets"),
-            source="CoinLore identity catalogue + Binance Spot exchangeInfo and 24h ticker",
-            method="unique assets with a fresh identity, confirmed TRADING Spot market and one matching ticker row",
+        "2_valid_market_rows": _stage(
+            pair_universe.get("valid_market_rows"),
+            source="Binance Spot exchangeInfo",
+            method="market rows with structurally valid symbol, base asset and quote asset fields",
+            measured_at=venue_time,
+        ),
+        "3_active_spot_quote_markets": _stage(
+            pair_universe.get("active_spot_quote_markets"),
+            source="Binance Spot exchangeInfo",
+            method="TRADING Spot-enabled markets with the requested quote asset and valid base+quote symbol",
             measured_at=venue_time,
             quote_asset=quote,
         ),
-        "5_liquidity_passed": _stage(
-            counts.get("eligible_assets"),
-            source="Binance Spot 24h ticker plus optional CoinLore market cap",
-            method="unique assets with positive last price and quote volume meeting the configured threshold",
+        "4_eligible_pairs_discovered": _stage(
+            pair_universe.get("eligible_pairs_discovered"),
+            source="Binance Spot exchangeInfo",
+            method="unique eligible active pairs after stablecoin, leveraged-token and duplicate-symbol exclusions",
             measured_at=venue_time,
-            min_quote_volume_24h=(
-                thresholds.get("min_quote_volume", min_quote_volume)
-            ),
-            min_market_cap_usd=(
-                thresholds.get("min_market_cap_usd", min_market_cap_usd)
-            ),
+        ),
+        "5_pairs_included_in_scan": _stage(
+            pair_universe.get("pairs_returned"),
+            source="Binance Spot exchangeInfo",
+            method="eligible pairs included in the bounded scanner universe after the maximum-pair cap",
+            measured_at=venue_time,
+            max_pairs=10_000,
+            discovery_status=pair_universe.get("discovery_status"),
         ),
     }
 
@@ -165,7 +157,7 @@ def build_scan_coverage(
         "7_successfully_analyzed": (
             "universe technical analysis pipeline",
             "unique assets with complete timeframe data and a recorded ranked or hold_no_alignment technical result",
-            {"analysis_scope": "bounded deep-analysis shortlist"},
+            {"analysis_scope": "bounded direct Binance pair-universe analysis; maximum 500 pairs per job"},
         ),
         "8_passed_final_verification": (
             "Binance Spot fresh OHLCV refetch and recent public trade",
