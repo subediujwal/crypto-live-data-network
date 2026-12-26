@@ -26,7 +26,7 @@ async function post(path,{timeoutMs=15000,headers={}}={}){
  const duration=Math.max(1000,Number(timeoutMs)||15000);
  const timer=setTimeout(()=>controller.abort(),duration);
  try{
-  const response=await fetch(API+path,{method:"POST",cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json",...headers},signal:controller.signal});
+  const response=await fetch(API+path,{method:"POST",cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json","X-Requested-With":"XMLHttpRequest",...headers},signal:controller.signal});
   let body={};try{body=await response.json();}catch{}
   if(!response.ok){
    const detail=body.detail;
