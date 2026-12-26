@@ -762,3 +762,14 @@ test("stopping continuous scanner clears its pending automatic restart", () => {
   assert.equal(timers.size, 0);
   assert.equal(starts, 0);
 });
+
+
+test("scanner owner sessions reauthenticate protected reads and writes after expiry", () => {
+  assert.ok(source.includes("async function ensureScannerOwnerLogin()"));
+  assert.ok(source.includes("/api/v1/scanner/auth/session"));
+  assert.ok(source.includes("/api/v1/scanner/auth/login"));
+  assert.ok(source.includes("/api/v1/scanner/auth/logout"));
+  assert.ok(source.includes('async function get(path,{timeoutMs=15000,retryAuth=true}={})'));
+  assert.ok(source.includes('async function post(path,{timeoutMs=15000,headers={},retryAuth=true}={})'));
+  assert.ok(source.includes('if(retryAuth&&response.status===401&&detail?.error==="scanner_owner_auth_required")'));
+});
