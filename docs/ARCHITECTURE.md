@@ -46,7 +46,7 @@
 - `GET /docs` and `/openapi.json`: interactive and machine-readable API contract.
 
 ## Private AI memory workspace
-- app/memory/store.py serializes one bounded JSON snapshot, encrypts it with Fernet authenticated symmetric encryption, and stores only ciphertext in the dedicated private private-ai-memory-store GitHub branch.
+- app/memory/store.py serializes one bounded JSON snapshot, encrypts it with Fernet authenticated symmetric encryption, and stores only ciphertext in a branch of a separate private GitHub repository. The current project repository is public, so the store's visibility guard blocks access until an owner-created private repository is configured.
 - app/memory/api.py exposes owner-only CRUD/search/status endpoints under /api/v1/private-memory/; private mode and the existing Basic-auth middleware are required. Mutations also require the same-origin request header, and requests receive no-store caching headers.
 - The GitHub fine-grained token is kept in the application environment and should have Contents read/write permission for this repository only. The Fernet key is a separate server-side secret and must be backed up outside Git. Neither secret is committed or returned by any endpoint.
 - GitHub blob SHA is used as an optimistic concurrency token. Stale concurrent writes are rejected with HTTP 409. A bounded process-local lock serializes writes within one process; GitHub SHA checks protect against other instances.
@@ -64,11 +64,11 @@
 - No application database, durable market-data collector, persistent volume, or always-on worker is configured.
 - `scripts/publish_hourly_research.py` can call the research API and write a latest report plus a bounded 24-run history to `docs/research/`.
 - The current `.github/workflows/hourly-research.yml` has only `workflow_dispatch`; it is a manual workflow, not an active hourly schedule.
-- The GitHub repository is private. Anonymous clients cannot fetch its raw research JSON files. The dashboard's current static report URL is therefore not a verified public delivery path.
+- The GitHub project repository is public. The dashboard's hourly report proxy still uses a server-side token, but repository source is not private; do not claim otherwise.
 - A pure five-timeframe analyst report contract and regression tests now exist under `app/analysis/analyst.py`; the module is not yet wired into an API route. No scanner, signal lifecycle, archive reader or recurring scan route is integrated. Old PR branches contain a proposed scanner/archive design that still requires a fresh architecture and security review before porting.
 
 ## Security, licensing and deployment
-- The GitHub source repository is private.
+- The GitHub source repository is currently public.
 - The Render service's currently inspected IP allowlist is `0.0.0.0/0`, so the hosted dashboard/API is publicly reachable. Repository privacy does not make the Render service private.
 - `app/security.py` provides configurable `APP_ACCESS_MODE=public|private` access control. Private mode requires a strong server-side `APP_ACCESS_PASSWORD` and protects all dashboard/static/API paths except `/api/v1/health`; invalid or incomplete private configuration fails closed. The default remains public to preserve current behaviour until the owner chooses and configures a mode.
 - The user's private-versus-public website preference remains unresolved. No Render environment variable or IP allowlist was changed; the hosted service remains publicly reachable. Do not change production access controls without explicit owner direction.
