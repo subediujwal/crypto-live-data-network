@@ -60,7 +60,14 @@ def test_dashboard_and_static_assets_are_served():
     assert "loadHealth();loadHourlyResearch();loadPrices();loadTopCoins();loadTop1000();loadGlobalCoins();loadExchangeSnapshots();loadHomeSignal();" not in script.text
 
 
+def _enable_private_futures_research(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setattr(main_module, "BINANCE_USDM_FUTURES_SCAN_ENABLED", True)
+    monkeypatch.setattr(main_module, "BINANCE_USDM_FUTURES_DATA_USE_CLEARED", True)
+
+
 def test_binance_futures_research_route_is_read_only_and_on_demand(monkeypatch):
+    _enable_private_futures_research(monkeypatch)
     from app import main
 
     class FakeAdapter:
@@ -85,6 +92,7 @@ def test_binance_futures_research_route_is_read_only_and_on_demand(monkeypatch):
 
 
 def test_binance_futures_research_route_preserves_upstream_http_451(monkeypatch):
+    _enable_private_futures_research(monkeypatch)
     class RestrictedAdapter:
         def get_research(self, symbol, interval="1h", limit=100):
             raise main_module.BinanceFuturesResearchError(
@@ -99,7 +107,8 @@ def test_binance_futures_research_route_preserves_upstream_http_451(monkeypatch)
     assert response.json()["detail"]["data_status"] == "unavailable"
 
 
-def test_binance_futures_research_route_rejects_invalid_symbols():
+def test_binance_futures_research_route_rejects_invalid_symbols(monkeypatch):
+    _enable_private_futures_research(monkeypatch)
     response = client.get("/api/v1/research/binance-futures/BTCUSDT!")
     assert response.status_code == 422
 
