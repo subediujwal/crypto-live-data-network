@@ -26,6 +26,7 @@ from app.analysis.universe_pipeline import analyze_liquidity_shortlist
 from app.analysis.scan_coverage import build_scan_coverage
 from app.analysis.scanner_backtest import run_walk_forward_backtest
 from app.cache import TTLCache
+from app.memory.api import PrivateMemoryNoStoreMiddleware, router as private_memory_router
 from app.security import AccessControlMiddleware
 from app.request_budget import GlobalRequestBudgetMiddleware
 from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
@@ -89,8 +90,8 @@ ALLOWED_CORS_ORIGINS = [
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_CORS_ORIGINS,
-    allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Accept", "Content-Type", "Authorization", "Idempotency-Key", "X-Requested-With"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Accept", "Content-Type", "Authorization", "Idempotency-Key", "X-Requested-With", "X-CLDN-Memory-Request"],
     expose_headers=["Retry-After"],
     allow_credentials=False,
     max_age=600,
@@ -130,7 +131,9 @@ class ScannerNoStoreMiddleware:
 # Register after CORS so the scanner privacy headers also cover CORS, auth,
 # request-budget, validation and handled storage errors.
 app.add_middleware(ScannerNoStoreMiddleware)
+app.add_middleware(PrivateMemoryNoStoreMiddleware)
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+app.include_router(private_memory_router)
 
 def _find_request_budget_middleware(app_instance):
     current = app_instance.middleware_stack
