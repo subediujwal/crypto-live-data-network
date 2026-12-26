@@ -691,3 +691,22 @@ Implementation branch is draft work only; the live site is unchanged.
 - A prior CI issue was caused by test assertions expecting the old text-search resolver and old error strings; tests were updated to validate exact ID/name/symbol identity and complete-catalogue snapshot consistency rather than weakening production identity checks.
 - The current Render service remains on main, auto-deploy off, with no environment variables and no new deployment. Runtime/browser verification remains outstanding.
 - Public exposure remains blocked pending provider redistribution rights. The existing Basic Auth private-access option is available for an owner-only personal research deployment, but do not silently switch the currently public site to private. Obtain explicit owner choice and required password handling before changing access mode.
+
+## 2026-12-26 — Scanner coverage and privacy hardening
+
+- [x] Emit first-pass measured stages 1–5 and null for unmeasured stages 6–9.
+- [x] Emit full nine-stage coverage for analyze/job reports with monotonicity enforcement and explicit aggregate decision denominator.
+- [x] Deduplicate multiple venue pairs by asset identity, retaining highest-liquidity pair for downstream analysis.
+- [x] Verify final same-venue candle refetch completeness separately from refetch attempt.
+- [x] Apply no-store/no-cache to all private scanner job API paths and test successful and handled error responses.
+- [x] Exact-head CI 94023d8c5ee5af7fd475594507468427b3957ecb: 361 backend tests passed (5 warnings), 28 frontend tests passed, app.js syntax passed.
+- [ ] Run a real provider-backed 10,000-asset scan after owner grants written provider-use permission; no live scan has been performed.
+- [ ] Configure authorized persistent storage if scan-job history must survive Render Free restarts.
+
+
+## Final exact-head CI checkpoint — 2026-12-26
+
+- Latest documented scanner feature head: 74e4fe252f7d6265074b6f79d98927f711c5a99d.
+- Actions runs 51896087946 and 51896083086 both passed: 361 backend tests passed, 5 non-blocking deprecation warnings; 28 frontend tests passed, 0 failed; app.js syntax check passed.
+- The latest tested head includes the coverage contract, unique-asset deduplication, scan completion timestamps, fresh candle-refetch completeness, SQLite job-ID propagation, no-store middleware and the documentation updates.
+- No real provider-backed 10,000-asset scan was run; provider flags remain disabled. SQLite durability still requires an authorized persistent volume. Private AI memory remains blocked until a separate private repo exists.
