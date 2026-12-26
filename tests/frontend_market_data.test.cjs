@@ -426,7 +426,7 @@ test("homepage does not hardcode market prices or claim global market cap", () =
 test("homepage CoinPaprika rows resolve by exact name and symbol against a consistent full catalogue", () => {
   assert.match(source, /async function resolveCoinLoreDirectoryIdentity\(symbol,name\)/);
   assert.match(source, /const catalogueStamp=first\.catalogue_received_at\|\|null/);
-  assert.match(source, /data\.catalogue_received_at\|\|null\)===catalogueStamp/);
+  assert.match(source, /data\.catalogue_received_at\|\|null\)!==catalogueStamp/);
   assert.match(source, /String\(c\.symbol\|\|""\)\.trim\(\)\.toUpperCase\(\)===symbol/);
   assert.match(source, /String\(c\.name\|\|""\)\.trim\(\)\.toLowerCase\(\)===name\.toLowerCase\(\)/);
   assert.match(source, /tab\.location\.replace\("\/asset\/"\+encodeURIComponent\(exact\.id\)/);
