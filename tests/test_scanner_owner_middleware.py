@@ -221,3 +221,35 @@ def test_scanner_session_endpoint_reports_missing_or_weak_owner_configuration(mo
         weak = client.get("/api/v1/scanner/auth/session")
         assert weak.status_code == 503
         assert weak.json()["detail"]["error"] == "scanner_owner_auth_not_configured"
+
+def test_login_rejects_cross_origin_and_rate_limits_failed_passwords(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setenv("SCANNER_SESSION_SECRET", SESSION_SECRET)
+    monkeypatch.setenv("SCANNER_OWNER_PASSWORD", OWNER_PASSWORD)
+    with main._SCANNER_LOGIN_LOCK:
+        main._SCANNER_LOGIN_FAILURES.clear()
+
+    with TestClient(main.app, base_url="https://testserver") as client:
+        headers = {"Origin": "https://testserver", "X-Requested-With": "XMLHttpRequest"}
+        cross_origin = client.post(
+            "/api/v1/scanner/auth/login",
+            json={"password": OWNER_PASSWORD},
+            headers={**headers, "Origin": "https://attacker.example"},
+        )
+        assert cross_origin.status_code == 403
+
+        for _ in range(5):
+            failed = client.post(
+                "/api/v1/scanner/auth/login",
+                json={"password": "incorrect-owner-password"},
+                headers=headers,
+            )
+            assert failed.status_code == 401
+
+        limited = client.post(
+            "/api/v1/scanner/auth/login",
+            json={"password": "incorrect-owner-password"},
+            headers=headers,
+        )
+        assert limited.status_code == 429
+        assert int(limited.headers["Retry-After"]) > 0
