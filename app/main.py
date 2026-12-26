@@ -2370,7 +2370,7 @@ def _ensure_scan_job_worker():
 
 
 def _require_scan_job_store():
-    store, worker = _require_scan_job_store()
+    store, worker = _ensure_scan_job_worker()
     if _scan_job_store_error or store is None or worker is None:
         raise HTTPException(status_code=503, detail={
             "status": "scan_storage_unavailable",
@@ -2536,7 +2536,7 @@ def get_scanner_job(scan_id: str, response: Response):
         raise HTTPException(status_code=404, detail="Not found.")
     if not re.fullmatch(r"[0-9a-fA-F-]{36}", scan_id):
         raise HTTPException(status_code=422, detail="Invalid scan ID.")
-    store, _ = _ensure_scan_job_worker()
+    store, _ = _require_scan_job_store()
     job = store.get(scan_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Scan job not found.")
