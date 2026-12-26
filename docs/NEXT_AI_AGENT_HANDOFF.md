@@ -1,4 +1,12 @@
 
+
+## Migrated frontend PR #102 recheck — 2026-12-26
+
+- PR #102 head df574d66c7b2e01e6e38467d5f295d0fff3349ea is diverged from current main: 48 commits ahead / 270 behind; GitHub mergeable=false.
+- Exact-head Actions runs 51775670732 (hourly archive tests), 51775670720 (root tests), 51775670716 (migrated website build) failed before runner allocation (runner_id=0, no runner name, steps=[]). No commands ran; not a source test failure and not a pass.
+- PR #102 copies the old website into apps/new-research-futures-website/ but is not production. The connected Render static site still points to excluded New-research; its source was not inspected. Do not rebase blindly or switch production. Extract needed files onto a fresh current-main branch, run tests/build, resolve provider terms, then obtain explicit owner approval for Render cutover.
+- PR comment added with exact evidence. No merge/deploy/repository deletion.
+
 ## Latest provider data-use API/UI change — 2026-12-26
 
 - GET /api/v1/data-quality now has separate root data_use_status/message and per-provider data_use_status. Configured/not-checked connectivity is not confused with permission to host/relay data to ChatGPT or third parties.
