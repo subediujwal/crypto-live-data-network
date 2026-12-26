@@ -673,7 +673,7 @@ def get_multi_timeframe_analysis(
                 },
             })
 
-        for interval in ("15m", "1h", "4h", "1d"):
+        for interval in ("1h", "4h", "1d"):
             primary_error = None
             if restricted_error is not None:
                 append_restricted_row(interval, restricted_error)
