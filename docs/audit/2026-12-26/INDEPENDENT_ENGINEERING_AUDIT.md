@@ -372,3 +372,39 @@ Neither service has been connected, and no account, database, secret or billing 
 ### D3. Follow-up branch integration correction (26 December 2026)
 
 A direct compare of the #188 head against the retargeted #186 base showed the branches had diverged (`ahead_by=18`, `behind_by=2`) and the #188 source still contained the old empty-dictionary early return. Retargeting a pull request does not transplant commits into its head branch. The #186 versions of `app/scan_jobs.py` and `tests/test_scan_jobs.py` were therefore applied to the #188 head, and #188 was retargeted back to #185. The resulting source compare is now a straight-ahead stack from #185 with the recovery fix included. The updated code commit `c022103fc90493b1733b084b5af5d44fc4e84a4f` triggered GitHub Actions run 5527; at the time of this note, dependency installation, JavaScript syntax checks and coin-comparison regressions had passed, while the backend suite was still running. This is not yet a passing full-suite result.
+
+
+### D4. Backtest API and dashboard integration follow-up (26 December 2026)
+
+The earlier D1 finding that the canonical backtester was not exposed is now addressed in a separate draft dependency PR, #200:
+- Adds `POST /api/v1/scanner/scans/{scan_id}/backtest/{symbol}`, restricted to private owner mode and the existing USD-M Futures scan/data-use gates.
+- Requires a completed Futures scan and reuses only that scan's stored asset and benchmark candles; it does not perform another market-data request.
+- Adds a manual dashboard action on eligible BUY/SELL candidate cards and displays out-of-sample trade count, net return, win rate, profit factor and maximum drawdown.
+- Discloses that funding events are not supplied, liquidation/maintenance margin and market impact are not fully modelled, and results are research-only, not live-verified, and do not create orders.
+- Adds route tests and documents the feature in `docs/USDM_FUTURES_PRIVATE_SCAN_JOB.md`.
+
+Exact-head CI evidence:
+- PR #200 head `321c736b7ecf0a2f4936bc95c4e7120decd48a42`: specialized Futures API/engine tests and full backend suite passed (run `51937126085`); the general Tests workflow and specialized PR workflow also passed (runs `51937130948`, `51937130977`).
+- Earlier code head `5c0d1d7950b925a0cf538fc093fc84c326bd7f42` additionally passed frontend JavaScript syntax and frontend market-data regression checks (run `51937021919`).
+- PR #200 remains an open draft, based on PR #188's branch. No merge or deployment was performed.
+
+### D5. PostgreSQL readiness and migration CI follow-up (26 December 2026)
+
+PR #191 now includes a storage readiness probe at `GET /api/v1/ready`, distinct from process liveness `/api/v1/health`. It returns 503 when the configured scan-job store is absent or unreachable and does not leak connection details. Tests cover uninitialized storage, successful connectivity, and sanitized database errors.
+
+The latest PR #191 head `f82fd55b9b1c3e7a7c55e7070458eb047178085a` passed both push and pull-request migration workflows (runs `51934885468` and `51934890348`). The suite includes PostgreSQL 16 migration/schema checks, idempotent migration, foreign-key cascade and active-job uniqueness checks, SQLite regressions, PostgreSQL outage/failure handling, migration DSN/TLS validation and readiness tests.
+
+PR #191 remains an open draft and depends on the canonical Futures branch. It is not merged or connected to production.
+
+### D6. Current integration and release boundary
+
+At this checkpoint, PR #188, #191 and #200 are all open and unmerged. Their source branches report mergeable, but mergeability is not the same as integration or production validation. The application is still deployed from `main`; the live Render service has not been modified by these changes.
+
+The critical release gates remain:
+1. Resolve Binance's written data-use permission for the exact public/private hosting, display and derived-analytics use case; keep the provider/data-use flags disabled until then.
+2. Select and explicitly authorize a durable PostgreSQL provider/plan; Render Free's ephemeral filesystem is not a durable SQLite queue.
+3. Merge the dependency chain only after owner approval and final base-branch CI/security review.
+4. Configure production secrets and storage without exposing credentials; perform migration, restart/recovery and queue-concurrency checks.
+5. Deploy deliberately and verify actual upstream market-data provenance, freshness, API readiness, scanner completion, and dashboard rendering on the live service.
+
+No production deployment, provider account, paid resource, environment variable, database credential, or data-use gate was changed in this follow-up. The backtest integration is offline-CI verified, not live-data verified. No profitability or trading-readiness claim is supported.
