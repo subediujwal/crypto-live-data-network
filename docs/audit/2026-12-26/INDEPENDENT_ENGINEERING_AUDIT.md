@@ -344,3 +344,14 @@ The successful GitHub Actions push run on PR #188 head `3838e937009227418c8c2d9c
 - The workflow also completed frontend JavaScript syntax validation.
 
 The warnings include dependency/API deprecation notices; they did not fail this run. This is exact-head CI evidence only, not live-provider or production evidence.
+
+
+## F. Alternative market-data provider review
+
+A second provider-terms check does not reveal a simple free, public-display replacement for Binance USD-M Futures:
+
+- **OKX:** its API Agreement identifies public endpoints for candles, funding rates, mark prices and open interest, but Section 9.4 says Market Data is for personal non-commercial trading/account management and prohibits publishing or displaying it to third parties without prior written consent. The same restriction applies to unauthenticated public endpoints. A public OKX-powered signal dashboard therefore requires written permission; public endpoint access alone is not a licence. https://www.okx.com/en-gb/help/okx-api-agreement
+- **Bybit:** its API Terms prohibit repackaging/reselling API or Service Data (Section 6.7) and commercial exploitation of the APIs (Section 6.9). The reviewed text does not clearly grant this project's public website display rights, so do not treat Bybit as an automatically cleared substitute; request written clarification for the exact use case. https://www.bybit.com/common-static/compliance/legal/BYBIT/df1923006718fbba8ba70d7d762b9866.pdf
+- **CoinGecko:** its current licensing guidance says paid self-serve plans include public display in customer-facing websites/apps with attribution, while redistribution/syndication is excluded without a custom licence. Its Demo/free plan does not include commercial rights. This may be a candidate for attributed aggregate market context if the selected plan and non-commercial/commercial scope are confirmed, but CoinGecko aggregate data is not a substitute for venue-specific Binance USD-M Futures candles, funding settlements, mark prices or open interest. https://support.coingecko.com/articles/1043089972-what-are-the-differences-between-commercial-and-custom-licenses and https://www.coingecko.com/en/api/pricing
+
+**Conclusion:** do not add OKX or Bybit as a silent fallback or mix their candles/trades with Binance USD-M Futures observations. Any additional venue must have its own adapter, symbol identity, provenance, timestamps, freshness and quality checks, plus written permission for the intended display/processing model. CoinGecko may supplement general market context under the applicable plan and attribution rules, but it cannot validate a Binance Futures signal.
