@@ -1,6 +1,6 @@
 # Private AI Memory Workspace
 
-**Status:** Implemented on the feature branch. Storage and authenticated runtime are NOT VERIFIED until the owner configures secrets and a deployment is separately approved.
+**Status:** API/UI implementation exists on the feature branch, but private persistence is BLOCKED. GitHub currently reports the project repository as public. The store's runtime guard correctly refuses to use it. A separate owner-controlled private repository is required before credentials can be configured or the feature can be enabled.
 
 ## Design
 
@@ -10,14 +10,14 @@ The memory workspace is a private, owner-only feature. It is not a public user d
 - The existing APP_ACCESS_MODE=private and HTTP Basic middleware protect the whole application. The memory routes additionally return 404 when private mode is not enabled.
 - Mutations require X-CLDN-Memory-Request: 1, a custom header that ordinary cross-site HTML forms cannot set. CORS is not expanded to unrelated public origins.
 - The service creates a bounded JSON snapshot for the duration of a request, then encrypts it with Fernet authenticated symmetric encryption before sending it to GitHub.
-- Only ciphertext is committed to the private branch private-ai-memory-store, at private-memory/store.enc. Before every storage load (with a 60-second verification cache), the store checks GitHub repository metadata and fails closed unless `private: true`; a branch cannot be private if its repository is public.
+- Intended storage is ciphertext-only in a dedicated branch/path of a separate private GitHub repository. The existing private-ai-memory-store branch is in this public project repository and is itself publicly visible; it must not be used for private data. Before every storage load (with a 60-second verification cache), the store checks GitHub repository metadata and fails closed unless private is true.
 - GitHub's blob SHA is used as an optimistic concurrency token. Conflicting writes return HTTP 409 and must be retried after reloading the latest snapshot.
 - No plaintext memory is written to the Render filesystem, source repository, application logs, or any unauthenticated API response. There is no local SQLite, disk or unencrypted fallback.
 - Private-memory responses handled by the application middleware are marked Cache-Control: no-store and Pragma: no-cache, including auth, CORS preflight, request-budget, validation and handled storage errors. Unhandled server-level 500 behavior is not runtime-verified. Read budget is 30 requests/minute; mutation budget is 12 requests/minute, shared per service process.
 
 
 
-The current project repository was verified through GitHub metadata as private, and the `private-ai-memory-store` branch exists. This is a configuration fact, not a runtime deployment test. No GitHub token or Fernet key has been configured in Render, and no memory has been written by the hosted service.
+GitHub metadata currently reports subediujwal/crypto-live-data-network as private=false. The private-ai-memory-store branch exists but inherits public visibility; private-memory/store.enc is absent (HTTP 404). The store's guard rejects this repository before contents access. No memory has been written to that branch. A separate private repository must be created by the owner and selected in AI_MEMORY_GITHUB_REPOSITORY.
 
 ## Owner configuration — not yet applied
 
@@ -32,7 +32,7 @@ After code review and the owner's separate deployment approval, the owner must s
 | APP_ACCESS_PASSWORD | A unique strong password, at least 16 characters; use a password manager |
 | AI_MEMORY_GITHUB_TOKEN | A fine-grained token restricted to this private repository, Metadata read (GitHub-required) and Contents read/write only |
 | AI_MEMORY_ENCRYPTION_KEY | A Fernet key generated locally/offline and backed up securely |
-| AI_MEMORY_GITHUB_REPOSITORY | subediujwal/crypto-live-data-network |
+| AI_MEMORY_GITHUB_REPOSITORY | Owner-created separate private repository, e.g. owner/private-memory-store (not this public project repository) |
 | AI_MEMORY_GITHUB_BRANCH | private-ai-memory-store |
 | AI_MEMORY_GITHUB_PATH | private-memory/store.enc |
 
@@ -42,7 +42,7 @@ Suggested local key-generation command (run on the owner's trusted device; do no
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ~~~
 
-Create the fine-grained token for this repository only. It should have GitHub-required Metadata read and Contents read/write, and no Actions, Workflows, Administration, Issues or Pull Requests permissions. Revoke the token if compromised. The memory service calls the GitHub repository metadata endpoint to verify private visibility and the Contents API for its one configured path and branch; fine-grained token permissions are repository-level, not path-level.
+Create the fine-grained token for the separate private memory repository only. It should have GitHub-required Metadata read and Contents read/write, and no Actions, Workflows, Administration, Issues or Pull Requests permissions. Revoke the token if compromised. The memory service calls the GitHub repository metadata endpoint to verify private visibility and the Contents API for its one configured path and branch; fine-grained token permissions are repository-level, not path-level.
 
 Keep an independent secure backup of the Fernet key. If the key is lost, the encrypted data is unrecoverable. Never place this key in GitHub, .env.example, issue comments, logs, URLs, frontend JavaScript or user-visible outputs.
 
@@ -139,3 +139,12 @@ The current ChatGPT GitHub connector can read and update this project's private 
 - Additional source-level controls checked: private-repository visibility guard, target-branch existence check on an empty store, no plaintext persistence, Fernet encryption, bounded document and payload sizes, SHA conflict handling, private-mode-only quotas, constant-time Basic-auth comparisons, failure throttling and same-origin mutation header.
 - The no-store middleware is inside Starlette's server-error wrapper; unhandled server-level 500 behavior has not been runtime-tested. Do not overstate this change as evidence that every possible internal failure has been verified.
 - PR #116 remains draft; branch compare against current main is 104 commits ahead / 2 behind. No production settings, secrets, deployment or memory writes were changed.
+
+
+## Critical visibility correction — 2026-12-26
+
+The project repository is currently public according to GitHub repository metadata (private=false). The private-ai-memory-store branch inherits that public visibility. The intended encrypted file private-memory/store.enc does not exist on that branch. The storage code checks metadata and refuses to access Contents unless the repository is private; do not remove or bypass this guard.
+
+Required owner action: create a separate private GitHub repository for the encrypted memory snapshot, then configure AI_MEMORY_GITHUB_REPOSITORY to that repository after code review and explicit deployment approval. A fine-grained token must be restricted to that private repository with Metadata read and Contents read/write only. The current project repo must never be used as the private-memory backend while public.
+
+This feature is not operationally private yet. No secrets, encryption key, memory entry or hosted write has been created.
