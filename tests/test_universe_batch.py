@@ -18,7 +18,7 @@ def test_batch_deduplicates_sorts_caps_and_accounts():
 
     report = analyze_ranked_shortlist(candidates, analyze, max_candidates=2, max_workers=2)
 
-    assert called == ["BTCUSDT", "ETHUSDT"]
+    assert sorted(called) == ["BTCUSDT", "ETHUSDT"]
     assert [row["symbol"] for row in report["results"]] == ["BTCUSDT", "ETHUSDT"]
     assert report["accounting"] == {
         "candidates_received": 6,
