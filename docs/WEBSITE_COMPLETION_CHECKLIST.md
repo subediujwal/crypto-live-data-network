@@ -1,26 +1,3 @@
-## Base-stack Futures cooldown enforcement — 2026-12-26
-
-- [x] Carry server-side persisted Futures cooldown enforcement into this branch; direct POST cannot bypass browser cooldown check.
-- [x] Active cooldown returns 429 + Retry-After without queuing; malformed/unavailable state returns 503 fail-closed.
-- [x] Memory branch exact code head 327a260 passed 688 backend, 6 skipped; 53 coin-comparison; 47 frontend; JS syntax; PostgreSQL migration.
-
----
-
-## Private AI memory rebased implementation — 2026-12-26
-
-- [x] Port encrypted GitHub snapshot store and private-only API to a fresh branch based on current main stack.
-- [x] Add private-memory website UI for create/list/search/edit/delete.
-- [x] Add no-store middleware and private-only read/search/write request budgets.
-- [x] Preserve stricter current authentication throttle (5 failed attempts/60s), not PR #116's weaker 8/60s.
-- [x] Require explicit separate memory repository setting and reject project repository target.
-- [x] Add CORS preflight support/test for PATCH/DELETE and mutation header.
-- [ ] Wait for exact-head CI; audit failures and rerun if necessary.
-- [ ] Owner creates/approves separate private GitHub repository; configure token and Fernet key only in Render after explicit approval.
-- [ ] Verify real encrypted GitHub round-trip, concurrency, key failure, unauthorized denial and no-store behavior after owner setup.
-- [ ] Review and open a new PR; do not merge/deploy without explicit approval.
-
----
-
 ## Render Free durability — official constraints confirmed
 
 - [x] Confirm local SQLite files are lost on Free service restart/redeploy/spin-down.
@@ -96,14 +73,24 @@
 
 ---
 
+## Futures server-side cooldown enforcement — 2026-12-26
 
-## Private AI memory — exact-head verification — 2026-12-26
+- [x] Server rejects Futures scan POST while persisted provider cooldown is active (429 + Retry-After; no job created).
+- [x] Server fails closed with 503 if cooldown state is malformed or unavailable.
+- [x] Added active-cooldown, malformed-state, storage-failure and route-fixture regression tests.
+- [x] Exact-head CI passed: 666 backend, 6 skipped; 57 focused Futures integration; 47 frontend; JS syntax; PostgreSQL migration workflow.
+- [ ] Keep provider gates disabled until written data-use clearance and deployment review.
+- [ ] Verify actual cooldown persistence across Render restart; Render Free SQLite is ephemeral.
 
-- [x] Exact-head CI Tests run `51967608610`: 685 backend passed, 6 skipped, 5 warnings; 53 coin-comparison regressions passed; 47 frontend tests passed; JS syntax passed.
-- [x] PostgreSQL migration run `51967608608` passed.
-- [x] Added missing `cryptography>=42` runtime dependency after first CI caught the omission.
-- [ ] Owner creates/approves a separate private GitHub repository and configures secrets only after explicit deployment approval.
-- [ ] Verify real encrypted GitHub persistence and private-mode deployment; do not infer from fake transport tests.
+---
+
+## Private AI memory workspace — PR #237
+
+- [x] Rebased encrypted memory store/API/UI onto current scanner stack; exact code-head CI passed (688 backend, 6 skipped; 47 frontend; 53 coin-comparison; PostgreSQL migration).
+- [x] Preserved stricter 5 failed-auth attempts/60s; explicit separate private repo required; public project repository rejected.
+- [x] Added CORS mutation preflight and request-budget regressions.
+- [ ] Owner creates/approves separate private GitHub repo and configures secrets only after explicit deployment approval.
+- [ ] Verify real encrypted persistence, private-mode auth and concurrency against private repo.
 
 ---
 
