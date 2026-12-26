@@ -312,7 +312,7 @@ def test_futures_checkpoint_normalizes_candle_sections_and_rehydrates_after_rest
         "futures_scan": {
             "current_stage": "candle_collection",
             "universe_full": {"pairs": [{"symbol": "BTCUSDT"}]},
-            "results_by_symbol": {
+            "results_by_symbol_delta": {
                 "BTCUSDT": {
                     "symbol": "BTCUSDT",
                     "base_asset": "BTC",
@@ -331,7 +331,9 @@ def test_futures_checkpoint_normalizes_candle_sections_and_rehydrates_after_rest
             "SELECT symbol, interval FROM scan_job_candle_sections WHERE scan_id=? ORDER BY interval",
             (job["scan_id"],),
         ).fetchall()
-        assert "results_by_symbol" not in json.loads(raw["checkpoint_json"])["futures_scan"]
+        stored_scan = json.loads(raw["checkpoint_json"])["futures_scan"]
+        assert "results_by_symbol" not in stored_scan
+        assert "results_by_symbol_delta" not in stored_scan
         assert {(row["symbol"], row["interval"]) for row in rows} == {
             ("BTCUSDT", "15m"), ("BTCUSDT", "1h"),
         }
