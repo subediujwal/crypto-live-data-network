@@ -533,3 +533,27 @@ def test_worker_survives_transient_recovery_and_claim_store_errors():
         assert store.claim_calls >= 2
     finally:
         worker.stop()
+
+
+
+def test_worker_logs_runner_failure_with_scan_id(tmp_path, caplog):
+    store = ScanJobStore(str(tmp_path / "failed-job.sqlite3"))
+    job, _ = store.create_or_get({"universe_limit": 10})
+
+    def runner(payload, checkpoint, save_checkpoint):
+        raise RuntimeError("simulated Binance provider failure")
+
+    worker = ScanJobWorker(store, runner)
+    with caplog.at_level("ERROR", logger="app.scan_jobs"):
+        worker.start()
+        worker.notify()
+        try:
+            deadline = time.time() + 3
+            while time.time() < deadline and store.get(job["scan_id"])["state"] != "failed":
+                time.sleep(0.02)
+            assert store.get(job["scan_id"])["state"] == "failed"
+        finally:
+            worker.stop()
+
+    assert job["scan_id"] in caplog.text
+    assert "simulated Binance provider failure" in caplog.text
