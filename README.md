@@ -38,6 +38,8 @@ Tests: `pytest -q`
 - `GET /api/v1/data-quality` — configured venues and limitations.
 - `GET /api/v1/coins/top-market-cap-10000` — exactly 10,000 CoinLore-ranked assets, 50 per page in the dashboard, with USD price, market cap, 24h change and separate provider/receipt timestamps. Uses 100 sequential 100-row pages from the keyless CoinLore API; successful payload cached for five minutes.
 - `GET /api/v1/coins/top-market-cap-10000/status` — read-only refresh status/progress; returns the complete snapshot only when a fresh complete cache is already available. It never starts provider work.
+- `POST /api/v1/research/universe/scan` — owner-only, provider-disabled-by-default first-pass spot-universe screen. Reads the lightweight CoinLore global `/assets/` identity catalogue (24-hour cache), selects at most 10,000 assets by provider rank and stable provider ID, and reports discovered, selected, truncated, invalid-row and duplicate-ID counts. Only after provider-use clearance plus both `BINANCE_DATA_ACCESS_ENABLED=true` and `UNIVERSE_SCAN_BINANCE_ENABLED=true`, fetches one Binance Spot market catalogue and one 24-hour ticker snapshot. Explicit Spot permission is required; missing permission is excluded. Bulk ticker statistics have no per-asset latest-trade event time, so output remains `live_verified=false`; no technical signal or order execution is produced.
+- `POST /api/v1/research/universe/analyze` — private-mode, provider-gated end-to-end discovery + venue-liquidity screening + bounded technical analysis of up to 10 top-liquidity pairs requesting 201 candles and retaining 200 completed 1h/4h/1d candles per pair. Uses exchange server time and the strict technical validator, then applies the existing final signal engine to at most three technically ranked candidates using a fresh same-Binance trade event. BUY/SELL outputs are conditional research scenarios, not executable trading signals; stale, incomplete, mixed-venue or conflicting evidence remains HOLD. Synchronous/in-process only; no persisted job history or resume guarantee.
 - `GET /api/v1/coins?search=bitcoin&page=1&limit=50` — keyless CoinLore global directory. With no search, it pages the lightweight `/assets/` catalogue and fetches selected-page USD quotes in one batch; with search, CoinLore returns up to 20 ranked matches with optional market fields. Catalogue metadata is cached in-process for 24 hours and quotes for 60 seconds. If quote data is unavailable, asset names remain visible with price marked unavailable.
 - `GET /api/v1/coin-research/{coin_id}` — eleven CoinLore research sections for a single numeric provider ID: quote, project profile, markets, liquidity, social statistics, daily OHLCV, 24-hour intraday history, multi-period sparklines, technicals, performance and model forecast. The shareable website profile is `/asset/{coin_id}`. Global Coin Search retains its separate-tab profile workflow; the Top 100 and homepage market-leader rows use the source-aware coin-detail drawer (PR #145, pending review/merge). The drawer resolves CoinPaprika provider IDs to numeric CoinLore IDs using exact identity matching and fails closed on ambiguous or mismatched identities. The legacy Top 10,000 snapshot API remains backend-only and is not requested by the browser.
 - `POST /api/v1/coins/top-market-cap-10000/refresh` — explicitly retries a failed background refresh. The legacy `/api/v1/coins/top-market-cap-1000` path remains as a compatibility alias and now returns 10,000 assets.
@@ -57,6 +59,8 @@ Recent-trade endpoints mark an observation verified only when the exchange event
 - `GET /api/v1/analysis/signal/BTCUSDT` — on-demand conditional BUY/SELL/HOLD research. BUY/SELL requires three completed Binance Spot candle windows verified against Binance server time plus a fresh same-pair event-time trade; if server time, candles, or trade freshness is unavailable, the result is HOLD. The server-time plus three-candle bundle has a 12-second aggregate deadline, with remaining time passed to provider requests. HTTP 403/418/429/451 access or rate restrictions stop further Binance requests and never trigger Bybit fallback. Shared process-local budget: 6 requests per 60 seconds. Evidence scores are not probabilities; no order execution is available.
 - `GET /api/v1/analysis/analyst/BTCUSDT` — private-mode-only five-timeframe research (15m, 1h, 4h, 6h, 1d), with fresh Binance, Bybit Spot and Coinbase recent-trade observations, quote/event-time alignment, and explicit partial-data states. Requires `APP_ACCESS_MODE=private` plus HTTP Basic authentication; the shared process-local budget is 3 requests per 60 seconds. Research only; no order execution.
 - `GET /docs` and `GET /openapi.json` — interactive and machine-readable API contracts.
+
+- `app/analysis/universe_technical.py` — pure, fail-closed 1h/4h/1d candidate technical ranking for supplied Binance candle bundles. Requires at least 200 sequential, closed candles per timeframe, exchange-server-time completion metadata, fresh receipts, OHLCV consistency, and positive venue quote volume. Reuses existing RSI/MACD/ATR/EMA20/EMA50 calculations and adds EMA200, volume expansion, ATR-percent, liquidity, directional trend/momentum, timeframe-agreement and data-quality components. This is a research shortlist helper only: it always returns `signal=HOLD` and `signal_eligible=false`; no scan worker invokes it yet.
 
 ## Deployment
 - API/dashboard: https://crypto-live-data-network-api.onrender.com
@@ -154,6 +158,25 @@ The on-demand Market Research & Signals workspace analyses a selected Binance Sp
 Binance Spot data attribution and license links are displayed in the workspace. The data and derived research are for non-commercial use under the reviewed CC BY-NC-SA 4.0 terms; commercial/monetized use requires separate written licensing permission. CoinPaprika Free customer-facing redistribution scope remains a separate release gate.
 
 
+### Decision field semantics for the universe analysis API
+
+The private `POST /api/v1/research/universe/analyze` response contains a top-level `decision` summary and per-candidate `final_verification` reports. These fields must not be interpreted as interchangeable:
+
+- Top-level `decision.signal` is the aggregate research direction (`BUY`, `SELL`, or `HOLD`). It is a conditional research hypothesis, not an order, investment recommendation, or probability of profit.
+- Top-level `decision.signal_eligible` is the publication-eligibility gate. In the current implementation it is explicitly `false` for every aggregate decision. A `BUY` or `SELL` value therefore does **not** mean an eligible/published setup.
+- Per-candidate `final_verification.signal` is the result of the candidate's conditional same-venue candle and recent-trade checks. It is still research output, not a trade instruction.
+- Per-candidate `final_verification.research_status` describes the verification outcome (for example, `no_opportunity` or `not_eligible_for_final_trade_check`). Do not assume a `verified_setup` status exists: the current API does not publish eligible setups.
+- `execution_enabled` and `is_trading_signal` remain false. There is no order execution.
+
+Consumers must not display a `BUY`/`SELL` direction as an eligible setup unless the API contract is deliberately changed, tested, and the eligibility gate is true. In the current version, treat every aggregate decision as non-publishable research context.
+
+### Scanner reliability and release contracts
+
+- [SQLite-backed scanner job model](docs/SCAN_JOB_MODEL.md) — draft PR #143 adds the private job API, worker, checkpoints and idempotency; true restart durability requires an authorized persistent volume.
+- [Nine-stage scan coverage contract](docs/SCAN_COVERAGE_CONTRACT.md) — emitted by first-pass scan (stages 1–5 measured; later stages null) and full analyze/job results (all nine measured); includes provenance, monotonicity and aggregate-decision denominator.
+- [Production scanner verification checklist](docs/PRODUCTION_SCANNER_VERIFICATION.md) — a release checklist, not evidence that production verification has been performed.
+
+
 ## Provider licensing gate
 
 Public display rights for the current CoinPaprika and CoinLore aggregated data are not marked cleared. CoinPaprika Free is personal-use only and customer-facing redistribution requires Enterprise; CoinLore's API documentation says free with attribution, but its Terms of Use prohibit redistribution without express written consent. No paid plan is authorized. See `docs/DATA_CONTRACT.md` and the completion checklist before any public release.
@@ -175,3 +198,31 @@ The current Crypto Live Data Network website is developed from this repository, 
 - The current website may be inspected read-only for diagnosis and post-release smoke tests. Never edit its deployed instance directly; make changes in this repository and deploy only through the authorized process.
 - Do not inspect, edit, deploy, or otherwise work in `subediujwal/New-research` unless the owner explicitly reverses this restriction.
 - If a requested change appears to require modifying the old website, stop and document the blocker in this repository rather than making that change.
+
+
+## Private scanner jobs (SQLite; persistent disk required for durability)
+
+The scanner also exposes a queued job interface for long-running research:
+- `POST /api/v1/scanner/scan` — queues one scan and returns HTTP 202 with a `scan_id`.
+- `GET /api/v1/scanner/latest` — reads the latest job status.
+- `GET /api/v1/scanner/scans/{scan_id}` — reads one job's status.
+- `GET /api/v1/scanner/scans/{scan_id}/result` — retrieves the full report after completion (HTTP 409 while running).
+
+These routes require private application mode, and job creation additionally requires the existing Binance provider flags to be explicitly enabled. Both flags remain disabled by default. Supply an `Idempotency-Key` header to make retries return the original job. A second distinct active job is rejected with HTTP 409.
+
+The worker uses a local SQLite file selected by `SCAN_JOB_DB_PATH` (default `data/scan_jobs.sqlite3`). **Production persistence is not ready until this path is configured on an authorized persistent disk.** Render's default filesystem is ephemeral. The worker is single-process/single-instance only. Completed deep-analysis candidates are checkpointed and restored after a restart only if the SQLite file survives that restart (for example, on an owner-authorized persistent volume); on Render's default ephemeral filesystem, job history can be lost. Unfinished candidates are retried and final fresh-trade verification runs again. The worker remains single-process/single-instance. See [durable scan-job design and operational limits](docs/SCAN_JOB_MODEL.md).
+
+
+## Whole-market scanner development status — 2026-12-26
+
+The scanner work is still an engineering release candidate, not a completed or production-enabled whole-market scan.
+
+- The bounded scanner now supports completed 15m, 1h, 4h and 1d candles for its deep-analysis shortlist.
+- BTC-relative-strength calculations use exact matching completed-candle close timestamps and reject incomplete or misaligned samples.
+- The directional research ranking uses configurable factor weights: trend 20, momentum 15, BTC relative strength 20, volume 15, market structure 15, volatility 10 and data quality 5. These are heuristic ranking points, not probabilities.
+- The current deep-analysis cap remains 10 candidates. The scanner does not yet retrieve and analyze candle data for every eligible Binance Spot USDT pair.
+- The integrated market scanner dashboard and historical walk-forward backtesting remain outstanding.
+- Provider access flags remain disabled pending written permission for hosted use. No live market-wide scan is claimed.
+- SQLite job state on Render Free's ephemeral filesystem is not durable across service restarts.
+
+Do not interpret global catalogue discovery, ticker liquidity screening, or shortlist analysis as full-market candle coverage. Consult `docs/SCAN_COVERAGE_CONTRACT.md` and `docs/PRODUCTION_SCANNER_VERIFICATION.md` for measured coverage and release gates.
