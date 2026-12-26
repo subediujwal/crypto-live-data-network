@@ -1,0 +1,141 @@
+from starlette.responses import Response
+
+import pytest
+from fastapi import HTTPException
+
+import app.main as main
+
+
+SCAN_ID = "12345678-1234-1234-1234-123456789abc"
+
+
+def _enable_private_futures(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_SCAN_ENABLED", True)
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_DATA_USE_CLEARED", True)
+
+
+def _report():
+    rows = [{"open_time_ms": i, "close_time_ms": i + 1, "open": 10, "high": 11,
+             "low": 9, "close": 10, "volume": 100, "is_closed": True}
+            for i in range(40)]
+    return {
+        "scanner_type": "binance_usdm_futures",
+        "generated_at": "2026-12-26T00:00:00+00:00",
+        "scan": {"results": [
+            {"symbol": "ETHUSDT", "candles": {interval: {"data": rows} for interval in ("15m", "1h", "4h")}},
+            {"symbol": "BTCUSDT", "candles": {interval: {"data": rows} for interval in ("15m", "1h", "4h")}},
+        ]},
+        "signals": {"benchmark": {"symbol": "BTCUSDT"}},
+    }
+
+
+def _route(**kwargs):
+    values = {
+        "scan_id": SCAN_ID,
+        "symbol": "ethusdt",
+        "response": Response(),
+    }
+    values.update(kwargs)
+    return main.backtest_futures_scan_result(**values)
+
+
+def test_backtest_route_is_hidden_in_public_mode(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_SCAN_ENABLED", True)
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_DATA_USE_CLEARED", True)
+    monkeypatch.setattr(main, "_ensure_scan_job_worker", lambda: pytest.fail("must not access storage"))
+    with pytest.raises(HTTPException) as error:
+        _route()
+    assert error.value.status_code == 404
+
+
+def test_backtest_route_requires_both_futures_provider_gates(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_SCAN_ENABLED", True)
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_DATA_USE_CLEARED", False)
+    monkeypatch.setattr(main, "_ensure_scan_job_worker", lambda: pytest.fail("must not access storage"))
+    with pytest.raises(HTTPException) as error:
+        _route()
+    assert error.value.status_code == 404
+
+
+@pytest.mark.parametrize("state", ["queued", "running", "failed"])
+def test_backtest_route_requires_completed_futures_scan(monkeypatch, state):
+    _enable_private_futures(monkeypatch)
+
+    class Store:
+        def get(self, scan_id):
+            return {"scanner_type": "binance_usdm_futures", "state": state}
+
+    monkeypatch.setattr(main, "_ensure_scan_job_worker", lambda: (Store(), None))
+    with pytest.raises(HTTPException) as error:
+        _route()
+    assert error.value.status_code == 409
+
+
+def test_backtest_route_uses_asset_and_benchmark_candles_and_never_claims_live(monkeypatch):
+    _enable_private_futures(monkeypatch)
+    report = _report()
+
+    class Store:
+        def get(self, scan_id):
+            assert scan_id == SCAN_ID
+            return {"scanner_type": "binance_usdm_futures", "state": "completed"}
+
+        def get_result(self, scan_id):
+            return report
+
+    captured = {}
+
+    def fake_backtest(symbol, candles, benchmark_candles, **kwargs):
+        captured.update(
+            symbol=symbol,
+            candles=candles,
+            benchmark_candles=benchmark_candles,
+            kwargs=kwargs,
+        )
+        return {"status": "insufficient_history", "live_verified": False}
+
+    monkeypatch.setattr(main, "_ensure_scan_job_worker", lambda: (Store(), None))
+    monkeypatch.setattr(main, "run_usdm_futures_backtest", fake_backtest)
+    response = Response()
+    result = _route(response=response)
+
+    assert result.status_code == 200
+    assert result.headers["cache-control"] == "no-store"
+    assert captured["symbol"] == "ETHUSDT"
+    assert all(len(captured["candles"][interval]) == 40 for interval in ("15m", "1h", "4h"))
+    assert all(len(captured["benchmark_candles"][interval]) == 40 for interval in ("15m", "1h", "4h"))
+    assert captured["kwargs"]["benchmark_symbol"] == "BTCUSDT"
+    assert captured["kwargs"]["funding_events"] is None
+    assert result.body
+    assert b'"funding_events_included":false' in result.body
+    assert b'"research_only":true' in result.body
+    assert b'"orders_created":false' in result.body
+
+
+def test_backtest_route_rejects_asset_missing_from_completed_scan(monkeypatch):
+    _enable_private_futures(monkeypatch)
+    report = _report()
+    report["scan"]["results"] = [report["scan"]["results"][1]]
+
+    class Store:
+        def get(self, scan_id):
+            return {"scanner_type": "binance_usdm_futures", "state": "completed"}
+
+        def get_result(self, scan_id):
+            return report
+
+    monkeypatch.setattr(main, "_ensure_scan_job_worker", lambda: (Store(), None))
+    with pytest.raises(HTTPException) as error:
+        _route()
+    assert error.value.status_code == 404
+
+
+def test_backtest_route_rejects_malformed_scan_id_before_storage_access(monkeypatch):
+    _enable_private_futures(monkeypatch)
+    monkeypatch.setattr(main, "_ensure_scan_job_worker", lambda: pytest.fail("must not access storage"))
+    with pytest.raises(HTTPException) as error:
+        _route(scan_id="not-a-uuid")
+    assert error.value.status_code == 422
