@@ -126,7 +126,7 @@ def test_forced_hourly_refresh_requires_owner_session(monkeypatch):
 def test_owner_auth_fails_closed_when_secret_is_missing(monkeypatch):
     monkeypatch.delenv("SCANNER_SESSION_SECRET", raising=False)
     messages, called = _invoke_middleware(monkeypatch, "/api/v1/scanner/latest", configure=False)
-    assert _status(messages) == 503
+    assert _status(messages) == 404
     assert not called
 
 
