@@ -7,6 +7,15 @@
 
 ---
 
+# Provider-use rights blocker — current handoff
+
+- Official Binance API Market Data Terms v1.0 updated 2026-12-04: https://bin.bnbstatic.com/static/cms/cg08ou2ak0tn7mcplvfg/file/357e770240217327e18cb0709bffb5012253c00efaa7b52eb96add4d2fdb99c9.pdf . Terms govern derived charts/models/indicators; include CC BY-NC-SA 4.0, limited research/non-commercial scope, prohibition on hosting/repackaging/reselling datasets or derivative feeds, attribution/share-alike for redistributed derivative works and strict rate-limit/automated access requirements.
+- Binance Vision Dataset Terms v1.1 (2026-12-21) are separate and apply to Vision datasets: https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md . They expressly distinguish own-account personal trading from giving datasets/results to third parties; do not conflate them with API Market Data Terms.
+- Bybit API Terms prohibit repackaging/reselling API or Service Data and commercial exploitation: https://www.bybit.com/common-static/compliance/legal/BYBIT/df1923006718fbba8ba70d7d762b9866.pdf . Public endpoints do not equal blanket relay/hosting rights.
+- This is not a legal determination. Keep provider gates disabled pending confirmation that the exact private, personal, non-commercial, ChatGPT-assisted cloud processing use is permitted, or redesign data flow to avoid hosting/redistributing provider data. No provider calls or setting changes were made.
+
+---
+
 
 ## MCP authentication requirement
 
