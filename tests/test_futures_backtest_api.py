@@ -1,4 +1,7 @@
+import base64
+
 from starlette.responses import Response
+from fastapi.testclient import TestClient
 
 import pytest
 from fastapi import HTTPException
@@ -145,3 +148,59 @@ def test_backtest_route_rejects_malformed_scan_id_before_storage_access(monkeypa
     with pytest.raises(HTTPException) as error:
         _route(scan_id="not-a-uuid")
     assert error.value.status_code == 422
+
+
+def test_backtest_http_route_requires_owner_basic_auth_and_returns_bounded_result(monkeypatch):
+    _enable_private_futures(monkeypatch)
+    monkeypatch.setenv("APP_ACCESS_USERNAME", "owner")
+    monkeypatch.setenv("APP_ACCESS_PASSWORD", "test-password-at-least-16")
+    report = _report()
+
+    class Store:
+        def get(self, scan_id):
+            return {"scanner_type": "binance_usdm_futures", "state": "completed"}
+
+        def get_result(self, scan_id):
+            return report
+
+    monkeypatch.setattr(main, "_ensure_scan_job_worker", lambda: (Store(), None))
+    monkeypatch.setattr(
+        main,
+        "run_usdm_futures_backtest",
+        lambda *args, **kwargs: {
+            "status": "completed",
+            "symbol": "ETHUSDT",
+            "in_sample": {"trade_count": 0},
+            "out_of_sample": {"trade_count": 0},
+            "funding": {"status": "not_supplied"},
+            "live_verified": False,
+            "orders_created": False,
+        },
+    )
+    credentials = base64.b64encode(b"owner:test-password-at-least-16").decode("ascii")
+    with TestClient(main.app) as client:
+        path = f"/api/v1/scanner/scans/{SCAN_ID}/backtest/ETHUSDT"
+        unauthenticated = client.post(path)
+        assert unauthenticated.status_code == 401
+        assert unauthenticated.headers.get("www-authenticate", "").startswith("Basic")
+        authorized = client.post(
+            path,
+            headers={"Authorization": f"Basic {credentials}"},
+        )
+    assert authorized.status_code == 200
+    assert authorized.headers["cache-control"] == "no-store"
+    assert authorized.json()["backtest_context"]["research_only"] is True
+    assert authorized.json()["backtest_context"]["orders_created"] is False
+
+
+def test_backtest_http_route_enforces_query_parameter_bounds(monkeypatch):
+    _enable_private_futures(monkeypatch)
+    monkeypatch.setenv("APP_ACCESS_USERNAME", "owner")
+    monkeypatch.setenv("APP_ACCESS_PASSWORD", "test-password-at-least-16")
+    credentials = base64.b64encode(b"owner:test-password-at-least-16").decode("ascii")
+    with TestClient(main.app) as client:
+        response = client.post(
+            f"/api/v1/scanner/scans/{SCAN_ID}/backtest/ETHUSDT?max_leverage=3",
+            headers={"Authorization": f"Basic {credentials}"},
+        )
+    assert response.status_code == 422
