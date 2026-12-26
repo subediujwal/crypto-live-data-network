@@ -279,12 +279,28 @@ class BinanceFuturesCandleScanner:
                 )
         else:
             # Re-evaluate the original ticker timestamps against fresh server time.
+            selected_fresh = selected_stale = selected_other = 0
             for market in universe.get("pairs", []):
                 stamp = market.get("ticker_close_time_ms")
                 age = server_time_ms - stamp if isinstance(stamp, int) else None
                 market["ticker_age_ms"] = age
                 if age is None or age < -5_000 or age > self.max_ticker_age_ms:
                     market["ticker_status"] = "stale"
+                if market.get("ticker_status") == "fresh":
+                    selected_fresh += 1
+                elif market.get("ticker_status") == "stale":
+                    selected_stale += 1
+                else:
+                    selected_other += 1
+            universe.setdefault("coverage", {})["resume_ticker_freshness"] = {
+                "evaluated_against_server_time_ms": server_time_ms,
+                "selected_fresh": selected_fresh,
+                "selected_stale": selected_stale,
+                "selected_other_unavailable": selected_other,
+                "max_ticker_age_ms": self.max_ticker_age_ms,
+                "interpretation": "Selected ticker timestamps were rechecked on resume; stale selections are not used for new candle requests.",
+            }
+            sections.setdefault("universe", {})["resume_ticker_freshness"] = universe["coverage"]["resume_ticker_freshness"]
 
         results = results_by_symbol
         pairs = universe.get("pairs", []) if isinstance(universe, dict) else []
