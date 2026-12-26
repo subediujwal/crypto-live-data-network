@@ -408,3 +408,14 @@ The critical release gates remain:
 5. Deploy deliberately and verify actual upstream market-data provenance, freshness, API readiness, scanner completion, and dashboard rendering on the live service.
 
 No production deployment, provider account, paid resource, environment variable, database credential, or data-use gate was changed in this follow-up. The backtest integration is offline-CI verified, not live-data verified. No profitability or trading-readiness claim is supported.
+
+
+### D7. Latest HTTP-level owner-authentication regression (26 December 2026)
+
+PR #200 was strengthened with HTTP-level tests on head `e1725189ae62db7367081ffd1942f65c716d1476`:
+- An unauthenticated request to the actual FastAPI route is rejected with HTTP 401 and a Basic authentication challenge.
+- A valid owner Basic credential reaches the route and receives a no-store, research-only response.
+- Out-of-range leverage is rejected by FastAPI with HTTP 422 before scan storage is accessed.
+- The specialized Futures API/engine tests and full backend suite passed on both push run `51937434843` and pull-request run `51937439920`. The general workflow passed frontend JavaScript syntax, backend and frontend market-data regressions in run `51937439893`.
+
+The new tests verify the HTTP middleware boundary, not just direct Python function calls. PR #200 remains an open draft based on PR #188; no production deployment was performed.
