@@ -105,9 +105,9 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
     correlation = _pearson(coin_returns, btc_returns)
     horizons = {}
     for label, seconds in HORIZON_SECONDS.items():
-        bars = max(1, round(seconds / interval_seconds))
-        cr, br = _return(rows, bars), _return(
-            [{"close": row["btc_price"]} for row in rows], bars)
+        bars = round(seconds / interval_seconds)
+        cr, br = (_return(rows, bars), _return(
+            [{"close": row["btc_price"]} for row in rows], bars)) if bars >= 1 else (None, None)
         relative = ((1 + cr) / (1 + br) - 1) if cr is not None and br is not None and br > -1 else None
         horizons[label] = {"coin_return": cr, "bitcoin_return": br,
                            "relative_return": relative,
@@ -145,12 +145,38 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
         "STRONGER THAN BTC" if score >= 55 else "WEAKER THAN BTC" if score <= 45 else "NEUTRAL")
     if score is None:
         trend = "INSUFFICIENT DATA"
+    elif coin_trend == "bullish" and selected_relative >= 0.05:
+        trend = "STRONG BULLISH"
     elif coin_trend == "bullish" and selected_relative > 0:
         trend = "BULLISH"
+    elif coin_trend == "bearish" and selected_relative <= -0.05:
+        trend = "STRONG BEARISH"
     elif coin_trend == "bearish" and selected_relative < 0:
         trend = "BEARISH"
     else:
         trend = "NEUTRAL"
+    if correlation is None:
+        correlation_interpretation = "Insufficient synchronized return sample."
+    elif correlation >= 0.7:
+        correlation_interpretation = "High positive correlation; coin tends to move with BTC."
+    elif correlation <= -0.3:
+        correlation_interpretation = "Negative correlation; coin has often moved opposite BTC."
+    elif correlation < 0.3:
+        correlation_interpretation = "Low correlation; coin has shown more independent movement."
+    else:
+        correlation_interpretation = "Moderate positive correlation with BTC."
+    if correlation is not None and correlation < 0.3:
+        market_behaviour = "Moving independently from BTC"
+    elif coin_trend == "bullish" and btc_trend == "bullish" and selected_relative is not None and selected_relative > 0:
+        market_behaviour = "Outperforming BTC in an uptrend"
+    elif coin_trend == "bullish" and btc_trend == "bullish" and selected_relative is not None and selected_relative < 0:
+        market_behaviour = "Underperforming BTC in an uptrend"
+    elif coin_trend == "bullish" and btc_trend == "bearish":
+        market_behaviour = "Holding strength during BTC weakness"
+    elif coin_trend == "bearish" and btc_trend == "bullish":
+        market_behaviour = "Losing strength during BTC strength"
+    else:
+        market_behaviour = "Moving broadly with BTC"
     return {
         "status": "available" if fresh else "stale",
         "interval": interval, "exchange": coin_market.get("exchange"),
@@ -164,7 +190,8 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
             "sample_size": len(coin_returns), "status": "available" if correlation is not None else "insufficient_sample"},
         "relative_strength": {"score": score, "label": "Evidence weight, not probability of profit.",
             "classification": classification, "evidence": evidence},
-        "market_trend": trend, "coin_trend": coin_trend, "bitcoin_trend": btc_trend,
+        "market_trend": trend, "market_behaviour": market_behaviour, "coin_trend": coin_trend, "bitcoin_trend": btc_trend,
+        "correlation_interpretation": correlation_interpretation,
         "volatility": {"coin_pct_per_candle": coin_vol * 100 if coin_vol is not None else None,
                        "bitcoin_pct_per_candle": btc_vol * 100 if btc_vol is not None else None},
         "limitations": limitations + [
