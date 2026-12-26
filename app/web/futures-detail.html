@@ -36,6 +36,10 @@ h1{font-size:clamp(25px,4vw,38px);margin:0;letter-spacing:-.04em}.sub{color:var(
  <div class="metric"><span>24h quote volume</span><b id="futures-volume">—</b></div>
  <div class="metric"><span>Data age</span><b id="futures-age">—</b></div>
  <div class="metric"><span>Completed candles</span><b id="futures-count">—</b></div>
+ <div class="metric"><span>RSI · 14</span><b id="futures-rsi">—</b></div>
+ <div class="metric"><span>EMA · 20</span><b id="futures-ema20">—</b></div>
+ <div class="metric"><span>EMA · 50</span><b id="futures-ema50">—</b></div>
+ <div class="metric"><span>MACD histogram</span><b id="futures-macd">—</b></div>
 </section>
 <section class="panel">
  <div class="panel-head"><h2>Completed OHLCV candles</h2><div class="controls" role="group" aria-label="Chart timeframe">
@@ -43,7 +47,7 @@ h1{font-size:clamp(25px,4vw,38px);margin:0;letter-spacing:-.04em}.sub{color:var(
   <button type="button" data-interval="1h" aria-pressed="true">1h</button>
   <button type="button" data-interval="4h" aria-pressed="false">4h</button>
  </div></div>
- <canvas id="futures-chart" aria-label="Binance USD-M Futures candlestick chart"></canvas>
+ <canvas id="futures-chart" aria-label="Binance USD-M Futures candlestick chart"></canvas>\n <p class="meta">Chart overlays: EMA 20 (blue) · EMA 50 (gold). Values and indicators use the selected completed-candle timeframe.</p>
  <p id="futures-chart-status" class="status" role="status">Waiting for the owner-authenticated Futures data endpoint.</p>
  <p id="futures-provenance" class="meta">Source timestamps, service receipt time and data age will appear after a validated response.</p>
 </section>
