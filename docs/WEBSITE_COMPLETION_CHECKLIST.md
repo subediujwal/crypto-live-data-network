@@ -1,3 +1,27 @@
+
+## Expanded provider licensing review — 2026-12-26
+
+- [x] Coinbase terms reviewed: personal/research use; third-party redistribution of raw and derived data needs prior written consent.
+- [x] CoinPaprika Free reviewed: personal use only; redistribution reserved for Enterprise.
+- [x] CoinLore API product statement and general terms compared; apparent conflict on redistribution and automated use documented.
+- [ ] Obtain provider clarification for private cloud-hosted API + ChatGPT processing, or redesign data flow to remain owner-local.
+- [ ] Keep provider data-use gates disabled until exact permitted use is clear.
+
+---
+
+
+## Storage durability correction — 2026-12-26
+
+- [x] Remove misleading recommendation to use an unspecified durable PostgreSQL database on Render Free.
+- [x] Show clear warning that Render Free has no permanent durable DB and local SQLite state may disappear after restart/spin-down/redeploy.
+- [x] Expose storage persistence/durability metadata in readiness API without secrets.
+- [x] Add tests distinguishing storage reachability from durability verification.
+- [x] Exact code-head CI passed: Tests, Futures integration, PostgreSQL migration workflow.
+- [x] Close duplicate recovery PR #225; canonical review remains PR #235.
+- [ ] Select an owner-approved free, non-expiring durable storage option or explicitly accept volatile scan history.
+
+---
+
 ## Render Free durability — official constraints confirmed
 
 - [x] Confirm local SQLite files are lost on Free service restart/redeploy/spin-down.
@@ -86,9 +110,10 @@
 
 ## Private AI memory workspace — PR #237
 
-- [x] Rebased encrypted memory store/API/UI onto current scanner stack; exact code-head CI passed (688 backend, 6 skipped; 47 frontend; 53 coin-comparison; PostgreSQL migration).
+- [x] Rebased encrypted memory store/API/UI onto current scanner stack; prior exact code-head CI passed (688 backend, 6 skipped; 47 frontend; 53 coin-comparison; PostgreSQL migration).
 - [x] Preserved stricter 5 failed-auth attempts/60s; explicit separate private repo required; public project repository rejected.
 - [x] Added CORS mutation preflight and request-budget regressions.
+- [ ] Re-run exact-head CI after synchronizing latest Render Free storage readiness changes.
 - [ ] Owner creates/approves separate private GitHub repo and configures secrets only after explicit deployment approval.
 - [ ] Verify real encrypted persistence, private-mode auth and concurrency against private repo.
 
