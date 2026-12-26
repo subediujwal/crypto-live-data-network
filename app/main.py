@@ -1395,6 +1395,15 @@ def _analyze_market_universe_impl(
     scan_market_universe. This endpoint never creates BUY/SELL signals.
     """
     saved_checkpoint = job_checkpoint if isinstance(job_checkpoint, dict) else {}
+    if job_checkpoint is not None:
+        if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
+            raise HTTPException(status_code=404, detail="Not found.")
+        if not BINANCE_DATA_ACCESS_ENABLED or not UNIVERSE_SCAN_BINANCE_ENABLED:
+            raise HTTPException(status_code=503, detail={
+                "status": "provider_access_disabled",
+                "message": "Scanner provider access was disabled before this queued job could run or resume.",
+                "live_scan_performed": False,
+            })
     saved_scan = saved_checkpoint.get("scan_snapshot")
     if isinstance(saved_scan, dict) and isinstance(saved_scan.get("candidates"), list):
         scan = saved_scan
