@@ -1451,6 +1451,7 @@ def analyze_market_universe(
     # Final verification is deliberately restricted to the three highest
     # technical-ranked candidates and requires a fresh same-venue trade event.
     final_candidates = deep.get("results", [])[:3]
+    final_checked_count = 0
     for candidate in final_candidates:
         symbol = str(candidate.get("symbol") or "").strip().upper()
         technical = candidate.get("technical_analysis") or {}
@@ -1470,6 +1471,7 @@ def analyze_market_universe(
             }
             continue
 
+        final_checked_count += 1
         with candle_bundles_lock:
             timeframe_rows = candle_bundles.get(symbol, [])
         final_timeframes = []
@@ -1484,7 +1486,7 @@ def analyze_market_universe(
             if isinstance(candles, list):
                 try:
                     analysis = analyze_candles(candles)
-                except (KeyError, TypeError, ValueError, OverflowError):
+                except (KeyError, TypeError, ValueError, OverflowError, ZeroDivisionError):
                     analysis = None
             final_timeframes.append({
                 "timeframe": interval,
@@ -1599,7 +1601,7 @@ def analyze_market_universe(
         "decision": decision,
         "final_verification": {
             "candidate_limit": 3,
-            "verified_candidates": len(final_candidates),
+            "checked_candidates": final_checked_count,
             "signal_count": len(directional_candidates),
             "same_venue_recent_trade_required": True,
             "trade_max_age_seconds": 30,
