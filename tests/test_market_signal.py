@@ -104,7 +104,7 @@ def test_bearish_levels_use_resistance_above_live_trade_and_nearest_support():
 
 def test_missing_timeframe_returns_hold_without_scenario():
     report = build_market_signal_report("BTCUSDT", _report("bullish", missing="1d"))
-    assert report["signal"] == "HOLD"
+    assert report["signal"] == "WATCHLIST"
     assert report["research_status"] == "no_opportunity"
     assert report["scenarios"] == {"bullish": None, "bearish": None}
     assert report["data_quality"]["candle_coverage"] == "incomplete"
@@ -112,14 +112,14 @@ def test_missing_timeframe_returns_hold_without_scenario():
 
 def test_stale_trade_never_produces_directional_scenario():
     report = build_market_signal_report("BTCUSDT", _report("bullish", stale_trade=True))
-    assert report["signal"] == "HOLD"
+    assert report["signal"] == "WATCHLIST"
     assert report["current_market"]["price"] is None
     assert report["scenarios"]["bullish"] is None
 
 
 def test_mixed_venue_fallback_is_ineligible():
     report = build_market_signal_report("BTCUSDT", _report("bullish", fallback=True))
-    assert report["signal"] == "HOLD"
+    assert report["signal"] == "WATCHLIST"
     assert report["scenarios"]["bullish"] is None
 
 
@@ -127,7 +127,7 @@ def test_stale_completed_candles_are_rejected():
     source = _report("bullish")
     source["timeframes"][0]["source_timestamp"] = _iso(datetime.now(timezone.utc)-timedelta(hours=5))
     report = build_market_signal_report("BTCUSDT", source)
-    assert report["signal"] == "HOLD"
+    assert report["signal"] == "WATCHLIST"
     assert report["timeframes"][0]["data_status"] == "unavailable"
 
 
@@ -145,7 +145,7 @@ def test_incomplete_momentum_or_structure_returns_hold():
     source["timeframes"][2]["analysis"]["market_structure"] = "mixed"
     source["timeframes"][2]["analysis"]["breakout"] = "none"
     report = build_market_signal_report("BTCUSDT", source)
-    assert report["signal"] == "HOLD"
+    assert report["signal"] == "WATCHLIST"
 
 
 def test_stale_candle_receipt_is_rejected_even_when_source_close_is_recent():
@@ -153,7 +153,7 @@ def test_stale_candle_receipt_is_rejected_even_when_source_close_is_recent():
     old_receipt = datetime.now(timezone.utc) - timedelta(seconds=90)
     source["timeframes"][0]["received_at"] = _iso(old_receipt)
     report = build_market_signal_report("BTCUSDT", source)
-    assert report["signal"] == "HOLD"
+    assert report["signal"] == "WATCHLIST"
     assert report["timeframes"][0]["data_status"] == "unavailable"
 
 
@@ -162,7 +162,7 @@ def test_trade_event_must_be_consistent_with_its_receipt_time():
     now = datetime.now(timezone.utc)
     source["market_observation"]["received_at"] = _iso(now - timedelta(seconds=90))
     report = build_market_signal_report("BTCUSDT", source)
-    assert report["signal"] == "HOLD"
+    assert report["signal"] == "WATCHLIST"
     assert report["current_market"]["live_verified"] is False
 
 
@@ -174,7 +174,7 @@ def test_scenario_is_withheld_when_entry_range_would_cross_zero():
         row["analysis"]["atr_14"] = 10
     source["market_observation"]["price"] = "0.1"
     report = build_market_signal_report("BTCUSDT", source)
-    assert report["signal"] == "HOLD"
+    assert report["signal"] == "WATCHLIST"
     assert report["scenarios"]["bullish"] is None
 
 
@@ -182,7 +182,7 @@ def test_local_clock_candle_completion_reference_returns_hold():
     source = _report("bullish")
     source["timeframes"][0]["completion_time_reference"] = "local_receipt_time"
     report = build_market_signal_report("BTCUSDT", source)
-    assert report["signal"] == "HOLD"
+    assert report["signal"] == "WATCHLIST"
     assert report["scenarios"] == {"bullish": None, "bearish": None}
     assert any("Binance server time" in reason for reason in report["data_quality"]["reasons"])
 
@@ -191,7 +191,7 @@ def test_malformed_candle_source_timestamp_returns_hold():
     source = _report("bullish")
     source["timeframes"][1]["source_timestamp"] = "not-an-iso-timestamp"
     report = build_market_signal_report("BTCUSDT", source)
-    assert report["signal"] == "HOLD"
+    assert report["signal"] == "WATCHLIST"
     assert report["timeframes"][1]["data_status"] == "unavailable"
 
 
@@ -201,7 +201,7 @@ def test_non_finite_momentum_indicators_cannot_create_directional_scenario():
         row["analysis"]["rsi_14"] = float("nan")
         row["analysis"]["macd_histogram"] = float("inf")
     report = build_market_signal_report("BTCUSDT", source)
-    assert report["signal"] == "HOLD"
+    assert report["signal"] == "WATCHLIST"
     assert report["scenarios"] == {"bullish": None, "bearish": None}
 
 
@@ -209,7 +209,7 @@ def test_malformed_trade_price_returns_hold_without_reference_price():
     source = _report("bullish")
     source["market_observation"]["price"] = "NaN"
     report = build_market_signal_report("BTCUSDT", source)
-    assert report["signal"] == "HOLD"
+    assert report["signal"] == "WATCHLIST"
     assert report["current_market"]["price"] is None
     assert report["current_market"]["live_verified"] is False
 
@@ -218,7 +218,7 @@ def test_insufficient_completed_candle_sample_returns_hold():
     source = _report("bullish")
     source["timeframes"][0]["analysis"]["sample_size"] = 20
     report = build_market_signal_report("BTCUSDT", source)
-    assert report["signal"] == "HOLD"
+    assert report["signal"] == "WATCHLIST"
     assert report["timeframes"][0]["data_status"] == "unavailable"
     assert report["scenarios"]["bullish"] is None
 
@@ -236,7 +236,7 @@ def test_signal_eligibility_contract_is_boolean_and_matches_directional_signal()
     assert "signal_eligible" in ineligible
     assert isinstance(ineligible["signal_eligible"], bool)
     assert ineligible["signal_eligible"] is False
-    assert ineligible["signal"] == "HOLD"
+    assert ineligible["signal"] == "WATCHLIST"
     assert ineligible["reason"]
 
 
