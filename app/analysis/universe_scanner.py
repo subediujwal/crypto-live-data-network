@@ -188,7 +188,7 @@ def screen_spot_universe(
 
     market_by_symbol: dict[str, dict] = {}
     duplicate_markets: set[str] = set()
-    for market in markets or []:
+    for market in market_rows:
         if not isinstance(market, dict):
             continue
         symbol = market.get("symbol")
@@ -221,7 +221,7 @@ def screen_spot_universe(
 
     ticker_rows: dict[str, dict] = {}
     duplicate_tickers: set[str] = set()
-    for ticker in tickers or []:
+    for ticker in ticker_rows:
         if not isinstance(ticker, dict) or not isinstance(ticker.get("symbol"), str):
             counts["invalid_ticker_rows"] += 1
             continue
@@ -405,6 +405,8 @@ def discover_binance_spot_usdt_pairs(
         raise ValueError("max_pairs must be between 1 and 10000")
     quote = quote_asset.strip().upper()
     excluded = {str(value).strip().upper() for value in excluded_base_assets}
+    market_rows = list(markets or [])
+    ticker_rows = list(tickers or [])
     ticker_map: dict[str, dict] = {}
     duplicate_tickers: set[str] = set()
     invalid_tickers = 0
@@ -426,6 +428,8 @@ def discover_binance_spot_usdt_pairs(
     markets_by_symbol: dict[str, dict] = {}
     duplicate_markets: set[str] = set()
     invalid_markets = 0
+    valid_market_rows = 0
+    active_spot_quote_markets = 0
     excluded_stablecoins = 0
     excluded_leveraged = 0
     for market in markets or []:
@@ -438,6 +442,7 @@ def discover_binance_spot_usdt_pairs(
         if not all(isinstance(value, str) and value.strip() for value in (symbol, base, market_quote)):
             invalid_markets += 1
             continue
+        valid_market_rows += 1
         if market_quote.strip().upper() != quote:
             continue
         if str(market.get("status", "")).upper() != "TRADING" or market.get("isSpotTradingAllowed") is not True:
@@ -447,6 +452,7 @@ def discover_binance_spot_usdt_pairs(
         if symbol != base + quote or not symbol.isalnum() or not base.isalnum():
             invalid_markets += 1
             continue
+        active_spot_quote_markets += 1
         if base in excluded:
             excluded_stablecoins += 1
             continue
@@ -486,6 +492,9 @@ def discover_binance_spot_usdt_pairs(
     return {
         "provider": "binance_spot",
         "quote_asset": quote,
+        "market_rows_received": len(market_rows),
+        "valid_market_rows": valid_market_rows,
+        "active_spot_quote_markets": active_spot_quote_markets,
         "status": "discovered",
         "discovery_status": "complete" if total <= max_pairs else "partial",
         "eligible_pairs_discovered": total,
