@@ -1,3 +1,14 @@
+## ChatGPT integration follow-up — 2026-12-26
+
+- [x] Check current OpenAI documentation: GPT Actions retired 2026-12-11 across plans.
+- [x] Check current custom MCP availability: Business and Enterprise/Edu workspaces on web; mobile connection setup not supported.
+- [x] Confirm repo currently has no ChatGPT-facing MCP server; CoinLore MCP code is an outbound client only.
+- [ ] Build read-only MCP server for market snapshots, coin search/profile, Futures research, scan results and data-quality provenance.
+- [ ] Add supported authentication/rate limits and test via MCP Inspector.
+- [ ] Confirm owner has eligible workspace and connect/test through ChatGPT web; otherwise do not claim integration.
+
+---
+
 ## Exact-head CI confirmation — 2026-12-26
 
 - [x] Branch head a76b1e5f5b41ea6a09b44b1f65c8959a719f73c2: Tests runs 51965325066 and 51965322664 passed.
