@@ -131,6 +131,8 @@ def screen_spot_universe(
         "ambiguous_asset_rows": 0,
         "asset_symbols_with_spot_pair": 0,
         "asset_symbols_without_spot_pair": 0,
+        "valid_trading_assets": 0,
+        "eligible_assets": 0,
         "invalid_market_rows": 0,
         "duplicate_market_symbols": 0,
         "invalid_ticker_rows": 0,
@@ -240,6 +242,7 @@ def screen_spot_universe(
         and -5 <= snapshot_age <= max_snapshot_age_seconds
     )
     candidates = []
+    valid_trading_bases: set[str] = set()
     if snapshot_valid:
         for market_symbol, market in market_by_symbol.items():
             base = str(market.get("baseAsset", "")).strip().upper()
@@ -263,6 +266,7 @@ def screen_spot_universe(
             if asset_age is None or asset_age < -5 or asset_age > max_asset_age_seconds:
                 counts["stale_or_untimestamped_assets"] += 1
                 continue
+            valid_trading_bases.add(base)
 
             market_cap = _positive(asset.get("market_cap_usd"))
             if market_cap is None:
@@ -309,14 +313,26 @@ def screen_spot_universe(
                 "technical_analysis_status": "not_run",
             })
 
+    counts["valid_trading_assets"] = len(valid_trading_bases)
     candidates.sort(key=lambda row: (
         -row["quote_volume_24h"],
         -(row["market_cap_usd"] or 0),
         row["symbol"],
     ))
+    pair_count = len(candidates)
+    unique_candidates = []
+    seen_asset_ids = set()
+    for candidate in candidates:
+        asset_id = candidate["asset_id"]
+        if asset_id in seen_asset_ids:
+            continue
+        seen_asset_ids.add(asset_id)
+        unique_candidates.append(candidate)
+    counts["eligible_assets"] = len(unique_candidates)
+    candidates = unique_candidates
     for index, candidate in enumerate(candidates, start=1):
         candidate["liquidity_rank"] = index
-    counts["eligible_pairs"] = len(candidates)
+    counts["eligible_pairs"] = pair_count
     selected = candidates[:max_candidates]
     counts["returned_candidates"] = len(selected)
 
@@ -350,7 +366,7 @@ def screen_spot_universe(
             "max_asset_age_seconds": max_asset_age_seconds,
         },
         "counts": counts,
-        "eligible_pair_count_before_limit": len(candidates),
+        "eligible_pair_count_before_limit": pair_count,
         "candidates": selected,
         "limitations": [
             "This is a first-pass liquidity and identity screen, not technical analysis or a BUY/SELL signal.",
