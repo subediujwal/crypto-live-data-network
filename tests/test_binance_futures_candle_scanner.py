@@ -363,3 +363,16 @@ def test_budget_minimum_accounts_for_kline_weight_band():
         assert "at least 44" in str(exc)
     else:
         raise AssertionError("default 100-candle requests require discovery plus two kline weight")
+
+
+
+def test_completed_checkpoint_keeps_one_final_report_copy_only():
+    adapter = FakeFuturesAdapter([market()], [ticker()], kline_rows=kline())
+    saved = {}
+    report = BinanceFuturesCandleScanner(
+        adapter, request_weight_budget=45, max_pairs=1, candle_limit=30
+    ).scan(checkpoint_callback=lambda checkpoint, progress: saved.update(checkpoint=deepcopy(checkpoint)))
+    state = saved["checkpoint"]["futures_scan"]
+    assert state["final_report"] == report
+    assert state["results_by_symbol"] == {}
+    assert state["universe_full"] is None
