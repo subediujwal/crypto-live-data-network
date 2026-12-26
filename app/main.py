@@ -367,11 +367,20 @@ def get_top_market_cap_coins() -> dict:
 
 @app.get("/api/v1/coin-research/{coin_id}", tags=["coin research"])
 def get_coin_research(coin_id: str) -> dict:
-    """Return all available CoinLore detail sections for one provider asset ID."""
-    if not re.fullmatch(r"\d{1,20}", coin_id):
-        raise HTTPException(status_code=422, detail="Asset ID must be a numeric CoinLore provider ID.")
+    """Return CoinLore research for a numeric ID or an exact supported CoinPaprika slug."""
+    requested_identifier = str(coin_id or "").strip()
+    if re.fullmatch(r"\d{1,20}", requested_identifier):
+        resolved_id = requested_identifier
+    else:
+        identity = resolve_coin_identity(requested_identifier)
+        if identity is None:
+            raise HTTPException(status_code=404, detail={
+                "status": "unavailable", "reason": "unsupported_pair",
+                "message": "Only exact, explicitly mapped CoinPaprika slugs are accepted; no ticker guess is made.",
+            })
+        resolved_id = identity["coinlore_id"]
     try:
-        return coinlore_adapter.get_coin_research(coin_id)
+        return coinlore_adapter.get_coin_research(resolved_id)
     except CoinLoreDataError as exc:
         raise HTTPException(status_code=503, detail={
             "source": "coinlore", "error": str(exc),
