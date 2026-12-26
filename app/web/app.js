@@ -1347,10 +1347,10 @@ async function loadLatestScannerJob(){
 }
 async function startWholeMarketScan(options={}){
  if(scannerRequestBusy||scannerActiveJobId)return;
- if(!options.automatic)setScannerAutoLoopEnabled(true);
  const button=$("scanner-run");
  const minVolume=Number($("scanner-min-volume")?.value||1_000_000);
  if(!Number.isFinite(minVolume)||minVolume<=0){scannerMessage("Enter a positive quote-volume threshold.");return;}
+ if(!options.automatic)setScannerAutoLoopEnabled(true);
  scannerRequestBusy=true;
  if(button){button.disabled=true;button.textContent="Starting scan…";button.hidden=true;}
  scannerSetStatus("REQUESTING SCAN");
