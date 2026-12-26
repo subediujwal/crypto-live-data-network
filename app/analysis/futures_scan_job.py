@@ -50,9 +50,8 @@ def _validated_payload(payload: Any) -> dict:
     benchmark_symbol = str(payload.get("benchmark_symbol", DEFAULT_BENCHMARK_SYMBOL)).strip().upper()
     if isinstance(max_pairs, bool) or not isinstance(max_pairs, int) or not 1 <= max_pairs <= MAX_PAIRS:
         raise ValueError(f"max_pairs must be an integer from 1 through {MAX_PAIRS}.")
-    if isinstance(candle_limit, bool) or not isinstance(candle_limit, int) or 35 <= candle_limit <= MAX_CANDLE_LIMIT:
-        if isinstance(candle_limit, bool) or not isinstance(candle_limit, int) or not 35 <= candle_limit <= MAX_CANDLE_LIMIT:
-            raise ValueError(f"candle_limit must be an integer from 35 through {MAX_CANDLE_LIMIT}.")
+    if isinstance(candle_limit, bool) or not isinstance(candle_limit, int) or not 35 <= candle_limit <= MAX_CANDLE_LIMIT:
+        raise ValueError(f"candle_limit must be an integer from 35 through {MAX_CANDLE_LIMIT}.")
     if isinstance(request_weight_budget, bool) or not isinstance(request_weight_budget, int) or not 44 <= request_weight_budget <= MAX_REQUEST_WEIGHT_BUDGET:
         raise ValueError(f"request_weight_budget must be an integer from 44 through {MAX_REQUEST_WEIGHT_BUDGET}.")
     if not re.fullmatch(r"[A-Z0-9]{2,12}USDT", benchmark_symbol):
