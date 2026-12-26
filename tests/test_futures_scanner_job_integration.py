@@ -275,7 +275,6 @@ def test_private_dashboard_chart_and_integrated_scanner_bundle_are_owner_authent
     assert "/api/v1/scanner/futures/scan?" in script.text
     assert "startFuturesScan" in script.text
     assert 'credentials:"same-origin"' in script.text
-    assert 'credentials:"same-origin"' in script.text
     assert "localStorage" not in script.text
     assert "sessionStorage" not in script.text
 
