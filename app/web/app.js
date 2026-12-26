@@ -747,8 +747,11 @@ function renderFuturesScanReport(report){
  const buys=Number(coverage.signals_buy||0),sells=Number(coverage.signals_sell||0);
  const waits=Number(coverage.signals_wait||0),unavailable=Number(coverage.unavailable||0);
  const rows=Array.isArray(signals.results)?signals.results:[];
+ const byLiquidity=(a,b)=>(Number(a.liquidity_rank)||999999)-(Number(b.liquidity_rank)||999999);
  const candidates=rows.filter(row=>row.signal_status==="candidate"&&(row.signal==="BUY"||row.signal==="SELL"))
-  .sort((a,b)=>(Number(a.liquidity_rank)||999999)-(Number(b.liquidity_rank)||999999)).slice(0,10);
+  .sort(byLiquidity).slice(0,10);
+ const waitsList=rows.filter(row=>row.signal_status==="wait").sort(byLiquidity).slice(0,8);
+ const unavailableList=rows.filter(row=>row.signal_status==="unavailable").sort(byLiquidity).slice(0,8);
  status.textContent="Job complete · scan "+String(report.scan_status||"unknown").toUpperCase()+" · signals "+String(report.signal_status||"unknown").toUpperCase()+" · generated "+(report.generated_at?new Date(report.generated_at).toLocaleString():"time unavailable")+" · NOT LIVE-VERIFIED";
  summary.hidden=false;
  summary.innerHTML=
@@ -758,6 +761,20 @@ function renderFuturesScanReport(report){
   '<div><span>UNAVAILABLE</span><b>'+unavailable+'</b></div>'+
   '<div><span>CANDLE COVERAGE</span><b>'+Number(candleCoverage.completed_symbol_interval_pairs||0)+' / '+Number(candleCoverage.requested_symbol_interval_pairs||0)+'</b></div>'+
   '<div><span>REQUEST WEIGHT</span><b>'+Number(budget.weight_used||0)+' / '+Number(budget.weight_limit||0)+'</b></div>';
+ const waitMarkup=waitsList.length
+  ?'<div class="futures-scan-secondary-heading"><b>Representative WAIT results</b><small>Top '+waitsList.length+' by liquidity · not eligible BUY/SELL candidates</small></div>'+
+   '<div class="futures-scan-wait-list">'+waitsList.map(row=>
+    '<div><b>'+safe(row.symbol)+'</b><span>WAIT · '+safe((row.reasons||[]).slice(0,2).join(" · ")||"No aligned setup")+'</span>'+
+    '<a class="outline futures-scan-open-chart" href="'+safe("/?futures="+encodeURIComponent(row.symbol)+"#futures-research")+'" target="_blank" rel="noopener noreferrer">Open chart ↗</a></div>'
+   ).join("")+'</div>'
+  :"";
+ const unavailableMarkup=unavailableList.length
+  ?'<div class="futures-scan-secondary-heading"><b>Unavailable evidence</b><small>First '+unavailableList.length+' unavailable symbols · inspect source/coverage on the chart page</small></div>'+
+   '<div class="futures-scan-unavailable-list">'+unavailableList.map(row=>
+    '<div><b>'+safe(row.symbol)+'</b><span>'+safe((row.reasons||[]).slice(0,2).join(" · ")||"Required market evidence unavailable")+'</span>'+
+    '<a class="outline futures-scan-open-chart" href="'+safe("/?futures="+encodeURIComponent(row.symbol)+"#futures-research")+'" target="_blank" rel="noopener noreferrer">Open chart ↗</a></div>'
+   ).join("")+'</div>'
+  :"";
  if(candidates.length){
   resultsNode.innerHTML='<div class="futures-scan-results-heading"><b>Top eligible research candidates</b><small>Liquidity rank order · not a trade recommendation</small></div>'+
    '<div class="futures-scan-candidate-grid">'+candidates.map(row=>{
@@ -770,11 +787,10 @@ function renderFuturesScanReport(report){
      '<p>'+safe(reasons.join(" · ")||"All provisional eligibility conditions passed.")+'</p>'+
      '<a class="outline futures-scan-open-chart" href="'+safe("/?futures="+encodeURIComponent(row.symbol)+"#futures-research")+'" target="_blank" rel="noopener noreferrer">Open chart ↗</a>'+
     '</article>';
-   }).join("")+'</div>';
+   }).join("")+'</div>'+waitMarkup+unavailableMarkup;
  }else{
-  const waitsList=rows.filter(row=>row.signal_status==="wait").sort((a,b)=>(Number(a.liquidity_rank)||999999)-(Number(b.liquidity_rank)||999999)).slice(0,8);
   resultsNode.innerHTML='<div class="empty">No eligible BUY / SELL candidates in this scan. The ruleset returned WAIT for '+waits+' symbols and unavailable evidence for '+unavailable+'. No candidate is fabricated.</div>'+
-   (waitsList.length?'<div class="futures-scan-wait-list">'+waitsList.map(row=>'<div><b>'+safe(row.symbol)+'</b><span>WAIT · '+safe((row.reasons||[]).slice(0,2).join(" · ")||"No aligned setup")+'</span><a class="outline futures-scan-open-chart" href="'+safe("/?futures="+encodeURIComponent(row.symbol)+"#futures-research")+'" target="_blank" rel="noopener noreferrer">Open chart ↗</a></div>').join("")+'</div>':"");
+   waitMarkup+unavailableMarkup;
  }
  if(candleCoverage.provider_circuit_breaker?.halted){
   status.textContent+=" · PROVIDER CIRCUIT BREAKER OPEN ("+String(candleCoverage.provider_circuit_breaker.upstream_status||"blocked")+")";
