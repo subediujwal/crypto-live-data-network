@@ -493,6 +493,7 @@ def discover_binance_spot_usdt_pairs(
         "provider": "binance_spot",
         "quote_asset": quote,
         "market_rows_received": len(market_rows),
+        "ticker_rows_received": len(ticker_rows),
         "valid_market_rows": valid_market_rows,
         "active_spot_quote_markets": active_spot_quote_markets,
         "status": "discovered",
