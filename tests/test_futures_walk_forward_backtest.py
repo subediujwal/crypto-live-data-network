@@ -250,7 +250,7 @@ def test_legacy_engine_stop_gap_fills_at_worse_bar_open(monkeypatch):
     monkeypatch.setattr(
         backtest,
         "_point_in_time_signal",
-        lambda candle: {
+        lambda candle, symbol=None: {
             "signal": "BUY", "signal_eligible": True, "status": "candidate",
             "reasons": ["stop_gap_test"],
         } if candle["close_time_ms"] == rows[signal_index]["close_time_ms"] else {
