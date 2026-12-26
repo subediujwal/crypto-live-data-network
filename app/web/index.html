@@ -33,7 +33,7 @@
  </section>
  <section class="home-research-band">
   <div><p class="eyebrow">RESEARCH WORKSPACE</p><h2>Go beyond the price.</h2><p>Inspect conditional scenarios, technical indicators, exchange candles and individual coin research—only when you request them.</p></div>
-  <div class="home-research-actions"><button class="primary" type="button" data-open-view="market-signals">Market research ↗</button><button class="home-action-secondary" type="button" data-open-view="chart">Open charts ↗</button><button class="home-action-secondary" type="button" data-open-view="hourly-research">Hourly research ↗</button></div>
+  <div class="home-research-actions"><button class="primary" type="button" data-open-view="market-signals">Market research ↗</button><button class="home-action-secondary" type="button" data-open-view="chart">Open charts ↗</button><button class="home-action-secondary" type="button" data-open-view="hourly-research">Hourly research ↗</button><button class="home-action-secondary" type="button" data-open-view="market-scanner">Whole-market scanner ↗</button></div>
  </section>
  <div class="home-footnote"><span class="home-status-dot"></span> Research only · no automated trading or order execution. Missing, stale or unverified data remains clearly labelled.</div>
 </section>
@@ -69,6 +69,29 @@
  <section class="signal-subpanel"><div class="section-head"><div><h3>Timeframe evidence</h3><p class="muted">1h · 4h · 1d</p></div></div><div id="market-signal-timeframes" class="empty">Timeframe evidence will appear after a successful request.</div></section>
  <div id="market-signal-quality" class="notice" aria-live="polite"></div>
 </section>
+
+<section class="section scanner-section" id="market-scanner">
+ <div class="section-head"><div><p class="eyebrow">WHOLE-MARKET RESEARCH · BINANCE SPOT USDT</p><h2>Market candle scanner</h2></div><span id="scanner-job-status" class="muted">Private owner access required</span></div>
+ <p class="notice">Discovers eligible Binance Spot USDT pairs and analyzes completed 15m, 1h, 4h and 1d candles in bounded batches. Up to 1,000 pairs per job. A scan is labelled complete only when every discovered pair has valid candles across all four intervals. No automatic trading or order execution.</p>
+ <div class="scanner-controls">
+  <label>Minimum 24h quote volume (USDT)<input id="scanner-min-volume" type="number" min="1" max="1000000000000" step="100000" value="1000000"></label>
+  <button id="scanner-run" class="primary" type="button">Start whole-market scan ↗</button>
+ </div>
+ <div id="scanner-job-message" class="scanner-job-message" role="status">Provider access is permission-gated. If private mode or provider access is disabled, the API will report that explicitly.</div>
+ <div id="scanner-coverage" class="scanner-coverage">
+  <div><span>Eligible pairs</span><strong id="scanner-eligible">—</strong></div>
+  <div><span>Pairs attempted</span><strong id="scanner-attempted">—</strong></div>
+  <div><span>Complete candle sets</span><strong id="scanner-complete">—</strong></div>
+  <div><span>Coverage</span><strong id="scanner-percent">—</strong></div>
+ </div>
+ <div class="table-wrap scanner-results-wrap">
+  <table><thead><tr><th>PAIR</th><th>BIAS</th><th>SCORE</th><th>BTC RELATIVE STRENGTH</th><th>15M</th><th>1H</th><th>4H</th><th>1D</th><th>DATA STATUS</th></tr></thead>
+   <tbody id="scanner-results"><tr><td colspan="9" class="empty">No scan results loaded.</td></tr></tbody>
+  </table>
+ </div>
+ <p id="scanner-provenance" class="notice">Scores are deterministic ranking metrics, not probabilities. Missing, stale, incomplete or provider-restricted data cannot produce a validated directional candidate.</p>
+</section>
+
 <section class="section" id="top-coins"><div class="section-head"><div><p class="eyebrow">MARKET LEADERS · TOP 100</p><h2>Top 100 cryptocurrencies</h2></div><span class="muted" id="top-coins-updated">Loading market-cap rankings…</span></div>
 <div class="table-wrap top-coins-table"><table><thead><tr><th>RANK</th><th>ASSET</th><th>PRICE · USD</th><th>MARKET CAP · USD</th><th>24H CHANGE</th><th>DATA STATUS</th></tr></thead><tbody id="top-coin-rows"><tr><td colspan="6" class="empty">Loading top 100 market-cap assets…</td></tr></tbody></table></div>
 <div class="directory-pages top-coins-pages"><button id="top-coins-prev" class="outline" disabled>← Previous</button><span id="top-coins-page-label">Page 1 of 5</span><button id="top-coins-next" class="outline">Next →</button></div>
