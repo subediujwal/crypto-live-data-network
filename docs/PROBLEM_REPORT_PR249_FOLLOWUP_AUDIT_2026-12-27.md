@@ -47,8 +47,9 @@ This follow-up evaluates the additional findings supplied from the Claude audit 
 
 ## Verification status
 
-- GitHub Actions backend/frontend test workflow and PostgreSQL migration workflow were triggered by the follow-up commits. Exact-head completion must be checked before merge.
-- The separate Claude cut-down run reported 122 tests failing, with FastAPI unavailable and only 52 frontend tests executed. That run is not a full repository test result and does not establish 122 product defects.
+- Exact-head GitHub Actions run for commit `726733b7145618698bc5dcba6ae8b8343cb6e4a2` passed: Tests run `52015623802` (workflow #6390) and PostgreSQL migration run `52015623818` (workflow #303). The test workflow passed JavaScript syntax, coin-comparison regressions, backend tests, and frontend market-data regressions. The migration workflow passed migration application, SQLite/PostgreSQL outage and concurrency tests, schema/constraint verification, and idempotent rerun.
+- One earlier frontend workflow attempt failed because the newly added test used an incorrect end-of-handler boundary. That was a test-fixture defect, corrected in commit `726733b7145618698bc5dcba6ae8b8343cb6e4a2`; the exact-head frontend suite then passed.
+- The separate Claude cut-down run reported 122 tests failing, with FastAPI unavailable and only 52 frontend tests executed. That run is not a full repository test result and does not establish 122 product defects; the repository's full CI backend and frontend suites passed at the exact code head above.
 - No local test run is claimed in this report.
 - No production API smoke test was performed as part of this follow-up.
 - The PR remains draft and unmerged.
