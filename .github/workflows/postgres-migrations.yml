@@ -84,6 +84,10 @@ jobs:
                   "SELECT lock_name FROM scan_job_admission_lock"
               ).fetchone()[0]
               assert lock == "global"
+              unique_active_index = db.execute(
+                  "SELECT indisunique FROM pg_index WHERE indexrelid = 'idx_scan_jobs_single_active'::regclass"
+              ).fetchone()[0]
+              assert unique_active_index is True
               foreign_keys = db.execute(
                   """
                   SELECT confdeltype
