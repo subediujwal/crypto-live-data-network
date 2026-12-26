@@ -72,3 +72,31 @@ def test_api_middleware_blocks_aggregator_cache_until_all_providers_cleared(monk
         response = client.get("/api/v1/coins/top-market-cap")
     assert response.status_code == 451
     assert response.json()["detail"]["blocked_providers"] == ["coinlore"]
+
+
+def test_data_quality_reports_clearance_without_probing_upstream(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    for env_var in PROVIDER_CLEARANCE_ENV.values():
+        monkeypatch.setenv(env_var, "false")
+    with TestClient(app) as client:
+        response = client.get("/api/v1/data-quality")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["data_use_gate_enforced"] is True
+    assert set(payload["provider_data_use"]) == set(PROVIDER_CLEARANCE_ENV)
+    assert all(not item["cleared"] for item in payload["provider_data_use"].values())
+
+
+def test_scanner_cached_results_are_blocked_without_required_provider_clearance(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    monkeypatch.setenv("BINANCE_SPOT_DATA_USE_CLEARED", "true")
+    monkeypatch.setenv("BINANCE_USDM_FUTURES_DATA_USE_CLEARED", "false")
+    with TestClient(app) as client:
+        response = client.get("/api/v1/scanner/scans/example/result")
+    assert response.status_code == 451
+    assert response.json()["detail"]["blocked_providers"] == ["binance_futures"]
+    assert response.json()["detail"]["upstream_request_made"] is False
