@@ -149,3 +149,47 @@ def test_durable_worker_preserves_existing_spot_job_dispatch(monkeypatch):
     assert captured["quote_asset"] == "USDT"
     assert captured["job_checkpoint"] is checkpoint
     assert captured["checkpoint_callback"] is callback
+
+
+
+def test_futures_job_status_and_result_are_hidden_when_data_use_gate_is_revoked(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_SCAN_ENABLED", False)
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_DATA_USE_CLEARED", False)
+
+    class Store:
+        def latest(self):
+            return {"scan_id": "12345678-1234-1234-1234-123456789abc", "scanner_type": "binance_usdm_futures"}
+
+        def get(self, scan_id):
+            return {"scan_id": scan_id, "scanner_type": "binance_usdm_futures"}
+
+        def get_result(self, scan_id):
+            raise AssertionError("result must not be read after data-use gate is revoked")
+
+    monkeypatch.setattr(main, "_ensure_scan_job_worker", lambda: (Store(), object()))
+    with pytest.raises(HTTPException) as latest_error:
+        main.get_latest_scanner_job(Response())
+    assert latest_error.value.status_code == 404
+
+    with pytest.raises(HTTPException) as status_error:
+        main.get_scanner_job("12345678-1234-1234-1234-123456789abc", Response())
+    assert status_error.value.status_code == 404
+
+    with pytest.raises(HTTPException) as result_error:
+        main.get_scanner_job_result("12345678-1234-1234-1234-123456789abc")
+    assert result_error.value.status_code == 404
+
+
+def test_spot_job_status_remains_available_when_futures_gate_is_off(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_SCAN_ENABLED", False)
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_DATA_USE_CLEARED", False)
+
+    class Store:
+        def latest(self):
+            return {"scan_id": "12345678-1234-1234-1234-123456789abc", "scanner_type": "spot"}
+
+    monkeypatch.setattr(main, "_ensure_scan_job_worker", lambda: (Store(), object()))
+    result = main.get_latest_scanner_job(Response())
+    assert result["scanner_type"] == "spot"
