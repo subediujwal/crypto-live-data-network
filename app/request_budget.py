@@ -42,7 +42,7 @@ DEFAULT_GLOBAL_REQUEST_BUDGETS = (
     # the expensive multi-timeframe analysis remains more tightly constrained.
     GlobalRequestBudgetRule(
         "market-universe-scan", "/api/v1/research/universe/scan", 10, 60,
-        methods=("POST",), exact=True, private_only=True,
+        methods=("POST",), exact=True,
     ),
     GlobalRequestBudgetRule(
         "market-universe-analysis", "/api/v1/research/universe/analyze", 2, 300,
