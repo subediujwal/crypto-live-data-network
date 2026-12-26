@@ -71,10 +71,9 @@ class CoinResearchResponse(BaseModel):
     available_sections: list[str]
     unavailable_sections: list[str]
     sections: dict[str, dict[str, Any]]
-    limitations: list[str]
+    limitations: list[str] = Field(default_factory=list)
 
-    class Config:
-        extra = "forbid"
+    model_config = ConfigDict(extra="forbid")
 
 
 class CoinComparisonResponse(BaseModel):
