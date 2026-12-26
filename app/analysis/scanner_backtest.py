@@ -285,12 +285,14 @@ def _simulate_segment(
         exit_price = candles[last_exit_index]["close"]
         exit_reason = "time_exit"
         exit_index = last_exit_index
+        stop_gap_fill = False
         for future_index in range(entry_index, last_exit_index + 1):
             future = candles[future_index]
             stop_hit = future["low"] <= stop_price
             target_hit = future["high"] >= target_price
             if stop_hit:
-                exit_price = stop_price
+                stop_gap_fill = future["open"] < stop_price
+                exit_price = min(future["open"], stop_price)
                 exit_reason = "stop_loss"
                 exit_index = future_index
                 break
@@ -321,6 +323,7 @@ def _simulate_segment(
             "rsi": round(signal["rsi"], 4),
             "entry_price": round(entry_price, 10),
             "stop_price": round(stop_price, 10),
+            "stop_gap_fill": stop_gap_fill,
             "target_price": round(target_price, 10),
             "exit_price": round(exit_fill, 10),
             "exit_reason": exit_reason,
