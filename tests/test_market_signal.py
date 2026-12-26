@@ -236,3 +236,21 @@ def test_signal_eligible_contract_is_boolean_and_requires_complete_evidence():
     assert insufficient["signal_eligible"] is False
     assert insufficient["research_status"] == "insufficient_data"
     assert insufficient["signal"] not in {"BUY", "SELL"}
+
+
+def test_openapi_exposes_typed_public_response_contracts():
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    schema = TestClient(app).get("/openapi.json").json()
+    paths = schema["paths"]
+    signal_schema = paths["/api/v1/analysis/signal/{symbol}"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
+    assert signal_schema.get("$ref", "").endswith("/MarketSignalResponse")
+    model = schema["components"]["schemas"]["MarketSignalResponse"]
+    assert {"signal_eligible", "signal", "research_status"} <= set(model["properties"])
+    assert {"signal_eligible", "signal", "research_status"} <= set(model["required"])
+    assert model.get("additionalProperties") is False
+
+    for path in ("/api/v1/health", "/api/v1/data-quality", "/api/v1/coin-research/{coin_id}", "/api/v1/coin-comparison/{coin_id}/bitcoin"):
+        response_schema = paths[path]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
+        assert "$ref" in response_schema
