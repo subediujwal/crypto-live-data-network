@@ -2512,7 +2512,7 @@ def get_scanner_job_result(scan_id: str):
         raise HTTPException(status_code=404, detail="Not found.")
     if not re.fullmatch(r"[0-9a-fA-F-]{36}", scan_id):
         raise HTTPException(status_code=422, detail="Invalid scan ID.")
-    store, _ = _ensure_scan_job_worker()
+    store, _ = _require_scan_job_store()
     job = store.get(scan_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Scan job not found.")
