@@ -40,7 +40,7 @@ async function resolveCoinLoreId({id,symbol,name}){
 }
 async function openFromRow(row){
  const details=rowDetails(row);
- if(/^\d{1,20}$/.test(details.id)){open(details.id,details.symbol,details.name);return;}
+ if(/^\d{1,20}$/.test(details.id)){open(details.id,details.symbol,details.name,true,details.id);return;}
  const request=++state.request;
  state.id="resolving";state.symbol=details.symbol;state.name=details.name;state.profile=null;state.signal=null;
  const drawer=$("coin-detail-drawer"),overlay=$("coin-detail-overlay");
@@ -74,8 +74,8 @@ function onKey(e){
  if(e.key==="Tab"){const a=[...d.querySelectorAll('a[href],button:not([disabled])')];if(!a.length)return;const first=a[0],last=a[a.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
 }
 function onHistory(){if(location.hash.startsWith("#coin/")){const id=location.hash.slice(6);if(/^\d{1,20}$/.test(id)&&id!==state.id)open(id,"","",false);}else if(state.id)close(false);}
-function open(id,symbol,name,push=true){
- state.id=id;state.symbol=symbol;state.name=name;state.profile=null;state.signal=null;const n=++state.request;
+function open(id,symbol,name,push=true,providerId=id){
+ state.id=id;state.symbol=symbol;state.name=name;state.profile=null;state.signal=null;state.providerId=String(providerId||id);const n=++state.request;
  $("coin-detail-drawer").inert=false;$("coin-detail-drawer").setAttribute("aria-hidden","false");$("coin-detail-drawer").classList.add("open");$("coin-detail-overlay").classList.add("open");
  $("cd-title").textContent=name||symbol||"Coin details";$("cd-subtitle").textContent="CoinLore asset "+id+" · aggregated, not live-verified";
  $("cd-body").innerHTML='<div class="cd-note">Loading coin research. Provider sections may be partial or unavailable.</div>';
@@ -107,7 +107,7 @@ async function resolveVerifiedSignalPair(id, quote, providerId=id){
  // CoinLore search is capped at 20. A full page is not a complete uniqueness proof.
  if(rows.length===0||rows.length>=20)return null;
  const sameSymbol=rows.filter(item=>String(item?.symbol||"").trim().toUpperCase()===symbol);
- const exact=sameSymbol.filter(item=>String(item?.id||"")===assetId&&String(item?.name||"").trim().toLowerCase()===expectedName.toLowerCase());
+ const exact=sameSymbol.filter(item=>String(item?.id||"")===assetId&&String(item?.name||"").trim().toLowerCase()===mapping.name.toLowerCase());
  if(exact.length!==1)return null;
  return mapping.pair;
 }
