@@ -98,3 +98,14 @@ Completed job results now include the measured nine-stage funnel in `coverage_co
 - The responsive scanner dashboard is integrated, but it requires private application mode and explicit provider flags. Both Binance flags remain disabled.
 - PR [#155](https://github.com/subediujwal/crypto-live-data-network/pull/155) is merged as `bdacb0103db71be2f15f9b0dcfaf1eeb2bd9afd2`. PR #143 is closed as superseded.
 - Historical walk-forward backtesting, multi-job aggregation beyond 1,000 pairs, live provider verification, and production deployment remain outstanding.
+
+## Private walk-forward backtest endpoint
+
+`GET /api/v1/scanner/backtest/{symbol}?interval=1h&limit=500` retrieves bounded Binance Spot candles for the requested USDT pair and BTCUSDT, aligns them by exact completed-candle close timestamps, and runs a deterministic long-only baseline.
+
+- Maximum 500 candles per symbol; at least 250 completed and aligned candles are required.
+- Signals use only information available through the signal candle; entry is no earlier than the next candle open.
+- The strategy applies the seven-factor weights and hard gates, with a 1.5 ATR stop, 2R target, 24-bar time exit, 1% risk budget, 10 bps fee and 5 bps slippage per side by default.
+- It uses a chronological in-sample period and three expanding-window out-of-sample folds. If stop and target are both touched in one candle, stop is assumed first.
+- Metrics include trade count, net return, win rate, profit factor, average trade return, max drawdown, fees and estimated slippage.
+- It is a fixed-rule long-only Spot baseline, not a profitability claim or a full historical universe backtest. Historical constituent snapshots, funding/borrow costs, taxes, partial fills and survivorship-bias control remain unavailable.
