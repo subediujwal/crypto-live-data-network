@@ -93,6 +93,7 @@ def test_default_budgets_cover_expensive_routes_not_health_or_status():
     expected = {
         ("coin-research", "/api/v1/coin-research/"),
         ("futures-research", "/api/v1/research/binance-futures/"),
+        ("market-universe-scan", "/api/v1/research/universe/"),
         ("market-signal", "/api/v1/analysis/signal/"),
         ("analysis-candles", "/api/v1/analysis/binance/"),
         ("analysis-candles", "/api/v1/analysis/multi-timeframe/"),
@@ -107,6 +108,25 @@ def test_default_budgets_cover_expensive_routes_not_health_or_status():
     assert all(not rule.matches("/api/v1/health", "GET") for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS)
     assert all(not rule.matches("/api/v1/coins/top-market-cap-10000/status", "GET") for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS)
     assert all(not rule.matches("/api/v1/coins/top-market-cap-10000/refresh", "POST") for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS)
+
+
+
+def test_market_universe_budget_is_private_post_only_and_bounded(monkeypatch):
+    rule = next(rule for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS if rule.name == "market-universe-scan")
+    assert rule.path == "/api/v1/research/universe/"
+    assert rule.limit == 2
+    assert rule.window_seconds == 300
+    assert rule.methods == ("POST",)
+    assert rule.private_only is True
+    assert rule.matches("/api/v1/research/universe/scan", "POST")
+    assert rule.matches("/api/v1/research/universe/analyze", "POST")
+    assert not rule.matches("/api/v1/research/universe/analyze", "GET")
+
+    middleware = GlobalRequestBudgetMiddleware(_app())
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    assert middleware._rule_for("/api/v1/research/universe/analyze", "POST") is None
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    assert middleware._rule_for("/api/v1/research/universe/analyze", "POST") == rule
 
 
 
