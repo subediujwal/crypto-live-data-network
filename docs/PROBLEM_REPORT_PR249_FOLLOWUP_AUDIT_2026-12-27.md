@@ -74,3 +74,17 @@ Both workflows completed successfully on this exact PR head:
 - PostgreSQL scan-job migrations run `52017357380`: migration application, SQLite/PostgreSQL outage and concurrency tests, schema/constraint verification, and idempotent rerun all passed.
 
 This supersedes the earlier exact-head CI references above for the current PR head. It does not resolve the release blockers: no production API smoke test, owner-secret configuration verification, provider-use clearance, browser/mobile acceptance test, merge, or deployment has occurred. PR #249 remains draft and unmerged.
+
+## Render deployment comparison — 2026-12-27
+
+Read-only inspection of the configured Render web service `crypto-live-data-network-api` found:
+- Service plan is Free; configured deployment branch is `main`; auto-deploy is disabled.
+- Latest listed live deployment is commit `e7a615ebee5a96481fd45292fd3000b4cf2aff2d`, deployed successfully at `2026-12-26T17:05:10Z`.
+- The current PR #249 head (at the time of this check, `7abb55cf0e46d5a6b965f711d71c4e5c59f97d07`) is not the deployed commit and is not configured as the Render service's deployment branch.
+- The service's directly listed environment-variable names were `APP_ACCESS_MODE`, `APP_ACCESS_PASSWORD`, `APP_ACCESS_USERNAME`, `BINANCE_DATA_ACCESS_ENABLED`, and `UNIVERSE_SCAN_BINANCE_ENABLED`. The Render listing explicitly excludes variables inherited from linked environment groups; therefore this output does not prove whether the owner secrets exist in a linked group. `SCANNER_OWNER_PASSWORD` and `SCANNER_SESSION_SECRET` were not visible in the direct list and require owner confirmation in the Dashboard.
+- Historical app logs contained successful `GET /api/v1/health` responses on 2026-12-26 around 22:23–22:25 UTC. This is historical liveness evidence only, not a current smoke test and not evidence that any scanner/provider route works.
+- A subsequent filtered log query failed because Render's log retrieval service returned HTTP 503; no scanner route result was inferred from that failed query.
+
+### Release consequence
+
+Do not treat PR #249 CI success as production rollout. The production service still runs `main`, and no deployment or environment change was made. Before a controlled rollout, the owner must confirm the owner-session secrets (including any linked environment group), verify provider permission and enablement independently, and approve the rollout explicitly. After an approved rollout, run authenticated read-only acceptance checks and verify source freshness/candle coverage before declaring scanner readiness.
