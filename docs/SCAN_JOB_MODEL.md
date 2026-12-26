@@ -10,6 +10,7 @@ The new private job API wraps the bounded deep-analysis endpoint:
 - `POST /api/v1/scanner/scan` — enqueue a job; returns HTTP 202.
 - `GET /api/v1/scanner/latest` — latest safe progress projection.
 - `GET /api/v1/scanner/scans/{scan_id}` — status for one UUID.
+- `GET /api/v1/scanner/scans/{scan_id}/result` — full report after completion; returns HTTP 409 while queued/running.
 
 All routes require `APP_ACCESS_MODE=private`. Job creation additionally requires both `BINANCE_DATA_ACCESS_ENABLED=true` and `UNIVERSE_SCAN_BINANCE_ENABLED=true`; both remain false by default. The worker does not bypass the existing provider permission gates. The scanner remains research-only and cannot place orders.
 
