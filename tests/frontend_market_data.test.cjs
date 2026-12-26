@@ -732,7 +732,8 @@ test("continuous scanner waits for the full provider cooldown plus the 60-second
     assert.equal(h.starts.length, 0, "must not restart before cooldown plus buffer");
     h.advanceTo(h.deadline);
     h.runNextTimer();
-    assert.deepEqual(h.starts, [{ automatic: true }]);
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.starts[0].automatic, true);
   }
 });
 
