@@ -1795,12 +1795,13 @@ def _analyze_market_universe_impl(
     )
     pair_scan_coverage = {
         "eligible_pairs_discovered": pair_total,
-        "pairs_selected_for_candles": min(pair_total, max_deep_candidates) if isinstance(pair_total, int) else deep_accounting.get("selected_for_deep_analysis", 0),
+        "pairs_selected_for_candles": deep_accounting.get("selected_for_deep_analysis", 0),
         "pairs_attempted": pair_attempted,
         "pairs_with_complete_candles": complete_pair_candles,
         "pairs_failed": deep_accounting.get("deep_analyses_failed", 0),
         "pairs_not_scanned": max(0, pair_total - pair_attempted) if isinstance(pair_total, int) else None,
-        "coverage_pct": round(pair_attempted / pair_total * 100, 2) if isinstance(pair_total, int) and pair_total > 0 else None,
+        "attempted_pct": round(pair_attempted / pair_total * 100, 2) if isinstance(pair_total, int) and pair_total > 0 else None,
+        "coverage_pct": round(complete_pair_candles / pair_total * 100, 2) if isinstance(pair_total, int) and pair_total > 0 else None,
         "status": "complete" if isinstance(pair_total, int) and pair_attempted == pair_total and complete_pair_candles == pair_total and deep_accounting.get("deep_analyses_failed", 0) == 0 else "partial",
         "interpretation": "complete means every discovered eligible Binance Spot pair received validated 15m/1h/4h/1d candles; otherwise this scan is partial.",
     }
