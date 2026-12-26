@@ -1747,3 +1747,12 @@ The stale recovery PR was found to be based eight commits behind current main, s
 - Hardened storage config: `AI_MEMORY_GITHUB_REPOSITORY` must be explicitly set to a separate owner-controlled repository; the project repository name is rejected even if configured. Runtime GitHub metadata check still requires `private=true`.
 - Added CORS support for the actual mutation methods PATCH/DELETE and the custom `X-CLDN-Memory-Request` header, plus preflight regression coverage. Added private-only read/search/write quotas and tests.
 - Code-only: no private repo, token, Fernet key, Render env changes, memory writes, merge or deployment. Exact-head CI pending. Real GitHub persistence remains blocked on owner-created private repo and explicit production approval.
+
+
+## Private memory rebased branch — exact-head verification (2026-12-26)
+
+- Branch `feat/private-ai-memory-workspace-rebased-20261226`, verified head `d0ca4a0b809924ced7c1a3938a3fc6dde05ec7f0`.
+- Exact-head Tests run `51967608610`: 53 coin-comparison tests passed; 685 backend tests passed, 6 skipped, 5 warnings; 47 frontend tests passed; JavaScript syntax passed.
+- PostgreSQL migration workflow run `51967608608` passed migrations, SQLite/PostgreSQL outage/concurrency checks, schema constraints and idempotent rerun.
+- First CI run found missing cryptography dependency; corrected pyproject.toml and reran. This confirms the dependency is installed by the actual workflow.
+- No real GitHub private repository round-trip, secrets, Render changes, merge or deployment. Separate private repository remains an owner prerequisite.
