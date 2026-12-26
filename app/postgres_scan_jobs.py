@@ -58,8 +58,11 @@ class _PostgresConnection:
 
     def execute(self, query, params=()):
         sql = query.strip()
-        if sql.upper() == "BEGIN IMMEDIATE":
-            sql = "BEGIN"
+        if sql.upper() in {"BEGIN", "BEGIN IMMEDIATE"}:
+            # psycopg starts a transaction implicitly on the first statement
+            # when autocommit is disabled. SELECT 1 establishes that boundary
+            # without issuing a nested SQL BEGIN (and without PostgreSQL warnings).
+            return self._connection.execute("SELECT 1")
         sql = re.sub(r"\bIS\s+\?", "IS NOT DISTINCT FROM ?", sql, flags=re.IGNORECASE)
         sql = sql.replace("LIMIT -1 OFFSET ?", "LIMIT ALL OFFSET ?")
         sql = self._placeholder.sub("%s", sql)
@@ -107,7 +110,6 @@ class PostgresScanJobStore(ScanJobStore):
             connection = psycopg.connect(
                 self.database_url,
                 connect_timeout=5,
-                autocommit=True,
                 row_factory=_hybrid_row_factory,
             )
             return _PostgresConnection(connection, self._connections.release)
