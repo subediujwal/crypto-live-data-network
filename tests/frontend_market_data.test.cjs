@@ -151,7 +151,7 @@ test("a saved HTTP 503 report renders as last attempt failed with timestamp and 
     coverage: ["BTCUSDT", "ETHUSDT", "BNBUSDT", "XRPUSDT", "SOLUSDT"],
     reports: [],
     errors: [{ symbol: "BTCUSDT", error: "HTTPError: HTTP Error 503: Service Unavailable" }],
-    limitations: [],
+    limitations: ["The hourly GitHub Actions schedule can be delayed or skipped; the displayed next time is an estimate, not a guarantee."],
   });
   assert.ok(elements.get("research-status").textContent.includes("LAST ATTEMPT FAILED"));
   assert.ok(elements.get("research-status").textContent.includes("HTTP 503"));
@@ -160,6 +160,8 @@ test("a saved HTTP 503 report renders as last attempt failed with timestamp and 
   assert.ok(elements.get("research-generated-at").textContent.includes("last attempt"));
   assert.equal(elements.get("research-next-at").textContent, "Manual only · no automatic schedule");
   assert.ok(elements.get("research-provenance").textContent.includes("Attempt started"));
+  assert.ok(elements.get("research-provenance").textContent.includes("manual-only"));
+  assert.ok(!elements.get("research-provenance").textContent.includes("hourly GitHub Actions schedule"));
 });
 test("production startup guards the optional refresh button and chart defaults to Coinbase", () => {
   assert.match(source, /if\(\$\("research-refresh"\)\)\$\("research-refresh"\)\.addEventListener\("click",\(\)=>loadHourlyResearch\(true\)\)/);
