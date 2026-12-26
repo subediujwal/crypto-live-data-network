@@ -322,3 +322,24 @@ def test_selector_falls_back_to_valid_secondary_rank_when_primary_rank_is_malfor
     assert [row["id"] for row in select_asset_universe(rows)] == [
         "first", "later", "unranked"
     ]
+
+
+def test_multiple_pairs_for_one_asset_count_once_and_keep_highest_liquidity_pair():
+    result = run(
+        assets=[asset("1", "Example Asset", "ABC")],
+        markets=[
+            market("ABCUSDT", "ABC"),
+            market("ABCUSDT2", "ABC"),
+        ],
+        tickers=[
+            ticker("ABCUSDT", 3_000_000),
+            ticker("ABCUSDT2", 7_000_000),
+        ],
+    )
+
+    assert result["counts"]["asset_symbols_with_spot_pair"] == 1
+    assert result["counts"]["valid_trading_assets"] == 1
+    assert result["counts"]["eligible_pairs"] == 2
+    assert result["counts"]["eligible_assets"] == 1
+    assert len(result["candidates"]) == 1
+    assert result["candidates"][0]["symbol"] == "ABCUSDT2"
