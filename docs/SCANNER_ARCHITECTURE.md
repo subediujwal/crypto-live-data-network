@@ -8,7 +8,8 @@
 5. Fetch 200 completed klines for 15m, 1h and 4h with bounded concurrency.
 6. Validate timestamp alignment, finality, OHLCV integrity, duplicate/gap detection, minimum history and freshness.
 7. Reuse repository indicators for EMA, RSI, MACD, ATR, breakout/structure, support/resistance and relative volume.
-8. BUY/SELL requires all three completed timeframes to agree, score >=90, relative volume >=0.8 on each interval, and no opposing breakout/EMA conflict. Otherwise WAIT, INSUFFICIENT_DATA or UNAVAILABLE.
+8. Calculate BTC-relative excess return from exactly aligned 200-candle completed windows for each timeframe when BTCUSDT is present in the selected scan; no extra provider requests are made.
+9. BUY/SELL requires all three completed timeframes to agree, score >=90, relative volume >=0.8 on each interval, and no opposing breakout/EMA conflict. BTC-relative strength is displayed as informational evidence and is not currently a signal gate. Otherwise WAIT, INSUFFICIENT_DATA or UNAVAILABLE.
 
 ## Controls
 - Three concurrent kline requests maximum.
@@ -16,6 +17,7 @@
 - Shared API budgets: two whole-market scans per five-minute window; six owner-authenticated detail-candle requests per minute.
 - 60-second process-local cache, keyed by requested scan limit; last-success timestamp is also process-local.
 - Existing Futures adapter timeout and cooldown; no provider rotation.
+- BTC-relative strength is available only when the BTCUSDT benchmark is present and all three candle windows match exactly; otherwise it is explicitly unavailable/partial.
 - No per-symbol funding/OI enrichment in the first pass.
 - Synchronous process-local execution only; no durable queue or persistent cache.
 - **Disabled by default:** `BINANCE_FUTURES_DATA_ACCESS_ENABLED=false` and `BINANCE_FUTURES_SCANNER_ENABLED=false`. Enabling both flags requires written Binance data-hosting permission and owner Basic authentication (`APP_ACCESS_PASSWORD` >=16 characters; optional `APP_ACCESS_USERNAME`). No secret values are committed.
