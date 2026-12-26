@@ -657,4 +657,6 @@ test("Futures signal cards expose component scores, timeframe conflicts and char
   assert.match(source, /source_timestamp/);
   assert.match(source, /support_levels/);
   assert.match(source, /resistance_levels/);
+  assert.match(source, /relative_strength_vs_btc_pct/);
+  assert.match(source, /Matched-window relative strength/);
 });
