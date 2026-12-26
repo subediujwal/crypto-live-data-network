@@ -350,7 +350,7 @@ def test_completed_futures_report_stores_candles_normalized_and_restores_them_on
     store = ScanJobStore(str(tmp_path / "normalized-result.sqlite3"))
     job, _ = store.create_or_get({"scanner_type": "binance_usdm_futures"})
     store.claim_next()
-    candle = {"status": "available", "data": [{"close_time_ms": 900_000, "close": "100"}]}
+    candle = {"status": "available", "data": [{"close_time_ms": int(time.time() * 1000) - 1_000, "close": "100"}]}
     report = {
         "scanner_type": "binance_usdm_futures",
         "status": "complete",
