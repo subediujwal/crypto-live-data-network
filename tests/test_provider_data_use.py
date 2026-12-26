@@ -133,11 +133,20 @@ def test_shared_summary_cache_requires_clearance_for_every_possible_venue(monkey
 def test_futures_research_requires_futures_clearance_not_spot_clearance(monkeypatch):
     from fastapi.testclient import TestClient
     from app.main import app
+    from app.scanner_auth import create_scanner_session
 
+    session_secret = "test-provider-clearance-session-secret-over-32-characters"
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setenv("SCANNER_SESSION_SECRET", session_secret)
+    monkeypatch.setenv("SCANNER_OWNER_PASSWORD", "test-owner-password-long-enough")
     monkeypatch.setenv("BINANCE_SPOT_DATA_USE_CLEARED", "true")
     monkeypatch.setenv("BINANCE_USDM_FUTURES_DATA_USE_CLEARED", "false")
-    with TestClient(app) as client:
-        response = client.get("/api/v1/research/binance-futures/BTCUSDT?interval=1h")
+    token = create_scanner_session(secret=session_secret)
+    with TestClient(app, base_url="https://testserver") as client:
+        response = client.get(
+            "/api/v1/research/binance-futures/BTCUSDT?interval=1h",
+            headers={"Cookie": f"cldn_scanner_session={token}"},
+        )
     assert response.status_code == 451
     assert response.json()["providers"] == ["binance_futures"]
 
