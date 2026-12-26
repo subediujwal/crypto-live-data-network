@@ -253,12 +253,30 @@ class ScanJobStore:
         result = checkpoint.get("result") if isinstance(checkpoint, dict) else None
         result_summary = None
         if isinstance(result, dict):
-            result_summary = {
-                "status": result.get("status"),
-                "generated_at": result.get("generated_at"),
-                "decision": result.get("decision"),
-                "candidate_count": (result.get("source_scan") or {}).get("candidate_count"),
-            }
+            signals = result.get("signals") if isinstance(result.get("signals"), dict) else None
+            signal_coverage = signals.get("coverage") if isinstance(signals, dict) and isinstance(signals.get("coverage"), dict) else {}
+            if signals is not None:
+                buy_count = int(signal_coverage.get("signals_buy", 0) or 0)
+                sell_count = int(signal_coverage.get("signals_sell", 0) or 0)
+                result_summary = {
+                    "status": result.get("status"),
+                    "generated_at": result.get("generated_at"),
+                    "decision": signals.get("ruleset_version"),
+                    "candidate_count": buy_count + sell_count,
+                    "buy_count": buy_count,
+                    "sell_count": sell_count,
+                    "wait_count": int(signal_coverage.get("signals_wait", 0) or 0),
+                    "unavailable_count": int(signal_coverage.get("unavailable", 0) or 0),
+                    "scan_status": result.get("scan_status"),
+                    "signal_status": result.get("signal_status"),
+                }
+            else:
+                result_summary = {
+                    "status": result.get("status"),
+                    "generated_at": result.get("generated_at"),
+                    "decision": result.get("decision"),
+                    "candidate_count": (result.get("source_scan") or {}).get("candidate_count"),
+                }
         output = {
             "scan_id": row["scan_id"], "state": row["state"],
             "created_at": row["created_at"], "updated_at": row["updated_at"],
