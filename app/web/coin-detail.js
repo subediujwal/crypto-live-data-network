@@ -1,7 +1,7 @@
 (function () {
 "use strict";
 const allowedSignals = new Set(["BTCUSDT","ETHUSDT","BNBUSDT","XRPUSDT","SOLUSDT"]);
-const state = { id: null, symbol: "", name: "", profile: null, signal: null, providerId: null, request: 0 };
+const state = { id: null, symbol: "", name: "", profile: null, signal: null, comparison: null, comparisonError: null, comparisonInterval: "1h", comparisonRequest: 0, providerId: null, request: 0 };
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt = v => v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? "—" : Number(v).toLocaleString("en-US",{maximumFractionDigits:4});
@@ -60,6 +60,16 @@ async function openFromRow(row){
  }
 }
 function onClick(e){
+ const timeframe=e.target?.closest?.("[data-cd-timeframe]");
+ if(timeframe){
+  const interval=String(timeframe.dataset?.cdTimeframe||"");
+  if(state.id&&["5m","15m","1h","4h","1d","7d","30d"].includes(interval)){
+   e.preventDefault();e.stopImmediatePropagation();
+   state.comparisonInterval=interval;
+   loadComparison(state.id,state.request);
+  }
+  return;
+ }
  // Preserve native navigation and modified/new-tab clicks on links inside asset rows.
  if(e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
  if(e.target.closest("a[href],button,input,select,textarea,[contenteditable='true']"))return;
@@ -75,13 +85,13 @@ function onKey(e){
 }
 function onHistory(){if(location.hash.startsWith("#coin/")){const id=location.hash.slice(6);if(/^\d{1,20}$/.test(id)&&id!==state.id)open(id,"","",false);}else if(state.id)close(false);}
 function open(id,symbol,name,push=true,providerId=id){
- state.id=id;state.symbol=symbol;state.name=name;state.profile=null;state.signal=null;state.providerId=String(providerId||id);const n=++state.request;
+ state.id=id;state.symbol=symbol;state.name=name;state.profile=null;state.signal=null;state.providerId=String(providerId||id);state.comparison=null;state.comparisonError=null;state.comparisonInterval="1h";state.comparisonRequest++;const n=++state.request;
  $("coin-detail-drawer").inert=false;$("coin-detail-drawer").setAttribute("aria-hidden","false");$("coin-detail-drawer").classList.add("open");$("coin-detail-overlay").classList.add("open");
  $("cd-title").textContent=name||symbol||"Coin details";$("cd-subtitle").textContent="CoinLore asset "+id+" · aggregated, not live-verified";
  $("cd-body").innerHTML='<div class="cd-note">Loading coin research. Provider sections may be partial or unavailable.</div>';
  if(push&&location.hash!=="#coin/"+id)history.pushState({coin:id},"","#coin/"+id);$("cd-close").focus();load(id,n);
 }
-function close(update=true){const d=$("coin-detail-drawer");if(!d||d.inert)return;d.classList.remove("open");$("coin-detail-overlay").classList.remove("open");d.inert=true;d.setAttribute("aria-hidden","true");state.request++;state.id=null;if(update&&location.hash.startsWith("#coin/"))history.replaceState(history.state,"",location.pathname+location.search);}
+function close(update=true){const d=$("coin-detail-drawer");if(!d||d.inert)return;d.classList.remove("open");$("coin-detail-overlay").classList.remove("open");d.inert=true;d.setAttribute("aria-hidden","true");state.request++;state.comparisonRequest++;state.comparison=null;state.id=null;if(update&&location.hash.startsWith("#coin/"))history.replaceState(history.state,"",location.pathname+location.search);}
 async function get(url){const r=await fetch(url,{cache:"no-store",headers:{Accept:"application/json"}});const b=await r.json().catch(()=>null);if(!r.ok)throw new Error(typeof b?.detail==="string"?b.detail:b?.detail?.error||b?.detail?.message||"HTTP "+r.status);return b;}
 // Auditable cross-provider allowlist. The numeric CoinLore ID, CoinPaprika slug,
 // canonical CoinLore name/symbol and Binance Spot USDT pair must all agree.
@@ -98,17 +108,10 @@ async function resolveVerifiedSignalPair(id, quote, providerId=id){
  const symbol=String(quote?.symbol||"").trim().toUpperCase();
  const name=String(quote?.name||"").trim();
  const sourceId=String(providerId||"");
- // Numeric CoinLore IDs and CoinPaprika slugs must resolve to the same row.
  if(!mapping||String(quote?.id??"")!==assetId||symbol!==mapping.symbol||name.toLowerCase()!==mapping.name.toLowerCase())return null;
  if(sourceId!==assetId&&sourceId!==mapping.coinpaprikaId)return null;
- const params=new URLSearchParams({search:symbol,page:"1",limit:"20"});
- const result=await get("/api/v1/coins?"+params.toString());
- const rows=Array.isArray(result?.coins)?result.coins:[];
- // CoinLore search is capped at 20. A full page is not a complete uniqueness proof.
- if(rows.length===0||rows.length>=20)return null;
- const sameSymbol=rows.filter(item=>String(item?.symbol||"").trim().toUpperCase()===symbol);
- const exact=sameSymbol.filter(item=>String(item?.id||"")===assetId&&String(item?.name||"").trim().toLowerCase()===mapping.name.toLowerCase());
- if(exact.length!==1)return null;
+ // The exact numeric profile ID, canonical name/symbol and provider slug must
+ // all agree with this explicit allowlist. No capped ticker search is needed.
  return mapping.pair;
 }
 async function load(id,n){
@@ -130,7 +133,7 @@ async function load(id,n){
     }catch(e){state.signal={unavailable:true,reason:"provider_request_failed",error:e?.message||"Signal research request failed."};}
    }else state.signal={unavailable:true,reason:"asset_resolution_failed",error:"No verified CoinLore ID ↔ CoinPaprika slug ↔ Binance USDT pair mapping exists for this asset."};
   }
-  if(n===state.request)render();
+  if(n===state.request){render();loadComparison(id,n);}
  }catch(e){if(n==state.request)$("cd-body").innerHTML='<div class="cd-note cd-error">Coin profile unavailable: '+esc(e.message)+'</div>';}
 }
 function metric(label,value,formatter=fmt){const missing=value===null||value===undefined||value==="";return '<div class="cd-metric"><b'+(missing?' title="Not available from the current source"':'')+'>'+(missing?"—":esc(formatter(value)))+'</b><span>'+esc(label)+'</span></div>';}
@@ -166,6 +169,77 @@ function renderSignal(){
  (scenarios?'<div class="cd-section"><h4>Conditional levels · inactive until trigger</h4>'+scenarios+'</div>':"")+
  (reasons.length?'<div class="cd-card"><b>Data quality and limitations</b><ul class="cd-list">'+reasons.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></div>':"");
 }
+async function loadComparison(id,parentRequest){
+ const sequence=++state.comparisonRequest;
+ state.comparison=null;
+ state.comparisonError=null;
+ const mapping=verifiedSignalAssets[String(id||"")];
+ if(!mapping){
+  state.comparisonError=new Error("No verified CoinLore/CoinPaprika/Binance identity mapping is enabled for this asset.");
+  if(parentRequest===state.request&&sequence===state.comparisonRequest)render();
+  return;
+ }
+ render();
+ try{
+  const interval=state.comparisonInterval;
+  const data=await get("/api/v1/coin-comparison/"+encodeURIComponent(id)+"/bitcoin?interval="+encodeURIComponent(interval));
+  if(parentRequest!==state.request||sequence!==state.comparisonRequest)return;
+  if(!data||typeof data!=="object"||data.identity_mapping_verified!==true
+    ||String(data.coin?.id||"")!==String(id)||data.coin?.pair!==mapping.pair
+    ||data.bitcoin?.pair!=="BTCUSDT"){
+   throw new Error("The comparison API did not confirm the exact supported asset and Binance Spot pair.");
+  }
+  state.comparison=data;
+ }catch(error){
+  if(parentRequest!==state.request||sequence!==state.comparisonRequest)return;
+  state.comparisonError=error;
+ }
+ if(parentRequest===state.request&&sequence===state.comparisonRequest)render();
+}
+function comparisonLine(values,label){
+ const finite=(Array.isArray(values)?values:[]).map(Number).filter(Number.isFinite);
+ if(finite.length<2)return '<div class="cd-note cd-warning">'+esc(label)+': fewer than two valid observations.</div>';
+ const min=Math.min(...finite),max=Math.max(...finite),span=max-min||1,width=680,height=160,pad=10;
+ const points=finite.map((value,index)=>{
+  const x=pad+(width-2*pad)*index/(finite.length-1);
+  const y=height-pad-(value-min)/span*(height-2*pad);
+  return x.toFixed(1)+","+y.toFixed(1);
+ }).join(" ");
+ return '<div class="cd-meta">'+esc(label)+'</div><svg class="cd-chart" viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+esc(label)+'"><polyline points="'+points+'" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+}
+function renderComparison(){
+ const intervals=["5m","15m","1h","4h","1d","7d","30d"];
+ const buttons=intervals.map(x=>'<button type="button" data-cd-timeframe="'+x+'" aria-pressed="'+(state.comparisonInterval===x)+'" class="cd-close" style="margin:2px;'+(state.comparisonInterval===x?'border-color:#38bdf8':'')+'">'+x+'</button>').join("");
+ if(!state.comparison){
+  const message=state.comparisonError?state.comparisonError.message:"Loading synchronized Binance Spot candles…";
+  return '<div class="cd-card"><b>Coin vs Bitcoin intelligence</b><p>'+esc(message)+'</p><div>'+buttons+'</div><p class="cd-meta">Unsupported, ambiguous or unavailable pair mappings are not guessed. No comparison score is generated without sufficient fresh matched candles.</p></div>';
+ }
+ const d=state.comparison,rows=Array.isArray(d.observations)?d.observations:[],last=rows[rows.length-1]||{};
+ const fmtPct=v=>v===null||v===undefined?"Unavailable":(v*100).toFixed(2)+"%";
+ const horizon=(key,field)=>d.relative_returns?.[key]?.[field];
+ const coin=d.coin||{},btc=d.bitcoin||{},score=d.relative_strength||{},corr=d.correlation||{};
+ const metrics=[
+  ["Current price (USDT)",last.coin_price, last.btc_price],
+  ["1h return",horizon("1h","coin_return"),horizon("1h","bitcoin_return"),true],
+  ["24h return",horizon("24h","coin_return"),horizon("24h","bitcoin_return"),true],
+  ["7d return",horizon("7d","coin_return"),horizon("7d","bitcoin_return"),true],
+  ["30d return",horizon("30d","coin_return"),horizon("30d","bitcoin_return"),true],
+  ["Trading volume (quote)",last.coin_volume,last.btc_volume],
+  ["Market trend",d.coin_trend,d.bitcoin_trend],
+  ["RSI",d.rsi?.coin,d.rsi?.bitcoin],
+  ["Volatility (% per candle)",d.volatility?.coin_pct_per_candle,d.volatility?.bitcoin_pct_per_candle]
+ ];
+ const table='<div style="overflow-x:auto"><table class="cd-table"><thead><tr><th>Metric</th><th>'+esc(coin.name||state.name||"Selected coin")+'</th><th>Bitcoin</th></tr></thead><tbody>'+metrics.map(r=>'<tr><th>'+esc(r[0])+'</th><td>'+esc(r[3]?fmtPct(r[1]):(typeof r[1]==="number"?fmt(r[1]):r[1]??"Unavailable"))+'</td><td>'+esc(r[3]?fmtPct(r[2]):(typeof r[2]==="number"?fmt(r[2]):r[2]??"Unavailable"))+'</td></tr>').join("")+'</tbody></table></div>';
+ const relative=Object.entries(d.relative_returns||{}).map(([k,v])=>'<li>'+esc(k)+': '+esc(fmtPct(v.relative_return))+' vs BTC ('+esc(v.status)+')</li>').join("");
+ const trend=d.market_trend||"INSUFFICIENT DATA";
+ const decision=score.score===null||score.score===undefined?"INSUFFICIENT DATA":trend;
+ const correlation=corr.value===null||corr.value===undefined?"Unavailable":Number(corr.value).toFixed(3)+" (n="+esc(corr.sample_size||0)+")";
+ const correlationRows=Object.entries(d.correlation_by_horizon||{}).map(([k,v])=>'<li>'+esc(k)+': '+esc(v.value===null||v.value===undefined?(v.status||"unavailable"):(Number(v.value).toFixed(3)+" (n="+(v.sample_pairs??v.sample_size??0)+")"))+'</li>').join("");
+ const chart=d.status==="available"&&rows.length>=2?comparisonLine(rows.map(x=>x.coin_price),"Coin price performance")+comparisonLine(rows.map(x=>x.btc_price),"BTC price performance")+comparisonLine(rows.map(x=>x.coin_price/rows[0].coin_price/(x.btc_price/rows[0].btc_price)),"Normalized relative performance")+comparisonLine(rows.map(x=>x.ratio),"Coin/BTC ratio"): '<div class="cd-note cd-warning">Charts unavailable: data is stale or insufficient.</div>';
+ const limitations=[...(d.limitations||[])];
+ if(d.freshness?.fresh!==true)limitations.unshift("Data is stale or the latest completed candle timestamp is unavailable.");
+ return '<div class="cd-card"><b>Coin vs Bitcoin intelligence</b><p>'+esc(decision)+' · '+esc(score.classification||"INSUFFICIENT DATA")+'</p><p>'+esc(d.market_behaviour||"Market behaviour unavailable")+'</p><p><b>Relative strength: '+esc(score.score===null||score.score===undefined?"Unavailable":score.score+"/100")+'</b> <span class="cd-meta">Evidence weight, not probability of profit.</span></p><div>'+buttons+'</div>'+table+'<p class="cd-meta">Correlation: '+esc(correlation)+' · '+esc(d.correlation_interpretation||"Interpretation unavailable")+' · status '+esc(corr.status||"unknown")+' · matched completed candles '+esc(d.matched_observation_count||0)+'</p><h4>Relative returns</h4><ul class="cd-list">'+relative+'</ul><h4>Correlation by horizon</h4><ul class="cd-list">'+correlationRows+'</ul><h4>Comparable charts · synchronized candle timestamps</h4>'+chart+'<h4>Supporting evidence</h4><ul class="cd-list">'+(score.evidence||[]).map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul><h4>Data quality and limitations</h4><ul class="cd-list">'+limitations.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul><p class="cd-meta">Source '+esc(d.source||"unavailable")+' · coin candle close '+esc(time(d.source_timestamps?.coin))+' · BTC candle close '+esc(time(d.source_timestamps?.bitcoin))+' · received '+esc(time(d.received_at?.coin))+' / '+esc(time(d.received_at?.bitcoin))+' · cache '+esc(d.cache_status||"unknown")+'</p></div>';
+}
 function render(){
  const p=state.profile||{},q=obj(getSection(p,"quote")?.data),pr=obj(getSection(p,"profile")?.data),sym=pick(q,["symbol"])||pick(pr,["symbol"])||state.symbol,name=pick(q,["name"])||pick(pr,["name"])||state.name;
  $("cd-title").textContent=[name,sym?"("+sym+")":""].filter(Boolean).join(" ")||"Coin details";
@@ -175,6 +249,7 @@ function render(){
  $("cd-body").innerHTML=
  '<section class="cd-section"><h3>Market metrics</h3><div class="cd-grid">'+metric("Price USD",pick(q,["price_usd","price"]),usd)+metric("Market cap USD",pick(q,["market_cap_usd","market_cap"]),usd)+metric("24h volume USD",pick(q,["volume_24h_usd","volume24"]),usd)+metric("24h change",pick(q,["percent_change_24h"]),v=>fmt(v)+"%")+metric("Provider rank",pick(q,["rank"]))+'</div><p class="cd-meta">CoinLore aggregated quote; no exchange-specific latest trade is claimed.</p></section>'+
  '<section class="cd-section"><h3>Daily price chart</h3>'+renderChart(p.sections?.history)+'</section>'+
+ '<section class="cd-section"><h3>Coin vs Bitcoin</h3>'+renderComparison()+'</section>'+
  '<section class="cd-section"><h3>Conditional signal</h3>'+renderSignal()+'</section>'+
  '<section class="cd-section"><h3>Technical snapshot</h3>'+renderSection(p,"technicals","CoinLore technical indicators")+'</section>'+
  '<section class="cd-section"><h3>Markets and liquidity</h3>'+renderSection(p,"markets","Reported markets")+renderSection(p,"liquidity","Liquidity")+'</section>'+
