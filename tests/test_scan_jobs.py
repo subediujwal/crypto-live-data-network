@@ -69,7 +69,8 @@ def test_stale_running_job_is_requeued_then_fails_after_resume_limit(tmp_path):
     assert store.get(created["scan_id"])["state"] == "queued"
     assert store.get(created["scan_id"])["resume_count"] == 1
 
-    store.claim_next()
+    reclaimed = store.claim_next()
+    assert reclaimed["checkpoint"]["current_stage"] == "analysis_started"
     with store._connect() as db:
         db.execute(
             "UPDATE scan_jobs SET heartbeat_at_unix=?, resume_count=2 WHERE scan_id=?",
