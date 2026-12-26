@@ -1182,7 +1182,11 @@ async function ensureScannerOwnerLogin(){
  scannerOwnerLoginPromise=(async()=>{
   const statusResponse=await fetch(API+"/api/v1/scanner/auth/session",{cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json"}});
   let status={};try{status=await statusResponse.json();}catch{}
-  if(statusResponse.ok&&status.authenticated){const logout=$("scanner-owner-logout");if(logout)logout.hidden=false;return true;}
+  if(!statusResponse.ok){
+   const detail=status.detail;
+   throw new Error(detail?.message||detail?.error||"Scanner sign-in status is unavailable (HTTP "+statusResponse.status+").");
+  }
+  if(status.authenticated){const logout=$("scanner-owner-logout");if(logout)logout.hidden=false;return true;}
   const password=window.prompt("Enter the Crypto Live Data Network owner password to unlock private scanner research:");
   if(password===null||password.length===0)return false;
   const response=await fetch(API+"/api/v1/scanner/auth/login",{method:"POST",cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json","Content-Type":"application/json","X-Requested-With":"XMLHttpRequest"},body:JSON.stringify({password})});
