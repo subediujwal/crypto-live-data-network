@@ -225,7 +225,7 @@ def test_full_backtest_runs_existing_indicators_and_eligibility_without_claiming
     assert report["status"] == "completed"
     assert report["signal_observations"]["observations"] == 640
     assert report["strategy_ruleset_version"] == "usdm-mtf-candidate-v2"
-    assert report["execution_model_version"] == "usdm-mtf-candidate-v2-execution-v1"
+    assert report["execution_model_version"] == "usdm-mtf-candidate-v2-execution-v2"
     assert report["performance_claim_allowed"] is False
     assert report["live_verified"] is False
     assert report["trading_enabled"] is False
@@ -329,3 +329,129 @@ def test_backtest_passes_symbol_identity_to_benchmark_self_comparison(monkeypatc
     assert report["status"] == "completed"
     assert observed
     assert set(observed) == {("BTCUSDT", "BTCUSDT")}
+
+
+def _flat_execution_candles(count=5):
+    step = backtest.INTERVAL_MS["15m"]
+    return [
+        {
+            "open_time_ms": START_MS + index * step,
+            "close_time_ms": START_MS + (index + 1) * step - 1,
+            "open": 100.0,
+            "high": 100.5,
+            "low": 99.5,
+            "close": 100.0,
+            "volume": 100.0,
+            "is_closed": True,
+        }
+        for index in range(count)
+    ]
+
+
+def _simulate_funding_trade(side, events, candles=None):
+    candles = candles or _flat_execution_candles()
+    signals = [
+        {"status": "candidate", "signal": side, "atr_14": 1.0, "reasons": ["funding_test"]}
+    ] + [
+        {"status": "wait", "signal": "WAIT", "atr_14": None, "reasons": []}
+        for _ in candles[1:]
+    ]
+    return backtest._simulate_segment(
+        candles, signals, 0, len(candles), 10_000.0,
+        symbol="ETHUSDT",
+        fee_bps_per_side=0.0,
+        slippage_bps_per_side=0.0,
+        risk_per_trade=0.01,
+        max_leverage=1.0,
+        stop_atr_multiple=10.0,
+        target_r_multiple=2.0,
+        max_hold_bars=2,
+        funding_events=events,
+    )
+
+
+def test_funding_cashflow_is_applied_with_correct_long_short_sign():
+    candles = _flat_execution_candles()
+    event = {
+        "symbol": "ETHUSDT",
+        "funding_time_ms": candles[1]["open_time_ms"] + 1,
+        "funding_rate": 0.001,
+        "mark_price": 100.0,
+    }
+    long = _simulate_funding_trade("BUY", [event], candles)["trades"][0]
+    short = _simulate_funding_trade("SELL", [event], candles)["trades"][0]
+
+    assert long["funding_cashflow"] == pytest.approx(-1.0)
+    assert long["funding_paid"] == pytest.approx(1.0)
+    assert long["funding_received"] == 0.0
+    assert long["net_pnl"] == pytest.approx(-1.0)
+    assert short["funding_cashflow"] == pytest.approx(1.0)
+    assert short["funding_received"] == pytest.approx(1.0)
+    assert short["funding_paid"] == 0.0
+    assert short["net_pnl"] == pytest.approx(1.0)
+
+
+def test_funding_at_entry_is_excluded_and_funding_inside_stop_candle_is_ambiguous():
+    candles = _flat_execution_candles()
+    entry_time = candles[1]["open_time_ms"]
+    exit_time = candles[2]["close_time_ms"]
+    events = [
+        {"symbol": "ETHUSDT", "funding_time_ms": entry_time, "funding_rate": 0.001, "mark_price": 100.0},
+        {"symbol": "ETHUSDT", "funding_time_ms": exit_time, "funding_rate": 0.001, "mark_price": 100.0},
+    ]
+    time_exit = _simulate_funding_trade("BUY", events, candles)["trades"][0]
+    assert time_exit["funding_events_applied"] == 1
+    assert time_exit["funding_cashflow"] < 0
+
+    stop_candles = _flat_execution_candles()
+    stop_candles[2].update({"low": 80.0, "close": 85.0})
+    ambiguous_event = {
+        "symbol": "ETHUSDT",
+        "funding_time_ms": stop_candles[2]["open_time_ms"] + 1,
+        "funding_rate": 0.001,
+        "mark_price": 100.0,
+    }
+    stopped = _simulate_funding_trade("BUY", [ambiguous_event], stop_candles)["trades"][0]
+    assert stopped["exit_reason"] == "stop_loss"
+    assert stopped["funding_events_applied"] == 0
+    assert stopped["funding_events_ambiguous_omitted"] == 1
+    assert stopped["funding_cashflow"] == 0.0
+
+
+def test_public_backtest_reports_funding_provenance_and_version(monkeypatch):
+    symbol, btc = _market_data()
+    monkeypatch.setattr(
+        backtest,
+        "_point_in_time_signal",
+        lambda *args, **kwargs: {"status": "wait", "signal": "WAIT", "atr_14": None, "reasons": []},
+    )
+    events = [{
+        "symbol": "ETHUSDT",
+        "funding_time_ms": START_MS + 1,
+        "funding_rate": 0.0001,
+        "mark_price": 100.0,
+    }]
+    report = backtest.run_usdm_futures_backtest("ETHUSDT", symbol, btc, funding_events=events)
+
+    assert report["status"] == "completed"
+    assert report["execution_model_version"] == "usdm-mtf-candidate-v2-execution-v2"
+    assert report["data_quality"]["funding"]["status"] == "provided_completeness_unverified"
+    assert report["funding"]["events_supplied"] == 1
+    assert report["funding"]["completeness_verified"] is False
+    assert report["execution_assumptions"]["funding_costs_modelled"] is True
+
+
+def test_funding_events_reject_symbol_mismatch_and_duplicate_timestamps():
+    with pytest.raises(ValueError, match="symbol does not match"):
+        backtest._normalize_funding_events(
+            [{"symbol": "BTCUSDT", "funding_time_ms": 1, "funding_rate": 0.001, "mark_price": 100}],
+            "ETHUSDT",
+        )
+    with pytest.raises(ValueError, match="strictly increasing"):
+        backtest._normalize_funding_events(
+            [
+                {"symbol": "ETHUSDT", "funding_time_ms": 1, "funding_rate": 0.001, "mark_price": 100},
+                {"symbol": "ETHUSDT", "funding_time_ms": 1, "funding_rate": 0.002, "mark_price": 100},
+            ],
+            "ETHUSDT",
+        )
