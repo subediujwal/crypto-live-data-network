@@ -621,3 +621,18 @@ test("CoinLore identity resolver refuses incomplete or mismatched catalogue resu
   );
 });
 
+
+
+test("USD-M Futures research includes an internal completed-candle chart and deep-link detail view", () => {
+  assert.match(html, /id="futures-candlestick-chart"/);
+  assert.match(html, /id="futures-detail-open"/);
+  assert.match(html, /Open chart in new tab/);
+  assert.match(source, /function renderFuturesCandles\(report\)/);
+  assert.match(source, /report\?\.sections\?\.candles/);
+  assert.match(source, /section\.status!=="available"/);
+  assert.match(source, /new URLSearchParams\(location\.search\)/);
+  assert.match(source, /futuresDetailSymbol/);
+  assert.match(source, /futures-chart-freshness/);
+  assert.ok(cssForTest.includes(".futures-chart-workspace"));
+  assert.ok(cssForTest.includes("#futures-candlestick-chart"));
+});
