@@ -27,7 +27,7 @@ def analyze_liquidity_shortlist(
     candidates: Iterable[dict],
     fetch_timeframes: Callable[[str], list[dict]],
     *,
-    max_candidates: int = 5,
+    max_candidates: int = 500,
     max_workers: int = 2,
     min_quote_volume: float = 1_000_000.0,
     benchmark_timeframes: list[dict] | None = None,
@@ -42,8 +42,8 @@ def analyze_liquidity_shortlist(
     """
     if not callable(fetch_timeframes):
         raise ValueError("fetch_timeframes must be callable")
-    if isinstance(max_candidates, bool) or not isinstance(max_candidates, int) or not 1 <= max_candidates <= 10:
-        raise ValueError("max_candidates must be between 1 and 10")
+    if isinstance(max_candidates, bool) or not isinstance(max_candidates, int) or not 1 <= max_candidates <= 500:
+        raise ValueError("max_candidates must be between 1 and 500")
     if isinstance(max_workers, bool) or not isinstance(max_workers, int) or not 1 <= max_workers <= 2:
         raise ValueError("max_workers must be between 1 and 2")
     minimum = _positive_finite(min_quote_volume)
@@ -57,7 +57,7 @@ def analyze_liquidity_shortlist(
             continue
         row = dict(candidate)
         # The first-stage ranking is explicitly venue quote liquidity only.
-        row["ranking_score"] = _positive_finite(row.get("quote_volume_24h"))
+        row["ranking_score"] = _positive_finite(row.get("quote_volume_24h")) or 0.0
         prepared.append(row)
     # Deduplication in the batch runner keeps the first identity; sort first so
     # duplicate venue symbols retain the highest-liquidity observation.
@@ -116,6 +116,8 @@ def analyze_liquidity_shortlist(
         score = _positive_finite(row.get("ranking_score"))
         return (score is None, -(score or 0.0), str(row.get("symbol") or ""))
     batch["results"].sort(key=technical_sort_key)
+    if batch["accounting"].get("truncated_candidates", 0) > 0:
+        batch["status"] = "partial"
     batch["report_type"] = "universe_technical_screen"
     batch["selection_method"] = "highest_venue_quote_volume_then_technical_research_score"
     batch["timeframes_required"] = list(TIMEFRAMES)
