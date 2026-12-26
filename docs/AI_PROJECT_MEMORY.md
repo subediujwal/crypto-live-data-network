@@ -318,8 +318,8 @@ Feature branch head a76b1e5f5b41ea6a09b44b1f65c8959a719f73c2 passed all four Git
 
 ## Private AI memory workspace — PR #237 (2026-12-26)
 
-- Cleanly ported encrypted GitHub snapshot store, owner-only API, no-store middleware, private-only quotas, website create/list/search/edit/delete UI and tests to branch `feat/private-ai-memory-workspace-rebased-20261226`, based on the latest scanner stack including the Render Free storage readiness correction.
+- Cleanly ported encrypted GitHub snapshot store, owner-only API, no-store middleware, private-only quotas, website create/list/search/edit/delete UI and tests to branch `feat/private-ai-memory-workspace-rebased-20261226`, based on latest scanner stack including server-side Futures cooldown and Render Free storage readiness corrections.
 - Preserves current 5 failed Basic-auth attempts per 60 seconds; does not carry stale PR #116's weaker 8/60s throttle. Storage requires explicit `AI_MEMORY_GITHUB_REPOSITORY` and rejects the public project repository. Runtime metadata must report `private=true`.
 - CORS explicitly allows PATCH/DELETE and `X-CLDN-Memory-Request`; regression test covers mutation preflight. `cryptography>=42` added to pyproject dependencies after CI found it missing.
-- Previous exact code head `327a26066475fa193f0ad2448854811798498b32` passed 688 backend tests, 6 skipped, 5 warnings; 53 coin-comparison; 47 frontend; JS syntax; PostgreSQL migration. Re-run exact-head CI after final base synchronization.
+- Prior exact code head `327a26066475fa193f0ad2448854811798498b32` passed 688 backend tests, 6 skipped, 5 warnings; 53 coin-comparison; 47 frontend; JS syntax; PostgreSQL migration. Latest base readiness changes synchronized and exact-head CI is being rerun.
 - No private repository, token, Fernet key, real GitHub round-trip, Render configuration, merge or deployment. Owner must create/approve separate private repo and separately approve production access-mode configuration.
