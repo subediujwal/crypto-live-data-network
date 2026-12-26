@@ -307,8 +307,8 @@ The USD-M implementation is a dependency stack, not a group of independent PRs. 
 Important parallel or follow-up work:
 - #170 and #171 are alternate/sibling dashboard branches from the #168 line; compare their unique changes with the consolidated dashboard before deciding whether they are needed.
 - #172 and #175 are earlier backtest branches. The canonical backtester work was consolidated into #181; do not merge the older engines blindly.
-- #186 is a separate recovery fix based on #185. It fixes rehydration when a compact checkpoint contains an empty `results_by_symbol` map. It is not included merely by taking #188, whose base is #185.
-- #188 is another follow-up based on #185. It makes `app.analysis.usdm_futures_backtest` the canonical Futures engine, adds optional caller-supplied historical funding cashflows, records ambiguous omitted settlements, and fixes adverse stop-gap handling in the deprecated engine.
+- #186 is the isolated recovery fix based on #185. It fixes rehydration when a compact checkpoint contains an empty `results_by_symbol` map.
+- During follow-up integration, a branch-retarget-only change was found not to include #186's commits or code. The fix and regression test were therefore copied into #188 itself; #188 now targets #185 and explicitly includes the recovery change alongside the canonical Futures backtester, optional caller-supplied funding cashflows, ambiguous-settlement accounting, and adverse stop-gap handling. The #188 consolidated branch must pass exact-head CI before #186 is closed as superseded.
 - #177 is a separate mainline research-view visibility fix.
 - #187 is a separate mainline Spot backtest stop-gap fix; it is not part of the Futures dependency chain.
 
@@ -322,7 +322,7 @@ The canonical backtester still has material limits. Funding events are optional 
 
 1. Resolve the hosting/persistence contract without assuming that Free Render SQLite is durable.
 2. Resolve Binance's public hosting/redistribution permission in writing or through qualified legal review; keep data-use flags off until then.
-3. Integrate the dependency stack in order, including both #186 and #188 follow-ups, and close or explicitly supersede obsolete branches only after comparing unique changes.
+3. Reconcile the dependency stack in order; #188 now consolidates #186's recovery code and test on top of #185. Confirm exact-head CI before closing #186 as superseded.
 4. Re-run full exact-head CI after the final integration commit; add deployment-level tests for private access, no-store responses, job lifecycle, restart behavior and storage failure.
 5. Perform a permitted live-provider smoke test and validate real candle/funding provenance, coverage and freshness.
 6. Obtain separate owner approval before changing production environment variables, enabling provider access, merging release PRs, or deploying.
@@ -367,3 +367,8 @@ Because Render Free cannot keep local SQLite state, two external Postgres free t
 **Assessment:** Neon is the more plausible no-cost prototype for replacing the local SQLite store because its Postgres data persists while compute sleeps and its storage quota is larger. It would still require a Postgres implementation (not just changing the SQLite path), connection pooling/retry behavior, migrations, data-retention limits, and backup/export procedures. The 100 CU-hour and 5 GB egress quotas, scale-to-zero latency, lack of automated backups, and Render's warning about unusually high outbound traffic to external databases remain constraints. Supabase is also viable for experimentation but has less database quota and no automatic backups on Free.
 
 Neither service has been connected, and no account, database, secret or billing setting was changed. Do not connect either service until the owner explicitly selects the provider and accepts its terms/limits. For production-grade scanner job recovery, a paid or otherwise backed-up database/compute arrangement is still the safer target.
+
+
+### D3. Follow-up branch integration correction (26 December 2026)
+
+A direct compare of the #188 head against the retargeted #186 base showed the branches had diverged (`ahead_by=18`, `behind_by=2`) and the #188 source still contained the old empty-dictionary early return. Retargeting a pull request does not transplant commits into its head branch. The #186 versions of `app/scan_jobs.py` and `tests/test_scan_jobs.py` were therefore applied to the #188 head, and #188 was retargeted back to #185. The resulting source compare is now a straight-ahead stack from #185 with the recovery fix included. The updated code commit `c022103fc90493b1733b084b5af5d44fc4e84a4f` triggered GitHub Actions run 5527; at the time of this note, dependency installation, JavaScript syntax checks and coin-comparison regressions had passed, while the backend suite was still running. This is not yet a passing full-suite result.
