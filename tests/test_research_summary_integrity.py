@@ -275,23 +275,23 @@ def test_research_summary_fails_closed_when_binance_access_is_disabled(monkeypat
 
 
 @pytest.mark.parametrize(
-    "server_time",
-    [
-        datetime(2026, 12, 25, 11, 59, 59, 999000, tzinfo=timezone.utc),
-        datetime(2026, 12, 25, 11, 59, 59, 998000, tzinfo=timezone.utc),
-    ],
+    "server_offset_ms",
+    [0, -1],
     ids=["close-equals-server-time", "close-after-server-time"],
 )
-def test_research_summary_excludes_still_forming_last_binance_candle(monkeypatch, server_time):
+def test_research_summary_excludes_still_forming_last_binance_candle(monkeypatch, server_offset_ms):
     _reset_research_cache()
     monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", False)
-    server_ms = int(server_time.timestamp() * 1000)
-    market = _market("binance", "BTCUSDT", server_time, 50)
-    # Binance candle close timestamps are inclusive. At equality, the candle
-    # is not final until exchange server time has advanced beyond close_time.
-    market["candles"][-1]["is_closed"] = (
-        datetime.fromisoformat(market["candles"][-1]["close_time"]) < server_time
+    market = _market(
+        "binance", "BTCUSDT",
+        datetime(2026, 12, 25, 12, 0, 0, tzinfo=timezone.utc),
+        50,
     )
+    last_close = datetime.fromisoformat(market["candles"][-1]["close_time"])
+    server_time = last_close + timedelta(milliseconds=server_offset_ms)
+    server_ms = int(server_time.timestamp() * 1000)
+    market["completion_time_timestamp"] = server_time.isoformat()
+    market["candles"][-1]["is_closed"] = last_close < server_time
     monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: server_ms)
     monkeypatch.setattr(main.binance_adapter, "get_klines", lambda *args, **kwargs: market)
     monkeypatch.setattr(
