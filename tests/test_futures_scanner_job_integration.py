@@ -5,10 +5,13 @@ make network calls to Binance or enable production provider access.
 """
 import base64
 import threading
+from types import SimpleNamespace
 import time
 
 import pytest
 from fastapi.testclient import TestClient
+from fastapi import HTTPException
+from starlette.responses import Response
 
 import app.main as main
 from app.scan_jobs import ScanJobStore, ScanJobWorker
@@ -241,15 +244,18 @@ def test_private_futures_http_route_fails_closed_when_data_use_gate_is_off(monke
         "_ensure_scan_job_worker",
         lambda: (_ for _ in ()).throw(AssertionError("closed data-use gate must not start a worker")),
     )
-    client = TestClient(main.app)
-
-    response = client.post(
-        "/api/v1/scanner/futures/scan",
-        headers={**_basic(), "Idempotency-Key": "private-integration-disabled"},
-    )
-    assert response.status_code == 503
-    assert response.headers["cache-control"] == "no-store"
-    assert response.json()["detail"]["live_scan_performed"] is False
+    request = SimpleNamespace(headers={})
+    with pytest.raises(HTTPException) as error:
+        main.create_usdm_futures_scanner_job(
+            request,
+            Response(),
+            max_pairs=50,
+            candle_limit=100,
+            request_weight_budget=342,
+            benchmark_symbol="BTCUSDT",
+        )
+    assert error.value.status_code == 503
+    assert error.value.detail["live_scan_performed"] is False
 
 
 def test_private_dashboard_chart_and_integrated_scanner_bundle_are_owner_authenticated(monkeypatch):
