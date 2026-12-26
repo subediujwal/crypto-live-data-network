@@ -1390,6 +1390,7 @@ def scan_market_universe(
         "request_count": venue_snapshot.get("request_count"),
         "data_status": venue_snapshot.get("data_status"),
     }
+    report["scan_completed_at"] = datetime.now(timezone.utc).isoformat()
     report["coverage_contract"] = build_scan_coverage(
         report, requested_limit=universe_limit, min_quote_volume=min_quote_volume,
         min_market_cap_usd=min_market_cap_usd,
