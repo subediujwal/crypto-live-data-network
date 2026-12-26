@@ -32,28 +32,6 @@ Existing private job endpoints are reused. Futures job status and result access 
 
 The result includes the raw Futures candle scan and derived quality-gated signals. Job status summaries expose BUY, SELL, WAIT and unavailable counts.
 
-## Research-only historical backtest route
-
-`POST /api/v1/scanner/scans/{scan_id}/backtest/{symbol}`
-
-This route is available only in private owner mode while both Futures scan/data-use gates remain enabled. It accepts only a completed `binance_usdm_futures` scan and uses the selected symbol's stored candles plus the benchmark symbol's stored candles from that same report. It does not fetch additional market data.
-
-Bounded query assumptions:
-- `initial_equity`: default 10,000; greater than zero and at most 1,000,000,000.
-- `fee_bps_per_side`: default 6; range 0–1,000.
-- `slippage_bps_per_side`: default 5; range 0–1,000.
-- `risk_per_trade`: default 0.01; greater than zero and at most 0.05.
-- `max_leverage`: default 1; range 1–2.
-- `folds`: default 3; range 2–5.
-
-The API returns the canonical point-in-time multi-timeframe backtest report. The dashboard exposes a manual backtest control on eligible candidate cards and displays out-of-sample trade count, net return, win rate, profit factor and maximum drawdown. No backtest runs automatically.
-
-Important interpretation limits:
-- The route currently supplies no funding events; funding costs are not included and completeness is not verified.
-- Liquidation/maintenance-margin behavior and market impact are not fully modelled.
-- The result is research-only, `live_verified=false`, `trading_enabled=false`, and `orders_created=false`. The engine does not permit performance claims.
-- CI verifies offline routing and calculations only. It does not grant Binance data-use rights or establish live production readiness.
-
 ## Operational controls
 
 - The Futures job uses the existing single-process/single-instance SQLite worker and shares its one-active-job rule with Spot scanner jobs.
@@ -99,3 +77,10 @@ CI tests exercise routing, gates, payload bounds, job dispatch and offline scann
 ## Failed-login rate limiting
 
 Private-mode Basic authentication allows five failed attempts per client IP in a rolling 60-second window. Further failed attempts receive HTTP 429 with `Retry-After`; valid credentials remain usable and clear the failed-attempt bucket. The limiter is process-local and resets on service restart/redeploy, so it is a mitigation rather than a durable distributed rate limiter.
+
+
+## Persisted provider cooldown
+
+The Binance USD-M Futures adapter persists HTTP 403/418/429/451 and 5xx cooldown deadlines in the scan-job SQLite database. A new adapter instance reloads the active deadline before any outbound request; if the cooldown store cannot be read or written, provider access fails closed. Cooldown timestamps are absolute UTC epoch milliseconds, not process-local monotonic timestamps.
+
+**Render Free limitation:** this state is only as durable as the local SQLite file. On a free service with ephemeral storage, a spin-down/redeploy or filesystem reset can still remove the database and its cooldown record. This change does not claim cross-redeploy durability and does not add paid storage.
