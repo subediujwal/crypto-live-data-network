@@ -2281,6 +2281,7 @@ def _ensure_scan_job_worker():
     with _scan_job_lock:
         if _scan_job_store is None:
             _scan_job_store = ScanJobStore()
+        binance_futures_research_adapter.configure_cooldown_store(_scan_job_store)
         if _scan_job_worker is None:
             _scan_job_worker = ScanJobWorker(
                 _scan_job_store,
