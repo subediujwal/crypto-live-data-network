@@ -119,9 +119,10 @@
  <div class="futures-scan-controls">
   <label>Universe<select id="futures-scan-pairs"><option value="50" selected>Top 50 USDT perpetuals</option><option value="100">Top 100 USDT perpetuals</option></select></label>
   <div class="futures-scan-budget"><span>REQUEST-WEIGHT BUDGET</span><b id="futures-scan-budget-value">342</b><small id="futures-scan-budget-help">42 discovery + 50 × 3 intervals × 2</small></div>
-  <button id="futures-scan-start" class="primary" type="button">Start USD-M scan ↗</button>
+  <button id="futures-scan-start" class="primary" type="button">Start continuous USD-M scan ↗</button>
+  <button id="futures-scan-stop" class="outline" type="button" hidden>Stop automatic scanning</button>
  </div>
- <div id="futures-scan-job-status" class="research-message" role="status">Not requested. This scan is owner-only and requires private access plus explicit written data-use clearance. No scan runs automatically.</div>
+ <div id="futures-scan-job-status" class="research-message" role="status">Not started. Press Start once to begin continuous owner-only USD-M scanning. Each completed scan waits for the persisted Futures cooldown plus a 60-second safety buffer; press Stop to end the loop.</div>
   <p class="notice storage-warning">Storage limitation: scan history and checkpoints use the selected database. On Render Free, local filesystem storage is ephemeral and can be lost on restart, spin-down or redeploy. Use a durable PostgreSQL database for production job history and recovery.</p>
  <div id="futures-scan-summary" class="futures-scan-summary" hidden></div>
  <div id="futures-scan-results" class="futures-scan-results" aria-live="polite"><div class="empty">BUY / SELL candidates will appear only when the completed 15m, 1h and 4h evidence passes the quality gates.</div></div>
