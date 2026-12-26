@@ -66,12 +66,30 @@ async def provider_data_use_response_gate(request: Request, call_next):
         alternatives = ("coinbase",)
     elif path.startswith(("/api/v1/prices/", "/api/v1/stats/24h/binance/",
                           "/api/v1/last-trade/binance/", "/api/v1/candles/",
-                          "/api/v1/coin-comparison/", "/api/v1/analysis/",
-                          "/api/v1/research/universe/")):
+                          "/api/v1/analysis/")):
         alternatives = ("binance",)
     elif path.startswith(("/api/v1/research/summary/", "/api/v1/research/hourly/",
                           "/assistant/market/")):
         alternatives = ("binance", "bybit")
+
+    # Combined identity/market research depends on both CoinLore and Binance.
+    if path.startswith(("/api/v1/coin-comparison/", "/api/v1/research/universe/")) and not (
+        is_provider_cleared("coinlore") and is_provider_cleared("binance")
+    ):
+        states = provider_clearance_report()
+        required = ("coinlore", "binance")
+        return JSONResponse(
+            status_code=451,
+            content={
+                "error": "provider_data_use_not_cleared",
+                "message": "This combined research endpoint requires clearance for both asset identity and exchange market data.",
+                "providers": list(required),
+                "clearance": {name: states[name] for name in required},
+                "data_status": "blocked_by_policy",
+                "upstream_request_made": False,
+            },
+            headers={"Cache-Control": "no-store", "Pragma": "no-cache"},
+        )
 
     # Scanner records may contain either Spot or USD-M Futures provider data.
     # Require clearance for both families before serving any shared scan/cache route.
