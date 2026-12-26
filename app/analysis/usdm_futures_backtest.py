@@ -8,7 +8,7 @@ from __future__ import annotations
 from bisect import bisect_right
 from copy import deepcopy
 import math
-from typing import Any
+from typing import Any, Iterable
 
 from app.analysis.futures_quant_indicators import compute_futures_indicators
 from app.analysis.futures_signal_eligibility import (
@@ -19,7 +19,7 @@ from app.analysis.futures_signal_eligibility import (
 
 INTERVAL_MS = {"15m": 900_000, "1h": 3_600_000, "4h": 14_400_000}
 EXECUTION_INTERVAL = "15m"
-EXECUTION_MODEL_VERSION = "usdm-mtf-candidate-v2-execution-v1"
+EXECUTION_MODEL_VERSION = "usdm-mtf-candidate-v2-execution-v2"
 MIN_HISTORY_BARS = 35
 MAX_HISTORICAL_BARS = 5_000
 
@@ -32,6 +32,31 @@ def _finite(value: Any) -> float | None:
     except (TypeError, ValueError, OverflowError):
         return None
     return number if math.isfinite(number) else None
+
+
+def _normalize_funding_events(events: Iterable[dict] | None, symbol: str) -> tuple[list[dict], str]:
+    if events is None:
+        return [], "not_supplied"
+    normalized = []
+    previous_time = None
+    for index, event in enumerate(list(events)):
+        if not isinstance(event, dict):
+            raise ValueError(f"funding event {index} must be an object")
+        event_symbol = str(event.get("symbol", symbol)).strip().upper()
+        if event_symbol != symbol:
+            raise ValueError(f"funding event {index} symbol does not match backtest symbol")
+        stamp = event.get("funding_time_ms", event.get("fundingTime"))
+        if isinstance(stamp, bool) or not isinstance(stamp, int) or stamp <= 0:
+            raise ValueError(f"funding event {index} has an invalid funding timestamp")
+        rate = _finite(event.get("funding_rate", event.get("fundingRate")))
+        mark = _finite(event.get("mark_price", event.get("markPrice")))
+        if rate is None or mark is None or mark <= 0:
+            raise ValueError(f"funding event {index} requires a finite rate and positive mark price")
+        if previous_time is not None and stamp <= previous_time:
+            raise ValueError("funding events must be strictly increasing with no duplicate timestamps")
+        normalized.append({"funding_time_ms": stamp, "funding_rate": rate, "mark_price": mark})
+        previous_time = stamp
+    return normalized, "provided_completeness_unverified"
 
 
 def validate_historical_candles(
@@ -209,8 +234,10 @@ def _simulate_segment(
     stop_atr_multiple: float,
     target_r_multiple: float,
     max_hold_bars: int,
+    funding_events: list[dict] | None = None,
 ) -> dict:
     equity = initial_equity
+    funding_events = funding_events or []
     peak = equity
     max_drawdown = 0.0
     exposure_bars = 0
@@ -299,7 +326,33 @@ def _simulate_segment(
         exit_fee = exit_notional * fee_rate
         gross_pnl = quantity * (exit_fill - entry_fill) if side == "long" else quantity * (entry_fill - exit_fill)
         fees = entry_fee + exit_fee
-        net_pnl = gross_pnl - fees
+        entry_time_ms = entry_bar["open_time_ms"]
+        exit_time_ms = candles[exit_index]["close_time_ms"]
+        direction_sign = 1 if side == "long" else -1
+        if exit_reason in ("stop_loss", "target"):
+            funding_cutoff = candles[exit_index]["open_time_ms"]
+            applied_funding = [
+                event for event in funding_events
+                if entry_time_ms < event["funding_time_ms"] < funding_cutoff
+            ]
+            ambiguous_funding = [
+                event for event in funding_events
+                if entry_time_ms < event["funding_time_ms"] <= exit_time_ms
+                and event["funding_time_ms"] >= funding_cutoff
+            ]
+        else:
+            applied_funding = [
+                event for event in funding_events
+                if entry_time_ms < event["funding_time_ms"] <= exit_time_ms
+            ]
+            ambiguous_funding = []
+        funding_cashflow = sum(
+            -direction_sign * quantity * event["mark_price"] * event["funding_rate"]
+            for event in applied_funding
+        )
+        funding_paid = max(0.0, -funding_cashflow)
+        funding_received = max(0.0, funding_cashflow)
+        net_pnl = gross_pnl - fees + funding_cashflow
         slippage_cost = quantity * (abs(entry_fill - raw_entry) + abs(exit_fill - exit_reference))
         equity_before = equity
         equity = max(0.0, equity + net_pnl)
@@ -338,13 +391,18 @@ def _simulate_segment(
             "planned_stop_exit_fill": round(planned_stop_fill, 10),
             "gross_pnl_after_slippage": round(gross_pnl, 8),
             "fees_paid": round(fees, 8),
+            "funding_cashflow": round(funding_cashflow, 8),
+            "funding_paid": round(funding_paid, 8),
+            "funding_received": round(funding_received, 8),
+            "funding_events_applied": len(applied_funding),
+            "funding_events_ambiguous_omitted": len(ambiguous_funding),
             "slippage_estimated": round(slippage_cost, 8),
             "net_pnl": round(net_pnl, 8),
             "return_pct": round(net_pnl / entry_notional * 100.0, 6) if entry_notional else 0.0,
             "bars_held": bars_held,
             "equity_before": round(equity_before, 8),
             "equity_after": round(equity, 8),
-            "funding_cost_modelled": False,
+            "funding_cost_modelled": bool(applied_funding),
             "liquidation_modelled": False,
         })
         equity_curve.append(equity)
@@ -380,6 +438,11 @@ def _metrics(result: dict, initial_equity: float) -> dict:
         "max_drawdown_pct": round(result["max_drawdown_pct"], 6),
         "fees_paid": round(sum(trade["fees_paid"] for trade in trades), 8),
         "slippage_estimated": round(sum(trade["slippage_estimated"] for trade in trades), 8),
+        "funding_cashflow": round(sum(trade["funding_cashflow"] for trade in trades), 8),
+        "funding_paid": round(sum(trade["funding_paid"] for trade in trades), 8),
+        "funding_received": round(sum(trade["funding_received"] for trade in trades), 8),
+        "funding_events_applied": sum(trade["funding_events_applied"] for trade in trades),
+        "funding_events_ambiguous_omitted": sum(trade["funding_events_ambiguous_omitted"] for trade in trades),
         "exposure_bars": result["exposure_bars"],
         "average_holding_bars": round(sum(trade["bars_held"] for trade in trades) / len(trades), 4) if trades else None,
     }
@@ -400,6 +463,7 @@ def run_usdm_futures_backtest(
     target_r_multiple: float = 2.0,
     max_hold_bars: int = 24,
     folds: int = 3,
+    funding_events: Iterable[dict] | None = None,
 ) -> dict:
     """Backtest the current provisional rules with next-15m-open execution.
 
@@ -411,6 +475,7 @@ def run_usdm_futures_backtest(
     normalized_benchmark = str(benchmark_symbol or "").strip().upper()
     if not normalized_symbol or not normalized_benchmark:
         raise ValueError("symbol and benchmark_symbol are required")
+    normalized_funding_events, funding_data_status = _normalize_funding_events(funding_events, normalized_symbol)
     for name, value, minimum in (
         ("initial_equity", initial_equity, 1e-9),
         ("fee_bps_per_side", fee_bps_per_side, 0.0),
@@ -445,7 +510,16 @@ def run_usdm_futures_backtest(
 
     historical: dict[str, list[dict]] = {}
     benchmark: dict[str, list[dict]] = {}
-    data_quality = {"symbol": {}, "benchmark": {}, "timestamp_alignment": {}}
+    data_quality = {
+        "symbol": {},
+        "benchmark": {},
+        "timestamp_alignment": {},
+        "funding": {
+            "status": funding_data_status,
+            "events_supplied": len(normalized_funding_events),
+            "completeness_verified": False if normalized_funding_events else None,
+        },
+    }
     invalid = False
     insufficient = False
     oversized = False
@@ -543,6 +617,7 @@ def run_usdm_futures_backtest(
         slippage_bps_per_side=slippage_bps_per_side, risk_per_trade=risk_per_trade,
         max_leverage=max_leverage, stop_atr_multiple=stop_atr_multiple,
         target_r_multiple=target_r_multiple, max_hold_bars=max_hold_bars,
+        funding_events=normalized_funding_events,
     )
     test_start = train_end
     # Simulate the entire OOS window continuously. Periods below are reporting
@@ -601,6 +676,7 @@ def run_usdm_futures_backtest(
             "profit_factor_net": round(gross_profit / gross_loss, 6) if gross_loss > 0 else None,
             "net_pnl": round(sum(trade["net_pnl"] for trade in period_trades), 8),
             "fees_paid": round(sum(trade["fees_paid"] for trade in period_trades), 8),
+            "funding_cashflow": round(sum(trade["funding_cashflow"] for trade in period_trades), 8),
             "slippage_estimated": round(sum(trade["slippage_estimated"] for trade in period_trades), 8),
             "reporting_basis": "trade_attributed_to_signal_index; execution_may_continue_into_later_period",
         })
@@ -644,7 +720,8 @@ def run_usdm_futures_backtest(
             "target_r_multiple": target_r_multiple,
             "max_hold_bars": max_hold_bars,
             "same_bar_stop_target_order": "stop_first",
-            "funding_costs_modelled": False,
+            "funding_costs_modelled": funding_data_status != "not_supplied",
+            "funding_data_status": funding_data_status,
             "position_sizing_risk_basis": "planned_stop_price_including_exit_slippage_and_entry_exit_fees; stop-gap loss can exceed budget",
             "liquidation_modelled": False,
         },
@@ -653,6 +730,14 @@ def run_usdm_futures_backtest(
         "out_of_sample_periods": period_summaries,
         "out_of_sample_period_policy": "one_continuous_OOS_simulation; period reports attribute trades by signal_index and do not close positions at reporting boundaries",
         "trades": all_trades,
+        "funding": {
+            "status": funding_data_status,
+            "events_supplied": len(normalized_funding_events),
+            "cashflow_total": round(sum(trade["funding_cashflow"] for trade in all_trades), 8),
+            "events_applied": sum(trade["funding_events_applied"] for trade in all_trades),
+            "ambiguous_events_omitted": sum(trade["funding_events_ambiguous_omitted"] for trade in all_trades),
+            "completeness_verified": False if normalized_funding_events else None,
+        },
         "strategy_validation_status": (
             "insufficient_out_of_sample_trades"
             if out_of_sample_metrics["trade_count"] < 30
@@ -664,14 +749,14 @@ def run_usdm_futures_backtest(
         "orders_created": False,
         "limitations": [
             "This is an experimental execution model for provisional eligibility rules, not a validated profitable strategy.",
-            "Funding payments are not modeled and can materially change perpetual-futures results.",
+            "Provided funding events are applied to held positions, but event-stream completeness and provenance are not verified.",
             "Liquidation, maintenance margin, insurance fund, partial fills, market impact and exchange outages are not modeled.",
             "Historical universe survivorship and delisting bias are not controlled by this single-symbol input.",
             "Historical data source rights and completeness must be established separately.",
             "Intrabar ordering is unknowable from OHLC candles; stop-loss is conservatively assumed first if stop and target both touch.",
             "Fees and slippage are assumptions; actual account tier, maker/taker mix and execution quality may differ.",
             "Drawdown is measured at trade-close equity points, not intrabar mark-to-market equity.",
-            "Funding payments are not supplied or modeled; perpetual-futures results are incomplete without verified historical funding.",
+            "If funding events are not supplied, perpetual-futures results omit funding and are incomplete; supplied event completeness remains unverified.",
             "Out-of-sample reporting periods are attribution slices within one continuous simulation; trades may close in a later reporting period.",
             "Position sizing includes planned stop slippage and entry/exit fees, but an adverse stop gap may still exceed the risk budget.",
             "No parameter optimization or walk-forward refitting is performed; all rules and execution parameters are fixed for this run.",
