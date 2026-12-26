@@ -103,3 +103,29 @@ Build a reliable, secure cryptocurrency market-data and research workspace for C
 - Verification limitation: GitHub Actions exact-head run 51766287625 failed before runner allocation; job 160032903888 has steps=null. Automated tests were NOT executed and must not be reported as passed. Prior source-level syntax/static checks remain the only local verification.
 - Post-deploy discrepancy requiring follow-up: the web retrieval inspection of the public root URL still returned the previous research-first homepage content even after Render reported the new commit live. This may be retrieval/cache staleness, but end-user browser rendering has not yet been independently confirmed. Ask owner to hard-refresh / use a private tab and capture screenshot if old view persists; then inspect actual response/cache/static asset paths before further changes.
 - Do not redeploy for documentation-only commits; Render autoDeploy is off. Do not modify the separate New-research repository.
+
+
+## 2026-12-26 — Coin detail drawer continuation checkpoint
+
+- Active feature branch: `feat/coin-detail-drawer-20261226`; draft PR #145 targets `main`: https://github.com/subediujwal/crypto-live-data-network/pull/145.
+- Latest code/test commits at checkpoint: `06d9be275b25e2c258d703cc16a5d2f4c56ffa06` (exact name+symbol identity matching) and `6a0464cf6d077e282e64da9bee65835a5eac904d` (resolver regression tests). The final PR head will advance with documentation updates.
+- Coin detail drawer exists in `app/web/coin-detail.js` and is loaded by `app/web/index.html`. It opens from Top 100 and homepage market leaders; Global Coin Search retains its existing separate-tab profile flow. The drawer reuses `/api/v1/coin-research/{coin_id}` and requests the existing conditional signal endpoint only for BTC, ETH, BNB, XRP and SOL USDT pairs.
+- CoinPaprika provider IDs are resolved through `GET /api/v1/coins?search=...`. Numeric CoinLore IDs open directly. For provider IDs, exact ticker is required and, when the row has a name, exact name plus ticker is now required. Ambiguous, mismatched or missing identities fail closed.
+- Conditional BUY/SELL labels require the matching directional scenario, `research_status=conditional_scenario`, `current_market.live_verified=true`, and `execution_enabled=false`. This is research-only; no order placement exists.
+- CI on prior pre-hardening exact head `1b1d3897dfde402280049c1b036c0f548e636a62`: two completed runs passed. Each executed `node --check app/web/app.js`, `node --check app/web/coin-detail.js`, `pytest -q` (286 passed, 1 warning), and `node --test tests/frontend_market_data.test.cjs` (28 passed). New exact-name identity regression tests were then added; the resulting run is pending and must be checked before marking this PR verified.
+- Known warning: Starlette TestClient/httpx deprecation; GitHub Actions also reports Node 20 deprecation for current setup actions. Neither is a failing test.
+- No production merge or deployment. Render auto-deploy remains disabled. No paid resources, credentials, trading or order functionality added.
+- Outstanding: verify latest CI after exact-identity tests; perform browser interaction testing at desktop/iPhone sizes; test against reachable live API; inspect drawer focus/history/chart behavior; review provider licensing before public display; keep PR draft until review. The Render endpoint was not independently reachable from this session, so no live data or browser behavior is claimed.
+- Next priority after PR #145 review: resume unchecked items in `docs/WEBSITE_COMPLETION_CHECKLIST.md`, starting with Step 2 HOLD/no-opportunity failure fixtures and permitted live endpoint verification, then Step 3 discovery/profile coverage. Do not skip the licensing blocker.
+
+
+## 2026-12-26 — Exact-head CI passed after identity hardening
+
+- Exact PR #145 head: `868988e35aceb654be657a0cda63d8433e38d8fc`.
+- Both GitHub Actions jobs completed successfully: runs `51893974617` and `51893970550`.
+- Each job ran `node --check app/web/app.js`, `node --check app/web/coin-detail.js`, `pytest -q` (286 passed, 1 warning), and `node --test tests/frontend_market_data.test.cjs` (30 passed, 0 failed).
+- The new resolver regression tests verify exact name+ticker selection, reject mismatched name/ticker identity, reject ambiguous ticker-only mapping, and allow a unique exact ticker only when provider name is absent.
+- CI warning remains one Starlette TestClient/httpx deprecation warning. No test failures or skips.
+- Render read-only inspection: intended workspace `My Workspace`; service `srv-dcme15bl550s738dak50` is Free, branch main, auto-deploy off, and currently serves the previously deployed main commit (not PR #145). Recent queried error logs and 5xx request logs were empty; HTTP request/latency metrics returned no data, so this does not prove endpoint correctness or current feed freshness.
+- Live Render `/api/v1/health` and `/api/v1/coins/top-market-cap` could not be retrieved through the available web client. Browser/iPhone verification remains unperformed. Do not claim live behavior.
+- PR #145 remains draft/open/unmerged. No deploy was triggered and no production settings changed.

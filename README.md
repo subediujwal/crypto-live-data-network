@@ -17,7 +17,7 @@ This purpose does not make every provider's terms automatically permissive. Dist
 - Features are complete only after tests and operational verification.
 
 ## Current implementation
-The FastAPI service provides a responsive dashboard, a CoinPaprika-ranked Top 100 table with labelled CoinLore fallback, a keyless CoinLore global asset catalogue and search, individual asset research profiles, Binance Spot ticker and OHLCV candles, Coinbase public OHLCV candles, and deterministic technical analysis. The old Top 10,000 browser directory and its Gainers/Losers pages are retired; the backend Top 10,000 snapshot remains optional. Both venues remain independent. Ticker/candle timestamps are interpreted according to the source contract; the API deliberately keeps `live_verified=false` because the implemented endpoints do not establish latest-trade freshness.
+The FastAPI service provides a responsive dashboard, a CoinPaprika-ranked Top 100 table with labelled CoinLore fallback, a keyless CoinLore global asset catalogue and search, individual asset research profiles, Binance Spot ticker and OHLCV candles, Coinbase public OHLCV candles, deterministic technical analysis, conditional same-venue market signals, and a source-aware coin detail drawer with Coin-vs-Bitcoin intelligence. The Top 100 and homepage market-leader rows open the source-aware detail drawer; the drawer compares a strict BTC/ETH/BNB/XRP/SOL Binance Spot USDT allowlist against BTC using completed, synchronized candles, explicit horizon status, data-gap diagnostics and a bounded evidence score (not a profit probability). 7d/30d lookbacks use daily candles. The old Top 10,000 browser directory and its Gainers/Losers pages are retired; the backend Top 10,000 snapshot remains optional. Both venues remain independent. Ticker/candle timestamps are interpreted according to the source contract; the API deliberately keeps `live_verified=false` because the implemented endpoints do not establish latest-trade freshness.
 
 ## Run locally
 Requirements: Python 3.11+.
@@ -39,7 +39,7 @@ Tests: `pytest -q`
 - `GET /api/v1/coins/top-market-cap-10000` — exactly 10,000 CoinLore-ranked assets, 50 per page in the dashboard, with USD price, market cap, 24h change and separate provider/receipt timestamps. Uses 100 sequential 100-row pages from the keyless CoinLore API; successful payload cached for five minutes.
 - `GET /api/v1/coins/top-market-cap-10000/status` — read-only refresh status/progress; returns the complete snapshot only when a fresh complete cache is already available. It never starts provider work.
 - `GET /api/v1/coins?search=bitcoin&page=1&limit=50` — keyless CoinLore global directory. With no search, it pages the lightweight `/assets/` catalogue and fetches selected-page USD quotes in one batch; with search, CoinLore returns up to 20 ranked matches with optional market fields. Catalogue metadata is cached in-process for 24 hours and quotes for 60 seconds. If quote data is unavailable, asset names remain visible with price marked unavailable.
-- `GET /api/v1/coin-research/{coin_id}` — eleven CoinLore research sections for a single numeric provider ID: quote, project profile, markets, liquidity, social statistics, daily OHLCV, 24-hour intraday history, multi-period sparklines, technicals, performance and model forecast. The shareable website profile is `/asset/{coin_id}`. The current browser workflow opens profiles from Global Coin Search in a separate tab. The legacy Top 10,000 snapshot API remains backend-only and is not requested by the browser.
+- `GET /api/v1/coin-research/{coin_id}` — eleven CoinLore research sections for a single numeric provider ID: quote, project profile, markets, liquidity, social statistics, daily OHLCV, 24-hour intraday history, multi-period sparklines, technicals, performance and model forecast. The shareable website profile is `/asset/{coin_id}`. Global Coin Search retains its separate-tab profile workflow; the Top 100 and homepage market-leader rows use the source-aware coin-detail drawer (PR #145, pending review/merge). The drawer resolves CoinPaprika provider IDs to numeric CoinLore IDs using exact identity matching and fails closed on ambiguous or mismatched identities. The legacy Top 10,000 snapshot API remains backend-only and is not requested by the browser.
 - `POST /api/v1/coins/top-market-cap-10000/refresh` — explicitly retries a failed background refresh. The legacy `/api/v1/coins/top-market-cap-1000` path remains as a compatibility alias and now returns 10,000 assets.
 - `GET /api/v1/coins/top-market-cap` — top 100 assets ordered by CoinPaprika-reported USD market capitalization, including USD price, market cap, 24h change, provider timestamp and service receipt time. Aggregated and not exchange-specific/live-verified. Valid named assets remain listed when an individual quote field is missing; unavailable values are returned as null.
 - `GET /api/v1/prices/BTCUSDT` — Binance price ticker (unverified; source event timestamp absent).
@@ -95,11 +95,11 @@ Coverage is intentionally limited to the five named Binance Spot USDT pairs. Tra
 The source GitHub repository remains private. The dashboard obtains `docs/research/latest.json` and `history.json` through `/api/v1/research/hourly/{latest|history}`, a same-origin backend proxy. The proxy uses the server-only `GITHUB_RESEARCH_READ_TOKEN` environment variable and exposes only the two generated JSON reports; it never exposes the credential or source repository contents. Configure a fine-grained GitHub token with Contents: read access to this repository only in Render Environment. No token belongs in frontend code, source files, or chat.
 
 
-Coin profiles open in a separate browser tab from Global Coin Search, leaving the search results available. Each profile also displays a responsive 30/90/180/365-day daily candlestick chart from the same CoinLore OHLCV research response, with source and receipt provenance. The chart is aggregated USD daily data (up to 365 completed UTC days), not an exchange-specific live feed.
+Global Coin Search profiles continue to open in a separate browser tab, leaving search results available. The Top 100 and homepage market leaders use a right-side coin detail drawer with quote metrics, aggregated daily OHLCV, provider technicals, markets/liquidity and conditional Binance Spot research for five explicitly mapped USDT pairs. The drawer preserves source/receipt provenance, does not claim CoinLore data is exchange-live, and refuses ambiguous or mismatched provider identity. The chart is aggregated USD daily data, not an exchange-specific live feed.
 
 
 ## Production coin research profiles
-Global Coin Search opens individual coin research profiles in a new browser tab. The legacy Top 10,000 snapshot API is retained for optional backend research but is not part of the current browser interface. Profiles include eleven on-demand CoinLore research sections and a daily USD OHLCV candlestick chart (30/90/180/365-day views). Missing provider fields are explicitly unavailable rather than inferred. Data is aggregated and not exchange-live-verified; the first cold directory refresh requires about 100 paced provider requests.
+Global Coin Search opens individual coin research profiles in a new browser tab. Top 100 and homepage market-leader rows use the source-aware coin detail drawer (PR #145, not yet merged). The legacy Top 10,000 snapshot API is retained for optional backend research but is not part of the current browser interface. Full profiles include eleven on-demand CoinLore research sections and a daily USD OHLCV candlestick chart (30/90/180/365-day views). Missing provider fields are explicitly unavailable rather than inferred. Data is aggregated and not exchange-live-verified; the first cold directory refresh requires about 100 paced provider requests.
 
 
 ## CoinLore MCP research enrichment
@@ -136,6 +136,14 @@ The private analyst API response preserves per-timeframe source URLs, latest com
 
 See [Website Completion Master Checklist](docs/WEBSITE_COMPLETION_CHECKLIST.md) for the authoritative step-by-step implementation, verification, research-quality, historical-validation and release plan. This file is updated as work progresses and should be read before each future website task.
 
+
+## Coin vs Bitcoin intelligence
+
+The coin detail drawer includes a same-venue comparison workspace for uniquely verified BTC, ETH, BNB, XRP and SOL identities against Binance Spot USDT candles. It aligns completed candles by exact UTC timestamps, reports relative returns/correlation, withholds scores on stale or insufficient evidence, and labels the 0–100 relative-strength value as an evidence weight rather than a profit probability. Supported requested views are 5m, 15m, 1h, 4h, 1d, 7d and 30d; 7d/30d use daily candles as lookback horizons. See [Coin vs Bitcoin Intelligence](docs/COIN_VS_BITCOIN_INTELLIGENCE.md). This implementation is integrated into the coin-detail feature branch and remains research-only until all release checks pass.
+
+## Coin detail drawer
+
+See [Coin detail drawer](docs/COIN_DETAIL_DRAWER.md) for the source-aware asset detail view, identity handling, existing API reuse, signal eligibility guardrails and known limits.
 
 ## Market Research & Signals
 

@@ -9,7 +9,7 @@ import re
 import threading
 import time
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -17,6 +17,8 @@ from fastapi.staticfiles import StaticFiles
 from app.analysis.indicators import analyze_candles
 from app.analysis.analyst import TIMEFRAMES, build_analyst_report
 from app.analysis.market_signal import build_market_signal_report
+from app.analysis.coin_comparison import build_coin_comparison
+from app.analysis.coin_identity import resolve_coin_identity
 from app.cache import TTLCache
 from app.security import AccessControlMiddleware
 from app.request_budget import GlobalRequestBudgetMiddleware
@@ -40,6 +42,7 @@ bybit_adapter = BybitAdapter()
 kraken_adapter = KrakenAdapter()
 coinpaprika_adapter = CoinPaprikaAdapter()
 coinlore_adapter = CoinLoreAdapter()
+_COIN_COMPARISON_CACHE = TTLCache(ttl_seconds=15, max_entries=128)
 _ANALYST_FETCH_EXECUTOR = ThreadPoolExecutor(max_workers=24)
 ANALYST_CANDLE_LIMIT = 250
 ANALYST_MAX_TRADE_AGE_SECONDS = 30
@@ -318,6 +321,137 @@ def data_quality() -> dict:
     }
 
 
+@app.get("/api/v1/coin-comparison/{coin_id}/bitcoin", tags=["coin comparison"])
+def get_coin_bitcoin_comparison(
+    coin_id: str,
+    response: Response,
+    interval: str = Query(default="1h", pattern="^(5m|15m|1h|4h|1d|7d|30d)$"),
+) -> dict:
+    """Compare a supported, uniquely identified asset with BTC using matched Binance Spot candles."""
+    response.headers["Cache-Control"] = "public, max-age=5"
+    requested_identifier = str(coin_id or "").strip()
+    identity = resolve_coin_identity(requested_identifier)
+    if identity is None:
+        raise HTTPException(status_code=409, detail={
+            "status": "unavailable", "reason": "asset_resolution_failed",
+            "error": "Identifier is not in the verified CoinLore/CoinPaprika/Binance mapping.",
+        })
+    coin_id = identity["coinlore_id"]
+    candle_interval = "1d" if interval in ("7d", "30d") else interval
+    candle_limit = 40 if candle_interval == "1d" else 500
+
+    def load_comparison():
+        try:
+            profile = coinlore_adapter.get_coin_research(coin_id)
+            quote_section = profile.get("sections", {}).get("quote", {})
+            quote = quote_section.get("data") if isinstance(quote_section, dict) else {}
+            if isinstance(quote, list):
+                quote = quote[0] if quote and isinstance(quote[0], dict) else {}
+            if not isinstance(quote, dict):
+                quote = {}
+            symbol = str(quote.get("symbol") or "").strip().upper()
+            name = str(quote.get("name") or "").strip()
+            if (
+                str(quote.get("id") or "") != coin_id
+                or symbol != identity["symbol"]
+                or name.casefold() != identity["coinlore_name"].casefold()
+            ):
+                raise HTTPException(status_code=409, detail={
+                    "status": "unavailable", "reason": "asset_resolution_failed",
+                    "error": "CoinLore profile ID/name/symbol does not match the explicit identity mapping.",
+                    "coin_id": coin_id, "profile_id": str(quote.get("id") or ""),
+                    "symbol": symbol, "name": name,
+                })
+            # Numeric CoinLore ID lookup is exact; do not use capped ticker search.
+            exact_result = coinlore_adapter.get_directory(search=coin_id, page=1, limit=1)
+            exact_rows = exact_result.get("coins", []) if isinstance(exact_result, dict) else []
+            if (
+                not isinstance(exact_rows, list) or len(exact_rows) != 1
+                or str(exact_rows[0].get("id") or "") != coin_id
+                or str(exact_rows[0].get("symbol") or "").strip().upper() != identity["symbol"]
+                or str(exact_rows[0].get("name") or "").strip().casefold() != identity["coinlore_name"].casefold()
+            ):
+                raise HTTPException(status_code=409, detail={
+                    "status": "unavailable", "reason": "asset_resolution_failed",
+                    "error": "Exact numeric CoinLore lookup did not confirm the mapped ID/name/symbol tuple.",
+                    "coin_id": coin_id,
+                })
+            btc_id = "90"
+            if symbol != "BTC":
+                btc_result = coinlore_adapter.get_directory(search=btc_id, page=1, limit=1)
+                btc_rows = btc_result.get("coins", []) if isinstance(btc_result, dict) else []
+                if (
+                    not isinstance(btc_rows, list) or len(btc_rows) != 1
+                    or str(btc_rows[0].get("id") or "") != btc_id
+                    or str(btc_rows[0].get("symbol") or "").strip().upper() != "BTC"
+                    or str(btc_rows[0].get("name") or "").strip().casefold() != "bitcoin"
+                ):
+                    raise HTTPException(status_code=503, detail={
+                        "status": "unavailable", "reason": "bitcoin_identity_unavailable",
+                        "error": "The canonical Bitcoin CoinLore identity could not be verified.",
+                    })
+            server_time_ms = binance_adapter.get_server_time_ms(force_refresh=True)
+            if isinstance(server_time_ms, bool) or not isinstance(server_time_ms, int) or server_time_ms <= 0:
+                raise ExchangeDataError("Binance server time is unavailable or invalid.")
+            server_time = datetime.fromtimestamp(server_time_ms / 1000, timezone.utc)
+            coin_pair = identity["binance_pair"]
+            coin_market = binance_adapter.get_klines(
+                coin_pair, candle_interval, candle_limit, server_time_ms=server_time_ms
+            )
+            btc_market = coin_market if symbol == "BTC" else binance_adapter.get_klines(
+                "BTCUSDT", candle_interval, candle_limit, server_time_ms=server_time_ms
+            )
+            result = build_coin_comparison(
+                coin_market, btc_market, interval=candle_interval,
+                score_horizon=interval if interval in ("7d", "30d") else None,
+                now=server_time,
+            )
+            result["server_time_timestamp"] = server_time.isoformat()
+            result.update({
+                "coin": {
+                    "id": coin_id, "name": name, "symbol": symbol,
+                    "pair": coin_pair, "coinpaprika_id": identity["coinpaprika_id"],
+                },
+                "identity_mapping_verified": True,
+                "requested_identifier": requested_identifier,
+                "bitcoin": {"id": btc_id, "name": "Bitcoin", "symbol": "BTC", "pair": "BTCUSDT"},
+                "requested_timeframe": interval, "candle_interval": candle_interval,
+                "timeframe_note": (
+                    "7d/30d are lookback horizons over completed daily candles."
+                    if interval in ("7d", "30d") else None
+                ),
+                "cache_status": "fresh",
+                "limitations": result.get("limitations", []) + [
+                    "Pair coverage is intentionally limited to uniquely verified BTC, ETH, BNB, XRP and SOL identities on Binance Spot USDT.",
+                    "CoinLore aggregate quote metrics are not mixed into venue-native comparison candles.",
+                    "The 0–100 relative-strength score is an evidence weight, not a probability of profit.",
+                ],
+            })
+            return result
+        except HTTPException:
+            raise
+        except (CoinLoreDataError, ExchangeDataError) as exc:
+            status = 429 if getattr(exc, "status_code", None) == 429 else 503
+            raise HTTPException(status_code=status, detail={
+                "error": str(exc), "data_status": "unavailable",
+                "source": "coinlore_or_binance",
+                "upstream_status": getattr(exc, "status_code", None),
+                "retry_after": getattr(exc, "retry_after", None),
+            }) from exc
+
+    try:
+        payload, cache_status, cache_age = _COIN_COMPARISON_CACHE.get_or_create(
+            (requested_identifier, interval), load_comparison
+        )
+    except HTTPException:
+        raise
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    payload["cache_status"] = cache_status
+    payload["cache_age_seconds"] = cache_age
+    return payload
+
+
 @app.get("/api/v1/coins/top-market-cap", tags=["global asset directory"])
 def get_top_market_cap_coins() -> dict:
     """Return the top 100 aggregated USD assets ranked by reported market capitalization."""
@@ -430,6 +564,28 @@ def restart_top_10000_market_cap_refresh() -> dict:
             headers={"Retry-After": str(retry_after)},
         )
     return status
+
+
+@app.get("/api/v1/coins/resolve", tags=["global asset directory"])
+def resolve_coin_directory_identity(
+    symbol: str = Query(..., min_length=1, max_length=32),
+    name: str = Query(..., min_length=1, max_length=160),
+) -> dict:
+    """Resolve a provider row through the complete CoinLore ID/name/symbol catalogue."""
+    try:
+        return coinlore_adapter.resolve_directory_identity(symbol=symbol, name=name)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail={
+            "status": "unavailable", "reason": "asset_resolution_failed",
+            "error": str(exc),
+        }) from exc
+    except CoinLoreDataError as exc:
+        status = 429 if exc.status_code == 429 else 503
+        headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
+        raise HTTPException(status_code=status, detail={
+            "source": "coinlore", "status": "unavailable", "error": str(exc),
+            "upstream_status": exc.status_code, "retry_after": exc.retry_after,
+        }, headers=headers) from exc
 
 
 @app.get("/api/v1/coins", tags=["global asset directory"])
@@ -820,6 +976,24 @@ def get_public_market_signal(symbol: str) -> dict:
             normalized, limit=100, require_server_time=True
         )
         return build_market_signal_report(normalized, market_report)
+    except HTTPException as exc:
+        if exc.status_code in (429, 502, 503, 504):
+            detail = exc.detail
+            failure = {
+                "timeframes": [],
+                "market_observation_error": (
+                    detail.get("error") or str(detail)
+                    if isinstance(detail, dict) else str(detail)
+                ),
+                "restricted_provider": bool(
+                    isinstance(detail, dict) and any(
+                        isinstance(row, dict) and row.get("restricted_provider") is True
+                        for row in detail.get("results", [])
+                    )
+                ),
+            }
+            return build_market_signal_report(normalized, failure)
+        raise
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 

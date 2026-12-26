@@ -513,6 +513,58 @@ class CoinLoreAdapter:
                 ],
             }
 
+    def resolve_directory_identity(self, *, symbol: str, name: str) -> dict:
+        """Resolve a provider row against the complete cached CoinLore ID/name/symbol catalogue.
+
+        This intentionally avoids the 20-result text-search endpoint. The full
+        asset list is cached for 24 hours by get_directory(); quote enrichment
+        for one row is sufficient to initialize that identity snapshot.
+        """
+        if not isinstance(symbol, str) or not symbol.strip() or len(symbol) > 32:
+            raise ValueError("symbol must be a non-empty string of at most 32 characters")
+        if not isinstance(name, str) or not name.strip() or len(name) > 160:
+            raise ValueError("name must be a non-empty string of at most 160 characters")
+        expected_symbol = symbol.strip().upper()
+        expected_name = name.strip().casefold()
+
+        # Prime or refresh the complete provider identity snapshot. A single
+        # row is enough; identity matching below uses the full cached assets.
+        first = self.get_directory(search="", page=1, limit=1)
+        if first.get("search_limited") is not False or not first.get("catalogue_received_at"):
+            raise CoinLoreDataError("CoinLore full identity catalogue is unavailable or incomplete.")
+
+        with self._directory_lock:
+            cached = self._directory_assets_cache
+            if not cached or cached[2] != first.get("catalogue_received_at"):
+                raise CoinLoreDataError("CoinLore identity catalogue changed during resolution.")
+            assets = [dict(item) for item in cached[1]]
+            catalogue_received_at = cached[2]
+
+        matches = [
+            item for item in assets
+            if str(item.get("symbol") or "").strip().upper() == expected_symbol
+            and str(item.get("name") or "").strip().casefold() == expected_name
+            and str(item.get("id") or "").isdigit()
+        ]
+        if len(matches) != 1:
+            reason = (
+                "Multiple CoinLore assets match the exact name and symbol."
+                if len(matches) > 1
+                else "No CoinLore asset matches the exact name and symbol."
+            )
+            raise ValueError(reason)
+
+        item = matches[0]
+        return {
+            "id": str(item["id"]),
+            "name": str(item["name"]),
+            "symbol": str(item["symbol"]).upper(),
+            "match_count": 1,
+            "catalogue_count": len(assets),
+            "catalogue_received_at": catalogue_received_at,
+            "identity_match": "exact_name_symbol_in_complete_catalogue",
+        }
+
     def get_coin_research(self, coin_id: str) -> dict:
         """Return available profile, market, social, historical and analysis fields for one CoinLore asset."""
         if not isinstance(coin_id, str) or not coin_id.isdigit() or len(coin_id) > 20:

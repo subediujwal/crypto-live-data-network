@@ -85,6 +85,22 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
 
     rows = market_report.get("timeframes") if isinstance(market_report, dict) else None
     rows = rows if isinstance(rows, list) else []
+    provider_failure = bool(
+        isinstance(market_report, dict) and (
+            market_report.get("restricted_provider") is True
+            or market_report.get("deadline_exceeded") is True
+            or market_report.get("server_time_error")
+            or market_report.get("market_observation_error")
+        )
+    ) or any(
+        isinstance(row, dict) and (
+            row.get("upstream_status") is not None
+            or row.get("restricted_provider") is True
+            or row.get("deadline_exceeded") is True
+            or row.get("fallback", {}).get("used") is True
+        )
+        for row in rows
+    )
     by_interval = {}
     duplicates = set()
     for row in rows:
@@ -172,7 +188,7 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
     if not trade_valid:
         reasons.append("A fresh event-time-verified Binance trade for the same pair is required, with a recent receipt and consistent event/receipt timestamps; ticker or candle receipt time is not a substitute.")
 
-    signal, direction = "HOLD", None
+    signal, direction = "WATCHLIST", None
     evidence, scenarios = {}, {"bullish": None, "bearish": None}
     if all_valid and trade_valid:
         analyses = {row["timeframe"]: row["analysis"] for row in normalized_rows}
@@ -216,11 +232,17 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
         else:
             reasons.append("The three timeframes do not meet the trend, momentum and market-structure alignment rules.")
 
+    if provider_failure:
+        signal, direction = "UNAVAILABLE", None
+        reasons.append("One or more required provider requests failed or were restricted; no HOLD/BUY/SELL conclusion is issued.")
     return {
         "schema_version": "1.0", "report_type": "three_timeframe_conditional_market_signal",
         "symbol": normalized, "exchange": "binance", "product_type": "spot",
         "generated_at": generated.isoformat(),
-        "research_status": "conditional_scenario" if direction else "no_opportunity",
+        "status": "unavailable" if provider_failure else "available",
+        "research_status": "unavailable" if provider_failure else "conditional_scenario" if direction else "no_opportunity",
+        "signal_eligible": bool(direction) and not provider_failure,
+        "reason": None if direction and not provider_failure else (" ".join(dict.fromkeys(reasons)) or "No conditional setup satisfies the complete evidence rules."),
         "signal": signal, "signal_direction": direction,
         "current_market": {
             "price": price if trade_valid else None, "quote_currency": _quote(normalized),

@@ -1,0 +1,21 @@
+# Coin detail drawer
+
+The global asset directory, Top 100 list, and homepage market leaders open a right-side coin detail drawer. The drawer uses a numeric CoinLore asset ID in its URL hash (`#coin/{asset_id}`) so ticker collisions cannot silently select the wrong asset.
+
+**Identity handling:** CoinLore directory rows already carry numeric IDs and open directly. Top 100 and homepage market-leader rows may carry CoinPaprika provider slugs. The capture-phase drawer handler intercepts those rows before legacy click handlers and resolves them through `GET /api/v1/coins/resolve?symbol={symbol}&name={name}`. The backend matches exact name and symbol against CoinLore's complete cached `/assets/` identity catalogue, requiring one unique numeric CoinLore ID. It does not use the capped 20-result CoinLore text-search endpoint. For the five signal-eligible assets (BTC, ETH, BNB, XRP and SOL), the provider slug, canonical name, symbol and resolved CoinLore ID must also match the explicit allowlist in `COIN_IDENTITY_MAPPING.md`. Unsupported, missing, duplicated or mismatched identities fail closed. Escape, close, backdrop, and browser history close the drawer; keyboard activation is supported.
+
+After identity resolution, the drawer reuses `GET /api/v1/coin-research/{coin_id}` and the comparison endpoint `GET /api/v1/coin-comparison/{coin_id}/bitcoin`. The new identity-resolution endpoint returns only exact catalogue IDs; it does not invent or infer pairs. It renders available CoinLore quote metrics, daily OHLCV history, provider technicals, markets, liquidity, profile, performance, forecast and supplementary research. Each available section retains its source/receipt timestamps and cache metadata. Null or unavailable values remain visibly unavailable. The chart is aggregated daily history and does not imply exchange-live verification.
+
+A Binance Spot signal is requested only for the five explicitly mapped USDT pairs already used by the hourly research workflow (BTC, ETH, BNB, XRP and SOL). Other assets do not get a guessed venue pair or fabricated signal. A conditional BUY/SELL label is permitted only when the signal response explicitly reports `research_status: "conditional_scenario"`, contains a matching directional scenario, marks the current market as live-verified, and keeps execution disabled. Otherwise the drawer displays HOLD or WATCHLIST. The drawer is research-only and cannot place orders.
+
+The existing CoinLore research endpoint may return partial/unavailable sections and is provider-paced. Do not interpret a successful HTTP response, a populated chart, a provider technical snapshot, or an evidence score as proof of a live trade or a profitable setup. CoinLore aggregation and Binance Spot conditional research retain separate provenance. The drawer is a client-side detail view, not a new backend data source.
+
+
+## Identity safety regression guard
+
+For rows with a provider-supplied name, the resolver requires an exact case-insensitive name match AND exact ticker match before opening a numeric CoinLore profile. It must not fall back to a ticker-only match if the name differs. If the provider row has no name, only a unique exact ticker match is accepted. Multiple matches, no matches, invalid IDs and provider failures remain explicit unavailable states. Regression tests cover exact name selection, mismatched name rejection, ambiguous ticker rejection and unique ticker matching only when the name is absent.
+
+
+## Coin-vs-Bitcoin intelligence
+
+The drawer automatically requests the selected coin's Binance Spot comparison against BTC for the default 1h interval. Users can select 5m, 15m, 1h, 4h, 1d, 7d or 30d. The latter two are lookbacks over completed daily candles. The renderer verifies the API's `identity_mapping_verified` flag, exact CoinLore ID, allowlisted Binance pair and BTCUSDT before displaying metrics. It displays return and correlation statuses separately, synchronized comparison charts, freshness, source timestamps, gap diagnostics, RSI, trend and volatility. No score is shown when data is stale or insufficient; the 0–100 score is evidence weight, not a probability of profit. No order placement or automated execution exists.

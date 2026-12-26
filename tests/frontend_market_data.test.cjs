@@ -279,6 +279,51 @@ test("coin directory opens profiles in a new tab and profiles render daily OHLCV
 });
 
 
+
+test("coin drawer signal pairs require exact mapped CoinLore ID, provider slug, name and symbol", async () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  const start = drawer.indexOf("const verifiedSignalAssets");
+  const end = drawer.indexOf("\nasync function load(id,n)", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const resolver = vm.runInNewContext(drawer.slice(start, end) + "\nresolveVerifiedSignalPair", {});
+  assert.equal(await resolver("48543", { id: "48543", symbol: "SOL", name: "Solana" }), "SOLUSDT");
+  assert.equal(await resolver("48543", { id: "48543", symbol: "SOL", name: "Solana" }, "sol-solana"), "SOLUSDT");
+  assert.equal(await resolver("48543", { id: "48543", symbol: "SOL", name: "Solana" }, "sol-not-solana"), null);
+  assert.equal(await resolver("999999", { id: "999999", symbol: "SOL", name: "Solana" }), null);
+  assert.equal(await resolver("48543", { id: "999999", symbol: "SOL", name: "Solana" }), null);
+  assert.equal(await resolver("48543", { id: "48543", symbol: "SOL", name: "Other Token" }), null);
+});
+
+test("coin drawer signal identity does not depend on capped ticker search", async () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  const start = drawer.indexOf("const verifiedSignalAssets");
+  const end = drawer.indexOf("\nasync function load(id,n)", start);
+  const requests = [];
+  const resolver = vm.runInNewContext(drawer.slice(start, end) + "\nresolveVerifiedSignalPair", {
+    get: async url => { requests.push(url); return { coins: [] }; }
+  });
+  assert.equal(await resolver("80", { id: "80", symbol: "ETH", name: "Ethereum" }), "ETHUSDT");
+  assert.deepEqual(requests, []);
+});
+
+test("coin drawer distinguishes signal request failure from a genuine HOLD report", () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  assert.match(drawer, /state\.signal=\{unavailable:true,reason:"provider_request_failed",error:e\?\.message\|\|"Signal research request failed\."\}/);
+  assert.ok(drawer.includes("<b>Signal unavailable</b>"));
+  assert.match(drawer, /"UNAVAILABLE"/);
+  assert.match(drawer, /typeof s\.reason==="string"/);
+  assert.match(drawer, /No HOLD, BUY or SELL conclusion is inferred from a failed request/);
+  assert.doesNotMatch(drawer, /state\.signal=\{signal:"HOLD",signal_eligible:false,research_status:"unavailable"/);
+});
+
+test("coin drawer leaves links and modified clicks to native browser navigation", () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  assert.match(drawer, /if\(e\.button!==0\|\|e\.metaKey\|\|e\.ctrlKey\|\|e\.shiftKey\|\|e\.altKey\)return/);
+  assert.ok(drawer.includes("if(e.target.closest(\"a[href],button,input,select,textarea,[contenteditable='true']\"))return;"));
+  assert.ok(drawer.includes("if(e.target.closest?.(\"a[href],button,input,select,textarea,[contenteditable='true']\"))return;"));
+});
+
 test("coin profile selections from directory and global search open a separate tab", () => {
   assert.match(source, /function openAssetResearchInNewTab/);
   assert.match(source, /window\.open\(href,"_blank","noopener,noreferrer"\)/);
@@ -378,16 +423,16 @@ test("homepage does not hardcode market prices or claim global market cap", () =
 });
 
 
-test("homepage CoinPaprika slugs resolve to numeric CoinLore research IDs before opening profiles", () => {
-  assert.match(source, /async function openHomeAssetResearch\(row\)/);
-  assert.match(source, /if\(\/\^\\d\{1,20\}\$\/\.test\(providerId\)\)/);
-  assert.match(source, /new URLSearchParams\(\{search:ticker,page:"1",limit:"20"\}\)/);
-  assert.match(source, /String\(c\.symbol\|\|""\)\.toUpperCase\(\)===ticker/);
+test("homepage CoinPaprika rows resolve by exact name and symbol against a consistent full catalogue", () => {
+  assert.match(source, /async function resolveCoinLoreDirectoryIdentity\(symbol,name\)/);
+  assert.match(source, /const catalogueStamp=first\.catalogue_received_at\|\|null/);
+  assert.match(source, /data\.catalogue_received_at\|\|null\)!==catalogueStamp/);
+  assert.match(source, /String\(c\.symbol\|\|""\)\.trim\(\)\.toUpperCase\(\)===symbol/);
+  assert.match(source, /String\(c\.name\|\|""\)\.trim\(\)\.toLowerCase\(\)===name\.toLowerCase\(\)/);
   assert.match(source, /tab\.location\.replace\("\/asset\/"\+encodeURIComponent\(exact\.id\)/);
-  assert.match(source, /No matching CoinLore research profile was found/);
+  assert.match(source, /No exact CoinLore name-and-symbol match was found/);
   assert.match(source, /tab\.close\(\)/);
 });
-
 
 test("homepage uses a dark responsive market-terminal shell without recoloring research views", () => {
   assert.match(cssForTest, /body:not\(\[data-view\]\) \.app-topbar\{[\s\S]*?background:#0b1019f2/);
@@ -434,3 +479,143 @@ test("homepage treats missing 24h changes as unavailable and excludes them from 
   assert.match(elements.get("home-losers").innerHTML, /BET/);
   assert.doesNotMatch(elements.get("home-losers").innerHTML, /BTC|USDT|MISS/);
 });
+
+
+test("coin drawer signal pairs require exact mapped CoinLore ID, provider slug, name and symbol", async () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  const start = drawer.indexOf("const verifiedSignalAssets");
+  const end = drawer.indexOf("\nasync function load(id,n)", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const resolver = vm.runInNewContext(drawer.slice(start, end) + "\nresolveVerifiedSignalPair", {});
+  assert.equal(await resolver("48543", { id: "48543", symbol: "SOL", name: "Solana" }), "SOLUSDT");
+  assert.equal(await resolver("48543", { id: "48543", symbol: "SOL", name: "Solana" }, "sol-solana"), "SOLUSDT");
+  assert.equal(await resolver("48543", { id: "48543", symbol: "SOL", name: "Solana" }, "sol-not-solana"), null);
+  assert.equal(await resolver("999999", { id: "999999", symbol: "SOL", name: "Solana" }), null);
+  assert.equal(await resolver("48543", { id: "999999", symbol: "SOL", name: "Solana" }), null);
+  assert.equal(await resolver("48543", { id: "48543", symbol: "SOL", name: "Unrelated Token" }), null);
+});
+
+test("coin drawer signal identity does not depend on capped ticker search", async () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  const start = drawer.indexOf("const verifiedSignalAssets");
+  const end = drawer.indexOf("\nasync function load(id,n)", start);
+  const requests = [];
+  const resolver = vm.runInNewContext(drawer.slice(start, end) + "\nresolveVerifiedSignalPair", {
+    get: async url => { requests.push(url); return { coins: [] }; }
+  });
+  assert.equal(await resolver("80", { id: "80", symbol: "ETH", name: "Ethereum" }), "ETHUSDT");
+  assert.deepEqual(requests, []);
+});
+
+test("coin drawer comparison loader fetches selected timeframe and validates exact API identity", async () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  const start = drawer.indexOf("async function loadComparison(");
+  const end = drawer.indexOf("\nfunction comparisonLine(", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const state = { comparisonRequest: 0, comparisonInterval: "7d", request: 12, comparison: null, comparisonError: null };
+  const requests = [];
+  const payload = { identity_mapping_verified: true, coin: { id: "80", pair: "ETHUSDT" }, bitcoin: { pair: "BTCUSDT" }, status: "available", observations: [] };
+  const loader = vm.runInNewContext(drawer.slice(start, end) + "\nloadComparison", {
+    state,
+    verifiedSignalAssets: { "80": { pair: "ETHUSDT" } },
+    get: async url => { requests.push(url); return payload; },
+    render: () => {}
+  });
+  await loader("80", 12);
+  assert.deepEqual(requests, ["/api/v1/coin-comparison/80/bitcoin?interval=7d"]);
+  assert.equal(state.comparison, payload);
+  assert.equal(state.comparisonError, null);
+});
+
+test("coin drawer comparison loader rejects a mismatched response pair", async () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  const start = drawer.indexOf("async function loadComparison(");
+  const end = drawer.indexOf("\nfunction comparisonLine(", start);
+  const state = { comparisonRequest: 0, comparisonInterval: "1h", request: 3, comparison: null, comparisonError: null };
+  const loader = vm.runInNewContext(drawer.slice(start, end) + "\nloadComparison", {
+    state,
+    verifiedSignalAssets: { "80": { pair: "ETHUSDT" } },
+    get: async () => ({ identity_mapping_verified: true, coin: { id: "80", pair: "BNBUSDT" }, bitcoin: { pair: "BTCUSDT" } }),
+    render: () => {}
+  });
+  await loader("80", 3);
+  assert.equal(state.comparison, null);
+  assert.match(state.comparisonError.message, /did not confirm the exact supported asset/);
+});
+
+test("coin drawer timeframe controls invoke the comparison loader", () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  assert.match(drawer, /data-cd-timeframe/);
+  assert.match(drawer, /state\.comparisonInterval=interval/);
+  assert.match(drawer, /loadComparison\(state\.id,state\.request\)/);
+  assert.match(drawer, /function comparisonLine\(values,label\)/);
+  assert.doesNotMatch(drawer, /HOLD \/ INSUFFICIENT DATA/);
+});
+
+test("coin drawer requires backend signal_eligible true before showing conditional BUY or SELL", () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  assert.match(drawer, /s\.signal_eligible===true&&\(sig==="BUY"\|\|sig==="SELL"\)/);
+});
+
+
+test("Top 100, homepage leaders and global directory rows are intercepted by the drawer before legacy navigation", () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  assert.match(drawer, /document\.addEventListener\("click",onClick,true\)/);
+  assert.match(drawer, /e\.target\.closest\("\[data-coin-id\],\[data-home-asset\],\[data-asset-id\]"\)/);
+  assert.match(drawer, /e\.stopImmediatePropagation\(\);openFromRow\(row\)/);
+  assert.match(drawer, /const id=await resolveCoinLoreId\(details\)/);
+  assert.match(source, /data-coin-id=/);
+  assert.match(source, /data-home-asset=/);
+});
+
+test("CoinPaprika provider slug resolves through the complete CoinLore identity catalogue", async () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  const start = drawer.indexOf("async function resolveCoinLoreId(");
+  const end = drawer.indexOf("\nasync function openFromRow", start);
+  const requests = [];
+  const resolver = vm.runInNewContext("(" + drawer.slice(start, end) + ")", {
+    URLSearchParams,
+    verifiedSignalAssets: { "48543": { coinpaprikaId: "sol-solana", name: "Solana", symbol: "SOL", pair: "SOLUSDT" } },
+    get: async url => {
+      requests.push(url);
+      return { id: "48543", symbol: "SOL", name: "Solana", match_count: 1, identity_match: "exact_name_symbol_in_complete_catalogue" };
+    },
+  });
+  assert.equal(await resolver({ id: "sol-solana", symbol: "SOL", name: "Solana" }), "48543");
+  assert.deepEqual(requests, ["/api/v1/coins/resolve?symbol=SOL&name=Solana"]);
+});
+
+test("supported CoinPaprika slug cannot be paired with a different name or symbol", async () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  const start = drawer.indexOf("async function resolveCoinLoreId(");
+  const end = drawer.indexOf("\nasync function openFromRow", start);
+  let requests = 0;
+  const resolver = vm.runInNewContext("(" + drawer.slice(start, end) + ")", {
+    URLSearchParams,
+    verifiedSignalAssets: { "48543": { coinpaprikaId: "sol-solana", name: "Solana", symbol: "SOL", pair: "SOLUSDT" } },
+    get: async () => { requests++; return { id: "48543", symbol: "SOL", name: "Solana", match_count: 1, identity_match: "exact_name_symbol_in_complete_catalogue" }; },
+  });
+  await assert.rejects(
+    resolver({ id: "sol-solana", symbol: "OTHER", name: "Other Asset" }),
+    /provider slug does not match the mapped asset/
+  );
+  assert.equal(requests, 0);
+});
+
+test("CoinLore identity resolver refuses incomplete or mismatched catalogue results", async () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  const start = drawer.indexOf("async function resolveCoinLoreId(");
+  const end = drawer.indexOf("\nasync function openFromRow", start);
+  const resolver = vm.runInNewContext("(" + drawer.slice(start, end) + ")", {
+    URLSearchParams,
+    verifiedSignalAssets: { "48543": { coinpaprikaId: "sol-solana", name: "Solana", symbol: "SOL", pair: "SOLUSDT" } },
+    get: async () => ({ id: "48543", symbol: "SOL", name: "Different Asset", match_count: 1, identity_match: "exact_name_symbol_in_complete_catalogue" }),
+  });
+  await assert.rejects(
+    resolver({ id: "sol-solana", symbol: "SOL", name: "Solana" }),
+    /complete CoinLore catalogue did not confirm one exact name-and-symbol identity/
+  );
+});
+

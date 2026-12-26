@@ -1,5 +1,23 @@
 # Next AI Agent Handoff — Crypto Live Data Network
 
+**Current checkpoint — 2026-12-26**
+
+- Repository: subediujwal/crypto-live-data-network; production branch: main; active feature branch: feat/coin-detail-drawer-20261226.
+- PR #145 remains Draft/open, targeting main. The integrated code is tested but no merge or deployment has occurred.
+- Latest tested PR head: `1213f250d656fd5bcc25503e71bcfbedf6916d0a`. Pull-request Actions run `51904632090` succeeded: comparison regressions 53 passed; full backend suite 353 passed / 1 warning; frontend 42 passed / 0 failed; JavaScript syntax checks passed.
+- PR149 identity and signal safeguards, PR146/152 comparison API/gap/horizon changes, explicit CoinLore/CoinPaprika/Binance mapping, comparison drawer loader and charts are integrated into PR145. Do not merge stale PR146 or PR152 branches separately.
+- Provider-slug rows now resolve via `GET /api/v1/coins/resolve?symbol={symbol}&name={name}` against the complete cached CoinLore `/assets/` identity catalogue. Exact case-insensitive name+symbol with exactly one numeric ID is required. CoinLore's capped 20-result ticker search is not used. The Top 100/homepage capture-phase click handler intercepts these rows before legacy event handlers; supported signal slugs are cross-checked against exact allowlist IDs/names/symbols.
+- `GET /api/v1/coin-comparison/{coin_id}/bitcoin` compares matched completed Binance Spot candles. 7d/30d are lookbacks over daily bars; return and Pearson correlation statuses are independent; gaps split continuity and only the latest run drives calculations. 1h horizon is unavailable on 4h/1d candles; Pearson requires 20 pairs.
+- Render service: `srv-dcme15bl550s738dak50`, workspace `tea-dcmdt4e1egvs73e5mtig`, URL `https://crypto-live-data-network-api.onrender.com`. It remains on main, autoDeploy off, Free plan, health path `/api/v1/health`; current live deploy predates this feature. No deployment has been triggered.
+- Render has no environment variables configured; `APP_ACCESS_MODE` defaults to public. The app has an opt-in Basic Auth owner-only mode (`APP_ACCESS_MODE=private`, `APP_ACCESS_USERNAME`, `APP_ACCESS_PASSWORD` minimum 16 characters). Do not silently change current public access to private.
+- **P0 release gate:** CoinPaprika Free is personal-use only; customer-facing redistribution requires Enterprise. CoinLore ToS prohibit copying/redistribution absent express written consent. Binance public data terms limit personal-trading permission and restrict providing research outputs to third parties under that permission. Obtain written permissions/clarification for public exposure. No paid service or plan has been authorized. A private owner-only research deployment is a possible path, subject to owner confirmation and access credentials.
+- Desktop/iPhone/Safari visual testing and live Render API smoke tests remain outstanding. Unit/CI success does not substitute for browser/device verification.
+- Next steps: resolve outstanding inline PR #145 review threads; perform a final independent diff review; decide public-with-written-rights vs owner-only private access; mark PR ready and merge only after all gates are clear; then manually deploy the exact merge commit (autoDeploy is off), verify Render's terminal `live` status and exact commit, health endpoint, API identity/comparison routes, browser UI and logs.
+
+---
+
+# Next AI Agent Handoff — Crypto Live Data Network
+
 **Current status — 2026-12-25 (verified from GitHub main)**
 
 **Market search and Technical Analysis audit — 2026-12-25**

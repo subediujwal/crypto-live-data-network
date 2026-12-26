@@ -38,12 +38,14 @@ DEFAULT_GLOBAL_REQUEST_BUDGETS = (
     GlobalRequestBudgetRule("coin-research", "/api/v1/coin-research/", 6, 60),
     GlobalRequestBudgetRule("futures-research", "/api/v1/research/binance-futures/", 12, 60),
     GlobalRequestBudgetRule("market-signal", "/api/v1/analysis/signal/", 6, 60),
+    GlobalRequestBudgetRule("coin-comparison", "/api/v1/coin-comparison/", 12, 60),
     GlobalRequestBudgetRule("analysis-candles", "/api/v1/analysis/binance/", 30, 60),
     GlobalRequestBudgetRule("analysis-candles", "/api/v1/analysis/multi-timeframe/", 30, 60),
     GlobalRequestBudgetRule("analysis-candles", "/api/v1/research/summary/", 30, 60),
     GlobalRequestBudgetRule("analyst-report", "/api/v1/analysis/analyst/", 3, 60, private_only=True),
     GlobalRequestBudgetRule("analysis-candles", "/assistant/market/", 30, 60),
     GlobalRequestBudgetRule("coin-directory-search", "/api/v1/coins", 60, 60, exact=True),
+    GlobalRequestBudgetRule("coin-directory-resolve", "/api/v1/coins/resolve", 30, 60, exact=True),
     GlobalRequestBudgetRule("coinpaprika-top100", "/api/v1/coins/top-market-cap", 12, 60, exact=True),
 )
 

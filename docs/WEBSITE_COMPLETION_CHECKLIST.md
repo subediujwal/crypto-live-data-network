@@ -1,8 +1,8 @@
 # Website Completion Master Checklist
 
-**Last updated:** 2026-12-25  
+**Last updated:** 2026-12-26 (coin comparison integration checkpoint)  
 **Repository:** `subediujwal/crypto-live-data-network`  
-**Active development branch:** `main`  
+**Active development branch:** `feat/coin-detail-drawer-20261226` (PR #145, draft; production base remains `main`; integrated code/test head 1213f250d656fd5bcc25503e71bcfbedf6916d0a)  
 **Purpose:** The single durable source of truth for unfinished website work. Read this file before every website task, verify the current repository state, complete items in order, run audits/tests, then update this file and `docs/NEXT_AI_AGENT_HANDOFF.md` before moving to the next item.
 
 ## Completion standard
@@ -16,6 +16,19 @@ The website is ready for its research/signal objective only when:
 6. No task introduces paid services, hidden recurring costs, automatic trading, or unapproved secret handling.
 
 A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, personal financial advice, or order instruction. Never invent a signal from missing, stale, mixed-venue or incomplete data.
+
+## Latest integration checkpoint — 2026-12-26
+- Latest exact-head PR Actions on `1213f250d656fd5bcc25503e71bcfbedf6916d0a`: run `51904632090` succeeded — 53 comparison tests passed; full backend suite 353 passed, 1 warning; frontend 42 passed, 0 failed; both JavaScript syntax checks passed.
+- CoinPaprika slug resolution is now a dedicated `GET /api/v1/coins/resolve` backed by the complete cached CoinLore `/assets/` identity catalogue, requiring one unique exact name+symbol match. Top 100 and homepage click rows are intercepted by the drawer before legacy navigation. Tests cover full-catalogue resolution, duplicate/no-match rejection, endpoint statuses, request budgets and drawer routing.
+
+- PR #149's signal identity/eligibility safeguards were incorporated into the PR #145 feature branch. PR #146's comparison endpoint, gap-aware calculations and explicit ID/slug-to-Binance-pair map were integrated directly into that same branch; PR #152's horizon and continuity corrections are also present. Do not merge stale stacked #146/#152 branches independently.
+- The previously missing drawer path was added: timeframe controls invoke a race-safe comparison loader, the UI checks identity_mapping_verified plus exact coin ID/pair/BTC pair before rendering, and the panel displays returns, RSI, trends, correlation status, source timestamps, gap limitations and synchronized charts.
+- Signal identity no longer depends on CoinLore's capped 20-result ticker search. The explicit allowlist plus exact CoinLore profile ID/name/symbol and provider slug are used; unknown/mismatched identities fail closed.
+- Exact PR-head Actions on code commit b2bf5b568991a510ff5e247e5331173e11b2ca8d: run 51903958485 (pull_request) succeeded. Results: comparison regressions 53 passed; full backend suite 346 passed, 1 warning; frontend 39 passed, 0 failed; JavaScript syntax checks passed. Later README/methodology/data-contract updates require an exact-head rerun before merge.
+- Existing Render service srv-dcme15bl550s738dak50 remains on main, autoDeploy=no, Free plan, and current live deploy is still the prior deployment. No deployment was triggered.
+- Current service has no environment variables set. APP_ACCESS_MODE therefore defaults to public. The application has an opt-in Basic Auth owner-only mode (APP_ACCESS_MODE=private, username/password); a private deployment would require provisioning a strong password and telling the owner how to access it.
+- P0 release gate: the service currently serves CoinPaprika/CoinLore aggregated data and Binance-derived signals publicly. Current provider terms do not establish permission for this public data-distribution path. CoinPaprika Free is personal-use only and distribution requires Enterprise; CoinLore Terms of Service prohibit copying/redistribution without express written consent; Binance public-data terms restrict providing research outputs to third parties under the personal-trading permission. Obtain provider permission or deploy an owner-only private research instance after owner confirms that access model. No paid plans are authorized.
+- Still required: final exact-head CI after documentation edits; independent diff review; mobile/browser verification; owner decision on public vs private access and any required provider permissions; then merge to main, manually deploy the exact merge commit and verify Render live, API smoke tests and logs.
 
 ## Current verified baseline
 
@@ -95,9 +108,9 @@ These four items were explicitly added by the owner and are urgent. Inspect the 
 - [x] Bound the conditional signal's server-time plus three-timeframe candle bundle with one aggregate deadline and pass only remaining time to each provider request.
 - [x] Treat Binance HTTP 403/418/429/451 as access/rate restrictions: stop further requests, never use Bybit fallback to bypass them, and return explicit HOLD diagnostics.
 - [x] Add malformed Futures JSON/response-shape tests, Futures HTTP 451 coverage, and shared access-restriction cooldown tests.
-- [ ] Verify HOLD/no-opportunity output for missing candles, stale trade, quote mismatch, insufficient sample, malformed source data and restricted upstream access. Unit and handler-level tests have been added for malformed timestamps, non-finite indicators, malformed trade price, insufficient samples, stale trades and restricted Binance HTTP 451; see `docs/research/MARKET_SIGNAL_ELIGIBILITY_AUDIT_2026-12-25.md`. Keep open until exact-head CI passes.
+- [x] Verify HOLD/no-opportunity output for missing candles, stale trade, quote mismatch, insufficient sample, malformed source data and restricted upstream access. Unit and handler-level tests cover malformed timestamps, non-finite indicators, malformed trade price, insufficient samples, stale trades and restricted Binance HTTP 451; exact-head CI passes (286 backend tests). See `docs/research/MARKET_SIGNAL_ELIGIBILITY_AUDIT_2026-12-25.md`.
 - [x] Verify confidence/evidence score is not represented as probability or win rate.
-- [ ] Add/retain deterministic unit and API tests for every eligibility and rejection condition. Coverage has been expanded, but exact-head CI is still blocked by GitHub Actions runner allocation (`runner_id=0`, no steps/logs).
+- [x] Add/retain deterministic unit and API tests for every eligibility and rejection condition; exact-head CI passed on 2026-12-26 (286 backend tests, 30 frontend tests).
 - [ ] Exercise read-only live public endpoints from the permitted environment; document HTTP status, source, receipt time and any regional/provider restrictions. Never bypass 451/region blocks.
 
 ### Step 3 — Make research discovery and coin coverage dependable (P1)
@@ -660,3 +673,26 @@ Implementation branch is draft work only; the live site is unchanged.
 - [ ] End-user browser verification of the rendered dark theme and fingerprinted CSS/JS responses is still pending. The available web retrieval client cannot access this Render host; ask owner to open the site and hard-refresh once, then inspect Render request logs for the new asset URLs if further proof is needed.
 - [ ] GitHub Actions runner allocation remains unavailable; automated pytest/CI checks were not executed. Eight independent source-level static checks passed earlier, but must not be represented as automated tests.
 - Note: production release was intentionally made at the owner's explicit request despite the disclosed CI and browser-visual verification gaps.
+
+
+## 2026-12-26 — Coin detail drawer progress (PR #145)
+
+- [x] Add source-aware coin detail drawer to Top 100 and homepage market leaders; preserve Global Coin Search's existing separate-tab profile flow.
+- [x] Reuse existing CoinLore research and Binance conditional-signal APIs; no duplicate endpoints or order execution.
+- [x] Resolve CoinPaprika provider IDs to numeric CoinLore IDs; reject ambiguous matches.
+- [x] Harden identity mapping: when a provider row supplies a name, require exact name AND ticker; when name is absent, accept only one exact ticker match.
+- [x] Add exact-name, mismatched-name, ambiguous-ticker and unique-ticker-without-name resolver regression tests.
+- [x] Add CI syntax check for `app/web/coin-detail.js`.
+- [x] Exact-head CI on `868988e35aceb654be657a0cda63d8433e38d8fc`: runs `51893974617` and `51893970550` both passed; 286 backend tests passed (1 warning), 30 frontend tests passed, both JS syntax checks passed.
+- [ ] Browser smoke test drawer open/close, focus trap, Escape, back/forward, mobile layout, empty/partial/error states and candlestick rendering.
+- [ ] Verify live API payloads and advancing timestamps using a permitted reachable environment; no live check was achieved in this session.
+- [ ] Resolve provider licensing and public redistribution permission before treating public market display as release-ready.
+- [ ] Keep PR #145 draft and production unchanged pending review and owner release approval.
+
+## 2026-12-26 — Integrated Coin-vs-Bitcoin feature and release gate
+
+- Implementation is integrated in PR #145 branch feat/coin-detail-drawer-20261226; API, exact identity mapping, gap-safe calculation, drawer loader/timeframe controls/charts, request budget, docs and regressions are in that branch. PR #145 remains Draft; no merge or deploy.
+- Code commit b2bf5b568991a510ff5e247e5331173e11b2ca8d passed Actions run 51903958485: 53 comparison tests, 346 backend tests, 39 frontend tests, JS syntax checks. One existing deprecation warning remains. Documentation updates followed and must be rerun against the newest branch head.
+- A prior CI issue was caused by test assertions expecting the old text-search resolver and old error strings; tests were updated to validate exact ID/name/symbol identity and complete-catalogue snapshot consistency rather than weakening production identity checks.
+- The current Render service remains on main, auto-deploy off, with no environment variables and no new deployment. Runtime/browser verification remains outstanding.
+- Public exposure remains blocked pending provider redistribution rights. The existing Basic Auth private-access option is available for an owner-only personal research deployment, but do not silently switch the currently public site to private. Obtain explicit owner choice and required password handling before changing access mode.
