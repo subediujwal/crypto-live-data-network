@@ -34,6 +34,8 @@ def test_universe_analyze_endpoint_wires_bounded_pipeline_and_preserves_hold(mon
                 "timeframe": interval,
                 "limit": limit,
                 "server_time_ms": server_time_ms,
+                "candles": ([{"is_closed": True, "open_time": str(i)} for i in range(200)]
+                            + [{"is_closed": False, "open_time": "in-progress"}]),
             }
 
     monkeypatch.setattr(main, "binance_adapter", FakeBinance())
@@ -61,7 +63,9 @@ def test_universe_analyze_endpoint_wires_bounded_pipeline_and_preserves_hold(mon
 
     assert observed["candidate_count"] == 1
     assert [row["timeframe"] for row in observed["rows"]] == ["1h", "4h", "1d"]
-    assert all(row["limit"] == 200 for row in observed["rows"])
+    assert all(row["limit"] == 201 for row in observed["rows"])
+    assert all(len(row["candles"]) == 200 for row in observed["rows"])
+    assert all(all(candle["is_closed"] is True for candle in row["candles"]) for row in observed["rows"])
     assert observed["kwargs"]["max_candidates"] == 5
     assert result["decision"]["signal"] == "HOLD"
     assert result["decision"]["signal_count"] == 0
