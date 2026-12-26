@@ -17,7 +17,7 @@ def clear_analysis_response_caches(monkeypatch):
     monkeypatch.setattr(
         main_module.binance_adapter,
         "get_server_time_ms",
-        lambda: int(_TEST_SERVER_TIME.timestamp() * 1000),
+        lambda **kwargs: int(_TEST_SERVER_TIME.timestamp() * 1000),
     )
     main_module._BINANCE_ANALYSIS_CACHE.clear()
     main_module._MULTI_TIMEFRAME_CANDLE_CACHE.clear()
@@ -670,8 +670,10 @@ def _cache_test_market(symbol, interval, limit, exchange="binance"):
     delta = timedelta(milliseconds=interval_ms)
     server_time = _TEST_SERVER_TIME or datetime.now(timezone.utc).replace(microsecond=0)
     received_at = server_time
+    boundary_ms = (int(server_time.timestamp() * 1000) // interval_ms) * interval_ms
+    candle_boundary = datetime.fromtimestamp(boundary_ms / 1000, tz=timezone.utc)
     candles = []
-    start = server_time - delta * limit
+    start = candle_boundary - delta * limit
     for index in range(limit):
         opened = start + delta * index
         closed = (
