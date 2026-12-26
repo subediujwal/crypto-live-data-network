@@ -76,4 +76,4 @@ CI tests exercise routing, gates, payload bounds, job dispatch and offline scann
 
 ## Failed-login rate limiting
 
-Private-mode Basic authentication allows five failed attempts per client IP in a rolling 60-second window. Further failed attempts receive HTTP 429 with `Retry-After`; valid credentials remain usable. The limiter is process-local and resets on service restart/redeploy, so it is a mitigation rather than a durable distributed rate limiter.
+Private-mode Basic authentication allows five failed attempts per client IP in a rolling 60-second window. Further failed attempts receive HTTP 429 with `Retry-After`; valid credentials remain usable and clear the failed-attempt bucket. The limiter is process-local and resets on service restart/redeploy, so it is a mitigation rather than a durable distributed rate limiter.
