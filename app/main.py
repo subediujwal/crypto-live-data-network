@@ -215,10 +215,28 @@ def readiness() -> dict:
             status_code=503,
             detail={"status": "not_ready", "component": "scan_job_storage"},
         ) from None
+    backend = os.getenv("SCAN_JOB_STORAGE", "sqlite").strip().lower()
+    if backend == "sqlite":
+        persistence = "local_filesystem"
+        durability = "host_dependent"
+        warning = (
+            "SQLite uses the service local filesystem. On Render Free this filesystem is "
+            "ephemeral and scan history/cooldowns can be lost on restart, spin-down or redeploy."
+        )
+    else:
+        persistence = "external_database"
+        durability = "not_verified"
+        warning = (
+            "An external database is configured, but backup policy, retention and restart "
+            "recovery have not been independently verified."
+        )
     return {
         "status": "ready",
         "component": "scan_job_storage",
-        "storage_backend": os.getenv("SCAN_JOB_STORAGE", "sqlite").strip().lower(),
+        "storage_backend": backend,
+        "persistence": persistence,
+        "durability": durability,
+        "durability_warning": warning,
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
