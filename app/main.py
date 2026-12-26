@@ -8,6 +8,7 @@ import os
 import re
 import threading
 import time
+from collections import deque
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -25,8 +26,14 @@ from app.analysis.universe_pipeline import analyze_liquidity_shortlist
 from app.analysis.scan_coverage import build_scan_coverage
 from app.analysis.scanner_backtest import run_walk_forward_backtest
 from app.cache import TTLCache
-from app.security import AccessControlMiddleware
+from app.security import AccessControlMiddleware, scanner_owner_session_active
 from app.request_budget import GlobalRequestBudgetMiddleware
+from app.scanner_auth import (
+    ScannerAuthConfigurationError,
+    create_scanner_session,
+    verify_scanner_owner_password,
+    verify_scanner_session,
+)
 from app.provider_data_use import is_provider_cleared, provider_clearance_report
 from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
 from app.exchanges.binance_futures_research import BinanceFuturesResearchAdapter, BinanceFuturesResearchError
@@ -159,6 +166,15 @@ def _futures_job_results_enabled() -> bool:
     return BINANCE_USDM_FUTURES_SCAN_ENABLED and BINANCE_USDM_FUTURES_DATA_USE_CLEARED
 
 
+def _require_scanner_owner_route(*, status_code: int = 404, detail="Not found.") -> None:
+    """Keep direct route invocation safe while HTTP requests use middleware auth."""
+    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() == "private":
+        return
+    if scanner_owner_session_active():
+        return
+    raise HTTPException(status_code=status_code, detail=detail)
+
+
 def _namespaced_scanner_request_key(scanner_type: str, request_key: str | None) -> str | None:
     """Keep idempotency keys unique across Spot and Futures scanner families."""
     if request_key is None:
@@ -228,6 +244,139 @@ class ScannerNoStoreMiddleware:
 # request-budget, validation and handled storage errors.
 app.add_middleware(ScannerNoStoreMiddleware)
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+
+_SCANNER_SESSION_TTL_SECONDS = 30 * 60
+_SCANNER_LOGIN_FAILURES: dict[str, deque[float]] = {}
+_SCANNER_LOGIN_LOCK = threading.Lock()
+
+
+def _require_scanner_auth_csrf(request: Request) -> None:
+    """Require a same-origin browser action for login and logout."""
+    if request.headers.get("X-Requested-With") != "XMLHttpRequest":
+        raise HTTPException(status_code=403, detail="A same-origin authentication action header is required.")
+    origin = request.headers.get("Origin")
+    host = request.headers.get("Host", "")
+    fetch_site = request.headers.get("Sec-Fetch-Site", "").lower()
+    if not origin or fetch_site == "cross-site":
+        raise HTTPException(status_code=403, detail="Same-origin authentication request required.")
+    from urllib.parse import urlsplit
+    try:
+        parsed = urlsplit(origin)
+    except ValueError as exc:
+        raise HTTPException(status_code=403, detail="Invalid authentication Origin.") from exc
+    local_http = parsed.scheme == "http" and host.lower().startswith(("localhost", "127.0.0.1"))
+    if parsed.netloc.lower() != host.lower() or not (parsed.scheme == "https" or local_http):
+        raise HTTPException(status_code=403, detail="Cross-origin authentication requests are not allowed.")
+
+
+def _scanner_login_rate_limited(client_id: str) -> int:
+    now = time.monotonic()
+    with _SCANNER_LOGIN_LOCK:
+        for key, attempts in list(_SCANNER_LOGIN_FAILURES.items()):
+            while attempts and now - attempts[0] >= 60:
+                attempts.popleft()
+            if not attempts:
+                _SCANNER_LOGIN_FAILURES.pop(key, None)
+        if client_id not in _SCANNER_LOGIN_FAILURES and len(_SCANNER_LOGIN_FAILURES) >= 4096:
+            _SCANNER_LOGIN_FAILURES.pop(next(iter(_SCANNER_LOGIN_FAILURES)), None)
+        attempts = _SCANNER_LOGIN_FAILURES.setdefault(client_id, deque())
+        while attempts and now - attempts[0] >= 60:
+            attempts.popleft()
+        if len(attempts) >= 5:
+            return max(1, int(60 - (now - attempts[0]) + 0.999))
+    return 0
+
+
+def _record_scanner_login_failure(client_id: str) -> None:
+    with _SCANNER_LOGIN_LOCK:
+        if client_id not in _SCANNER_LOGIN_FAILURES and len(_SCANNER_LOGIN_FAILURES) >= 4096:
+            _SCANNER_LOGIN_FAILURES.pop(next(iter(_SCANNER_LOGIN_FAILURES)), None)
+        _SCANNER_LOGIN_FAILURES.setdefault(client_id, deque()).append(time.monotonic())
+
+
+@app.post("/api/v1/scanner/auth/login", tags=["scanner authentication"])
+async def scanner_owner_login(request: Request, response: Response):
+    """Issue a short-lived HttpOnly owner cookie after same-origin password verification."""
+    _require_scanner_auth_csrf(request)
+    client_id = request.client.host if request.client else "unknown"
+    retry_after = _scanner_login_rate_limited(client_id)
+    if retry_after:
+        raise HTTPException(status_code=429, detail="Too many failed sign-in attempts. Retry later.", headers={"Retry-After": str(retry_after)})
+    if len(os.getenv("SCANNER_OWNER_PASSWORD", "")) < 16 or len(os.getenv("SCANNER_SESSION_SECRET", "")) < 32:
+        raise HTTPException(status_code=503, detail="Scanner owner authentication is not configured.")
+    content_length = request.headers.get("Content-Length")
+    if content_length and (not content_length.isdigit() or int(content_length) > 2048):
+        raise HTTPException(status_code=413, detail="Authentication request is too large.")
+    raw_body = bytearray()
+    async for chunk in request.stream():
+        raw_body.extend(chunk)
+        if len(raw_body) > 2048:
+            raise HTTPException(status_code=413, detail="Authentication request is too large.")
+    try:
+        payload = json.loads(raw_body)
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise HTTPException(status_code=400, detail="A JSON password field is required.") from exc
+    if not isinstance(payload, dict) or set(payload) != {"password"} or not isinstance(payload.get("password"), str):
+        raise HTTPException(status_code=400, detail="A JSON password field is required.")
+    if len(payload["password"]) > 1024:
+        raise HTTPException(status_code=400, detail="The owner password is too long.")
+    if not verify_scanner_owner_password(payload["password"]):
+        _record_scanner_login_failure(client_id)
+        raise HTTPException(status_code=401, detail="Incorrect owner password.")
+    with _SCANNER_LOGIN_LOCK:
+        _SCANNER_LOGIN_FAILURES.pop(client_id, None)
+    try:
+        token = create_scanner_session(ttl_seconds=_SCANNER_SESSION_TTL_SECONDS)
+    except (ScannerAuthConfigurationError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail="Scanner owner authentication is not configured.") from exc
+    response.set_cookie(
+        key="cldn_scanner_session",
+        value=token,
+        max_age=_SCANNER_SESSION_TTL_SECONDS,
+        path="/api/v1/",
+        secure=True,
+        httponly=True,
+        samesite="strict",
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return {"authenticated": True, "expires_in_seconds": _SCANNER_SESSION_TTL_SECONDS}
+
+
+@app.post("/api/v1/scanner/auth/logout", tags=["scanner authentication"])
+def scanner_owner_logout(request: Request, response: Response):
+    _require_scanner_auth_csrf(request)
+    response.delete_cookie(
+        key="cldn_scanner_session",
+        path="/api/v1/",
+        secure=True,
+        httponly=True,
+        samesite="strict",
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return {"authenticated": False}
+
+
+@app.get("/api/v1/scanner/auth/session", tags=["scanner authentication"])
+def scanner_owner_session(request: Request, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    if (
+        len(os.getenv("SCANNER_OWNER_PASSWORD", "")) < 16
+        or len(os.getenv("SCANNER_SESSION_SECRET", "")) < 32
+    ):
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "error": "scanner_owner_auth_not_configured",
+                "message": "Scanner owner sign-in is not configured. The public dashboard remains available; scanner access is disabled.",
+            },
+        )
+    authenticated = verify_scanner_session(
+        request.cookies.get("cldn_scanner_session"),
+        secret=os.getenv("SCANNER_SESSION_SECRET", ""),
+    )
+    return {"authenticated": authenticated, "expires_in_seconds": _SCANNER_SESSION_TTL_SECONDS if authenticated else 0}
+
 
 def _find_request_budget_middleware(app_instance):
     current = app_instance.middleware_stack
@@ -411,8 +560,8 @@ def get_hourly_research_report(report_name: str, force: bool = Query(default=Fal
                 "limitations": ["History is process-local and is cleared when the free service restarts or sleeps."],
             }
 
-    if force and os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=403, detail="Forced report regeneration requires private application access.")
+    if force:
+        _require_scanner_owner_route(status_code=403, detail="Forced report regeneration requires owner authentication.")
 
     with _hourly_research_lock:
         now = time.monotonic()
@@ -464,9 +613,8 @@ def get_binance_futures_research(
     """Fetch a cached, read-only USD-M Futures market research snapshot on demand."""
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
-    if not _futures_job_results_enabled():
+    if not _futures_job_results_enabled():    _require_scanner_owner_route(status_code=404)
+
         raise HTTPException(status_code=503, detail={
             "status": "provider_access_disabled",
             "message": (
@@ -1743,14 +1891,13 @@ def _load_analyst_trade(exchange: str, symbol: str, quote_currency: str, adapter
 @app.get("/api/v1/analysis/analyst/{symbol}", tags=["analysis"])
 def get_five_timeframe_analyst_report(symbol: str) -> dict:
     """Return a bounded, private-only five-timeframe research report; never place orders."""
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(
-            status_code=403,
-            detail={
-                "error": "analyst_api_requires_private_mode",
-                "message": "The five-timeframe analyst API is available only when APP_ACCESS_MODE=private.",
-            },
-        )
+    _require_scanner_owner_route(
+        status_code=403,
+        detail={
+            "error": "analyst_api_requires_private_mode",
+            "message": "The five-timeframe analyst API requires owner authentication.",
+        },
+    )
     normalized = symbol.strip().upper()
     if not re.fullmatch(r"[A-Z0-9]{3,30}", normalized):
         raise HTTPException(status_code=422, detail="Use a valid venue-pair symbol such as BTCUSDT.")
@@ -1843,8 +1990,6 @@ def get_five_timeframe_analyst_report(symbol: str) -> dict:
 @app.get("/api/v1/ops/request-budgets", tags=["operations"])
 def get_request_budget_metrics(request: Request):
     """Expose process-local budget counters only when the service is in private mode."""
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
     middleware = _find_request_budget_middleware(request.app)
     if middleware is None:
         raise HTTPException(status_code=503, detail="Request budget metrics are unavailable.")
@@ -1868,8 +2013,6 @@ def scan_market_universe(
     lightweight global identity catalogue once per 24h cache window and never
     triggers the expensive 100-page Top 10,000 refresh.
     """
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
     if not BINANCE_DATA_ACCESS_ENABLED or not UNIVERSE_SCAN_BINANCE_ENABLED:
         raise HTTPException(status_code=503, detail={
             "status": "provider_access_disabled",
@@ -2039,8 +2182,6 @@ def _select_ranked_directional_candidates(results, limit: int = 3) -> list[dict]
 
 def scan_binance_pair_universe(*, quote_asset: str = "USDT", universe_limit: int = 10_000) -> dict:
     """Discover active Binance Spot quote pairs without third-party coin catalogues."""
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
     if not BINANCE_DATA_ACCESS_ENABLED or not UNIVERSE_SCAN_BINANCE_ENABLED:
         raise HTTPException(status_code=503, detail={
             "status": "provider_access_disabled",
@@ -2708,8 +2849,6 @@ def get_scanner_provider_cooldown(response: Response):
     """Expose the saved Spot provider cooldown so the UI can hide the start action."""
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
     store, _ = _ensure_scan_job_worker()
     try:
         cooldown = store.get_provider_cooldown("binance")
@@ -2742,8 +2881,6 @@ def create_scanner_job(
     """Queue one durable, private market-research scan; never submits orders."""
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
     if not BINANCE_DATA_ACCESS_ENABLED or not UNIVERSE_SCAN_BINANCE_ENABLED:
         raise HTTPException(status_code=503, detail={
             "status": "provider_access_disabled",
@@ -2842,8 +2979,7 @@ def create_usdm_futures_scanner_job(
     """Queue an owner-only USD-M Futures scan; data-use clearance is mandatory."""
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
+    _require_scanner_owner_route(status_code=404)
     if not BINANCE_USDM_FUTURES_SCAN_ENABLED or not BINANCE_USDM_FUTURES_DATA_USE_CLEARED:
         raise HTTPException(status_code=503, detail={
             "status": "provider_access_disabled",
@@ -2896,8 +3032,6 @@ def create_usdm_futures_scanner_job(
 def get_latest_scanner_job(response: Response):
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
     store, _ = _ensure_scan_job_worker()
     job = store.latest()
     if job and job.get("scanner_type") == "binance_usdm_futures" and not _futures_job_results_enabled():
@@ -2909,8 +3043,6 @@ def get_latest_scanner_job(response: Response):
 def get_scanner_job(scan_id: str, response: Response):
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
     if not re.fullmatch(r"[0-9a-fA-F-]{36}", scan_id):
         raise HTTPException(status_code=422, detail="Invalid scan ID.")
     store, _ = _ensure_scan_job_worker()
@@ -2930,8 +3062,7 @@ def get_scanner_backtest(
     limit: int = Query(default=500, ge=250, le=500),
 ):
     """Run a bounded long-only walk-forward baseline using Binance Spot history."""
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
+    _require_scanner_owner_route(status_code=404)
     if not BINANCE_DATA_ACCESS_ENABLED or not UNIVERSE_SCAN_BINANCE_ENABLED:
         raise HTTPException(status_code=503, detail="Binance backtesting is disabled until provider-use permission is resolved.")
     normalized_symbol = str(symbol or "").strip().upper()
@@ -2973,8 +3104,6 @@ def get_scanner_backtest(
 @app.get("/api/v1/scanner/scans/{scan_id}/result", tags=["market universe"])
 def get_scanner_job_result(scan_id: str):
     """Return the completed research report to the authenticated private owner."""
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
     if not re.fullmatch(r"[0-9a-fA-F-]{36}", scan_id):
         raise HTTPException(status_code=422, detail="Invalid scan ID.")
     store, _ = _ensure_scan_job_worker()
@@ -3006,8 +3135,7 @@ def backtest_futures_scan_result(
     """Run research-only point-in-time backtesting on candles from a completed private Futures scan."""
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
+    _require_scanner_owner_route(status_code=404)
     if not _futures_job_results_enabled():
         raise HTTPException(status_code=404, detail="Not found.")
     if not re.fullmatch(r"[0-9a-fA-F-]{36}", scan_id):
