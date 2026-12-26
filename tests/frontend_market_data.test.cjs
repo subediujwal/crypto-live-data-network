@@ -621,3 +621,49 @@ test("CoinLore identity resolver refuses incomplete or mismatched catalogue resu
   );
 });
 
+
+test("Futures scan dashboard is manually initiated and uses the asynchronous job API", () => {
+  const html = fs.readFileSync(path.join(webDir, "index.html"), "utf8");
+  const source = fs.readFileSync(path.join(webDir, "futures-scan-jobs.js"), "utf8");
+  assert.match(html, /id="futures-scan-jobs"/);
+  assert.match(html, /id="futures-job-start"/);
+  assert.match(html, /futures-scan-jobs\.js/);
+  assert.match(source, /addEventListener\("click"/);
+  assert.match(source, /\/api\/v1\/scanner\/futures\/scan\?/);
+  assert.match(source, /\/api\/v1\/scanner\/scans\//);
+  assert.match(source, /\/result/);
+  assert.match(source, /Date\.now\(\)\+8\*60\*1000/);
+  assert.match(source, /job\.progress/);
+  assert.match(source, /signal_status==="unavailable"/);
+  assert.match(source, /Open chart/);
+  assert.doesNotMatch(source, /setInterval\s*\(/, "polling must be bounded and tied to a manually started job");
+});
+
+test("Futures scan dashboard never invents progress or signals while a job is pending", () => {
+  const source = fs.readFileSync(path.join(webDir, "futures-scan-jobs.js"), "utf8");
+  assert.match(source, /Checkpoint not reported/);
+  assert.match(source, /No placeholder signals are displayed/);
+  assert.match(source, /No BUY\/SELL result has been assumed/);
+  assert.match(source, /Scanner\/provider gate is closed/);
+});
+
+test("USD-M Futures research chart uses only available validated Futures candles and supports contract deep links", () => {
+  assert.match(html, /id="futures-candlestick-chart"/);
+  assert.match(html, /id="futures-detail-open"/);
+  assert.match(source, /function renderFuturesCandles\(report\)/);
+  assert.match(source, /report\?\.sections\?\.candles/);
+  assert.match(source, /section\.status!=="available"/);
+  assert.match(source, /new URLSearchParams\(location\.search\)/);
+  assert.match(source, /futuresDetailSymbol/);
+  assert.match(source, /futures-chart-freshness/);
+  assert.ok(cssForTest.includes(".futures-chart-workspace"));
+  assert.ok(cssForTest.includes("#futures-candlestick-chart"));
+});
+
+test("Futures scan result opens the selected contract chart in a separate tab", () => {
+  const jobsSource = fs.readFileSync(path.join(webDir, "futures-scan-jobs.js"), "utf8");
+  assert.match(jobsSource, /target="_blank"/);
+  assert.ok(jobsSource.includes('"/?futures="+'));
+  assert.match(jobsSource, /Open chart/);
+  assert.doesNotMatch(jobsSource, /button\.dataset\.symbol/);
+});
