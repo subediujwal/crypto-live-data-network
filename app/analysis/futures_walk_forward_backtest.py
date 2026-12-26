@@ -63,6 +63,7 @@ def _metrics(trades: list[dict], initial_equity: float, final_equity: float,
         "profit_factor": round(gross_profit / gross_loss, 6) if gross_loss else None,
         "expectancy_per_trade": round(sum(t["net_pnl"] for t in trades) / len(trades), 8) if trades else None,
         "max_drawdown_pct": round(max_drawdown_pct, 6),
+        "max_drawdown_basis": "closed_trade_equity_only; intra_trade_unrealized_drawdown_not_included",
         "fees_paid": round(sum(t["fees_paid"] for t in trades), 8),
         "slippage_estimated": round(sum(t["slippage_estimated"] for t in trades), 8),
         "funding_cashflow": round(sum(t["funding_cashflow"] for t in trades), 8),
@@ -345,6 +346,7 @@ def run_usdm_futures_walk_forward_backtest(
             "fees": "configured taker-like fee charged on entry and exit",
             "slippage": "configured adverse slippage on both sides of each fill",
             "same_bar_stop_and_target": "stop loss assumed first",
+            "drawdown": "closed-trade equity only; intra-trade unrealized drawdown is not included",
             "position_sizing": "risk budget divided by stop distance, capped at 1x equity notional",
             "funding": (
                 "supplied historical funding settlements applied using event mark prices; event completeness is not independently verified"
@@ -379,6 +381,7 @@ def run_usdm_futures_walk_forward_backtest(
             ),
             "Exchange spread, market impact, partial fills, outages and liquidation mechanics are not modeled.",
             "The provisional #162 rules and ATR exit assumptions require independent validation and robustness checks.",
+            "Maximum drawdown is measured on closed-trade equity; intra-trade unrealized drawdown is not included.",
             "The OOS segment is a single chronological holdout, not proof against all forms of data snooping.",
         ],
         "trading_enabled": False,
