@@ -30,6 +30,7 @@ def analyze_liquidity_shortlist(
     max_candidates: int = 5,
     max_workers: int = 2,
     min_quote_volume: float = 1_000_000.0,
+    benchmark_timeframes: list[dict] | None = None,
     completed_results: list[dict] | None = None,
     progress_callback: Callable[[list[dict], list[dict]], None] | None = None,
 ) -> dict:
@@ -84,6 +85,7 @@ def analyze_liquidity_shortlist(
                 "symbol": candidate.get("base_asset"),
             },
             quote_volume_24h=candidate.get("quote_volume_24h"),
+            benchmark_timeframes=benchmark_timeframes,
             min_quote_volume=minimum,
         )
         return {
