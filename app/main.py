@@ -18,6 +18,7 @@ from app.analysis.indicators import analyze_candles
 from app.analysis.analyst import TIMEFRAMES, build_analyst_report
 from app.analysis.market_signal import build_market_signal_report
 from app.analysis.coin_comparison import build_coin_comparison
+from app.analysis.coin_identity import resolve_coin_identity
 from app.cache import TTLCache
 from app.security import AccessControlMiddleware
 from app.request_budget import GlobalRequestBudgetMiddleware
@@ -387,8 +388,14 @@ def get_coin_bitcoin_comparison(
 ) -> dict:
     """Compare a supported, uniquely identified asset with BTC using matched Binance Spot candles."""
     response.headers["Cache-Control"] = "public, max-age=5"
-    if not re.fullmatch(r"\d{1,20}", coin_id):
-        raise HTTPException(status_code=422, detail="Asset ID must be a numeric CoinLore provider ID.")
+    requested_identifier = str(coin_id or "").strip()
+    identity = resolve_coin_identity(requested_identifier)
+    if identity is None:
+        raise HTTPException(status_code=409, detail={
+            "status": "unavailable", "reason": "asset_resolution_failed",
+            "error": "Identifier is not in the verified CoinLore/CoinPaprika/Binance mapping.",
+        })
+    coin_id = identity["coinlore_id"]
     candle_interval = "1d" if interval in ("7d", "30d") else interval
     candle_limit = 40 if candle_interval == "1d" else 500
 
@@ -403,24 +410,29 @@ def get_coin_bitcoin_comparison(
                 quote = {}
             symbol = str(quote.get("symbol") or "").upper()
             name = str(quote.get("name") or "")
-            expected_name = _COMPARISON_BASES.get(symbol)
-            if not expected_name or name.casefold() != expected_name.casefold():
+            expected_name = identity["coinlore_name"]
+            if (
+                symbol != identity["symbol"]
+                or name.casefold() != expected_name.casefold()
+                or identity["coinlore_id"] != coin_id
+                or not identity["binance_pair"].endswith("USDT")
+            ):
                 raise HTTPException(status_code=409, detail={
-                    "error": "No verified Binance Spot pair mapping exists for this asset identity.",
-                    "data_status": "unsupported_pair", "coin_id": coin_id,
-                    "symbol": symbol, "name": name,
+                    "status": "unavailable", "reason": "asset_resolution_failed",
+                    "error": "CoinLore quote does not match the explicit cross-provider identity mapping.",
+                    "coin_id": coin_id, "symbol": symbol, "name": name,
                 })
             exact = coinlore_adapter.get_directory(search=symbol, page=1, limit=20).get("coins", [])
             matches = [item for item in exact if str(item.get("symbol", "")).upper() == symbol]
             if len(matches) != 1 or len(exact) >= 20 or str(matches[0].get("id")) != coin_id or str(matches[0].get("name", "")).casefold() != name.casefold():
                 raise HTTPException(status_code=409, detail={
-                    "error": "The provider ticker is duplicated or does not resolve uniquely to this asset.",
-                    "data_status": "ambiguous_identity", "coin_id": coin_id,
-                    "symbol": symbol, "match_count": len(matches),
+                    "status": "unavailable", "reason": "asset_resolution_failed",
+                    "error": "The CoinLore ID/name/symbol tuple did not uniquely match the explicit identity mapping.",
+                    "coin_id": coin_id, "symbol": symbol, "match_count": len(matches),
                 })
             btc_rows = coinlore_adapter.get_directory(search="bitcoin", page=1, limit=20).get("coins", [])
             btc_matches = [item for item in btc_rows if str(item.get("symbol", "")).upper() == "BTC" and str(item.get("name", "")).casefold() == "bitcoin"]
-            if len(btc_matches) != 1 or len(btc_rows) >= 20:
+            if len(btc_matches) != 1 or len(btc_rows) >= 20 or str(btc_matches[0].get("id")) != "90":
                 raise HTTPException(status_code=503, detail="Bitcoin provider identity could not be uniquely verified from the complete search result.")
             btc_id = str(btc_matches[0]["id"])
             if not re.fullmatch(r"\d{1,20}", btc_id):
@@ -429,7 +441,7 @@ def get_coin_bitcoin_comparison(
             if isinstance(server_time_ms, bool) or not isinstance(server_time_ms, int) or server_time_ms <= 0:
                 raise ExchangeDataError("Binance server time is unavailable or invalid.")
             server_time = datetime.fromtimestamp(server_time_ms / 1000, timezone.utc)
-            coin_pair = symbol + "USDT"
+            coin_pair = identity["binance_pair"]
             coin_market = binance_adapter.get_klines(coin_pair, candle_interval, candle_limit, server_time_ms=server_time_ms)
             btc_market = coin_market if symbol == "BTC" else binance_adapter.get_klines("BTCUSDT", candle_interval, candle_limit, server_time_ms=server_time_ms)
             result = build_coin_comparison(
@@ -439,7 +451,10 @@ def get_coin_bitcoin_comparison(
             )
             result["server_time_timestamp"] = server_time.isoformat()
             result.update({
-                "coin": {"id": coin_id, "name": name, "symbol": symbol, "pair": coin_pair},
+                "coin": {"id": coin_id, "name": name, "symbol": symbol, "pair": coin_pair,
+                        "coinpaprika_id": identity["coinpaprika_id"]},
+                "identity_mapping_verified": True,
+                "requested_identifier": requested_identifier,
                 "bitcoin": {"id": btc_id, "name": "Bitcoin", "symbol": "BTC", "pair": "BTCUSDT"},
                 "requested_timeframe": interval, "candle_interval": candle_interval,
                 "timeframe_note": ("7d/30d are lookback horizons over completed daily candles." if interval in ("7d", "30d") else None),
