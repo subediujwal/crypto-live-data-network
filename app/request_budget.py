@@ -37,6 +37,12 @@ class GlobalRequestBudgetRule:
 DEFAULT_GLOBAL_REQUEST_BUDGETS = (
     GlobalRequestBudgetRule("coin-research", "/api/v1/coin-research/", 6, 60),
     GlobalRequestBudgetRule("futures-research", "/api/v1/research/binance-futures/", 12, 60),
+    # Both global-universe POST routes can trigger catalogue + exchange I/O and
+    # multi-timeframe candle requests. Share a strict owner-only process budget.
+    GlobalRequestBudgetRule(
+        "market-universe-scan", "/api/v1/research/universe/", 2, 300,
+        methods=("POST",), private_only=True,
+    ),
     GlobalRequestBudgetRule("market-signal", "/api/v1/analysis/signal/", 6, 60),
     GlobalRequestBudgetRule("analysis-candles", "/api/v1/analysis/binance/", 30, 60),
     GlobalRequestBudgetRule("analysis-candles", "/api/v1/analysis/multi-timeframe/", 30, 60),
