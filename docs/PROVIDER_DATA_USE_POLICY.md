@@ -19,6 +19,7 @@ use case.
 | Kraken | `KRAKEN_DATA_USE_CLEARED` |
 | CoinPaprika | `COINPAPRIKA_DATA_USE_CLEARED` |
 | CoinLore | `COINLORE_DATA_USE_CLEARED` |
+| CoinGecko Demo | `COINGECKO_DATA_USE_CLEARED` |
 
 ## Enforcement
 
