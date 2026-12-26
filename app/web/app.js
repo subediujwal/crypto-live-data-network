@@ -1168,6 +1168,7 @@ async function scannerRequest(path,options={}){
   const error=new Error(message);
   error.status=response.status;
   error.detail=detail;
+  error.retryAfterSeconds=Number(body.retry_after_seconds||response.headers.get("Retry-After")||0);
   throw error;
  }
  return body;
@@ -1289,6 +1290,10 @@ async function startWholeMarketScan(){
    scannerActiveJobId=error.detail.active_scan.scan_id;
    scannerMessage("An existing scan is already active. Showing its progress.");
    pollScannerJob(scannerActiveJobId);
+  }else if(error.status===429){
+   const retryAfter=Math.max(1,Number(error.retryAfterSeconds||0));
+   scannerSetStatus("RATE LIMITED");
+   scannerMessage("The scanner start limit was reached. Retry in "+retryAfter+" seconds. No scan coverage is claimed.");
   }else{
    scannerSetStatus(error.status===404?"PRIVATE MODE REQUIRED":error.status===503?"PROVIDER ACCESS DISABLED":"REQUEST FAILED");
    scannerMessage(error.message+" No scan coverage is claimed.");

@@ -95,7 +95,7 @@ def test_default_budgets_cover_expensive_routes_not_health_or_status():
         ("futures-research", "/api/v1/research/binance-futures/"),
         ("market-universe-scan", "/api/v1/research/universe/scan"),
         ("market-universe-analysis", "/api/v1/research/universe/analyze"),
-        ("durable-scanner-job", "/api/v1/scanner/scan"),
+        ("spot-durable-scanner-job", "/api/v1/scanner/scan"),
         ("market-signal", "/api/v1/analysis/signal/"),
         ("analysis-candles", "/api/v1/analysis/binance/"),
         ("analysis-candles", "/api/v1/analysis/multi-timeframe/"),
@@ -213,10 +213,10 @@ def test_market_universe_analysis_budget_is_separate_and_tighter():
 
 
 
-def test_durable_scanner_job_budget_is_private_post_only_and_allows_one_retry(monkeypatch):
-    rule = next(rule for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS if rule.name == "durable-scanner-job")
+def test_spot_durable_scanner_job_budget_is_private_post_only_and_bounded(monkeypatch):
+    rule = next(rule for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS if rule.name == "spot-durable-scanner-job")
     assert rule.path == "/api/v1/scanner/scan"
-    assert rule.limit == 2
+    assert rule.limit == 5
     assert rule.window_seconds == 300
     assert rule.methods == ("POST",)
     assert rule.exact is True
@@ -231,21 +231,30 @@ def test_durable_scanner_job_budget_is_private_post_only_and_allows_one_retry(mo
     monkeypatch.setenv("APP_ACCESS_MODE", "private")
     assert middleware._rule_for("/api/v1/scanner/scan", "POST") == rule
 
-
-
-def test_spot_and_futures_durable_scans_share_the_same_private_budget(monkeypatch):
-    rules = [rule for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS if rule.name == "durable-scanner-job"]
-    assert {rule.path for rule in rules} == {
+def test_spot_and_futures_durable_scans_have_independent_private_budgets(monkeypatch):
+    rules = {rule.path: rule for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS
+             if rule.name in {"spot-durable-scanner-job", "futures-durable-scanner-job"}}
+    assert set(rules) == {
         "/api/v1/scanner/scan",
         "/api/v1/scanner/futures/scan",
     }
-    assert all(rule.limit == 2 and rule.window_seconds == 300 for rule in rules)
-    assert all(rule.methods == ("POST",) and rule.exact and rule.private_only for rule in rules)
+    spot = rules["/api/v1/scanner/scan"]
+    futures = rules["/api/v1/scanner/futures/scan"]
+    assert spot.name == "spot-durable-scanner-job"
+    assert futures.name == "futures-durable-scanner-job"
+    assert (spot.limit, spot.window_seconds) == (5, 300)
+    assert (futures.limit, futures.window_seconds) == (2, 300)
+    assert all(rule.methods == ("POST",) and rule.exact and rule.private_only
+               for rule in (spot, futures))
 
     middleware = GlobalRequestBudgetMiddleware(_app())
     monkeypatch.setenv("APP_ACCESS_MODE", "private")
-    spot = next(rule for rule in rules if rule.path == "/api/v1/scanner/scan")
-    futures = next(rule for rule in rules if rule.path == "/api/v1/scanner/futures/scan")
-    assert middleware._consume(spot)[0] is True
+    assert middleware._rule_for(spot.path, "POST") == spot
+    assert middleware._rule_for(futures.path, "POST") == futures
+
+    # Exhausting the Spot allowance must not consume the Futures allowance.
+    assert all(middleware._consume(spot)[0] for _ in range(spot.limit))
+    assert middleware._consume(spot)[0] is False
+    assert middleware._consume(futures)[0] is True
     assert middleware._consume(futures)[0] is True
     assert middleware._consume(futures)[0] is False
