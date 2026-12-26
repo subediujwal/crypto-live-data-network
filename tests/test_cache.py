@@ -98,3 +98,19 @@ def test_ttl_cache_rejects_invalid_configuration():
         TTLCache(ttl_seconds=0)
     with pytest.raises(ValueError):
         TTLCache(ttl_seconds=1, max_entries=0)
+
+
+def test_ttl_cache_deletes_only_the_requested_key():
+    cache = TTLCache(ttl_seconds=10, max_entries=4)
+    cache.get_or_create("btc", lambda: {"value": "btc"})
+    cache.get_or_create("eth", lambda: {"value": "eth"})
+
+    assert cache.delete("btc") is True
+    assert cache.delete("btc") is False
+    eth, status, _age = cache.get_or_create("eth", lambda: {"value": "reloaded"})
+    btc, btc_status, _btc_age = cache.get_or_create("btc", lambda: {"value": "reloaded"})
+
+    assert eth == {"value": "eth"}
+    assert status == "cached"
+    assert btc == {"value": "reloaded"}
+    assert btc_status == "fresh"

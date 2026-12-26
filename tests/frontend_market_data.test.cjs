@@ -174,7 +174,7 @@ test("Binance Futures research is a user-triggered read-only workspace with no a
 
 
 test("slow research requests use bounded per-request timeouts without adding polling", () => {
-  assert.match(source, /async function get\(path,\{timeoutMs=15000\}=\{\}\)/);
+  assert.match(source, /async function get\(path,\{timeoutMs=15000,retryAuth=true\}=\{\}\)/);
   assert.match(source, /new AbortController\(\)/);
   assert.match(source, /clearTimeout\(timer\)/);
   assert.match(source, /timeoutMs:60000/);
@@ -226,7 +226,7 @@ test("Three-timeframe BUY/SELL scenarios are source-gated, conditional and read-
 });
 
 test("Generic API errors surface Retry-After from shared request budgets", () => {
-  assert.match(source, /const retryAfter=Number\(r\.headers\.get\("Retry-After"\)\|\|detail\?\.retry_after_seconds\|\|detail\?\.retry_after\|\|body\.retry_after_seconds\|\|0\)/);
+  assert.match(source, /const retryAfter=Number\(response\.headers\.get\("Retry-After"\)\|\|detail\?\.retry_after_seconds\|\|detail\?\.retry_after\|\|body\.retry_after_seconds\|\|0\)/);
   assert.match(source, /Retry in "\+retryAfter\+" seconds\./);
   assert.match(source, /error\.retryAfter=retryAfter/);
 });
@@ -695,6 +695,7 @@ test("continuous scanner waits for the full provider cooldown plus the 60-second
       },
       clearTimeout(id) { timers.delete(id); },
       scannerActiveJobId: null,
+      scannerCooldownDurable: true,
       $: () => ({ hidden: false }),
       scannerSetStatus: value => statuses.push(value),
       scannerMessage: value => messages.push(value),
@@ -703,7 +704,7 @@ test("continuous scanner waits for the full provider cooldown plus the 60-second
     };
     vm.runInNewContext(controllerSource, context);
     vm.runInNewContext(
-      "setScannerAutoLoopEnabled(true); scheduleNextScannerCycle(" + cooldownSeconds + ", 418);",
+      "scannerCooldownDurable=true; setScannerAutoLoopEnabled(true); scheduleNextScannerCycle(" + cooldownSeconds + ", 418);",
       context
     );
     const deadline = now + (cooldownSeconds + 60) * 1000;
@@ -749,6 +750,7 @@ test("stopping continuous scanner clears its pending automatic restart", () => {
     setTimeout(callback, delay) { timers.set(++timerId, { callback, delay }); return timerId; },
     clearTimeout(id) { timers.delete(id); },
     scannerActiveJobId: null,
+    scannerCooldownDurable: true,
     $: () => ({ hidden: false }),
     scannerSetStatus: () => {},
     scannerMessage: () => {},
@@ -756,9 +758,207 @@ test("stopping continuous scanner clears its pending automatic restart", () => {
     startWholeMarketScan: () => { starts++; },
   };
   vm.runInNewContext(controllerSource, context);
-  vm.runInNewContext("setScannerAutoLoopEnabled(true); scheduleNextScannerCycle(300, 418);", context);
+  vm.runInNewContext("scannerCooldownDurable=true; setScannerAutoLoopEnabled(true); scheduleNextScannerCycle(300, 418);", context);
   assert.ok(timers.size > 0);
   vm.runInNewContext('stopScannerAutoLoop("Stopped by test");', context);
   assert.equal(timers.size, 0);
   assert.equal(starts, 0);
+});
+
+
+
+test("continuous scanner refuses automatic restart without confirmed durable cooldown storage", () => {
+  const loopStart = source.indexOf("let scannerCooldownTimer=null;");
+  const loopEnd = source.indexOf("\nfunction setScannerStartVisible", loopStart);
+  const controllerSource = source.slice(loopStart, loopEnd);
+  const timers = new Map();
+  const context = {
+    Date,
+    setTimeout(callback, delay) { timers.set(timers.size + 1, { callback, delay }); return timers.size; },
+    clearTimeout(id) { timers.delete(id); },
+    scannerActiveJobId: null,
+    scannerCooldownDurable: false,
+    $: () => ({ hidden: false }),
+    scannerSetStatus: () => {},
+    scannerMessage: () => {},
+    setScannerStartVisible: () => {},
+    startWholeMarketScan: () => assert.fail("automatic scan must not start"),
+  };
+  vm.runInNewContext(controllerSource, context);
+  vm.runInNewContext("setScannerAutoLoopEnabled(true); scheduleNextScannerCycle(120, 418);", context);
+  assert.equal(timers.size, 0);
+  assert.equal(vm.runInNewContext("scannerAutoLoopEnabled", context), false);
+});
+
+test("scanner owner sessions reauthenticate protected reads and writes after expiry", () => {
+  assert.ok(source.includes("async function ensureScannerOwnerLogin()"));
+  assert.ok(source.includes("/api/v1/scanner/auth/session"));
+  assert.ok(source.includes("/api/v1/scanner/auth/login"));
+  assert.ok(source.includes("/api/v1/scanner/auth/logout"));
+  assert.ok(source.includes('async function get(path,{timeoutMs=15000,retryAuth=true}={})'));
+  assert.ok(source.includes('async function post(path,{timeoutMs=15000,headers={},retryAuth=true}={})'));
+  assert.ok(source.includes('if(retryAuth&&response.status===401&&detail?.error==="scanner_owner_auth_required")'));
+});
+
+
+
+function scannerOwnerRequestHarness(fetchImpl, promptValue) {
+  const authStart = source.indexOf("let scannerOwnerLoginPromise=null;");
+  const authEnd = source.indexOf("\nasync function scannerRequest", authStart);
+  const getStart = source.indexOf("async function get(path,{timeoutMs=15000,retryAuth=true}={})");
+  const requestEnd = source.indexOf("\nasync function loadHealth()", getStart);
+  assert.notEqual(authStart, -1, "scanner owner auth state must exist");
+  assert.notEqual(authEnd, -1, "scanner owner auth helper must be complete");
+  assert.notEqual(getStart, -1, "shared GET helper must exist");
+  assert.notEqual(requestEnd, -1, "shared GET/POST helpers must be complete");
+  const context = {
+    API: "",
+    fetch: fetchImpl,
+    window: { prompt: () => promptValue },
+    $: () => ({ hidden: true }),
+    AbortController,
+    setTimeout,
+    clearTimeout,
+    Number,
+    Error,
+    Promise,
+  };
+  const helpers = source.slice(authStart, authEnd) + "\n" + source.slice(getStart, requestEnd);
+  return vm.runInNewContext(helpers + "\n({ get, post })", context);
+}
+
+test("expired owner sessions reauthenticate and retry protected GET and POST exactly once", async () => {
+  for (const method of ["GET", "POST"]) {
+    const calls = [];
+    let protectedAttempts = 0;
+    const helpers = scannerOwnerRequestHarness(async (url, options = {}) => {
+      calls.push({ url, options });
+      if (url.endsWith("/api/v1/scanner/auth/session")) {
+        return { ok: true, status: 200, json: async () => ({ authenticated: false }) };
+      }
+      if (url.endsWith("/api/v1/scanner/auth/login")) {
+        return { ok: true, status: 200, json: async () => ({ authenticated: true }) };
+      }
+      protectedAttempts += 1;
+      if (protectedAttempts === 1) {
+        return {
+          ok: false,
+          status: 401,
+          json: async () => ({ detail: { error: "scanner_owner_auth_required" } }),
+          headers: { get: () => null },
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    }, "test-owner-password");
+
+    const result = method === "GET"
+      ? await helpers.get("/protected-resource")
+      : await helpers.post("/protected-resource");
+
+    assert.deepEqual(JSON.parse(JSON.stringify(result)), { ok: true });
+    assert.equal(protectedAttempts, 2, method + " should retry once after successful login");
+    assert.equal(calls.filter(call => call.url.endsWith("/api/v1/scanner/auth/login")).length, 1);
+    assert.equal(calls[0].options.credentials, "same-origin");
+    assert.equal(calls.at(-1).options.credentials, "same-origin");
+    assert.equal(calls.filter(call => call.url.endsWith("/api/v1/scanner/auth/session")).length, 1);
+  }
+});
+
+function scannerOwnerAuthHarness(fetchImpl, promptValue) {
+  const start = source.indexOf("let scannerOwnerLoginPromise=null;");
+  const end = source.indexOf("\nasync function scannerRequest", start);
+  assert.notEqual(start, -1, "scanner owner auth state must exist");
+  assert.notEqual(end, -1, "scanner owner auth helper must be complete");
+  const authSource = source.slice(start, end);
+  const logout = { hidden: true };
+  let promptCount = 0;
+  const context = {
+    API: "",
+    fetch: fetchImpl,
+    window: { prompt: () => { promptCount += 1; return promptValue; } },
+    $: id => id === "scanner-owner-logout" ? logout : null,
+  };
+  const ensureLogin = vm.runInNewContext(authSource + "\nensureScannerOwnerLogin;", context);
+  return { ensureLogin, logout, get promptCount() { return promptCount; } };
+}
+
+test("scanner owner auth reuses an existing same-origin HttpOnly session without prompting", async () => {
+  const calls = [];
+  const h = scannerOwnerAuthHarness(async (url, options) => {
+    calls.push({ url, options });
+    return { ok: true, status: 200, json: async () => ({ authenticated: true }) };
+  }, null);
+  assert.equal(await h.ensureLogin(), true);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].url, /\/api\/v1\/scanner\/auth\/session$/);
+  assert.equal(calls[0].options.credentials, "same-origin");
+  assert.equal(h.logout.hidden, false);
+  assert.equal(h.promptCount, 0);
+});
+
+test("scanner owner auth posts the prompted password only to the same-origin login endpoint", async () => {
+  const calls = [];
+  const h = scannerOwnerAuthHarness(async (url, options) => {
+    calls.push({ url, options });
+    if (url.endsWith("/session")) {
+      return { ok: true, status: 200, json: async () => ({ authenticated: false }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ authenticated: true }) };
+  }, "test-owner-password");
+  assert.equal(await h.ensureLogin(), true);
+  assert.equal(h.promptCount, 1);
+  assert.equal(calls.length, 2);
+  assert.match(calls[1].url, /\/api\/v1\/scanner\/auth\/login$/);
+  assert.equal(calls[1].options.method, "POST");
+  assert.equal(calls[1].options.credentials, "same-origin");
+  assert.equal(calls[1].options.headers["X-Requested-With"], "XMLHttpRequest");
+  assert.deepEqual(JSON.parse(calls[1].options.body), { password: "test-owner-password" });
+  assert.equal(h.logout.hidden, false);
+  assert.doesNotMatch(source, /localStorage|sessionStorage/);
+});
+
+test("scanner owner auth cancellation never sends a login request", async () => {
+  const calls = [];
+  const h = scannerOwnerAuthHarness(async (url, options) => {
+    calls.push({ url, options });
+    return { ok: true, status: 200, json: async () => ({ authenticated: false }) };
+  }, null);
+  assert.equal(await h.ensureLogin(), false);
+  assert.equal(h.promptCount, 1);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].url, /\/api\/v1\/scanner\/auth\/session$/);
+  assert.equal(h.logout.hidden, true);
+});
+
+
+test("scanner page distinguishes missing results from owner and provider access failures", () => {
+  const start = source.indexOf("function scannerLoadErrorPresentation(error){");
+  const end = source.indexOf("\nasync function loadLatestScannerJob", start);
+  assert.notEqual(start, -1, "scanner error presentation helper must exist");
+  assert.notEqual(end, -1, "scanner error presentation helper must be complete");
+  const helper = source.slice(start, end);
+  const present = vm.runInNewContext(helper + "\nscannerLoadErrorPresentation;", {
+    Number,
+  });
+  const missing = present({ status: 404, message: "Not found." });
+  assert.equal(missing.status, "SCANNER RESULT NOT AVAILABLE");
+  assert.match(missing.message, /does not by itself mean private mode is required/);
+  const owner = present({ status: 401, message: "Owner session required." });
+  assert.equal(owner.status, "OWNER SIGN-IN REQUIRED");
+  const provider = present({ status: 451, message: "Provider data-use clearance is not enabled." });
+  assert.equal(provider.status, "PROVIDER PERMISSION BLOCKED");
+  const disabled = present({ status: 503, message: "Scanner provider access is disabled." });
+  assert.equal(disabled.status, "SCANNER NOT CONFIGURED");
+});
+
+
+test("scanner start handler uses accurate error presentation and stops on provider policy blocks", () => {
+  const start = source.indexOf("async function startWholeMarketScan(options={})");
+  const end = source.indexOf("}finally{", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const handler = source.slice(start, end);
+  assert.ok(handler.includes("scannerLoadErrorPresentation(error)"));
+  assert.ok(!handler.includes("PRIVATE MODE REQUIRED"));
+  assert.ok(handler.includes("[401,403,404,451,503].includes(error.status)"));
 });

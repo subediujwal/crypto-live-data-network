@@ -111,14 +111,14 @@ def _install_analyst_fakes(monkeypatch, *, missing_timeframe=None, missing_same_
     return candle_calls, trade_calls
 
 
-def test_analyst_api_is_private_only_and_does_not_fetch_in_public_mode(monkeypatch):
+def test_analyst_api_requires_owner_auth_configuration_in_public_mode(monkeypatch):
     monkeypatch.setenv("APP_ACCESS_MODE", "public")
     calls = []
     monkeypatch.setattr(main, "_get_binance_analysis_payload", lambda *args: calls.append(args))
     response = client.get("/api/v1/analysis/analyst/BTCUSDT")
 
-    assert response.status_code == 403
-    assert response.json()["detail"]["error"] == "analyst_api_requires_private_mode"
+    assert response.status_code == 503
+    assert response.json()["detail"]["error"] == "scanner_owner_auth_not_configured"
     assert calls == []
 
 

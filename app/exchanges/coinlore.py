@@ -20,6 +20,11 @@ from urllib.request import Request, urlopen
 from app.exchanges.coinlore_mcp import CoinLoreMCPAdapter
 
 
+from app.provider_data_use import guarded_transport
+
+from app.provider_data_use import ProviderDataUseError, require_provider_clearance
+
+
 class CoinLoreDataError(RuntimeError):
     def __init__(self, message: str, *, status_code: int | None = None, retry_after: str | None = None):
         super().__init__(message)
@@ -38,7 +43,7 @@ class CoinLoreAdapter:
     max_cached_research_assets = 200
 
     def __init__(self, http_get=None, timeout_seconds: float = 15.0, sleeper=None, mcp_adapter=None):
-        self._http_get = http_get or self._default_http_get
+        self._http_get = guarded_transport("coinlore", http_get or self._default_http_get, CoinLoreDataError)
         self._mcp_research = mcp_adapter or CoinLoreMCPAdapter(sleeper=sleeper)
         self._sleep = sleeper or time.sleep
         self.timeout_seconds = timeout_seconds
@@ -242,6 +247,10 @@ class CoinLoreAdapter:
 
     def get_asset_catalogue(self) -> dict:
         """Return the complete lightweight asset identity catalogue without fetching quotes."""
+        try:
+            require_provider_clearance("coinlore")
+        except ProviderDataUseError as exc:
+            raise CoinLoreDataError(str(exc), status_code=451) from exc
         with self._directory_lock:
             now = time.monotonic()
             cached = self._directory_assets_cache
@@ -333,6 +342,10 @@ class CoinLoreAdapter:
 
     def get_directory(self, *, search: str = "", page: int = 1, limit: int = 50) -> dict:
         """Return a keyless global asset directory, using CoinLore search or its lightweight asset list."""
+        try:
+            require_provider_clearance("coinlore")
+        except ProviderDataUseError as exc:
+            raise CoinLoreDataError(str(exc), status_code=451) from exc
         if not isinstance(page, int) or isinstance(page, bool) or page < 1:
             raise ValueError("page must be at least 1")
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
@@ -669,6 +682,10 @@ class CoinLoreAdapter:
 
     def get_coin_research(self, coin_id: str) -> dict:
         """Return available profile, market, social, historical and analysis fields for one CoinLore asset."""
+        try:
+            require_provider_clearance("coinlore")
+        except ProviderDataUseError as exc:
+            raise CoinLoreDataError(str(exc), status_code=451) from exc
         if not isinstance(coin_id, str) or not coin_id.isdigit() or len(coin_id) > 20:
             raise CoinLoreDataError("CoinLore asset ID must be a numeric provider ID.")
 
@@ -816,6 +833,10 @@ class CoinLoreAdapter:
 
     def get_cached_top_market_cap(self) -> dict | None:
         """Return a complete, unexpired snapshot without waiting for or starting provider work."""
+        try:
+            require_provider_clearance("coinlore")
+        except ProviderDataUseError as exc:
+            raise CoinLoreDataError(str(exc), status_code=451) from exc
         cached = self._cache
         if cached is None:
             return None
@@ -830,6 +851,10 @@ class CoinLoreAdapter:
         }
 
     def get_top_market_cap(self) -> dict:
+        try:
+            require_provider_clearance("coinlore")
+        except ProviderDataUseError as exc:
+            raise CoinLoreDataError(str(exc), status_code=451) from exc
         with self._lock:
             now = time.monotonic()
             if self._cache is not None and now - self._cache[0] < self.cache_ttl_seconds:

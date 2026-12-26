@@ -11,13 +11,15 @@ from urllib.request import Request, urlopen
 from app.exchanges.binance import ExchangeDataError
 
 
+from app.provider_data_use import guarded_transport, require_provider_clearance
+
 class KrakenAdapter:
     exchange = "kraken"
     source = "Kraken Spot public REST API"
     base_url = "https://api.kraken.com/0/public"
 
     def __init__(self, http_get=None, timeout_seconds: float = 6.0):
-        self._http_get = http_get or self._default_http_get
+        self._http_get = guarded_transport("kraken", http_get or self._default_http_get, ExchangeDataError)
         self.timeout_seconds = timeout_seconds
 
     @staticmethod
@@ -33,6 +35,7 @@ class KrakenAdapter:
             raise ExchangeDataError("Unable to reach Kraken public market-data host.") from exc
 
     def get_ticker(self, pair: str) -> dict:
+        require_provider_clearance("kraken", ExchangeDataError)
         normalized = pair.strip().upper()
         if not normalized.isalnum() or not 5 <= len(normalized) <= 30:
             raise ValueError("Use a Kraken pair such as XBTUSD or ETHUSD.")

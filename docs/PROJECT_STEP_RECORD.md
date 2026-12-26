@@ -1675,3 +1675,87 @@ Known gaps:
 - Do not switch the whole website back to private without owner approval. Do not remove provider-use gates or enable Binance merely to clear the page message. Next safe engineering task: design a separate, owner-authorized scanner access mechanism that can coexist with a public read-only dashboard, then test it without enabling provider requests. Live scanning remains blocked until provider clearance and release approval.
 - Staging PR #241 (integration/main-preserving-provider-gates) remains draft and unmerged. Its latest exact-head CI comment reports backend 659 passed, 6 skipped, 5 warnings; coin-comparison 53 passed; frontend market-data 45 passed; JavaScript syntax passed; and database migration workflow passed. These are staging-branch tests, not production verification; provider flags remain false and no provider was probed.
 - No production application code was changed or deployed in this checkpoint. No live scan is claimed.
+
+
+### 2026-12-26 — Current-main auth, candle-integrity, and provider-gate consolidation
+
+- Owner-only scanner authentication was implemented in draft PR #245. It separates public dashboard access from signed owner sessions for scanner/operations/research routes, keeps the password out of browser storage, and re-prompts after session expiry. Exact-head backend/frontend/JS and PostgreSQL workflows passed (test run 51983543546; migration run 51983543498). The PR remains draft and is not deployed.
+- Strict research-summary candle validation was ported onto a branch from current main in draft PR #246. It checks exchange server time, candle completion, OHLCV validity, continuity, stale/future windows, and same-venue trade attribution; it refuses Binance 403/418/429/451 fallback to Bybit. Exact-head backend/frontend/JS and PostgreSQL workflows passed (run 51984738802; migration run 51984738845).
+- Provider data-use clearance was ported onto the current-main candle-integrity branch in draft PR #247. It guards provider transports, adapter cache hits, and API response/cache routes for Binance Spot, Binance USD-M Futures, Bybit, Coinbase, Kraken, CoinGecko, CoinPaprika and CoinLore. Data-use clearance is independent from connectivity flags. Exact-head backend/frontend/JS, Futures backtest integration and PostgreSQL workflows passed on code commit 2fb9fad62e153be7fe9900e8c3c4a1f79b8d69ab (runs 51986629737, 51986629727 and 51986629667).
+- PR #247 is stacked on PR #246; review/merge the candle-integrity base first, then the provider-policy layer. PR #245 is the separate owner-auth layer; resolve any overlapping main.py changes before merge.
+- Earlier staging PRs #240 and #241 were closed as superseded by #247 to prevent duplicate integration paths. PR #121 remains a source branch for additional reliability/publisher work but is not safe to merge wholesale: it is 264 commits behind and 411 commits ahead of current main with conflicts in core files.
+- All provider data-use clearance flags remain false in .env.example. This code does not create provider permission. No provider was probed or enabled.
+- The previously approved production APP_ACCESS_MODE=public setting remains as recorded in the earlier checkpoint. Production still shows the public dashboard, while deployed main's scanner API returns PRIVATE MODE REQUIRED because separate owner-session auth has not yet been deployed. PR #245 addresses this design conflict but is not live.
+- No additional Render settings, secrets, provider flags, or production deployments were changed during this checkpoint. No live scanner run or production market-data freshness is claimed.
+- Overall engineering progress estimate: 68%. Release readiness remains lower because the three draft PRs are not merged, owner authentication is not deployed, provider-use permissions are unresolved, and a permitted live scan has not been verified.
+- Next: finish cross-PR merge/conflict review; confirm the intended Render workspace before inspecting logs; only after owner approval and provider clearance, perform a read-only live scanner smoke test and capture job ID, source timestamps, candle coverage, and provider failure states. Do not deploy without explicit approval.
+
+
+### 2026-12-26 — Consolidated current-main integration and exact-head verification
+
+- Created the consolidated current-main draft PR #249: https://github.com/subediujwal/crypto-live-data-network/pull/249. It combines public-dashboard/owner-session scanner auth, strict research-summary candle integrity, and default-deny provider data-use gates in one branch.
+- Owner authentication now includes signed 30-minute HttpOnly/Secure/SameSite=Strict sessions, login/logout/status routes, same-origin mutation checks, failed-login rate limiting, public dashboard access, and legacy site-wide Basic auth compatibility.
+- Candle integrity includes server-time completion checks, OHLCV and continuity validation, stale/future-window rejection, completed-candle-only indicators, and no Binance 403/418/429/451 fallback to Bybit.
+- Provider data-use enforcement covers eight providers at adapter transport, adapter/cache-return, and API response/cache layers. All clearance flags remain false by default; no provider permission is claimed.
+- Code/test commit c014b1845c5dd26ce06c92e91671427c64ec8cd4 passed: 711 backend tests passed, 6 skipped, 5 warnings; 53 frontend market-data tests passed; JavaScript syntax and coin-comparison regressions passed (run 51988363912). The current PR head a58048c4d8feee0f4f5388f7f862e9ae02710c91, which only adds documentation/step-record updates, also passed Tests workflow 51988554902.
+- PostgreSQL scan-job migration workflow passed on the immediately preceding code commit eea4229991662d42e20f2e0dc201efce63efb91a (run 51988251164); no migration files changed after that run. Futures backtest API integration passed on the carried provider/candle code (run 51986629727).
+- PRs #240, #241, #245, #246, #247 and stale integration PR #248 were closed as superseded. PR #249 is the single active integration review path. PR #121 remains a legacy source branch for additional reliability/publisher work and must not be merged wholesale.
+- The earlier owner-approved production APP_ACCESS_MODE=public setting remains unchanged. The new owner-auth code and provider gates are not deployed. SCANNER_OWNER_PASSWORD and SCANNER_SESSION_SECRET remain blank in .env.example; all provider-use flags remain false. No Render environment, secret, provider flag, or deployment was changed during this work.
+- No live provider request, scanner run, or production freshness claim is made. Owner login alone does not enable provider access.
+- Overall engineering progress estimate: 72%. Release readiness remains lower because PR #249 is draft/unmerged, owner secrets are not configured in Render, provider clearances are unresolved, and live production scanner verification has not been approved/performed.
+- Next: complete final security review of PR #249, confirm the intended Render workspace before read-only log inspection, then obtain owner approval for any secret configuration/provider permission changes and run a read-only live scanner smoke test. Do not deploy without explicit approval.
+
+
+### 2026-12-26 — Public-repository exposure spot-check
+
+- GitHub metadata reports this repository is currently public. No repository-visibility change was made.
+- A limited default-branch pattern check found no matches for common private-key/API-token markers (BEGIN PRIVATE KEY, ghp_, github_pat_, AKIA, sk_live_, xoxb-) or direct DATABASE_URL=/APP_ACCESS_PASSWORD= assignments.
+- `.env`, `.env.production`, and `.env.local` are not tracked on main; `.gitignore` excludes `.env*` except `.env.example`.
+- This is not a complete secret-scanning or git-history audit and does not prove that no credentials were ever committed. Do not publish real credentials; rotate any value that may have been exposed.
+- The existing public dashboard setting is separate from repository visibility. Confirm whether the intended state is a public dashboard with a private GitHub repository before changing either.
+
+
+### 2026-12-26 — Binance cooldown and scanner auto-loop audit
+
+- The current-main Binance adapter parses Retry-After as seconds or an HTTP date and persists provider cooldown state through the scan-job store, so a Render restart does not simply erase the cooldown.
+- When Retry-After is absent, conservative defaults are 120 seconds for HTTP 418, 60 seconds for 429, and 300 seconds for 403/451. Requests are suppressed while a provider cooldown is active.
+- The scanner's opt-in automatic loop waits until the provider cooldown ends plus an additional 60-second safety buffer, has a Stop control, and pauses rather than retrying when cooldown state cannot be verified.
+- This is source/test-verified in the current integration branch; no live Binance request or production cooldown timing was tested. These are retry-safety controls, not a guarantee that Binance will unblock the Render IP.
+
+
+
+### 2026-12-27 — Consolidated PR verification and production acceptance audit
+
+- Re-checked the authoritative repository and active integration: `subediujwal/crypto-live-data-network`, draft PR #249, head `a443743b119c156fc07af4784e63b8f25ea84407`, base `main` at `109a3bee1a2bb65d5be63f56acc4e94d8b6a1c40`.
+- GitHub reports all three check-runs attached to the exact PR head as completed/success: `test`, `migrate`, and `test`. The full code/test run on `c014b1845c5dd26ce06c92e91671427c64ec8cd4` passed 711 backend tests (6 skipped, 5 warnings), 53 frontend market-data tests, JavaScript syntax, and coin-comparison regressions. The PostgreSQL migration workflow passed on `eea4229991662d42e20f2e0dc201efce63efb91a`; no migration files changed afterward.
+- Compared the exact full-test commit to the current PR head: five commits ahead, with only `README.md` and `docs/PROJECT_STEP_RECORD.md` changed. This confirms the current-head delta after the full code/test run is documentation-only.
+- Updated Issue #120 with this checkpoint, the current PR identity, exact CI evidence, and explicit remaining acceptance criteria. The previous concern about the shared summary cache requiring both Binance and Bybit clearance was withdrawn after confirming the existing test deliberately protects a cache that may contain either venue.
+- Reaffirmed the production boundary: PR #249 remains draft/unmerged; no Render settings, secrets, provider flags, or production deployment were changed. The owner has not yet approved the pending read-only Render inspection. Provider data-use clearance remains false by default; no written hosted-use clearance or permitted Render-origin live scan is verified.
+- The repository's earlier evidence notes that Bybit's restricted-jurisdiction notice excluded Singapore while the Render service was located in Singapore. Do not enable Bybit based only on public endpoint availability; obtain written provider clearance for the actual service region and ChatGPT-facing use, or identify a provider with compatible terms.
+- Acceptance remains blocked on owner-approved Render inspection, provider permission, fresh completed candles plus same-venue recent trades, scanner/UI smoke tests, and explicit approval before merge/deployment. Green CI is not production readiness.
+- Overall engineering progress estimate: **80%**. This estimate reflects the consolidated code path, exact-head checks, documentation audit, and incident handoff. Release readiness is materially lower until the production acceptance gates above are satisfied.
+- Next: complete the final code-path/security review and test-evidence audit. Do not select a Render workspace, change secrets/settings, enable a provider, merge, or deploy without the owner's explicit approval.
+
+### 2026-12-27 — Production scanner 404 root-cause confirmation
+
+- Inspected Render service metadata for `crypto-live-data-network-api`: service is active, Free plan, branch `main`, auto-deploy disabled, and the live deployment is commit `e7a615ebee5a96481fd45292fd3000b4cf2aff2d` (deploy `dep-dcnv77sipgvc73dqhkqg`). Render service settings last updated 2026-12-26T17:05:10Z.
+- Compared the deployed commit with current `main`: current main is only one documentation commit ahead; the application source is the same.
+- Confirmed the production 404 root cause in deployed `app/main.py`: `POST /api/v1/scanner/scan` is registered, but the handler explicitly raises HTTP 404 whenever `APP_ACCESS_MODE != private`. Production is intentionally configured for public dashboard access, so scanner requests are hidden as 404 despite the route existing. This is an authorization/configuration mismatch, not a missing route or a frontend URL typo.
+- The active consolidated PR #249 removes the direct private-mode-only route gate and replaces it with central owner-session authorization while preserving public dashboard access and provider-clearance checks. Its middleware tests cover anonymous denial, valid owner cookie reaching the handler, same-origin mutation protection, and the independent provider-access denial. The code path is present in the PR branch but is not deployed.
+- The PR branch owner-auth contract requires `SCANNER_OWNER_PASSWORD` and `SCANNER_SESSION_SECRET` to be configured securely in Render. If absent/weak, the auth status endpoint reports unavailable configuration (503); do not invent credentials or write them into the repository. Provider clearance flags remain default-deny and independent from owner login.
+- Render application logs around the prior 404 show the scanner POST returning 404 while health checks return 200. A filtered Render request-log query did not return separate request records; the application log lines are the retained evidence.
+- No Render environment values/secrets, provider flags, deploys, repository visibility, or production data requests were changed. PR #249 remains open/unmerged; no live scanner or provider-data success is claimed.
+- Next release gates: review/merge PR #249 only after exact-head checks; owner configures scanner secrets in Render; provider-use permission must be documented and explicitly enabled separately; then obtain explicit deployment approval and run an authenticated read-only smoke test. Render Free's ephemeral filesystem means SQLite cooldown state is not guaranteed across instance restart/redeploy.
+- Overall engineering progress estimate remains **80% implementation**; production scanner readiness is blocked by the confirmed auth-mode mismatch until PR #249 is integrated, owner secrets are configured, and permitted provider access is available.
+
+## 2026-12-27 — PR #249 follow-up fixes from independent audit
+
+- Verified and corrected four reported issues: Spot scan results incorrectly gated on both Spot and Futures clearance; public-mode scan POST budgets were skipped; automatic scanning retried after HTTP 451 provider-policy denial; and concurrent login attempts could pass a check-before-record rate limiter.
+- Result retrieval now checks clearance for the saved job's actual scanner type. Spot requires Spot clearance only; USD-M Futures requires Futures clearance only; unknown scanner types fail closed. HTTP 451 remains default-deny and reports that no upstream request was made.
+- Scanner POST request budgets now apply in both public-dashboard and private Basic-auth modes while owner-session authorization remains separate. Spot/Futures budgets remain independent.
+- Automatic scan now stops on HTTP 451 and uses the shared error presentation rather than labeling every 404 as private-mode-required.
+- Login attempts are atomically reserved under the process lock before password verification. This closes the in-process concurrent-check race; the limiter remains process-local and needs proxy/multi-instance validation.
+- Added tests for Spot-only result retrieval, venue-specific clearance, public-mode request budgets, actual frontend error handling, and concurrent login throttling.
+- Follow-up problem report: `docs/PROBLEM_REPORT_PR249_FOLLOWUP_AUDIT_2026-12-27.md`.
+- Exact-head GitHub Actions passed for code commit `726733b7145618698bc5dcba6ae8b8343cb6e4a2`: backend, frontend market-data, JavaScript syntax, coin-comparison, PostgreSQL migrations, outage/concurrency, schema/constraint, and idempotent-rerun checks all succeeded (test run `52015623802`; migration run `52015623818`). An earlier frontend test-only assertion failure was corrected before this passing exact-head run. No local full-suite run is claimed. No merge, deployment, Render configuration, secret, provider flag, or live provider scan was changed.
+- Overall engineering estimate remains **80% implementation** until exact-head CI, browser acceptance, production owner configuration, written provider clearance, and read-only live smoke test are complete.

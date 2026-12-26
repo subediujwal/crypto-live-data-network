@@ -173,65 +173,71 @@ def test_private_only_budget_rule_is_not_consumed_in_public_mode(monkeypatch):
 
 
 
-def test_analyst_report_budget_is_private_only_and_bounded():
+def test_analyst_report_budget_applies_in_public_and_private_modes(monkeypatch):
     rule = next(rule for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS if rule.name == "analyst-report")
     assert rule.path == "/api/v1/analysis/analyst/"
     assert rule.limit == 3
     assert rule.window_seconds == 60
-    assert rule.private_only is True
+    assert rule.private_only is False
+
+    middleware = GlobalRequestBudgetMiddleware(_app())
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    assert middleware._rule_for("/api/v1/analysis/analyst/BTCUSDT", "GET") == rule
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    assert middleware._rule_for("/api/v1/analysis/analyst/BTCUSDT", "GET") == rule
 
 
-def test_market_universe_scan_budget_is_private_post_only_and_bounded(monkeypatch):
+def test_market_universe_scan_budget_applies_in_public_and_private_modes(monkeypatch):
     rule = next(rule for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS if rule.name == "market-universe-scan")
     assert rule.path == "/api/v1/research/universe/scan"
     assert rule.limit == 10
     assert rule.window_seconds == 60
     assert rule.methods == ("POST",)
     assert rule.exact is True
-    assert rule.private_only is True
+    assert rule.private_only is False
     assert rule.matches("/api/v1/research/universe/scan", "POST")
     assert not rule.matches("/api/v1/research/universe/analyze", "POST")
 
     middleware = GlobalRequestBudgetMiddleware(_app())
     monkeypatch.setenv("APP_ACCESS_MODE", "public")
-    assert middleware._rule_for("/api/v1/research/universe/scan", "POST") is None
+    assert middleware._rule_for("/api/v1/research/universe/scan", "POST") == rule
     monkeypatch.setenv("APP_ACCESS_MODE", "private")
     assert middleware._rule_for("/api/v1/research/universe/scan", "POST") == rule
 
 
-def test_market_universe_analysis_budget_is_separate_and_tighter():
+def test_market_universe_analysis_budget_is_separate_and_applies_in_public_mode(monkeypatch):
     rule = next(rule for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS if rule.name == "market-universe-analysis")
     assert rule.path == "/api/v1/research/universe/analyze"
     assert rule.limit == 2
     assert rule.window_seconds == 300
     assert rule.methods == ("POST",)
     assert rule.exact is True
-    assert rule.private_only is True
+    assert rule.private_only is False
     assert rule.matches("/api/v1/research/universe/analyze", "POST")
     assert not rule.matches("/api/v1/research/universe/scan", "POST")
     assert not rule.matches("/api/v1/research/universe/analyze", "GET")
 
 
 
-def test_spot_durable_scanner_job_budget_is_private_post_only_and_bounded(monkeypatch):
+def test_spot_durable_scanner_job_budget_applies_in_public_mode(monkeypatch):
     rule = next(rule for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS if rule.name == "spot-durable-scanner-job")
     assert rule.path == "/api/v1/scanner/scan"
     assert rule.limit == 5
     assert rule.window_seconds == 300
     assert rule.methods == ("POST",)
     assert rule.exact is True
-    assert rule.private_only is True
+    assert rule.private_only is False
     assert rule.matches("/api/v1/scanner/scan", "POST")
     assert not rule.matches("/api/v1/scanner/latest", "GET")
     assert not rule.matches("/api/v1/scanner/scan/extra", "POST")
 
     middleware = GlobalRequestBudgetMiddleware(_app())
     monkeypatch.setenv("APP_ACCESS_MODE", "public")
-    assert middleware._rule_for("/api/v1/scanner/scan", "POST") is None
+    assert middleware._rule_for("/api/v1/scanner/scan", "POST") == rule
     monkeypatch.setenv("APP_ACCESS_MODE", "private")
     assert middleware._rule_for("/api/v1/scanner/scan", "POST") == rule
 
-def test_spot_and_futures_durable_scans_have_independent_private_budgets(monkeypatch):
+def test_spot_and_futures_durable_scans_have_independent_public_mode_budgets(monkeypatch):
     rules = {rule.path: rule for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS
              if rule.name in {"spot-durable-scanner-job", "futures-durable-scanner-job"}}
     assert set(rules) == {
@@ -244,10 +250,13 @@ def test_spot_and_futures_durable_scans_have_independent_private_budgets(monkeyp
     assert futures.name == "futures-durable-scanner-job"
     assert (spot.limit, spot.window_seconds) == (5, 300)
     assert (futures.limit, futures.window_seconds) == (2, 300)
-    assert all(rule.methods == ("POST",) and rule.exact and rule.private_only
+    assert all(rule.methods == ("POST",) and rule.exact and not rule.private_only
                for rule in (spot, futures))
 
     middleware = GlobalRequestBudgetMiddleware(_app())
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    assert middleware._rule_for(spot.path, "POST") == spot
+    assert middleware._rule_for(futures.path, "POST") == futures
     monkeypatch.setenv("APP_ACCESS_MODE", "private")
     assert middleware._rule_for(spot.path, "POST") == spot
     assert middleware._rule_for(futures.path, "POST") == futures

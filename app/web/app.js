@@ -20,8 +20,30 @@ document.addEventListener("error",event=>{
  img.remove();
 },true);
 
-async function get(path,{timeoutMs=15000}={}){const controller=new AbortController();const duration=Math.max(1000,Number(timeoutMs)||15000);const timer=setTimeout(()=>controller.abort(),duration);try{const r=await fetch(API+path,{cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json"},signal:controller.signal});let body={};try{body=await r.json();}catch{}if(!r.ok){const detail=body.detail;const retryAfter=Number(r.headers.get("Retry-After")||detail?.retry_after_seconds||detail?.retry_after||body.retry_after_seconds||0);const message=detail?.error||detail?.message||(typeof detail==="string"?detail:"Request failed (HTTP "+r.status+")");const error=new Error(retryAfter>0?message+" Retry in "+retryAfter+" seconds.":message);error.status=r.status;error.retryAfter=retryAfter;error.setup=detail?.setup;throw error;}return body;}catch(error){if(error?.name==="AbortError")throw new Error("Request timed out after "+Math.round(duration/1000)+" seconds.");throw error;}finally{clearTimeout(timer);}}
-async function post(path,{timeoutMs=15000,headers={}}={}){
+async function get(path,{timeoutMs=15000,retryAuth=true}={}){
+ const controller=new AbortController();
+ const duration=Math.max(1000,Number(timeoutMs)||15000);
+ const timer=setTimeout(()=>controller.abort(),duration);
+ try{
+  const response=await fetch(API+path,{cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json"},signal:controller.signal});
+  let body={};try{body=await response.json();}catch{}
+  if(!response.ok){
+   const detail=body.detail;
+   if(retryAuth&&response.status===401&&detail?.error==="scanner_owner_auth_required"){
+    if(await ensureScannerOwnerLogin())return get(path,{timeoutMs,retryAuth:false});
+   }
+   const retryAfter=Number(response.headers.get("Retry-After")||detail?.retry_after_seconds||detail?.retry_after||body.retry_after_seconds||0);
+   const message=detail?.error||detail?.message||(typeof detail==="string"?detail:"Request failed (HTTP "+response.status+")");
+   const error=new Error(retryAfter>0?message+" Retry in "+retryAfter+" seconds.":message);
+   error.status=response.status;error.retryAfter=retryAfter;error.setup=detail?.setup;throw error;
+  }
+  return body;
+ }catch(error){
+  if(error?.name==="AbortError")throw new Error("Request timed out after "+Math.round(duration/1000)+" seconds.");
+  throw error;
+ }finally{clearTimeout(timer);}
+}
+async function post(path,{timeoutMs=15000,headers={},retryAuth=true}={}){
  const controller=new AbortController();
  const duration=Math.max(1000,Number(timeoutMs)||15000);
  const timer=setTimeout(()=>controller.abort(),duration);
@@ -30,6 +52,9 @@ async function post(path,{timeoutMs=15000,headers={}}={}){
   let body={};try{body=await response.json();}catch{}
   if(!response.ok){
    const detail=body.detail;
+   if(retryAuth&&response.status===401&&detail?.error==="scanner_owner_auth_required"){
+    if(await ensureScannerOwnerLogin())return post(path,{timeoutMs,headers,retryAuth:false});
+   }
    const message=detail?.error||detail?.message||(typeof detail==="string"?detail:"Request failed (HTTP "+response.status+")");
    const error=new Error(message);error.status=response.status;error.activeScan=detail?.active_scan;throw error;
   }
@@ -39,7 +64,6 @@ async function post(path,{timeoutMs=15000,headers={}}={}){
   throw error;
  }finally{clearTimeout(timer);}
 }
-
 async function loadHealth(){try{const [health,quality]=await Promise.all([get("/api/v1/health"),get("/api/v1/data-quality")]);$("api-health").textContent=health.status.toUpperCase();$("venue-count").textContent=quality.sources_configured;$("network-status").textContent="API online";$("status-copy").textContent=quality.message||"Source status loaded. Review each feed's limitations.";}catch(e){$("network-status").textContent="API unavailable";$("api-health").textContent="Unavailable";$("status-copy").textContent=e.message;}}
 
 const HOURLY_RESEARCH_URL="/api/v1/research/hourly/latest";
@@ -967,7 +991,7 @@ function openResource(id){
  if(id==="futures-research"){$("futures-research-status").textContent="Ready. Press Load Futures research to request a fresh snapshot; no data is fetched automatically.";}
  if(id==="futures-market-scanner"){$("futures-scan-job-status").textContent="On-demand only. Requires private owner mode and explicit data-use clearance; no scan is started automatically.";updateFuturesScanBudget();}
  if(id==="market-signals")$("market-signal-status").textContent="Ready. Enter a Binance Spot pair and request a source-verified three-timeframe report.";
- if(id==="market-scanner"){refreshScannerCooldown();loadLatestScannerJob();}
+ if(id==="market-scanner"){ensureScannerOwnerLogin().then(ok=>{if(ok){refreshScannerCooldown();loadLatestScannerJob();}else scannerMessage("Owner sign-in is required before scanner status or results can be viewed.");}).catch(error=>scannerMessage(error.message));}
  if(id==="markets")loadGlobalCoins();
  if(id==="top-coins")loadTopCoins();
  if(id==="overview"){loadHealth();loadPrices();}
@@ -1154,16 +1178,41 @@ let scannerActiveJobId=null;
 let scannerPollTimer=null;
 let scannerRequestBusy=false;
 
-async function scannerRequest(path,options={}){
+let scannerOwnerLoginPromise=null;
+async function ensureScannerOwnerLogin(){
+ if(scannerOwnerLoginPromise)return scannerOwnerLoginPromise;
+ scannerOwnerLoginPromise=(async()=>{
+  const statusResponse=await fetch(API+"/api/v1/scanner/auth/session",{cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json"}});
+  let status={};try{status=await statusResponse.json();}catch{}
+  if(!statusResponse.ok){
+   const detail=status.detail;
+   throw new Error(detail?.message||detail?.error||"Scanner sign-in status is unavailable (HTTP "+statusResponse.status+").");
+  }
+  if(status.authenticated){const logout=$("scanner-owner-logout");if(logout)logout.hidden=false;return true;}
+  const password=window.prompt("Enter the Crypto Live Data Network owner password to unlock private scanner research:");
+  if(password===null||password.length===0)return false;
+  const response=await fetch(API+"/api/v1/scanner/auth/login",{method:"POST",cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json","Content-Type":"application/json","X-Requested-With":"XMLHttpRequest"},body:JSON.stringify({password})});
+  let body={};try{body=await response.json();}catch{}
+  if(!response.ok){const detail=body.detail;throw new Error(typeof detail==="string"?detail:detail?.message||"Owner sign-in failed (HTTP "+response.status+").");}
+  const logout=$("scanner-owner-logout");if(logout)logout.hidden=false;
+  return true;
+ })().finally(()=>{scannerOwnerLoginPromise=null;});
+ return scannerOwnerLoginPromise;
+}
+async function scannerRequest(path,options={},retryAuth=true){
  const response=await fetch(API+path,{
   ...options,
   cache:"no-store",
-  headers:{Accept:"application/json",...(options.headers||{})}
+  credentials:"same-origin",
+  headers:{Accept:"application/json","X-Requested-With":"XMLHttpRequest",...(options.headers||{})}
  });
  let body={};
  try{body=await response.json();}catch{}
  if(!response.ok){
   const detail=body.detail;
+  if(retryAuth&&response.status===401&&detail?.error==="scanner_owner_auth_required"){
+   if(await ensureScannerOwnerLogin())return scannerRequest(path,options,false);
+  }
   const message=detail?.message||detail?.error||(typeof detail==="string"?detail:"Scanner request failed (HTTP "+response.status+").");
   const error=new Error(message);
   error.status=response.status;
@@ -1176,6 +1225,7 @@ async function scannerRequest(path,options={}){
 function scannerMessage(message){const node=$("scanner-job-message");if(node)node.textContent=message;}
 let scannerCooldownTimer=null;
 let scannerCooldownUntil=0;
+let scannerCooldownDurable=false;
 let scannerAutoLoopEnabled=false;
 let scannerAutoLoopTimer=null;
 let scannerAutoLoopNextAt=0;
@@ -1193,6 +1243,10 @@ function stopScannerAutoLoop(message){
 }
 function scheduleNextScannerCycle(cooldownSeconds=0,upstreamStatus=null){
  if(!scannerAutoLoopEnabled)return;
+ if(!scannerCooldownDurable){
+  stopScannerAutoLoop("Automatic scanning paused: durable provider cooldown storage is not confirmed.");
+  return;
+ }
  clearScannerAutoLoopTimer();
  const providerWait=Math.max(0,Number(cooldownSeconds)||0);
  const totalWait=providerWait+SCANNER_AUTO_LOOP_BUFFER_SECONDS;
@@ -1234,6 +1288,11 @@ function beginScannerCooldown(seconds,upstreamStatus){
 async function refreshScannerCooldown(){
  try{
   const state=await get("/api/v1/scanner/cooldown");
+  scannerCooldownDurable=state.cooldown_durable===true;
+  if(scannerAutoLoopEnabled&&!scannerCooldownDurable){
+   stopScannerAutoLoop("Automatic scanning paused: saved Binance cooldowns are not confirmed durable across service restarts. Manual scans remain separate.");
+   return state;
+  }
   if(state.active&&!scannerAutoLoopEnabled)beginScannerCooldown(state.retry_after_seconds,state.upstream_status);
   else if(!state.active&&!scannerAutoLoopEnabled){stopScannerCooldownTimer();setScannerStartVisible(true);}
   return state;
@@ -1308,6 +1367,15 @@ async function pollScannerJob(scanId){
   scannerPollTimer=setTimeout(()=>pollScannerJob(scanId),7000);
  }
 }
+function scannerLoadErrorPresentation(error){
+ const status=Number(error?.status||0);
+ if(status===401)return {status:"OWNER SIGN-IN REQUIRED",message:error.message||"Sign in with the owner password to access private scanner results."};
+ if(status===403)return {status:"SCANNER ACCESS BLOCKED",message:error.message||"The scanner request was rejected by its access or same-origin security check."};
+ if(status===404)return {status:"SCANNER RESULT NOT AVAILABLE",message:"The scanner API returned HTTP 404: "+(error.message||"the requested scanner resource was not found")+". This does not by itself mean private mode is required; the latest job may be absent, hidden by a disabled scanner mode, or the deployed API may not match this page."};
+ if(status===451)return {status:"PROVIDER PERMISSION BLOCKED",message:error.message||"Provider data-use clearance is not enabled. No upstream market-data request was made."};
+ if(status===503)return {status:"SCANNER NOT CONFIGURED",message:error.message||"Scanner access or provider configuration is unavailable. No scan should be assumed to have started."};
+ return {status:"SCANNER UNAVAILABLE",message:error.message||"The scanner API could not be reached (HTTP "+(status||"unknown")+")."};
+}
 async function loadLatestScannerJob(){
  if(scannerRequestBusy||scannerActiveJobId)return;
  try{
@@ -1341,8 +1409,9 @@ async function loadLatestScannerJob(){
    if(scannerAutoLoopEnabled){const cooldown=await refreshScannerCooldown();if(cooldown)scheduleNextScannerCycle(cooldown.active?cooldown.retry_after_seconds:0,cooldown.upstream_status);else stopScannerAutoLoop("Automatic scanning paused because provider cooldown could not be verified.");}
   }
  }catch(error){
-  scannerSetStatus(error.status===404?"PRIVATE MODE REQUIRED":"SCANNER UNAVAILABLE");
-  scannerMessage(error.message+" Scanner endpoints remain private and provider-permission gated.");
+  const presentation=scannerLoadErrorPresentation(error);
+  scannerSetStatus(presentation.status);
+  scannerMessage(presentation.message);
  }
 }
 async function startWholeMarketScan(options={}){
@@ -1354,7 +1423,7 @@ async function startWholeMarketScan(options={}){
  scannerRequestBusy=true;
  if(button){button.disabled=true;button.textContent="Starting scan…";button.hidden=true;}
  scannerSetStatus("REQUESTING SCAN");
- scannerMessage("Submitting a private scan request. No provider call is made until the API accepts the job.");
+ scannerMessage("Submitting an owner-authenticated scan request. No provider call is made until the API accepts the job.");
  try{
   const query=new URLSearchParams({
    quote_asset:"USDT",
@@ -1389,10 +1458,11 @@ async function startWholeMarketScan(options={}){
     scannerMessage("The scan start limit was reached. The Start button will return after the cooldown. No scan coverage is claimed.");
    }
   }else{
-   scannerSetStatus(error.status===404?"PRIVATE MODE REQUIRED":error.status===503?"PROVIDER ACCESS DISABLED":"REQUEST FAILED");
-   scannerMessage(error.message+" No scan coverage is claimed.");
+   const presentation=scannerLoadErrorPresentation(error);
+   scannerSetStatus(presentation.status);
+   scannerMessage(presentation.message+" No scan coverage is claimed.");
    if(scannerAutoLoopEnabled){
-    if([401,403,404,503].includes(error.status))stopScannerAutoLoop("Automatic scanning paused because access or provider availability is not ready. Fix the issue before starting again.");
+    if([401,403,404,451,503].includes(error.status))stopScannerAutoLoop("Automatic scanning paused because access or provider availability is not ready. Fix the issue before starting again.");
     else scheduleNextScannerCycle(0,null);
    }
   }
@@ -1404,6 +1474,13 @@ async function startWholeMarketScan(options={}){
  }
 }
 if($("scanner-run"))$("scanner-run").addEventListener("click",startWholeMarketScan);
+if($("scanner-owner-logout"))$("scanner-owner-logout").addEventListener("click",async()=>{
+ try{
+  const response=await fetch(API+"/api/v1/scanner/auth/logout",{method:"POST",cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json","X-Requested-With":"XMLHttpRequest"}});
+  if(!response.ok)throw new Error("Sign out failed (HTTP "+response.status+").");
+  $("scanner-owner-logout").hidden=true;stopScannerAutoLoop("Signed out. Sign in again to access scanner results.");scannerSetStatus("OWNER SIGN-IN REQUIRED");
+ }catch(error){scannerMessage(error.message);}
+});
 if($("scanner-stop"))$("scanner-stop").addEventListener("click",()=>{stopScannerAutoLoop("Automatic scanning stopped. The current scan, if any, will finish, but no further scan will start.");refreshScannerCooldown();});
 if(scannerAutoLoopEnabled){setScannerAutoLoopEnabled(true);}
 

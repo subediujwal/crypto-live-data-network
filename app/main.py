@@ -1,6 +1,6 @@
 """Versioned API and responsive web application."""
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import html
 import json
@@ -8,6 +8,7 @@ import os
 import re
 import threading
 import time
+from collections import deque
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
@@ -15,6 +16,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.analysis.indicators import analyze_candles
+from app.analysis.candles import continuity_error, ohlc_error, parse_utc_time
 from app.analysis.analyst import TIMEFRAMES, build_analyst_report
 from app.analysis.market_signal import build_market_signal_report
 from app.analysis.coin_comparison import build_coin_comparison
@@ -24,8 +26,15 @@ from app.analysis.universe_pipeline import analyze_liquidity_shortlist
 from app.analysis.scan_coverage import build_scan_coverage
 from app.analysis.scanner_backtest import run_walk_forward_backtest
 from app.cache import TTLCache
-from app.security import AccessControlMiddleware
+from app.security import AccessControlMiddleware, scanner_owner_session_active
 from app.request_budget import GlobalRequestBudgetMiddleware
+from app.scanner_auth import (
+    ScannerAuthConfigurationError,
+    create_scanner_session,
+    verify_scanner_owner_password,
+    verify_scanner_session,
+)
+from app.provider_data_use import is_provider_cleared, provider_clearance_report
 from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
 from app.exchanges.binance_futures_research import BinanceFuturesResearchAdapter, BinanceFuturesResearchError
 from app.exchanges.coinbase import CoinbaseAdapter
@@ -51,6 +60,99 @@ coinpaprika_adapter = CoinPaprikaAdapter()
 coinlore_adapter = CoinLoreAdapter()
 _COIN_COMPARISON_CACHE = TTLCache(ttl_seconds=15, max_entries=128)
 BINANCE_DATA_ACCESS_ENABLED = os.getenv("BINANCE_DATA_ACCESS_ENABLED", "false").strip().lower() == "true"
+
+# Bybit is an optional fallback only after separate provider/jurisdiction clearance.
+BYBIT_DATA_ACCESS_ENABLED = os.getenv("BYBIT_DATA_ACCESS_ENABLED", "false").strip().lower() == "true"
+COINBASE_DATA_ACCESS_ENABLED = os.getenv("COINBASE_DATA_ACCESS_ENABLED", "false").strip().lower() == "true"
+
+
+def _require_binance_data_access() -> None:
+    if not BINANCE_DATA_ACCESS_ENABLED:
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "source": "binance",
+                "error": "Binance market-data access is disabled pending written clarification for hosted and AI-assisted use.",
+                "data_status": "unavailable",
+                "provider_access_enabled": False,
+                "policy_gate": "provider_terms_review",
+            },
+        )
+
+@app.middleware("http")
+async def provider_data_use_response_gate(request: Request, call_next):
+    """Block provider-backed routes and cache hits without explicit data-use clearance."""
+    path = request.url.path
+    required = None
+
+    if path == "/api/v1/coins/top-market-cap":
+        required = ("coinpaprika", "coinlore")
+    elif path.startswith("/api/v1/coin-comparison/"):
+        required = ("coinlore", "binance")
+    elif path.startswith("/api/v1/coins/resolve"):
+        required = ("coinpaprika", "coinlore")
+    elif path.startswith((
+        "/api/v1/coin-research/",
+        "/api/v1/coins/top-market-cap-10000",
+        "/api/v1/coins/top-market-cap-1000",
+    )) or path == "/api/v1/coins":
+        required = ("coinlore",)
+    elif path.startswith("/api/v1/research/binance-futures/") or path.startswith("/api/v1/scanner/futures/"):
+        required = ("binance_futures",)
+    elif path in {"/api/v1/research/universe/scan", "/api/v1/research/universe/analyze"}:
+        required = ("binance",)
+    elif path == "/api/v1/scanner/scan" or path.startswith("/api/v1/scanner/backtest/"):
+        required = ("binance",)
+    elif path.startswith("/api/v1/scanner/scans/") and "/backtest/" in path:
+        required = ("binance_futures",)
+    elif path.startswith((
+        "/api/v1/analysis/multi-timeframe/",
+        "/api/v1/analysis/signal/",
+        "/api/v1/research/summary/",
+        "/api/v1/research/hourly/",
+        "/assistant/market/",
+    )):
+        required = ("binance", "bybit")
+    elif path.startswith("/api/v1/analysis/analyst/"):
+        sources = ["binance"]
+        if BYBIT_DATA_ACCESS_ENABLED:
+            sources.append("bybit")
+        if COINBASE_DATA_ACCESS_ENABLED:
+            sources.append("coinbase")
+        required = tuple(sources)
+    elif path.startswith("/api/v1/analysis/binance/"):
+        required = ("binance",)
+    elif path.startswith("/api/v1/market/bybit/") or path.startswith("/api/v1/candles/bybit/"):
+        required = ("bybit",)
+    elif path.startswith("/api/v1/market/kraken/") or path.startswith("/api/v1/candles/kraken/"):
+        required = ("kraken",)
+    elif path.startswith("/api/v1/last-trade/coinbase/") or path.startswith("/api/v1/candles/coinbase/"):
+        required = ("coinbase",)
+    elif path.startswith((
+        "/api/v1/prices/",
+        "/api/v1/stats/24h/binance/",
+        "/api/v1/last-trade/binance/",
+        "/api/v1/candles/",
+    )):
+        required = ("binance",)
+
+    if required and not all(is_provider_cleared(provider) for provider in required):
+        states = provider_clearance_report()
+        return JSONResponse(
+            status_code=451,
+            content={
+                "error": "provider_data_use_not_cleared",
+                "message": "This endpoint is blocked until every provider that may contribute data has documented clearance for this hosted use.",
+                "providers": list(required),
+                "clearance": {provider: states[provider] for provider in required},
+                "data_status": "blocked_by_policy",
+                "upstream_request_made": False,
+            },
+            headers={"Cache-Control": "no-store", "Pragma": "no-cache"},
+        )
+    return await call_next(request)
+
+
 UNIVERSE_SCAN_BINANCE_ENABLED = os.getenv("UNIVERSE_SCAN_BINANCE_ENABLED", "false").strip().lower() == "true"
 BINANCE_USDM_FUTURES_SCAN_ENABLED = os.getenv("BINANCE_USDM_FUTURES_SCAN_ENABLED", "false").strip().lower() == "true"
 BINANCE_USDM_FUTURES_DATA_USE_CLEARED = os.getenv("BINANCE_USDM_FUTURES_DATA_USE_CLEARED", "false").strip().lower() == "true"
@@ -58,6 +160,15 @@ BINANCE_USDM_FUTURES_DATA_USE_CLEARED = os.getenv("BINANCE_USDM_FUTURES_DATA_USE
 
 def _futures_job_results_enabled() -> bool:
     return BINANCE_USDM_FUTURES_SCAN_ENABLED and BINANCE_USDM_FUTURES_DATA_USE_CLEARED
+
+
+def _require_scanner_owner_route(*, status_code: int = 404, detail="Not found.") -> None:
+    """Keep direct route invocation safe while HTTP requests use middleware auth."""
+    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() == "private":
+        return
+    if scanner_owner_session_active():
+        return
+    raise HTTPException(status_code=status_code, detail=detail)
 
 
 def _namespaced_scanner_request_key(scanner_type: str, request_key: str | None) -> str | None:
@@ -129,6 +240,143 @@ class ScannerNoStoreMiddleware:
 # request-budget, validation and handled storage errors.
 app.add_middleware(ScannerNoStoreMiddleware)
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+
+_SCANNER_SESSION_TTL_SECONDS = 30 * 60
+_SCANNER_LOGIN_ATTEMPTS: dict[str, deque[float]] = {}
+_SCANNER_LOGIN_LOCK = threading.Lock()
+
+
+def _require_scanner_auth_csrf(request: Request) -> None:
+    """Require a same-origin browser action for login and logout."""
+    if request.headers.get("X-Requested-With") != "XMLHttpRequest":
+        raise HTTPException(status_code=403, detail="A same-origin authentication action header is required.")
+    origin = request.headers.get("Origin")
+    host = request.headers.get("Host", "")
+    fetch_site = request.headers.get("Sec-Fetch-Site", "").lower()
+    if not origin or fetch_site == "cross-site":
+        raise HTTPException(status_code=403, detail="Same-origin authentication request required.")
+    from urllib.parse import urlsplit
+    try:
+        parsed = urlsplit(origin)
+    except ValueError as exc:
+        raise HTTPException(status_code=403, detail="Invalid authentication Origin.") from exc
+    local_http = parsed.scheme == "http" and host.lower().startswith(("localhost", "127.0.0.1"))
+    if parsed.netloc.lower() != host.lower() or not (parsed.scheme == "https" or local_http):
+        raise HTTPException(status_code=403, detail="Cross-origin authentication requests are not allowed.")
+
+
+def _prune_scanner_login_attempts(now: float) -> None:
+    """Remove expired failed-login timestamps while the caller holds the lock."""
+    for key, attempts in list(_SCANNER_LOGIN_ATTEMPTS.items()):
+        while attempts and now - attempts[0] >= 60:
+            attempts.popleft()
+        if not attempts:
+            _SCANNER_LOGIN_ATTEMPTS.pop(key, None)
+
+
+def _verify_scanner_login(client_id: str, password: str) -> tuple[bool, int]:
+    """Serialize check/verify/record so only failures count without a race window."""
+    now = time.monotonic()
+    with _SCANNER_LOGIN_LOCK:
+        _prune_scanner_login_attempts(now)
+        attempts = _SCANNER_LOGIN_ATTEMPTS.get(client_id)
+        if attempts and len(attempts) >= 5:
+            retry_after = max(1, int(60 - (now - attempts[0]) + 0.999))
+            return False, retry_after
+        if not verify_scanner_owner_password(password):
+            if client_id not in _SCANNER_LOGIN_ATTEMPTS and len(_SCANNER_LOGIN_ATTEMPTS) >= 4096:
+                _SCANNER_LOGIN_ATTEMPTS.pop(next(iter(_SCANNER_LOGIN_ATTEMPTS)), None)
+            _SCANNER_LOGIN_ATTEMPTS.setdefault(client_id, deque()).append(now)
+            return False, 0
+        _SCANNER_LOGIN_ATTEMPTS.pop(client_id, None)
+        return True, 0
+
+@app.post("/api/v1/scanner/auth/login", tags=["scanner authentication"])
+async def scanner_owner_login(request: Request, response: Response):
+    """Issue a short-lived HttpOnly owner cookie after same-origin password verification."""
+    _require_scanner_auth_csrf(request)
+    client_id = request.client.host if request.client else "unknown"
+    if len(os.getenv("SCANNER_OWNER_PASSWORD", "")) < 16 or len(os.getenv("SCANNER_SESSION_SECRET", "")) < 32:
+        raise HTTPException(status_code=503, detail="Scanner owner authentication is not configured.")
+    content_length = request.headers.get("Content-Length")
+    if content_length and (not content_length.isdigit() or int(content_length) > 2048):
+        raise HTTPException(status_code=413, detail="Authentication request is too large.")
+    raw_body = bytearray()
+    async for chunk in request.stream():
+        raw_body.extend(chunk)
+        if len(raw_body) > 2048:
+            raise HTTPException(status_code=413, detail="Authentication request is too large.")
+    try:
+        payload = json.loads(raw_body)
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise HTTPException(status_code=400, detail="A JSON password field is required.") from exc
+    if not isinstance(payload, dict) or set(payload) != {"password"} or not isinstance(payload.get("password"), str):
+        raise HTTPException(status_code=400, detail="A JSON password field is required.")
+    if len(payload["password"]) > 1024:
+        raise HTTPException(status_code=400, detail="The owner password is too long.")
+    authenticated, retry_after = _verify_scanner_login(client_id, payload["password"])
+    if retry_after:
+        raise HTTPException(status_code=429, detail="Too many failed sign-in attempts. Retry later.", headers={"Retry-After": str(retry_after)})
+    if not authenticated:
+        raise HTTPException(status_code=401, detail="Incorrect owner password.")
+    try:
+        token = create_scanner_session(ttl_seconds=_SCANNER_SESSION_TTL_SECONDS)
+    except (ScannerAuthConfigurationError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail="Scanner owner authentication is not configured.") from exc
+    # Keep production cookies Secure even behind a TLS-terminating proxy.
+    # Only explicit local development may use an HTTP cookie for localhost.
+    secure_cookie = (
+        os.getenv("APP_ENV", "production").strip().lower() != "development"
+        or request.url.scheme.lower() == "https"
+    )
+    response.set_cookie(
+        key="cldn_scanner_session",
+        value=token,
+        max_age=_SCANNER_SESSION_TTL_SECONDS,
+        path="/api/v1/",
+        secure=secure_cookie,
+        httponly=True,
+        samesite="strict",
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return {"authenticated": True, "expires_in_seconds": _SCANNER_SESSION_TTL_SECONDS}
+
+
+@app.post("/api/v1/scanner/auth/logout", tags=["scanner authentication"])
+def scanner_owner_logout(request: Request, response: Response):
+    _require_scanner_auth_csrf(request)
+    response.delete_cookie(
+        key="cldn_scanner_session",
+        path="/api/v1/",
+        secure=True,
+        httponly=True,
+        samesite="strict",
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return {"authenticated": False}
+
+
+@app.get("/api/v1/scanner/auth/session", tags=["scanner authentication"])
+def scanner_owner_session(request: Request, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    if (
+        len(os.getenv("SCANNER_OWNER_PASSWORD", "")) < 16
+        or len(os.getenv("SCANNER_SESSION_SECRET", "")) < 32
+    ):
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "error": "scanner_owner_auth_not_configured",
+                "message": "Scanner owner sign-in is not configured. The public dashboard remains available; scanner access is disabled.",
+            },
+        )
+    authenticated = verify_scanner_session(
+        request.cookies.get("cldn_scanner_session"),
+        secret=os.getenv("SCANNER_SESSION_SECRET", ""),
+    )
+    return {"authenticated": authenticated, "expires_in_seconds": _SCANNER_SESSION_TTL_SECONDS if authenticated else 0}
+
 
 def _find_request_budget_middleware(app_instance):
     current = app_instance.middleware_stack
@@ -312,8 +560,8 @@ def get_hourly_research_report(report_name: str, force: bool = Query(default=Fal
                 "limitations": ["History is process-local and is cleared when the free service restarts or sleeps."],
             }
 
-    if force and os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=403, detail="Forced report regeneration requires private application access.")
+    if force:
+        _require_scanner_owner_route(status_code=403, detail="Forced report regeneration requires owner authentication.")
 
     with _hourly_research_lock:
         now = time.monotonic()
@@ -365,9 +613,9 @@ def get_binance_futures_research(
     """Fetch a cached, read-only USD-M Futures market research snapshot on demand."""
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
+    _require_scanner_owner_route(status_code=404)
     if not _futures_job_results_enabled():
+
         raise HTTPException(status_code=503, detail={
             "status": "provider_access_disabled",
             "message": (
@@ -394,8 +642,16 @@ def get_binance_futures_research(
 def data_quality() -> dict:
     return {
         "status": "configured_not_checked", "live_verified": False, "sources_configured": 7,
+        "provider_access_flags": {
+            "binance_spot_enabled": BINANCE_DATA_ACCESS_ENABLED,
+            "bybit_spot_fallback_enabled": BYBIT_DATA_ACCESS_ENABLED,
+            "universe_scan_binance_enabled": UNIVERSE_SCAN_BINANCE_ENABLED,
+            "note": "Local access switches are not provider permission or upstream connectivity checks.",
+        },
+        "data_use_gate_enforced": True,
+        "provider_data_use": provider_clearance_report(),
         "sources": [
-            {"exchange": "binance", "status": "configured_not_checked", "live_verified": False,
+            {"exchange": "binance", "access_enabled": BINANCE_DATA_ACCESS_ENABLED, "status": "configured_not_checked", "live_verified": False,
              "available_data": ["ticker_price", "recent_trade", "rolling_24h_statistics", "ohlcv_klines"],
              "limitations": ["Ticker endpoint has no source event timestamp; use recent_trade for event-time freshness.", "Recent trade is live_verified only when event age is within the requested threshold.", "Kline timestamps are candle boundaries, not latest-trade timestamps."]},
             {"exchange": "binance_futures", "status": "configured_not_checked", "live_verified": False,
@@ -408,9 +664,10 @@ def data_quality() -> dict:
              "available_data": ["top_market_cap_tickers", "aggregated_usd_prices"],
              "limitations": ["Free endpoint requires no API key; 20,000 requests/month per IP and up to 2,000 assets.", "Free data refreshes on average every five minutes; personal use and attribution required.", "Aggregated prices are not exchange-specific trades."]},
             {"provider": "coinlore", "status": "configured_not_checked", "live_verified": False,
-             "available_data": ["top_10000_market_cap_rankings", "aggregated_usd_prices"],
-             "limitations": ["Keyless API; CoinLore documents free personal and commercial use with visible attribution.", "No monthly quota; fair-use guidance recommends about one request per second and caching.", "Market snapshots refresh every few minutes; dashboard refreshes every five minutes.", "Aggregated prices are not exchange-specific trades."]},
-            {"exchange": "bybit", "status": "configured_not_checked", "live_verified": False,
+             "available_data": ["top_10000_market_cap_rankings", "aggregated_usd_prices", "daily_ohlcv"],
+             "data_shape": {"daily_ohlcv": True, "intraday_ohlcv": False, "intraday_observations_are_ohlc": False},
+             "limitations": ["Keyless API; CoinLore documents free personal and commercial use with visible attribution.", "No monthly quota; fair-use guidance recommends about one request per second and caching.", "Market snapshots refresh every few minutes; dashboard refreshes every five minutes.", "Aggregated prices are not exchange-specific trades.", "CoinLore intraday observations are price points, not OHLCV candles."]},
+            {"exchange": "bybit", "access_enabled": BYBIT_DATA_ACCESS_ENABLED, "status": "configured_not_checked", "live_verified": False,
              "available_data": ["spot_tickers", "linear_derivatives_tickers", "inverse_derivatives_tickers", "spot_ohlcv_klines"],
              "limitations": ["Ticker snapshots do not include a latest-trade event timestamp; live_verified remains false.", "Kline timestamps are candle bucket boundaries, not latest-trade timestamps.", "Bybit Spot candles are used only as a separately attributed fallback when Binance candles fail.", "Only markets listed on Bybit are available."]},
             {"exchange": "kraken", "status": "configured_not_checked", "live_verified": False,
@@ -1099,6 +1356,48 @@ def get_public_market_signal(symbol: str) -> dict:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+
+def _research_cache_freshness(market: dict, cache_age_seconds: float, interval_ms: int) -> dict:
+    """Account for elapsed process-cache time before returning time-sensitive candles."""
+    if (
+        isinstance(cache_age_seconds, bool)
+        or not isinstance(cache_age_seconds, (int, float))
+        or cache_age_seconds < 0
+        or not isinstance(market, dict)
+    ):
+        return {"fresh": False, "reason": "The candle cache age or market payload is invalid."}
+    cache_age_ms = int(round(cache_age_seconds * 1000))
+    raw_candle_age = market.get("latest_completed_candle_age_ms")
+    if isinstance(raw_candle_age, bool) or not isinstance(raw_candle_age, int):
+        return {"fresh": False, "reason": "The latest completed candle age is missing or invalid."}
+    candle_age_ms = raw_candle_age + cache_age_ms
+    if not -5_000 <= candle_age_ms <= interval_ms + 15_000:
+        return {
+            "fresh": False, "cache_age_ms": cache_age_ms,
+            "candle_age_ms": candle_age_ms,
+            "reason": "The latest completed candle became stale while held in the process cache.",
+        }
+    source_age_ms = market.get("source_age_ms")
+    if market.get("exchange") == "bybit":
+        if isinstance(source_age_ms, bool) or not isinstance(source_age_ms, int):
+            return {
+                "fresh": False, "cache_age_ms": cache_age_ms,
+                "candle_age_ms": candle_age_ms,
+                "reason": "Bybit exchange-server timestamp age is missing or invalid.",
+            }
+        source_age_ms += cache_age_ms
+        if not -5_000 <= source_age_ms <= 30_000:
+            return {
+                "fresh": False, "cache_age_ms": cache_age_ms,
+                "candle_age_ms": candle_age_ms, "source_age_ms": source_age_ms,
+                "reason": "Bybit exchange-server timestamp became stale while held in the process cache.",
+            }
+    return {
+        "fresh": True, "cache_age_ms": cache_age_ms,
+        "candle_age_ms": candle_age_ms,
+        "source_age_ms": source_age_ms,
+    }
+
 @app.get("/api/v1/research/summary/{symbol}", tags=["AI research"])
 def get_research_summary(
     symbol: str,
@@ -1106,52 +1405,259 @@ def get_research_summary(
     limit: int = Query(default=100, ge=50, le=500),
 ) -> dict:
     """Return a reproducible, provenance-rich research snapshot for AI clients."""
+    _require_binance_data_access()
+    interval_ms_map = {
+        "1s": 1_000, "1m": 60_000, "3m": 180_000, "5m": 300_000,
+        "15m": 900_000, "30m": 1_800_000, "1h": 3_600_000,
+        "2h": 7_200_000, "4h": 14_400_000, "6h": 21_600_000,
+        "8h": 28_800_000, "12h": 43_200_000, "1d": 86_400_000,
+    }
+    interval_ms = interval_ms_map.get(interval)
+    if interval_ms is None:
+        raise HTTPException(status_code=422, detail="Unsupported fixed-duration research interval.")
+
+    def validate_market_window(market: dict) -> None:
+        if not isinstance(market, dict):
+            raise ExchangeDataError("The candle source returned a non-object response.")
+        if market.get("symbol") != symbol.strip().upper() or market.get("timeframe") != interval:
+            raise ExchangeDataError("The candle source returned a different symbol or timeframe.")
+        candles = market.get("candles")
+        if not isinstance(candles, list) or len(candles) < limit:
+            raise ExchangeDataError(
+                f"The candle source returned fewer than the {limit} requested candles."
+            )
+        if market.get("exchange") not in {"binance", "bybit"}:
+            raise ExchangeDataError("The candle source venue is not recognized.")
+        if any(not isinstance(item.get("is_closed"), bool) for item in candles if isinstance(item, dict)):
+            raise ExchangeDataError("Candle finality metadata is missing or invalid.")
+        if market.get("exchange") == "binance":
+            if market.get("completion_time_reference") != "exchange_server_time":
+                raise ExchangeDataError("Binance candles were not verified against exchange server time.")
+            if parse_utc_time(market.get("completion_time_timestamp")) is None:
+                raise ExchangeDataError("Binance exchange server-time timestamp is missing or invalid.")
+            close_time_inclusive = True
+        else:
+            if (
+                isinstance(market.get("source_timestamp_ms"), bool)
+                or not isinstance(market.get("source_timestamp_ms"), int)
+                or parse_utc_time(market.get("source_timestamp")) is None
+            ):
+                raise ExchangeDataError("Bybit exchange server-time timestamp is missing or invalid.")
+            if market.get("source_age_ms") is None or not -5_000 <= market["source_age_ms"] <= 30_000:
+                raise ExchangeDataError("Bybit candle response server time is stale or clock-skewed.")
+            close_time_inclusive = False
+        continuity = continuity_error(
+            candles, interval_ms, require_close_time=True,
+            close_time_inclusive=close_time_inclusive,
+        )
+        if continuity:
+            raise ExchangeDataError(f"Candle continuity validation failed: {continuity}")
+        source_time_value = (
+            market.get("completion_time_timestamp")
+            if market.get("exchange") == "binance"
+            else market.get("source_timestamp")
+        )
+        source_time = parse_utc_time(source_time_value)
+        if source_time is None:
+            raise ExchangeDataError("The exchange server-time reference is missing or invalid.")
+        parsed_candle_times = []
+        for candle in candles:
+            opened = parse_utc_time(candle.get("open_time"))
+            closed = parse_utc_time(candle.get("close_time"))
+            if opened is None or closed is None:
+                raise ExchangeDataError("A candle is missing a valid timezone-aware timestamp.")
+            parsed_candle_times.append((candle, opened, closed))
+
+        # Check the entire window for future opens before checking per-candle
+        # finality. Otherwise an earlier candle whose close crosses server time
+        # can mask a later candle that is itself future-dated.
+        if any(opened > source_time + timedelta(milliseconds=5_000)
+               for _, opened, _ in parsed_candle_times):
+            raise ExchangeDataError("The candle window contains a future-dated candle open.")
+
+        for candle, opened, closed in parsed_candle_times:
+            expected_closed = (
+                closed < source_time
+                if market.get("exchange") == "binance"
+                else closed <= source_time
+            )
+            if candle.get("is_closed") is not expected_closed:
+                raise ExchangeDataError("Candle finality metadata disagrees with exchange server time.")
+        latest_closed = next((item for item in reversed(candles) if item.get("is_closed") is True), None)
+        latest_close = parse_utc_time(latest_closed.get("close_time")) if latest_closed else None
+        if source_time is None or latest_close is None:
+            raise ExchangeDataError("The latest completed candle cannot be verified against exchange server time.")
+        candle_age_ms = int((source_time - latest_close).total_seconds() * 1000)
+        if not -5_000 <= candle_age_ms <= interval_ms + 15_000:
+            raise ExchangeDataError(
+                f"The latest completed candle is stale or future-dated (age {candle_age_ms} ms)."
+            )
+        market["latest_completed_candle_close_time"] = latest_closed["close_time"]
+        market["latest_completed_candle_age_ms"] = candle_age_ms
+        values_error = ohlc_error(candles)
+        if values_error:
+            raise ExchangeDataError(f"Candle OHLCV validation failed: {values_error}")
+
     def load_candle_analysis():
         fallback_used = False
+        fallback_reason = None
+        fallback_upstream_status = None
+        fallback_retry_after = None
+        fallback_upstream_detail = None
         try:
-            market = binance_adapter.get_klines(symbol, interval, limit)
+            # Exchange server time, not the API host's wall clock, determines
+            # whether the current candle is complete.
+            server_time_ms = binance_adapter.get_server_time_ms()
+            market = binance_adapter.get_klines(
+                symbol, interval, limit, server_time_ms=server_time_ms
+            )
+            validate_market_window(market)
         except ValueError:
             raise
         except ExchangeDataError as primary_error:
+            fallback_reason = str(primary_error)
+            fallback_upstream_status = primary_error.status_code
+            fallback_retry_after = primary_error.retry_after
+            fallback_upstream_detail = getattr(primary_error, "response_detail", None)
+            # Do not attempt a second venue when Binance explicitly denies access
+            # or reports a legal/regional restriction. Respect the restriction.
+            if primary_error.status_code in (403, 418, 429, 451):
+                # Do not call another venue after any explicit access, IP-ban, legal,
+                # or rate-limit restriction. The source-specific response is
+                # preserved and no alternate provider is queried.
+                headers = {"Retry-After": primary_error.retry_after} if primary_error.retry_after else None
+                raise HTTPException(
+                    status_code=primary_error.status_code,
+                    detail={
+                        "source": "binance",
+                        "error": str(primary_error),
+                        "upstream_status": primary_error.status_code,
+                        "upstream_detail": getattr(primary_error, "response_detail", None),
+                        "retry_after": primary_error.retry_after,
+                        "data_status": "unavailable",
+                        "fallback_attempted": False,
+                    },
+                    headers=headers,
+                ) from primary_error
+            if not BYBIT_DATA_ACCESS_ENABLED:
+                raise HTTPException(status_code=503, detail={
+                    "error": "Binance research data is unavailable and Bybit fallback is disabled pending provider/jurisdiction clearance.",
+                    "binance": {
+                        "error": str(primary_error), "upstream_status": primary_error.status_code,
+                        "upstream_detail": getattr(primary_error, "response_detail", None),
+                        "retry_after": primary_error.retry_after,
+                    },
+                    "bybit": {
+                        "error": "Bybit data access is disabled.",
+                        "provider_access_enabled": False,
+                        "data_status": "unavailable",
+                    },
+                    "data_status": "unavailable", "fallback_attempted": False,
+                }, headers={"Retry-After": primary_error.retry_after} if primary_error.retry_after else None) from primary_error
             try:
                 market = bybit_adapter.get_klines(symbol, interval, limit, category="spot")
+                validate_market_window(market)
                 fallback_used = True
             except ValueError:
                 raise
             except ExchangeDataError as fallback_error:
-                raise HTTPException(status_code=503, detail={
-                    "error": "Neither Binance nor Bybit returned the requested candle window.",
+                upstream_statuses = {primary_error.status_code, fallback_error.status_code}
+                if 451 in upstream_statuses:
+                    status_code = 451
+                elif 403 in upstream_statuses:
+                    status_code = 403
+                elif 418 in upstream_statuses:
+                    status_code = 418
+                elif 429 in upstream_statuses:
+                    status_code = 429
+                elif upstream_statuses.intersection({500, 502, 503, 504}):
+                    status_code = 503
+                else:
+                    status_code = 502
+                retry_after = fallback_error.retry_after or primary_error.retry_after
+                headers = {"Retry-After": retry_after} if retry_after else None
+                raise HTTPException(status_code=status_code, detail={
+                    "error": "Neither Binance nor Bybit returned a valid contiguous candle window.",
                     "binance": {"error": str(primary_error), "upstream_status": primary_error.status_code,
+                                "upstream_detail": getattr(primary_error, "response_detail", None),
                                 "retry_after": primary_error.retry_after},
                     "bybit": {"error": str(fallback_error), "upstream_status": fallback_error.status_code,
+                              "upstream_detail": getattr(fallback_error, "response_detail", None),
                               "retry_after": fallback_error.retry_after},
                     "data_status": "unavailable",
-                }) from fallback_error
+                    "retry_after": retry_after,
+                }, headers=headers) from fallback_error
         analysis = analyze_candles(market["candles"])
-        return {"market": market, "analysis": analysis, "fallback_used": fallback_used}
+        return {
+            "market": market, "analysis": analysis,
+            "fallback_used": fallback_used, "fallback_reason": fallback_reason,
+            "fallback_upstream_status": fallback_upstream_status,
+            "fallback_retry_after": fallback_retry_after,
+            "fallback_upstream_detail": fallback_upstream_detail,
+        }
 
+    cache_key = (symbol.strip().upper(), interval, limit)
     try:
         candle_payload, cache_status, cache_age = _RESEARCH_SUMMARY_CANDLE_CACHE.get_or_create(
-            (symbol.strip().upper(), interval, limit), load_candle_analysis
+            cache_key, load_candle_analysis
         )
+        cache_refreshed_after_stale = False
+        cache_freshness = _research_cache_freshness(
+            candle_payload.get("market"), cache_age, interval_ms
+        )
+        if cache_status == "cached" and not cache_freshness.get("fresh"):
+            # Invalidate only this symbol/timeframe entry, then perform one
+            # single-flight upstream refresh instead of serving stale candles.
+            _RESEARCH_SUMMARY_CANDLE_CACHE.delete(cache_key)
+            candle_payload, cache_status, cache_age = _RESEARCH_SUMMARY_CANDLE_CACHE.get_or_create(
+                cache_key, load_candle_analysis
+            )
+            cache_refreshed_after_stale = True
+            cache_freshness = _research_cache_freshness(
+                candle_payload.get("market"), cache_age, interval_ms
+            )
+        if not cache_freshness.get("fresh"):
+            raise HTTPException(
+                status_code=503,
+                detail={
+                    "source": candle_payload.get("market", {}).get("exchange"),
+                    "error": "The research candle window is stale after cache-age validation.",
+                    "data_status": "stale",
+                    "freshness": cache_freshness,
+                    "message": "No stale candle data was returned as fresh; retry after the next source refresh.",
+                },
+            )
         market = candle_payload["market"]
+        # The returned cache entry is a deep copy. Adjust its source ages to
+        # the present request time; never expose the age measured at cache fill.
+        market["latest_completed_candle_age_ms"] = cache_freshness["candle_age_ms"]
+        if market.get("exchange") == "bybit":
+            market["source_age_ms"] = cache_freshness["source_age_ms"]
         analysis = candle_payload["analysis"]
         fallback_used = candle_payload["fallback_used"]
+        fallback_reason = candle_payload.get("fallback_reason")
+        fallback_upstream_status = candle_payload.get("fallback_upstream_status")
+        fallback_retry_after = candle_payload.get("fallback_retry_after")
+        fallback_upstream_detail = candle_payload.get("fallback_upstream_detail")
         trade = None
         trade_error = None
-        if fallback_used:
+        trade_adapter = bybit_adapter if fallback_used else binance_adapter
+        trade_source = "bybit" if fallback_used else "binance"
+        try:
+            # Refresh event-time observations on every request, from the same
+            # venue as the candle window. Never combine cross-venue evidence.
+            trade = (
+                trade_adapter.get_recent_trade(symbol, category="spot")
+                if fallback_used
+                else trade_adapter.get_recent_trade(symbol)
+            )
+        except ExchangeDataError as exc:
             trade_error = {
-                "source": "binance",
-                "error": "Binance trade observations are not combined with Bybit candle data.",
-                "note": "Bybit candle data is preserved as a separately attributed fallback.",
+                "source": trade_source, "error": str(exc),
+                "upstream_status": exc.status_code,
+                "upstream_detail": getattr(exc, "response_detail", None),
+                "retry_after": exc.retry_after,
             }
-        else:
-            try:
-                # Refresh the trade observation on every request; only historical candles are cached.
-                trade = binance_adapter.get_recent_trade(symbol)
-            except ExchangeDataError as exc:
-                trade_error = {"source": "binance", "error": str(exc), "upstream_status": exc.status_code,
-                               "retry_after": exc.retry_after}
         generated_at = datetime.now(timezone.utc).isoformat()
         return {
             "schema_version": "1.0",
@@ -1161,17 +1667,27 @@ def get_research_summary(
                 "exchange": market["exchange"], "symbol": market["symbol"],
                 "timeframe": interval, "requested_candles": limit,
                 "primary_exchange": "binance", "fallback_used": fallback_used,
+                "primary_upstream_status": fallback_upstream_status,
+                "primary_retry_after": fallback_retry_after,
+                "primary_upstream_detail": fallback_upstream_detail,
                 "candle_cache_status": cache_status,
                 "candle_cache_age_seconds": cache_age,
+                "candle_cache_age_applied_ms": cache_freshness["cache_age_ms"],
+                "candle_cache_refreshed_after_stale": cache_refreshed_after_stale,
             },
-            "market_observation": trade if market["exchange"] == "binance" else None,
+            "market_observation": trade,
             "candle_window": {
                 "exchange": market["exchange"], "symbol": market["symbol"],
                 "timeframe": market["timeframe"], "source": market["source"],
                 "source_url": market["source_url"],
                 "source_timestamp": market.get("source_timestamp"),
+                "source_timestamp_ms": market.get("source_timestamp_ms"),
+                "completion_time_reference": market.get("completion_time_reference"),
+                "completion_time_timestamp": market.get("completion_time_timestamp"),
                 "source_age_ms": market.get("source_age_ms"),
                 "received_at": market["received_at"],
+                "latest_completed_candle_close_time": market.get("latest_completed_candle_close_time"),
+                "latest_completed_candle_age_ms": market.get("latest_completed_candle_age_ms"),
                 "candle_count": len(market["candles"]),
                 "analysis_candle_count": analysis.get("candle_count"),
                 "completed_candles_only": analysis.get("completed_candles_only", False),
@@ -1181,15 +1697,21 @@ def get_research_summary(
                 "data_status": market["data_status"], "live_verified": False,
                 "fallback": {
                     "used": fallback_used, "from": "binance" if fallback_used else None,
-                    "reason": "Binance candle endpoint unavailable" if fallback_used else None,
+                    "reason": fallback_reason if fallback_used else None,
+                    "primary_upstream_status": fallback_upstream_status if fallback_used else None,
+                    "primary_retry_after": fallback_retry_after if fallback_used else None,
+                    "primary_upstream_detail": fallback_upstream_detail if fallback_used else None,
                 },
             },
             "technical_analysis": analysis,
             "data_quality": {
                 "recent_trade_live_verified": bool(trade and trade["live_verified"]),
+                "recent_trade_source": trade_source,
+                "recent_trade_source_timestamp": trade.get("source_timestamp") if trade else None,
+                "recent_trade_age_ms": trade.get("freshness", {}).get("age_ms") if trade and trade.get("freshness") else trade.get("source_age_ms") if trade else None,
                 "recent_trade_error": trade_error,
                 "candle_live_verified": False,
-                "status": "recent_trade_verified_candles_unverified" if trade and trade["live_verified"] else "bybit_candles_unverified" if fallback_used else "market_event_not_freshly_verified",
+                "status": "fresh" if trade and trade.get("live_verified") is True else "stale_or_unverified",
             },
             "limitations": [
                 "The candle window is historical OHLCV context; candle boundaries do not prove latest-trade freshness.",
@@ -1197,7 +1719,7 @@ def get_research_summary(
                 "The latest-trade observation is fetched on every request and is never cached with historical candles.",
                 "Technical indicators are descriptive and are not predictions or trading instructions.",
                 "When Binance candles are unavailable, Bybit Spot candles are used as a separately attributed fallback.",
-                "A Binance trade observation is never combined with Bybit candle data.",
+                "Recent-trade freshness is verified against the event timestamp from the same venue as the candles.",
                 "This report is an on-demand snapshot and is not persisted as a research record.",
             ],
         }
@@ -1205,7 +1727,6 @@ def get_research_summary(
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ExchangeDataError as exc:
         raise _upstream_http_error(exc, "binance") from exc
-
 
 @app.get("/assistant/market/{symbol}", response_class=HTMLResponse, tags=["AI research"])
 def assistant_market_snapshot(
@@ -1370,15 +1891,14 @@ def _load_analyst_trade(exchange: str, symbol: str, quote_currency: str, adapter
 
 @app.get("/api/v1/analysis/analyst/{symbol}", tags=["analysis"])
 def get_five_timeframe_analyst_report(symbol: str) -> dict:
-    """Return a bounded, private-only five-timeframe research report; never place orders."""
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(
-            status_code=403,
-            detail={
-                "error": "analyst_api_requires_private_mode",
-                "message": "The five-timeframe analyst API is available only when APP_ACCESS_MODE=private.",
-            },
-        )
+    """Return a bounded, owner-only five-timeframe research report; never place orders."""
+    _require_scanner_owner_route(
+        status_code=403,
+        detail={
+            "error": "scanner_owner_auth_required",
+            "message": "The five-timeframe analyst API requires an authenticated owner session.",
+        },
+    )
     normalized = symbol.strip().upper()
     if not re.fullmatch(r"[A-Z0-9]{3,30}", normalized):
         raise HTTPException(status_code=422, detail="Use a valid venue-pair symbol such as BTCUSDT.")
@@ -1471,8 +1991,6 @@ def get_five_timeframe_analyst_report(symbol: str) -> dict:
 @app.get("/api/v1/ops/request-budgets", tags=["operations"])
 def get_request_budget_metrics(request: Request):
     """Expose process-local budget counters only when the service is in private mode."""
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
     middleware = _find_request_budget_middleware(request.app)
     if middleware is None:
         raise HTTPException(status_code=503, detail="Request budget metrics are unavailable.")
@@ -1496,8 +2014,6 @@ def scan_market_universe(
     lightweight global identity catalogue once per 24h cache window and never
     triggers the expensive 100-page Top 10,000 refresh.
     """
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
     if not BINANCE_DATA_ACCESS_ENABLED or not UNIVERSE_SCAN_BINANCE_ENABLED:
         raise HTTPException(status_code=503, detail={
             "status": "provider_access_disabled",
@@ -1667,8 +2183,6 @@ def _select_ranked_directional_candidates(results, limit: int = 3) -> list[dict]
 
 def scan_binance_pair_universe(*, quote_asset: str = "USDT", universe_limit: int = 10_000) -> dict:
     """Discover active Binance Spot quote pairs without third-party coin catalogues."""
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
     if not BINANCE_DATA_ACCESS_ENABLED or not UNIVERSE_SCAN_BINANCE_ENABLED:
         raise HTTPException(status_code=503, detail={
             "status": "provider_access_disabled",
@@ -1755,8 +2269,6 @@ def _analyze_market_universe_impl(
     if min_market_cap_usd is not None:
         raise HTTPException(status_code=422, detail="Market-cap filtering is unavailable in the Binance-native scanner; no third-party market-cap provider is queried.")
     if job_checkpoint is not None:
-        if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-            raise HTTPException(status_code=404, detail="Not found.")
         if not BINANCE_DATA_ACCESS_ENABLED or not UNIVERSE_SCAN_BINANCE_ENABLED:
             raise HTTPException(status_code=503, detail={
                 "status": "provider_access_disabled",
@@ -2336,8 +2848,6 @@ def get_scanner_provider_cooldown(response: Response):
     """Expose the saved Spot provider cooldown so the UI can hide the start action."""
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
     store, _ = _ensure_scan_job_worker()
     try:
         cooldown = store.get_provider_cooldown("binance")
@@ -2346,14 +2856,24 @@ def get_scanner_provider_cooldown(response: Response):
             "status": "provider_cooldown_state_unavailable",
             "message": "The saved Binance cooldown could not be checked.",
         }) from exc
+    cooldown_durable = (
+        os.getenv("SCAN_JOB_STORAGE", "sqlite").strip().lower() == "postgres"
+        or os.getenv("SCANNER_COOLDOWN_DURABILITY_CONFIRMED", "false").strip().lower() == "true"
+    )
     if not cooldown:
-        return {"active": False, "retry_after_seconds": 0, "provider": "binance_spot"}
+        return {
+            "active": False,
+            "retry_after_seconds": 0,
+            "provider": "binance_spot",
+            "cooldown_durable": cooldown_durable,
+        }
     remaining = max(0, (int(cooldown["cooldown_until_ms"]) - int(time.time() * 1000) + 999) // 1000)
     return {
         "active": remaining > 0,
         "retry_after_seconds": remaining,
         "upstream_status": cooldown.get("status_code"),
         "provider": "binance_spot",
+        "cooldown_durable": cooldown_durable,
     }
 
 
@@ -2370,8 +2890,6 @@ def create_scanner_job(
     """Queue one durable, private market-research scan; never submits orders."""
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
     if not BINANCE_DATA_ACCESS_ENABLED or not UNIVERSE_SCAN_BINANCE_ENABLED:
         raise HTTPException(status_code=503, detail={
             "status": "provider_access_disabled",
@@ -2470,8 +2988,7 @@ def create_usdm_futures_scanner_job(
     """Queue an owner-only USD-M Futures scan; data-use clearance is mandatory."""
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
+    _require_scanner_owner_route(status_code=404)
     if not BINANCE_USDM_FUTURES_SCAN_ENABLED or not BINANCE_USDM_FUTURES_DATA_USE_CLEARED:
         raise HTTPException(status_code=503, detail={
             "status": "provider_access_disabled",
@@ -2520,16 +3037,39 @@ def create_usdm_futures_scanner_job(
         headers={"Cache-Control": "no-store", "Pragma": "no-cache"},
     )
 
+def _require_scanner_job_result_clearance(job: dict) -> None:
+    """Apply the clearance for the actual scanner venue, not every venue."""
+    scanner_type = str(job.get("scanner_type") or "spot").strip().lower()
+    if scanner_type in {"spot", "binance_spot"}:
+        provider = "binance"
+    elif scanner_type == "binance_usdm_futures":
+        provider = "binance_futures"
+    else:
+        raise HTTPException(status_code=503, detail={
+            "status": "scanner_type_unsupported",
+            "message": "The saved scanner job has an unsupported scanner type; results are withheld.",
+            "upstream_request_made": False,
+        })
+    if not is_provider_cleared(provider):
+        raise HTTPException(status_code=451, detail={
+            "status": "blocked_by_policy",
+            "data_status": "blocked_by_policy",
+            "providers": [provider],
+            "upstream_request_made": False,
+            "message": f"{provider} data-use clearance is not enabled.",
+        })
+
+
 @app.get("/api/v1/scanner/latest", tags=["market universe"])
 def get_latest_scanner_job(response: Response):
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
     store, _ = _ensure_scan_job_worker()
     job = store.latest()
-    if job and job.get("scanner_type") == "binance_usdm_futures" and not _futures_job_results_enabled():
-        raise HTTPException(status_code=404, detail="Not found.")
+    if job:
+        _require_scanner_job_result_clearance(job)
+        if job.get("scanner_type") == "binance_usdm_futures" and not _futures_job_results_enabled():
+            raise HTTPException(status_code=404, detail="Not found.")
     return job or {"state": "not_started", "scan_id": None}
 
 
@@ -2537,8 +3077,6 @@ def get_latest_scanner_job(response: Response):
 def get_scanner_job(scan_id: str, response: Response):
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
     if not re.fullmatch(r"[0-9a-fA-F-]{36}", scan_id):
         raise HTTPException(status_code=422, detail="Invalid scan ID.")
     store, _ = _ensure_scan_job_worker()
@@ -2558,8 +3096,7 @@ def get_scanner_backtest(
     limit: int = Query(default=500, ge=250, le=500),
 ):
     """Run a bounded long-only walk-forward baseline using Binance Spot history."""
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
+    _require_scanner_owner_route(status_code=404)
     if not BINANCE_DATA_ACCESS_ENABLED or not UNIVERSE_SCAN_BINANCE_ENABLED:
         raise HTTPException(status_code=503, detail="Binance backtesting is disabled until provider-use permission is resolved.")
     normalized_symbol = str(symbol or "").strip().upper()
@@ -2601,14 +3138,13 @@ def get_scanner_backtest(
 @app.get("/api/v1/scanner/scans/{scan_id}/result", tags=["market universe"])
 def get_scanner_job_result(scan_id: str):
     """Return the completed research report to the authenticated private owner."""
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
     if not re.fullmatch(r"[0-9a-fA-F-]{36}", scan_id):
         raise HTTPException(status_code=422, detail="Invalid scan ID.")
     store, _ = _ensure_scan_job_worker()
     job = store.get(scan_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Scan job not found.")
+    _require_scanner_job_result_clearance(job)
     if job.get("scanner_type") == "binance_usdm_futures" and not _futures_job_results_enabled():
         raise HTTPException(status_code=404, detail="Not found.")
     result = store.get_result(scan_id)
@@ -2634,8 +3170,7 @@ def backtest_futures_scan_result(
     """Run research-only point-in-time backtesting on candles from a completed private Futures scan."""
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
+    _require_scanner_owner_route(status_code=404)
     if not _futures_job_results_enabled():
         raise HTTPException(status_code=404, detail="Not found.")
     if not re.fullmatch(r"[0-9a-fA-F-]{36}", scan_id):
