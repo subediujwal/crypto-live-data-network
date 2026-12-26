@@ -253,3 +253,10 @@ Feature branch head a76b1e5f5b41ea6a09b44b1f65c8959a719f73c2 passed all four Git
 - Current main has no ChatGPT-facing MCP server or custom integration. FastAPI's ordinary OpenAPI docs do not equal a connected ChatGPT app. app/exchanges/coinlore_mcp.py is an outbound client to CoinLore's MCP service, not a server for ChatGPT; its 900-second cache is not suitable as a scalping live-data source.
 - Recommended design: read-only MCP tools for fresh market snapshot, coin search/profile, Futures research, completed scan results, data freshness/quality and provider provenance. No trade execution, order placement or memory writes. Add authenticated access and rate limits; host on the existing service only if technically safe and free. Test with MCP Inspector before user setup.
 - Owner must have an eligible Business or Enterprise/Edu workspace and use ChatGPT web to connect/test the custom MCP server. A regular personal subscription should not be purchased solely on the assumption that it enables this integration. No connector was created or connected in this session.
+
+
+## MCP authentication design constraint — 2026-12-26
+
+- OpenAI's current developer guidance expects OAuth 2.1 for authenticated MCP servers. The server must publish protected-resource metadata and OAuth discovery, echo the resource parameter through authorization/token exchange, support authorization-code + PKCE S256, and validate issuer, audience/resource, expiry and scopes on every request.
+- OpenAI recommends using an established identity provider rather than implementing OAuth from scratch. Fixed API keys/basic auth should not be assumed to work for an authenticated public MCP plugin; public remote MCP submissions explicitly disallow API keys/fixed bearer tokens. Do not reuse the existing website Basic Auth as the MCP authentication design.
+- A possible staged design is anonymous read-only market-data tools only after provider-use rights are cleared, plus a separate OAuth-protected private-memory server after a private repository and identity provider are approved. No auth server or MCP endpoint was implemented.
