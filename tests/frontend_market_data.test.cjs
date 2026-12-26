@@ -633,7 +633,7 @@ test("Futures scan dashboard is manually initiated and uses the asynchronous job
   assert.match(source, /\/api\/v1\/scanner\/scans\//);
   assert.match(source, /\/result/);
   assert.match(source, /Date\.now\(\)\+8\*60\*1000/);
-  assert.match(source, /current\.progress/);
+  assert.match(source, /job\.progress/);
   assert.match(source, /signal_status==="unavailable"/);
   assert.match(source, /Inspect contract/);
   assert.doesNotMatch(source, /setInterval\s*\(/, "polling must be bounded and tied to a manually started job");
