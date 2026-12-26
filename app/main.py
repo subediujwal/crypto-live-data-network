@@ -1489,7 +1489,7 @@ def _analyze_market_universe_impl(
     def fetch_timeframes(symbol: str, *, store_bundle: bool = True) -> list[dict]:
         """Fetch completed 1h/4h/1d candles with a fresh server-time reference per interval."""
         rows = []
-        for interval in ("1h", "4h", "1d"):
+        for interval in ("15m", "1h", "4h", "1d"):
             try:
                 server_time_ms = binance_adapter.get_server_time_ms(force_refresh=True)
             except ExchangeDataError as exc:
@@ -1600,7 +1600,7 @@ def _analyze_market_universe_impl(
         final_checked_count += 1
         timeframe_rows = refetch_verification_timeframes(symbol)
         final_timeframes = []
-        for interval in ("1h", "4h", "1d"):
+        for interval in ("15m", "1h", "4h", "1d"):
             source_row = next(
                 (row for row in timeframe_rows
                  if isinstance(row, dict) and row.get("timeframe") == interval),
