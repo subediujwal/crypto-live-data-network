@@ -236,3 +236,95 @@ The audit gave no percentage: there was no agreed weighting, and a percentage wo
 | Unavailable separate from signals | Mostly met; H2 is an exception |
 
 **Production readiness at the audit snapshot: not ready.** It needed the blockers above, a passing CI run, data-use clearance, one measured live scan, and a backtest on real history.
+
+
+---
+
+# Follow-up audit addendum — 26 December 2026, evening Nepal time
+
+This addendum updates the historical snapshot above using a second read-only review of GitHub, the confirmed Render workspace, current Render documentation, and the current Binance API Market Data Terms. It does not silently replace the original audit window.
+
+## A. Production deployment: verified current state
+
+Render workspace **My Workspace** was explicitly confirmed by the owner. The API service `crypto-live-data-network-api` is configured as follows:
+
+- Render Free web service, one instance, Singapore region.
+- Connected to `subediujwal/crypto-live-data-network`, branch `main`.
+- Build command: `pip install .`; start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
+- Automatic deploys are disabled.
+- Health-check path: `/api/v1/health`; public IP allow-list is `0.0.0.0/0`.
+- No service-level environment-variable keys were listed by the read-only inspection. No secret values were requested or read.
+- No Render Postgres or Key Value instance was listed, and the service response contained no persistent-disk configuration.
+
+The latest inspected live deployment is `dep-dcnk83d9fdbs73e9aef0`, commit `f9eb57f43e5d62c8aa366a3bb8bc91fb812983d1`, deployed 26 December 2026. It is live and the build/deploy event succeeded. It is a `main` deployment, not the open USD-M Futures feature stack.
+
+Render's internal health probes returned HTTP 200 for `/api/v1/health`. This is only process health: the endpoint itself says market data is `not_checked` and `live_verified=false`. It must not be presented as proof that Binance data is available or that scanner jobs work. Recent filtered log queries did not return application warning/error or non-2xx request records; this is not a substitute for a traffic, uptime, or live-provider test.
+
+The current `main` code confirms:
+- `BINANCE_DATA_ACCESS_ENABLED` and `UNIVERSE_SCAN_BINANCE_ENABLED` default to `false`.
+- `APP_ACCESS_MODE` defaults to `public`; the scanner job routes separately return 404 unless private mode is configured. In private mode, the access middleware requires a configured password of at least 16 characters.
+- The existing job store defaults to SQLite at `data/scan_jobs.sqlite3`.
+
+## B. Hosting and persistence: official Render documentation
+
+The production service's Free plan is incompatible with a guarantee that its local SQLite job/checkpoint database survives a spin-down, restart, or redeploy. Render's current documentation states that Free web services have ephemeral filesystems; local SQLite changes are lost on redeploy, restart, or spin-down. Free services spin down after 15 minutes without inbound traffic and take about a minute to start again. Free web services cannot attach persistent disks. See:
+
+- https://render.com/docs/free
+- https://render.com/docs/disks
+- https://render.com/docs/deploys
+
+A Free Render Postgres database is not a durable long-term workaround: the current documentation says it is limited to 1 GB, expires after 30 days, and has no backups. Free Key Value is memory-only and loses state on restart. Render also warns that unusually high outbound traffic, including calls to external databases or APIs, can cause a Free web service to be suspended.
+
+**Engineering conclusion:** the current Free service cannot honestly promise durable resumable scanner jobs using local SQLite. Do not enable the long-running job scanner on this deployment while describing its checkpoint/recovery behavior as durable. Choose one of these explicit product decisions before release:
+1. Use a storage/compute arrangement with durability appropriate to the job contract, after the owner approves any cost and service-provider terms; or
+2. Redesign the Free-tier experience to be explicitly best-effort/stateless, with no promise that queued jobs or results survive process loss, and verify that the scan can safely complete within the hosting limits.
+
+Do not silently create paid resources, attach a disk, or connect an external database.
+
+## C. Binance market-data rights: current official terms
+
+The current Binance API Market Data Terms PDF identifies itself as version 1.0, last updated 4 December 2026:
+
+https://bin.bnbstatic.com/static/cms/cg08ou2ak0tn7mcplvfg/file/357e770240217327e18cb0709bffb5012253c00efaa7b52eb96add4d2fdb99c9.pdf
+
+Relevant text in the document:
+- Sections 2.1 and 2.4 bring developer-documentation datasets and analytics derived from them within the terms.
+- Sections 3.1–3.3 state a CC BY-NC-SA 4.0 licence subject to the additional API Market Data Terms.
+- Section 4.1 lists non-commercial research and personal non-production backtesting as permitted uses.
+- Section 4.3 restricts hosting datasets or derivative real-time/historical data feeds, as well as commercial exploitation.
+- Section 4.5 requires attribution and the same CC BY-NC-SA 4.0 licence for redistributed derivative work.
+- Sections 7.1–7.2 require compliance with rate limits and prohibit scripts designed to circumvent restrictions.
+- Section 8.2 prohibits implying Binance sponsorship or endorsement without written consent.
+
+This is a material release gate for a public website/API that would serve raw observations, charts, market summaries, or derived analysis. Do not infer that a non-monetized project automatically has permission to publicly host or redistribute this content. Issue #113 records the exact clarification requested. Obtain written confirmation from Binance's licensing contact or qualified legal review for this exact owner-operated, non-monetized public website/API use case. Until then, keep the Futures data-use gates disabled and do not widen public access. This addendum records a risk and a clearance requirement; it is not legal advice or a definitive legal interpretation.
+
+## D. Current pull-request topology and verification
+
+The USD-M implementation is a dependency stack, not a group of independent PRs. The main feature path currently runs through:
+
+`#157 → #159 → #161 → #162 → #163 → #164 → #165 → #166 → #168 → #169 → #173 → #178 → #179 → #180 → #181 → #182 → #183 → #185`
+
+Important parallel or follow-up work:
+- #170 and #171 are alternate/sibling dashboard branches from the #168 line; compare their unique changes with the consolidated dashboard before deciding whether they are needed.
+- #172 and #175 are earlier backtest branches. The canonical backtester work was consolidated into #181; do not merge the older engines blindly.
+- #186 is a separate recovery fix based on #185. It fixes rehydration when a compact checkpoint contains an empty `results_by_symbol` map. It is not included merely by taking #188, whose base is #185.
+- #188 is another follow-up based on #185. It makes `app.analysis.usdm_futures_backtest` the canonical Futures engine, adds optional caller-supplied historical funding cashflows, records ambiguous omitted settlements, and fixes adverse stop-gap handling in the deprecated engine.
+- #177 is a separate mainline research-view visibility fix.
+- #187 is a separate mainline Spot backtest stop-gap fix; it is not part of the Futures dependency chain.
+
+Exact-head push CI was inspected for #177, #178–#183, #185, #186, #187 and #188, and successful workflow runs were present. In particular, #188's latest inspected workflow completed successfully through dependency installation, JavaScript syntax checks, coin-comparison regressions, backend tests, and frontend market-data regressions. These are repository CI results using the workflow's fixtures; they do not prove live Binance access, provider permission, production persistence, real-browser behavior, or profitability.
+
+The canonical backtester still has material limits. Funding events are optional caller-supplied inputs; their completeness and provenance are explicitly unverified. If none are supplied, funding is omitted. Liquidation/maintenance margin, partial fills, market impact, exchange outages and intrabar mark-to-market drawdown are not fully modelled. The methodology is fixed-rules chronological train/OOS evaluation, not rolling walk-forward refitting. It remains experimental research, not evidence of a profitable strategy.
+
+## E. Release decision and next gates
+
+**Current release status: NOT READY.** The production API is healthy at the process level but does not run the unmerged USD-M scanner stack. The following gates remain:
+
+1. Resolve the hosting/persistence contract without assuming that Free Render SQLite is durable.
+2. Resolve Binance's public hosting/redistribution permission in writing or through qualified legal review; keep data-use flags off until then.
+3. Integrate the dependency stack in order, including both #186 and #188 follow-ups, and close or explicitly supersede obsolete branches only after comparing unique changes.
+4. Re-run full exact-head CI after the final integration commit; add deployment-level tests for private access, no-store responses, job lifecycle, restart behavior and storage failure.
+5. Perform a permitted live-provider smoke test and validate real candle/funding provenance, coverage and freshness.
+6. Obtain separate owner approval before changing production environment variables, enabling provider access, merging release PRs, or deploying.
+
+No Render setting, environment variable, secret, billing plan, disk, database, merge, or deployment was changed during this follow-up audit.
