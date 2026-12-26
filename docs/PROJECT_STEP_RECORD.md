@@ -1467,3 +1467,16 @@ Known gaps:
 - Render confirms the new instance started, passed `/api/v1/health` checks, and returned HTTP 200 for its root-page health request. No user-originated request for the new fingerprinted asset URLs has yet appeared in the logs, so actual client-side rendering remains pending confirmation.
 - GitHub Actions run `51767951275` failed before runner allocation: job `160038259784` has `steps=[]`, `runner_id=0`, and no runner name. Automated tests were NOT executed; do not claim they passed. The regression test is committed at `tests/test_homepage_cache_busting.py`.
 - Next verification: owner should open the production homepage once after this release. Check Render logs for HTTP 200 on the two fingerprinted static asset URLs; if they appear, the browser fetched the new CSS and JavaScript. Ask the owner whether the redesigned dark dashboard is now visible. Do not make another deployment unless evidence shows a remaining defect.
+
+
+## 2026-12-26 — Scanner verification integrity fixes (draft branch)
+
+- Started from PR #136 head `263103c5e433a4adb3b2aa6b09a16d19bb4e5e88`; no changes were made to `main`.
+- F1: final verification now independently refetches all three completed candle timeframes instead of reusing the deep-analysis bundle. The final report marks `fresh_candle_refetch=true`; unavailable intervals remain explicitly unavailable.
+- F2: final-verification slots are selected only from ranked candidates with a bullish or bearish directional research bias. Neutral and unranked rows cannot consume one of the three slots.
+- F3: each interval obtains an exchange-time reference with an explicit cache bypass. The Binance adapter's normal five-second server-time cache remains the default for other callers.
+- F7: adapter-returned payload mappings are copied before replacing their candle list; the source payload is not modified.
+- Added regression coverage in `tests/test_universe_api.py` for fresh verification refetch, per-interval fresh server-time references, payload immutability, and neutral-slot exclusion.
+- Request-cost note: this change adds three candle requests and three server-time requests per final-verified candidate, and changes the initial analysis pass to obtain a fresh server-time reference per interval. Binance's exchange weight limits appear ample for the bounded candidate count, but the route-level application cooldown/budget has not yet been integrated or measured against this new request profile. Do not enable provider flags or claim the scan budget is verified.
+- Tests have not yet run on this branch. GitHub Actions must validate the exact head; inspect failures before further changes.
+- F4 momentum voting and F5 ranking-quality scoring remain unchanged. No provider access was enabled, no production deployment occurred, and no merge was performed.
