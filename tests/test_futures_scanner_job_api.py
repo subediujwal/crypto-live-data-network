@@ -244,3 +244,85 @@ def test_futures_scan_route_derives_default_weight_budget_from_pair_count(monkey
     result = _call_route(max_pairs=pairs, request_weight_budget=None)
     json.loads(result.body)
     assert store.payload["request_weight_budget"] == expected_budget
+
+
+def test_futures_cooldown_route_is_hidden_in_public_mode(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_SCAN_ENABLED", True)
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_DATA_USE_CLEARED", True)
+    monkeypatch.setattr(main, "_require_scan_job_store", lambda: pytest.fail("must not access storage"))
+    with pytest.raises(HTTPException) as error:
+        main.get_usdm_futures_provider_cooldown(Response())
+    assert error.value.status_code == 404
+
+
+def test_futures_cooldown_route_requires_both_owner_data_use_gates(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_SCAN_ENABLED", True)
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_DATA_USE_CLEARED", False)
+    monkeypatch.setattr(main, "_require_scan_job_store", lambda: pytest.fail("must not access storage"))
+    with pytest.raises(HTTPException) as error:
+        main.get_usdm_futures_provider_cooldown(Response())
+    assert error.value.status_code == 503
+    assert error.value.detail["status"] == "provider_access_disabled"
+
+
+def test_futures_cooldown_route_reports_persisted_retry_after_without_upstream_call(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_SCAN_ENABLED", True)
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_DATA_USE_CLEARED", True)
+    now = 1_800_000_000
+
+    class Store:
+        def get_provider_cooldown(self, provider):
+            assert provider == "binance_futures"
+            return {
+                "cooldown_until_ms": int((now + 125) * 1000),
+                "status_code": 418,
+            }
+
+    monkeypatch.setattr(main.time, "time", lambda: now)
+    monkeypatch.setattr(main, "_require_scan_job_store", lambda: (Store(), None))
+    response = Response()
+    result = main.get_usdm_futures_provider_cooldown(response)
+    assert result == {
+        "active": True,
+        "retry_after_seconds": 125,
+        "upstream_status": 418,
+        "provider": "binance_usdm_futures",
+    }
+    assert response.headers["Cache-Control"] == "no-store"
+    assert response.headers["Pragma"] == "no-cache"
+
+
+def test_futures_cooldown_route_returns_inactive_when_no_cooldown_is_saved(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_SCAN_ENABLED", True)
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_DATA_USE_CLEARED", True)
+
+    class Store:
+        def get_provider_cooldown(self, provider):
+            assert provider == "binance_futures"
+            return None
+
+    monkeypatch.setattr(main, "_require_scan_job_store", lambda: (Store(), None))
+    result = main.get_usdm_futures_provider_cooldown(Response())
+    assert result == {
+        "active": False,
+        "retry_after_seconds": 0,
+        "provider": "binance_usdm_futures",
+    }
+
+
+def test_futures_cooldown_route_fails_closed_when_store_is_unavailable(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_SCAN_ENABLED", True)
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_DATA_USE_CLEARED", True)
+    monkeypatch.setattr(
+        main,
+        "_require_scan_job_store",
+        lambda: (_ for _ in ()).throw(HTTPException(status_code=503, detail="storage unavailable")),
+    )
+    with pytest.raises(HTTPException) as error:
+        main.get_usdm_futures_provider_cooldown(Response())
+    assert error.value.status_code == 503
