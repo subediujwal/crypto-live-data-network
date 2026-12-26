@@ -141,7 +141,7 @@ function renderTopCoins(){
   const received=coin.received_at?new Date(coin.received_at).toLocaleString():"receipt time unavailable";
   const assetId=String(coin.id||"");
   const assetName=/^\d{1,20}$/.test(assetId)?'<a class="coin-research-link" href="/asset/'+encodeURIComponent(assetId)+'?rank='+encodeURIComponent(coin.market_cap_rank)+'" target="_blank" rel="noopener noreferrer">'+safe(coin.name)+'</a>':safe(coin.name);
-  return '<tr><td class="pair">#'+safe(coin.market_cap_rank)+'</td><td class="asset">'+coinLogo(coin)+'<span class="coin-name">'+assetName+'</span> <span class="pair">'+safe(coin.symbol)+'</span></td><td>'+fmt(coin.price_usd)+'</td><td>'+compactUsd(coin.market_cap_usd)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+changeText+'</td><td><span class="tag">AGGREGATED · NOT LIVE-VERIFIED</span><small class="coin-time">Provider: '+safe(updated)+'<br>Received: '+safe(received)+'</small></td></tr>';
+  return '<tr data-coin-id="'+safe(assetId)+'" data-symbol="'+safe(coin.symbol)+'" data-name="'+safe(coin.name)+'"><td class="pair">#'+safe(coin.market_cap_rank)+'</td><td class="asset">'+coinLogo(coin)+'<span class="coin-name">'+assetName+'</span> <span class="pair">'+safe(coin.symbol)+'</span></td><td>'+fmt(coin.price_usd)+'</td><td>'+compactUsd(coin.market_cap_usd)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+changeText+'</td><td><span class="tag">AGGREGATED · NOT LIVE-VERIFIED</span><small class="coin-time">Provider: '+safe(updated)+'<br>Received: '+safe(received)+'</small></td></tr>';
  }).join("");
  $("top-coins-page-label").textContent="Page "+topCoinsPage+" of "+pages+" · showing "+(start+1)+"–"+(start+visible.length)+" of "+topCoinsData.length;
  $("top-coins-prev").disabled=topCoinsPage<=1;
@@ -160,7 +160,7 @@ function renderHomeMarketBoard(data){
  const seen=new Set();const unique=valid.filter(c=>{const id=String(c.id||c.symbol).toLowerCase();if(seen.has(id))return false;seen.add(id);return true;});
  const assetMarkup=c=>{
   const change=changeOf(c);
-  return '<div class="home-asset-row" role="button" tabindex="0" data-home-asset="'+safe(c.id||"")+'" data-home-rank="'+safe(c.market_cap_rank||"")+'">'+coinLogo(c)+'<span class="home-asset-name"><b>'+safe(c.name)+'</b><small>'+safe(String(c.symbol).toUpperCase())+' · #'+safe(c.market_cap_rank??"—")+'</small></span><span class="home-asset-price">'+fmt(c.price_usd)+'</span><span class="home-asset-change '+(change>0?"positive":change<0?"negative":"")+'">'+(Number.isFinite(change)?((change>0?"+":"")+change.toFixed(2)+"%"):"—")+'</span></div>';
+  return '<div class="home-asset-row" role="button" tabindex="0" data-home-asset="'+safe(c.id||"")+'" data-symbol="'+safe(c.symbol||"")+'" data-name="'+safe(c.name||"")+'" data-home-rank="'+safe(c.market_cap_rank||"")+'">'+coinLogo(c)+'<span class="home-asset-name"><b>'+safe(c.name)+'</b><small>'+safe(String(c.symbol).toUpperCase())+' · #'+safe(c.market_cap_rank??"—")+'</small></span><span class="home-asset-price">'+fmt(c.price_usd)+'</span><span class="home-asset-change '+(change>0?"positive":change<0?"negative":"")+'">'+(Number.isFinite(change)?((change>0?"+":"")+change.toFixed(2)+"%"):"—")+'</span></div>';
  };
  const leadersList=unique.slice().sort((a,b)=>{
   const rankA=Number(a.market_cap_rank),rankB=Number(b.market_cap_rank);
@@ -249,7 +249,7 @@ async function loadGlobalCoins(){
    const changeText=Number.isFinite(change)?(change>0?"+":"")+change.toFixed(2)+"%":"—";
    const status=coin.price_usd!==null&&coin.price_usd!==undefined?"AGGREGATED · NOT LIVE-VERIFIED":"PRICE UNAVAILABLE";
    const timestamp=(coin.source_timestamp?"Provider: "+new Date(coin.source_timestamp).toLocaleString():"Provider timestamp unavailable")+(coin.received_at?" · Received: "+new Date(coin.received_at).toLocaleString():"");
-   return '<tr class="global-coin-row" data-coin-id="'+safe(coin.id)+'" data-coin-rank="'+safe(coin.market_cap_rank??coin.provider_rank??"")+'" tabindex="0" aria-label="Open '+safe(coin.name)+' research profile in a new tab"><td class="asset">'+coinLogo(coin)+'<span class="coin-name">'+safe(coin.name)+'</span></td><td class="pair">'+safe(coin.symbol)+'</td><td>'+fmt(coin.price_usd)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+changeText+'</td><td class="pair">'+safe(coin.id)+'</td><td><span class="tag">'+status+'</span><small class="coin-time">'+safe(timestamp)+'</small></td></tr>';
+   return '<tr class="global-coin-row" data-coin-id="'+safe(coin.id)+'" data-symbol="'+safe(coin.symbol||"")+'" data-name="'+safe(coin.name||"")+'" data-coin-rank="'+safe(coin.market_cap_rank??coin.provider_rank??"")+'" tabindex="0" aria-label="Open '+safe(coin.name)+' research profile in a new tab"><td class="asset">'+coinLogo(coin)+'<span class="coin-name">'+safe(coin.name)+'</span></td><td class="pair">'+safe(coin.symbol)+'</td><td>'+fmt(coin.price_usd)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+changeText+'</td><td class="pair">'+safe(coin.id)+'</td><td><span class="tag">'+status+'</span><small class="coin-time">'+safe(timestamp)+'</small></td></tr>';
   }).join("");
  }catch(e){
   $("coin-count").textContent="Catalogue unavailable";
