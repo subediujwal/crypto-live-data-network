@@ -419,3 +419,27 @@ PR #200 was strengthened with HTTP-level tests on head `e1725189ae62db7367081ffd
 - The specialized Futures API/engine tests and full backend suite passed on both push run `51937434843` and pull-request run `51937439920`. The general workflow passed frontend JavaScript syntax, backend and frontend market-data regressions in run `51937439893`.
 
 The new tests verify the HTTP middleware boundary, not just direct Python function calls. PR #200 remains an open draft based on PR #188; no production deployment was performed.
+
+
+### D8. Confirmed Render workspace and production boundary (26 December 2026)
+
+The user confirmed use of Render workspace `My Workspace` (`tea-dcmdt4e1egvs73e5mtig`) for a read-only production audit. Current observations:
+- API service `crypto-live-data-network-api` (`srv-dcme15bl550s738dak50`) is a Free web service in Singapore, one instance, connected to repository `subediujwal/crypto-live-data-network`, branch `main`.
+- Build command: `pip install .`; start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`; configured HTTP health path: `/api/v1/health`.
+- Automatic deploys are disabled; public IP allowlist is `0.0.0.0/0`.
+- No service-level environment-variable keys were returned by the Render listing. This does not enumerate values inherited from environment groups.
+- No Render PostgreSQL instances exist in this workspace.
+- Latest inspected deploy `dep-dcnk83d9fdbs73e9aef0` is `live`, built from main commit `f9eb57f43e5d62c8aa366a3bb8bc91fb812983d1`.
+- Read-only Render error-log and HTTP 500/502/503 request queries returned no matching records. CPU and memory time-series were returned; HTTP request-count and latency series were empty, so traffic/latency conclusions cannot be drawn.
+- Repository inspection of current `main` confirms it does not contain the new Futures scanner identifier or the PostgreSQL readiness route. A matching generic backtest route string elsewhere must not be mistaken for the new scan-bound Futures API in PR #200.
+- Direct HTTP verification of `/api/v1/health`, `/api/v1/ready`, and `/openapi.json` could not be completed from the audit runtime because outbound DNS resolution failed; the web retrieval path also reported the service URL inaccessible. Render's deployment state is not a substitute for an end-to-end HTTP check.
+
+### D9. Dependency-chain integration status
+
+A fresh GitHub pull-request read confirms that the Futures scanner dependency chain remains unmerged. PRs #157, #159, #161–#166, #168–#169, #173, and #178–#185 (including #188) remain open; their branches form a stacked sequence rather than independent changes. PR #191 and #200 are also open drafts, based on the #188 branch. GitHub reports the inspected PRs as mergeable, but no branch has been integrated into `main`.
+
+The dependency chain therefore requires a controlled bottom-up integration, with CI re-run against each updated base. A green PR check against its stacked feature base is not equivalent to a green check on `main`. No merge was performed during this read-only audit.
+
+### D10. Authorization boundary
+
+The user confirmed the Render workspace only for the read-only production audit. That confirmation is not an instruction to change Render configuration, provision a database, add secrets, change access controls, merge the stacked PRs, or deploy. Those actions remain outside the authorized scope until separately approved. Binance market-data gates must remain disabled pending written permission for the intended data use.
