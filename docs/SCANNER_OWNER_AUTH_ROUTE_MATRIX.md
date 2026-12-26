@@ -3,7 +3,7 @@
 Branch: `feat/scanner-owner-auth-route-integration`  
 Base checkpoint: `design/public-dashboard-owner-scanner-auth` at `b0b7138f88b8690ead6965830f2e446ad241a269`.
 
-This matrix is based on the current `app/main.py` at that base. It is a route audit, not a claim that session authentication is active.
+This matrix reflects the integrated implementation in `app/security.py` and `app/main.py` on PR #245. It records route classification and remaining verification work; production activation is still pending owner-approved Render configuration.
 
 ## Required authorization classes
 
@@ -45,10 +45,10 @@ This matrix is based on the current `app/main.py` at that base. It is a route au
 - [x] Require exact same-host HTTPS Origin, custom non-simple header, and reject `Sec-Fetch-Site: cross-site` on state-changing owner routes.
 - [x] Remove the old direct `APP_ACCESS_MODE=private` route gates after central session middleware was added. The middleware denies anonymous access before route execution.
 - [x] Classify scanner paths, operations budgets, analyst, Futures research, universe scan, and forced hourly refresh in one central policy. Scanner path prefix is owner-only by default.
-- [ ] Keep provider-use flags, 418/429/451 cooldown behavior, request budgets, idempotency, and no-trading rules independent.
-- [ ] Add endpoint-level tests for each route above: anonymous denial, valid owner cookie, expired/tampered cookie, missing/weak configuration, CSRF, logout, and no provider transport when clearance is false.
-- [x] Add browser sign-in prompt, same-origin cookie requests, session reuse for polling, and sign-out control. Browser expiry/re-login behavior still needs an end-to-end test.
-- [ ] Run the complete backend and frontend suites on a functioning CI runner. A new GitHub Actions test run is now in progress; it has not passed yet.
+- [x] Keep provider-use flags, exchange cooldowns, request budgets, idempotency, and no-trading rules independent of owner login; existing provider-gate and scanner regressions remain in the test suite.
+- [ ] Expand route-by-route tests to cover every listed endpoint with anonymous, valid, expired/tampered, configuration, and provider-clearance cases. Current middleware tests cover the main route families, login/logout cookie lifecycle, CSRF, and one provider-clearance separation case.
+- [x] Add browser sign-in prompt, same-origin cookie requests, session reuse for polling, sign-out control, and a configuration-status check that avoids prompting when owner auth is not configured. Browser expiry/re-login behavior still needs an end-to-end test.
+- [x] Backend, frontend market-data, JavaScript syntax, and coin-comparison workflows passed on commit `934cebdfd3911fa723d8f6f2d420296d4f2efbaf` (run `51983121362`). The separate PostgreSQL migration workflow was still in progress at this documentation checkpoint.
 - [ ] Add Render secrets only with explicit owner approval; do not change Render configuration or deploy during this implementation branch.
 
 ## Current implementation checkpoint
