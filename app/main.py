@@ -274,41 +274,28 @@ def _prune_scanner_login_attempts(now: float) -> None:
             _SCANNER_LOGIN_ATTEMPTS.pop(key, None)
 
 
-def _scanner_login_rate_limited(client_id: str) -> int:
-    """Check the failed-login bucket without counting this request as a failure."""
+def _verify_scanner_login(client_id: str, password: str) -> tuple[bool, int]:
+    """Serialize check/verify/record so only failures count without a race window."""
     now = time.monotonic()
     with _SCANNER_LOGIN_LOCK:
         _prune_scanner_login_attempts(now)
         attempts = _SCANNER_LOGIN_ATTEMPTS.get(client_id)
         if attempts and len(attempts) >= 5:
-            return max(1, int(60 - (now - attempts[0]) + 0.999))
-    return 0
-
-
-def _record_scanner_login_failure(client_id: str) -> None:
-    """Record only a password verification failure in the bounded client bucket."""
-    now = time.monotonic()
-    with _SCANNER_LOGIN_LOCK:
-        _prune_scanner_login_attempts(now)
-        if client_id not in _SCANNER_LOGIN_ATTEMPTS and len(_SCANNER_LOGIN_ATTEMPTS) >= 4096:
-            _SCANNER_LOGIN_ATTEMPTS.pop(next(iter(_SCANNER_LOGIN_ATTEMPTS)), None)
-        _SCANNER_LOGIN_ATTEMPTS.setdefault(client_id, deque()).append(now)
-
-
-def _clear_scanner_login_failures(client_id: str) -> None:
-    """A successful owner login resets prior failed attempts for this client."""
-    with _SCANNER_LOGIN_LOCK:
+            retry_after = max(1, int(60 - (now - attempts[0]) + 0.999))
+            return False, retry_after
+        if not verify_scanner_owner_password(password):
+            if client_id not in _SCANNER_LOGIN_ATTEMPTS and len(_SCANNER_LOGIN_ATTEMPTS) >= 4096:
+                _SCANNER_LOGIN_ATTEMPTS.pop(next(iter(_SCANNER_LOGIN_ATTEMPTS)), None)
+            _SCANNER_LOGIN_ATTEMPTS.setdefault(client_id, deque()).append(now)
+            return False, 0
         _SCANNER_LOGIN_ATTEMPTS.pop(client_id, None)
-
+        return True, 0
 
 @app.post("/api/v1/scanner/auth/login", tags=["scanner authentication"])
 async def scanner_owner_login(request: Request, response: Response):
     """Issue a short-lived HttpOnly owner cookie after same-origin password verification."""
     _require_scanner_auth_csrf(request)
     client_id = request.client.host if request.client else "unknown"
-    retry_after = _scanner_login_rate_limited(client_id)
-    if retry_after:
-        raise HTTPException(status_code=429, detail="Too many failed sign-in attempts. Retry later.", headers={"Retry-After": str(retry_after)})
     if len(os.getenv("SCANNER_OWNER_PASSWORD", "")) < 16 or len(os.getenv("SCANNER_SESSION_SECRET", "")) < 32:
         raise HTTPException(status_code=503, detail="Scanner owner authentication is not configured.")
     content_length = request.headers.get("Content-Length")
@@ -327,10 +314,11 @@ async def scanner_owner_login(request: Request, response: Response):
         raise HTTPException(status_code=400, detail="A JSON password field is required.")
     if len(payload["password"]) > 1024:
         raise HTTPException(status_code=400, detail="The owner password is too long.")
-    if not verify_scanner_owner_password(payload["password"]):
-        _record_scanner_login_failure(client_id)
+    authenticated, retry_after = _verify_scanner_login(client_id, payload["password"])
+    if retry_after:
+        raise HTTPException(status_code=429, detail="Too many failed sign-in attempts. Retry later.", headers={"Retry-After": str(retry_after)})
+    if not authenticated:
         raise HTTPException(status_code=401, detail="Incorrect owner password.")
-    _clear_scanner_login_failures(client_id)
     try:
         token = create_scanner_session(ttl_seconds=_SCANNER_SESSION_TTL_SECONDS)
     except (ScannerAuthConfigurationError, ValueError) as exc:
