@@ -2418,7 +2418,11 @@ def create_usdm_futures_scanner_job(
         }) from exc
     if created:
         worker.notify()
-    return {**job, "created": created, "status_url": f"/api/v1/scanner/scans/{job['scan_id']}"}
+    return JSONResponse(
+        content={**job, "created": created, "status_url": f"/api/v1/scanner/scans/{job['scan_id']}"},
+        status_code=202,
+        headers={"Cache-Control": "no-store", "Pragma": "no-cache"},
+    )
 
 @app.get("/api/v1/scanner/latest", tags=["market universe"])
 def get_latest_scanner_job(response: Response):
