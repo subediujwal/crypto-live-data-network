@@ -61,7 +61,7 @@ def select_asset_universe(assets: Iterable[dict], *, limit: int = MAX_UNIVERSE_A
 
     def rank_key(row: dict) -> tuple:
         rank = row.get("provider_rank")
-        if rank is None:
+        if isinstance(rank, bool) or not isinstance(rank, int) or rank < 1:
             rank = row.get("market_cap_rank")
         if isinstance(rank, bool) or not isinstance(rank, int) or rank < 1:
             return (1, 0, str(row.get("id", "")))
