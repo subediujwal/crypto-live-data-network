@@ -1,6 +1,6 @@
 """SQLite-backed durable scan-job records and a single-process worker.
 
-The database stores bounded request metadata and progress summaries only. The
+Filesystem durability depends on the deployment environment; ephemeral filesystems can lose the database on restart/redeploy. The database stores bounded request metadata and progress summaries only. The
 scanner's current monolithic analysis function cannot resume inside a candidate
 batch; interrupted jobs are safely retried from the beginning, at most twice.
 """
