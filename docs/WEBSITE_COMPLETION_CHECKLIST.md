@@ -1,3 +1,13 @@
+## Final Futures loop verification — 2026-12-26
+
+- [x] Stop-before-queue race fixed and covered by frontend regression.
+- [x] Exact code head 80054471c01b1ba57505741be4113e77e557d396 passed Actions Tests run 51964246803: 663 backend, 6 skipped, 5 warnings; 53 coin-comparison; 46 frontend; JavaScript syntax passed.
+- [x] PostgreSQL migration run 51963895259 passed on code commit 4917f8717a26f2869d185ca904dbbc3ab4af2faf; no schema changes followed.
+- [ ] Create stacked draft PR #236 and obtain owner review after prerequisite PR #235.
+- [ ] Durable cooldown/job storage remains unresolved on Render Free; browser loop is not a background scheduler.
+
+---
+
 ## 2026-12-26 — Futures scanner consolidation and continuous loop
 
 - [x] Confirm current main already includes the private USD-M Futures scanner job, signal pipeline, dashboard, new-tab Futures chart links, backtester and request-weight budget.
