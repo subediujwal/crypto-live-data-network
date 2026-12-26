@@ -163,3 +163,18 @@ def test_api_returns_451_and_does_not_call_coinlore_when_not_cleared(monkeypatch
     assert response.json()["detail"]["data_use_gate"] == "blocked"
     assert response.json()["detail"]["provider_request_made"] is False
     assert calls == []
+
+
+def test_uncleared_binance_spot_and_futures_caches_are_not_served(monkeypatch):
+    _disable_all_provider_clearance(monkeypatch)
+    spot = BinanceSpotAdapter()
+    spot._universe_snapshot_cache = (time.monotonic(), {"symbols": [{"symbol": "BTCUSDT"}]})
+    with pytest.raises(ExchangeDataError) as spot_error:
+        spot.get_spot_universe_snapshot()
+    assert spot_error.value.status_code == 451
+
+    futures = BinanceFuturesResearchAdapter()
+    futures._cache[("BTCUSDT", "1h", 30)] = (time.monotonic(), {"symbol": "BTCUSDT", "candles": []})
+    with pytest.raises(BinanceFuturesResearchError) as futures_error:
+        futures.get_research("BTCUSDT", "1h", 30)
+    assert futures_error.value.status_code == 451
