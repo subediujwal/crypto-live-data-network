@@ -1,0 +1,204 @@
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from app import main
+
+
+def test_universe_analyze_endpoint_wires_bounded_pipeline_and_preserves_hold(monkeypatch):
+    candidate = {
+        "symbol": "BTCUSDT",
+        "asset_id": "90",
+        "name": "Bitcoin",
+        "base_asset": "BTC",
+        "quote_asset": "USDT",
+        "venue": "binance",
+        "quote_volume_24h": 50_000_000,
+        "liquidity_rank": 1,
+    }
+    scan = {
+        "status": "screened",
+        "asset_universe": {"selected_asset_count": 10_000},
+        "venue_snapshot": {"data_status": "aggregated_screen_only"},
+        "counts": {"returned_candidates": 1},
+        "candidates": [candidate],
+        "quote_asset": "USDT",
+        "thresholds": {"min_quote_volume": 1_000_000},
+    }
+    monkeypatch.setattr(main, "scan_market_universe", lambda **kwargs: scan)
+
+    class FakeBinance:
+        def get_server_time_ms(self):
+            return int(datetime.now(timezone.utc).timestamp() * 1000)
+
+        def get_klines(self, symbol, interval, limit, *, server_time_ms):
+            now = datetime.now(timezone.utc)
+            received = now.isoformat()
+            close_time = (now - timedelta(seconds=1)).isoformat()
+            return {
+                "exchange": "binance",
+                "symbol": symbol,
+                "timeframe": interval,
+                "limit": limit,
+                "server_time_ms": server_time_ms,
+                "candles": ([{"is_closed": True, "open_time": str(i)} for i in range(200)]
+                            + [{"is_closed": False, "open_time": "in-progress"}]),
+            }
+
+    monkeypatch.setattr(main, "binance_adapter", FakeBinance())
+    observed = {}
+
+    def fake_pipeline(candidates, fetch_timeframes, **kwargs):
+        observed["candidate_count"] = len(candidates)
+        observed["rows"] = fetch_timeframes("BTCUSDT")
+        observed["kwargs"] = kwargs
+        return {
+            "status": "completed",
+            "finished_at": "2026-12-26T00:00:00+00:00",
+            "accounting": {"signal_count": 0},
+            "results": [],
+        }
+
+    monkeypatch.setattr(main, "analyze_liquidity_shortlist", fake_pipeline)
+    result = main.analyze_market_universe(
+        quote_asset="USDT",
+        min_quote_volume=1_000_000,
+        min_market_cap_usd=None,
+        max_deep_candidates=5,
+        universe_limit=10_000,
+    )
+
+    assert observed["candidate_count"] == 1
+    assert [row["timeframe"] for row in observed["rows"]] == ["1h", "4h", "1d"]
+    assert all(row["limit"] == 201 for row in observed["rows"])
+    assert all(len(row["candles"]) == 200 for row in observed["rows"])
+    assert all(all(candle["is_closed"] is True for candle in row["candles"]) for row in observed["rows"])
+    assert observed["kwargs"]["max_candidates"] == 5
+    assert result["decision"]["signal"] == "HOLD"
+    assert result["decision"]["signal_count"] == 0
+    assert result["decision"]["signal_eligible"] is False
+
+
+
+@pytest.mark.parametrize(("engine_signal", "expected_signal"), [("BUY", "BUY"), ("SELL", "HOLD")])
+def test_universe_analyze_endpoint_requires_fresh_trade_for_conditional_decision(monkeypatch, engine_signal, expected_signal):
+    candidate = {
+        "symbol": "BTCUSDT",
+        "asset_id": "90",
+        "name": "Bitcoin",
+        "base_asset": "BTC",
+        "quote_asset": "USDT",
+        "venue": "binance",
+        "quote_volume_24h": 50_000_000,
+        "liquidity_rank": 1,
+    }
+    monkeypatch.setattr(
+        main,
+        "scan_market_universe",
+        lambda **kwargs: {"status": "screened", "candidates": [candidate]},
+    )
+
+    class FakeBinance:
+        trade_calls = 0
+
+        def get_server_time_ms(self):
+            return int(datetime.now(timezone.utc).timestamp() * 1000)
+
+        def get_klines(self, symbol, interval, limit, *, server_time_ms):
+            now = datetime.now(timezone.utc)
+            received = now.isoformat()
+            close_time = (now - timedelta(seconds=1)).isoformat()
+            return {
+                "exchange": "binance",
+                "symbol": symbol,
+                "timeframe": interval,
+                "source": "Binance Spot",
+                "source_url": "https://api.binance.com/api/v3/klines",
+                "received_at": received,
+                "completion_time_reference": "exchange_server_time",
+                "completion_time_timestamp": datetime.fromtimestamp(server_time_ms / 1000, timezone.utc).isoformat(),
+                "candles": [
+                    {"is_closed": True, "close_time": close_time}
+                    for _ in range(200)
+                ] + [{"is_closed": False, "close_time": now.isoformat()}],
+            }
+
+        def get_recent_trade(self, symbol, max_age_seconds=30):
+            self.trade_calls += 1
+            now = datetime.now(timezone.utc).isoformat()
+            return {
+                "exchange": "binance",
+                "symbol": symbol,
+                "price": "90000",
+                "source_timestamp": now,
+                "received_at": now,
+                "data_status": "verified_recent_trade",
+                "live_verified": True,
+                "source": "Binance Spot",
+                "source_url": "https://api.binance.com/api/v3/trades",
+            }
+
+    adapter = FakeBinance()
+    monkeypatch.setattr(main, "binance_adapter", adapter)
+    monkeypatch.setattr(
+        main,
+        "analyze_candles",
+        lambda candles: {"completed_candles_only": True, "sample_size": len(candles)},
+    )
+    signal_reports = []
+
+    def fake_signal(symbol, market_report, generated_at=None):
+        signal_reports.append(market_report)
+        assert market_report["exchange"] == "binance"
+        assert market_report["fallback_used"] is False
+        assert market_report["market_observation"]["live_verified"] is True
+        assert len(market_report["timeframes"]) == 3
+        return {
+            "symbol": symbol,
+            "signal": engine_signal,
+            "evidence": {"bullish": {"score": 92}, "bearish": {"score": 90}},
+            "is_trading_signal": False,
+            "execution_enabled": False,
+        }
+
+    monkeypatch.setattr(main, "build_market_signal_report", fake_signal)
+
+    def fake_pipeline(candidates, fetch_timeframes, **kwargs):
+        rows = fetch_timeframes("BTCUSDT")
+        assert all(len(row["candles"]) == 200 for row in rows)
+        return {
+            "status": "completed",
+            "finished_at": "2026-12-26T00:00:00+00:00",
+            "accounting": {"signal_count": 0},
+            "results": [{
+                **candidate,
+                "technical_analysis": {
+                    "status": "ranked",
+                    "directional_research_bias": "bullish",
+                    "ranking_score": 90,
+                },
+            }],
+        }
+
+    monkeypatch.setattr(main, "analyze_liquidity_shortlist", fake_pipeline)
+    result = main.analyze_market_universe(
+        quote_asset="USDT",
+        min_quote_volume=1_000_000,
+        min_market_cap_usd=None,
+        max_deep_candidates=5,
+        universe_limit=10_000,
+    )
+
+    assert adapter.trade_calls == 1
+    assert len(signal_reports) == 1
+    assert result["decision"]["signal"] == expected_signal
+    assert result["decision"]["execution_enabled"] is False
+    assert result["decision"]["signal_eligible"] is False
+    if expected_signal == "BUY":
+        assert result["decision"]["symbol"] == "BTCUSDT"
+        assert result["decision"]["conditional"] is True
+        assert result["final_verification"]["signal_count"] == 1
+    else:
+        assert result["decision"]["symbol"] is None
+        assert result["decision"]["signal_count"] == 0
+        assert "conflicts" in result["deep_analysis"]["results"][0]["final_verification"]["data_quality"]["reasons"][-1]
