@@ -31,6 +31,8 @@ This tracker records code changes made after the independent audit. CI status re
 
 | M4 — Render Free scan storage is ephemeral | [#198](https://github.com/subediujwal/crypto-live-data-network/pull/198) | CI pending | UI and docs state that local SQLite may be lost on restart/spin-down/redeploy; no persistent disk or cross-redeploy recovery is claimed. |
 
+| M5 — default weight budget underfunds 100-pair scans | [#199](https://github.com/subediujwal/crypto-live-data-network/pull/199) | CI pending | API derives the default as 42 + 6 × max_pairs (642 for 100 pairs); explicitly supplied smaller budgets remain partial by design. |
+
 ## Archive and branch housekeeping
 
 - [#176](https://github.com/subediujwal/crypto-live-data-network/pull/176) contains the full independent audit, index and three reproduction scripts. It remains an unmerged documentation PR.
