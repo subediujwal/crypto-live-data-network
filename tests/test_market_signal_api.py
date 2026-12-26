@@ -191,7 +191,7 @@ def test_signal_route_fails_closed_without_bypassing_binance_http_451(monkeypatc
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", should_not_fetch)
 
     report = main.get_public_market_signal("RESTRICT451USDT")
-    assert report["signal"] == "HOLD"
+    assert report["signal"] == "INSUFFICIENT_DATA"
     assert report["data_quality"]["restricted_provider"] is True
     assert report["data_quality"]["server_time_error"]["upstream_status"] == 451
     assert all(row["restricted_provider"] is True for row in report["timeframes"])
@@ -219,7 +219,7 @@ def test_signal_route_does_not_fallback_after_binance_access_or_rate_restriction
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", should_not_fallback)
 
     report = main.get_public_market_signal(f"RESTRICTKLINE{status_code}USDT")
-    assert report["signal"] == "HOLD"
+    assert report["signal"] == "INSUFFICIENT_DATA"
     assert report["data_quality"]["restricted_provider"] is True
     assert calls == ["1h"]
     assert all(row["upstream_status"] == status_code for row in report["timeframes"])
@@ -230,7 +230,7 @@ def test_signal_handler_returns_hold_for_malformed_candle_source_timestamp(monke
     market["timeframes"][1]["source_timestamp"] = "not-an-iso-timestamp"
     monkeypatch.setattr(main, "get_multi_timeframe_analysis", lambda *args, **kwargs: market)
     report = main.get_public_market_signal("BTCUSDT")
-    assert report["signal"] == "HOLD"
+    assert report["signal"] == "INSUFFICIENT_DATA"
     assert report["timeframes"][1]["data_status"] == "unavailable"
     assert report["scenarios"] == {"bullish": None, "bearish": None}
 
@@ -243,6 +243,6 @@ def test_signal_handler_returns_hold_for_stale_recent_trade(monkeypatch):
     market["market_observation"]["live_verified"] = False
     monkeypatch.setattr(main, "get_multi_timeframe_analysis", lambda *args, **kwargs: market)
     report = main.get_public_market_signal("BTCUSDT")
-    assert report["signal"] == "HOLD"
+    assert report["signal"] == "INSUFFICIENT_DATA"
     assert report["current_market"]["price"] is None
     assert report["current_market"]["live_verified"] is False
