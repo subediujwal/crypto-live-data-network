@@ -172,7 +172,7 @@ Consumers must not display a `BUY`/`SELL` direction as an eligible setup unless 
 
 ### Scanner reliability and release contracts
 
-- [SQLite-backed scanner job model](docs/SCAN_JOB_MODEL.md) — PR #155 adds the private job API, bounded worker batches, checkpoints and idempotency; restart durability still requires an authorized persistent volume.
+- [SQLite-backed scanner job model](docs/SCAN_JOB_MODEL.md) — merged PR #155 adds the private job API, bounded worker batches, checkpoints and idempotency; restart durability still requires an authorized persistent volume.
 - [Nine-stage scan coverage contract](docs/SCAN_COVERAGE_CONTRACT.md) — emitted by first-pass scan (stages 1–5 measured; later stages null) and full analyze/job results (all nine measured); includes provenance, monotonicity and aggregate-decision denominator.
 - [Production scanner verification checklist](docs/PRODUCTION_SCANNER_VERIFICATION.md) — a release checklist, not evidence that production verification has been performed.
 
