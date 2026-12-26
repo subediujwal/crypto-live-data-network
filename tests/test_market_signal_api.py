@@ -246,3 +246,27 @@ def test_signal_handler_returns_hold_for_stale_recent_trade(monkeypatch):
     assert report["signal"] == "HOLD"
     assert report["current_market"]["price"] is None
     assert report["current_market"]["live_verified"] is False
+
+
+
+def test_signal_api_contract_includes_boolean_signal_eligibility(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setattr(main, "get_multi_timeframe_analysis",
+                        lambda *args, **kwargs: _market_report())
+    response = client.get("/api/v1/analysis/signal/BTCUSDT")
+    assert response.status_code == 200
+    report = response.json()
+    assert isinstance(report["signal_eligible"], bool)
+    assert report["signal_eligible"] is True
+    assert report["signal"] in ("BUY", "SELL")
+
+    incomplete = _market_report()
+    incomplete["timeframes"] = incomplete["timeframes"][:2]
+    monkeypatch.setattr(main, "get_multi_timeframe_analysis",
+                        lambda *args, **kwargs: incomplete)
+    response = client.get("/api/v1/analysis/signal/BTCUSDT")
+    assert response.status_code == 200
+    report = response.json()
+    assert report["signal_eligible"] is False
+    assert report["signal"] == "HOLD"
+    assert report["reason"]
