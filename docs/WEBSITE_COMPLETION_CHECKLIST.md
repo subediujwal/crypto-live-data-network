@@ -3,7 +3,7 @@
 - [x] Stop-before-queue race fixed and covered by frontend regression.
 - [x] Exact code head 80054471c01b1ba57505741be4113e77e557d396 passed Actions Tests run 51964246803: 663 backend, 6 skipped, 5 warnings; 53 coin-comparison; 46 frontend; JavaScript syntax passed.
 - [x] PostgreSQL migration run 51963895259 passed on code commit 4917f8717a26f2869d185ca904dbbc3ab4af2faf; no schema changes followed.
-- [ ] Create stacked draft PR #236 and obtain owner review after prerequisite PR #235.
+- [x] Opened stacked draft PR #236 (mergeable against PR #235 branch); owner review/approval still pending.
 - [ ] Durable cooldown/job storage remains unresolved on Render Free; browser loop is not a background scheduler.
 
 ---
