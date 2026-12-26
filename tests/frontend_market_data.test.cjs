@@ -619,3 +619,20 @@ test("CoinLore identity resolver refuses incomplete or mismatched catalogue resu
   );
 });
 
+
+
+test("USD-M whole-market signal scanner is manually triggered and exposes truthful coverage", () => {
+  assert.match(html, /AI Futures Signals/);
+  assert.match(html, /id="futures-scan-run"/);
+  assert.match(html, /id="futures-scan-eligible"/);
+  assert.match(html, /id="futures-scan-scanned"/);
+  assert.match(html, /id="futures-scan-coverage"/);
+  assert.match(html, /id="futures-scan-failed"/);
+  assert.match(source, /function runFuturesSignalScan\(\)/);
+  assert.match(source, /\/api\/v1\/signals\/binance-futures\/scan\?limit=50/);
+  assert.match(source, /intentionally not auto-started on page load/);
+  assert.match(source, /No estimated progress percentage is displayed/);
+  assert.match(source, /futures-chart-link/);
+  assert.match(html, /Spot data is never substituted/);
+  assert.match(cssForTest, /\.futures-scan-results/);
+});

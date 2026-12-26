@@ -21,3 +21,5 @@ Date: 26 December 2026.
 Mocked tests do not establish Binance availability or production freshness. A real provider-backed scan remains a separate release gate.
 
 - Added tests for open-candle exclusion, missing intervals, timeframe boundary mismatch, stale candles, and all four Binance restriction codes (403/418/429/451). Exact-head CI for this added set is pending.
+
+- Added frontend assertions that the Futures panel is manual-trigger only, displays eligible/scanned/coverage/failure counts, has no invented progress percentage, and links to the existing candlestick page. Exact-head CI pending.

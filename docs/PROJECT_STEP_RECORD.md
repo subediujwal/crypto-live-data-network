@@ -1529,3 +1529,7 @@ Known gaps:
 ## 2026-12-26 — finality and provider restriction test expansion
 - Added explicit tests for open candle rejection, candle gaps, timeframe misalignment, stale candles and HTTP 403/418/429/451 fail-closed behavior.
 - Exact-head CI pending.
+
+## 2026-12-26 — frontend scanner regression coverage
+- Added Node regression assertions for the homepage USD-M Futures panel, manual-only execution, coverage/failure metrics, no fabricated progress, and candlestick navigation.
+- Exact-head CI pending.
