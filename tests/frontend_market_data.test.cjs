@@ -522,3 +522,15 @@ test("coin drawer leaves links and modified clicks to native browser navigation"
   assert.ok(drawer.includes("if(e.target.closest(\"a[href],button,input,select,textarea,[contenteditable='true']\"))return;"));
   assert.ok(drawer.includes("if(e.target.closest?.(\"a[href],button,input,select,textarea,[contenteditable='true']\"))return;"));
 });
+
+
+const coinDetailSource = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+
+test("coin detail comparison loader, timeframe controls and signal eligibility gate are wired", () => {
+  assert.match(coinDetailSource, /async function loadComparison\(id,n\)/);
+  assert.match(coinDetailSource, /function comparisonLine\(values,label\)/);
+  assert.match(coinDetailSource, /function onComparisonTimeframe\(event\)/);
+  assert.match(coinDetailSource, /data-cd-timeframe/);
+  assert.match(coinDetailSource, /s\.signal_eligible===true/);
+  assert.match(coinDetailSource, /s\.research_status==="insufficient_data"/);
+});
