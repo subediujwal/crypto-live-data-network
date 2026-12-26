@@ -316,3 +316,24 @@ def test_concurrent_owner_login_attempts_are_reserved_atomically(monkeypatch):
     with main._SCANNER_LOGIN_LOCK:
         assert len(main._SCANNER_LOGIN_ATTEMPTS["concurrent-client"]) == 5
         main._SCANNER_LOGIN_ATTEMPTS.clear()
+
+
+def test_six_successful_owner_logins_do_not_trigger_failed_login_throttle(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setenv("SCANNER_SESSION_SECRET", SESSION_SECRET)
+    monkeypatch.setenv("SCANNER_OWNER_PASSWORD", OWNER_PASSWORD)
+    with main._SCANNER_LOGIN_LOCK:
+        main._SCANNER_LOGIN_ATTEMPTS.clear()
+
+    with TestClient(main.app, base_url="https://testserver") as client:
+        headers = {"Origin": "https://testserver", "X-Requested-With": "XMLHttpRequest"}
+        for _ in range(6):
+            response = client.post(
+                "/api/v1/scanner/auth/login",
+                json={"password": OWNER_PASSWORD},
+                headers=headers,
+            )
+            assert response.status_code == 200
+
+    with main._SCANNER_LOGIN_LOCK:
+        assert not main._SCANNER_LOGIN_ATTEMPTS
