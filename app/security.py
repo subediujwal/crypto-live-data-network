@@ -234,5 +234,3 @@ class AccessControlMiddleware:
             return
 
         await self.app(scope, receive, send)
-        self._clear_failed_attempts(scope)
-        await self.app(scope, receive, send)
