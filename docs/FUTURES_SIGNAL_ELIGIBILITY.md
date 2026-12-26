@@ -22,4 +22,4 @@ SELL is the mirrored bearish condition:
 Anything incomplete, stale, unaligned, invalid, missing required evidence, or directionally mixed returns WAIT or unavailable. It does not relax quality requirements or substitute another provider.
 
 ## Critical limitations
-Thresholds are transparent starting hypotheses, not empirically optimized or validated. A candidate is not a probability estimate or proof of positive expectancy. The rules must be evaluated with point-in-time, fee/slippage-aware out-of-sample backtests before being described as reliable. This module does not generate entries/exits and is not wired to the live API.
+Thresholds are transparent starting hypotheses, not empirically optimized or validated. A candidate is not a probability estimate or proof of positive expectancy. The rules must be evaluated with point-in-time, fee/slippage-aware out-of-sample backtests before being described as reliable. This module does not generate entries/exits. It is now invoked by the explicitly gated private USD-M Futures scan job API; that integration does not make the ruleset live-verified or empirically validated.
