@@ -39,12 +39,13 @@ def ticker(symbol, volume=2_000_000, price=1.0, change=2.0):
 
 
 def run(assets=None, markets=None, tickers=None, **kwargs):
+    snapshot_received_at = kwargs.pop("snapshot_received_at", SNAPSHOT)
     return screen_spot_universe(
         assets if assets is not None else [asset("1", "Bitcoin", "BTC")],
         markets if markets is not None else [market("BTCUSDT", "BTC")],
         tickers if tickers is not None else [ticker("BTCUSDT")],
         venue="binance",
-        snapshot_received_at=SNAPSHOT,
+        snapshot_received_at=snapshot_received_at,
         now=NOW,
         **kwargs,
     )
