@@ -1496,6 +1496,8 @@ def _analyze_market_universe_impl(
         candidates = []
     candle_bundles: dict[str, list[dict]] = {}
     candle_bundles_lock = threading.Lock()
+    provider_halted = threading.Event()
+    provider_halt_details = {"status": None, "reason": None, "retry_after": None}
 
     def unavailable_row(symbol: str, interval: str, message: str) -> dict:
         return {
@@ -1515,9 +1517,18 @@ def _analyze_market_universe_impl(
         """Fetch completed 15m/1h/4h/1d candles with a fresh server-time reference per interval."""
         rows = []
         for interval in ("15m", "1h", "4h", "1d"):
+            if provider_halted.is_set():
+                rows.append(unavailable_row(
+                    symbol, interval,
+                    "Binance provider circuit breaker is open; no further upstream requests were sent."
+                ))
+                continue
             try:
                 server_time_ms = binance_adapter.get_server_time_ms(force_refresh=True)
             except ExchangeDataError as exc:
+                if exc.status_code in (403, 418, 429, 451):
+                    provider_halt_details.update({"status": exc.status_code, "reason": str(exc), "retry_after": exc.retry_after})
+                    provider_halted.set()
                 rows.append(unavailable_row(
                     symbol, interval, f"Binance exchange server time unavailable: {exc}"
                 ))
@@ -1546,6 +1557,9 @@ def _analyze_market_universe_impl(
                 ][-200:]
                 rows.append(candle_row)
             except ExchangeDataError as exc:
+                if exc.status_code in (403, 418, 429, 451):
+                    provider_halt_details.update({"status": exc.status_code, "reason": str(exc), "retry_after": exc.retry_after})
+                    provider_halted.set()
                 rows.append(unavailable_row(
                     symbol, interval, f"Binance {interval} candles unavailable: {exc}"
                 ))
@@ -1739,9 +1753,17 @@ def _analyze_market_universe_impl(
 
         trade_observation = None
         trade_error = None
-        try:
-            trade_observation = binance_adapter.get_recent_trade(symbol, max_age_seconds=30)
-        except ExchangeDataError as exc:
+        if provider_halted.is_set():
+            trade_error = {
+                "exchange": "binance",
+                "error": "Provider circuit breaker is open; final trade verification was skipped.",
+                "upstream_status": provider_halt_details.get("status"),
+                "retry_after": provider_halt_details.get("retry_after"),
+            }
+        else:
+            try:
+                trade_observation = binance_adapter.get_recent_trade(symbol, max_age_seconds=30)
+            except ExchangeDataError as exc:
             trade_error = {
                 "exchange": "binance",
                 "error": str(exc),
