@@ -26,6 +26,7 @@ from app.analysis.universe_pipeline import analyze_liquidity_shortlist
 from app.analysis.scan_coverage import build_scan_coverage
 from app.analysis.scanner_backtest import run_walk_forward_backtest
 from app.cache import TTLCache
+from app.provider_data_use import provider_data_use_gate_status
 from app.security import AccessControlMiddleware
 from app.request_budget import GlobalRequestBudgetMiddleware
 from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
@@ -44,6 +45,42 @@ app = FastAPI(
     description="Source-aware cryptocurrency market data, technical analysis, and AI-friendly JSON APIs. Venue identity and timestamp semantics are preserved.",
     version="0.5.0",
 )
+
+
+def _provider_data_error_status(exc, default: int = 503) -> int:
+    if getattr(exc, "status_code", None) == 451:
+        return 451
+    if getattr(exc, "status_code", None) in (418, 429):
+        return 503
+    return default
+
+
+@app.exception_handler(CoinLoreDataError)
+async def coinlore_data_error_handler(request: Request, exc: CoinLoreDataError):
+    return JSONResponse(
+        status_code=_provider_data_error_status(exc),
+        content={
+            "source": "coinlore",
+            "error": str(exc),
+            "upstream_status": exc.status_code,
+            "data_status": "unavailable",
+        },
+        headers={"Cache-Control": "no-store", "Pragma": "no-cache"},
+    )
+
+
+@app.exception_handler(CoinPaprikaDataError)
+async def coinpaprika_data_error_handler(request: Request, exc: CoinPaprikaDataError):
+    return JSONResponse(
+        status_code=_provider_data_error_status(exc),
+        content={
+            "source": "coinpaprika",
+            "error": str(exc),
+            "upstream_status": exc.status_code,
+            "data_status": "unavailable",
+        },
+        headers={"Cache-Control": "no-store", "Pragma": "no-cache"},
+    )
 binance_adapter = BinanceSpotAdapter()
 binance_futures_research_adapter = BinanceFuturesResearchAdapter()
 coinbase_adapter = CoinbaseAdapter()
@@ -166,7 +203,7 @@ def coin_page(symbol: str):
 
 def _upstream_http_error(exc: ExchangeDataError, source: str) -> HTTPException:
     headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
-    status_code = 503 if exc.status_code in (418, 429) else 502
+    status_code = 451 if exc.status_code == 451 else (503 if exc.status_code in (418, 429) else 502)
     return HTTPException(
         status_code=status_code,
         detail={
@@ -422,6 +459,13 @@ def data_quality() -> dict:
             "for cloud hosting, relaying and ChatGPT/third-party processing has not been verified."
         ),
         "sources_configured": 7,
+        "provider_data_use_gates": [
+            provider_data_use_gate_status(provider)
+            for provider in (
+                "binance_spot", "binance_futures", "coinbase", "bybit",
+                "kraken", "coinpaprika", "coinlore",
+            )
+        ],
         "sources": [
             {"exchange": "binance", "status": "configured_not_checked", "live_verified": False,
              "data_use_status": "not_cleared",
