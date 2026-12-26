@@ -1596,3 +1596,13 @@ Known gaps:
 - Merged PR: https://github.com/subediujwal/crypto-live-data-network/pull/155 (merge commit `bdacb0103db71be2f15f9b0dcfaf1eeb2bd9afd2`)
 - Previous draft PR #143 is superseded by PR #155 and must not be merged.
 - No live whole-market scan or production deployment has been verified.
+
+
+## 2026-12-26 — Binance USD-M Futures scanner integration checkpoint
+- Preserved current main's Binance Spot universe scanner, durable scan-job workflow, API routes and frontend changes.
+- Added a separate USD-M Futures scanner module reusing the existing Futures adapter and indicators.
+- Added an owner-authenticated, default-disabled `GET /api/v1/signals/binance-futures/scan` endpoint; both `BINANCE_DATA_ACCESS_ENABLED` and `BINANCE_FUTURES_SCANNER_ENABLED` must be explicitly enabled, and a strong owner password is required.
+- Added a strict shared request budget and a manually triggered Futures homepage panel with explicit market type, data provenance, coverage, failure count, score components, conflicts and chart navigation.
+- Added regression tests for market discovery, completed candles, signal gating, provider restrictions, cache behavior, API access controls and frontend behavior.
+- Reviewed Binance API Market Data Terms v1.0 (4 December 2026); hosted output remains disabled until written data-hosting permission is obtained.
+- No Render environment variables, secrets, repository visibility, merge or production deployment were changed.

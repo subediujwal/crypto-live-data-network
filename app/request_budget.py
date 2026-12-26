@@ -37,6 +37,8 @@ class GlobalRequestBudgetRule:
 DEFAULT_GLOBAL_REQUEST_BUDGETS = (
     GlobalRequestBudgetRule("coin-research", "/api/v1/coin-research/", 6, 60),
     GlobalRequestBudgetRule("futures-research", "/api/v1/research/binance-futures/", 12, 60),
+    # A bounded scan can request up to 300 klines; share a strict process budget.
+    GlobalRequestBudgetRule("futures-signal-scan", "/api/v1/signals/binance-futures/scan", 2, 300, exact=True),
     # Catalogue screening is bounded separately from deep candle analysis.
     # The catalogue cache makes a modest per-minute allowance practical while
     # the expensive multi-timeframe analysis remains more tightly constrained.

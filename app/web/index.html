@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b1019"><meta name="description" content="Crypto Live Data Network — source-aware cryptocurrency market research and analytics.">
-<title>Crypto Live Data Network</title><link rel="stylesheet" href="/static/styles.css?v=whole-market-scanner-20261226">
+<title>Crypto Live Data Network</title><link rel="stylesheet" href="/static/styles.css?v=scanner-backtest-20261226">
 </head>
 <body>
 <header class="topbar app-topbar"><button id="resource-menu-toggle" class="menu-toggle" type="button" aria-label="Open website menu" aria-controls="resource-menu" aria-expanded="false">⋮</button><a class="brand" href="/" data-home><span class="brand-mark">CL</span><span>CRYPTO <b>LIVE DATA</b><small>NETWORK</small></span></a><div class="global-search-wrap"><span class="search-glyph" aria-hidden="true">⌕</span><input id="global-search" type="search" placeholder="Search coins, markets, research, exchanges…" autocomplete="off" aria-label="Search all website resources"><button id="global-search-clear" type="button" aria-label="Clear search">×</button><div id="global-search-results" class="global-search-results" role="listbox" aria-label="Search results" hidden></div></div><button class="home-top-button" type="button" data-home>Home</button><span class="status-pill"><i></i> API STATUS</span></header>
@@ -34,6 +34,25 @@
  <section class="home-research-band">
   <div><p class="eyebrow">RESEARCH WORKSPACE</p><h2>Go beyond the price.</h2><p>Inspect conditional scenarios, technical indicators, exchange candles and individual coin research—only when you request them.</p></div>
   <div class="home-research-actions"><button class="primary" type="button" data-open-view="market-signals">Market research ↗</button><button class="home-action-secondary" type="button" data-open-view="chart">Open charts ↗</button><button class="home-action-secondary" type="button" data-open-view="hourly-research">Hourly research ↗</button><button class="home-action-secondary" type="button" data-open-view="market-scanner">Whole-market scanner ↗</button></div>
+ </section>
+ <section class="home-futures-scanner" aria-labelledby="home-futures-title">
+  <div class="home-section-heading"><div><p class="eyebrow">BINANCE USD-M FUTURES · USDT PERPETUALS</p><h2 id="home-futures-title">AI Futures Signals</h2><p>Ranked by real 24-hour quote volume. Signals require completed 15m, 1h and 4h candles.</p></div>
+   <button id="futures-scan-run" class="primary" type="button">Scan Futures market</button>
+  </div>
+  <div id="futures-scan-status" class="futures-scan-status" role="status">Not started. A scan runs only when you request it.</div>
+  <div class="futures-scan-metrics">
+   <div><span>Eligible markets</span><b id="futures-scan-eligible">—</b></div>
+   <div><span>Successfully scanned</span><b id="futures-scan-scanned">—</b></div>
+   <div><span>Coverage</span><b id="futures-scan-coverage">—</b></div>
+   <div><span>BUY / SELL / WAIT</span><b id="futures-scan-counts">—</b></div>
+   <div><span>Failed / incomplete</span><b id="futures-scan-failed">—</b></div>
+  </div>
+  <div class="futures-scan-toolbar">
+   <label>Filter <select id="futures-scan-filter"><option value="ALL">All results</option><option value="BUY">BUY</option><option value="SELL">SELL</option><option value="WAIT">WAIT</option><option value="INSUFFICIENT_DATA">Insufficient data</option></select></label>
+   <label>Sort <select id="futures-scan-sort"><option value="ranked">Signal ranking</option><option value="volume">24h quote volume</option><option value="score">Evidence score</option></select></label>
+  </div>
+  <div id="futures-scan-results" class="futures-scan-results"><p class="home-empty">No scan results yet.</p></div>
+  <p class="home-data-note">Binance USD-M Futures public market data · Derivative analysis is CC BY-NC-SA 4.0 (attribution, non-commercial, share-alike) · not affiliated with or endorsed by Binance. Spot data is never substituted. The scanner is disabled until explicit provider enablement, written data-hosting permission and owner authentication are configured. Scores are evidence rankings, not profit probabilities.</p>
  </section>
  <div class="home-footnote"><span class="home-status-dot"></span> Research only · no automated trading or order execution. Missing, stale or unverified data remains clearly labelled.</div>
 </section>
@@ -126,4 +145,4 @@
 <section class="section" id="data-contract"><div class="section-head"><div><p class="eyebrow">05 / DATA CONTRACT</p><h2>Built for traceability</h2></div></div><div class="principles"><article><b>01</b><h3>Venue separation</h3><p>Each observation retains its exchange and native trading pair.</p></article><article><b>02</b><h3>Honest timestamps</h3><p>Source event time, candle boundaries and receipt time are never conflated.</p></article><article><b>03</b><h3>Explicit quality</h3><p>Unavailable, delayed, cached and unverified data are not presented as live.</p></article></div></section>
 </main><nav class="mobile-bottom-nav" aria-label="Quick navigation"><button type="button" data-home class="bottom-nav-active"><span>⌂</span>Home</button><button type="button" data-open-view="markets"><span>⌕</span>Search</button><button type="button" data-open-view="market-signals"><span>◈</span>Signals</button><button type="button" data-open-view="chart"><span>▥</span>Charts</button></nav><footer><span>CRYPTO LIVE DATA NETWORK</span><span>Research infrastructure · No automated trading</span><a href="/openapi.json">OpenAPI JSON ↗</a></footer>
 </main><nav class="mobile-bottom-nav" aria-label="Quick navigation"><button type="button" data-home class="bottom-nav-active"><span>⌂</span>Home</button><button type="button" data-open-view="markets"><span>⌕</span>Search</button><button type="button" data-open-view="market-signals"><span>◈</span>Signals</button><button type="button" data-open-view="market-scanner"><span>⌗</span>Scanner</button><button type="button" data-open-view="chart"><span>▥</span>Charts</button></nav><footer><span>CRYPTO LIVE DATA NETWORK</span><span>Research infrastructure · No automated trading</span><a href="/openapi.json">OpenAPI JSON ↗</a></footer>
-<script src="/static/app.js?v=whole-market-scanner-20261226" defer></script><script src="/static/coin-detail.js?v=coin-detail-20261226" defer></script></body></html>
+<script src="/static/app.js?v=scanner-backtest-20261226" defer></script><script src="/static/coin-detail.js?v=coin-detail-20261226" defer></script></body></html>

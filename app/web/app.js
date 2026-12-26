@@ -954,9 +954,10 @@ function renderScannerReport(report){
   const bias=String(tech.directional_research_bias||"unavailable").toUpperCase();
   const score=row.ranking_score!==null&&row.ranking_score!==undefined&&Number.isFinite(Number(row.ranking_score))?Number(row.ranking_score).toFixed(1):"—";
   const trend=key=>safe(tf[key]?.analysis?.trend||tf[key]?.analysis?.market_structure||tf[key]?.status||"—");
-  return '<tr><td><b>'+safe(row.symbol||"—")+'</b></td><td>'+safe(bias)+'</td><td>'+score+'</td><td>'+safe(rsLabel)+'</td><td>'+trend("15m")+'</td><td>'+trend("1h")+'</td><td>'+trend("4h")+'</td><td>'+trend("1d")+'</td><td>'+safe(tech.status||"unavailable")+'</td></tr>';
+  const symbol=String(row.symbol||"");
+  return '<tr><td><b>'+safe(symbol||"—")+'</b></td><td>'+safe(bias)+'</td><td>'+score+'</td><td>'+safe(rsLabel)+'</td><td>'+trend("15m")+'</td><td>'+trend("1h")+'</td><td>'+trend("4h")+'</td><td>'+trend("1d")+'</td><td>'+safe(tech.status||"unavailable")+'</td><td><button class="scanner-backtest-button" type="button" data-scanner-backtest="'+safe(symbol)+'">Backtest</button></td></tr>';
  }).join("");
- $("scanner-results").innerHTML=html||'<tr><td colspan="9" class="empty">No ranked results. Check the data-quality and provider coverage report below.</td></tr>';
+ $("scanner-results").innerHTML=html||'<tr><td colspan="10" class="empty">No ranked results. Check the data-quality and provider coverage report below.</td></tr>';
  const circuit=coverage.provider_circuit_breaker||{};
  const status=coverage.status||"partial";
  const limitations=Array.isArray(report.deep_analysis?.limitations)?report.deep_analysis.limitations.join(" "):"";
@@ -1061,3 +1062,84 @@ async function startWholeMarketScan(){
  }
 }
 if($("scanner-run"))$("scanner-run").addEventListener("click",startWholeMarketScan);
+
+
+let scannerBacktestBusy=false;
+async function runScannerBacktest(symbol){
+ if(scannerBacktestBusy)return;
+ scannerBacktestBusy=true;
+ const panel=$("scanner-backtest-result");
+ if(panel)panel.textContent="Running the 500-candle long-only Spot walk-forward baseline for "+symbol+"…";
+ try{
+  const report=await get("/api/v1/scanner/backtest/"+encodeURIComponent(symbol)+"?interval=1h&limit=500",{timeoutMs:90000});
+  const oos=report.out_of_sample||{};
+  const pct=value=>value===null||value===undefined?"n/a":Number(value).toFixed(2)+"%";
+  const number=value=>value===null||value===undefined?"n/a":Number(value).toFixed(2);
+  const folds=Array.isArray(report.walk_forward_folds)?report.walk_forward_folds.length:0;
+  if(panel)panel.textContent=
+   symbol+" · OUT-OF-SAMPLE "+number(oos.trade_count)+" trades · net return "+pct(oos.net_return_pct)+
+   " · win rate "+pct(oos.win_rate_pct)+" · profit factor "+number(oos.profit_factor)+
+   " · average trade "+pct(oos.average_return_pct)+" · max drawdown "+pct(oos.max_drawdown_pct)+
+   " · fees "+number(oos.fees_paid)+" · estimated slippage "+number(oos.slippage_estimated)+
+   " · "+folds+" walk-forward folds. "+(report.limitations||[]).join(" ");
+ }catch(error){
+  if(panel)panel.textContent="Backtest unavailable for "+symbol+": "+error.message+" No profitability claim is made.";
+ }finally{scannerBacktestBusy=false;}
+}
+if($("scanner-results"))$("scanner-results").addEventListener("click",event=>{
+ const button=event.target?.closest?.("[data-scanner-backtest]");
+ if(button)runScannerBacktest(button.getAttribute("data-scanner-backtest"));
+});
+
+/* User-triggered USD-M Futures scanner; intentionally not auto-started on page load. */
+let futuresScanReport=null;
+function futuresAgeLabel(ms){
+ const value=Number(ms);
+ return Number.isFinite(value)&&value>=0?(value<60000?Math.round(value/1000)+"s":Math.round(value/60000)+"m"):"age unavailable";
+}
+function renderFuturesScan(){
+ const report=futuresScanReport;
+ if(!report)return;
+ $("futures-scan-eligible").textContent=String(report.eligible_symbol_count??"—");
+ $("futures-scan-scanned").textContent=String(report.scanned_symbol_count??0)+" / "+String(report.selected_symbol_count??report.requested_symbol_count??"—");
+ $("futures-scan-coverage").textContent=(Number(report.coverage_pct)||0).toFixed(1)+"%";
+ const counts=report.signal_counts||{};
+ $("futures-scan-counts").textContent=[counts.BUY||0,counts.SELL||0,counts.WAIT||0].join(" / ");
+ $("futures-scan-failed").textContent=String(report.failed_symbol_count??"—");
+ const restriction=report.provider_restriction?.active?" · Binance restriction HTTP "+safe(report.provider_restriction.http_status)+"; requests stopped.":"";
+ $("futures-scan-status").textContent=String(report.status||"unknown").toUpperCase()+" · "+safe(report.started_at||"start unavailable")+" → "+safe(report.completed_at||"completion unavailable")+" · "+safe(report.cache_status||"cache unknown")+restriction;
+ const filter=$("futures-scan-filter").value,sort=$("futures-scan-sort").value;
+ let rows=Array.isArray(report.results)?report.results.slice():[];
+ if(filter!=="ALL")rows=rows.filter(row=>row.signal===filter);
+ if(sort==="volume")rows.sort((a,b)=>(Number(b.quote_volume_24h)||0)-(Number(a.quote_volume_24h)||0));
+ if(sort==="score")rows.sort((a,b)=>(Number(b.evidence_score)||0)-(Number(a.evidence_score)||0));
+ if(!rows.length){$("futures-scan-results").innerHTML='<p class="home-empty">No results match this filter. Check coverage and provider status above.</p>';return;}
+ $("futures-scan-results").innerHTML=rows.map(row=>{
+  const timeframe=frame=>{const item=row.timeframes?.[frame];const a=item?.analysis||{};return '<div><b>'+frame+'</b><span>'+safe(a.direction||item?.status||"unavailable")+'</span><small>EMA '+safe(a.trend_direction||"—")+' · momentum '+safe(a.momentum_direction||"—")+'</small><small>RSI '+(Number.isFinite(Number(a.rsi_14))?Number(a.rsi_14).toFixed(1):"—")+' · MACD '+(Number.isFinite(Number(a.macd_histogram))?Number(a.macd_histogram).toPrecision(4):"—")+' · RV '+(Number.isFinite(Number(a.relative_volume))?Number(a.relative_volume).toFixed(2)+"x":"—")+'</small><small>Breakout '+safe(a.breakout||"—")+' · structure '+safe(a.market_structure||"—")+'</small><small>Support '+safe((a.support_levels||[]).join(", ")||"—")+' · resistance '+safe((a.resistance_levels||[]).join(", ")||"—")+'</small><small>Age '+futuresAgeLabel(item?.data_age_ms)+'</small></div>';};
+  const signal=String(row.signal||"INSUFFICIENT_DATA");
+  const price=Number.isFinite(Number(row.last_price))?fmt(row.last_price,"USDT"):"—";
+  const volume=Number.isFinite(Number(row.quote_volume_24h))?new Intl.NumberFormat("en-US",{notation:"compact",maximumFractionDigits:2}).format(row.quote_volume_24h)+" USDT":"—";
+  const tickerAge=futuresAgeLabel(Date.now()-Number(row.ticker_close_time));
+  const components=row.score_components||{};
+  const componentText="Trend "+(Number(components.trend_alignment)||0).toFixed(1)+" · Momentum "+(Number(components.momentum_alignment)||0).toFixed(1)+" · Volume "+(Number(components.relative_volume_support)||0).toFixed(1);
+  const conflicts=["15m","1h","4h"].flatMap(frame=>(row.timeframes?.[frame]?.analysis?.conflicting_indicators||[]).map(reason=>frame+": "+reason));
+  const chartLink="/coin/"+encodeURIComponent(String(row.symbol||""));
+  return '<article class="futures-signal-card"><div class="futures-signal-head"><div><b>'+safe(row.symbol)+'</b><small>Binance USD-M Futures · '+safe(row.market_type||"USDT perpetual")+'</small></div><span class="futures-signal-state '+signal.toLowerCase()+'">'+safe(signal)+'</span></div><div class="futures-signal-price"><strong>'+price+'</strong><span>24h ticker last price</span><span>24h quote volume '+volume+'</span><span>Ticker age '+tickerAge+'</span><span>Evidence score '+(Number.isFinite(Number(row.evidence_score))?Number(row.evidence_score).toFixed(1):"—")+'</span><span>'+safe(componentText)+'</span></div><div class="futures-signal-timeframes">'+timeframe("15m")+timeframe("1h")+timeframe("4h")+'</div><p>'+safe(row.signal_reason||"No signal explanation returned.")+'</p><p class="futures-signal-conflicts">Conflicts: '+safe(conflicts.join(" · ")||"None reported")+'</p><a class="futures-chart-link" href="'+chartLink+'" target="_blank" rel="noopener">Open candlestick chart ↗</a></article>';
+ }).join("");
+}
+async function runFuturesSignalScan(){
+ const button=$("futures-scan-run");if(!button||button.disabled)return;
+ button.disabled=true;button.textContent="Scanning…";
+ $("futures-scan-status").textContent="Requesting exchange metadata and completed candles. No estimated progress percentage is displayed.";
+ $("futures-scan-results").innerHTML='<p class="home-empty">Scanning the selected Futures universe. Results will appear when the bounded request completes.</p>';
+ try{
+  futuresScanReport=await get("/api/v1/signals/binance-futures/scan?limit=50",{timeoutMs:100000});
+  renderFuturesScan();
+ }catch(error){
+  $("futures-scan-status").textContent="Scan unavailable: "+error.message;
+  $("futures-scan-results").innerHTML='<p class="home-empty">No verified results are available. Check provider permission, owner authentication and retry-after information before requesting another scan.</p>';
+ }finally{button.disabled=false;button.textContent="Refresh Futures scan";}
+}
+if($("futures-scan-run"))$("futures-scan-run").addEventListener("click",runFuturesSignalScan);
+if($("futures-scan-filter"))$("futures-scan-filter").addEventListener("change",renderFuturesScan);
+if($("futures-scan-sort"))$("futures-scan-sort").addEventListener("change",renderFuturesScan);

@@ -1,0 +1,32 @@
+# Binance USD-M Futures Scanner Architecture
+
+## Data flow
+1. Read Binance USD-M server time and validate clock skew.
+2. Read `/fapi/v1/exchangeInfo`; retain only TRADING/PERPETUAL/USDT markets with valid base/symbol identity.
+3. Read `/fapi/v1/ticker/24hr`; require unique, finite quote volume and last price, plus a recent ticker close timestamp.
+4. Rank eligible symbols by 24-hour quote volume; select at most 100 (default 50).
+5. Fetch 200 completed klines for 15m, 1h and 4h with bounded concurrency.
+6. Validate timestamp alignment, finality, OHLCV integrity, duplicate/gap detection, minimum history and freshness.
+7. Reuse repository indicators for EMA, RSI, MACD, ATR, breakout/structure, support/resistance and relative volume.
+8. BUY/SELL requires all three completed timeframes to agree, score >=90, relative volume >=0.8 on each interval, and no opposing breakout/EMA conflict. Otherwise WAIT, INSUFFICIENT_DATA or UNAVAILABLE.
+
+## Controls
+- Three concurrent kline requests maximum.
+- 90-second scan work budget.
+- Shared API budget: two scan requests per five-minute window.
+- 60-second process-local cache, keyed by requested scan limit.
+- Existing Futures adapter timeout and cooldown; no provider rotation.
+- No per-symbol funding/OI enrichment in the first pass.
+- Synchronous process-local execution only; no durable queue or persistent cache.
+- **Disabled by default:** `BINANCE_FUTURES_SCANNER_ENABLED=false`. Enabling requires written Binance data-hosting permission and owner Basic authentication (`APP_ACCESS_PASSWORD` >=16 characters; optional `APP_ACCESS_USERNAME`). No secret values are committed.
+
+## Signal contract
+- BUY/SELL: 15m/1h/4h agree, evidence score >=90, each timeframe relative volume >=0.8, and no opposing breakout/EMA conflict.
+- WAIT: valid candles exist but alignment, score, volume or breakout consistency is insufficient.
+- INSUFFICIENT_DATA: one or more required timeframe bundles fail candle validation.
+- UNAVAILABLE: required provider data cannot be obtained.
+
+Scores are heuristic evidence rankings, not win probabilities. No entries, stops or targets are produced in this first pass.
+
+## Data licence gate
+Binance API Market Data Terms v1.0 (4 December 2026) apply to public data and derived indicators. Clause 4.3 restricts hosting derivative feeds; clause 4.5 requires attribution and CC BY-NC-SA 4.0 for redistributed derivative work; clause 7.2 forbids rate-limit circumvention. Do not enable hosted scanner output without written clearance. Official terms: https://bin.bnbstatic.com/static/cms/cg08ou2ak0tn7mcplvfg/file/357e770240217327e18cb0709bffb5012253c00efaa7b52eb96add4d2fdb99c9.pdf
