@@ -64,3 +64,13 @@ This follow-up evaluates the additional findings supplied from the Claude audit 
 6. Browser/mobile expiry, logout, and owner re-login acceptance testing remains outstanding.
 
 No merge, production deployment, Render configuration change, secret change, provider permission change, or live provider scan was performed.
+
+## Verification addendum — 2026-12-27
+
+The follow-up frontend authentication retry regression test was corrected and committed at `023f8e2af357f25ec8106c360450cf3128b1849e`. It exercises expired owner-session recovery for both protected GET and POST requests, including same-origin credentials and exactly one retry after a successful owner login.
+
+Both workflows completed successfully on this exact PR head:
+- Tests run `52017357506`: JavaScript syntax, coin-comparison regressions, backend tests, and frontend market-data regressions all passed.
+- PostgreSQL scan-job migrations run `52017357380`: migration application, SQLite/PostgreSQL outage and concurrency tests, schema/constraint verification, and idempotent rerun all passed.
+
+This supersedes the earlier exact-head CI references above for the current PR head. It does not resolve the release blockers: no production API smoke test, owner-secret configuration verification, provider-use clearance, browser/mobile acceptance test, merge, or deployment has occurred. PR #249 remains draft and unmerged.
