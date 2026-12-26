@@ -187,10 +187,10 @@ class BinanceSpotAdapter:
             raise ExchangeDataError("Binance returned malformed JSON.") from exc
 
     def get_server_time_ms(
-        require_provider_clearance("binance", ExchangeDataError)
         self, timeout_seconds: float | None = None, *, force_refresh: bool = False
     ) -> int:
         """Return Binance server time; optionally bypass the short cache for validation."""
+        require_provider_clearance("binance", ExchangeDataError)
         if not isinstance(force_refresh, bool):
             raise ValueError("force_refresh must be a boolean.")
         if timeout_seconds is not None and (
