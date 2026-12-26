@@ -58,11 +58,11 @@ def test_futures_scan_route_queues_private_job_with_bounded_payload(monkeypatch)
             self.payload = None
             self.request_key = None
 
-        def create_or_get(self, payload, request_key=None):
         def get_provider_cooldown(self, provider):
             assert provider == "binance_futures"
             return None
 
+        def create_or_get(self, payload, request_key=None):
             self.payload = payload
             self.request_key = request_key
             return {"scan_id": "12345678-1234-1234-1234-123456789abc", "state": "queued"}, True
@@ -235,11 +235,11 @@ def test_futures_scan_route_derives_default_weight_budget_from_pair_count(monkey
     class Store:
         payload = None
 
-        def create_or_get(self, payload, request_key=None):
         def get_provider_cooldown(self, provider):
             assert provider == "binance_futures"
             return None
 
+        def create_or_get(self, payload, request_key=None):
             self.payload = payload
             return {"scan_id": "12345678-1234-1234-1234-123456789abc", "state": "queued"}, False
 
