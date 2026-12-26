@@ -91,13 +91,14 @@ def _normalize_candles(rows: Iterable[dict], interval: str) -> tuple[list[dict],
             **values,
         })
     for index in range(1, len(candles)):
-        delta = candles[index]["open_time_ms"] - candles[index - 1]["open_time_ms"]
-        if delta <= 0:
+        if candles[index]["open_time_ms"] <= candles[index - 1]["open_time_ms"]:
             errors.append("duplicate_or_out_of_order_candle_open_time")
             break
-        if delta != step:
-            errors.append("missing_or_misaligned_candle_interval")
-            break
+    if not errors:
+        for index in range(1, len(candles)):
+            if candles[index]["open_time_ms"] - candles[index - 1]["open_time_ms"] != step:
+                errors.append("missing_or_misaligned_candle_interval")
+                break
     return candles, errors
 
 
