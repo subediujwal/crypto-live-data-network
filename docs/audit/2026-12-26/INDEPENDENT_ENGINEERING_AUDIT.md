@@ -333,3 +333,14 @@ No Render setting, environment variable, secret, billing plan, disk, database, m
 ### D1. Canonical backtester is not yet exposed through the application
 
 A direct source inspection of `app/main.py` at PR #188's head (`fix/consolidate-futures-backtest-engines`) found no import or call to `run_usdm_futures_backtest`, and PR #188 changes no API route or frontend file. The canonical backtester is therefore currently a tested Python research module, not a user-accessible API/dashboard capability in this branch. This is not a defect if the intended first release is offline/library-only; if the product requirement includes user-triggered backtests, a separately reviewed, bounded, private-mode API/UI integration is still required. Do not imply the deployed site currently offers this backtest.
+
+
+### D2. Exact-head test totals for PR #188
+
+The successful GitHub Actions push run on PR #188 head `3838e937009227418c8c2d9c6c0539205cd463f4` was inspected at the job-log level. It reports:
+- `tests/test_coin_comparison.py`: 53 passed, 5 warnings.
+- Full backend `pytest -q`: 592 passed, 5 warnings.
+- Frontend market-data regressions: 45 tests passed.
+- The workflow also completed frontend JavaScript syntax validation.
+
+The warnings include dependency/API deprecation notices; they did not fail this run. This is exact-head CI evidence only, not live-provider or production evidence.
