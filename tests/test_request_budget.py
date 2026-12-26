@@ -93,6 +93,7 @@ def test_default_budgets_cover_expensive_routes_not_health_or_status():
     expected = {
         ("coin-research", "/api/v1/coin-research/"),
         ("futures-research", "/api/v1/research/binance-futures/"),
+        ("futures-detail-candles", "/api/v1/futures/"),
         ("market-universe-scan", "/api/v1/research/universe/scan"),
         ("market-universe-analysis", "/api/v1/research/universe/analyze"),
         ("durable-scanner-job", "/api/v1/scanner/scan"),
