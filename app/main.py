@@ -2425,7 +2425,7 @@ def create_scanner_job(
         "max_deep_candidates": max_deep_candidates,
         "universe_limit": universe_limit,
     }
-    store, worker = _ensure_scan_job_worker()
+    store, worker = _require_scan_job_store()
     try:
         job, created = store.create_or_get(
             payload, request_key=_namespaced_scanner_request_key("spot", request_key)
@@ -2497,7 +2497,7 @@ def create_usdm_futures_scanner_job(
         "request_weight_budget": request_weight_budget,
         "benchmark_symbol": normalized_benchmark,
     }
-    store, worker = _ensure_scan_job_worker()
+    store, worker = _require_scan_job_store()
     try:
         job, created = store.create_or_get(
             payload, request_key=_namespaced_scanner_request_key("binance_usdm_futures", request_key)
@@ -2600,7 +2600,7 @@ def get_scanner_job_result(scan_id: str):
         raise HTTPException(status_code=404, detail="Not found.")
     if not re.fullmatch(r"[0-9a-fA-F-]{36}", scan_id):
         raise HTTPException(status_code=422, detail="Invalid scan ID.")
-    store, _ = _ensure_scan_job_worker()
+    store, _ = _require_scan_job_store()
     job = store.get(scan_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Scan job not found.")
@@ -2639,7 +2639,7 @@ def backtest_futures_scan_result(
     if not re.fullmatch(r"[A-Z0-9]{5,20}", normalized_symbol):
         raise HTTPException(status_code=422, detail="Invalid USD-M Futures symbol.")
 
-    store, _ = _ensure_scan_job_worker()
+    store, _ = _require_scan_job_store()
     job = store.get(scan_id)
     if job is None or job.get("scanner_type") != "binance_usdm_futures":
         raise HTTPException(status_code=404, detail="Futures scan job not found.")
