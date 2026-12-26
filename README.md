@@ -19,6 +19,10 @@ This purpose does not make every provider's terms automatically permissive. Dist
 ## Current implementation
 The FastAPI service provides a responsive dashboard, a CoinPaprika-ranked Top 100 table with labelled CoinLore fallback, a keyless CoinLore global asset catalogue and search, individual asset research profiles, Binance Spot ticker and OHLCV candles, Coinbase public OHLCV candles, and deterministic technical analysis. The old Top 10,000 browser directory and its Gainers/Losers pages are retired; the backend Top 10,000 snapshot remains optional. Both venues remain independent. Ticker/candle timestamps are interpreted according to the source contract; the API deliberately keeps `live_verified=false` because the implemented endpoints do not establish latest-trade freshness.
 
+## AI collaboration
+
+AI-assisted development and review roles are documented in [docs/AI_COLLABORATION_AGREEMENT.md](docs/AI_COLLABORATION_AGREEMENT.md). Repository-wide coding-agent instructions are in [AGENTS.md](AGENTS.md). DeepSeek is the designated quantitative/code-review partner; Claude is no longer on the active roster. This documentation does not imply an API integration or completed review.
+
 ## Run locally
 Requirements: Python 3.11+.
 ```bash
