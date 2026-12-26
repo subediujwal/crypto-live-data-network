@@ -150,6 +150,18 @@ The on-demand Market Research & Signals workspace analyses a selected Binance Sp
 Binance Spot data attribution and license links are displayed in the workspace. The data and derived research are for non-commercial use under the reviewed CC BY-NC-SA 4.0 terms; commercial/monetized use requires separate written licensing permission. CoinPaprika Free customer-facing redistribution scope remains a separate release gate.
 
 
+### Decision field semantics for the universe analysis API
+
+The private `POST /api/v1/research/universe/analyze` response contains a top-level `decision` summary and per-candidate `final_verification` reports. These fields must not be interpreted as interchangeable:
+
+- Top-level `decision.signal` is the aggregate research direction (`BUY`, `SELL`, or `HOLD`). It is a conditional research hypothesis, not an order, investment recommendation, or probability of profit.
+- Top-level `decision.signal_eligible` is the publication-eligibility gate. In the current implementation it is explicitly `false` for every aggregate decision. A `BUY` or `SELL` value therefore does **not** mean an eligible/published setup.
+- Per-candidate `final_verification.signal` is the result of the candidate's conditional same-venue candle and recent-trade checks. It is still research output, not a trade instruction.
+- Per-candidate `final_verification.research_status` describes the verification outcome (for example, `no_opportunity` or `not_eligible_for_final_trade_check`). Do not assume a `verified_setup` status exists: the current API does not publish eligible setups.
+- `execution_enabled` and `is_trading_signal` remain false. There is no order execution.
+
+Consumers must not display a `BUY`/`SELL` direction as an eligible setup unless the API contract is deliberately changed, tested, and the eligibility gate is true. In the current version, treat every aggregate decision as non-publishable research context.
+
 ## Provider licensing gate
 
 Public display rights for the current CoinPaprika and CoinLore aggregated data are not marked cleared. CoinPaprika Free is personal-use only and customer-facing redistribution requires Enterprise; CoinLore's API documentation says free with attribution, but its Terms of Use prohibit redistribution without express written consent. No paid plan is authorized. See `docs/DATA_CONTRACT.md` and the completion checklist before any public release.
