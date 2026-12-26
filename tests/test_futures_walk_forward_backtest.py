@@ -245,7 +245,9 @@ def test_funding_event_for_different_symbol_is_rejected():
         "funding_rate": 0.001,
         "mark_price": 100,
     }
-    result = backtest.run_usdm_futures_walk_forward_backtest(rows, symbol="BTCUSDT", funding_events=[event])
+    result = backtest.run_usdm_futures_walk_forward_backtest(
+        rows, symbol="BTCUSDT", funding_events=[event], target_r_multiple=0.5
+    )
     assert result["status"] == "invalid_data"
 
 
