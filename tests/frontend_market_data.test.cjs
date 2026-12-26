@@ -666,3 +666,99 @@ test("Futures scan summary keeps BUY, SELL, WAIT, unavailable, candle coverage a
   assert.match(source, /signals_wait/);
   assert.match(source, /coverage\.unavailable/);
 });
+
+
+test("continuous scanner waits for the full provider cooldown plus the 60-second safety buffer", () => {
+  const loopStart = source.indexOf("let scannerCooldownTimer=null;");
+  const loopEnd = source.indexOf("\nfunction setScannerStartVisible", loopStart);
+  assert.notEqual(loopStart, -1, "scanner cooldown and automatic-loop controller must exist");
+  assert.notEqual(loopEnd, -1, "automatic-loop controller must be complete");
+  const controllerSource = source.slice(loopStart, loopEnd);
+  assert.match(controllerSource, /const SCANNER_AUTO_LOOP_BUFFER_SECONDS=60/);
+
+  function createHarness(cooldownSeconds) {
+    let now = 100000;
+    let nextTimerId = 0;
+    const timers = new Map();
+    const starts = [];
+    const messages = [];
+    const statuses = [];
+    class FakeDate extends Date {
+      static now() { return now; }
+    }
+    const context = {
+      Date: FakeDate,
+      setTimeout(callback, delay) {
+        const id = ++nextTimerId;
+        timers.set(id, { callback, delay });
+        return id;
+      },
+      clearTimeout(id) { timers.delete(id); },
+      scannerActiveJobId: null,
+      $: () => ({ hidden: false }),
+      scannerSetStatus: value => statuses.push(value),
+      scannerMessage: value => messages.push(value),
+      setScannerStartVisible: () => {},
+      startWholeMarketScan: options => starts.push(options),
+    };
+    vm.runInNewContext(controllerSource, context);
+    vm.runInNewContext(
+      "setScannerAutoLoopEnabled(true); scheduleNextScannerCycle(" + cooldownSeconds + ", 418);",
+      context
+    );
+    const deadline = now + (cooldownSeconds + 60) * 1000;
+    return {
+      timers, starts, messages, statuses, deadline,
+      advanceTo(value) { now = value; },
+      runNextTimer() {
+        const entry = timers.entries().next().value;
+        assert.ok(entry, "expected a scheduled one-shot timer");
+        timers.delete(entry[0]);
+        entry[1].callback();
+      },
+      stop() {
+        vm.runInNewContext(
+          'stopScannerAutoLoop("Stopped by test");',
+          context
+        );
+      },
+    };
+  }
+
+  for (const cooldownSeconds of [0, 120, 900]) {
+    const h = createHarness(cooldownSeconds);
+    h.advanceTo(h.deadline - 1);
+    h.runNextTimer();
+    assert.equal(h.starts.length, 0, "must not restart before cooldown plus buffer");
+    h.advanceTo(h.deadline);
+    h.runNextTimer();
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.starts[0].automatic, true);
+  }
+});
+
+test("stopping continuous scanner clears its pending automatic restart", () => {
+  const loopStart = source.indexOf("let scannerCooldownTimer=null;");
+  const loopEnd = source.indexOf("\nfunction setScannerStartVisible", loopStart);
+  const controllerSource = source.slice(loopStart, loopEnd);
+  const timers = new Map();
+  let timerId = 0;
+  let starts = 0;
+  const context = {
+    Date,
+    setTimeout(callback, delay) { timers.set(++timerId, { callback, delay }); return timerId; },
+    clearTimeout(id) { timers.delete(id); },
+    scannerActiveJobId: null,
+    $: () => ({ hidden: false }),
+    scannerSetStatus: () => {},
+    scannerMessage: () => {},
+    setScannerStartVisible: () => {},
+    startWholeMarketScan: () => { starts++; },
+  };
+  vm.runInNewContext(controllerSource, context);
+  vm.runInNewContext("setScannerAutoLoopEnabled(true); scheduleNextScannerCycle(300, 418);", context);
+  assert.ok(timers.size > 0);
+  vm.runInNewContext('stopScannerAutoLoop("Stopped by test");', context);
+  assert.equal(timers.size, 0);
+  assert.equal(starts, 0);
+});
