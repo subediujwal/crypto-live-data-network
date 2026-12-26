@@ -1,0 +1,357 @@
+"""SQLite-backed durable scan-job records and a single-process worker.
+
+The database stores bounded request metadata and progress summaries only. The
+scanner's current monolithic analysis function cannot resume inside a candidate
+batch; interrupted jobs are safely retried from the beginning, at most twice.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import sqlite3
+import threading
+import time
+import uuid
+from typing import Callable
+
+SCHEMA_VERSION = 1
+MAX_PAYLOAD_BYTES = 32_768
+MAX_CHECKPOINT_BYTES = 16_777_216
+HEARTBEAT_SECONDS = 10
+STALE_AFTER_SECONDS = 60
+MAX_RESUMES = 2
+TERMINAL_STATES = {"completed", "failed", "cancelled"}
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _json_bytes(value: object, limit: int) -> str:
+    encoded = json.dumps(value, separators=(",", ":"), sort_keys=True)
+    if len(encoded.encode("utf-8")) > limit:
+        raise ValueError("Stored scan-job data exceeds the configured size limit.")
+    return encoded
+
+
+def _decode(value: str | None, default):
+    if not value:
+        return default
+    try:
+        return json.loads(value)
+    except (TypeError, ValueError):
+        return default
+
+
+class ScanJobStore:
+    """Thread-safe SQLite job store; safe for one application process/instance."""
+
+    def __init__(self, database_path: str | None = None):
+        configured = database_path or os.getenv("SCAN_JOB_DB_PATH", "data/scan_jobs.sqlite3")
+        self.database_path = configured
+        if configured != ":memory:":
+            Path(configured).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.RLock()
+        self._initialize()
+
+    def _connect(self):
+        connection = sqlite3.connect(self.database_path, timeout=10, isolation_level=None)
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA busy_timeout=10000")
+        connection.execute("PRAGMA foreign_keys=ON")
+        return connection
+
+    def _initialize(self):
+        with self._lock, self._connect() as db:
+            db.execute("PRAGMA journal_mode=WAL")
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS scan_jobs (
+                    scan_id TEXT PRIMARY KEY,
+                    state TEXT NOT NULL CHECK(state IN ('queued','running','completed','failed','cancelled')),
+                    request_key TEXT UNIQUE,
+                    payload_json TEXT NOT NULL,
+                    checkpoint_json TEXT NOT NULL,
+                    progress_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    heartbeat_at_unix REAL,
+                    started_at TEXT,
+                    completed_at TEXT,
+                    resume_count INTEGER NOT NULL DEFAULT 0,
+                    error_code TEXT,
+                    error_message TEXT
+                )
+            """)
+            db.execute("CREATE INDEX IF NOT EXISTS idx_scan_jobs_state_created ON scan_jobs(state, created_at)")
+            db.execute("CREATE INDEX IF NOT EXISTS idx_scan_jobs_created ON scan_jobs(created_at)")
+            db.execute("CREATE TABLE IF NOT EXISTS scan_job_schema (version INTEGER NOT NULL)")
+            row = db.execute("SELECT version FROM scan_job_schema LIMIT 1").fetchone()
+            if row is None:
+                db.execute("INSERT INTO scan_job_schema(version) VALUES (?)", (SCHEMA_VERSION,))
+            elif row["version"] != SCHEMA_VERSION:
+                raise RuntimeError("Unsupported scan-job database schema version.")
+
+    def create_or_get(self, payload: dict, request_key: str | None = None) -> tuple[dict, bool]:
+        payload_json = _json_bytes(payload, MAX_PAYLOAD_BYTES)
+        now = utc_now()
+        scan_id = str(uuid.uuid4())
+        initial = {"schema_version": 1, "current_stage": "queued", "updated_at": now}
+        checkpoint_json = _json_bytes(initial, MAX_CHECKPOINT_BYTES)
+        progress_json = _json_bytes({"stage": "queued", "completed": 0, "total": 1}, 4096)
+        with self._lock, self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                if request_key:
+                    existing = db.execute("SELECT * FROM scan_jobs WHERE request_key=?", (request_key,)).fetchone()
+                    if existing:
+                        db.execute("COMMIT")
+                        return self._public(existing), False
+                active = db.execute(
+                    "SELECT * FROM scan_jobs WHERE state IN ('queued','running') ORDER BY created_at LIMIT 1"
+                ).fetchone()
+                if active:
+                    db.execute("ROLLBACK")
+                    raise ActiveScanExists(self._public(active))
+                db.execute("""
+                    INSERT INTO scan_jobs(scan_id,state,request_key,payload_json,checkpoint_json,progress_json,created_at,updated_at)
+                    VALUES(?,?,?,?,?,?,?,?)
+                """, (scan_id, "queued", request_key, payload_json, checkpoint_json, progress_json, now, now))
+                row = db.execute("SELECT * FROM scan_jobs WHERE scan_id=?", (scan_id,)).fetchone()
+                db.execute("COMMIT")
+                return self._public(row), True
+            except Exception:
+                if db.in_transaction:
+                    db.execute("ROLLBACK")
+                raise
+
+    def claim_next(self) -> dict | None:
+        now = utc_now()
+        with self._lock, self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute("SELECT * FROM scan_jobs WHERE state='queued' ORDER BY created_at LIMIT 1").fetchone()
+            if row is None:
+                db.execute("COMMIT")
+                return None
+            changed = db.execute("""
+                UPDATE scan_jobs SET state='running', started_at=COALESCE(started_at,?),
+                    heartbeat_at_unix=?, updated_at=?, progress_json=?
+                WHERE scan_id=? AND state='queued'
+            """, (now, time.time(), now, _json_bytes({"stage":"starting","completed":0,"total":1},4096), row["scan_id"])).rowcount
+            if changed != 1:
+                db.execute("ROLLBACK")
+                return None
+            claimed = db.execute("SELECT * FROM scan_jobs WHERE scan_id=?", (row["scan_id"],)).fetchone()
+            db.execute("COMMIT")
+            return self._public(claimed, include_payload=True)
+
+    def heartbeat(self, scan_id: str, stage: str = "analysis"):
+        now = utc_now()
+        progress = _json_bytes({"stage": stage, "completed": 0, "total": 1}, 4096)
+        with self._lock, self._connect() as db:
+            return db.execute("""
+                UPDATE scan_jobs SET heartbeat_at_unix=?, updated_at=?, progress_json=?
+                WHERE scan_id=? AND state='running'
+            """, (time.time(), now, progress, scan_id)).rowcount == 1
+
+    def checkpoint(self, scan_id: str, checkpoint: dict, progress: dict | None = None):
+        if not isinstance(checkpoint, dict) or checkpoint.get("schema_version") != 1:
+            raise ValueError("Checkpoint must use schema_version 1.")
+        checkpoint = {**checkpoint, "updated_at": utc_now()}
+        encoded = _json_bytes(checkpoint, MAX_CHECKPOINT_BYTES)
+        progress_json = _json_bytes(progress or {}, 4096)
+        with self._lock, self._connect() as db:
+            return db.execute("""
+                UPDATE scan_jobs SET checkpoint_json=?, progress_json=?, heartbeat_at_unix=?, updated_at=?
+                WHERE scan_id=? AND state='running'
+            """, (encoded, progress_json, time.time(), utc_now(), scan_id)).rowcount == 1
+
+    def finish(self, scan_id: str, report: dict):
+        checkpoint = {"schema_version": 1, "current_stage": "completed", "result": report}
+        encoded = _json_bytes(checkpoint, MAX_CHECKPOINT_BYTES)
+        now = utc_now()
+        with self._lock, self._connect() as db:
+            return db.execute("""
+                UPDATE scan_jobs SET state='completed', checkpoint_json=?, progress_json=?,
+                    completed_at=?, updated_at=?, heartbeat_at_unix=NULL
+                WHERE scan_id=? AND state='running'
+            """, (encoded, _json_bytes({"stage":"completed","completed":1,"total":1},4096), now, now, scan_id)).rowcount == 1
+
+    def fail(self, scan_id: str, code: str, message: str):
+        now = utc_now()
+        safe_message = str(message)[:500]
+        with self._lock, self._connect() as db:
+            return db.execute("""
+                UPDATE scan_jobs SET state='failed', error_code=?, error_message=?,
+                    completed_at=?, updated_at=?, heartbeat_at_unix=NULL
+                WHERE scan_id=? AND state='running'
+            """, (str(code)[:80], safe_message, now, now, scan_id)).rowcount == 1
+
+    def recover_stale(self, stale_after: int = STALE_AFTER_SECONDS) -> dict:
+        now_epoch = time.time()
+        recovered = failed = 0
+        with self._lock, self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            rows = db.execute("SELECT * FROM scan_jobs WHERE state='running'").fetchall()
+            for row in rows:
+                heartbeat = row["heartbeat_at_unix"]
+                if heartbeat is not None and now_epoch - heartbeat <= stale_after:
+                    continue
+                checkpoint = _decode(row["checkpoint_json"], None)
+                valid = (
+                    isinstance(checkpoint, dict)
+                    and checkpoint.get("schema_version") == 1
+                    and isinstance(checkpoint.get("current_stage"), str)
+                )
+                if valid and row["resume_count"] < MAX_RESUMES:
+                    changed = db.execute("""
+                        UPDATE scan_jobs SET state='queued', resume_count=resume_count+1,
+                            updated_at=?, heartbeat_at_unix=NULL,
+                            progress_json=?
+                        WHERE scan_id=? AND state='running' AND heartbeat_at_unix IS ?
+                    """, (utc_now(), _json_bytes({"stage":"requeued_after_restart","completed":0,"total":1},4096),
+                          row["scan_id"], heartbeat)).rowcount
+                    recovered += changed
+                else:
+                    db.execute("""
+                        UPDATE scan_jobs SET state='failed', error_code='interrupted_no_resume',
+                            error_message='Interrupted scan could not be safely requeued.',
+                            completed_at=?, updated_at=?, heartbeat_at_unix=NULL
+                        WHERE scan_id=? AND state='running'
+                    """, (utc_now(), utc_now(), row["scan_id"]))
+                    failed += 1
+            db.execute("COMMIT")
+        return {"requeued": recovered, "failed": failed}
+
+    def get(self, scan_id: str) -> dict | None:
+        with self._lock, self._connect() as db:
+            row = db.execute("SELECT * FROM scan_jobs WHERE scan_id=?", (scan_id,)).fetchone()
+            return self._public(row) if row else None
+
+    def latest(self) -> dict | None:
+        with self._lock, self._connect() as db:
+            row = db.execute("SELECT * FROM scan_jobs ORDER BY created_at DESC LIMIT 1").fetchone()
+            return self._public(row) if row else None
+
+    def get_result(self, scan_id: str) -> dict | None:
+        with self._lock, self._connect() as db:
+            row = db.execute(
+                "SELECT state, checkpoint_json FROM scan_jobs WHERE scan_id=?",
+                (scan_id,),
+            ).fetchone()
+            if row is None or row["state"] != "completed":
+                return None
+            checkpoint = _decode(row["checkpoint_json"], {})
+            result = checkpoint.get("result") if isinstance(checkpoint, dict) else None
+            return result if isinstance(result, dict) else None
+
+    def _public(self, row, include_payload: bool = False) -> dict:
+        if row is None:
+            return None
+        checkpoint = _decode(row["checkpoint_json"], {})
+        result = checkpoint.get("result") if isinstance(checkpoint, dict) else None
+        result_summary = None
+        if isinstance(result, dict):
+            result_summary = {
+                "status": result.get("status"),
+                "generated_at": result.get("generated_at"),
+                "decision": result.get("decision"),
+                "candidate_count": (result.get("source_scan") or {}).get("candidate_count"),
+            }
+        output = {
+            "scan_id": row["scan_id"], "state": row["state"],
+            "created_at": row["created_at"], "updated_at": row["updated_at"],
+            "started_at": row["started_at"], "completed_at": row["completed_at"],
+            "resume_count": row["resume_count"], "progress": _decode(row["progress_json"], {}),
+            "result_summary": result_summary, "error_code": row["error_code"],
+            "error": row["error_message"],
+        }
+        if include_payload:
+            output["payload"] = _decode(row["payload_json"], {})
+            output["checkpoint"] = checkpoint
+        return output
+
+
+class ActiveScanExists(RuntimeError):
+    def __init__(self, active_job: dict):
+        super().__init__("A scan is already queued or running.")
+        self.active_job = active_job
+
+
+class ScanJobWorker:
+    """One background worker thread; no cross-process coordination is provided."""
+
+    def __init__(
+        self,
+        store: ScanJobStore,
+        runner: Callable[[dict, dict, Callable], dict],
+        *,
+        recovery_interval_seconds: float = 5.0,
+        stale_after_seconds: int = STALE_AFTER_SECONDS,
+    ):
+        self.store = store
+        self.runner = runner
+        self.recovery_interval_seconds = max(0.01, float(recovery_interval_seconds))
+        self.stale_after_seconds = max(0, int(stale_after_seconds))
+        self._stop = threading.Event()
+        self._wake = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def start(self):
+        if self._thread and self._thread.is_alive():
+            return
+        self.store.recover_stale(stale_after=self.stale_after_seconds)
+        self._stop.clear()
+        self._thread = threading.Thread(target=self._loop, name="durable-scan-worker", daemon=True)
+        self._thread.start()
+
+    def notify(self):
+        self._wake.set()
+
+    def stop(self, timeout: float = 2.0):
+        self._stop.set()
+        self._wake.set()
+        if self._thread and self._thread.is_alive():
+            self._thread.join(timeout=max(0.0, timeout))
+
+    def _loop(self):
+        last_recovery = time.monotonic()
+        while not self._stop.is_set():
+            if time.monotonic() - last_recovery >= self.recovery_interval_seconds:
+                self.store.recover_stale(stale_after=self.stale_after_seconds)
+                last_recovery = time.monotonic()
+            job = self.store.claim_next()
+            if job is None:
+                self._wake.wait(1.0)
+                self._wake.clear()
+                continue
+            scan_id = job["scan_id"]
+            heartbeat_stop = threading.Event()
+
+            def heartbeat_loop():
+                while not heartbeat_stop.wait(HEARTBEAT_SECONDS):
+                    if not self.store.heartbeat(scan_id):
+                        return
+
+            heartbeat_thread = threading.Thread(target=heartbeat_loop, daemon=True)
+            heartbeat_thread.start()
+            try:
+                checkpoint = job.get("checkpoint") or {"schema_version": 1, "current_stage": "queued"}
+                if checkpoint.get("current_stage") == "queued":
+                    checkpoint = {"schema_version": 1, "current_stage": "scan_discovery"}
+                    self.store.checkpoint(scan_id, checkpoint, {"stage":"scan_discovery","completed":0,"total":1})
+                checkpoint = {**checkpoint, "scan_id": scan_id}
+                def save_checkpoint(updated, progress):
+                    if not self.store.checkpoint(scan_id, updated, progress):
+                        raise RuntimeError("Scan job stopped accepting checkpoints.")
+                report = self.runner(job.get("payload") or {}, checkpoint, save_checkpoint)
+                if not isinstance(report, dict):
+                    raise ValueError("Scanner returned an invalid report.")
+                if not self.store.finish(scan_id, report):
+                    raise RuntimeError("Scan job state changed before completion could be committed.")
+            except Exception as exc:
+                self.store.fail(scan_id, type(exc).__name__, str(exc))
+            finally:
+                heartbeat_stop.set()
+                heartbeat_thread.join(timeout=1.0)
