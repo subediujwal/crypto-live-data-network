@@ -286,3 +286,12 @@ Feature branch head a76b1e5f5b41ea6a09b44b1f65c8959a719f73c2 passed all four Git
 
 - Render's official Free plan documentation: https://render.com/docs/free . Free web service filesystems are ephemeral; SQLite/local file changes are lost on restart, redeploy or spin-down. Free web services cannot attach persistent disks. Free Postgres is 1 GB, expires after 30 days and has no backups; Free Key Value is memory-only and loses state on restart.
 - This confirms that the current Free backend cannot guarantee durable SQLite scan-job records or provider cooldowns across service restarts. No permanent zero-cost Render-managed datastore is available in the documented Free tiers. Do not describe scan jobs/cooldowns as restart-safe. No datastore was provisioned or paid for.
+
+
+## Private AI memory rebased implementation — 2026-12-26
+
+- Rebuilt the stale PR #116 feature on a fresh branch `feat/private-ai-memory-workspace-rebased-20261226` based on the current scanner stack. Ported encrypted GitHub snapshot store, owner-only API, no-store middleware, frontend workspace, CSS, request budgets and tests. The old PR branch is not used as a merge base.
+- Preserved current main's stricter 5 failed Basic-auth attempts/60s; did not port PR #116's weaker 8/60s throttle.
+- Hardened storage config: `AI_MEMORY_GITHUB_REPOSITORY` must be explicitly set to a separate owner-controlled repository; the project repository name is rejected even if configured. Runtime GitHub metadata check still requires `private=true`.
+- Added CORS support for the actual mutation methods PATCH/DELETE and the custom `X-CLDN-Memory-Request` header, plus preflight regression coverage. Added private-only read/search/write quotas and tests.
+- Code-only: no private repo, token, Fernet key, Render env changes, memory writes, merge or deployment. Exact-head CI pending. Real GitHub persistence remains blocked on owner-created private repo and explicit production approval.
