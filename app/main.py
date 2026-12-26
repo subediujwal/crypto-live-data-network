@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from app.analysis.indicators import analyze_candles
 from app.analysis.analyst import TIMEFRAMES, build_analyst_report
 from app.analysis.market_signal import build_market_signal_report
-from app.analysis.universe_scanner import screen_spot_universe
+from app.analysis.universe_scanner import screen_spot_universe, select_asset_universe
 from app.cache import TTLCache
 from app.security import AccessControlMiddleware
 from app.request_budget import GlobalRequestBudgetMiddleware
@@ -1216,8 +1216,9 @@ def scan_market_universe(
     min_quote_volume: float = Query(default=1_000_000, gt=0, le=1_000_000_000_000),
     min_market_cap_usd: float | None = Query(default=None, gt=0, le=1_000_000_000_000_000),
     max_candidates: int = Query(default=100, ge=1, le=500),
+    universe_limit: int = Query(default=10_000, ge=1, le=10_000),
 ) -> dict:
-    """Screen the full cached CoinLore identity catalogue against gated Binance Spot data.
+    """Screen a provider-rank-ordered slice of at most 10,000 CoinLore identities.
 
     This endpoint is owner-only and provider-disabled by default. It fetches the
     lightweight global identity catalogue once per 24h cache window and never
@@ -1263,11 +1264,37 @@ def scan_market_universe(
             "discovered_asset_count": len(raw_assets) if isinstance(raw_assets, list) else 0,
             "live_scan_performed": False,
         })
+    raw_count = catalogue.get("catalogue_raw_count")
+    invalid_rows = catalogue.get("invalid_rows")
+    duplicate_ids = catalogue.get("duplicate_ids")
+    count_values = (raw_count, invalid_rows, duplicate_ids)
+    count_metadata_complete = all(
+        isinstance(value, int) and not isinstance(value, bool) and value >= 0
+        for value in count_values
+    ) and raw_count == len(raw_assets) + invalid_rows + duplicate_ids
+    if not count_metadata_complete:
+        raise HTTPException(status_code=503, detail={
+            "status": "catalogue_count_accounting_invalid",
+            "message": (
+                "CoinLore raw rows must reconcile exactly to unique identities, "
+                "invalid rows and duplicate provider IDs. No venue request was made."
+            ),
+            "live_scan_performed": False,
+        })
+
     catalogue_received_at = catalogue.get("received_at")
+    discovered_asset_count = len(raw_assets)
+    selected_assets = select_asset_universe(raw_assets, limit=universe_limit)
+    selected_asset_count = len(selected_assets)
+    ranked_selected_count = sum(
+        1 for asset in selected_assets
+        if isinstance(asset.get("provider_rank"), int)
+        and not isinstance(asset.get("provider_rank"), bool)
+        and asset.get("provider_rank") > 0
+    )
     assets = [
         {**asset, "identity_received_at": catalogue_received_at}
-        for asset in raw_assets
-        if isinstance(asset, dict)
+        for asset in selected_assets
     ]
 
     try:
@@ -1303,7 +1330,14 @@ def scan_market_universe(
         "discovered_asset_count": catalogue.get("catalogue_count"),
         "raw_asset_row_count": catalogue.get("catalogue_raw_count"),
         "invalid_identity_rows": catalogue.get("invalid_rows"),
-        "duplicate_provider_ids": catalogue.get("duplicate_ids"),
+        "duplicate_provider_ids": duplicate_ids,
+        "count_metadata_complete": count_metadata_complete,
+        "selected_asset_count": selected_asset_count,
+        "screened_asset_count": report["counts"]["assets_requested"],
+        "universe_limit": universe_limit,
+        "truncated_asset_count": max(0, discovered_asset_count - selected_asset_count),
+        "ranked_selected_count": ranked_selected_count,
+        "unranked_selected_count": selected_asset_count - ranked_selected_count,
         "received_at": catalogue_received_at,
         "cache_status": catalogue.get("cache_status"),
         "cache_age_seconds": catalogue.get("cache_age_seconds"),
@@ -1323,7 +1357,8 @@ def scan_market_universe(
         "endpoint": "/api/v1/research/universe/scan",
         "access": "private_mode_only",
         "provider_access_default": "disabled",
-        "asset_universe": "full_coinlore_global_identity_catalogue",
+        "asset_universe": "full_coinlore_global_identity_catalogue_ranked_and_capped_at_10000",
+        "maximum_universe_size": 10_000,
         "venue": "binance_spot",
         "execution_enabled": False,
         "deep_technical_analysis": "not_run",
