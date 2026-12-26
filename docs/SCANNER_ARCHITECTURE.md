@@ -13,7 +13,7 @@
 ## Controls
 - Three concurrent kline requests maximum.
 - 90-second scan work budget.
-- Shared API budget: two scan requests per five-minute window.
+- Shared API budgets: two whole-market scans per five-minute window; six owner-authenticated detail-candle requests per minute.
 - 60-second process-local cache, keyed by requested scan limit; last-success timestamp is also process-local.
 - Existing Futures adapter timeout and cooldown; no provider rotation.
 - No per-symbol funding/OI enrichment in the first pass.
@@ -34,3 +34,11 @@ Binance API Market Data Terms v1.0 (4 December 2026) apply to public data and de
 
 ### REST API vs historical archive scope
 Binance's official Vision FAQ distinguishes historical `data.binance.vision` archives from live public REST/WebSocket market data and states that public API data is governed by the separate API Market Data Terms. Do not assume the Vision archive FAQ's personal-trading or processor provisions automatically apply to REST API use. The current scanner is owner-authenticated and disabled by default, but whether this Render-hosted private endpoint qualifies as permitted personal processing under the API terms is not resolved here. Obtain written clarification before enabling it. FAQ: https://github.com/binance/binance-public-data/blob/master/FAQ.md
+
+
+## Internal Futures detail view
+- Scanner cards link to `/futures/{symbol}`, a dedicated page separate from the Spot/CoinLore detail drawer.
+- `GET /api/v1/futures/{symbol}/candles?interval=15m|1h|4h` returns 200 validated completed OHLCV candles for a currently eligible TRADING USDT perpetual.
+- The detail endpoint reuses the scanner's server-time, metadata/ticker identity and candle validation routines and serializes with the scanner lock so the shared provider cooldown is respected.
+- Detail responses require both Futures flags plus owner Basic authentication, receive `Cache-Control: no-store`, and share a process-wide budget of six requests per minute. No Spot or alternate-provider fallback is allowed.
+- The chart's last completed candle close is explicitly not represented as a live latest-trade price. The page remains unavailable while the data-use permission gate is closed.
