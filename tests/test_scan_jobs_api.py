@@ -1,5 +1,7 @@
 from fastapi.testclient import TestClient
 
+import time
+
 from app import main
 from app.scan_jobs import ScanJobStore
 
@@ -132,3 +134,41 @@ def test_scanner_job_api_fails_closed_when_provider_flags_are_disabled(monkeypat
         )
     assert response.status_code == 503
     assert response.json()["detail"]["live_scan_performed"] is False
+
+
+
+def test_scanner_job_api_rejects_active_binance_cooldown_before_queueing(monkeypatch, tmp_path):
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setenv("APP_ACCESS_USERNAME", "owner")
+    monkeypatch.setenv("APP_ACCESS_PASSWORD", "a-strong-test-password")
+    monkeypatch.setenv("BINANCE_DATA_ACCESS_ENABLED", "true")
+    monkeypatch.setenv("UNIVERSE_SCAN_BINANCE_ENABLED", "true")
+    monkeypatch.setattr(main, "BINANCE_DATA_ACCESS_ENABLED", True)
+    monkeypatch.setattr(main, "UNIVERSE_SCAN_BINANCE_ENABLED", True)
+
+    store = ScanJobStore(str(tmp_path / "cooldown-api-jobs.sqlite3"))
+    store.set_provider_cooldown(
+        "binance",
+        int(time.time() * 1000) + 120_000,
+        418,
+        "Binance temporary IP restriction",
+    )
+    worker = FakeWorker()
+    monkeypatch.setattr(main, "_ensure_scan_job_worker", lambda: (store, worker))
+
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/api/v1/scanner/scan",
+            auth=("owner", "a-strong-test-password"),
+        )
+
+    assert response.status_code == 429
+    assert response.headers["retry-after"]
+    detail = response.json()["detail"]
+    assert detail["status"] == "provider_cooldown_active"
+    assert detail["provider"] == "binance_spot"
+    assert detail["upstream_status"] == 418
+    assert 1 <= detail["retry_after_seconds"] <= 120
+    assert detail["live_scan_performed"] is False
+    assert store.latest() is None
+    assert worker.notifications == 0
