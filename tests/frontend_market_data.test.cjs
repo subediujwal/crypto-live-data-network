@@ -773,3 +773,69 @@ test("scanner owner sessions reauthenticate protected reads and writes after exp
   assert.ok(source.includes('async function post(path,{timeoutMs=15000,headers={},retryAuth=true}={})'));
   assert.ok(source.includes('if(retryAuth&&response.status===401&&detail?.error==="scanner_owner_auth_required")'));
 });
+
+
+function scannerOwnerAuthHarness(fetchImpl, promptValue) {
+  const start = source.indexOf("let scannerOwnerLoginPromise=null;");
+  const end = source.indexOf("\nasync function scannerRequest", start);
+  assert.notEqual(start, -1, "scanner owner auth state must exist");
+  assert.notEqual(end, -1, "scanner owner auth helper must be complete");
+  const authSource = source.slice(start, end);
+  const logout = { hidden: true };
+  const context = {
+    API: "",
+    fetch: fetchImpl,
+    window: { prompt: () => promptValue },
+    $: id => id === "scanner-owner-logout" ? logout : null,
+  };
+  const ensureLogin = vm.runInNewContext(authSource + "\nensureScannerOwnerLogin;", context);
+  return { ensureLogin, logout };
+}
+
+test("scanner owner auth reuses an existing same-origin HttpOnly session without prompting", async () => {
+  const calls = [];
+  let prompts = 0;
+  const h = scannerOwnerAuthHarness(async (url, options) => {
+    calls.push({ url, options });
+    return { ok: true, status: 200, json: async () => ({ authenticated: true }) };
+  }, null);
+  h.ensureLogin = await h.ensureLogin();
+  assert.equal(h.ensureLogin, true);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].url, /\/api\/v1\/scanner\/auth\/session$/);
+  assert.equal(calls[0].options.credentials, "same-origin");
+  assert.equal(h.logout.hidden, false);
+  assert.equal(prompts, 0);
+});
+
+test("scanner owner auth posts the prompted password only to the same-origin login endpoint", async () => {
+  const calls = [];
+  const h = scannerOwnerAuthHarness(async (url, options) => {
+    calls.push({ url, options });
+    if (url.endsWith("/session")) {
+      return { ok: true, status: 200, json: async () => ({ authenticated: false }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ authenticated: true }) };
+  }, "test-owner-password");
+  assert.equal(await h.ensureLogin(), true);
+  assert.equal(calls.length, 2);
+  assert.match(calls[1].url, /\/api\/v1\/scanner\/auth\/login$/);
+  assert.equal(calls[1].options.method, "POST");
+  assert.equal(calls[1].options.credentials, "same-origin");
+  assert.equal(calls[1].options.headers["X-Requested-With"], "XMLHttpRequest");
+  assert.deepEqual(JSON.parse(calls[1].options.body), { password: "test-owner-password" });
+  assert.equal(h.logout.hidden, false);
+  assert.doesNotMatch(source, /localStorage|sessionStorage/);
+});
+
+test("scanner owner auth cancellation never sends a login request", async () => {
+  const calls = [];
+  const h = scannerOwnerAuthHarness(async (url, options) => {
+    calls.push({ url, options });
+    return { ok: true, status: 200, json: async () => ({ authenticated: false }) };
+  }, null);
+  assert.equal(await h.ensureLogin(), false);
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].url, /\/api\/v1\/scanner\/auth\/session$/);
+  assert.equal(h.logout.hidden, true);
+});
