@@ -88,3 +88,12 @@ def assert_coverage_funnel_is_monotonic(coverage):
 ```
 
 Regression tests in `tests/test_scan_coverage.py`, `tests/test_universe_scanner.py` and `tests/test_universe_api.py` validate counting, monotonicity, deduplication, timestamps and final-verification semantics on deterministic fixtures. They do not prove real provider coverage; a live scan remains blocked by provider permission flags and has not been run.
+
+
+## 2026-12-26 exact-head scanner verification
+
+- PR #143 branch was reconciled with current main using merge commit 61d15659b5cbfae79ba71d07e4695287a994cf2e; current feature head before this documentation update is 94023d8c5ee5af7fd475594507468427b3957ecb.
+- Both exact-head Actions runs 51895919891 and 51895914209 passed: 361 backend tests passed (5 deprecation warnings), 28 frontend regressions passed (0 failed), and app.js syntax validation passed.
+- The scanner now emits measured nine-stage coverage, deduplicates candidates by asset identity, records complete final candle-refetch status, and applies no-store to all /api/v1/scanner responses.
+- No live provider scan has been run; provider flags remain disabled. SQLite job state is not durable on Render Free's ephemeral filesystem without an owner-authorized persistent volume.
+- The project repository is public; private memory storage remains blocked until a separate private repository is created by the owner. No secrets, paid resources, merge or deployment were created.
