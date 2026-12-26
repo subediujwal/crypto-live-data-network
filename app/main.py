@@ -56,6 +56,16 @@ BINANCE_USDM_FUTURES_DATA_USE_CLEARED = os.getenv("BINANCE_USDM_FUTURES_DATA_USE
 
 def _futures_job_results_enabled() -> bool:
     return BINANCE_USDM_FUTURES_SCAN_ENABLED and BINANCE_USDM_FUTURES_DATA_USE_CLEARED
+
+
+def _namespaced_scanner_request_key(scanner_type: str, request_key: str | None) -> str | None:
+    """Keep idempotency keys unique across Spot and Futures scanner families."""
+    if request_key is None:
+        return None
+    normalized_type = str(scanner_type or "").strip().lower()
+    if normalized_type not in {"spot", "binance_usdm_futures"}:
+        raise ValueError("Unsupported scanner type for idempotency key.")
+    return f"{normalized_type}:{request_key}"
 _ANALYST_FETCH_EXECUTOR = ThreadPoolExecutor(max_workers=24)
 ANALYST_CANDLE_LIMIT = 250
 ANALYST_MAX_TRADE_AGE_SECONDS = 30
@@ -2311,7 +2321,9 @@ def create_scanner_job(
     }
     store, worker = _ensure_scan_job_worker()
     try:
-        job, created = store.create_or_get(payload, request_key=request_key)
+        job, created = store.create_or_get(
+            payload, request_key=_namespaced_scanner_request_key("spot", request_key)
+        )
     except ActiveScanExists as exc:
         raise HTTPException(status_code=409, detail={
             "error": "A scan is already queued or running.",
@@ -2365,7 +2377,9 @@ def create_usdm_futures_scanner_job(
     }
     store, worker = _ensure_scan_job_worker()
     try:
-        job, created = store.create_or_get(payload, request_key=request_key)
+        job, created = store.create_or_get(
+            payload, request_key=_namespaced_scanner_request_key("binance_usdm_futures", request_key)
+        )
     except ActiveScanExists as exc:
         raise HTTPException(status_code=409, detail={
             "error": "A scan is already queued or running.",
