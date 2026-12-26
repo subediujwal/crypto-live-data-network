@@ -434,7 +434,7 @@ def test_resume_finalizes_all_completed_intervals_without_extra_server_time_requ
 
     def crash_after_all_intervals(checkpoint, progress):
         _save_checkpoint_with_deltas(saved, checkpoint)
-        row = checkpoint["futures_scan"].get("results_by_symbol_delta", checkpoint["futures_scan"].get("results_by_symbol", {})).get("BTCUSDT")
+        row = saved["checkpoint"]["futures_scan"].get("results_by_symbol", {}).get("BTCUSDT")
         if row and set(row.get("candles", {})) == {"15m", "1h", "4h"}:
             raise SimulatedCrash("restart after last interval checkpoint")
 
