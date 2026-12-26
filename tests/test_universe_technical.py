@@ -6,7 +6,7 @@ from app.analysis.universe_technical import analyze_universe_candidate
 
 
 NOW = datetime(2026, 12, 26, 1, 0, tzinfo=timezone.utc)
-INTERVALS = {"1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}
+INTERVALS = {"15m": 900_000, "1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}
 
 
 def stamp(ms):
@@ -47,7 +47,7 @@ def timeframe_row(interval, *, trend="up"):
 
 
 def rows(trend="up"):
-    return [timeframe_row(interval, trend=trend) for interval in ("1h", "4h", "1d")]
+    return [timeframe_row(interval, trend=trend) for interval in ("15m", "1h", "4h", "1d")]
 
 
 def run(data=None, **kwargs):
@@ -70,7 +70,7 @@ def test_three_timeframe_candidate_is_ranked_but_never_promoted_to_buy_or_sell()
     assert result["signal_eligible"] is False
     assert result["data_quality_score"] == 100
     assert 0 <= result["ranking_score"] <= 100
-    for interval in ("1h", "4h", "1d"):
+    for interval in ("15m", "1h", "4h", "1d"):
         metrics = result["timeframes"][interval]["analysis"]
         assert metrics["sample_size"] == 200
         assert metrics["ema_200"] > 0
@@ -90,7 +90,7 @@ def test_missing_daily_timeframe_returns_hold_with_exact_reason():
 
 def test_incomplete_candle_fails_closed():
     data = rows()
-    data[0]["candles"][-1]["is_closed"] = False
+    data[1]["candles"][-1]["is_closed"] = False
     result = run(data)
 
     assert result["signal"] == "HOLD"
@@ -101,7 +101,7 @@ def test_incomplete_candle_fails_closed():
 
 def test_stale_receipt_time_fails_closed():
     data = rows()
-    data[1]["received_at"] = stamp(int(NOW.timestamp() * 1000) - 90_000)
+    data[2]["received_at"] = stamp(int(NOW.timestamp() * 1000) - 90_000)
     result = run(data)
 
     assert result["status"] == "hold_data_quality"
@@ -110,7 +110,7 @@ def test_stale_receipt_time_fails_closed():
 
 def test_wrong_exchange_or_mixed_venue_fails_closed():
     data = rows()
-    data[2]["exchange"] = "bybit"
+    data[3]["exchange"] = "bybit"
     result = run(data)
 
     assert result["status"] == "hold_data_quality"
@@ -120,7 +120,7 @@ def test_wrong_exchange_or_mixed_venue_fails_closed():
 def test_candle_gap_fails_closed():
     data = rows()
     interval_ms = INTERVALS["4h"]
-    original = data[1]["candles"][10]
+    original = data[2]["candles"][10]
     original["open_time"] = stamp(int(datetime.fromisoformat(
         original["open_time"].replace("Z", "+00:00")
     ).timestamp() * 1000) + interval_ms)
@@ -188,7 +188,7 @@ def test_future_dated_timestamp_returns_hold():
 def test_flat_or_conflicting_evidence_does_not_force_direction():
     data = rows(trend="up")
     # Make one timeframe a strong downtrend while keeping all metadata consistent.
-    data[2] = timeframe_row("1d", trend="down")
+    data[3] = timeframe_row("1d", trend="down")
     result = run(data)
 
     assert result["signal"] == "HOLD"
