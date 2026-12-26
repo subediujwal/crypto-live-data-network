@@ -333,3 +333,12 @@ Feature branch head a76b1e5f5b41ea6a09b44b1f65c8959a719f73c2 passed all four Git
 - Therefore do not interpret `data_use_status=not_cleared` as meaning the corresponding provider is technically disabled. It is a disclosure state only. The code may attempt an upstream request when a user invokes the relevant route; no live requests were made in this audit.
 - Opened follow-up issue #238 to add fail-closed per-provider data-use enforcement at adapter/request boundaries and API/cache serving boundaries, with default-deny flags, tests and an explicit exception path only after documented permission. Connectivity flags and data-use clearance must remain distinct.
 - Until #238 is implemented and provider scope is clarified, keep this app private, do not expose provider data endpoints publicly, and do not claim cloud/ChatGPT redistribution is cleared.
+
+
+## Default-deny provider data-use enforcement — issue #238
+
+- Added `app/provider_data_use.py` with default-false clearance flags for Binance Spot/Futures, Coinbase, Bybit, Kraken, CoinPaprika, CoinLore/CoinLore MCP and optional CoinGecko.
+- Adapter guards block both outbound requests and cached provider payloads until the matching flag is explicitly enabled. CoinLore partial refresh payloads are hidden while blocked. Data-quality reports gate state and the owner-attestation caveat.
+- Local policy blocks return HTTP 451 with `data_use_gate=blocked` and `provider_request_made=false`; genuine upstream HTTP 451 remains distinguishable with its original status.
+- Exact code head `dffd61c84c3be329e2ad25a1662009bb33b8728e`: 678 backend passed, 6 skipped, 5 warnings; 53 coin-comparison; 47 frontend; JS syntax; PostgreSQL migration/outage/concurrency workflow passed.
+- All flags remain false by default. No Render settings, provider flags, secrets, live provider requests, merge or deployment were changed.
