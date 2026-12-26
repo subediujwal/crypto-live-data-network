@@ -169,7 +169,7 @@ class BinanceFuturesCandleScanner:
         current_stage = state.get("current_stage", "scan_discovery")
 
         def persist(stage: str, *, completed: int | None = None, total: int | None = None,
-                    changed_symbol: str | None = None):
+                    changed_symbol: str | None = None, changed_interval: str | None = None):
             state.update({
                 "generated_at": generated_at,
                 "weight_used": self._weight_used,
@@ -191,9 +191,12 @@ class BinanceFuturesCandleScanner:
                 if stage == "completed" and isinstance(state.get("final_report"), dict):
                     checkpoint_state["results_by_symbol"] = {}
                 elif changed_symbol and isinstance(results_by_symbol.get(changed_symbol), dict):
-                    checkpoint_state["results_by_symbol_delta"] = {
-                        changed_symbol: deepcopy(results_by_symbol[changed_symbol])
-                    }
+                    changed_market = deepcopy(results_by_symbol[changed_symbol])
+                    if changed_interval and isinstance(changed_market.get("candles"), dict):
+                        changed_market["candles"] = {
+                            changed_interval: changed_market["candles"].get(changed_interval)
+                        }
+                    checkpoint_state["results_by_symbol_delta"] = {changed_symbol: changed_market}
                 checkpoint_callback(
                     {"schema_version": 1, "current_stage": "futures_scan", "futures_scan": checkpoint_state},
                     {"stage": stage, "completed": done, "total": max(1, count)},
@@ -421,7 +424,7 @@ class BinanceFuturesCandleScanner:
                     "ticker_status": market["ticker_status"],
                     "candles": interval_results,
                 }
-                persist("candle_collection", completed=market_index, total=total_pairs, changed_symbol=symbol)
+                persist("candle_collection", completed=market_index, total=total_pairs, changed_symbol=symbol, changed_interval=interval)
 
             results[symbol] = {
                 "symbol": symbol,
