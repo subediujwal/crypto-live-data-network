@@ -234,6 +234,18 @@ class ScanJobStore:
             row = db.execute("SELECT * FROM scan_jobs ORDER BY created_at DESC LIMIT 1").fetchone()
             return self._public(row) if row else None
 
+    def get_result(self, scan_id: str) -> dict | None:
+        with self._lock, self._connect() as db:
+            row = db.execute(
+                "SELECT state, checkpoint_json FROM scan_jobs WHERE scan_id=?",
+                (scan_id,),
+            ).fetchone()
+            if row is None or row["state"] != "completed":
+                return None
+            checkpoint = _decode(row["checkpoint_json"], {})
+            result = checkpoint.get("result") if isinstance(checkpoint, dict) else None
+            return result if isinstance(result, dict) else None
+
     def _public(self, row, include_payload: bool = False) -> dict:
         if row is None:
             return None
