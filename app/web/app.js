@@ -647,6 +647,33 @@ function renderFuturesResearch(report){
   const error=section.error?'<p class="futures-error">'+safe(section.error.message||JSON.stringify(section.error))+(section.error.upstream_status?' · HTTP '+safe(section.error.upstream_status):"")+(section.error.retry_after?' · Retry after '+safe(section.error.retry_after)+'s':"")+'</p>':"";
   return '<details class="futures-data-card"><summary><span>'+safe(key.replaceAll("_"," "))+(recordCount===null?"":" · "+recordCount+" records")+'</span><span class="tag">'+safe(section.status||"unknown")+'</span></summary><div class="futures-data-meta"><span>'+safe(sourceTime)+'</span><span>'+safe(age)+'</span><span>Received '+safe(section.received_at||"unavailable")+'</span>'+sourceLink+'</div>'+error+'<pre>'+safe(String(raw).slice(0,5000))+'</pre></details>';
  }).join("")||'<div class="empty">No Futures research sections returned.</div>';
+ renderFuturesCandles(report);
+}
+function renderFuturesCandles(report){
+ const canvas=$("futures-candlestick-chart"),status=$("futures-chart-status");
+ if(!canvas||!status)return;
+ const section=report?.sections?.candles||{},rows=Array.isArray(section.data)?section.data:[];
+ const valid=rows.filter(row=>row&&Number.isFinite(Number(row.open_time_ms))&&[row.open,row.high,row.low,row.close].every(v=>Number.isFinite(Number(v))&&Number(v)>0)&&Number(row.high)>=Math.max(Number(row.open),Number(row.close),Number(row.low))&&Number(row.low)<=Math.min(Number(row.open),Number(row.close),Number(row.high)));
+ $("futures-chart-source").textContent="Source: "+String(section.source||"Binance USD-M Futures")+" · "+String(section.source_url||"venue endpoint");
+ const freshness=section.freshness||{};
+ const age=freshness.age_ms===null||freshness.age_ms===undefined?"age unavailable":Math.max(0,Math.round(freshness.age_ms/1000))+"s old";
+ $("futures-chart-freshness").textContent="Freshness: "+String(section.status||"unavailable")+" · "+age+" · source "+String(section.source_timestamp||"timestamp unavailable");
+ $("futures-chart-count").textContent="Candles: "+valid.length+" / "+rows.length+" returned";
+ const ctx=canvas.getContext("2d");
+ if(!ctx)return;
+ const width=Math.max(320,canvas.clientWidth||canvas.parentElement.clientWidth||640),height=360,dpr=Math.max(1,window.devicePixelRatio||1);
+ canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);canvas.style.height=height+"px";ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
+ ctx.fillStyle="#0b1220";ctx.fillRect(0,0,width,height);
+ if(section.status!=="available"||valid.length<2){status.textContent=section.error?.message||"Completed Futures candles are unavailable or stale. No chart is drawn from unverified data.";ctx.fillStyle="#aab7ca";ctx.font="13px system-ui";ctx.fillText("Candlestick data unavailable",18,34);return;}
+ const margin={left:76,right:18,top:18,bottom:42},plotW=width-margin.left-margin.right,plotH=height-margin.top-margin.bottom;
+ const lows=valid.map(r=>Number(r.low)),highs=valid.map(r=>Number(r.high));let min=Math.min(...lows),max=Math.max(...highs);if(!(max>min)){min*=.999;max*=1.001;}const pad=(max-min)*.06;min-=pad;max+=pad;
+ const y=value=>margin.top+(max-value)/(max-min)*plotH;
+ ctx.strokeStyle="#263449";ctx.lineWidth=1;ctx.fillStyle="#aab7ca";ctx.font="10px system-ui";
+ for(let n=0;n<=4;n++){const value=max-(max-min)*n/4,yy=y(value);ctx.beginPath();ctx.moveTo(margin.left,yy);ctx.lineTo(width-margin.right,yy);ctx.stroke();ctx.fillText(value.toLocaleString("en-US",{maximumFractionDigits:value<1?6:2}),6,yy+3);}
+ const step=plotW/valid.length,bodyW=Math.max(2,Math.min(10,step*.62));
+ valid.forEach((row,i)=>{const open=Number(row.open),close=Number(row.close),high=Number(row.high),low=Number(row.low),x=margin.left+step*(i+.5),up=close>=open;ctx.strokeStyle=up?"#22c55e":"#ef4444";ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();ctx.moveTo(x,y(high));ctx.lineTo(x,y(low));ctx.stroke();const top=y(Math.max(open,close)),bottom=y(Math.min(open,close));ctx.fillRect(x-bodyW/2,top,bodyW,Math.max(1,bottom-top));});
+ const first=new Date(valid[0].open_time_ms),last=new Date(valid[valid.length-1].open_time_ms);ctx.fillStyle="#aab7ca";ctx.fillText(first.toLocaleString(),margin.left,height-12);const endLabel=last.toLocaleString();ctx.fillText(endLabel,Math.max(margin.left,width-margin.right-ctx.measureText(endLabel).width),height-12);
+ status.textContent="Completed "+String(report.interval||"")+" Binance USD-M candles · "+valid.length+" bars · chart uses only the validated Futures candle section.";
 }
 async function loadFuturesResearch(){
  const button=$("futures-run"),status=$("futures-research-status");
@@ -664,6 +691,7 @@ async function loadFuturesResearch(){
   status.textContent="Futures research unavailable: "+String(error.message||error);
   $("futures-research-features").innerHTML='<div class="empty">No features shown because the request failed.</div>';
   $("futures-research-sections").innerHTML="";
+  renderFuturesCandles({interval,sections:{candles:{status:"unavailable",data:[],error:{message:String(error.message||error)}}}});
  }finally{
   if(button){button.disabled=false;button.textContent="Load Futures research ↗";}
  }
@@ -750,6 +778,11 @@ function openResource(id){
  if(id==="chart"&&!chartLoading)loadChart();
 }
 if($("futures-run"))$("futures-run").addEventListener("click",loadFuturesResearch);
+function updateFuturesDetailLink(){const symbol=$("futures-symbol")?.value.trim().toUpperCase()||"BTCUSDT";if($("futures-detail-open")&&/^[A-Z0-9]{5,20}$/.test(symbol))$("futures-detail-open").href="/?futures="+encodeURIComponent(symbol)+"#futures-research";}
+if($("futures-symbol"))$("futures-symbol").addEventListener("input",updateFuturesDetailLink);
+updateFuturesDetailLink();
+const futuresDetailSymbol=new URLSearchParams(location.search).get("futures");
+if(futuresDetailSymbol&&/^[A-Z0-9]{5,20}$/i.test(futuresDetailSymbol)){ $("futures-symbol").value=futuresDetailSymbol.toUpperCase(); updateFuturesDetailLink(); setTimeout(()=>{ $("futures-research")?.scrollIntoView({behavior:"instant",block:"start"}); loadFuturesResearch(); },0); }
 if($("futures-symbol"))$("futures-symbol").addEventListener("keydown",event=>{if(event.key==="Enter")loadFuturesResearch();});
 function goHome(){
  closeResourceMenu();
