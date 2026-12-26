@@ -65,10 +65,33 @@ async def provider_data_use_response_gate(request: Request, call_next):
     elif path.startswith("/api/v1/last-trade/coinbase/") or path.startswith("/api/v1/candles/coinbase/"):
         alternatives = ("coinbase",)
     elif path.startswith(("/api/v1/prices/", "/api/v1/stats/24h/binance/",
-                          "/api/v1/last-trade/binance/", "/api/v1/candles/")):
+                          "/api/v1/last-trade/binance/", "/api/v1/candles/",
+                          "/api/v1/coin-comparison/", "/api/v1/analysis/",
+                          "/api/v1/research/universe/")):
         alternatives = ("binance",)
-    elif path.startswith("/api/v1/research/summary/") or path == "/api/v1/research/hourly/latest":
+    elif path.startswith(("/api/v1/research/summary/", "/api/v1/research/hourly/",
+                          "/assistant/market/")):
         alternatives = ("binance", "bybit")
+
+    # Scanner records may contain either Spot or USD-M Futures provider data.
+    # Require clearance for both families before serving any shared scan/cache route.
+    if path.startswith("/api/v1/scanner/") and not (
+        is_provider_cleared("binance") and is_provider_cleared("binance_futures")
+    ):
+        states = provider_clearance_report()
+        required = ("binance", "binance_futures")
+        return JSONResponse(
+            status_code=451,
+            content={
+                "error": "provider_data_use_not_cleared",
+                "message": "Scanner cache access requires clearance for both Spot and Futures data families.",
+                "providers": list(required),
+                "clearance": {name: states[name] for name in required},
+                "data_status": "blocked_by_policy",
+                "upstream_request_made": False,
+            },
+            headers={"Cache-Control": "no-store", "Pragma": "no-cache"},
+        )
 
     if alternatives and not any(is_provider_cleared(name) for name in alternatives):
         states = provider_clearance_report()
