@@ -216,6 +216,10 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
         else:
             reasons.append("The three timeframes do not meet the trend, momentum and market-structure alignment rules.")
 
+    # A failed evidence gate is not a neutral HOLD: it is an incomplete
+    # evaluation and must remain visibly distinct from a valid no-opportunity.
+    if not all_valid or not trade_valid:
+        signal = "INSUFFICIENT_DATA"
     signal_eligible = bool(
         signal in {"BUY", "SELL"} and direction in {"bullish", "bearish"}
         and all_valid and trade_valid and scenarios.get(direction) is not None
