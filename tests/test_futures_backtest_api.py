@@ -35,6 +35,12 @@ def _route(**kwargs):
         "scan_id": SCAN_ID,
         "symbol": "ethusdt",
         "response": Response(),
+        "initial_equity": 10_000.0,
+        "fee_bps_per_side": 6.0,
+        "slippage_bps_per_side": 5.0,
+        "risk_per_trade": 0.01,
+        "max_leverage": 1.0,
+        "folds": 3,
     }
     values.update(kwargs)
     return main.backtest_futures_scan_result(**values)
