@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from app.analysis.indicators import analyze_candles
 from app.analysis.analyst import TIMEFRAMES, build_analyst_report
 from app.analysis.market_signal import build_market_signal_report
-from app.analysis.universe_scanner import asset_provider_rank, screen_spot_universe, select_asset_universe
+from app.analysis.universe_scanner import asset_provider_rank, discover_binance_spot_usdt_pairs, screen_spot_universe, select_asset_universe
 from app.analysis.universe_pipeline import analyze_liquidity_shortlist
 from app.analysis.scan_coverage import build_scan_coverage
 from app.cache import TTLCache
@@ -1346,6 +1346,12 @@ def scan_market_universe(
             max_candidates=max_candidates,
             snapshot_received_at=venue_snapshot.get("received_at"),
         )
+        pair_universe = discover_binance_spot_usdt_pairs(
+            venue_snapshot.get("markets", []),
+            venue_snapshot.get("tickers", []),
+            quote_asset=quote_asset,
+            max_pairs=10_000,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ExchangeDataError as exc:
@@ -1380,6 +1386,7 @@ def scan_market_universe(
         "data_status": catalogue.get("data_status"),
     }
     report["scan_started_at"] = scan_started_at
+    report["binance_pair_universe"] = pair_universe
     report["venue_snapshot"] = {
         "source": venue_snapshot.get("source"),
         "market_source_url": venue_snapshot.get("market_source_url"),
@@ -1400,6 +1407,8 @@ def scan_market_universe(
         "access": "private_mode_only",
         "provider_access_default": "disabled",
         "asset_universe": "full_coinlore_global_identity_catalogue_ranked_and_capped_at_10000",
+        "venue_pair_universe": "direct_binance_exchange_info_trading_spot_quote_asset_pairs",
+        "eligible_venue_pair_count": pair_universe["eligible_pairs_discovered"],
         "maximum_universe_size": 10_000,
         "venue": "binance_spot",
         "execution_enabled": False,
