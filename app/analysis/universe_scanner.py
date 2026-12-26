@@ -380,3 +380,123 @@ def screen_spot_universe(
         "failure_reason": failure_reason,
         "live_verified": False,
     }
+
+
+LEVERAGED_TOKEN_SUFFIXES = ("UP", "DOWN", "BULL", "BEAR")
+
+
+def discover_binance_spot_usdt_pairs(
+    markets: Iterable[dict],
+    tickers: Iterable[dict],
+    *,
+    quote_asset: str = "USDT",
+    excluded_base_assets: Iterable[str] = STABLECOIN_SYMBOLS,
+    max_pairs: int = 10_000,
+) -> dict:
+    """Discover every eligible active Binance Spot pair for a quote asset.
+
+    This direct venue universe does not depend on a third-party coin catalogue.
+    Missing ticker rows remain visible with an explicit unavailable liquidity
+    status; they are not silently removed from the discovered pair denominator.
+    """
+    if not isinstance(quote_asset, str) or not quote_asset.strip():
+        raise ValueError("quote_asset is required")
+    if isinstance(max_pairs, bool) or not isinstance(max_pairs, int) or not 1 <= max_pairs <= 10_000:
+        raise ValueError("max_pairs must be between 1 and 10000")
+    quote = quote_asset.strip().upper()
+    excluded = {str(value).strip().upper() for value in excluded_base_assets}
+    ticker_map: dict[str, dict] = {}
+    duplicate_tickers: set[str] = set()
+    invalid_tickers = 0
+    for ticker in tickers or []:
+        if not isinstance(ticker, dict) or not isinstance(ticker.get("symbol"), str):
+            invalid_tickers += 1
+            continue
+        symbol = ticker["symbol"].strip().upper()
+        if not symbol:
+            invalid_tickers += 1
+            continue
+        if symbol in ticker_map:
+            duplicate_tickers.add(symbol)
+        else:
+            ticker_map[symbol] = ticker
+    for symbol in duplicate_tickers:
+        ticker_map.pop(symbol, None)
+
+    markets_by_symbol: dict[str, dict] = {}
+    duplicate_markets: set[str] = set()
+    invalid_markets = 0
+    excluded_stablecoins = 0
+    excluded_leveraged = 0
+    for market in markets or []:
+        if not isinstance(market, dict):
+            invalid_markets += 1
+            continue
+        symbol = market.get("symbol")
+        base = market.get("baseAsset")
+        market_quote = market.get("quoteAsset")
+        if not all(isinstance(value, str) and value.strip() for value in (symbol, base, market_quote)):
+            invalid_markets += 1
+            continue
+        if market_quote.strip().upper() != quote:
+            continue
+        if str(market.get("status", "")).upper() != "TRADING" or market.get("isSpotTradingAllowed") is not True:
+            continue
+        symbol = symbol.strip().upper()
+        base = base.strip().upper()
+        if symbol != base + quote or not symbol.isalnum() or not base.isalnum():
+            invalid_markets += 1
+            continue
+        if base in excluded:
+            excluded_stablecoins += 1
+            continue
+        if len(base) > 3 and base.endswith(LEVERAGED_TOKEN_SUFFIXES):
+            excluded_leveraged += 1
+            continue
+        if symbol in markets_by_symbol or symbol in duplicate_markets:
+            markets_by_symbol.pop(symbol, None)
+            duplicate_markets.add(symbol)
+            continue
+        markets_by_symbol[symbol] = market
+
+    pairs = []
+    for symbol, market in markets_by_symbol.items():
+        ticker = ticker_map.get(symbol)
+        last_price = _positive(ticker.get("lastPrice")) if ticker else None
+        quote_volume = _positive(ticker.get("quoteVolume")) if ticker else None
+        pairs.append({
+            "symbol": symbol,
+            "base_asset": str(market["baseAsset"]).strip().upper(),
+            "quote_asset": quote,
+            "status": "TRADING",
+            "spot_trading_allowed": True,
+            "last_price": last_price,
+            "quote_volume_24h": quote_volume,
+            "ticker_status": "available" if last_price is not None and quote_volume is not None else "unavailable",
+            "market_source": "Binance Spot exchangeInfo",
+            "ticker_source": "Binance Spot 24h ticker" if ticker else None,
+        })
+    pairs.sort(key=lambda row: (
+        row["quote_volume_24h"] is None,
+        -(row["quote_volume_24h"] or 0.0),
+        row["symbol"],
+    ))
+    total = len(pairs)
+    selected = pairs[:max_pairs]
+    return {
+        "provider": "binance_spot",
+        "quote_asset": quote,
+        "status": "complete" if total <= max_pairs else "partial",
+        "eligible_pairs_discovered": total,
+        "pairs_returned": len(selected),
+        "truncated_pairs": max(0, total - len(selected)),
+        "pairs_with_ticker": sum(row["ticker_status"] == "available" for row in selected),
+        "pairs_without_ticker": sum(row["ticker_status"] != "available" for row in selected),
+        "invalid_market_rows": invalid_markets,
+        "duplicate_market_symbols": len(duplicate_markets),
+        "invalid_ticker_rows": invalid_tickers,
+        "duplicate_ticker_symbols": len(duplicate_tickers),
+        "stablecoin_pairs_excluded": excluded_stablecoins,
+        "leveraged_token_pairs_excluded": excluded_leveraged,
+        "pairs": selected,
+    }
