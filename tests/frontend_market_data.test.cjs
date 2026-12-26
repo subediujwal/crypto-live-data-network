@@ -522,3 +522,10 @@ test("coin drawer allows a unique exact symbol only when provider name is absent
   });
   assert.equal(await resolver({ id: "paprika-xyz", symbol: "XYZ", name: "" }), "303");
 });
+
+
+
+test("coin drawer requires backend signal_eligible true before showing conditional BUY or SELL", () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  assert.match(drawer, /s\.signal_eligible===true&&\(sig==="BUY"\|\|sig==="SELL"\)/);
+});
