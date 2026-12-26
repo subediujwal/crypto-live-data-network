@@ -1759,3 +1759,18 @@ Known gaps:
 - Follow-up problem report: `docs/PROBLEM_REPORT_PR249_FOLLOWUP_AUDIT_2026-12-27.md`.
 - Exact-head GitHub Actions passed for code commit `726733b7145618698bc5dcba6ae8b8343cb6e4a2`: backend, frontend market-data, JavaScript syntax, coin-comparison, PostgreSQL migrations, outage/concurrency, schema/constraint, and idempotent-rerun checks all succeeded (test run `52015623802`; migration run `52015623818`). An earlier frontend test-only assertion failure was corrected before this passing exact-head run. No local full-suite run is claimed. No merge, deployment, Render configuration, secret, provider flag, or live provider scan was changed.
 - Overall engineering estimate remains **80% implementation** until exact-head CI, browser acceptance, production owner configuration, written provider clearance, and read-only live smoke test are complete.
+
+
+## 2026-12-27 — PR #249 merged and deployed to Render
+
+- Owner explicitly instructed: “Complete it and deploy.” PR #249 was marked ready for review and squash-merged after exact-head CI succeeded.
+- Merge commit: `d9e4979a7b241d9bd3fe170da0da7630ca129727`; PR #249 is closed/merged.
+- Render service: `crypto-live-data-network-api`, `srv-dcme15bl550s738dak50`, Free plan, Singapore, branch `main`, auto-deploy remains disabled.
+- Manually triggered deploy `dep-dco4u3rtqb8s73enbdvg` for the exact merge commit. Render reported status `live`; build succeeded.
+- Production runtime evidence: application startup completed, Uvicorn bound to `0.0.0.0:10000`, configured health endpoint `GET /api/v1/health` returned HTTP 200 twice, and public dashboard `GET /` returned HTTP 200. No Render error-level logs were returned for the deployment window.
+- No provider access/clearance flags or secrets were changed. All provider-use gates remain default-deny; no live market-data scan or fresh signal is claimed.
+- Direct service environment-key listing still shows only `APP_ACCESS_MODE`, legacy access credentials, `BINANCE_DATA_ACCESS_ENABLED`, and `UNIVERSE_SCAN_BINANCE_ENABLED`. Render's direct listing omits linked environment-group values, so presence of `SCANNER_OWNER_PASSWORD` and `SCANNER_SESSION_SECRET` remains unverified. Owner must verify both in the Dashboard without sharing values; missing/weak values make owner-auth routes fail closed with 503.
+- Render Free's filesystem remains ephemeral. Automatic scanner loop remains gated on confirmed durable cooldown storage; provider access remains disabled pending written permission.
+- Direct outbound HTTP probing from this execution environment was unavailable (DNS resolution failed); production smoke evidence is therefore Render's successful health-check and root-request logs, not a full authenticated browser/API acceptance.
+- No production settings, secret values, provider flags, plan, or auto-deploy settings were modified. No automated trading is enabled.
+- Release status: **code merged and deployed; public app health verified; owner-auth secret verification, browser/mobile acceptance, provider permission, and live-provider scanner acceptance remain outstanding.** Do not mark the overall project 100% until these checks pass.
