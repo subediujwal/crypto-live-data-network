@@ -545,9 +545,10 @@ def test_coin_research_api_returns_source_sections(monkeypatch):
     assert response.json()["live_verified"] is False
 
 
-def test_coin_research_api_rejects_invalid_provider_id():
+def test_coin_research_api_rejects_unknown_slug_without_pair_guessing():
     response = client.get("/api/v1/coin-research/not-a-provider-id")
-    assert response.status_code == 422
+    assert response.status_code == 404
+    assert response.json()["detail"]["reason"] == "unsupported_pair"
 
 
 def test_asset_research_page_is_shareable():
