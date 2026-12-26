@@ -328,3 +328,8 @@ The canonical backtester still has material limits. Funding events are optional 
 6. Obtain separate owner approval before changing production environment variables, enabling provider access, merging release PRs, or deploying.
 
 No Render setting, environment variable, secret, billing plan, disk, database, merge, or deployment was changed during this follow-up audit.
+
+
+### D1. Canonical backtester is not yet exposed through the application
+
+A direct source inspection of `app/main.py` at PR #188's head (`fix/consolidate-futures-backtest-engines`) found no import or call to `run_usdm_futures_backtest`, and PR #188 changes no API route or frontend file. The canonical backtester is therefore currently a tested Python research module, not a user-accessible API/dashboard capability in this branch. This is not a defect if the intended first release is offline/library-only; if the product requirement includes user-triggered backtests, a separately reviewed, bounded, private-mode API/UI integration is still required. Do not imply the deployed site currently offers this backtest.
