@@ -325,7 +325,7 @@ test("coin drawer refuses incomplete or ambiguous CoinLore symbol search results
 test("coin drawer distinguishes signal request failure from a genuine HOLD report", () => {
   const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
   assert.match(drawer, /state\.signal=\{unavailable:true,error:e\?\.message\|\|"Signal research request failed\."\}/);
-  assert.match(drawer, /<b>Signal unavailable<\\/b>/);
+  assert.ok(drawer.includes("<b>Signal unavailable</b>"));
   assert.match(drawer, /No HOLD, BUY or SELL conclusion is inferred from a failed request/);
   assert.doesNotMatch(drawer, /state\.signal=\{signal:"HOLD",signal_eligible:false,research_status:"unavailable"/);
 });
@@ -333,7 +333,7 @@ test("coin drawer distinguishes signal request failure from a genuine HOLD repor
 test("coin drawer leaves links and modified clicks to native browser navigation", () => {
   const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
   assert.match(drawer, /if\(e\.button!==0\|\|e\.metaKey\|\|e\.ctrlKey\|\|e\.shiftKey\|\|e\.altKey\)return/);
-  assert.match(drawer, /e\.target\.closest\("a\\[href\\],button,input,select,textarea,\\[contenteditable='true'\\]"\)\)return/);
+  assert.ok(drawer.includes("e.target.closest(\"a[href],button,input,select,textarea,[contenteditable='true']\")return"));
   assert.match(drawer, /e\.target\.closest\?\.\("a\\[href\\],button,input,select,textarea,\\[contenteditable='true'\\]"\)\)return/);
 });
 
