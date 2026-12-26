@@ -24,6 +24,8 @@ def test_private_scanner_job_api_is_idempotent_and_reports_progress(monkeypatch,
     monkeypatch.setenv("APP_ACCESS_PASSWORD", "a-strong-test-password")
     monkeypatch.setenv("BINANCE_DATA_ACCESS_ENABLED", "true")
     monkeypatch.setenv("UNIVERSE_SCAN_BINANCE_ENABLED", "true")
+    monkeypatch.setattr(main, "BINANCE_DATA_ACCESS_ENABLED", True)
+    monkeypatch.setattr(main, "UNIVERSE_SCAN_BINANCE_ENABLED", True)
 
     store = ScanJobStore(str(tmp_path / "api-jobs.sqlite3"))
     worker = FakeWorker()
