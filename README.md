@@ -165,7 +165,7 @@ Consumers must not display a `BUY`/`SELL` direction as an eligible setup unless 
 ### Scanner reliability and release contracts
 
 - [Durable scan job model](docs/SCAN_JOB_MODEL.md) — design proposal; SQLite restart recovery and idempotency require an explicit owner decision and are not implemented.
-- [Nine-stage scan coverage contract](docs/SCAN_COVERAGE_CONTRACT.md) — measured funnel definitions, provenance requirements, and monotonicity rules. The current API does not yet emit the complete nine-stage object.
+- [Nine-stage scan coverage contract](docs/SCAN_COVERAGE_CONTRACT.md) — measured funnel definitions, provenance requirements, and monotonicity rules. **Deferred: PR #142 does not emit the nine-stage coverage object.** Its current API exposes only partial first-pass accounting; this contract is not runtime evidence, and no complete-funnel coverage claim is permitted until measured counts with provenance are emitted and tested.
 - [Production scanner verification checklist](docs/PRODUCTION_SCANNER_VERIFICATION.md) — a release checklist, not evidence that production verification has been performed.
 
 
