@@ -1780,9 +1780,35 @@ def _analyze_market_universe_impl(
         completed_at=completed_at,
         job_id=saved_checkpoint.get("scan_id") if job_checkpoint is not None else None,
     )
+    pair_total = pair_universe.get("eligible_pairs_discovered") if isinstance(pair_universe, dict) else None
+    deep_accounting = deep.get("accounting", {}) if isinstance(deep.get("accounting"), dict) else {}
+    pair_attempted = deep_accounting.get("deep_analyses_succeeded", 0) + deep_accounting.get("deep_analyses_failed", 0)
+    pair_results = deep.get("results", []) if isinstance(deep.get("results"), list) else []
+    complete_pair_candles = sum(
+        1 for row in pair_results
+        if isinstance(row, dict)
+        and isinstance((row.get("technical_analysis") or {}).get("timeframes"), dict)
+        and all(
+            ((row.get("technical_analysis") or {}).get("timeframes") or {}).get(tf, {}).get("status") == "validated"
+            for tf in ("15m", "1h", "4h", "1d")
+        )
+    )
+    pair_scan_coverage = {
+        "eligible_pairs_discovered": pair_total,
+        "pairs_selected_for_candles": min(pair_total, max_deep_candidates) if isinstance(pair_total, int) else deep_accounting.get("selected_for_deep_analysis", 0),
+        "pairs_attempted": pair_attempted,
+        "pairs_with_complete_candles": complete_pair_candles,
+        "pairs_failed": deep_accounting.get("deep_analyses_failed", 0),
+        "pairs_not_scanned": max(0, pair_total - pair_attempted) if isinstance(pair_total, int) else None,
+        "coverage_pct": round(pair_attempted / pair_total * 100, 2) if isinstance(pair_total, int) and pair_total > 0 else None,
+        "status": "complete" if isinstance(pair_total, int) and pair_attempted == pair_total and complete_pair_candles == pair_total and deep_accounting.get("deep_analyses_failed", 0) == 0 else "partial",
+        "interpretation": "complete means every discovered eligible Binance Spot pair received validated 15m/1h/4h/1d candles; otherwise this scan is partial.",
+    }
+
     return {
         "schema_version": "1.0",
         "report_type": "global_market_universe_analysis",
+        "pair_scan_coverage": pair_scan_coverage,
         "coverage_contract": coverage,
         "status": deep.get("status"),
         "generated_at": deep.get("finished_at"),
@@ -1891,7 +1917,7 @@ def create_scanner_job(
     quote_asset: str = Query(default="USDT", min_length=2, max_length=10),
     min_quote_volume: float = Query(default=1_000_000, gt=0, le=1_000_000_000_000),
     min_market_cap_usd: float | None = Query(default=None, gt=0, le=1_000_000_000_000_000),
-    max_deep_candidates: int = Query(default=5, ge=1, le=10),
+    max_deep_candidates: int = Query(default=500, ge=1, le=500),
     universe_limit: int = Query(default=10_000, ge=1, le=10_000),
 ):
     """Queue one durable, private market-research scan; never submits orders."""
