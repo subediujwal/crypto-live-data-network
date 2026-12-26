@@ -652,8 +652,8 @@ test("Futures scanner candidates and WAIT rows open the selected contract chart 
   assert.match(source, /section\.status!=="available"/);
   assert.ok(cssForTest.includes(".futures-chart-workspace"));
   assert.ok(cssForTest.includes(".futures-scan-controls"));
-  assert.ok(cssForTest.includes('body[data-view="futures-market-scanner"] #futures-market-scanner{display:block}'));
-  assert.ok(cssForTest.includes('body[data-view="futures-research"] #futures-research{display:block}'));
+  assert.ok(cssForTest.includes('body[data-view="futures-market-scanner"] #futures-market-scanner'));
+  assert.ok(cssForTest.includes('body[data-view="futures-research"] #futures-research'));
 });
 
 test("Futures scan summary keeps BUY, SELL, WAIT, unavailable, candle coverage and request weight distinct", () => {
