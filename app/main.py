@@ -189,6 +189,32 @@ def health() -> dict:
     }
 
 
+@app.get("/api/v1/ready", tags=["system"])
+def readiness() -> dict:
+    """Report whether the durable scan-job store is reachable; not market-data health."""
+    store = _scan_job_store
+    if store is None:
+        raise HTTPException(
+            status_code=503,
+            detail={"status": "not_ready", "component": "scan_job_storage"},
+        )
+    try:
+        if not store.check_ready():
+            raise RuntimeError("storage readiness probe returned no result")
+    except Exception:
+        # Do not expose DSNs, credentials, or driver exception details.
+        raise HTTPException(
+            status_code=503,
+            detail={"status": "not_ready", "component": "scan_job_storage"},
+        ) from None
+    return {
+        "status": "ready",
+        "component": "scan_job_storage",
+        "storage_backend": os.getenv("SCAN_JOB_STORAGE", "sqlite").strip().lower(),
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+
+
 HOURLY_RESEARCH_SYMBOLS = ("BTCUSDT", "ETHUSDT", "BNBUSDT", "XRPUSDT", "SOLUSDT")
 HOURLY_RESEARCH_CANDLES = 100
 _hourly_research_lock = threading.Lock()
