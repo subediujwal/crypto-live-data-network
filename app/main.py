@@ -378,6 +378,7 @@ def get_binance_futures_research(
             ),
             "upstream_request_performed": False,
         })
+    _require_scan_job_store()
     try:
         return binance_futures_research_adapter.get_research(symbol, interval=interval, limit=limit)
     except ValueError as exc:
@@ -2369,9 +2370,10 @@ def _ensure_scan_job_worker():
         return _scan_job_store, _scan_job_worker
 
 
-def _require_scan_job_store():
+def _require_scan_job_store(*, require_worker: bool = False):
+    """Require usable storage; queued jobs additionally require a running worker."""
     store, worker = _ensure_scan_job_worker()
-    if _scan_job_store_error or store is None or worker is None:
+    if _scan_job_store_error or store is None or (require_worker and worker is None):
         raise HTTPException(status_code=503, detail={
             "status": "scan_storage_unavailable",
             "message": "Scanner storage is unavailable or was quarantined after corruption. Scanning remains disabled pending owner review.",
@@ -2425,7 +2427,7 @@ def create_scanner_job(
         "max_deep_candidates": max_deep_candidates,
         "universe_limit": universe_limit,
     }
-    store, worker = _require_scan_job_store()
+    store, worker = _require_scan_job_store(require_worker=True)
     try:
         job, created = store.create_or_get(
             payload, request_key=_namespaced_scanner_request_key("spot", request_key)
@@ -2502,7 +2504,7 @@ def create_usdm_futures_scanner_job(
         "request_weight_budget": effective_request_weight_budget,
         "benchmark_symbol": normalized_benchmark,
     }
-    store, worker = _require_scan_job_store()
+    store, worker = _require_scan_job_store(require_worker=True)
     try:
         job, created = store.create_or_get(
             payload, request_key=_namespaced_scanner_request_key("binance_usdm_futures", request_key)
