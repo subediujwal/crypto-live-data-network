@@ -1642,3 +1642,16 @@ Known gaps:
 - Exact-head verification on `58f45bed7417d68be15d9bc312a18da41a1d5e6d`: push CI [#51924571047](https://github.com/subediujwal/crypto-live-data-network/actions/runs/51924571047) and PR CI [#51924572820](https://github.com/subediujwal/crypto-live-data-network/actions/runs/51924572820) both **SUCCESS**. Backend suite: **557 passed, 5 warnings**; coin-comparison regressions: **53 passed, 5 warnings**; frontend market-data regressions: **45 passed, 0 failed**; JavaScript syntax checks passed for `app.js` and `coin-detail.js`.
 - The latest frontend update adds representative WAIT and unavailable-symbol evidence lists alongside candidates, with chart links for each outcome. The latest CI covers this change.
 - Next: run exact-head CI, resolve integration failures, then complete review of the stacked scanner and offline backtest branches. Keep provider gates disabled pending data-use clearance.
+
+
+### 2026-12-26 — Canonical raw-candle USD-M Futures backtest hardening (PR #175 in progress)
+- Created `feat/canonical-usdm-futures-backtest-20261226` from the consolidated dashboard branch, retaining its auth and single-scanner UI.
+- Selected PR #171's raw 15m/1h/4h symbol + BTC benchmark candle input contract as the canonical trust boundary. It validates bars and recomputes indicators on timestamp-bounded historical prefixes. The shared indicator engine already computes ATR14 with Wilder RMA; PR #172's separate snapshot-input engine is not a direct fix for a missing ATR implementation.
+- Replaced independent OOS fold simulations with one continuous OOS simulation. OOS reporting periods now attribute a trade to its signal-time period and never force-close an open trade at a period boundary. The train-to-OOS boundary remains separate; any train trade is closed at the training boundary.
+- Position sizing now budgets planned stop-price loss, planned exit slippage, and entry/exit fees. Adverse stop gaps can still exceed the planned risk budget and are reported honestly.
+- Added regressions for an OOS position crossing a reporting-period boundary without artificial liquidation, all-in planned-stop risk <= risk budget, and adverse long/short stop-gap fills.
+- Funding remains explicitly excluded from this canonical first version. PR #172's caller-supplied funding events are marked incomplete/unverified; do not treat them as a complete historical settlement series or merge its snapshot-input architecture wholesale.
+- Quantitative audit findings and further work recorded in issue #174: https://github.com/subediujwal/crypto-live-data-network/issues/174. Key follow-ups include provenance-complete funding, liquidation/mark-price assumptions, spread/market impact, and independent quantitative review.
+- This is offline caller-supplied historical research only: no exchange requests, live data, account access, API endpoint, scheduler, orders, or performance claim.
+- Exact-head CI: pending.
+- No merge, deployment, Render mutation or Binance feature-gate change.
