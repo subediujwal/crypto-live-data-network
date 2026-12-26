@@ -121,7 +121,7 @@ def test_api_returns_451_and_does_not_call_bybit_when_not_cleared(monkeypatch):
     monkeypatch.setattr(main.bybit_adapter, "_http_get", lambda url, timeout: calls.append(url) or b"{}")
     response = TestClient(main.app).get("/api/v1/market/bybit/BTCUSDT")
     assert response.status_code == 451
-    assert response.json()["upstream_status"] == 451
+    assert response.json()["detail"]["upstream_status"] == 451
     assert calls == []
 
 
@@ -132,5 +132,5 @@ def test_api_returns_451_and_does_not_fallback_when_coinpaprika_not_cleared(monk
     monkeypatch.setattr(main.coinlore_adapter, "get_directory", lambda **kwargs: pytest.fail("must not query fallback"))
     response = TestClient(main.app).get("/api/v1/coins/top-market-cap")
     assert response.status_code == 451
-    assert response.json()["source"] == "coinpaprika"
+    assert response.json()["detail"]["source"] == "coinpaprika"
     assert calls == []
