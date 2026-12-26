@@ -59,8 +59,10 @@ def test_positive_correlation_is_reported():
 
 
 def test_negative_correlation_is_reported():
-    x = [100+i for i in range(30)]
-    y = [200-i for i in range(30)]
+    x, y = [100.0], [200.0]
+    for i in range(1, 30):
+        x.append(x[-1] * (1.01 if i % 2 else 0.99))
+        y.append(y[-1] * (0.99 if i % 2 else 1.01))
     result = build_coin_comparison(market("ETHUSDT", x),
                                    market("BTCUSDT", y),
                                    interval="1h", now=NOW)
