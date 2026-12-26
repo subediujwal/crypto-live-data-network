@@ -375,6 +375,99 @@ def scan_binance_futures_signals(
         }, headers=headers) from exc
 
 
+@app.get("/api/v1/futures/{symbol}/candles", tags=["AI Futures research"])
+def get_binance_futures_candles(
+    symbol: str,
+    request: Request,
+    interval: str = Query(default="1h", pattern="^(15m|1h|4h)$"),
+) -> dict:
+    """Return validated completed USD-M perpetual candles for the private Futures detail view."""
+    symbol = str(symbol or "").strip().upper()
+    if not re.fullmatch(r"[A-Z0-9]{2,16}USDT", symbol):
+        raise HTTPException(status_code=422, detail="A valid USDT perpetual symbol is required.")
+    enabled = os.getenv("BINANCE_FUTURES_SCANNER_ENABLED", "false").strip().lower()
+    futures_data_enabled = os.getenv("BINANCE_FUTURES_DATA_ACCESS_ENABLED", "false").strip().lower()
+    if futures_data_enabled not in {"1", "true", "yes"} or enabled not in {"1", "true", "yes"}:
+        raise HTTPException(
+            status_code=503,
+            detail="Binance Futures detail data is disabled pending written data-hosting permission and owner-only configuration.",
+        )
+    owner_password = os.getenv("APP_ACCESS_PASSWORD", "")
+    owner_username = os.getenv("APP_ACCESS_USERNAME", "owner")
+    if len(owner_password) < 16 or not owner_username or ":" in owner_username:
+        raise HTTPException(status_code=503, detail="Owner-only Futures authentication is not configured.")
+    if not AccessControlMiddleware._authorized(request.scope, owner_username, owner_password):
+        raise HTTPException(
+            status_code=401,
+            detail="Owner authentication required for Futures market detail.",
+            headers={"WWW-Authenticate": 'Basic realm="Crypto Live Data Network Futures Research"'},
+        )
+    scanner = binance_futures_signal_scanner
+    try:
+        # Serialize with the whole-market scan so the shared adapter cooldown and
+        # bounded request budget are respected across both Futures interfaces.
+        with scanner._lock:
+            server, _ = scanner._get("/fapi/v1/time")
+            server_time_ms = int(server["serverTime"])
+            server_received = scanner.clock()
+            if abs(int(server_received.timestamp() * 1000) - server_time_ms) > 30_000:
+                raise ValueError("Binance server-time sample is stale or outside allowed clock skew.")
+            market_info, _ = scanner._get("/fapi/v1/exchangeInfo")
+            tickers, ticker_url = scanner._get("/fapi/v1/ticker/24hr")
+            eligible, _, _ = scanner._discover(market_info, tickers, server_time_ms=server_time_ms)
+            candidate = next((item for item in eligible if item["symbol"] == symbol), None)
+            if candidate is None:
+                raise HTTPException(
+                    status_code=404,
+                    detail="This symbol is not a currently eligible, fresh TRADING USDT perpetual contract.",
+                )
+            payload, source_url = scanner._get(
+                "/fapi/v1/klines",
+                {"symbol": symbol, "interval": interval, "limit": 200},
+            )
+            received = scanner.clock()
+            candles, age_ms = scanner._validate_candles(
+                payload, symbol=symbol, timeframe=interval,
+                server_time_ms=server_time_ms, received_at=received,
+            )
+        return {
+            "schema_version": "1.0",
+            "status": "available",
+            "exchange": "Binance",
+            "market_type": "USD-M Futures USDT perpetual",
+            "symbol": symbol,
+            "timeframe": interval,
+            "source": scanner.adapter.source,
+            "source_url": source_url,
+            "ticker_source_url": ticker_url,
+            "ticker_last_price": candidate["last_price"],
+            "quote_volume_24h": candidate["quote_volume_24h"],
+            "ticker_close_time": candidate["ticker_close_time"],
+            "received_at": received.isoformat(),
+            "source_timestamp": candles[-1]["close_time"],
+            "data_age_ms": age_ms,
+            "candle_count": len(candles),
+            "candles": candles,
+            "limitations": [
+                "Only completed, contiguous, validated Binance USD-M Futures candles are returned.",
+                "Candle close is not a latest-trade event and is not execution-price verification.",
+                "No account, position, order or trade-execution endpoints are used.",
+            ],
+        }
+    except HTTPException:
+        raise
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except BinanceFuturesResearchError as exc:
+        status = 451 if exc.status_code == 451 else 403 if exc.status_code == 403 else 503 if exc.status_code in (418, 429) else 502
+        headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
+        raise HTTPException(status_code=status, detail={
+            "source": "binance_futures", "error": str(exc),
+            "upstream_status": exc.status_code, "retry_after": exc.retry_after,
+            "data_status": "unavailable",
+        }, headers=headers) from exc
+
+
 @app.get("/api/v1/data-quality", tags=["data"])
 def data_quality() -> dict:
     return {
