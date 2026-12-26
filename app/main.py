@@ -35,6 +35,7 @@ from app.exchanges.coinpaprika import CoinPaprikaAdapter, CoinPaprikaDataError
 from app.exchanges.coinlore import CoinLoreAdapter, CoinLoreDataError
 from app.scan_jobs import ActiveScanExists, ScanJobStore, ScanJobWorker
 from app.analysis.futures_scan_job import run_usdm_futures_scan_job
+from app.analysis.usdm_futures_backtest import run_usdm_futures_backtest
 
 app = FastAPI(
     title="Crypto Live Data Network API",
@@ -2523,3 +2524,103 @@ def get_scanner_job_result(scan_id: str):
             "message": "The scan report is available only after the job completes.",
         })
     return JSONResponse(content=result, headers={"Cache-Control": "no-store", "Pragma": "no-cache"})
+
+@app.post("/api/v1/scanner/scans/{scan_id}/backtest/{symbol}", tags=["AI research"])
+def backtest_futures_scan_result(
+    scan_id: str,
+    symbol: str,
+    response: Response,
+    initial_equity: float = Query(default=10_000.0, gt=0, le=1_000_000_000),
+    fee_bps_per_side: float = Query(default=6.0, ge=0, le=1_000),
+    slippage_bps_per_side: float = Query(default=5.0, ge=0, le=1_000),
+    risk_per_trade: float = Query(default=0.01, gt=0, le=0.05),
+    max_leverage: float = Query(default=1.0, ge=1, le=2),
+    folds: int = Query(default=3, ge=2, le=5),
+):
+    """Run research-only point-in-time backtesting on candles from a completed private Futures scan."""
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
+        raise HTTPException(status_code=404, detail="Not found.")
+    if not _futures_job_results_enabled():
+        raise HTTPException(status_code=404, detail="Not found.")
+    if not re.fullmatch(r"[0-9a-fA-F-]{36}", scan_id):
+        raise HTTPException(status_code=422, detail="Invalid scan ID.")
+    normalized_symbol = str(symbol or "").strip().upper()
+    if not re.fullmatch(r"[A-Z0-9]{5,20}", normalized_symbol):
+        raise HTTPException(status_code=422, detail="Invalid USD-M Futures symbol.")
+
+    store, _ = _ensure_scan_job_worker()
+    job = store.get(scan_id)
+    if job is None or job.get("scanner_type") != "binance_usdm_futures":
+        raise HTTPException(status_code=404, detail="Futures scan job not found.")
+    if job.get("state") != "completed":
+        raise HTTPException(status_code=409, detail={
+            "state": job.get("state"),
+            "message": "Backtesting is available only after the Futures scan completes.",
+        })
+    report = store.get_result(scan_id)
+    if not isinstance(report, dict) or report.get("scanner_type") != "binance_usdm_futures":
+        raise HTTPException(status_code=409, detail="Completed Futures scan report is unavailable.")
+    scan = report.get("scan") if isinstance(report.get("scan"), dict) else {}
+    rows = scan.get("results") if isinstance(scan.get("results"), list) else []
+    by_symbol = {
+        str(row.get("symbol", "")).upper(): row
+        for row in rows
+        if isinstance(row, dict) and isinstance(row.get("symbol"), str)
+    }
+    signals = report.get("signals") if isinstance(report.get("signals"), dict) else {}
+    benchmark = signals.get("benchmark") if isinstance(signals.get("benchmark"), dict) else {}
+    benchmark_symbol = str(benchmark.get("symbol", "")).strip().upper()
+    if not re.fullmatch(r"[A-Z0-9]{5,20}", benchmark_symbol):
+        raise HTTPException(status_code=409, detail="The scan report has no valid benchmark identity.")
+    asset_row = by_symbol.get(normalized_symbol)
+    benchmark_row = by_symbol.get(benchmark_symbol)
+    if asset_row is None or benchmark_row is None:
+        raise HTTPException(status_code=404, detail="Requested asset or benchmark candles are absent from this scan.")
+
+    def candle_map(row):
+        sections = row.get("candles") if isinstance(row.get("candles"), dict) else {}
+        return {
+            interval: (
+                section.get("data")
+                if isinstance(section, dict) and isinstance(section.get("data"), list)
+                else None
+            )
+            for interval in ("15m", "1h", "4h")
+            for section in [sections.get(interval)]
+        }
+
+    try:
+        result = run_usdm_futures_backtest(
+            normalized_symbol,
+            candle_map(asset_row),
+            candle_map(benchmark_row),
+            benchmark_symbol=benchmark_symbol,
+            initial_equity=initial_equity,
+            fee_bps_per_side=fee_bps_per_side,
+            slippage_bps_per_side=slippage_bps_per_side,
+            risk_per_trade=risk_per_trade,
+            max_leverage=max_leverage,
+            folds=folds,
+            funding_events=None,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    return JSONResponse(
+        content={
+            **result,
+            "backtest_context": {
+                "scan_id": scan_id,
+                "scan_generated_at": report.get("generated_at"),
+                "benchmark_symbol": benchmark_symbol,
+                "funding_events_included": False,
+                "live_verified": False,
+                "research_only": True,
+                "orders_created": False,
+            },
+        },
+        headers={"Cache-Control": "no-store", "Pragma": "no-cache"},
+    )
+
