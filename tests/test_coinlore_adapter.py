@@ -824,6 +824,9 @@ def test_get_asset_catalogue_returns_full_identity_list_without_quote_requests()
     assert len(calls) == 1
     assert cached["cache_status"] == "cached"
     assert cached["catalogue_count"] == 2
+    assert cached["catalogue_raw_count"] == 4
+    assert cached["invalid_rows"] == 1
+    assert cached["duplicate_ids"] == 1
 
 
 def test_get_asset_catalogue_rejects_empty_identity_lists():
