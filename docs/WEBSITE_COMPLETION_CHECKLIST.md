@@ -1,3 +1,18 @@
+## Private AI memory rebased implementation — 2026-12-26
+
+- [x] Port encrypted GitHub snapshot store and private-only API to a fresh branch based on current main stack.
+- [x] Add private-memory website UI for create/list/search/edit/delete.
+- [x] Add no-store middleware and private-only read/search/write request budgets.
+- [x] Preserve stricter current authentication throttle (5 failed attempts/60s), not PR #116's weaker 8/60s.
+- [x] Require explicit separate memory repository setting and reject project repository target.
+- [x] Add CORS preflight support/test for PATCH/DELETE and mutation header.
+- [ ] Wait for exact-head CI; audit failures and rerun if necessary.
+- [ ] Owner creates/approves separate private GitHub repository; configure token and Fernet key only in Render after explicit approval.
+- [ ] Verify real encrypted GitHub round-trip, concurrency, key failure, unauthorized denial and no-store behavior after owner setup.
+- [ ] Review and open a new PR; do not merge/deploy without explicit approval.
+
+---
+
 ## Render Free durability — official constraints confirmed
 
 - [x] Confirm local SQLite files are lost on Free service restart/redeploy/spin-down.
