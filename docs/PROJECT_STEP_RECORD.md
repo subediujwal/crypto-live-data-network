@@ -1525,3 +1525,5 @@ Known gaps:
 
 
 - Follow-up hardening: refactored the shared analysis core so durable jobs checkpoint the discovered candidate snapshot and each completed deep-analysis candidate. Restart recovery now restores completed candidates and skips them; unfinished candidates are reprocessed, and final same-venue trade verification is rerun to guarantee fresh observations. Added regression tests for candidate-level resume and checkpoint preservation. This supersedes the earlier statement that every interrupted scan restarts from discovery.
+
+- Additional recovery fix: startup-only stale detection could leave a just-interrupted job stuck if its last heartbeat was still younger than 60 seconds at startup. The worker now periodically checks stale jobs while idle, so the job is requeued once its heartbeat actually crosses the stale threshold. Added a regression test for this delayed-staleness case.
