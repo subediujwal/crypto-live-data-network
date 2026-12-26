@@ -140,3 +140,21 @@ This SQL has been reviewed against the current SQLite logical schema but has **n
 The branch now includes `scripts/migrate_scan_jobs.py`, an optional `psycopg` dependency extra (`.[postgres]`), and `.github/workflows/postgres-migrations.yml`. The runner applies ordered SQL files under a transaction-scoped PostgreSQL advisory lock, records SHA-256 checksums, refuses checksum drift, and emits sanitized failure messages rather than printing the DSN or raw driver error. The workflow starts a disposable PostgreSQL 16 service, applies the migration twice to check idempotency, and verifies the tables, singleton admission row, migration version and `ON DELETE CASCADE` foreign key. The workflow also listens to PRs targeting `fix/**`, which is required for this stacked branch's current base.
 
 The workflow has been committed but its CI result is not yet available. This validates the schema/migration layer only; the PostgreSQL `ScanJobStore` implementation, concurrent admission/claim integration tests, and production connection/startup wiring remain outstanding.
+
+
+## 13. PostgreSQL adapter implementation status
+
+The branch now contains an initial `PostgresScanJobStore` in `app/postgres_scan_jobs.py` and an explicit `create_scan_job_store()` factory used by API startup. SQLite remains the default. Selecting `SCAN_JOB_STORAGE=postgres` requires a valid PostgreSQL `DATABASE_URL`; unsupported modes, missing schema/admission lock, missing driver, and failed migrations abort startup rather than falling back. Remote URLs must specify `sslmode=require` or stronger. Connections are bounded to five per application process.
+
+The adapter implements:
+- transaction-scoped singleton-row locking for create/idempotency/admission;
+- idempotency lookup inside the admission transaction;
+- queued-job claiming with `FOR UPDATE SKIP LOCKED`;
+- the existing synchronous store operations through a narrow PostgreSQL connection facade, including SQLite-to-PostgreSQL null-safe comparison and retention syntax translations;
+- shared candle normalization/rehydration logic and existing state predicates.
+
+Real PostgreSQL integration tests now cover concurrent same-key submission, cross-instance single-active-job admission, competing claims, and completed Futures candle rehydration. CI also runs the existing SQLite scan-job regression suite against the same branch.
+
+### Verification caveat
+
+The first real-PostgreSQL CI attempts exposed issues in package discovery and psycopg's row-factory contract; both were corrected in subsequent commits. A further SQL translation correction was made for the terminal-retention query. The latest commits are being re-tested on PostgreSQL 16. Until the latest-head CI run is green, this adapter remains an implementation candidate, not a verified production backend. It has not been connected to Render or any external database.
