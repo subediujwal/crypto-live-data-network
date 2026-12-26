@@ -775,6 +775,69 @@ test("scanner owner sessions reauthenticate protected reads and writes after exp
 });
 
 
+
+function scannerOwnerRequestHarness(fetchImpl, promptValue) {
+  const authStart = source.indexOf("let scannerOwnerLoginPromise=null;");
+  const authEnd = source.indexOf("\\nasync function scannerRequest", authStart);
+  const getStart = source.indexOf("async function get(path,{timeoutMs=15000,retryAuth=true}={})");
+  const requestEnd = source.indexOf("\\nasync function loadHealth()", getStart);
+  assert.notEqual(authStart, -1, "scanner owner auth state must exist");
+  assert.notEqual(authEnd, -1, "scanner owner auth helper must be complete");
+  assert.notEqual(getStart, -1, "shared GET helper must exist");
+  assert.notEqual(requestEnd, -1, "shared GET/POST helpers must be complete");
+  const context = {
+    API: "",
+    fetch: fetchImpl,
+    window: { prompt: () => promptValue },
+    $: () => ({ hidden: true }),
+    AbortController,
+    setTimeout,
+    clearTimeout,
+    Number,
+    Error,
+    Promise,
+  };
+  const helpers = source.slice(authStart, authEnd) + "\\n" + source.slice(getStart, requestEnd);
+  return vm.runInNewContext(helpers + "\\n({ get, post })", context);
+}
+
+test("expired owner sessions reauthenticate and retry protected GET and POST exactly once", async () => {
+  for (const method of ["GET", "POST"]) {
+    const calls = [];
+    let protectedAttempts = 0;
+    const helpers = scannerOwnerRequestHarness(async (url, options = {}) => {
+      calls.push({ url, options });
+      if (url.endsWith("/api/v1/scanner/auth/session")) {
+        return { ok: true, status: 200, json: async () => ({ authenticated: false }) };
+      }
+      if (url.endsWith("/api/v1/scanner/auth/login")) {
+        return { ok: true, status: 200, json: async () => ({ authenticated: true }) };
+      }
+      protectedAttempts += 1;
+      if (protectedAttempts === 1) {
+        return {
+          ok: false,
+          status: 401,
+          json: async () => ({ detail: { error: "scanner_owner_auth_required" } }),
+          headers: { get: () => null },
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ ok: true }) };
+    }, "test-owner-password");
+
+    const result = method === "GET"
+      ? await helpers.get("/protected-resource")
+      : await helpers.post("/protected-resource");
+
+    assert.deepEqual(JSON.parse(JSON.stringify(result)), { ok: true });
+    assert.equal(protectedAttempts, 2, method + " should retry once after successful login");
+    assert.equal(calls.filter(call => call.url.endsWith("/api/v1/scanner/auth/login")).length, 1);
+    assert.equal(calls[0].options.credentials, "same-origin");
+    assert.equal(calls.at(-1).options.credentials, "same-origin");
+    assert.equal(calls.filter(call => call.url.endsWith("/api/v1/scanner/auth/session")).length, 1);
+  }
+});
+
 function scannerOwnerAuthHarness(fetchImpl, promptValue) {
   const start = source.indexOf("let scannerOwnerLoginPromise=null;");
   const end = source.indexOf("\nasync function scannerRequest", start);
