@@ -1,3 +1,16 @@
+
+## Storage durability correction — 2026-12-26
+
+- [x] Remove misleading recommendation to use an unspecified durable PostgreSQL database on Render Free.
+- [x] Show clear warning that Render Free has no permanent durable DB and local SQLite state may disappear after restart/spin-down/redeploy.
+- [x] Expose storage persistence/durability metadata in readiness API without secrets.
+- [x] Add tests distinguishing storage reachability from durability verification.
+- [x] Exact code-head CI passed: Tests, Futures integration, PostgreSQL migration workflow.
+- [x] Close duplicate recovery PR #225; canonical review remains PR #235.
+- [ ] Select an owner-approved free, non-expiring durable storage option or explicitly accept volatile scan history.
+
+---
+
 ## Render Free durability — official constraints confirmed
 
 - [x] Confirm local SQLite files are lost on Free service restart/redeploy/spin-down.
