@@ -52,6 +52,10 @@ BINANCE_DATA_ACCESS_ENABLED = os.getenv("BINANCE_DATA_ACCESS_ENABLED", "false").
 UNIVERSE_SCAN_BINANCE_ENABLED = os.getenv("UNIVERSE_SCAN_BINANCE_ENABLED", "false").strip().lower() == "true"
 BINANCE_USDM_FUTURES_SCAN_ENABLED = os.getenv("BINANCE_USDM_FUTURES_SCAN_ENABLED", "false").strip().lower() == "true"
 BINANCE_USDM_FUTURES_DATA_USE_CLEARED = os.getenv("BINANCE_USDM_FUTURES_DATA_USE_CLEARED", "false").strip().lower() == "true"
+
+
+def _futures_job_results_enabled() -> bool:
+    return BINANCE_USDM_FUTURES_SCAN_ENABLED and BINANCE_USDM_FUTURES_DATA_USE_CLEARED
 _ANALYST_FETCH_EXECUTOR = ThreadPoolExecutor(max_workers=24)
 ANALYST_CANDLE_LIMIT = 250
 ANALYST_MAX_TRADE_AGE_SECONDS = 30
@@ -2379,6 +2383,8 @@ def get_latest_scanner_job(response: Response):
         raise HTTPException(status_code=404, detail="Not found.")
     store, _ = _ensure_scan_job_worker()
     job = store.latest()
+    if job and job.get("scanner_type") == "binance_usdm_futures" and not _futures_job_results_enabled():
+        raise HTTPException(status_code=404, detail="Not found.")
     return job or {"state": "not_started", "scan_id": None}
 
 
@@ -2394,6 +2400,8 @@ def get_scanner_job(scan_id: str, response: Response):
     job = store.get(scan_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Scan job not found.")
+    if job.get("scanner_type") == "binance_usdm_futures" and not _futures_job_results_enabled():
+        raise HTTPException(status_code=404, detail="Not found.")
     return job
 
 
@@ -2409,6 +2417,8 @@ def get_scanner_job_result(scan_id: str):
     job = store.get(scan_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Scan job not found.")
+    if job.get("scanner_type") == "binance_usdm_futures" and not _futures_job_results_enabled():
+        raise HTTPException(status_code=404, detail="Not found.")
     result = store.get_result(scan_id)
     if result is None:
         raise HTTPException(status_code=409, detail={
