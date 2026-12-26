@@ -1522,3 +1522,6 @@ Known gaps:
 - Render durability is not yet established. Default Render filesystems are ephemeral; the owner must configure `SCAN_JOB_DB_PATH` on an already-authorized persistent disk and verify it. No disk was created/attached, no paid resources were added, and no deployment was performed.
 - Worker design assumes one process and one Render instance. Multiple instances are unsupported because no cross-process lease exists.
 - Tests have been authored but not yet run in this environment. Exact-head GitHub Actions is required before considering this PR review-ready. No merge, provider enablement, live scan, or deployment has occurred.
+
+
+- Follow-up hardening: refactored the shared analysis core so durable jobs checkpoint the discovered candidate snapshot and each completed deep-analysis candidate. Restart recovery now restores completed candidates and skips them; unfinished candidates are reprocessed, and final same-venue trade verification is rerun to guarantee fresh observations. Added regression tests for candidate-level resume and checkpoint preservation. This supersedes the earlier statement that every interrupted scan restarts from discovery.
