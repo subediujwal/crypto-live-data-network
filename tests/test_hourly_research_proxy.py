@@ -599,7 +599,7 @@ def test_research_summary_uses_independent_bybit_source_after_binance_418(monkey
     from datetime import datetime, timedelta, timezone
     from app.exchanges.binance import ExchangeDataError
 
-    server_time = datetime.now(timezone.utc)
+    server_time = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
     calls = []
 
     def binance_ban(*args, **kwargs):
@@ -647,7 +647,7 @@ def test_research_summary_uses_independent_bybit_source_after_binance_418(monkey
     monkeypatch.setattr(main.bybit_adapter, "get_recent_trade", bybit_trade)
     response = client.get("/api/v1/research/summary/BTCUSDT?interval=1h&limit=50")
 
-    assert response.status_code == 200
+    assert response.status_code == 200, response.text
     report = response.json()
     assert report["request"]["exchange"] == "bybit"
     assert report["request"]["fallback_used"] is True
