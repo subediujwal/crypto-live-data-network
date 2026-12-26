@@ -2,7 +2,7 @@
 
 ## Status
 
-This is a pure, synchronous composition layer. It is not exposed through an API route, background job, or dashboard. It has no network access and does not alter provider settings.
+This is a pure, synchronous composition layer with no network access. It is now invoked by the explicitly gated private USD-M Futures scan job route and existing background job worker. It does not enable public display, redistribution or AI processing without separate written data-use clearance.
 
 ## Composition
 
