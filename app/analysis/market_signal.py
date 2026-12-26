@@ -221,6 +221,8 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
         "symbol": normalized, "exchange": "binance", "product_type": "spot",
         "generated_at": generated.isoformat(),
         "research_status": "conditional_scenario" if direction else "no_opportunity",
+        "signal_eligible": bool(direction),
+        "reason": None if direction else (" ".join(dict.fromkeys(reasons)) or "No conditional setup satisfies the complete evidence rules."),
         "signal": signal, "signal_direction": direction,
         "current_market": {
             "price": price if trade_valid else None, "quote_currency": _quote(normalized),
