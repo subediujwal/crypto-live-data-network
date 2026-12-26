@@ -303,7 +303,7 @@ test("coin drawer only requests a signal for the exact verified CoinLore ID, sym
   assert.equal(await resolver("48543", { id: 48543, symbol: "SOL", name: "Unrelated Token" }), null);
 });
 
-test("coin drawer refuses incomplete or ambiguous CoinLore symbol search results for signals", async () => {
+test("coin drawer rejects truncated CoinLore symbol search results while preserving canonical identity", async () => {
   const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
   const start = drawer.indexOf("const verifiedSignalAssetNames");
   const end = drawer.indexOf("\nasync function load(id,n)", start);
@@ -333,8 +333,8 @@ test("coin drawer distinguishes signal request failure from a genuine HOLD repor
 test("coin drawer leaves links and modified clicks to native browser navigation", () => {
   const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
   assert.match(drawer, /if\(e\.button!==0\|\|e\.metaKey\|\|e\.ctrlKey\|\|e\.shiftKey\|\|e\.altKey\)return/);
-  assert.ok(drawer.includes("e.target.closest(\"a[href],button,input,select,textarea,[contenteditable='true']\")return"));
-  assert.ok(drawer.includes("e.target.closest?.(\"a[href],button,input,select,textarea,[contenteditable='true']\")return"));
+  assert.ok(drawer.includes("e.target.closest(\"a[href],button,input,select,textarea,[contenteditable='true']\")return;"));
+  assert.ok(drawer.includes("e.target.closest?.(\"a[href],button,input,select,textarea,[contenteditable='true']\")return;"));
 });
 
 test("coin profile selections from directory and global search open a separate tab", () => {
@@ -500,7 +500,7 @@ test("coin drawer resolves exact name plus ticker and rejects a ticker-only fals
   const end = drawer.indexOf("async function openFromRow", start);
   assert.notEqual(start, -1);
   assert.notEqual(end, -1);
-  const resolver = vm.runInNewContext(drawer.slice(start, end) + "; resolveVerifiedSignalPair", {
+  const resolver = vm.runInNewContext("(" + drawer.slice(start, end) + ")", {
     URLSearchParams,
     get: async () => ({ coins: [
       { id: "101", symbol: "ABC", name: "Alpha Blockchain" },
@@ -516,7 +516,7 @@ test("coin drawer allows a unique exact symbol only when provider name is absent
   const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
   const start = drawer.indexOf("async function resolveCoinLoreId(");
   const end = drawer.indexOf("async function openFromRow", start);
-  const resolver = vm.runInNewContext(drawer.slice(start, end) + "; resolveVerifiedSignalPair", {
+  const resolver = vm.runInNewContext("(" + drawer.slice(start, end) + ")", {
     URLSearchParams,
     get: async () => ({ coins: [{ id: "303", symbol: "XYZ", name: "Example Token" }] }),
   });
