@@ -240,3 +240,74 @@ def test_final_verification_slots_skip_neutral_high_ranked_candidates():
     selected = main._select_ranked_directional_candidates(candidates, limit=3)
 
     assert [candidate["symbol"] for candidate in selected] == ["R1", "R2", "R3"]
+
+
+
+def test_durable_analysis_reuses_saved_scan_and_completed_candidate_results(monkeypatch):
+    candidate = {
+        "symbol": "BTCUSDT",
+        "asset_id": "90",
+        "name": "Bitcoin",
+        "base_asset": "BTC",
+        "quote_asset": "USDT",
+        "venue": "binance",
+        "quote_volume_24h": 50_000_000,
+        "liquidity_rank": 1,
+    }
+    saved_result = {
+        **candidate,
+        "technical_analysis": {
+            "status": "insufficient_data",
+            "directional_research_bias": "neutral",
+            "hold_reasons": ["Saved candidate result from prior batch."],
+        },
+        "signal": "HOLD",
+        "signal_eligible": False,
+    }
+    checkpoint = {
+        "schema_version": 1,
+        "current_stage": "deep_analysis",
+        "scan_snapshot": {
+            "status": "screened",
+            "candidates": [candidate],
+            "asset_universe": {"selected_asset_count": 1},
+            "venue_snapshot": {"data_status": "aggregated_screen_only"},
+            "counts": {"returned_candidates": 1},
+            "quote_asset": "USDT",
+            "thresholds": {"min_quote_volume": 1_000_000},
+        },
+        "completed_results": [saved_result],
+    }
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setattr(main, "BINANCE_DATA_ACCESS_ENABLED", True)
+    monkeypatch.setattr(main, "UNIVERSE_SCAN_BINANCE_ENABLED", True)
+    monkeypatch.setattr(
+        main,
+        "scan_market_universe",
+        lambda **kwargs: (_ for _ in ()).throw(AssertionError("saved scan should be reused")),
+    )
+    observed = {}
+
+    def fake_pipeline(candidates, fetch_timeframes, **kwargs):
+        observed["completed_results"] = kwargs["completed_results"]
+        return {
+            "status": "completed",
+            "finished_at": "2026-12-26T00:00:00+00:00",
+            "accounting": {"signal_count": 0},
+            "results": kwargs["completed_results"],
+        }
+
+    monkeypatch.setattr(main, "analyze_liquidity_shortlist", fake_pipeline)
+    result = main._analyze_market_universe_impl(
+        quote_asset="USDT",
+        min_quote_volume=1_000_000,
+        min_market_cap_usd=None,
+        max_deep_candidates=5,
+        universe_limit=10_000,
+        job_checkpoint=checkpoint,
+        checkpoint_callback=lambda value, progress: None,
+    )
+
+    assert observed["completed_results"] == [saved_result]
+    assert result["deep_analysis"]["results"][0]["symbol"] == "BTCUSDT"
+    assert result["decision"]["signal"] == "HOLD"
