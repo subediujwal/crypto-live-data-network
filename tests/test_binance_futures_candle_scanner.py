@@ -65,7 +65,11 @@ def _save_checkpoint_with_deltas(saved, checkpoint):
         delta = state.pop("results_by_symbol_delta", {})
         cumulative = saved.setdefault("results_by_symbol", {})
         if isinstance(delta, dict):
-            cumulative.update(delta)
+            for symbol, market_delta in delta.items():
+                existing = cumulative.setdefault(symbol, {"candles": {}})
+                if isinstance(market_delta, dict):
+                    existing.update({key: value for key, value in market_delta.items() if key != "candles"})
+                    existing.setdefault("candles", {}).update(market_delta.get("candles", {}))
         state["results_by_symbol"] = deepcopy(cumulative)
     saved["checkpoint"] = copied
 
