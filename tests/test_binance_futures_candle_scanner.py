@@ -73,7 +73,7 @@ def test_scanner_uses_only_futures_discovery_and_three_candle_endpoints():
         "/fapi/v1/time", "/fapi/v1/exchangeInfo", "/fapi/v1/ticker/24hr",
         "/fapi/v1/klines", "/fapi/v1/klines", "/fapi/v1/klines",
     ]
-    assert {call[1]["limit"] for call in adapter.calls if call[0] == "/fapi/v1/klines"} == {31}
+    assert {call[1]["limit"] for call in adapter.calls if call[0] == "/fapi/v1/klines"} == {32}
     assert {call[1]["interval"] for call in adapter.calls if call[0] == "/fapi/v1/klines"} == {
         "15m", "1h", "4h"
     }
@@ -352,7 +352,7 @@ def test_default_100_candle_scan_charges_two_weight_per_kline_request():
     assert result["status"] == "complete"
     assert result["request_budget"]["weight_used"] == 48
     assert result["request_budget"]["weight_per_kline_request"] == 2
-    assert [params["limit"] for path, params in adapter.calls if path == "/fapi/v1/klines"] == [101, 101, 101]
+    assert [params["limit"] for path, params in adapter.calls if path == "/fapi/v1/klines"] == [102, 102, 102]
 
 
 def test_budget_minimum_accounts_for_kline_weight_band():
@@ -439,3 +439,50 @@ def test_resume_finalizes_all_completed_intervals_without_extra_server_time_requ
     ).scan(checkpoint=saved["checkpoint"])
     assert resumed["status"] == "complete"
     assert resumed["request_budget"]["weight_used"] == 45
+
+
+def test_two_extra_kline_rows_preserve_full_history_when_boundary_closes_mid_request():
+    interval_ms = {interval: 4 * 60 * 60 * 1000 for interval in BinanceFuturesCandleScanner.INTERVALS}
+    boundary_ms = (int(time.time() * 1000) // interval_ms["4h"]) * interval_ms["4h"]
+    server_time_ms = boundary_ms - 1_000
+
+    class BoundaryAdapter(FakeFuturesAdapter):
+        def _get_json(self, path, params=None):
+            self.calls.append((path, params))
+            if path == "/fapi/v1/time":
+                return {"serverTime": server_time_ms}, self.base_url + path
+            if path == "/fapi/v1/exchangeInfo":
+                return {"symbols": self.markets}, self.base_url + path
+            if path == "/fapi/v1/ticker/24hr":
+                return [
+                    {"symbol": "BTCUSDT", "quoteVolume": "1000000", "closeTime": server_time_ms - 1_000}
+                ], self.base_url + path
+            if path == "/fapi/v1/klines":
+                step = interval_ms[params["interval"]]
+                count = params["limit"]
+                rows = []
+                # The response arrives after the shared boundary: the last
+                # two rows are the just-closed candle and the newly open one.
+                for index in range(count):
+                    open_time = boundary_ms - (count - 1 - index) * step
+                    close_time = open_time + step - 1
+                    rows.append([
+                        open_time, "100", "105", "99", "103", "10", close_time,
+                        "1030", 50, "6", "618", "0",
+                    ])
+                return rows, self.base_url + path
+            raise AssertionError(f"Unexpected endpoint: {path}")
+
+    adapter = BoundaryAdapter([market()], [ticker()], kline_rows=[])
+    adapter.intervals_ms = interval_ms
+    adapter.max_age_ms = {**adapter.max_age_ms, "server_time": 4 * 60 * 60 * 1000}
+    report = BinanceFuturesCandleScanner(
+        adapter, request_weight_budget=45, max_pairs=1, candle_limit=30
+    ).scan()
+
+    assert report["status"] == "complete"
+    kline_calls = [params for path, params in adapter.calls if path == "/fapi/v1/klines"]
+    assert [params["limit"] for params in kline_calls] == [32, 32, 32]
+    for section in report["results"][0]["candles"].values():
+        assert section["status"] == "available"
+        assert section["returned_candles"] == 30

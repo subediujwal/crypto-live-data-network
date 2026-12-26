@@ -39,8 +39,8 @@ class BinanceFuturesCandleScanner:
         if isinstance(max_pairs, bool) or not isinstance(max_pairs, int) or not 1 <= max_pairs <= self.MAX_PAIRS:
             raise ValueError(f"max_pairs must be between 1 and {self.MAX_PAIRS}.")
         if isinstance(candle_limit, bool) or not isinstance(candle_limit, int) or not 30 <= candle_limit <= 499:
-            raise ValueError("candle_limit must be between 30 and 499 so one extra row can be requested for an in-progress candle.")
-        minimum_budget = self.SERVER_TIME_WEIGHT + self.EXCHANGE_INFO_WEIGHT + self.ALL_TICKERS_WEIGHT + self._kline_weight(candle_limit + 1)
+            raise ValueError("candle_limit must be between 30 and 499 so two extra rows can cover a candle boundary crossed after the server-time snapshot.")
+        minimum_budget = self.SERVER_TIME_WEIGHT + self.EXCHANGE_INFO_WEIGHT + self.ALL_TICKERS_WEIGHT + self._kline_weight(candle_limit + 2)
         if request_weight_budget < minimum_budget:
             raise ValueError(f"request_weight_budget must be at least {minimum_budget} for discovery plus one kline request.")
         if isinstance(max_ticker_age_ms, bool) or not isinstance(max_ticker_age_ms, int) or max_ticker_age_ms < 0:
@@ -49,7 +49,7 @@ class BinanceFuturesCandleScanner:
         self.request_weight_budget = request_weight_budget
         self.max_pairs = max_pairs
         self.candle_limit = candle_limit
-        self.kline_weight = self._kline_weight(candle_limit + 1)
+        self.kline_weight = self._kline_weight(candle_limit + 2)
         self.max_ticker_age_ms = max_ticker_age_ms
         self._monotonic_clock = monotonic_clock or time.monotonic
         self._weight_used = 0
@@ -106,7 +106,7 @@ class BinanceFuturesCandleScanner:
         try:
             payload, url = self._get_json(
                 "/fapi/v1/klines",
-                {"symbol": symbol, "interval": interval, "limit": self.candle_limit + 1},
+                {"symbol": symbol, "interval": interval, "limit": self.candle_limit + 2},
                 self.kline_weight,
                 on_reserved=on_reserved,
             )
