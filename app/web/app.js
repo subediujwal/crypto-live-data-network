@@ -1180,6 +1180,7 @@ let scannerRequestBusy=false;
 
 let scannerOwnerLoginPromise=null;
 function requestScannerOwnerPassword(){
+ if(typeof document==="undefined")return Promise.resolve(window.prompt("Enter the Crypto Live Network owner password to unlock private scanner research:"));
  return new Promise(resolve=>{
   let dialog=document.getElementById("scanner-owner-login-dialog");
   if(!dialog){
