@@ -73,3 +73,14 @@
 
 ---
 
+## Futures server-side cooldown enforcement — 2026-12-26
+
+- [x] Server rejects Futures scan POST while persisted provider cooldown is active (429 + Retry-After; no job created).
+- [x] Server fails closed with 503 if cooldown state is malformed or unavailable.
+- [x] Added active-cooldown, malformed-state, storage-failure and route-fixture regression tests.
+- [x] Exact-head CI passed: 666 backend, 6 skipped; 57 focused Futures integration; 47 frontend; JS syntax; PostgreSQL migration workflow.
+- [ ] Keep provider gates disabled until written data-use clearance and deployment review.
+- [ ] Verify actual cooldown persistence across Render restart; Render Free SQLite is ephemeral.
+
+---
+
