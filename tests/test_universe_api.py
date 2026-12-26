@@ -230,8 +230,9 @@ def test_universe_analyze_endpoint_requires_fresh_trade_for_conditional_decision
     assert len(signal_reports) == 1
     assert adapter.klines_calls == ["15m", "1h", "4h", "1d"] * 3
     assert len(adapter.server_time_calls) == 12
-    assert all(force_refresh is True for _, force_refresh in adapter.server_time_calls)
-    assert len({value for value, _ in adapter.server_time_calls}) == 12
+    # The scanner should use the adapter's short-lived server-time cache rather
+    # than force one extra Binance /api/v3/time request for every timeframe.
+    assert all(force_refresh is False for _, force_refresh in adapter.server_time_calls)
     assert result["deep_analysis"]["results"][0]["final_verification"]["fresh_candle_refetch"] is True
     assert result["deep_analysis"]["results"][0]["final_verification"]["fresh_candle_refetch_complete"] is True
     assert all(
