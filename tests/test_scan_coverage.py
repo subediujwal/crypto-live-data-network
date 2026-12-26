@@ -61,6 +61,8 @@ def test_first_pass_reports_only_measured_stages_and_nulls_unmeasured_stages():
         assert stages[key]["count"] is None
         assert stages[key]["measured_at"] is None
     assert coverage["state"] == "scan_only_not_persisted"
+    assert coverage["completed_at"] == "2026-12-26T00:00:02+00:00"
+    assert coverage["duration_ms"] == 2000
     assert coverage["signals"]["BUY"] is None
     assert coverage["request_budget"]["weight_used"] is None
 
