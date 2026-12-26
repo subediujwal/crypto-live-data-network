@@ -234,7 +234,7 @@ def test_signal_handler_returns_hold_for_malformed_candle_source_timestamp(monke
     market["timeframes"][1]["source_timestamp"] = "not-an-iso-timestamp"
     monkeypatch.setattr(main, "get_multi_timeframe_analysis", lambda *args, **kwargs: market)
     report = main.get_public_market_signal("BTCUSDT")
-    assert report["signal"] == "HOLD"
+    assert report["signal"] == "WATCHLIST"
     assert report["timeframes"][1]["data_status"] == "unavailable"
     assert report["scenarios"] == {"bullish": None, "bearish": None}
 
@@ -247,7 +247,7 @@ def test_signal_handler_returns_hold_for_stale_recent_trade(monkeypatch):
     market["market_observation"]["live_verified"] = False
     monkeypatch.setattr(main, "get_multi_timeframe_analysis", lambda *args, **kwargs: market)
     report = main.get_public_market_signal("BTCUSDT")
-    assert report["signal"] == "HOLD"
+    assert report["signal"] == "WATCHLIST"
     assert report["current_market"]["price"] is None
     assert report["current_market"]["live_verified"] is False
 
@@ -272,5 +272,5 @@ def test_signal_api_contract_includes_boolean_signal_eligibility(monkeypatch):
     assert response.status_code == 200
     report = response.json()
     assert report["signal_eligible"] is False
-    assert report["signal"] == "HOLD"
+    assert report["signal"] == "WATCHLIST"
     assert report["reason"]
