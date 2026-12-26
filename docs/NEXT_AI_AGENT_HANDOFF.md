@@ -1,3 +1,8 @@
+
+## MCP authentication requirement
+
+OpenAI's current developer guide expects OAuth 2.1 for authenticated MCP servers (protected-resource metadata, OAuth discovery, resource echo, PKCE S256, and token issuer/audience/expiry/scope validation). Use an established identity provider; do not roll a custom OAuth server or reuse website Basic Auth without review. Public remote MCP submissions do not accept fixed API keys/bearer tokens. No MCP endpoint/auth implementation has been created.
+
 # ChatGPT integration blocker — current handoff
 
 - Do not build a new GPT Action: OpenAI's current Help Center says custom GPT Actions retired 2026-12-11 across plans.
