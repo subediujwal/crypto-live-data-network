@@ -218,3 +218,12 @@ Private memory visibility reminder: GitHub reports the project repository as pub
 - Enabling APP_ACCESS_MODE=private protects the entire dashboard and API, not just the memory workspace; this requires separate explicit production approval. No settings or secrets were changed.
 - The PR exposes a REST API and website workspace but does not provide a verified ChatGPT-facing MCP server or GPT Actions configuration. app/exchanges/coinlore_mcp.py is a client to CoinLore's remote MCP service, not a ChatGPT-facing server; its 900-second cache is not suitable as a scalping live-data source.
 - Required owner involvement: create/approve a separate private GitHub repository name before the memory store can be configured. Never paste a GitHub token or Fernet key into chat or commit them.
+
+
+## Render production configuration audit — 2026-12-26
+
+- Backend Render web service is on the Free plan, branch `main`, auto-deploy off, and currently live on commit `bebb6355be0e75ca32a111a3af92e9c910934be9` (PR #234 one-tap Binance Spot scanner). PR #235 and PR #236 are not deployed.
+- Direct service-level environment variable names include APP_ACCESS_MODE, APP_ACCESS_USERNAME, APP_ACCESS_PASSWORD, BINANCE_DATA_ACCESS_ENABLED and UNIVERSE_SCAN_BINANCE_ENABLED. Values were not read. The service-level listing did not show SCAN_JOB_STORAGE, BINANCE_USDM_FUTURES_SCAN_ENABLED, BINANCE_USDM_FUTURES_DATA_USE_CLEARED or AI_MEMORY_* keys; linked environment-group variables are not included in this listing, so their presence/values remain unverified.
+- With no verified durable storage selection, the code defaults scan-job persistence to local SQLite. Render Free local filesystem is ephemeral; restart/spin-down can lose scan jobs and provider cooldown state. Do not claim restart-safe persistence.
+- The separate Render static dashboard service is configured to deploy branch `website` from the excluded repository `subediujwal/New-research`, with auto-deploy on. Its source was not inspected or modified. This is a deployment-source mismatch with the authoritative repository; do not change it or deploy it without explicit owner approval.
+- No Render environment values were read or changed; no deployment was triggered. The production API service's current main deployment is the only verified live backend release.
