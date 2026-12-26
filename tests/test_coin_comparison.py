@@ -197,6 +197,7 @@ def test_api_response_schema_and_unique_identity(monkeypatch):
     monkeypatch.setattr(main.binance_adapter, "get_klines", candles)
     response = TestClient(main.app).get("/api/v1/coin-comparison/1027/bitcoin?interval=1h")
     assert response.status_code == 200
+    assert response.headers["cache-control"] == "public, max-age=5"
     body = response.json()
     assert body["coin"] == {"id": "1027", "name": "Ethereum", "symbol": "ETH", "pair": "ETHUSDT"}
     assert body["bitcoin"]["pair"] == "BTCUSDT"
