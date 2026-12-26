@@ -1,3 +1,13 @@
+# Critical continuation checkpoint — 2026-12-26
+
+- GitHub metadata reports project repository subediujwal/crypto-live-data-network is PUBLIC (private=false). Previous notes claiming it was private are stale.
+- The private-ai-memory-store branch exists in that public repo and inherits public visibility. private-memory/store.enc does not exist. The runtime memory store correctly refuses public repositories; never bypass that guard.
+- To make memory persistence operational, owner must create a separate private GitHub repository and set AI_MEMORY_GITHUB_REPOSITORY to it. Do not create/configure credentials or deploy without separate owner approval.
+- PR #116 branch contains the memory API/UI and has been updated to preserve current main's homepage fix and tests; verify mergeability and exact-head CI before proceeding.
+- No token, Fernet key, password, memory data, repository visibility change, paid resource or production deploy was created.
+
+---
+
 ## Latest checkpoint — Hourly Research PR #117 (2026-12-25)
 
 - Active branch: `feat/hourly-research-refresh-provenance-20261225`; draft PR #117: https://github.com/subediujwal/crypto-live-data-network/pull/117. Base `main` `69b7a359d9eedda99ad4870e6d3076c95fa8c687`; feature head at this checkpoint `85797ba7e45a9f850b9250e4374de3ccba10f520`; 24 commits ahead, 0 behind, 13 changed files. No merge/deployment.
