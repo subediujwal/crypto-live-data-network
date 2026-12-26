@@ -1614,3 +1614,7 @@ Known gaps:
 ## 2026-12-26 — isolate Futures provider enablement
 - Replaced dependency on the global Binance data-access flag with a dedicated `BINANCE_FUTURES_DATA_ACCESS_ENABLED` flag so enabling Futures does not implicitly enable Spot scanning.
 - Both Futures-specific provider and scanner flags remain false by default; owner Basic authentication and written data-hosting permission remain required.
+
+## 2026-12-26 — CI correction for dedicated provider gate
+- The first exact-head run caught one test still setting the old global Spot flag instead of the dedicated Futures flag. Updated the test to exercise the separate provider gate and added a regression asserting that scanner enablement alone cannot activate Binance Futures requests.
+- Previous run: 472 passed, 1 failed; rerun required.

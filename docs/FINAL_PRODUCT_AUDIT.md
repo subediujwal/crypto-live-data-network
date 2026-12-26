@@ -25,7 +25,7 @@ The current main branch also contains a Binance Spot universe discovery, liquidi
 - Existing Futures adapter and indicator tests.
 
 ## Release controls
-- `BINANCE_FUTURES_SCANNER_ENABLED` defaults to false.
+- `BINANCE_FUTURES_DATA_ACCESS_ENABLED` and `BINANCE_FUTURES_SCANNER_ENABLED` both default to false; the dedicated Futures provider gate does not enable Spot data access.
 - If enabled, the route requires owner Basic authentication using a strong `APP_ACCESS_PASSWORD` (minimum 16 characters) and optional `APP_ACCESS_USERNAME`.
 - These controls do not substitute for written Binance permission to host/redistribute derivative data.
 - No environment variables or secrets were changed.

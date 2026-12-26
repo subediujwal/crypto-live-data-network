@@ -32,8 +32,16 @@ def test_binance_futures_scan_is_disabled_by_default(monkeypatch):
     assert "written data-hosting permission" in error.value.detail
 
 
+
+def test_futures_scanner_requires_its_own_provider_flag(monkeypatch):
+    monkeypatch.delenv("BINANCE_FUTURES_DATA_ACCESS_ENABLED", raising=False)
+    monkeypatch.setenv("BINANCE_FUTURES_SCANNER_ENABLED", "true")
+    with pytest.raises(HTTPException) as error:
+        main.scan_binance_futures_signals(_request(), limit=50)
+    assert error.value.status_code == 503
+
 def test_binance_futures_scan_requires_owner_authentication(monkeypatch):
-    monkeypatch.setattr(main, "BINANCE_DATA_ACCESS_ENABLED", True)
+    monkeypatch.setenv("BINANCE_FUTURES_DATA_ACCESS_ENABLED", "true")
     monkeypatch.setenv("BINANCE_FUTURES_SCANNER_ENABLED", "true")
     monkeypatch.setenv("APP_ACCESS_PASSWORD", "test-only-strong-password-123")
     monkeypatch.setenv("APP_ACCESS_USERNAME", "owner")
