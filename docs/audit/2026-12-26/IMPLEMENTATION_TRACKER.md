@@ -25,6 +25,8 @@ This tracker records code changes made after the independent audit. CI status re
 | S4 — failed logins not rate-limited | [#194](https://github.com/subediujwal/crypto-live-data-network/pull/194) | CI passed | Five failed Basic-auth attempts per IP per 60 seconds, then 429/Retry-After; successful auth clears the bucket. |
 | S5 — CORS documentation mismatch | [#193](https://github.com/subediujwal/crypto-live-data-network/pull/193) | CI passed | Documents allowlisted POST origins, X-Requested-With preflight and credentials disabled. |
 
+| M2 — worker thread can die on SQLite errors | [#196](https://github.com/subediujwal/crypto-live-data-network/pull/196) | CI pending | Recovery/claim/heartbeat store errors are logged and retried with bounded backoff; persistent DB corruption is separate. |
+
 ## Archive and branch housekeeping
 
 - [#176](https://github.com/subediujwal/crypto-live-data-network/pull/176) contains the full independent audit, index and three reproduction scripts. It remains an unmerged documentation PR.
