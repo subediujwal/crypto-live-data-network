@@ -132,6 +132,17 @@ def test_owner_auth_fails_closed_when_secret_is_missing(monkeypatch):
     assert _status(messages) == 404
     assert not called
 
+def test_analyst_owner_route_reports_missing_auth_configuration(monkeypatch):
+    monkeypatch.delenv("SCANNER_SESSION_SECRET", raising=False)
+    monkeypatch.delenv("SCANNER_OWNER_PASSWORD", raising=False)
+    messages, called = _invoke_middleware(
+        monkeypatch, "/api/v1/analysis/analyst/BTCUSDT", configure=False,
+    )
+    assert _status(messages) == 503
+    assert b"scanner_owner_auth_not_configured" in messages[0]["body"]
+    assert not called
+
+
 
 def test_all_privileged_route_families_require_owner_session(monkeypatch):
     protected_paths = [
