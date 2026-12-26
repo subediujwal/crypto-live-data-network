@@ -329,10 +329,24 @@ def get_hourly_research_report(report_name: str, force: bool = Query(default=Fal
 @app.get("/api/v1/research/binance-futures/{symbol}", tags=["AI research"])
 def get_binance_futures_research(
     symbol: str,
+    response: Response,
     interval: str = Query(default="1h"),
     limit: int = Query(default=100, ge=30, le=500),
 ) -> dict:
     """Fetch a cached, read-only USD-M Futures market research snapshot on demand."""
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
+        raise HTTPException(status_code=404, detail="Not found.")
+    if not _futures_job_results_enabled():
+        raise HTTPException(status_code=503, detail={
+            "status": "provider_access_disabled",
+            "message": (
+                "Binance USD-M Futures research is disabled. Enable only in private owner mode "
+                "after written data-use/hosting clearance."
+            ),
+            "upstream_request_performed": False,
+        })
     try:
         return binance_futures_research_adapter.get_research(symbol, interval=interval, limit=limit)
     except ValueError as exc:
