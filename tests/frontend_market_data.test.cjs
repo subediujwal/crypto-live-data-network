@@ -279,6 +279,64 @@ test("coin directory opens profiles in a new tab and profiles render daily OHLCV
 });
 
 
+
+test("coin drawer only requests a signal for the exact verified CoinLore ID, symbol and canonical name", async () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  const start = drawer.indexOf("async function resolveVerifiedSignalPair(");
+  const end = drawer.indexOf("\nasync function load(id,n)", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const requests = [];
+  const resolver = vm.runInNewContext("(" + drawer.slice(start, end) + ")", {
+    URLSearchParams,
+    get: async url => {
+      requests.push(url);
+      return { coins: [{ id: "48543", symbol: "SOL", name: "Solana" }] };
+    },
+  });
+  assert.equal(await resolver("48543", { id: 48543, symbol: "SOL", name: "Solana" }), "SOLUSDT");
+  assert.equal(requests.length, 1);
+  requests.length = 0;
+  assert.equal(await resolver("999999", { id: 999999, symbol: "SOL", name: "Unrelated Token" }), null);
+  assert.equal(requests.length, 0, "unrelated same-ticker asset must not trigger a signal lookup");
+  assert.equal(await resolver("999999", { id: 48543, symbol: "SOL", name: "Solana" }), null);
+  assert.equal(await resolver("48543", { id: 48543, symbol: "SOL", name: "Unrelated Token" }), null);
+});
+
+test("coin drawer refuses incomplete or ambiguous CoinLore symbol search results for signals", async () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  const start = drawer.indexOf("async function resolveVerifiedSignalPair(");
+  const end = drawer.indexOf("\nasync function load(id,n)", start);
+  const ambiguous = vm.runInNewContext("(" + drawer.slice(start, end) + ")", {
+    URLSearchParams,
+    get: async () => ({ coins: [
+      { id: "48543", symbol: "SOL", name: "Solana" },
+      { id: "999999", symbol: "SOL", name: "Other SOL Token" },
+    ] }),
+  });
+  assert.equal(await ambiguous("48543", { id: "48543", symbol: "SOL", name: "Solana" }), null);
+  const fullPage = vm.runInNewContext("(" + drawer.slice(start, end) + ")", {
+    URLSearchParams,
+    get: async () => ({ coins: Array.from({length:20}, (_,i)=>({id:String(i),symbol:"SOL",name:"Solana"})) }),
+  });
+  assert.equal(await fullPage("48543", { id: "48543", symbol: "SOL", name: "Solana" }), null);
+});
+
+test("coin drawer distinguishes signal request failure from a genuine HOLD report", () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  assert.match(drawer, /state\.signal=\{unavailable:true,error:e\?\.message\|\|"Signal research request failed\."\}/);
+  assert.match(drawer, /<b>Signal unavailable<\\/b>/);
+  assert.match(drawer, /No HOLD, BUY or SELL conclusion is inferred from a failed request/);
+  assert.doesNotMatch(drawer, /state\.signal=\{signal:"HOLD",signal_eligible:false,research_status:"unavailable"/);
+});
+
+test("coin drawer leaves links and modified clicks to native browser navigation", () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  assert.match(drawer, /if\(e\.button!==0\|\|e\.metaKey\|\|e\.ctrlKey\|\|e\.shiftKey\|\|e\.altKey\)return/);
+  assert.match(drawer, /e\.target\.closest\("a\\[href\\],button,input,select,textarea,\\[contenteditable='true'\\]"\)\)return/);
+  assert.match(drawer, /e\.target\.closest\?\.\("a\\[href\\],button,input,select,textarea,\\[contenteditable='true'\\]"\)\)return/);
+});
+
 test("coin profile selections from directory and global search open a separate tab", () => {
   assert.match(source, /function openAssetResearchInNewTab/);
   assert.match(source, /window\.open\(href,"_blank","noopener,noreferrer"\)/);
