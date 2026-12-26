@@ -229,3 +229,13 @@ def test_full_backtest_runs_existing_indicators_and_eligibility_without_claiming
     assert report["performance_claim_allowed"] is False
     assert report["live_verified"] is False
     assert report["trading_enabled"] is False
+
+
+
+def test_backtest_bounds_history_length_to_control_compute_cost():
+    symbol, btc = _market_data()
+    symbol["15m"] = _candles("15m", backtest.MAX_HISTORICAL_BARS + 1)
+    btc["15m"] = _candles("15m", backtest.MAX_HISTORICAL_BARS + 1, price_offset=20.0)
+    report = backtest.run_usdm_futures_backtest("ETHUSDT", symbol, btc)
+    assert report["status"] == "history_limit_exceeded"
+    assert report["data_quality"]["symbol"]["15m"]["maximum_bars"] == backtest.MAX_HISTORICAL_BARS
