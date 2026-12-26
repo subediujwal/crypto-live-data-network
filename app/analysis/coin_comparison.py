@@ -124,12 +124,20 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
             "value": horizon_corr, "sample_size": min(len(window_coin), len(window_btc)),
             "status": "available" if horizon_corr is not None else "insufficient_sample",
         }
+    if not fresh:
+        for item in horizons.values():
+            item.update({"coin_return": None, "bitcoin_return": None,
+                         "relative_return": None, "status": "stale"})
+        for item in correlation_by_horizon.values():
+            item.update({"value": None, "status": "stale"})
+        correlation = None
+
     coin_trend = "bullish" if rows[-1]["coin_price"] > sum(r["coin_price"] for r in rows[-min(20,len(rows)):]) / min(20,len(rows)) else "bearish"
     btc_trend = "bullish" if rows[-1]["btc_price"] > sum(r["btc_price"] for r in rows[-min(20,len(rows)):]) / min(20,len(rows)) else "bearish"
     selected_horizon = score_horizon or ("24h" if interval == "1d" else "1h" if interval in ("5m", "15m", "1h") else "7d")
     selected_relative = horizons[selected_horizon]["relative_return"]
-    coin_vol = pstdev(coin_returns) if len(coin_returns) > 1 else None
-    btc_vol = pstdev(btc_returns) if len(btc_returns) > 1 else None
+    coin_vol = pstdev(coin_returns) if fresh and len(coin_returns) > 1 else None
+    btc_vol = pstdev(btc_returns) if fresh and len(btc_returns) > 1 else None
     score = None
     evidence = []
     if fresh and len(rows) >= 20 and correlation is not None and selected_relative is not None:
@@ -165,7 +173,9 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
         trend = "BEARISH"
     else:
         trend = "NEUTRAL"
-    if correlation is None:
+    if not fresh:
+        correlation_interpretation = "Stale data; correlation is withheld."
+    elif correlation is None:
         correlation_interpretation = "Insufficient synchronized return sample."
     elif correlation >= 0.7:
         correlation_interpretation = "High positive correlation; coin tends to move with BTC."
@@ -175,7 +185,9 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
         correlation_interpretation = "Low correlation; coin has shown more independent movement."
     else:
         correlation_interpretation = "Moderate positive correlation with BTC."
-    if correlation is not None and correlation <= -0.3:
+    if not fresh:
+        market_behaviour = "Insufficient data to classify market behaviour"
+    elif correlation is not None and correlation <= -0.3:
         market_behaviour = "Moving inversely to BTC"
     elif correlation is not None and abs(correlation) < 0.3:
         market_behaviour = "Moving independently from BTC"
