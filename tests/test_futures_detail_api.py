@@ -51,7 +51,7 @@ def test_futures_candles_api_returns_only_validated_completed_perpetual_candles(
     interval_ms = 3_600_000
     server_ms = (int(datetime.now(timezone.utc).timestamp() * 1000) // interval_ms) * interval_ms
     now = datetime.fromtimestamp(server_ms / 1000, timezone.utc)
-    scanner.clock = lambda: now
+    monkeypatch.setattr(scanner, "clock", lambda: now)
 
     def rows():
         start = server_ms - 200 * interval_ms
