@@ -25,7 +25,7 @@ Query parameters:
 
 The request accepts an optional `Idempotency-Key`. It queues a job and returns HTTP 202 with a status URL. It does not perform the scan in the request thread.
 
-Existing private job endpoints are reused:
+Existing private job endpoints are reused. Futures job status and result access is also hidden when either Futures-specific gate is disabled or revoked:
 - `GET /api/v1/scanner/scans/{scan_id}`
 - `GET /api/v1/scanner/scans/{scan_id}/result`
 - `GET /api/v1/scanner/latest`
