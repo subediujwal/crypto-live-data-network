@@ -133,3 +133,10 @@ Do not convert the existing class in-place by globally rewriting SQL. First sepa
 A first baseline DDL artifact now exists at `migrations/postgres/001_scan_job_storage.sql`. It defines the job and normalized candle tables, state and resume-count constraints, lookup indexes, cascading candle cleanup, a version/checksum migration ledger, and the singleton admission-lock row. The admission-lock row is the selected serialization mechanism for create-or-get; the application must lock it inside the same transaction as the active-job check and insert.
 
 This SQL has been reviewed against the current SQLite logical schema but has **not** yet been executed against PostgreSQL. It is not production-ready until a migration runner verifies checksums, serializes migration application, handles rollback, and real PostgreSQL CI validates schema creation, concurrency, and cascade behavior.
+
+
+## 12. Migration runner and real-PostgreSQL CI
+
+The branch now includes `scripts/migrate_scan_jobs.py`, an optional `psycopg` dependency extra (`.[postgres]`), and `.github/workflows/postgres-migrations.yml`. The runner applies ordered SQL files under a transaction-scoped PostgreSQL advisory lock, records SHA-256 checksums, refuses checksum drift, and emits sanitized failure messages rather than printing the DSN or raw driver error. The workflow starts a disposable PostgreSQL 16 service, applies the migration twice to check idempotency, and verifies the tables, singleton admission row, migration version and `ON DELETE CASCADE` foreign key. The workflow also listens to PRs targeting `fix/**`, which is required for this stacked branch's current base.
+
+The workflow has been committed but its CI result is not yet available. This validates the schema/migration layer only; the PostgreSQL `ScanJobStore` implementation, concurrent admission/claim integration tests, and production connection/startup wiring remain outstanding.
