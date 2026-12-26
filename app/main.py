@@ -2357,7 +2357,6 @@ def create_scanner_job(
 
 
 
-@app.post("/api/v1/scanner/futures/scan", tags=["market universe"], status_code=202)
 def _require_scanner_post_csrf(request: Request) -> None:
     """Require a non-simple owner action header and an allowlisted browser Origin."""
     if request.headers.get("X-Requested-With") != "XMLHttpRequest":
@@ -2369,6 +2368,7 @@ def _require_scanner_post_csrf(request: Request) -> None:
         raise HTTPException(status_code=403, detail="Cross-site scanner requests are not allowed.")
 
 
+@app.post("/api/v1/scanner/futures/scan", tags=["market universe"], status_code=202)
 def create_usdm_futures_scanner_job(
     request: Request,
     response: Response,
