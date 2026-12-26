@@ -209,8 +209,11 @@ def test_provider_failure_is_unavailable_not_fabricated(monkeypatch):
     from app import main
 
     main._COIN_COMPARISON_CACHE.clear()
-    monkeypatch.setattr(main.coinlore_adapter, "get_coin_research", lambda _id: {
-        "sections": {"quote": {"data": {"symbol": "ETH", "name": "Ethereum"}}}
+    monkeypatch.setattr(main.coinlore_adapter, "get_coin_research", lambda asset_id: {
+        "sections": {"quote": {"data": (
+            {"symbol": "ETH", "name": "Ethereum"} if asset_id == "1027"
+            else {"symbol": "BTC", "name": "Bitcoin"}
+        )}}
     })
     monkeypatch.setattr(main.coinlore_adapter, "get_directory", lambda **kwargs: {
         "coins": [{"id": "1027", "symbol": "ETH", "name": "Ethereum"}] if kwargs["search"] == "ETH"
