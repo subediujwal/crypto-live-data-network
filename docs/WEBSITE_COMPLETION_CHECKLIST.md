@@ -1,3 +1,11 @@
+## Base-stack Futures cooldown enforcement — 2026-12-26
+
+- [x] Carry server-side persisted Futures cooldown enforcement into this branch; direct POST cannot bypass browser cooldown check.
+- [x] Active cooldown returns 429 + Retry-After without queuing; malformed/unavailable state returns 503 fail-closed.
+- [x] Memory branch exact code head 327a260 passed 688 backend, 6 skipped; 53 coin-comparison; 47 frontend; JS syntax; PostgreSQL migration.
+
+---
+
 ## Private AI memory rebased implementation — 2026-12-26
 
 - [x] Port encrypted GitHub snapshot store and private-only API to a fresh branch based on current main stack.
