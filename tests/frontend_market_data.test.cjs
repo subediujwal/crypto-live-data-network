@@ -280,49 +280,31 @@ test("coin directory opens profiles in a new tab and profiles render daily OHLCV
 
 
 
-test("coin drawer only requests a signal for the exact verified CoinLore ID, symbol and canonical name", async () => {
+test("coin drawer signal pairs require exact mapped CoinLore ID, provider slug, name and symbol", async () => {
   const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
   const start = drawer.indexOf("const verifiedSignalAssets");
   const end = drawer.indexOf("\nasync function load(id,n)", start);
   assert.notEqual(start, -1);
   assert.notEqual(end, -1);
-  const requests = [];
-  const resolver = vm.runInNewContext(drawer.slice(start, end) + "; resolveVerifiedSignalPair", {
-    URLSearchParams,
-    get: async url => {
-      requests.push(url);
-      return { coins: [{ id: "48543", symbol: "SOL", name: "Solana" }] };
-    },
-  });
-  assert.equal(await resolver("48543", { id: 48543, symbol: "SOL", name: "Solana" }), "SOLUSDT");
-  requests.length = 0;
-  assert.equal(await resolver("48543", { id: 48543, symbol: "SOL", name: "Solana" }, "sol-solana"), "SOLUSDT");
-  assert.equal(await resolver("48543", { id: 48543, symbol: "SOL", name: "Solana" }, "sol-not-solana"), null);
-  assert.equal(requests.length, 1);
-  requests.length = 0;
-  assert.equal(await resolver("999999", { id: 999999, symbol: "SOL", name: "Unrelated Token" }), null);
-  assert.equal(requests.length, 0, "unrelated same-ticker asset must not trigger a signal lookup");
-  assert.equal(await resolver("999999", { id: 48543, symbol: "SOL", name: "Solana" }), null);
-  assert.equal(await resolver("48543", { id: 48543, symbol: "SOL", name: "Unrelated Token" }), null);
+  const resolver = vm.runInNewContext(drawer.slice(start, end) + "\nresolveVerifiedSignalPair", {});
+  assert.equal(await resolver("48543", { id: "48543", symbol: "SOL", name: "Solana" }), "SOLUSDT");
+  assert.equal(await resolver("48543", { id: "48543", symbol: "SOL", name: "Solana" }, "sol-solana"), "SOLUSDT");
+  assert.equal(await resolver("48543", { id: "48543", symbol: "SOL", name: "Solana" }, "sol-not-solana"), null);
+  assert.equal(await resolver("999999", { id: "999999", symbol: "SOL", name: "Solana" }), null);
+  assert.equal(await resolver("48543", { id: "999999", symbol: "SOL", name: "Solana" }), null);
+  assert.equal(await resolver("48543", { id: "48543", symbol: "SOL", name: "Other Token" }), null);
 });
 
-test("coin drawer rejects truncated CoinLore symbol search results while preserving canonical identity", async () => {
+test("coin drawer signal identity does not depend on capped ticker search", async () => {
   const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
   const start = drawer.indexOf("const verifiedSignalAssets");
   const end = drawer.indexOf("\nasync function load(id,n)", start);
-  const ambiguous = vm.runInNewContext(drawer.slice(start, end) + "; resolveVerifiedSignalPair", {
-    URLSearchParams,
-    get: async () => ({ coins: [
-      { id: "48543", symbol: "SOL", name: "Solana" },
-      { id: "999999", symbol: "SOL", name: "Other SOL Token" },
-    ] }),
+  const requests = [];
+  const resolver = vm.runInNewContext(drawer.slice(start, end) + "\nresolveVerifiedSignalPair", {
+    get: async url => { requests.push(url); return { coins: [] }; }
   });
-  assert.equal(await ambiguous("48543", { id: "48543", symbol: "SOL", name: "Solana" }), "SOLUSDT", "canonical ID/name/symbol stays valid when another asset shares the ticker");
-  const fullPage = vm.runInNewContext(drawer.slice(start, end) + "; resolveVerifiedSignalPair", {
-    URLSearchParams,
-    get: async () => ({ coins: Array.from({length:20}, (_,i)=>({id:String(i),symbol:"SOL",name:"Solana"})) }),
-  });
-  assert.equal(await fullPage("48543", { id: "48543", symbol: "SOL", name: "Solana" }), null);
+  assert.equal(await resolver("80", { id: "80", symbol: "ETH", name: "Ethereum" }), "ETHUSDT");
+  assert.deepEqual(requests, []);
 });
 
 test("coin drawer distinguishes signal request failure from a genuine HOLD report", () => {
@@ -441,16 +423,16 @@ test("homepage does not hardcode market prices or claim global market cap", () =
 });
 
 
-test("homepage CoinPaprika slugs resolve to numeric CoinLore research IDs before opening profiles", () => {
-  assert.match(source, /async function openHomeAssetResearch\(row\)/);
-  assert.match(source, /if\(\/\^\\d\{1,20\}\$\/\.test\(providerId\)\)/);
-  assert.match(source, /new URLSearchParams\(\{search:ticker,page:"1",limit:"20"\}\)/);
-  assert.match(source, /String\(c\.symbol\|\|""\)\.toUpperCase\(\)===ticker/);
+test("homepage CoinPaprika rows resolve by exact name and symbol against a consistent full catalogue", () => {
+  assert.match(source, /async function resolveCoinLoreDirectoryIdentity\(symbol,name\)/);
+  assert.match(source, /const catalogueStamp=first\.catalogue_received_at\|\|null/);
+  assert.match(source, /data\.catalogue_received_at\|\|null\)===catalogueStamp/);
+  assert.match(source, /String\(c\.symbol\|\|""\)\.trim\(\)\.toUpperCase\(\)===symbol/);
+  assert.match(source, /String\(c\.name\|\|""\)\.trim\(\)\.toLowerCase\(\)===name\.toLowerCase\(\)/);
   assert.match(source, /tab\.location\.replace\("\/asset\/"\+encodeURIComponent\(exact\.id\)/);
   assert.match(source, /No matching CoinLore research profile was found/);
   assert.match(source, /tab\.close\(\)/);
 });
-
 
 test("homepage uses a dark responsive market-terminal shell without recoloring research views", () => {
   assert.match(cssForTest, /body:not\(\[data-view\]\) \.app-topbar\{[\s\S]*?background:#0b1019f2/);
