@@ -527,3 +527,56 @@ class BinanceFuturesResearchAdapter:
                     self._cache.pop(oldest_key, None)
                 self._cache[cache_key] = (time.monotonic(), result)
             return result
+
+    def get_scanner_enrichment(self, symbols: list[str], interval: str = "1h", max_symbols: int = 10) -> dict:
+        """Fetch bounded, descriptive Futures enrichment for a small scanner shortlist.
+
+        Three public endpoints per symbol: mark/funding, current open interest,
+        and taker buy/sell volume. This is deliberately not a whole-market sweep.
+        """
+        if interval not in ("15m", "1h", "4h"):
+            raise ValueError("interval must be one of 15m, 1h, or 4h")
+        if isinstance(max_symbols, bool) or not isinstance(max_symbols, int) or not 1 <= max_symbols <= 10:
+            raise ValueError("max_symbols must be between 1 and 10")
+        if not isinstance(symbols, list) or len(symbols) > max_symbols:
+            raise ValueError("symbols must be a list no longer than max_symbols")
+        normalized = []
+        for symbol in symbols:
+            value = self._validate_symbol(symbol)
+            if value not in normalized:
+                normalized.append(value)
+        results = {}
+        for symbol in normalized:
+            sections = {
+                "mark_funding": self._section(
+                    "mark_funding", "/fapi/v1/premiumIndex", {"symbol": symbol},
+                    expected_type=dict, max_age_ms=self.max_age_ms["mark_funding"]),
+                "open_interest": self._section(
+                    "open_interest", "/fapi/v1/openInterest", {"symbol": symbol},
+                    expected_type=dict, max_age_ms=self.max_age_ms["open_interest"]),
+                "taker_flow": self._section(
+                    "taker_flow", "/futures/data/takerlongshortRatio",
+                    {"symbol": symbol, "period": interval, "limit": 1},
+                    expected_type=list, max_age_ms=self.intervals_ms[interval] * 3),
+            }
+            features = self._derive_features(sections)
+            available = sum(item["status"] == "available" for item in sections.values())
+            stale = sum(item["status"] == "stale" for item in sections.values())
+            results[symbol] = {
+                "status": "complete" if available == 3 else "partial" if available or stale else "unavailable",
+                "sections": sections,
+                "features": features,
+                "coverage": {"available": available, "stale": stale, "unavailable": 3 - available - stale, "total": 3},
+                "interpretation": "Descriptive market context only; these metrics do not independently create or upgrade a BUY/SELL signal.",
+            }
+        return {
+            "schema_version": "1.0",
+            "source": self.source,
+            "interval": interval,
+            "symbol_count": len(results),
+            "request_count_max": len(results) * 3,
+            "results": results,
+            "live_verified": False,
+            "trading_enabled": False,
+        }
+
