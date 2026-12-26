@@ -59,7 +59,7 @@ html{scroll-padding-top:92px}
 body:not([data-view]) main>.hero,body:not([data-view]) main>.section{display:none}
 body[data-view] #app-home{display:none}
 body[data-view] main>.hero,body[data-view] main>.section{display:none}
-body[data-view="hourly-research"] #hourly-research,body[data-view="market-signals"] #market-signals,body[data-view="overview"] #overview,body[data-view="coin-research"] #coin-research,body[data-view="top-coins"] #top-coins,body[data-view="markets"] #markets,body[data-view="chart"] #chart,body[data-view="exchange-comparison"] #exchange-comparison,body[data-view="analysis"] #analysis,body[data-view="data-contract"] #data-contract{display:block}
+body[data-view="hourly-research"] #hourly-research,body[data-view="futures-market-scanner"] #futures-market-scanner,body[data-view="futures-research"] #futures-research,body[data-view="market-scanner"] #market-scanner,body[data-view="market-signals"] #market-signals,body[data-view="overview"] #overview,body[data-view="coin-research"] #coin-research,body[data-view="top-coins"] #top-coins,body[data-view="markets"] #markets,body[data-view="chart"] #chart,body[data-view="exchange-comparison"] #exchange-comparison,body[data-view="analysis"] #analysis,body[data-view="data-contract"] #data-contract{display:block}
 .app-home{padding:38px 0 46px;min-height:calc(100vh - 150px)}
 .home-welcome{padding:10px 0 30px}
 .home-welcome h1{font:760 clamp(29px,5vw,43px)/1.12 system-ui;letter-spacing:-1.5px;margin:0;color:#111827}
@@ -668,3 +668,83 @@ body[data-view] .signal-scenario.unavailable{border-color:#4b5563}
 
 /* Internal Binance USD-M Futures detail chart. */
 .futures-chart-workspace{margin:18px 0 20px;padding:16px;border:1px solid var(--line);border-radius:10px;background:#0b1220;color:#e6edf3}.futures-chart-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}.futures-chart-head h3{margin:0;font:700 15px system-ui;color:#f8fafc}.futures-chart-head p{margin:5px 0 0;color:#94a3b8;font-size:10px;line-height:1.5}.futures-chart-head .outline{background:#111c2d;border-color:#334155;color:#e2e8f0}.futures-chart-status{margin:12px 0;color:#cbd5e1;font-size:11px;line-height:1.5}.futures-chart-meta{display:flex;gap:10px 20px;flex-wrap:wrap;margin-bottom:10px;color:#94a3b8;font:10px/1.5 ui-monospace,monospace;overflow-wrap:anywhere}.futures-chart-canvas-wrap{width:100%;overflow:hidden;border:1px solid #263449;border-radius:7px;background:#0b1220}#futures-candlestick-chart{display:block;width:100%;height:360px}@media(max-width:600px){.futures-chart-workspace{padding:11px}.futures-chart-head .outline{width:100%;justify-content:center}#futures-candlestick-chart{height:320px}}
+
+
+
+
+/* Owner-gated USD-M Futures whole-market scan dashboard. */
+.futures-scan-controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:0 0 13px}
+.futures-scan-controls label{display:grid;gap:6px;color:var(--muted);font:700 9px system-ui;letter-spacing:.45px;text-transform:uppercase}
+.futures-scan-controls select{min-width:210px;padding:10px 12px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--text);font:12px system-ui}
+.futures-scan-budget{display:grid;gap:4px;min-width:185px;padding:9px 12px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
+.futures-scan-budget span,.futures-scan-summary span{color:var(--muted);font:700 8px system-ui;letter-spacing:.5px}
+.futures-scan-budget b{font:700 16px system-ui;color:var(--text)}
+.futures-scan-budget small{font:9px system-ui;color:var(--muted)}
+.futures-scan-summary{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:12px 0}
+.futures-scan-summary>div{display:grid;gap:6px;min-width:0;padding:11px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
+.futures-scan-summary b{font:700 17px system-ui;color:var(--text);overflow-wrap:anywhere}
+.futures-scan-results-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:15px 0 9px}
+.futures-scan-results-heading b{font:700 12px system-ui;color:var(--text)}
+.futures-scan-results-heading small{font:10px system-ui;color:var(--muted)}
+.futures-scan-candidate-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.futures-scan-candidate{min-width:0;padding:13px 14px;border:1px solid var(--line);border-left:3px solid var(--muted);border-radius:8px;background:var(--panel)}
+.futures-scan-candidate.buy{border-left-color:var(--green)}
+.futures-scan-candidate.sell{border-left-color:var(--red)}
+.futures-scan-candidate-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.futures-scan-candidate-head>b{font:750 14px system-ui;color:var(--text)}
+.futures-scan-signal{padding:4px 7px;border:1px solid var(--line);border-radius:4px;font:750 9px system-ui}
+.futures-scan-signal.buy{color:var(--green)}
+.futures-scan-signal.sell{color:var(--red)}
+.futures-scan-candidate-meta,.futures-scan-timeframes{margin-top:7px;color:var(--muted);font:9px/1.5 ui-monospace,monospace;overflow-wrap:anywhere}
+.futures-scan-candidate p{margin:9px 0 0;color:var(--text);font-size:10px;line-height:1.55;overflow-wrap:anywhere}
+.futures-scan-wait-list{display:grid;gap:6px;margin-top:10px}
+.futures-scan-wait-list>div{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);font-size:10px}
+.futures-scan-wait-list>div span{color:var(--muted);text-align:right}
+@media(max-width:760px){.futures-scan-summary{grid-template-columns:repeat(3,minmax(0,1fr))}.futures-scan-candidate-grid{grid-template-columns:1fr}}
+@media(max-width:480px){.futures-scan-controls{align-items:stretch}.futures-scan-controls label,.futures-scan-budget{width:100%}.futures-scan-controls select{width:100%}.futures-scan-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.futures-scan-results-heading{align-items:flex-start;flex-direction:column}.futures-scan-wait-list>div{flex-direction:column}.futures-scan-wait-list>div span{text-align:left}}
+
+
+body[data-view="futures-market-scanner"] .futures-scan-controls label{color:#a1aec1}
+body[data-view="futures-market-scanner"] .futures-scan-controls select,
+body[data-view="futures-market-scanner"] .futures-scan-budget,
+body[data-view="futures-market-scanner"] .futures-scan-summary>div,
+body[data-view="futures-market-scanner"] .futures-scan-candidate,
+body[data-view="futures-market-scanner"] .futures-scan-wait-list>div{
+ background:#121a27;border-color:#29364a;color:#e8eef8;
+}
+body[data-view="futures-market-scanner"] .futures-scan-controls select{color:#e8eef8}
+body[data-view="futures-market-scanner"] .futures-scan-budget span,
+body[data-view="futures-market-scanner"] .futures-scan-budget small,
+body[data-view="futures-market-scanner"] .futures-scan-summary span,
+body[data-view="futures-market-scanner"] .futures-scan-results-heading small,
+body[data-view="futures-market-scanner"] .futures-scan-candidate-meta,
+body[data-view="futures-market-scanner"] .futures-scan-timeframes,
+body[data-view="futures-market-scanner"] .futures-scan-wait-list>div span{
+ color:#9aa7ba;
+}
+body[data-view="futures-market-scanner"] .futures-scan-budget b,
+body[data-view="futures-market-scanner"] .futures-scan-summary b,
+body[data-view="futures-market-scanner"] .futures-scan-results-heading b,
+body[data-view="futures-market-scanner"] .futures-scan-candidate-head>b,
+body[data-view="futures-market-scanner"] .futures-scan-candidate p,
+body[data-view="futures-market-scanner"] .futures-scan-wait-list>div b{color:#edf2fa}
+body[data-view="futures-market-scanner"] #futures-scan-job-status{
+ background:#182334;border-color:#394a63;color:#d5deeb;
+}
+body[data-view="futures-market-scanner"] .futures-scan-signal.buy{color:#6ee7b7}
+body[data-view="futures-market-scanner"] .futures-scan-signal.sell{color:#fb8585}
+
+.futures-scan-open-chart{display:inline-flex;margin-top:9px;padding:6px 9px;font-size:10px}
+@media(max-width:600px){.futures-scan-open-chart{width:100%;justify-content:center}}
+
+.futures-scan-secondary-heading{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:15px 0 8px}
+.futures-scan-secondary-heading b{font:700 11px system-ui;color:var(--text)}
+.futures-scan-secondary-heading small{font:9px system-ui;color:var(--muted)}
+.futures-scan-unavailable-list{display:grid;gap:6px}
+.futures-scan-unavailable-list>div{display:grid;grid-template-columns:minmax(70px,auto) 1fr auto;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);font-size:10px}
+.futures-scan-unavailable-list>div span{color:var(--muted);overflow-wrap:anywhere}
+body[data-view="futures-market-scanner"] .futures-scan-secondary-heading b{color:#edf2fa}
+body[data-view="futures-market-scanner"] .futures-scan-secondary-heading small{color:#9aa7ba}
+body[data-view="futures-market-scanner"] .futures-scan-unavailable-list>div{background:#121a27;border-color:#29364a;color:#edf2fa}
+body[data-view="futures-market-scanner"] .futures-scan-unavailable-list>div span{color:#9aa7ba}
+@media(max-width:600px){.futures-scan-secondary-heading{align-items:flex-start;flex-direction:column}.futures-scan-unavailable-list>div{grid-template-columns:1fr}.futures-scan-unavailable-list>div .futures-scan-open-chart{width:100%;justify-content:center}}
