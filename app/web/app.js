@@ -1450,7 +1450,7 @@ async function startWholeMarketScan(options={}){
   }else{
    const presentation=scannerLoadErrorPresentation(error);
    scannerSetStatus(presentation.status);
-   scannerMessage(error.message+" No scan coverage is claimed.");
+   scannerMessage(presentation.message+" No scan coverage is claimed.");
    if(scannerAutoLoopEnabled){
     if([401,403,404,451,503].includes(error.status))stopScannerAutoLoop("Automatic scanning paused because access or provider availability is not ready. Fix the issue before starting again.");
     else scheduleNextScannerCycle(0,null);
