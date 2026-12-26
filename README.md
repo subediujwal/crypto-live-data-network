@@ -103,7 +103,7 @@ Global Coin Search profiles continue to open in a separate browser tab, leaving 
 
 
 ## Production coin research profiles
-Global Coin Search opens individual coin research profiles in a new browser tab. Top 100 and homepage market-leader rows use the source-aware coin detail drawer (PR #145, not yet merged). The legacy Top 10,000 snapshot API is retained for optional backend research but is not part of the current browser interface. Full profiles include eleven on-demand CoinLore research sections and a daily USD OHLCV candlestick chart (30/90/180/365-day views). Missing provider fields are explicitly unavailable rather than inferred. Data is aggregated and not exchange-live-verified; the first cold directory refresh requires about 100 paced provider requests.
+Global Coin Search opens individual coin research profiles in a new browser tab. Top 100 and homepage market-leader rows use the source-aware coin detail drawer (merged PR #145). The legacy Top 10,000 snapshot API is retained for optional backend research but is not part of the current browser interface. Full profiles include eleven on-demand CoinLore research sections and a daily USD OHLCV candlestick chart (30/90/180/365-day views). Missing provider fields are explicitly unavailable rather than inferred. Data is aggregated and not exchange-live-verified; the first cold directory refresh requires about 100 paced provider requests.
 
 
 ## CoinLore MCP research enrichment
@@ -153,7 +153,7 @@ See [Coin detail drawer](docs/COIN_DETAIL_DRAWER.md) for the source-aware asset 
 
 The Top 10,000 ranked browser directory and dependent Top Gainers/Top Losers pages have been removed. Global Coin Search remains the primary way to find assets and open individual research profiles. The server-side Top 10,000 snapshot API/cache are retained but are no longer loaded by the browser.
 
-The on-demand Market Research & Signals workspace analyses a selected Binance Spot pair across completed 1h, 4h and 1d candles and a fresh event-time-verified trade. It returns conditional BUY or SELL scenarios only when same-venue source, freshness, trend, momentum and structure rules pass; otherwise it returns HOLD/no opportunity. The shared process-local limit is 6 requests per 60 seconds. No automatic 10,000-coin scanner, account access or order execution is included.
+The on-demand Market Research & Signals workspace analyses a selected Binance Spot pair across completed 1h, 4h and 1d candles and a fresh event-time-verified trade. It returns conditional BUY or SELL scenarios only when same-venue source, freshness, trend, momentum and structure rules pass; otherwise it returns HOLD/no opportunity. The shared process-local limit is 6 requests per 60 seconds. A separate private Binance pair-scanner job API is documented below; it does not change the selected-pair signal route or enable account access or order execution.
 
 Binance Spot data attribution and license links are displayed in the workspace. The data and derived research are for non-commercial use under the reviewed CC BY-NC-SA 4.0 terms; commercial/monetized use requires separate written licensing permission. CoinPaprika Free customer-facing redistribution scope remains a separate release gate.
 
@@ -172,7 +172,7 @@ Consumers must not display a `BUY`/`SELL` direction as an eligible setup unless 
 
 ### Scanner reliability and release contracts
 
-- [SQLite-backed scanner job model](docs/SCAN_JOB_MODEL.md) — draft PR #143 adds the private job API, worker, checkpoints and idempotency; true restart durability requires an authorized persistent volume.
+- [SQLite-backed scanner job model](docs/SCAN_JOB_MODEL.md) — PR #155 adds the private job API, bounded worker batches, checkpoints and idempotency; restart durability still requires an authorized persistent volume.
 - [Nine-stage scan coverage contract](docs/SCAN_COVERAGE_CONTRACT.md) — emitted by first-pass scan (stages 1–5 measured; later stages null) and full analyze/job results (all nine measured); includes provenance, monotonicity and aggregate-decision denominator.
 - [Production scanner verification checklist](docs/PRODUCTION_SCANNER_VERIFICATION.md) — a release checklist, not evidence that production verification has been performed.
 
@@ -217,12 +217,12 @@ The worker uses a local SQLite file selected by `SCAN_JOB_DB_PATH` (default `dat
 
 The scanner work is still an engineering release candidate, not a completed or production-enabled whole-market scan.
 
-- The bounded scanner now supports completed 15m, 1h, 4h and 1d candles for its deep-analysis shortlist.
+- The Binance-native scanner discovers eligible Spot USDT pairs directly from exchangeInfo and 24h tickers, without relying on CoinLore identity matches, and supports completed 15m, 1h, 4h and 1d candles.
 - BTC-relative-strength calculations use exact matching completed-candle close timestamps and reject incomplete or misaligned samples.
 - The directional research ranking uses configurable factor weights: trend 20, momentum 15, BTC relative strength 20, volume 15, market structure 15, volatility 10 and data quality 5. These are heuristic ranking points, not probabilities.
-- The current deep-analysis cap remains 10 candidates. The scanner does not yet retrieve and analyze candle data for every eligible Binance Spot USDT pair.
-- The integrated market scanner dashboard and historical walk-forward backtesting remain outstanding.
-- Provider access flags remain disabled pending written permission for hosted use. No live market-wide scan is claimed.
+- Each job can analyze up to 1,000 discovered pairs in sequential 500-pair batches with two workers. If the eligible universe exceeds 1,000, the job reports partial coverage; multi-job aggregation is not implemented. The actual live eligible-pair count has not been measured.
+- A responsive scanner dashboard is integrated with the private job API; it has not yet been exercised against live provider data. Historical walk-forward backtesting remains outstanding.
+- Provider access flags remain disabled pending confirmation of the intended private/public exposure and written-use/redistribution permission. No live market-wide scan is claimed.
 - SQLite job state on Render Free's ephemeral filesystem is not durable across service restarts.
 
 Do not interpret global catalogue discovery, ticker liquidity screening, or shortlist analysis as full-market candle coverage. Consult `docs/SCAN_COVERAGE_CONTRACT.md` and `docs/PRODUCTION_SCANNER_VERIFICATION.md` for measured coverage and release gates.
