@@ -1546,3 +1546,7 @@ Known gaps:
 - Signal cards now show independent trend/momentum/volume score components, per-timeframe EMA/momentum, conflicting indicator explanations and chart navigation.
 - Added a symmetric bearish SELL regression test.
 - Raised the directional evidence score floor to 90 and require no opposing breakout/EMA conflict.
+
+## 2026-12-26 — complete evidence display
+- Futures signal cards now expose ticker event age, breakout/market structure, support/resistance, timeframe EMA/momentum, component score breakdown, and conflicting indicators.
+- Frontend regression tests assert these fields and the chart link are present.

@@ -645,4 +645,7 @@ test("Futures signal cards expose component scores, timeframe conflicts and char
   assert.match(source, /trend_direction/);
   assert.match(source, /momentum_direction/);
   assert.match(source, /Open candlestick chart/);
+  assert.match(source, /Ticker age/);
+  assert.match(source, /support_levels/);
+  assert.match(source, /resistance_levels/);
 });

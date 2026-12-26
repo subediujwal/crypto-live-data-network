@@ -27,3 +27,5 @@ Mocked tests do not establish Binance availability or production freshness. A re
 - Signal gate hardened to require an aggregate evidence score of at least 90, all three timeframes aligned, per-timeframe relative volume >=0.8, and no opposing breakout/EMA conflict. Regression tests cover this gate.
 
 - Added a bearish SELL setup test and frontend assertions for component score breakdown, per-timeframe trend/momentum, conflicts and chart navigation.
+
+- The directional score threshold was raised to 90 with a breakout-conflict veto; a SELL symmetry test and expanded UI evidence assertions were added. Exact-head CI pending.
