@@ -38,6 +38,8 @@ def test_private_scanner_job_api_is_idempotent_and_reports_progress(monkeypatch,
             auth=("owner", "a-strong-test-password"),
         )
         assert first.status_code == 202
+        assert first.headers["cache-control"] == "no-store"
+        assert first.headers["pragma"] == "no-cache"
         body = first.json()
         assert body["created"] is True
         assert body["state"] == "queued"
@@ -58,6 +60,8 @@ def test_private_scanner_job_api_is_idempotent_and_reports_progress(monkeypatch,
             auth=("owner", "a-strong-test-password"),
         )
         assert latest.status_code == 200
+        assert latest.headers["cache-control"] == "no-store"
+        assert latest.headers["pragma"] == "no-cache"
         assert latest.json()["scan_id"] == body["scan_id"]
 
         status = client.get(
@@ -65,6 +69,8 @@ def test_private_scanner_job_api_is_idempotent_and_reports_progress(monkeypatch,
             auth=("owner", "a-strong-test-password"),
         )
         assert status.status_code == 200
+        assert status.headers["cache-control"] == "no-store"
+        assert status.headers["pragma"] == "no-cache"
         assert status.json()["state"] == "queued"
         assert "checkpoint" not in status.json()
 
@@ -85,6 +91,7 @@ def test_private_scanner_job_api_is_idempotent_and_reports_progress(monkeypatch,
         )
         assert completed_result.status_code == 200
         assert completed_result.headers["cache-control"] == "no-store"
+        assert completed_result.headers["pragma"] == "no-cache"
         assert completed_result.json()["decision"]["signal"] == "HOLD"
 
 
