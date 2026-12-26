@@ -11,7 +11,7 @@ Implemented on feature branch `feat/universe-deep-analysis-api`, stacked on draf
 - Duplicate venue symbols are sorted by liquidity before deduplication so the highest-liquidity row is retained.
 - Deep-analysis results are sorted by the technical research ranking score after analysis.
 - Added `POST /api/v1/research/universe/analyze` to compose the existing global identity catalogue + spot liquidity screen with bounded technical analysis.
-- The endpoint requests 200 candles for each of 1h, 4h and 1d, using Binance server time for completed-candle validation.
+- The endpoint requests up to 201 candles for each of 1h, 4h and 1d, discards the in-progress candle(s), and retains the latest 200 completed candles, using Binance server time for completed-candle validation.
 - Up to five candidates are analyzed by default, with a maximum of ten and two workers to bound synchronous request load.
 - Candle/server-time failures are represented as unavailable timeframe rows and fail closed through the technical validator.
 - Added unit tests for liquidity prioritization, duplicate handling, accounting, failure isolation, endpoint wiring and HOLD-only output.
