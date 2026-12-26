@@ -26,6 +26,7 @@ PROVIDER_CLEARANCE_ENV = {
     "kraken": "KRAKEN_DATA_USE_CLEARED",
     "coinpaprika": "COINPAPRIKA_DATA_USE_CLEARED",
     "coinlore": "COINLORE_DATA_USE_CLEARED",
+    "coingecko": "COINGECKO_DATA_USE_CLEARED",
 }
 
 
