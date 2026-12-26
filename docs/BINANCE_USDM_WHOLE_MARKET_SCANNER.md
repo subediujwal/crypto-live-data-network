@@ -57,7 +57,7 @@ Concurrency is fixed at one worker. This deliberately serializes calls through t
 
 - Scan: `complete`, `partial`, or `unavailable`.
 - Per timeframe: `available`, `partial`, `stale`, `unavailable`, or `not_requested_budget_exhausted`.
-- Coverage distinguishes completed, partial, unavailable and budget-skipped symbol/timeframe pairs.
+- Coverage distinguishes completed, partial, unavailable, budget-skipped and ticker-unavailable symbol/timeframe pairs.
 - `live_verified` is always false in this foundation; a successful mocked test is not evidence of a live provider request.
 
 ## Usage in Python
