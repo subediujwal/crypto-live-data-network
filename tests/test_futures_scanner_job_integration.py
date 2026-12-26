@@ -155,6 +155,11 @@ def test_private_authenticated_futures_scan_http_lifecycle_uses_mocked_runner(mo
         assert queued["created"] is True
         assert queued["status_url"] == f"/api/v1/scanner/scans/{scan_id}"
 
+        hidden_status = client.get(queued["status_url"])
+        hidden_result = client.get(f"/api/v1/scanner/scans/{scan_id}/result")
+        assert hidden_status.status_code == 401
+        assert hidden_result.status_code == 401
+
         assert runner_started.wait(timeout=3), "worker did not start the mocked scan runner"
         running = client.get(queued["status_url"], headers=_basic())
         assert running.status_code == 200
@@ -210,6 +215,16 @@ def test_private_authenticated_futures_scan_http_lifecycle_uses_mocked_runner(mo
         assert result.json()["signals"]["results"][0]["symbol"] == "BTCUSDT"
         assert result.json()["live_verified"] is False
         assert result.json()["orders_created"] is False
+
+        monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_SCAN_ENABLED", False)
+        monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_DATA_USE_CLEARED", False)
+        revoked_status = client.get(queued["status_url"], headers=_basic())
+        revoked_result = client.get(
+            f"/api/v1/scanner/scans/{scan_id}/result",
+            headers=_basic(),
+        )
+        assert revoked_status.status_code == 404
+        assert revoked_result.status_code == 404
         assert len(runner_calls) == 1
     finally:
         release_runner.set()
