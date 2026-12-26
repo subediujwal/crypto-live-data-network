@@ -38,3 +38,5 @@ This tracker records code changes made after the independent audit. CI status re
 - The repository's default `main` branch has not been changed by these unmerged PRs.
 - No order execution or automatic trading has been introduced.
 - Do not merge/deploy the stack until PR dependencies are reconciled against current `main`, all exact-head CI checks pass, and the required data-use clearance and live verification are complete.
+
+| M3 — provider cooldown lost on process restart | [#195](https://github.com/subediujwal/crypto-live-data-network/pull/195) | CI pending | Cooldown deadlines are persisted in SQLite and reloaded before requests; Render Free ephemeral storage still limits durability across spin-down/redeploy. |
