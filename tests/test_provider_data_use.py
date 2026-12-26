@@ -100,3 +100,19 @@ def test_combined_research_requires_identity_and_exchange_clearance(monkeypatch)
     assert response.status_code == 451
     assert response.json()["data_status"] == "blocked_by_policy"
     assert response.json()["providers"] == ["coinlore", "binance"]
+
+
+def test_data_quality_does_not_mislabel_coinlore_price_points_as_ohlcv(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    monkeypatch.setenv("COINLORE_DATA_USE_CLEARED", "false")
+    with TestClient(app) as client:
+        response = client.get("/api/v1/data-quality")
+    assert response.status_code == 200
+    source = next(item for item in response.json()["sources"] if item.get("provider") == "coinlore")
+    assert source["data_shape"]["daily_ohlcv"] is True
+    assert source["data_shape"]["intraday_ohlcv"] is False
+    assert source["data_shape"]["intraday_observations_are_ohlc"] is False
+    assert "not OHLCV candles" in " ".join(source["limitations"])
+    assert response.json()["provider_data_use"]["coinlore"]["state"] == "not_cleared"
