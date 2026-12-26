@@ -9,6 +9,7 @@ import hashlib
 import os
 from pathlib import Path
 import sys
+from urllib.parse import parse_qs, urlparse
 
 MIGRATIONS_DIR = Path(__file__).resolve().parents[1] / "migrations" / "postgres"
 MIGRATION_LOCK_ID = 7_318_420_261
@@ -22,7 +23,19 @@ def _checksum(sql: str) -> str:
     return hashlib.sha256(sql.encode("utf-8")).hexdigest()
 
 
+def _validate_dsn(dsn: str) -> None:
+    """Reject malformed DSNs and remote migration connections without TLS."""
+    parsed = urlparse((dsn or "").strip())
+    if parsed.scheme not in {"postgres", "postgresql"} or not parsed.hostname:
+        raise ValueError("DATABASE_URL must be a PostgreSQL connection URL.")
+    if parsed.hostname not in {"localhost", "127.0.0.1", "::1"}:
+        ssl_modes = parse_qs(parsed.query).get("sslmode", [])
+        if not ssl_modes or ssl_modes[-1].lower() not in {"require", "verify-ca", "verify-full"}:
+            raise ValueError("Remote PostgreSQL migration connections must explicitly require TLS.")
+
+
 def apply_migrations(dsn: str) -> list[int]:
+    _validate_dsn(dsn)
     try:
         import psycopg
     except ImportError as exc:  # pragma: no cover - depends on optional extra
@@ -31,7 +44,7 @@ def apply_migrations(dsn: str) -> list[int]:
         ) from exc
 
     applied_now: list[int] = []
-    with psycopg.connect(dsn) as connection:
+    with psycopg.connect(dsn, connect_timeout=5) as connection:
         # Transaction-scoped lock serializes migration runners across instances.
         connection.execute("SELECT pg_advisory_xact_lock(%s)", (MIGRATION_LOCK_ID,))
         connection.execute(
