@@ -227,3 +227,16 @@ def test_universe_analyze_endpoint_requires_fresh_trade_for_conditional_decision
         assert result["decision"]["symbol"] is None
         assert result["decision"]["signal_count"] == 0
         assert "conflicts" in result["deep_analysis"]["results"][0]["final_verification"]["data_quality"]["reasons"][-1]
+
+
+def test_final_verification_slots_skip_neutral_high_ranked_candidates():
+    candidates = [
+        {"symbol": "NEUTRAL", "technical_analysis": {"status": "ranked", "directional_research_bias": "neutral", "ranking_score": 95.0}},
+        {"symbol": "R1", "technical_analysis": {"status": "ranked", "directional_research_bias": "bullish", "ranking_score": 90.0}},
+        {"symbol": "R2", "technical_analysis": {"status": "ranked", "directional_research_bias": "bullish", "ranking_score": 80.0}},
+        {"symbol": "R3", "technical_analysis": {"status": "ranked", "directional_research_bias": "bearish", "ranking_score": 70.0}},
+    ]
+
+    selected = main._select_ranked_directional_candidates(candidates, limit=3)
+
+    assert [candidate["symbol"] for candidate in selected] == ["R1", "R2", "R3"]
