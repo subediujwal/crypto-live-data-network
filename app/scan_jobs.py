@@ -366,7 +366,7 @@ class ScanJobStore:
                 INSERT INTO provider_cooldowns(provider, cooldown_until_ms, status_code, reason, updated_at)
                 VALUES (?, ?, ?, ?, ?)
                 ON CONFLICT(provider) DO UPDATE SET
-                    cooldown_until_ms=MAX(provider_cooldowns.cooldown_until_ms, excluded.cooldown_until_ms),
+                    cooldown_until_ms=CASE WHEN provider_cooldowns.cooldown_until_ms > excluded.cooldown_until_ms THEN provider_cooldowns.cooldown_until_ms ELSE excluded.cooldown_until_ms END,
                     status_code=excluded.status_code,
                     reason=excluded.reason,
                     updated_at=excluded.updated_at
