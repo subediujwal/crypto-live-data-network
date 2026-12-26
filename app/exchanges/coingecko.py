@@ -14,6 +14,8 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 
+from app.provider_data_use import guarded_transport
+
 class CoinGeckoDataError(RuntimeError):
     def __init__(self, message: str, *, status_code: int | None = None):
         super().__init__(message)
@@ -25,7 +27,7 @@ class CoinGeckoAdapter:
     source = "CoinGecko Demo API (aggregated market data)"
 
     def __init__(self, http_get=None, api_key: str | None = None, timeout_seconds: float = 12.0):
-        self._http_get = http_get or self._default_http_get
+        self._http_get = guarded_transport("coingecko", http_get or self._default_http_get, CoinGeckoDataError)
         self._api_key = api_key if api_key is not None else os.getenv("COINGECKO_DEMO_API_KEY", "")
         self.timeout_seconds = timeout_seconds
         self._lock = threading.Lock()
