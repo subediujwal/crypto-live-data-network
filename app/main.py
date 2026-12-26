@@ -1687,8 +1687,9 @@ def _analyze_market_universe_impl(
 ) -> dict:
     """Run global identity discovery, venue liquidity screening and bounded 15m/1h/4h/1d analysis.
 
-    The existing private-mode and provider-permission gates are inherited from
-    scan_market_universe. This endpoint never creates BUY/SELL signals.
+    The scanner uses only Binance exchangeInfo and ticker metadata for its pair
+    universe. It does not depend on third-party coin catalogues. This endpoint
+    never creates BUY/SELL signals.
     """
     saved_checkpoint = job_checkpoint if isinstance(job_checkpoint, dict) else {}
     if job_checkpoint is not None:
@@ -1701,14 +1702,11 @@ def _analyze_market_universe_impl(
                 "live_scan_performed": False,
             })
     saved_scan = saved_checkpoint.get("scan_snapshot")
-    if isinstance(saved_scan, dict) and isinstance(saved_scan.get("candidates"), list):
+    if isinstance(saved_scan, dict) and isinstance(saved_scan.get("candidates"), list) and isinstance(saved_scan.get("binance_pair_universe"), dict):
         scan = saved_scan
     else:
-        scan = scan_market_universe(
+        scan = scan_binance_pair_universe(
             quote_asset=quote_asset,
-            min_quote_volume=min_quote_volume,
-            min_market_cap_usd=min_market_cap_usd,
-            max_candidates=100,
             universe_limit=universe_limit,
         )
         if checkpoint_callback is not None:
