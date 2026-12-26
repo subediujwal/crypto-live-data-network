@@ -1,0 +1,106 @@
+name: PostgreSQL scan-job migrations
+
+on:
+  push:
+    branches: [main, 'fix/**', 'feat/**', 'engineering/**']
+    paths:
+      - 'migrations/postgres/**'
+      - 'scripts/migrate_scan_jobs.py'
+      - 'pyproject.toml'
+      - 'app/scan_jobs.py'
+      - 'app/postgres_scan_jobs.py'
+      - 'tests/test_postgres_scan_jobs.py'
+      - 'tests/test_postgres_scan_job_failures.py'
+      - 'tests/test_postgres_migration_safety.py'
+      - 'tests/test_health.py'
+      - 'app/main.py'
+      - '.github/workflows/postgres-migrations.yml'
+  pull_request:
+    branches: [main, 'fix/**', 'feat/**']
+    paths:
+      - 'migrations/postgres/**'
+      - 'scripts/migrate_scan_jobs.py'
+      - 'pyproject.toml'
+      - 'app/scan_jobs.py'
+      - 'app/postgres_scan_jobs.py'
+      - 'tests/test_postgres_scan_jobs.py'
+      - 'tests/test_postgres_scan_job_failures.py'
+      - 'tests/test_postgres_migration_safety.py'
+      - 'tests/test_health.py'
+      - 'app/main.py'
+      - '.github/workflows/postgres-migrations.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: scan_jobs
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d scan_jobs"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/scan_jobs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install PostgreSQL migration dependency
+        run: python -m pip install -e ".[dev,postgres]"
+      - name: Apply migrations
+        run: python -m scripts.migrate_scan_jobs
+      - name: Run SQLite, PostgreSQL outage, and concurrency tests
+        run: pytest -q tests/test_scan_jobs.py tests/test_postgres_scan_jobs.py tests/test_postgres_scan_job_failures.py tests/test_postgres_migration_safety.py tests/test_health.py
+      - name: Verify schema, constraints, and idempotent rerun
+        run: |
+          python -m scripts.migrate_scan_jobs
+          python - <<'PY'
+          import os
+          import psycopg
+
+          with psycopg.connect(os.environ["DATABASE_URL"]) as db:
+              tables = {
+                  row[0] for row in db.execute(
+                      "SELECT tablename FROM pg_tables WHERE schemaname = 'public'"
+                  ).fetchall()
+              }
+              assert {
+                  "scan_jobs",
+                  "scan_job_candle_sections",
+                  "scan_job_admission_lock",
+                  "scan_job_migrations",
+              } <= tables
+              version = db.execute(
+                  "SELECT version FROM scan_job_migrations"
+              ).fetchone()[0]
+              assert version == 1
+              lock = db.execute(
+                  "SELECT lock_name FROM scan_job_admission_lock"
+              ).fetchone()[0]
+              assert lock == "global"
+              unique_active_index = db.execute(
+                  "SELECT indisunique FROM pg_index WHERE indexrelid = 'idx_scan_jobs_single_active'::regclass"
+              ).fetchone()[0]
+              assert unique_active_index is True
+              foreign_keys = db.execute(
+                  """
+                  SELECT confdeltype
+                  FROM pg_constraint
+                  WHERE conrelid = 'scan_job_candle_sections'::regclass
+                    AND contype = 'f'
+                  """
+              ).fetchall()
+              assert foreign_keys == [("c",)]  # ON DELETE CASCADE
+          PY
