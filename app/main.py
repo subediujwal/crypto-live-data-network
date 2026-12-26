@@ -265,24 +265,40 @@ def _require_scanner_auth_csrf(request: Request) -> None:
         raise HTTPException(status_code=403, detail="Cross-origin authentication requests are not allowed.")
 
 
-def _scanner_login_rate_limited(client_id: str) -> int:
-    now = time.monotonic()
-    with _SCANNER_LOGIN_LOCK:
-        for key, attempts in list(_SCANNER_LOGIN_ATTEMPTS.items()):
-            while attempts and now - attempts[0] >= 60:
-                attempts.popleft()
-            if not attempts:
-                _SCANNER_LOGIN_ATTEMPTS.pop(key, None)
-        if client_id not in _SCANNER_LOGIN_ATTEMPTS and len(_SCANNER_LOGIN_ATTEMPTS) >= 4096:
-            _SCANNER_LOGIN_ATTEMPTS.pop(next(iter(_SCANNER_LOGIN_ATTEMPTS)), None)
-        attempts = _SCANNER_LOGIN_ATTEMPTS.setdefault(client_id, deque())
+def _prune_scanner_login_attempts(now: float) -> None:
+    """Remove expired failed-login timestamps while the caller holds the lock."""
+    for key, attempts in list(_SCANNER_LOGIN_ATTEMPTS.items()):
         while attempts and now - attempts[0] >= 60:
             attempts.popleft()
-        if len(attempts) >= 5:
+        if not attempts:
+            _SCANNER_LOGIN_ATTEMPTS.pop(key, None)
+
+
+def _scanner_login_rate_limited(client_id: str) -> int:
+    """Check the failed-login bucket without counting this request as a failure."""
+    now = time.monotonic()
+    with _SCANNER_LOGIN_LOCK:
+        _prune_scanner_login_attempts(now)
+        attempts = _SCANNER_LOGIN_ATTEMPTS.get(client_id)
+        if attempts and len(attempts) >= 5:
             return max(1, int(60 - (now - attempts[0]) + 0.999))
-        # Reserve under the lock so simultaneous guesses cannot all pass.
-        attempts.append(now)
     return 0
+
+
+def _record_scanner_login_failure(client_id: str) -> None:
+    """Record only a password verification failure in the bounded client bucket."""
+    now = time.monotonic()
+    with _SCANNER_LOGIN_LOCK:
+        _prune_scanner_login_attempts(now)
+        if client_id not in _SCANNER_LOGIN_ATTEMPTS and len(_SCANNER_LOGIN_ATTEMPTS) >= 4096:
+            _SCANNER_LOGIN_ATTEMPTS.pop(next(iter(_SCANNER_LOGIN_ATTEMPTS)), None)
+        _SCANNER_LOGIN_ATTEMPTS.setdefault(client_id, deque()).append(now)
+
+
+def _clear_scanner_login_failures(client_id: str) -> None:
+    """A successful owner login resets prior failed attempts for this client."""
+    with _SCANNER_LOGIN_LOCK:
+        _SCANNER_LOGIN_ATTEMPTS.pop(client_id, None)
 
 
 @app.post("/api/v1/scanner/auth/login", tags=["scanner authentication"])
@@ -312,7 +328,9 @@ async def scanner_owner_login(request: Request, response: Response):
     if len(payload["password"]) > 1024:
         raise HTTPException(status_code=400, detail="The owner password is too long.")
     if not verify_scanner_owner_password(payload["password"]):
+        _record_scanner_login_failure(client_id)
         raise HTTPException(status_code=401, detail="Incorrect owner password.")
+    _clear_scanner_login_failures(client_id)
     try:
         token = create_scanner_session(ttl_seconds=_SCANNER_SESSION_TTL_SECONDS)
     except (ScannerAuthConfigurationError, ValueError) as exc:
