@@ -32,7 +32,7 @@ def test_coin_outperformance_uses_exactly_aligned_completed_closes():
 
 def test_misaligned_timestamps_are_not_interpolated():
     coin = [bundle("1h", [100, 105, 110])]
-    btc = [{"timeframe": "1h", "candles": candles([100, 102, 104], offset=1)}]
+    btc = [{"timeframe": "1h", "candles": candles([100, 102, 104], offset=10)}]
 
     result = calculate_relative_strength(coin, btc, timeframes=("1h",))
     assert result["status"] == "unavailable"
@@ -45,7 +45,10 @@ def test_incomplete_candles_are_excluded():
     coin[0]["candles"][-1]["is_closed"] = False
 
     result = calculate_relative_strength(coin, btc, timeframes=("1h",))
-    assert result["status"] == "unavailable"
+    row = result["timeframes"]["1h"]
+    assert result["status"] == "complete"
+    assert row["aligned_candle_count"] == 2
+    assert row["last_close_time"] == btc[0]["candles"][-2]["close_time"]
 
 
 def test_missing_timeframe_is_reported_as_partial_not_zero_strength():
