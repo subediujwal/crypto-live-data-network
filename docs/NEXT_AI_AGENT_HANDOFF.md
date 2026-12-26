@@ -1,3 +1,7 @@
+## Base-stack scanner correction
+
+The base stack includes the server-side Futures cooldown check: POST refuses active cooldown (429 + Retry-After, no job) and fails closed if state is malformed/unavailable (503). Exact base head 469f255 tests 666 backend + 6 skipped, 57 focused Futures, 47 frontend; PostgreSQL migration passed. This same code was ported to the memory branch, whose exact code head 327a260 passed 688 backend + 6 skipped, 53 coin-comparison, 47 frontend, and PostgreSQL migration.
+
 # Private AI memory continuation — rebased branch
 
 - Fresh branch: `feat/private-ai-memory-workspace-rebased-20261226`, created from current scanner stack. This avoids stale PR #116's 133-ahead/260-behind base.
