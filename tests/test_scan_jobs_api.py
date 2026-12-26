@@ -200,3 +200,24 @@ def test_scanner_cooldown_endpoint_reports_remaining_time(monkeypatch, tmp_path)
     assert body["provider"] == "binance_spot"
     assert body["upstream_status"] == 418
     assert 1 <= body["retry_after_seconds"] <= 90
+
+
+def test_scanner_cooldown_endpoint_reports_durability_gate(monkeypatch, tmp_path):
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setenv("APP_ACCESS_USERNAME", "owner")
+    monkeypatch.setenv("APP_ACCESS_PASSWORD", "a-strong-test-password")
+    monkeypatch.setenv("SCAN_JOB_STORAGE", "sqlite")
+    monkeypatch.delenv("SCANNER_COOLDOWN_DURABILITY_CONFIRMED", raising=False)
+    store = ScanJobStore(str(tmp_path / "cooldown-durability.sqlite3"))
+    monkeypatch.setattr(main, "_ensure_scan_job_worker", lambda: (store, FakeWorker()))
+
+    with TestClient(main.app) as client:
+        response = client.get("/api/v1/scanner/cooldown", auth=("owner", "a-strong-test-password"))
+    assert response.status_code == 200
+    assert response.json()["cooldown_durable"] is False
+
+    monkeypatch.setenv("SCANNER_COOLDOWN_DURABILITY_CONFIRMED", "true")
+    with TestClient(main.app) as client:
+        confirmed = client.get("/api/v1/scanner/cooldown", auth=("owner", "a-strong-test-password"))
+    assert confirmed.status_code == 200
+    assert confirmed.json()["cooldown_durable"] is True
