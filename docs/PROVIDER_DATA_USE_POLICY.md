@@ -89,12 +89,18 @@ after the rights question is resolved.
   The research-summary route is fail-closed after 418. Bybit is not approved from the
   reported Singapore Render runtime; the separate-provider fallback must remain disabled
   until both jurisdiction and provider data-use clearance are independently established.
-- The Spot adapter cooldown currently lives in process memory. A Render restart or
-  spin-down can lose it. The current Free-only deployment has no confirmed durable shared
-  cooldown store. Do not claim cross-restart persistence or add a paid dependency.
-- Until an approved durable store exists, report cooldown persistence as a known limitation
-  and keep provider calls conservative. Do not weaken the ban handling to improve apparent
-  availability.
+- The Spot adapter maintains an in-process request gate and, when configured by the app,
+  also reads/writes cooldown state in the SQLite scan-job store. The default store path is
+  `data/scan_jobs.sqlite3`; this survives an application-process restart only if that file
+  remains intact. Render Free's default filesystem is ephemeral, so cooldown state is not
+  guaranteed across instance restart, spin-down, or redeploy. If an attached store cannot be
+  read or is malformed, the adapter fails closed with HTTP 503; if the ephemeral database is
+  recreated empty, a prior provider ban may no longer be represented. Do not claim durable
+  platform-level persistence or add a paid dependency.
+- Keep provider calls conservative and respect the current recorded cooldown. Do not weaken
+  ban handling to improve apparent availability. A durable cross-instance cooldown store
+  remains a release limitation until an owner-approved free-compatible storage design is
+  available.
 
 ### Official references reviewed
 
