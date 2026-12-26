@@ -9,6 +9,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from app.exchanges.binance import ExchangeDataError
+from app.provider_data_use import require_provider_data_use
 
 
 class KrakenAdapter:
@@ -33,6 +34,7 @@ class KrakenAdapter:
             raise ExchangeDataError("Unable to reach Kraken public market-data host.") from exc
 
     def get_ticker(self, pair: str) -> dict:
+        require_provider_data_use("kraken", ExchangeDataError)
         normalized = pair.strip().upper()
         if not normalized.isalnum() or not 5 <= len(normalized) <= 30:
             raise ValueError("Use a Kraken pair such as XBTUSD or ETHUSD.")
