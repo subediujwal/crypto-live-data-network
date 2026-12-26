@@ -276,7 +276,9 @@ def test_funding_settlement_inside_intrabar_exit_candle_is_marked_ambiguous():
         "funding_rate": 0.001,
         "mark_price": 100.0,
     }
-    result = backtest.run_usdm_futures_walk_forward_backtest(rows, symbol="BTCUSDT", funding_events=[event])
+    result = backtest.run_usdm_futures_walk_forward_backtest(
+        rows, symbol="BTCUSDT", funding_events=[event], target_r_multiple=0.5
+    )
     trade = result["out_of_sample_trades"][0]
     assert trade["exit_reason"] == "target"
     assert trade["funding_events_applied"] == 0
