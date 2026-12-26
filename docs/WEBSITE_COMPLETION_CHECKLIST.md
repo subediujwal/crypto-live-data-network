@@ -1,3 +1,12 @@
+## Render Free durability — official constraints confirmed
+
+- [x] Confirm local SQLite files are lost on Free service restart/redeploy/spin-down.
+- [x] Confirm Free web services cannot attach persistent disks.
+- [x] Confirm Free Postgres expires after 30 days and has no backups; Free Key Value is memory-only.
+- [ ] Find a genuinely free, non-expiring durable store that is compatible with the data licensing/privacy requirements, or explicitly operate with volatile scan state and clear user warnings.
+
+---
+
 ## Provider-use rights review — 2026-12-26
 
 - [x] Review current Binance API Market Data Terms; record CC BY-NC-SA, derived-data, hosting/redistribution, attribution and rate-limit constraints.
