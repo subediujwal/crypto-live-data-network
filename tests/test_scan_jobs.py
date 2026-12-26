@@ -422,6 +422,7 @@ def test_schema_v1_migrates_to_normalized_candle_storage_v3(tmp_path):
         }
     assert version == 3
     assert "scan_job_candle_sections" in tables
+    assert "provider_cooldowns" in tables
 
 
 def test_provider_cooldown_survives_store_recreation_and_expires(tmp_path):
