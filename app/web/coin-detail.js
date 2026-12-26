@@ -28,6 +28,7 @@ function onClick(e){
  open(String(id),symbol,name);
 }
 function onKey(e){
+ if(state.id===null&&(e.key==="Enter"||e.key===" ")){const row=e.target.closest?.("[data-coin-id],[data-home-asset],[data-asset-id]");if(row){const id=row.dataset.coinId||row.dataset.homeAsset||row.dataset.assetId;if(/^\\d{1,20}$/.test(String(id||""))){e.preventDefault();e.stopImmediatePropagation();const symbol=(row.dataset.symbol||row.querySelector(".pair,.home-asset-name small")?.textContent||"").trim().split(/\\s+/)[0].toUpperCase();const name=(row.dataset.name||row.querySelector(".coin-name,.home-asset-name b")?.textContent||"").trim();open(String(id),symbol,name);return;}}}
  const d=$("coin-detail-drawer");if(!d||d.inert)return;
  if(e.key==="Escape"){e.preventDefault();close();return;}
  if(e.key==="Tab"){const a=[...d.querySelectorAll('a[href],button:not([disabled])')];if(!a.length)return;const first=a[0],last=a[a.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
@@ -45,6 +46,8 @@ async function get(url){const r=await fetch(url,{cache:"no-store",headers:{Accep
 async function load(id,n){
  try{
   state.profile=await get("/api/v1/coin-research/"+encodeURIComponent(id));if(n!==state.request)return;
+  const quote=obj(getSection(state.profile,"quote")?.data),profileData=obj(getSection(state.profile,"profile")?.data);
+  state.symbol=String(pick(quote,["symbol"])||pick(profileData,["symbol"])||state.symbol||"").toUpperCase();
   const pair=state.symbol+"USDT";if(allowedSignals.has(pair)){try{state.signal=await get("/api/v1/analysis/signal/"+pair);}catch(e){state.signal={signal:"HOLD",signal_eligible:false,research_status:"unavailable",limitations:[e.message]};}}
   if(n===state.request)render();
  }catch(e){if(n==state.request)$("cd-body").innerHTML='<div class="cd-note cd-error">Coin profile unavailable: '+esc(e.message)+'</div>';}
