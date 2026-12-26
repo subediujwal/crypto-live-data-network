@@ -524,17 +524,22 @@ def test_top_10000_status_returns_cached_snapshot_when_ready(monkeypatch):
 
 
 def test_top_10000_refresh_endpoint_allows_explicit_retry(monkeypatch):
+    import base64
     from app import main
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setenv("APP_ACCESS_USERNAME", "owner")
+    password = "x" * 32
+    monkeypatch.setenv("APP_ACCESS_PASSWORD", password)
+    authorization = "Basic " + base64.b64encode(f"owner:{password}".encode()).decode()
     received = {}
     def restart(*, force=False):
         received["force"] = force
         return {"status": "refreshing", "pages_completed": 0, "pages_total": 100}
     monkeypatch.setattr(main.coinlore_adapter, "start_background_refresh", restart)
-    response = client.post("/api/v1/coins/top-market-cap-10000/refresh")
+    response = client.post("/api/v1/coins/top-market-cap-10000/refresh", headers={"Authorization": authorization})
     assert response.status_code == 200
     assert response.json()["status"] == "refreshing"
     assert received["force"] is True
-
 
 def test_coin_research_api_returns_source_sections(monkeypatch):
     from app import main
@@ -695,20 +700,23 @@ def test_multi_timeframe_candles_alone_never_claim_fresh_trade_verification(monk
 
 
 def test_top_10000_refresh_retry_cooldown_returns_429_and_retry_after(monkeypatch):
+    import base64
     from app import main
-
-    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setenv("APP_ACCESS_USERNAME", "owner")
+    password = "x" * 32
+    monkeypatch.setenv("APP_ACCESS_PASSWORD", password)
+    authorization = "Basic " + base64.b64encode(f"owner:{password}".encode()).decode()
     monkeypatch.setattr(
         main.coinlore_adapter,
         "start_background_refresh",
         lambda force=False: {"status": "cooldown", "retry_after_seconds": 75},
     )
-    response = client.post("/api/v1/coins/top-market-cap-10000/refresh")
+    response = client.post("/api/v1/coins/top-market-cap-10000/refresh", headers={"Authorization": authorization})
     assert response.status_code == 429
     assert response.headers["retry-after"] == "75"
     assert response.json()["detail"]["status"] == "cooldown"
     assert response.json()["detail"]["retry_after_seconds"] == 75
-
 
 def _cache_test_candles(limit=60):
     candles = []
