@@ -930,6 +930,7 @@ def test_universe_scan_endpoint_screens_fifteen_thousand_catalogue_assets(monkey
         "id": "bitcoin-id",
         "name": "Bitcoin",
         "symbol": "BTC",
+        "provider_rank": 1,
     }
     monkeypatch.setattr(
         main_module.coinlore_adapter,
@@ -983,7 +984,11 @@ def test_universe_scan_endpoint_screens_fifteen_thousand_catalogue_assets(monkey
     assert response.status_code == 200
     body = response.json()
     assert body["asset_universe"]["discovered_asset_count"] == 15_000
-    assert body["counts"]["assets_requested"] == 15_000
+    assert body["asset_universe"]["selected_asset_count"] == 10_000
+    assert body["asset_universe"]["screened_asset_count"] == 10_000
+    assert body["asset_universe"]["truncated_asset_count"] == 5_000
+    assert body["asset_universe"]["unranked_selected_count"] == 9_999
+    assert body["counts"]["assets_requested"] == 10_000
     assert body["counts"]["eligible_pairs"] == 1
     assert body["candidates"][0]["symbol"] == "BTCUSDT"
     assert body["candidates"][0]["live_verified"] is False
