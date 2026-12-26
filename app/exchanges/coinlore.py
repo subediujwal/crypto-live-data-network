@@ -461,16 +461,21 @@ class CoinLoreAdapter:
                     raise CoinLoreDataError("CoinLore asset directory returned an invalid result list.")
                 assets = []
                 seen = set()
+                invalid_rows = 0
+                duplicate_ids = 0
                 for item in rows:
                     if not isinstance(item, dict):
+                        invalid_rows += 1
                         continue
                     coin_id, name, symbol = item.get("id"), item.get("name"), item.get("symbol")
                     if isinstance(coin_id, int) and not isinstance(coin_id, bool):
                         coin_id = str(coin_id)
                     if not all(isinstance(value, str) and value.strip()
                                for value in (coin_id, name, symbol)):
+                        invalid_rows += 1
                         continue
                     if coin_id in seen:
+                        duplicate_ids += 1
                         continue
                     seen.add(coin_id)
                     provider_rank = item.get("rank")
@@ -485,7 +490,11 @@ class CoinLoreAdapter:
                     raise CoinLoreDataError("CoinLore asset directory contained no valid assets.")
                 catalogue_received_at = datetime.now(timezone.utc).isoformat()
                 self._directory_assets_cache = (time.monotonic(), assets, catalogue_received_at)
-                self._directory_catalogue_stats = None
+                self._directory_catalogue_stats = {
+                    "raw_count": len(rows),
+                    "invalid_rows": invalid_rows,
+                    "duplicate_ids": duplicate_ids,
+                }
                 catalogue_cache_status = "fresh"
                 catalogue_cache_age = 0
 
