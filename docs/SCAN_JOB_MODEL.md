@@ -1,6 +1,6 @@
 # SQLite-backed scanner jobs
 
-Status: **implemented in draft PR #143; SQLite job API, worker, checkpoints, idempotency and no-store response middleware are present. Exact-head CI on 94023d8c5ee5af7fd475594507468427b3957ecb passed twice: 361 backend tests, 28 frontend tests and app.js syntax validation.**
+Status: **implemented in draft PR #143; SQLite job API, worker, checkpoints, idempotency and no-store response middleware are present. Exact-head CI on 74e4fe252f7d6265074b6f79d98927f711c5a99d passed twice: 361 backend tests, 28 frontend tests and app.js syntax validation.**
 
 The synchronous endpoints remain unchanged:
 - `POST /api/v1/research/universe/scan`
@@ -80,3 +80,11 @@ Completed job results now include the measured nine-stage funnel in `coverage_co
 - The scanner now emits measured nine-stage coverage, deduplicates candidates by asset identity, records complete final candle-refetch status, and applies no-store to all /api/v1/scanner responses.
 - No live provider scan has been run; provider flags remain disabled. SQLite job state is not durable on Render Free's ephemeral filesystem without an owner-authorized persistent volume.
 - The project repository is public; private memory storage remains blocked until a separate private repository is created by the owner. No secrets, paid resources, merge or deployment were created.
+
+
+## Final exact-head CI checkpoint — 2026-12-26
+
+- Latest documented scanner feature head: 74e4fe252f7d6265074b6f79d98927f711c5a99d.
+- Actions runs 51896087946 and 51896083086 both passed: 361 backend tests passed, 5 non-blocking deprecation warnings; 28 frontend tests passed, 0 failed; app.js syntax check passed.
+- The latest tested head includes the coverage contract, unique-asset deduplication, scan completion timestamps, fresh candle-refetch completeness, SQLite job-ID propagation, no-store middleware and the documentation updates.
+- No real provider-backed 10,000-asset scan was run; provider flags remain disabled. SQLite durability still requires an authorized persistent volume. Private AI memory remains blocked until a separate private repo exists.
