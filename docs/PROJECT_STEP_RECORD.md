@@ -1642,3 +1642,10 @@ Known gaps:
 - Exact-head verification on `58f45bed7417d68be15d9bc312a18da41a1d5e6d`: push CI [#51924571047](https://github.com/subediujwal/crypto-live-data-network/actions/runs/51924571047) and PR CI [#51924572820](https://github.com/subediujwal/crypto-live-data-network/actions/runs/51924572820) both **SUCCESS**. Backend suite: **557 passed, 5 warnings**; coin-comparison regressions: **53 passed, 5 warnings**; frontend market-data regressions: **45 passed, 0 failed**; JavaScript syntax checks passed for `app.js` and `coin-detail.js`.
 - The latest frontend update adds representative WAIT and unavailable-symbol evidence lists alongside candidates, with chart links for each outcome. The latest CI covers this change.
 - Next: run exact-head CI, resolve integration failures, then complete review of the stacked scanner and offline backtest branches. Keep provider gates disabled pending data-use clearance.
+
+
+### 2026-12-26 — Visibility regression found during independent UI audit
+- Manual CSS/navigation audit of PR #173 found that the global single-view rule hid every `main > .section` by default, but the allow-list did not include either `futures-market-scanner` or `futures-research`. The scanner and existing Futures research page could therefore remain invisible after their resource-menu navigation actions, despite the sections and handlers being present.
+- Fixed the view allow-list to explicitly reveal both Futures sections when their matching `body[data-view]` is selected.
+- Added frontend regression assertions for both selectors. This issue was not covered by the prior 45 passing frontend tests; rerun exact-head CI is required.
+- No provider requests, environment changes, merge or deployment.
