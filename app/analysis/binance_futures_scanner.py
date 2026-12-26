@@ -230,6 +230,9 @@ class BinanceFuturesSignalScanner:
             "realized_volatility_pct_per_candle": metrics["realized_volatility_pct_per_candle"],
             "source_timestamp": _iso(candles[-1]["close_time_ms"]),
             "candle_count": len(candles),
+            "window_start_timestamp": candles[0]["open_time"],
+            "window_end_timestamp": candles[-1]["close_time"],
+            "period_return_pct": round((closes[-1] / closes[0] - 1) * 100, 6) if closes[0] > 0 else None,
         }
 
     @staticmethod
@@ -282,6 +285,48 @@ class BinanceFuturesSignalScanner:
             "components": components,
             "reason": "The 15m/1h/4h alignment, minimum aggregate evidence score (90), relative-volume floor or breakout consistency gate is not satisfied.",
         }
+
+    @staticmethod
+    def _add_btc_relative_strength(results):
+        """Attach matched-window excess return vs BTC without extra provider requests."""
+        benchmark = next((row for row in results if row.get("symbol") == "BTCUSDT"), None)
+        for row in results:
+            timeframe_values = {}
+            for frame in TIMEFRAMES:
+                item = row.get("timeframes", {}).get(frame, {})
+                analysis = item.get("analysis", {}) if isinstance(item, dict) else {}
+                benchmark_item = benchmark.get("timeframes", {}).get(frame, {}) if benchmark else {}
+                benchmark_analysis = benchmark_item.get("analysis", {}) if isinstance(benchmark_item, dict) else {}
+                value = None
+                status = "unavailable"
+                reason = "BTC benchmark candles were not included in this scan."
+                if row.get("symbol") == "BTCUSDT" and item.get("status") == "complete":
+                    value, status, reason = 0.0, "benchmark", None
+                elif item.get("status") == "complete" and benchmark_item.get("status") == "complete":
+                    aligned = (
+                        analysis.get("window_start_timestamp") == benchmark_analysis.get("window_start_timestamp")
+                        and analysis.get("window_end_timestamp") == benchmark_analysis.get("window_end_timestamp")
+                        and analysis.get("candle_count") == benchmark_analysis.get("candle_count")
+                    )
+                    asset_return = _number(analysis.get("period_return_pct"))
+                    btc_return = _number(benchmark_analysis.get("period_return_pct"))
+                    if aligned and asset_return is not None and btc_return is not None:
+                        value = round(asset_return - btc_return, 4)
+                        status, reason = "available", None
+                    else:
+                        reason = "Asset and BTC candle windows do not match exactly."
+                analysis["relative_strength_vs_btc_pct"] = value
+                analysis["relative_strength_status"] = status
+                analysis["relative_strength_reason"] = reason
+                timeframe_values[frame] = value
+            available = [value for value in timeframe_values.values() if value is not None]
+            row["relative_strength_vs_btc"] = {
+                "benchmark_symbol": "BTCUSDT",
+                "status": "available" if len(available) == len(TIMEFRAMES) else "partial" if available else "unavailable",
+                "average_excess_return_pct": round(sum(available) / len(available), 4) if available else None,
+                "timeframes": timeframe_values,
+                "interpretation": "Percentage-point excess return over BTC across matched completed-candle windows; informational only, not a signal gate.",
+            }
 
     def scan(self, limit=DEFAULT_LIMIT, *, force=False):
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAX_LIMIT:
@@ -365,6 +410,7 @@ class BinanceFuturesSignalScanner:
                     results.append(self._assemble_from_timeframes(candidate, tf_rows))
                 except Exception as exc:
                     failures.append({"symbol": candidate["symbol"], "error": str(exc)})
+            self._add_btc_relative_strength(results)
             scanned = sum(1 for item in results if all(
                 item["timeframes"].get(frame, {}).get("status") == "complete" for frame in TIMEFRAMES
             ))
@@ -391,6 +437,7 @@ class BinanceFuturesSignalScanner:
                     "This is a synchronous, bounded, process-local scan; Render Free restarts clear its cache and cooldown.",
                     "The request uses Binance USD-M Futures public endpoints only; it never rotates providers to bypass restrictions.",
                     "Scores are heuristic evidence rankings, not probabilities of profit.",
+                    "BTC-relative strength is calculated only from exactly aligned completed candle windows and is informational, not a BUY/SELL gate.",
                     "Funding/open-interest enrichment and conditional trade levels are intentionally omitted from the first-pass scanner.",
                     "A complete scan means every selected market returned validated candles on all three required timeframes; BUY/SELL additionally requires full directional alignment.",
                 ],
