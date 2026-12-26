@@ -22,6 +22,8 @@ from app.exchanges.coinlore_mcp import CoinLoreMCPAdapter
 
 from app.provider_data_use import guarded_transport
 
+from app.provider_data_use import ProviderDataUseError, require_provider_clearance
+
 class CoinLoreDataError(RuntimeError):
     def __init__(self, message: str, *, status_code: int | None = None, retry_after: str | None = None):
         super().__init__(message)
@@ -242,6 +244,10 @@ class CoinLoreAdapter:
         return payload
 
     def get_directory(self, *, search: str = "", page: int = 1, limit: int = 50) -> dict:
+        try:
+            require_provider_clearance("coinlore")
+        except ProviderDataUseError as exc:
+            raise CoinLoreDataError(str(exc), status_code=451) from exc
         """Return a keyless global asset directory, using CoinLore search or its lightweight asset list."""
         if not isinstance(page, int) or isinstance(page, bool) or page < 1:
             raise ValueError("page must be at least 1")
@@ -516,6 +522,10 @@ class CoinLoreAdapter:
             }
 
     def get_coin_research(self, coin_id: str) -> dict:
+        try:
+            require_provider_clearance("coinlore")
+        except ProviderDataUseError as exc:
+            raise CoinLoreDataError(str(exc), status_code=451) from exc
         """Return available profile, market, social, historical and analysis fields for one CoinLore asset."""
         if not isinstance(coin_id, str) or not coin_id.isdigit() or len(coin_id) > 20:
             raise CoinLoreDataError("CoinLore asset ID must be a numeric provider ID.")
@@ -663,6 +673,10 @@ class CoinLoreAdapter:
         return value
 
     def get_cached_top_market_cap(self) -> dict | None:
+        try:
+            require_provider_clearance("coinlore")
+        except ProviderDataUseError as exc:
+            raise CoinLoreDataError(str(exc), status_code=451) from exc
         """Return a complete, unexpired snapshot without waiting for or starting provider work."""
         cached = self._cache
         if cached is None:
@@ -678,6 +692,10 @@ class CoinLoreAdapter:
         }
 
     def get_top_market_cap(self) -> dict:
+        try:
+            require_provider_clearance("coinlore")
+        except ProviderDataUseError as exc:
+            raise CoinLoreDataError(str(exc), status_code=451) from exc
         with self._lock:
             now = time.monotonic()
             if self._cache is not None and now - self._cache[0] < self.cache_ttl_seconds:
