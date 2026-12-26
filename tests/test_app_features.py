@@ -892,6 +892,7 @@ def test_universe_scan_endpoint_is_provider_disabled_by_default(monkeypatch):
 
 def test_universe_scan_endpoint_requires_existing_complete_asset_snapshot(monkeypatch):
     auth = _configure_private_api(monkeypatch)
+    monkeypatch.setattr(main_module, "BINANCE_DATA_ACCESS_ENABLED", True)
     monkeypatch.setattr(main_module, "UNIVERSE_SCAN_BINANCE_ENABLED", True)
     monkeypatch.setattr(main_module.coinlore_adapter, "get_cached_top_market_cap", lambda: None)
     monkeypatch.setattr(
