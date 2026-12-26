@@ -20,6 +20,8 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 
+from app.provider_data_use import guarded_transport
+
 class ExchangeDataError(RuntimeError):
     """A source request failed or returned an invalid market-data payload."""
 
@@ -65,7 +67,7 @@ class BinanceSpotAdapter:
 
     def __init__(self, http_get: Callable[[str, float], bytes] | None = None,
                  timeout_seconds: float = 5.0):
-        self._http_get = http_get or self._default_http_get
+        self._http_get = guarded_transport("binance", http_get or self._default_http_get, ExchangeDataError)
         self.timeout_seconds = timeout_seconds
         # One shared gate for every Binance endpoint on this adapter instance.
         # The lock prevents parallel requests from racing past a newly set cooldown.
