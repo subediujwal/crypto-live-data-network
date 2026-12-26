@@ -1,7 +1,5 @@
 import asyncio
 
-import pytest
-
 from app.scanner_auth import create_scanner_session
 from app.security import AccessControlMiddleware
 
@@ -10,10 +8,11 @@ SESSION_SECRET = "test-scanner-session-secret-with-more-than-32-characters"
 OWNER_PASSWORD = "test-owner-password-that-is-long-enough"
 
 
-def _invoke_middleware(monkeypatch, path, *, method="GET", query=b"", headers=()):
+def _invoke_middleware(monkeypatch, path, *, method="GET", query=b"", headers=(), configure=True):
     monkeypatch.setenv("APP_ACCESS_MODE", "public")
-    monkeypatch.setenv("SCANNER_SESSION_SECRET", SESSION_SECRET)
-    monkeypatch.setenv("SCANNER_OWNER_PASSWORD", OWNER_PASSWORD)
+    if configure:
+        monkeypatch.setenv("SCANNER_SESSION_SECRET", SESSION_SECRET)
+        monkeypatch.setenv("SCANNER_OWNER_PASSWORD", OWNER_PASSWORD)
     called = []
 
     async def downstream(scope, receive, send):
@@ -46,12 +45,6 @@ def _invoke_middleware(monkeypatch, path, *, method="GET", query=b"", headers=()
 
 def _status(messages):
     return next(message["status"] for message in messages if message["type"] == "http.response.start")
-
-
-def _owner_cookie():
-    token = create_scanner_session(secret=SESSION_SECRET, now=1_000, ttl_seconds=600)
-    # Verify against a fixed time to avoid making the test depend on wall-clock time.
-    return token
 
 
 def test_anonymous_scanner_route_is_denied(monkeypatch):
@@ -132,6 +125,6 @@ def test_forced_hourly_refresh_requires_owner_session(monkeypatch):
 
 def test_owner_auth_fails_closed_when_secret_is_missing(monkeypatch):
     monkeypatch.delenv("SCANNER_SESSION_SECRET", raising=False)
-    messages, called = _invoke_middleware(monkeypatch, "/api/v1/scanner/latest")
+    messages, called = _invoke_middleware(monkeypatch, "/api/v1/scanner/latest", configure=False)
     assert _status(messages) == 503
     assert not called
