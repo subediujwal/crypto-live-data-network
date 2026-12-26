@@ -1,4 +1,15 @@
 
+## Provider data-use status API/UI — 2026-12-26
+
+- [x] Separate market connectivity status from legal/data-use clearance in /api/v1/data-quality.
+- [x] Add per-provider data_use_status for Binance Spot/Futures, Coinbase, CoinPaprika, CoinLore, Bybit and Kraken.
+- [x] Show data-use warning in homepage platform status.
+- [x] Exact-head CI passed on a1bf4df97344da02e97d6b25d226d8039c7438e7: 669 backend, 6 skipped; 53 coin comparison; 57 focused Futures; 51 PostgreSQL migration checks; frontend regression and JS syntax steps passed.
+- [ ] Obtain written provider clarification or redesign data flow to keep data within a permitted private owner-only use.
+
+---
+
+
 ## Expanded provider licensing review — 2026-12-26
 
 - [x] Coinbase terms reviewed: personal/research use; third-party redistribution of raw and derived data needs prior written consent.
