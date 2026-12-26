@@ -39,6 +39,9 @@ def test_corrupt_scan_database_is_quarantined_and_startup_fails_scanner_closed(t
         main._require_scan_job_store()
     assert error.value.status_code == 503
     assert error.value.detail["status"] == "scan_storage_unavailable"
+    with pytest.raises(HTTPException) as readiness_error:
+        main.readiness()
+    assert readiness_error.value.status_code == 503
 
 
 def test_corrupt_scan_database_prevents_binance_research_upstream_call(tmp_path, monkeypatch):
