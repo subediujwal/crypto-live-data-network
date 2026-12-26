@@ -33,7 +33,7 @@ class BinanceFuturesCandleScanner:
 
     def __init__(self, adapter, *, request_weight_budget: int = DEFAULT_REQUEST_WEIGHT_BUDGET,
                  max_pairs: int = DEFAULT_MAX_PAIRS, candle_limit: int = 100,
-                 max_ticker_age_ms: int = 90_000):
+                 max_ticker_age_ms: int = 90_000, monotonic_clock=None):
         if isinstance(request_weight_budget, bool) or not isinstance(request_weight_budget, int):
             raise ValueError("request_weight_budget must be an integer.")
         if isinstance(max_pairs, bool) or not isinstance(max_pairs, int) or not 1 <= max_pairs <= self.MAX_PAIRS:
