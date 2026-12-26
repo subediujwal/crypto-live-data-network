@@ -11,7 +11,7 @@ from urllib.request import Request, urlopen
 from app.exchanges.binance import ExchangeDataError
 
 
-from app.provider_data_use import guarded_transport
+from app.provider_data_use import guarded_transport, require_provider_clearance
 
 class BybitAdapter:
     exchange = "bybit"
@@ -35,6 +35,7 @@ class BybitAdapter:
             raise ExchangeDataError("Unable to reach Bybit public market-data host.") from exc
 
     def get_ticker(self, symbol: str, category: str = "spot") -> dict:
+        require_provider_clearance("bybit", ExchangeDataError)
         normalized = symbol.strip().upper()
         if not normalized.isalnum() or not 5 <= len(normalized) <= 30:
             raise ValueError("Use a venue-native Bybit symbol such as BTCUSDT.")
@@ -75,6 +76,7 @@ class BybitAdapter:
 
     def get_recent_trade(self, symbol: str, max_age_seconds: int = 30, category: str = "spot") -> dict:
         """Fetch the latest Bybit V5 trade and verify its exchange event timestamp."""
+        require_provider_clearance("bybit", ExchangeDataError)
         normalized = symbol.strip().upper()
         if not normalized.isalnum() or not 5 <= len(normalized) <= 30:
             raise ValueError("Use a venue-native Bybit symbol such as BTCUSDT.")
@@ -146,6 +148,7 @@ class BybitAdapter:
 
     def get_klines(self, symbol: str, interval: str, limit: int = 100, category: str = "spot", *, timeout_seconds: float | None = None) -> dict:
         """Fetch Bybit V5 OHLCV candles without blending them with another venue."""
+        require_provider_clearance("bybit", ExchangeDataError)
         normalized = symbol.strip().upper()
         if not normalized.isalnum() or not 5 <= len(normalized) <= 30:
             raise ValueError("Use a venue-native Bybit symbol such as BTCUSDT.")
