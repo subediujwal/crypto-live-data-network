@@ -64,7 +64,7 @@ def test_valid_owner_cookie_allows_scanner_read(monkeypatch):
     assert called
 
 
-def test_expired_or_tampered_owner_cookie_is_denied(monkeypatch):
+def test_expired_owner_cookie_is_denied(monkeypatch):
     expired = create_scanner_session(secret=SESSION_SECRET, now=1_000, ttl_seconds=60)
     messages, called = _invoke_middleware(
         monkeypatch,
@@ -128,3 +128,25 @@ def test_owner_auth_fails_closed_when_secret_is_missing(monkeypatch):
     messages, called = _invoke_middleware(monkeypatch, "/api/v1/scanner/latest", configure=False)
     assert _status(messages) == 503
     assert not called
+
+
+def test_all_privileged_route_families_require_owner_session(monkeypatch):
+    protected_paths = [
+        "/api/v1/ops/request-budgets",
+        "/api/v1/research/universe/scan",
+        "/api/v1/research/universe/analyze",
+        "/api/v1/research/binance-futures/BTCUSDT",
+        "/api/v1/analysis/analyst/BTCUSDT",
+        "/api/v1/coins/top-market-cap-10000/refresh",
+        "/api/v1/scanner/auth/unknown",
+    ]
+    for path in protected_paths:
+        messages, called = _invoke_middleware(monkeypatch, path, method="POST" if path.endswith("/refresh") or path.endswith("/analyze") or path.endswith("/scan") else "GET")
+        assert _status(messages) == 401, path
+        assert not called, path
+
+
+def test_scanner_auth_session_endpoint_is_public_to_check_status(monkeypatch):
+    messages, called = _invoke_middleware(monkeypatch, "/api/v1/scanner/auth/session")
+    assert _status(messages) == 200
+    assert called
