@@ -142,3 +142,11 @@
 
 ---
 
+
+## Provider data-use cache coverage — exact test head
+
+- [x] Verify Binance Spot cached universe and Futures cached research are blocked when clearance is absent.
+- [x] Exact-head Tests run `51972223263`: 679 backend passed, 6 skipped; 53 coin-comparison; 47 frontend; JS syntax passed.
+
+---
+
