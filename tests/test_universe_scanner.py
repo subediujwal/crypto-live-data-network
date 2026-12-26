@@ -297,3 +297,17 @@ def test_invalid_asset_identity_rows_are_counted():
     assert result["counts"]["assets_requested"] == 3
     assert result["counts"]["invalid_asset_identity_rows"] == 2
     assert result["counts"]["eligible_pairs"] == 1
+
+
+def test_universe_selector_falls_back_to_valid_market_cap_rank_when_provider_rank_is_malformed():
+    from app.analysis.universe_scanner import select_asset_universe
+
+    rows = [
+        {"id": "later", "provider_rank": "invalid", "market_cap_rank": 8},
+        {"id": "first", "provider_rank": 3, "market_cap_rank": 9},
+        {"id": "unranked", "provider_rank": "bad", "market_cap_rank": None},
+    ]
+
+    assert [row["id"] for row in select_asset_universe(rows)] == [
+        "first", "later", "unranked"
+    ]
