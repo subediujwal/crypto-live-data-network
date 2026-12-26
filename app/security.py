@@ -34,9 +34,20 @@ _OWNER_AUTH_CONFIG_ERROR = b'{"detail":{"error":"scanner_owner_auth_not_configur
 def _owner_only_request(scope) -> bool:
     path = scope.get("path", "")
     method = scope.get("method", "GET").upper()
-    if path.startswith("/api/v1/scanner/") and not path.startswith("/api/v1/scanner/auth/"):
+    if path == "/api/v1/scanner" or path.startswith("/api/v1/scanner/"):
+        if path in {
+            "/api/v1/scanner/auth/login",
+            "/api/v1/scanner/auth/logout",
+            "/api/v1/scanner/auth/session",
+        }:
+            return False
         return True
-    if path in {"/api/v1/ops/request-budgets", "/api/v1/research/universe/scan"}:
+    if path in {
+        "/api/v1/ops/request-budgets",
+        "/api/v1/research/universe/scan",
+        "/api/v1/research/universe/analyze",
+        "/api/v1/coins/top-market-cap-10000/refresh",
+    }:
         return True
     if path.startswith("/api/v1/research/binance-futures/") or path.startswith("/api/v1/analysis/analyst/"):
         return True
