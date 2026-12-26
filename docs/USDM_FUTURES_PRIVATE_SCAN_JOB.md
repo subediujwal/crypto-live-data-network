@@ -39,7 +39,7 @@ The result includes the raw Futures candle scan and derived quality-gated signal
 - Responses are no-store. The route is hidden with 404 in public mode and returns 503 when either feature/data-use gate is off.
 - No periodic scheduler, background refresh, alternate-provider fallback, Spot fallback, account endpoint, order placement or leverage is introduced.
 - The worker rechecks environment gates before provider access. Scanner checkpoints preserve request weight and prevent automatic retries after a persisted provider block.
-- The existing SQLite store is not a distributed queue. Render Free restarts and ephemeral storage remain operational limitations.
+- The SQLite store is a single-process local queue, not a distributed or durable managed database. On Render Free the filesystem is ephemeral and may be lost on restart, spin-down or redeploy; checkpoints can resume only while the local database file survives. No persistent disk is configured, and the UI displays this limitation.
 
 ## Verification boundary
 
