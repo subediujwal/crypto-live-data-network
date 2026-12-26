@@ -131,6 +131,7 @@ def _point_in_time_signal(
     """Evaluate the existing eligibility rules using only bars closed by t."""
     timeframes = {}
     atr_15m = None
+    timeframe_age_ms = {}
     quality = {"status": "valid", "validation_mode": "strict_historical_contiguous"}
     for interval in REQUIRED_TIMEFRAMES:
         close_times = close_times_by_interval[interval]
@@ -142,6 +143,15 @@ def _point_in_time_signal(
                 "reasons": [interval + "_insufficient_history_as_of_signal_time"],
                 "atr_14": None,
             }
+        latest_age_ms = as_of_close_time_ms - close_times[prefix_end - 1]
+        if latest_age_ms < 0 or latest_age_ms >= INTERVAL_MS[interval]:
+            return {
+                "status": "unavailable",
+                "signal": "WAIT",
+                "reasons": [interval + "_stale_as_of_signal_time"],
+                "atr_14": None,
+            }
+        timeframe_age_ms[interval] = latest_age_ms
         cached = indicator_cache[interval].get(prefix_end)
         if cached is None:
             symbol_prefix = candles_by_interval[interval][:prefix_end]
@@ -165,6 +175,7 @@ def _point_in_time_signal(
     return {
         **decision,
         "atr_14": atr_15m,
+        "timeframe_age_ms": timeframe_age_ms,
         "as_of_close_time_ms": as_of_close_time_ms,
     }
 
@@ -591,6 +602,7 @@ def run_usdm_futures_backtest(
             "Historical data source rights and completeness must be established separately.",
             "Intrabar ordering is unknowable from OHLC candles; stop-loss is conservatively assumed first if stop and target both touch.",
             "Fees and slippage are assumptions; actual account tier, maker/taker mix and execution quality may differ.",
+            "Drawdown is measured at trade-close equity points, not intrabar mark-to-market equity."
             "No parameter optimization is performed; all rules and execution parameters are fixed for this run.",
         ],
     }
