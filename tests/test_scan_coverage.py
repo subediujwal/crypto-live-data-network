@@ -115,4 +115,4 @@ def test_boolean_and_invalid_stage_counts_are_unknown_not_zero():
     scan = _scan()
     scan["binance_pair_universe"]["market_rows_received"] = True
     coverage = build_scan_coverage(scan)
-    assert coverage["coverage"]["1_discovered_global"]["count"] is None
+    assert coverage["coverage"]["1_discovered_market_rows"]["count"] is None
