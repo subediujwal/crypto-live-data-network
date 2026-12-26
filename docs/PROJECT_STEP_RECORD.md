@@ -1649,3 +1649,5 @@ Known gaps:
 - Fixed the view allow-list to explicitly reveal both Futures sections when their matching `body[data-view]` is selected.
 - Added frontend regression assertions for both selectors. This issue was not covered by the prior 45 passing frontend tests; rerun exact-head CI is required.
 - No provider requests, environment changes, merge or deployment.
+
+- Extended the same navigation audit to all resource-menu views. It found the existing Spot `market-scanner` was also omitted from the single-view CSS allow-list; added its selector and a regression assertion. The API Docs menu item is a documentation action rather than an in-page section and is intentionally not included in this visibility list.
