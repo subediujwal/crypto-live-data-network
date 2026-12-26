@@ -757,7 +757,7 @@ async function pollFuturesScanJob(scanId,startedAt){
  if(!futuresScanInProgress)return;
  const status=$("futures-scan-job-status"),button=$("futures-scan-start");
  if(Date.now()-startedAt>20*60*1000){
-  futuresScanInProgress=false;if(button)button.disabled=false;
+  futuresScanInProgress=false;if(button){button.disabled=false;button.textContent="Start USD-M scan ↗";}
   status.textContent="Polling stopped after 20 minutes. The job may still be running; scan ID: "+scanId;
   return;
  }
@@ -795,6 +795,8 @@ async function startFuturesScan(){
  button.disabled=true;button.textContent="Queueing scan…";
  status.textContent="Submitting an on-demand owner-only scan. No market-data request is made until the job worker claims it.";
  const summary=$("futures-scan-summary");if(summary)summary.hidden=true;
+ const resultsNode=$("futures-scan-results");if(resultsNode)resultsNode.innerHTML='<div class="empty">Waiting for completed scan evidence…</div>';
+ if(futuresScanPollTimer)clearTimeout(futuresScanPollTimer);
  try{
   const job=await post("/api/v1/scanner/futures/scan?"+params.toString(),{headers:{"Idempotency-Key":requestKey}});
   if(!job.scan_id)throw new Error("The API accepted no scan ID.");
