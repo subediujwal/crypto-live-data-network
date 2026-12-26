@@ -157,7 +157,7 @@ Real PostgreSQL integration tests now cover concurrent same-key submission, cros
 
 ### Verification caveat
 
-The first real-PostgreSQL CI attempts exposed issues in package discovery and psycopg's row-factory contract; both were corrected in subsequent commits. A further SQL translation correction was made for the terminal-retention query. The latest commits are being re-tested on PostgreSQL 16. Until the latest-head CI run is green, this adapter remains an implementation candidate, not a verified production backend. It has not been connected to Render or any external database.
+The first real-PostgreSQL CI attempts exposed issues in package discovery, psycopg's row-factory contract, command-only result sets, and ambiguous candle-upsert comparisons; these were corrected in subsequent commits. PostgreSQL 16 CI is now green on code commit `9e8a67978411fb7311fb32f459060883813c0c57`: **21 tests passed**, migrations applied, migration rerun was idempotent, and schema, foreign-key cascade, and single-active-job unique-index assertions passed. The latest PR-head change after that tested commit is documentation-only. This verifies the tested implementation on PostgreSQL 16, but does not make it production-ready or prove all operational failure modes. It has not been connected to Render or any external database.
 
 
-The latest completed full verification before the checkpoint-recovery test was added passed on PostgreSQL 16: **20 tests passed**, migration application and idempotent rerun succeeded, and schema/foreign-key/unique-index assertions passed. The additional checkpoint-recovery test is now queued in CI against the latest branch head.
+The latest full verification including checkpoint recovery passed on PostgreSQL 16: **21 tests passed**. The CI workflow also confirmed migration idempotency, required schema tables, the global admission lock, the single-active-job unique index, and cascading candle-row deletion.
