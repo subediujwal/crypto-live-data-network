@@ -61,3 +61,13 @@ The repository is intentionally public per owner instruction. The inspected `.en
 - Draft PR #236 is open and confirmed mergeable against its base branch: https://github.com/subediujwal/crypto-live-data-network/pull/236.
 - PR #236 is intentionally stacked on draft PR #235; it must not be retargeted/merged to main until #235 is owner-approved and merged. A dependency comment was added to PR #235.
 - Neither PR is merged. No production deploy or provider enablement occurred.
+
+
+## Final stacked PR verification — 2026-12-26
+
+- PR #236 is open, draft and mergeable against the PR #235 feature branch: https://github.com/subediujwal/crypto-live-data-network/pull/236. It depends on PR #235 and must not be merged directly to main first.
+- Exact branch head before this documentation-only sync: `641cbecc561eae5089eb913f15edfdd526aa9274`.
+- Actions Tests run `51964547424`: PASS — 663 backend passed, 6 skipped, 5 warnings; 53 coin-comparison passed, 5 warnings; 46 frontend tests passed; JS syntax passed.
+- Futures backtest/scanner API integration run `51964547391`: PASS — 54 focused tests passed and the complete 663-test backend suite passed.
+- PostgreSQL scan-job migration run `51964547501`: PASS — migrations, SQLite/PostgreSQL outage/concurrency checks, schema constraints and idempotent rerun all passed.
+- No code changes after `641cbecc...` are planned in this session; this sync is documentation-only. No merge/deploy/provider enablement/live exchange request occurred.
