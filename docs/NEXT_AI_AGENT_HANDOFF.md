@@ -1,3 +1,19 @@
+
+## Expanded provider licensing blocker — 2026-12-26
+
+- Coinbase Market Data terms: personal/research only; no redistribution/display of raw or derived data to third parties outside the user's organization without prior written consent. Public endpoints do not grant redistribution rights. https://www.coinbase.com/en-nl/legal/market_data
+- CoinPaprika: current Keyless Free tier is personal use; Enterprise alone includes redistribution. https://coinpaprika.com/api/licensing
+- CoinLore: API page says free personal/commercial with attribution, but general Terms prohibit redistribution without written consent and automated bots/data mining. Resolve the conflicting scope in writing before relying on server-side relaying. https://www.coinlore.com/cryptocurrency-data-api and https://www.coinlore.com/terms-of-use
+- Keep provider gates disabled pending written clarification for this cloud API + ChatGPT processing path. No provider calls or env changes made.
+
+
+## Latest storage durability correction — 2026-12-26
+
+- The scanner UI no longer recommends "durable PostgreSQL" as if Render Free offered permanent free persistence. It states Render Free has no permanent durable DB and local SQLite history/cooldowns/checkpoints may disappear on restart/spin-down/redeploy.
+- `GET /api/v1/ready` now returns storage_backend, persistence, durability and durability_warning. SQLite = local_filesystem/host_dependent; external DB = external_database/not_verified until retention/backups are verified. Reachable does not mean durable.
+- Added readiness/UI regression tests. Code-head CI: Tests 51969028990 passed, Futures integration 51969028933 passed, PostgreSQL migrations 51969028904 passed. Duplicate push checks 51969027081 and 51969027100 passed.
+- Duplicate stale PR #225 closed in favor of canonical PR #235. No merge/deploy.
+
 ## Render Free durability (official docs checked)
 
 - https://render.com/docs/free confirms Free web-service filesystems are ephemeral and local SQLite is lost on restart/redeploy/spin-down; Free web services cannot attach persistent disks.
@@ -75,6 +91,6 @@ Branch head a76b1e5f5b41ea6a09b44b1f65c8959a719f73c2 passed Tests runs 519653250
 
 - Rebased encrypted private-memory workspace is in draft PR #237, branch `feat/private-ai-memory-workspace-rebased-20261226`, stacked on current scanner PRs #235/#236.
 - Code: encrypted GitHub snapshot, owner-only API/UI, no-store, quotas, explicit separate private repo guard, CORS PATCH/DELETE + mutation header. Preserves current 5 failed auth attempts/60s.
-- Exact code head `327a26066475fa193f0ad2448854811798498b32`: 688 backend passed, 6 skipped, 5 warnings; 53 coin-comparison; 47 frontend; JS syntax; PostgreSQL migration passed.
+- Prior exact code head `327a26066475fa193f0ad2448854811798498b32`: 688 backend passed, 6 skipped, 5 warnings; 53 coin-comparison; 47 frontend; JS syntax; PostgreSQL migration passed. Latest Render Free readiness changes have been synchronized and require exact-head re-test.
 - No secrets or real private repo configured. Do not enable `APP_ACCESS_MODE=private` without explicit owner deployment approval because it locks the whole app.
 
