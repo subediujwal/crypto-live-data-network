@@ -21,12 +21,12 @@ function init(){
 }
 function rowDetails(row){
  const id=row.dataset.coinId||row.dataset.homeAsset||row.dataset.assetId||"";
- const symbol=(row.dataset.symbol||row.querySelector(".pair,.home-asset-name small")?.textContent||"").trim().split(/\\s+/)[0].toUpperCase();
+ const symbol=(row.dataset.symbol||row.querySelector(".pair,.home-asset-name small")?.textContent||"").trim().split(/\s+/)[0].toUpperCase();
  const name=(row.dataset.name||row.querySelector(".coin-name,.home-asset-name b")?.textContent||"").trim();
  return {id:String(id),symbol,name};
 }
 async function resolveCoinLoreId({id,symbol,name}){
- if(/^\\d{1,20}$/.test(id))return id;
+ if(/^\d{1,20}$/.test(id))return id;
  if(!symbol)throw new Error("This provider row has no symbol; the CoinLore asset ID cannot be resolved safely.");
  const query=new URLSearchParams({search:symbol,page:"1",limit:"100"});
  const result=await get("/api/v1/coins?"+query.toString());
@@ -34,14 +34,14 @@ async function resolveCoinLoreId({id,symbol,name}){
  const exactSymbol=rows.filter(coin=>String(coin.symbol||"").toUpperCase()===symbol);
  const exactName=exactSymbol.filter(coin=>String(coin.name||"").trim().toLowerCase()===name.toLowerCase());
  const matches=exactName.length?exactName:exactSymbol;
- if(matches.length!==1||!/^\\d{1,20}$/.test(String(matches[0]?.id||""))){
+ if(matches.length!==1||!/^\d{1,20}$/.test(String(matches[0]?.id||""))){
   throw new Error(matches.length>1?"Multiple CoinLore assets share this ticker; no profile was guessed.":"No exact CoinLore asset match was found; the profile was not guessed.");
  }
  return String(matches[0].id);
 }
 async function openFromRow(row){
  const details=rowDetails(row);
- if(/^\\d{1,20}$/.test(details.id)){open(details.id,details.symbol,details.name);return;}
+ if(/^\d{1,20}$/.test(details.id)){open(details.id,details.symbol,details.name);return;}
  const request=++state.request;
  state.id="resolving";state.symbol=details.symbol;state.name=details.name;state.profile=null;state.signal=null;
  const drawer=$("coin-detail-drawer"),overlay=$("coin-detail-overlay");
