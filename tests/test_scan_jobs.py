@@ -494,3 +494,42 @@ def test_provider_cooldown_updates_do_not_shorten_an_active_ban(tmp_path):
     active = store.get_provider_cooldown("binance_usdm_futures", now_ms=now_ms)
     assert active["cooldown_until_ms"] == now_ms + 120_000
     assert active["status_code"] == 429
+
+
+def test_worker_survives_transient_recovery_and_claim_store_errors():
+    recovered = threading.Event()
+
+    class FlakyStore:
+        def __init__(self):
+            self.recover_calls = 0
+            self.claim_calls = 0
+
+        def recover_stale(self, stale_after):
+            self.recover_calls += 1
+            if self.recover_calls == 1:
+                raise RuntimeError("temporary SQLite recovery failure")
+            return {"requeued": 0, "failed": 0}
+
+        def claim_next(self):
+            self.claim_calls += 1
+            if self.claim_calls == 1:
+                raise RuntimeError("temporary SQLite claim failure")
+            recovered.set()
+            return None
+
+    store = FlakyStore()
+    worker = ScanJobWorker(
+        store,
+        lambda payload, checkpoint, save_checkpoint: {},
+        recovery_interval_seconds=0.01,
+        base_error_backoff_seconds=0.01,
+        max_error_backoff_seconds=0.02,
+    )
+    worker.start()
+    try:
+        assert recovered.wait(1.0)
+        assert worker._thread is not None and worker._thread.is_alive()
+        assert store.recover_calls >= 2
+        assert store.claim_calls >= 2
+    finally:
+        worker.stop()
