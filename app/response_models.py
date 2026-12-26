@@ -1,7 +1,7 @@
 """Explicit public API response contracts for stable OpenAPI schemas."""
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class HealthMarketData(BaseModel):
@@ -88,10 +88,10 @@ class CoinComparisonResponse(BaseModel):
     matched_observation_count: int
     synchronized_observation_count: int
     data_quality: dict[str, Any]
-    relative_returns: dict[str, Any] = {}
-    correlation: dict[str, Any] = {}
-    correlation_by_horizon: dict[str, Any] = {}
-    relative_strength: dict[str, Any] = {}
+    relative_returns: dict[str, Any] = Field(default_factory=dict)
+    correlation: dict[str, Any] = Field(default_factory=dict)
+    correlation_by_horizon: dict[str, Any] = Field(default_factory=dict)
+    relative_strength: dict[str, Any] = Field(default_factory=dict)
     coin: dict[str, Any]
     bitcoin: dict[str, Any]
     identity_mapping_verified: bool
