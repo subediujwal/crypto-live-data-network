@@ -94,12 +94,14 @@ def test_private_authenticated_futures_scan_http_lifecycle_uses_mocked_runner(mo
                         "signal": "BUY",
                         "signal_status": "candidate",
                         "signal_eligible": True,
+                        "valid_until_ms": int(time.time() * 1000) + 60 * 60 * 1000,
                     },
                     {
                         "symbol": "ETHUSDT",
                         "signal": "WAIT",
                         "signal_status": "wait",
                         "signal_eligible": False,
+                        "valid_until_ms": int(time.time() * 1000) + 60 * 60 * 1000,
                     },
                     {
                         "symbol": "BNBUSDT",
