@@ -17,8 +17,13 @@ This tracker records code changes made after the independent audit. CI status re
 | H3 — stored Futures results never expire | [#182](https://github.com/subediujwal/crypto-live-data-network/pull/182) | CI passed | Current-time candle validation, per-symbol `valid_until_ms`, read-time expiry and legacy fail-closed behavior. |
 | H4 — Futures deep links target a hidden section | [#183](https://github.com/subediujwal/crypto-live-data-network/pull/183) | CI passed | Activates the Futures Research view before scrolling/loading. |
 | H5 — repeated full checkpoint serialization | [#185](https://github.com/subediujwal/crypto-live-data-network/pull/185) | CI passed | Normalized per-symbol/interval candle rows, interval deltas, restart rehydration, schema v2 migration and 25 terminal-job retention. |
-| H6 — inconsistent backtest engines / stop gaps / funding | [#188](https://github.com/subediujwal/crypto-live-data-network/pull/188) | CI running after latest fixes | Canonical USD-M engine accepts funding events; legacy Futures engine marked deprecated and gap-aware. Final CI result still required. |
+| H6 — inconsistent backtest engines / stop gaps / funding | [#188](https://github.com/subediujwal/crypto-live-data-network/pull/188) | CI passed | Canonical USD-M engine accepts funding events; legacy Futures engine is deprecated and gap-aware. |
 | Spot stop-gap defect | [#187](https://github.com/subediujwal/crypto-live-data-network/pull/187) | CI passed | Spot long stop fills at the worse opening price on a gap through the stop. |
+| S1 — repository public visibility | Owner decision | Intentional | Owner confirmed the repository was made public intentionally; no privacy rollback requested. Continue checking for exposed secrets. |
+| S2 — unguarded Futures research GET | [#189](https://github.com/subediujwal/crypto-live-data-network/pull/189) | CI passed | Requires private mode and both Futures scan/data-use clearance flags; no-store response. |
+| S3 — CSRF on Futures scan POST | [#190](https://github.com/subediujwal/crypto-live-data-network/pull/190) | CI pending after latest test adjustment | Requires custom X-Requested-With header and allowlisted Origin; CORS allows the required preflight header. |
+| S4 — failed logins not rate-limited | [#192](https://github.com/subediujwal/crypto-live-data-network/pull/192) | CI pending | Five failed Basic-auth attempts per IP per 60 seconds, then 429/Retry-After; successful auth clears the bucket. |
+| S5 — CORS documentation mismatch | [#190](https://github.com/subediujwal/crypto-live-data-network/pull/190) | CI pending after latest test adjustment | Documents allowlisted POST origins, X-Requested-With preflight and credentials disabled. |
 
 ## Archive and branch housekeeping
 
