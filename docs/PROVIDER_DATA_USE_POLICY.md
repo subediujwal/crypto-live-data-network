@@ -27,8 +27,9 @@ use case.
   provider request. This also covers adapter calls made by background workers.
 - API middleware blocks provider-specific routes before route handlers can
   return cached provider payloads.
-- Multi-provider research routes are allowed only when at least one eligible
-  provider is cleared; each adapter independently blocks uncleared sources.
+- Multi-provider routes and shared caches require clearance for every provider
+  that may contribute to the response. One cleared provider must not authorize a
+  cache entry that may contain another provider's data.
 - Policy blocks return HTTP 451 with `data_status=blocked_by_policy` and
   `upstream_request_made=false`.
 - `GET /api/v1/data-quality` reports the enforcement status and each flag
