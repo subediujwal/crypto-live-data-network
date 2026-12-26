@@ -9,6 +9,7 @@ from __future__ import annotations
 from copy import deepcopy
 from datetime import datetime, timezone
 import json
+import logging
 import os
 from pathlib import Path
 import sqlite3
@@ -26,6 +27,7 @@ HEARTBEAT_SECONDS = 10
 STALE_AFTER_SECONDS = 60
 MAX_RESUMES = 2
 TERMINAL_STATES = {"completed", "failed", "cancelled"}
+_LOGGER = logging.getLogger(__name__)
 
 
 def utc_now() -> str:
@@ -659,11 +661,15 @@ class ScanJobWorker:
         *,
         recovery_interval_seconds: float = 5.0,
         stale_after_seconds: int = STALE_AFTER_SECONDS,
+        base_error_backoff_seconds: float = 0.5,
+        max_error_backoff_seconds: float = 30.0,
     ):
         self.store = store
         self.runner = runner
         self.recovery_interval_seconds = max(0.01, float(recovery_interval_seconds))
         self.stale_after_seconds = max(0, int(stale_after_seconds))
+        self.base_error_backoff_seconds = max(0.01, float(base_error_backoff_seconds))
+        self.max_error_backoff_seconds = max(self.base_error_backoff_seconds, float(max_error_backoff_seconds))
         self._stop = threading.Event()
         self._wake = threading.Event()
         self._thread: threading.Thread | None = None
@@ -671,7 +677,10 @@ class ScanJobWorker:
     def start(self):
         if self._thread and self._thread.is_alive():
             return
-        self.store.recover_stale(stale_after=self.stale_after_seconds)
+        try:
+            self.store.recover_stale(stale_after=self.stale_after_seconds)
+        except Exception:
+            _LOGGER.exception("Initial stale scan-job recovery failed; worker will retry in its loop.")
         self._stop.clear()
         self._thread = threading.Thread(target=self._loop, name="durable-scan-worker", daemon=True)
         self._thread.start()
@@ -687,11 +696,29 @@ class ScanJobWorker:
 
     def _loop(self):
         last_recovery = time.monotonic()
+        consecutive_store_errors = 0
         while not self._stop.is_set():
-            if time.monotonic() - last_recovery >= self.recovery_interval_seconds:
-                self.store.recover_stale(stale_after=self.stale_after_seconds)
-                last_recovery = time.monotonic()
-            job = self.store.claim_next()
+            try:
+                if time.monotonic() - last_recovery >= self.recovery_interval_seconds:
+                    self.store.recover_stale(stale_after=self.stale_after_seconds)
+                    last_recovery = time.monotonic()
+                job = self.store.claim_next()
+                consecutive_store_errors = 0
+            except Exception:
+                consecutive_store_errors += 1
+                backoff = min(
+                    self.max_error_backoff_seconds,
+                    self.base_error_backoff_seconds * (2 ** min(consecutive_store_errors - 1, 10)),
+                )
+                _LOGGER.exception(
+                    "Scan-job store recovery/claim failed; worker will retry (attempt=%s, backoff=%.2fs).",
+                    consecutive_store_errors,
+                    backoff,
+                )
+                self._wake.wait(backoff)
+                self._wake.clear()
+                continue
+
             if job is None:
                 self._wake.wait(1.0)
                 self._wake.clear()
@@ -701,8 +728,11 @@ class ScanJobWorker:
 
             def heartbeat_loop():
                 while not heartbeat_stop.wait(HEARTBEAT_SECONDS):
-                    if not self.store.heartbeat(scan_id):
-                        return
+                    try:
+                        if not self.store.heartbeat(scan_id):
+                            return
+                    except Exception:
+                        _LOGGER.exception("Heartbeat failed for scan job %s; will retry.", scan_id)
 
             heartbeat_thread = threading.Thread(target=heartbeat_loop, daemon=True)
             heartbeat_thread.start()
@@ -721,7 +751,10 @@ class ScanJobWorker:
                 if not self.store.finish(scan_id, report):
                     raise RuntimeError("Scan job state changed before completion could be committed.")
             except Exception as exc:
-                self.store.fail(scan_id, type(exc).__name__, str(exc))
+                try:
+                    self.store.fail(scan_id, type(exc).__name__, str(exc))
+                except Exception:
+                    _LOGGER.exception("Failed to mark scan job %s as failed after runner error.", scan_id)
             finally:
                 heartbeat_stop.set()
                 heartbeat_thread.join(timeout=1.0)
