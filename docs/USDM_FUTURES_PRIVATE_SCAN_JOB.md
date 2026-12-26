@@ -104,3 +104,13 @@ Private-mode Basic authentication allows five failed attempts per client IP in a
 ## Worker recovery behavior
 
 The local worker now catches transient SQLite/store failures during stale-job recovery, job claiming and heartbeat updates. Recovery/claim errors use bounded exponential backoff and are logged; the worker thread remains alive and retries. Persistent database corruption still requires operator recovery and is tracked separately.
+
+
+## Request-weight budget
+
+When omitted, the requested USD-M Futures budget is derived as 42 + 6 × max_pairs, bounded to the API maximum: 48 units for one pair, 342 for 50 pairs and 642 for 100 pairs. An explicit lower budget is honored and may result in a partial scan; the server does not silently raise it.
+
+
+## Render Free storage limitation
+
+The SQLite scan-job database is local, not a managed durable database. On Render Free the filesystem is ephemeral and may be lost on restart, spin-down or redeploy. A job can resume only while the database file survives; no persistent disk is configured.
