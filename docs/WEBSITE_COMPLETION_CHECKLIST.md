@@ -95,9 +95,9 @@ These four items were explicitly added by the owner and are urgent. Inspect the 
 - [x] Bound the conditional signal's server-time plus three-timeframe candle bundle with one aggregate deadline and pass only remaining time to each provider request.
 - [x] Treat Binance HTTP 403/418/429/451 as access/rate restrictions: stop further requests, never use Bybit fallback to bypass them, and return explicit HOLD diagnostics.
 - [x] Add malformed Futures JSON/response-shape tests, Futures HTTP 451 coverage, and shared access-restriction cooldown tests.
-- [ ] Verify HOLD/no-opportunity output for missing candles, stale trade, quote mismatch, insufficient sample, malformed source data and restricted upstream access. Unit and handler-level tests have been added for malformed timestamps, non-finite indicators, malformed trade price, insufficient samples, stale trades and restricted Binance HTTP 451; see `docs/research/MARKET_SIGNAL_ELIGIBILITY_AUDIT_2026-12-25.md`. Keep open until exact-head CI passes.
+- [x] Verify HOLD/no-opportunity output for missing candles, stale trade, quote mismatch, insufficient sample, malformed source data and restricted upstream access. Unit and handler-level tests cover malformed timestamps, non-finite indicators, malformed trade price, insufficient samples, stale trades and restricted Binance HTTP 451; exact-head CI passes (286 backend tests). See `docs/research/MARKET_SIGNAL_ELIGIBILITY_AUDIT_2026-12-25.md`.
 - [x] Verify confidence/evidence score is not represented as probability or win rate.
-- [ ] Add/retain deterministic unit and API tests for every eligibility and rejection condition. Coverage has been expanded, but exact-head CI is still blocked by GitHub Actions runner allocation (`runner_id=0`, no steps/logs).
+- [x] Add/retain deterministic unit and API tests for every eligibility and rejection condition; exact-head CI passed on 2026-12-26 (286 backend tests, 30 frontend tests).
 - [ ] Exercise read-only live public endpoints from the permitted environment; document HTTP status, source, receipt time and any regional/provider restrictions. Never bypass 451/region blocks.
 
 ### Step 3 — Make research discovery and coin coverage dependable (P1)
@@ -670,8 +670,7 @@ Implementation branch is draft work only; the live site is unchanged.
 - [x] Harden identity mapping: when a provider row supplies a name, require exact name AND ticker; when name is absent, accept only one exact ticker match.
 - [x] Add exact-name, mismatched-name, ambiguous-ticker and unique-ticker-without-name resolver regression tests.
 - [x] Add CI syntax check for `app/web/coin-detail.js`.
-- [x] Prior exact-head CI on `1b1d3897dfde402280049c1b036c0f548e636a62`: 286 backend tests passed (1 warning), 28 frontend tests passed, both JS syntax checks passed.
-- [ ] Latest exact-head CI after identity hardening and documentation updates must pass before PR #145 is ready.
+- [x] Exact-head CI on `868988e35aceb654be657a0cda63d8433e38d8fc`: runs `51893974617` and `51893970550` both passed; 286 backend tests passed (1 warning), 30 frontend tests passed, both JS syntax checks passed.
 - [ ] Browser smoke test drawer open/close, focus trap, Escape, back/forward, mobile layout, empty/partial/error states and candlestick rendering.
 - [ ] Verify live API payloads and advancing timestamps using a permitted reachable environment; no live check was achieved in this session.
 - [ ] Resolve provider licensing and public redistribution permission before treating public market display as release-ready.
