@@ -153,3 +153,38 @@ def test_top_market_cap_cache_requires_both_possible_aggregators(monkeypatch):
     assert response.status_code == 451
     assert response.json()["providers"] == ["coinpaprika", "coinlore"]
 
+
+
+@pytest.mark.parametrize(
+    ("provider", "adapter_factory", "error_type"),
+    [
+        ("binance", lambda http_get: __import__("app.exchanges.binance", fromlist=["BinanceSpotAdapter"]).BinanceSpotAdapter(http_get=http_get),
+         __import__("app.exchanges.binance", fromlist=["ExchangeDataError"]).ExchangeDataError),
+        ("binance_futures", lambda http_get: __import__("app.exchanges.binance_futures_research", fromlist=["BinanceFuturesResearchAdapter"]).BinanceFuturesResearchAdapter(http_get=http_get),
+         __import__("app.exchanges.binance_futures_research", fromlist=["BinanceFuturesResearchError"]).BinanceFuturesResearchError),
+        ("bybit", lambda http_get: __import__("app.exchanges.bybit", fromlist=["BybitAdapter"]).BybitAdapter(http_get=http_get),
+         __import__("app.exchanges.bybit", fromlist=["ExchangeDataError"]).ExchangeDataError),
+        ("coinbase", lambda http_get: __import__("app.exchanges.coinbase", fromlist=["CoinbaseAdapter"]).CoinbaseAdapter(http_get=http_get),
+         __import__("app.exchanges.coinbase", fromlist=["ExchangeDataError"]).ExchangeDataError),
+        ("kraken", lambda http_get: __import__("app.exchanges.kraken", fromlist=["KrakenAdapter"]).KrakenAdapter(http_get=http_get),
+         __import__("app.exchanges.kraken", fromlist=["ExchangeDataError"]).ExchangeDataError),
+        ("coinpaprika", lambda http_get: __import__("app.exchanges.coinpaprika", fromlist=["CoinPaprikaAdapter"]).CoinPaprikaAdapter(http_get=http_get),
+         __import__("app.exchanges.coinpaprika", fromlist=["CoinPaprikaDataError"]).CoinPaprikaDataError),
+        ("coinlore", lambda http_get: __import__("app.exchanges.coinlore", fromlist=["CoinLoreAdapter"]).CoinLoreAdapter(http_get=http_get),
+         __import__("app.exchanges.coinlore", fromlist=["CoinLoreDataError"]).CoinLoreDataError),
+        ("coingecko", lambda http_get: __import__("app.exchanges.coingecko", fromlist=["CoinGeckoAdapter"]).CoinGeckoAdapter(http_get=http_get),
+         __import__("app.exchanges.coingecko", fromlist=["CoinGeckoDataError"]).CoinGeckoDataError),
+    ],
+)
+def test_every_provider_adapter_guards_its_injected_transport(
+    monkeypatch, provider, adapter_factory, error_type
+):
+    from app.provider_data_use import PROVIDER_CLEARANCE_ENV
+
+    monkeypatch.setenv(PROVIDER_CLEARANCE_ENV[provider], "false")
+    calls = []
+    adapter = adapter_factory(lambda url, timeout: calls.append((url, timeout)))
+    with pytest.raises(error_type) as error:
+        adapter._http_get("https://example.invalid/data", 1.0)
+    assert error.value.status_code == 451
+    assert calls == []
