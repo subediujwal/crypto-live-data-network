@@ -640,6 +640,13 @@ def get_top_market_cap_coins() -> dict:
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except CoinPaprikaDataError as exc:
+        if exc.status_code == 451:
+            raise HTTPException(status_code=451, detail={
+                "source": "coinpaprika",
+                "error": str(exc),
+                "data_status": "unavailable",
+                "message": "Provider data-use clearance is not enabled; no fallback provider was queried.",
+            }) from exc
         # Keep the Top 100 directory usable if CoinPaprika is unavailable.
         # CoinLore's keyless asset catalogue is an explicitly labelled fallback;
         # it is aggregated data, not exchange-specific or live-verified.
@@ -664,7 +671,7 @@ def get_top_market_cap_coins() -> dict:
                 ],
             }
         except CoinLoreDataError as fallback_exc:
-            status = 429 if fallback_exc.status_code == 429 else 503
+            status = _provider_data_error_status(fallback_exc)
             raise HTTPException(status_code=status, detail={
                 "source": "coinpaprika_and_coinlore",
                 "error": str(fallback_exc),
@@ -683,7 +690,7 @@ def get_coin_research(coin_id: str) -> dict:
     try:
         return coinlore_adapter.get_coin_research(coin_id)
     except CoinLoreDataError as exc:
-        raise HTTPException(status_code=503, detail={
+        raise HTTPException(status_code=_provider_data_error_status(exc), detail={
             "source": "coinlore", "error": str(exc),
             "upstream_status": exc.status_code, "retry_after": exc.retry_after,
             "data_status": "unavailable",
@@ -760,7 +767,7 @@ def resolve_coin_directory_identity(
             "error": str(exc),
         }) from exc
     except CoinLoreDataError as exc:
-        status = 429 if exc.status_code == 429 else 503
+        status = _provider_data_error_status(exc)
         headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
         raise HTTPException(status_code=status, detail={
             "source": "coinlore", "status": "unavailable", "error": str(exc),
