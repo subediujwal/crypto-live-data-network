@@ -341,6 +341,7 @@ class ScanJobWorker:
                 if checkpoint.get("current_stage") == "queued":
                     checkpoint = {"schema_version": 1, "current_stage": "scan_discovery"}
                     self.store.checkpoint(scan_id, checkpoint, {"stage":"scan_discovery","completed":0,"total":1})
+                checkpoint = {**checkpoint, "scan_id": scan_id}
                 def save_checkpoint(updated, progress):
                     if not self.store.checkpoint(scan_id, updated, progress):
                         raise RuntimeError("Scan job stopped accepting checkpoints.")
