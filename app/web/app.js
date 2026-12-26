@@ -1180,10 +1180,8 @@ let scannerAutoLoopEnabled=false;
 let scannerAutoLoopTimer=null;
 let scannerAutoLoopNextAt=0;
 const SCANNER_AUTO_LOOP_BUFFER_SECONDS=60;
-try{scannerAutoLoopEnabled=sessionStorage.getItem("cldn-scanner-auto-loop")==="1";}catch(_error){}
 function setScannerAutoLoopEnabled(enabled){
  scannerAutoLoopEnabled=Boolean(enabled);
- try{sessionStorage.setItem("cldn-scanner-auto-loop",scannerAutoLoopEnabled?"1":"0");}catch(_error){}
  const stopButton=$("scanner-stop");if(stopButton)stopButton.hidden=!scannerAutoLoopEnabled;
  if(scannerAutoLoopEnabled)setScannerStartVisible(false);
 }
