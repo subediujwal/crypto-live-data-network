@@ -1177,7 +1177,7 @@ function scannerMessage(message){const node=$("scanner-job-message");if(node)nod
 let scannerCooldownTimer=null;
 let scannerCooldownUntil=0;
 function setScannerStartVisible(visible){const button=$("scanner-run");if(button)button.hidden=!visible;}
-function stopScannerCooldownTimer(){if(scannerCooldownTimer){clearInterval(scannerCooldownTimer);scannerCooldownTimer=null;}scannerCooldownUntil=0;}
+function stopScannerCooldownTimer(){if(scannerCooldownTimer){clearTimeout(scannerCooldownTimer);scannerCooldownTimer=null;}scannerCooldownUntil=0;}
 function beginScannerCooldown(seconds,upstreamStatus){
  const duration=Math.max(0,Number(seconds)||0);stopScannerCooldownTimer();
  if(duration<=0){setScannerStartVisible(true);return;}
@@ -1188,8 +1188,9 @@ function beginScannerCooldown(seconds,upstreamStatus){
   const minutes=Math.floor(remaining/60),secs=remaining%60;
   const wait=minutes?minutes+"m "+String(secs).padStart(2,"0")+"s":secs+"s";
   scannerMessage("Start button hidden to prevent repeat requests. Binance Spot cooldown"+(upstreamStatus?" (HTTP "+upstreamStatus+")":"")+" · available again in "+wait+".");
+  scannerCooldownTimer=setTimeout(tick,1000);
  };
- tick();scannerCooldownTimer=setInterval(tick,1000);
+ tick();
 }
 async function refreshScannerCooldown(){
  try{const state=await get("/api/v1/scanner/cooldown");if(state.active)beginScannerCooldown(state.retry_after_seconds,state.upstream_status);else{stopScannerCooldownTimer();setScannerStartVisible(true);}return state;}
