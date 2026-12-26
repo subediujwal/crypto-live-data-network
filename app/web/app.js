@@ -162,16 +162,16 @@ function renderHomeMarketBoard(data){
   const change=changeOf(c);
   return '<div class="home-asset-row" role="button" tabindex="0" data-home-asset="'+safe(c.id||"")+'" data-symbol="'+safe(c.symbol||"")+'" data-name="'+safe(c.name||"")+'" data-home-rank="'+safe(c.market_cap_rank||"")+'">'+coinLogo(c)+'<span class="home-asset-name"><b>'+safe(c.name)+'</b><small>'+safe(String(c.symbol).toUpperCase())+' · #'+safe(c.market_cap_rank??"—")+'</small></span><span class="home-asset-price">'+fmt(c.price_usd)+'</span><span class="home-asset-change '+(change>0?"positive":change<0?"negative":"")+'">'+(Number.isFinite(change)?((change>0?"+":"")+change.toFixed(2)+"%"):"—")+'</span></div>';
  };
- const leadersList=unique.slice().sort((a,b)=>{
-  const rankA=Number(a.market_cap_rank),rankB=Number(b.market_cap_rank);
-  return (Number.isFinite(rankA)?rankA:Infinity)-(Number.isFinite(rankB)?rankB:Infinity);
- }).slice(0,5);
- leaders.innerHTML=leadersList.map(assetMarkup).join("")||'<div class="home-empty">No eligible market leaders in this snapshot.</div>';
  const stable=new Set(["USDT","USDC","DAI","FDUSD","TUSD","USDE","USDS","USDD","PYUSD","USDP","FRAX","USTC"]);
  const movers=unique.filter(c=>!stable.has(String(c.symbol).toUpperCase())&&Number.isFinite(changeOf(c)));
  const gainers=movers.filter(c=>changeOf(c)>0).sort((a,b)=>changeOf(b)-changeOf(a)).slice(0,5);
  const losers=movers.filter(c=>changeOf(c)<0).sort((a,b)=>changeOf(a)-changeOf(b)).slice(0,5);
  const moverMarkup=c=>'<div class="home-mover-row"><span>'+coinLogo(c)+'<span><b>'+safe(c.symbol.toUpperCase())+'</b><small>'+safe(c.name)+'</small></span></span><strong class="'+(Number(c.change_24h_pct)>0?"positive":"negative")+'">'+(Number(c.change_24h_pct)>0?"+":"")+Number(c.change_24h_pct).toFixed(2)+'%</strong></div>';
+ const leadersList=unique.slice().sort((a,b)=>{
+  const rankA=Number(a.market_cap_rank),rankB=Number(b.market_cap_rank);
+  return (Number.isFinite(rankA)?rankA:Infinity)-(Number.isFinite(rankB)?rankB:Infinity);
+ }).slice(0,5);
+ leaders.innerHTML=leadersList.map(assetMarkup).join("")||'<div class="home-empty">No eligible market leaders in this snapshot.</div>';
  gainersNode.innerHTML=gainers.map(moverMarkup).join("")||'<div class="home-empty">No eligible positive movers in this snapshot.</div>';
  losersNode.innerHTML=losers.map(moverMarkup).join("")||'<div class="home-empty">No eligible negative movers in this snapshot.</div>';
  const source=data.source||"Market data provider";
@@ -505,6 +505,7 @@ const RESOURCE_ITEMS=[
  {id:"futures-research",title:"Binance Futures Research",description:"Funding, open interest, taker flow and order-book evidence",icon:"⌁",keywords:"binance futures funding open interest taker flow derivatives research"},
  {id:"overview",title:"Market Overview",description:"Bitcoin, Ethereum and platform status",icon:"◫",keywords:"overview price snapshot status"},
  {id:"market-signals",title:"Market Research & Signals",description:"Three-timeframe conditional BUY / SELL scenarios",icon:"◈",keywords:"buy sell signals market research technical analysis"},
+ {id:"market-scanner",title:"Whole-Market Scanner",description:"Binance Spot USDT candles across 15m, 1h, 4h and 1d",icon:"⌗",keywords:"whole market scanner binance candles relative strength btc"},
  {id:"top-coins",title:"Top 100 Coins",description:"Leading assets by market capitalization",icon:"★",keywords:"top assets market cap"},
  {id:"markets",title:"Global Coin Search",description:"Search the global asset catalogue",icon:"⌕",keywords:"search catalogue crypto tokens"},
  {id:"chart",title:"Price Charts",description:"Coinbase candles and timeframes",icon:"▥",keywords:"chart candles price graph"},
@@ -741,6 +742,7 @@ function openResource(id){
  if(id==="hourly-research")loadHourlyResearch();
  if(id==="futures-research"){$("futures-research-status").textContent="Ready. Press Load Futures research to request a fresh snapshot; no data is fetched automatically.";}
  if(id==="market-signals")$("market-signal-status").textContent="Ready. Enter a Binance Spot pair and request a source-verified three-timeframe report.";
+ if(id==="market-scanner")loadLatestScannerJob();
  if(id==="markets")loadGlobalCoins();
  if(id==="top-coins")loadTopCoins();
  if(id==="overview"){loadHealth();loadPrices();}
@@ -908,3 +910,154 @@ async function loadChart(){
 }
 const coinMatch=window.location.pathname.match(/^\/coin\/([A-Z0-9]{5,20})$/i);if(coinMatch){document.body.dataset.view="chart";$("chart-symbol").value=coinMatch[1].toUpperCase();}function updateCoinPageLink(){const symbol=$("chart-symbol").value.trim().toUpperCase();$("coin-page-link").href="/coin/"+encodeURIComponent(symbol);}updateCoinPageLink();$("chart-symbol").addEventListener("input",updateCoinPageLink);$("chart-interval").addEventListener("change",loadChart);$("symbol-apply").addEventListener("click",()=>{loadChart();loadAnalysis();});$("chart-symbol").addEventListener("keydown",event=>{if(event.key==="Enter"){loadChart();loadAnalysis();}});window.addEventListener("resize",()=>{if(document.body.dataset.view==="chart"&&$("chart-interval"))loadChart();});if(coinMatch&&document.body.dataset.view==="chart")loadChart();if(coinMatch&&document.body.dataset.view==="analysis")loadAnalysis();
 if(!document.body.dataset.view){loadHealth();loadPrices();loadTopCoins();}
+
+
+
+let scannerActiveJobId=null;
+let scannerPollTimer=null;
+let scannerRequestBusy=false;
+
+async function scannerRequest(path,options={}){
+ const response=await fetch(API+path,{
+  ...options,
+  cache:"no-store",
+  headers:{Accept:"application/json",...(options.headers||{})}
+ });
+ let body={};
+ try{body=await response.json();}catch{}
+ if(!response.ok){
+  const detail=body.detail;
+  const message=detail?.message||detail?.error||(typeof detail==="string"?detail:"Scanner request failed (HTTP "+response.status+").");
+  const error=new Error(message);
+  error.status=response.status;
+  error.detail=detail;
+  throw error;
+ }
+ return body;
+}
+function scannerMessage(message){const node=$("scanner-job-message");if(node)node.textContent=message;}
+function scannerSetStatus(value){const node=$("scanner-job-status");if(node)node.textContent=value;}
+function scannerNumber(value){return value!==null&&value!==undefined&&Number.isFinite(Number(value))?Number(value).toLocaleString("en-US"):"—";}
+function renderScannerReport(report){
+ const coverage=report.pair_scan_coverage||{};
+ $("scanner-eligible").textContent=scannerNumber(coverage.eligible_pairs_discovered);
+ $("scanner-attempted").textContent=scannerNumber(coverage.pairs_attempted);
+ $("scanner-complete").textContent=scannerNumber(coverage.pairs_with_complete_candles);
+ $("scanner-percent").textContent=coverage.coverage_pct==null?"—":Number(coverage.coverage_pct).toFixed(1)+"%";
+ const rows=Array.isArray(report.deep_analysis?.results)?report.deep_analysis.results:[];
+ const html=rows.slice(0,100).map(row=>{
+  const tech=row.technical_analysis||{};
+  const tf=tech.timeframes||{};
+  const rs=tech.relative_strength_vs_btc?.timeframes||{};
+  const rsValues=["1h","4h","1d"].map(key=>rs[key]?.relative_performance_pct).filter(value=>value!==null&&value!==undefined&&Number.isFinite(Number(value)));
+  const rsLabel=rsValues.length?(rsValues.reduce((a,b)=>a+Number(b),0)/rsValues.length).toFixed(2)+"%":"—";
+  const bias=String(tech.directional_research_bias||"unavailable").toUpperCase();
+  const score=row.ranking_score!==null&&row.ranking_score!==undefined&&Number.isFinite(Number(row.ranking_score))?Number(row.ranking_score).toFixed(1):"—";
+  const trend=key=>safe(tf[key]?.analysis?.trend||tf[key]?.analysis?.market_structure||tf[key]?.status||"—");
+  return '<tr><td><b>'+safe(row.symbol||"—")+'</b></td><td>'+safe(bias)+'</td><td>'+score+'</td><td>'+safe(rsLabel)+'</td><td>'+trend("15m")+'</td><td>'+trend("1h")+'</td><td>'+trend("4h")+'</td><td>'+trend("1d")+'</td><td>'+safe(tech.status||"unavailable")+'</td></tr>';
+ }).join("");
+ $("scanner-results").innerHTML=html||'<tr><td colspan="9" class="empty">No ranked results. Check the data-quality and provider coverage report below.</td></tr>';
+ const circuit=coverage.provider_circuit_breaker||{};
+ const status=coverage.status||"partial";
+ const limitations=Array.isArray(report.deep_analysis?.limitations)?report.deep_analysis.limitations.join(" "):"";
+ $("scanner-provenance").textContent=
+  "Candle coverage: "+status+". "+scannerNumber(coverage.pairs_without_complete_candles)+" attempted pairs lack complete 15m/1h/4h/1d candle sets. "+
+  (circuit.halted?"Provider circuit breaker opened after HTTP "+(circuit.upstream_status||"restriction")+". "+(circuit.reason||""):"No provider circuit-breaker event recorded.")+
+  " Results are research rankings, not trade instructions. "+limitations;
+ scannerSetStatus(status==="complete"?"CANDLE COVERAGE COMPLETE":"PARTIAL CANDLE COVERAGE");
+ scannerMessage("Scan report loaded. "+scannerNumber(rows.length)+" candidate records returned; final BUY/SELL eligibility is a separate verification stage.");
+}
+async function pollScannerJob(scanId){
+ if(!scanId)return;
+ try{
+  const job=await get("/api/v1/scanner/scans/"+encodeURIComponent(scanId));
+  const progress=job.progress||{};
+  scannerSetStatus(String(job.state||"unknown").toUpperCase());
+  scannerMessage("Scan "+scanId+" · "+safe(progress.stage||"working")+" · "+scannerNumber(progress.completed)+" / "+scannerNumber(progress.total)+" progress units. This page checks only while the job is active.");
+  if(["completed","failed","cancelled"].includes(job.state)){
+   scannerActiveJobId=null;
+   if(scannerPollTimer){clearTimeout(scannerPollTimer);scannerPollTimer=null;}
+   if(job.state==="completed"){
+    const report=await get("/api/v1/scanner/scans/"+encodeURIComponent(scanId)+"/result",{timeoutMs:90000});
+    renderScannerReport(report);
+   }else{
+    scannerSetStatus(String(job.state).toUpperCase());
+    scannerMessage(job.error||"The scanner job did not complete. No successful full-market scan is claimed.");
+   }
+   return;
+  }
+  scannerPollTimer=setTimeout(()=>pollScannerJob(scanId),3000);
+ }catch(error){
+  scannerSetStatus("STATUS UNAVAILABLE");
+  scannerMessage("Could not read scanner progress: "+error.message);
+  if(error.status===401||error.status===403||error.status===404){
+   scannerActiveJobId=null;
+   if(scannerPollTimer){clearTimeout(scannerPollTimer);scannerPollTimer=null;}
+   return;
+  }
+  scannerPollTimer=setTimeout(()=>pollScannerJob(scanId),7000);
+ }
+}
+async function loadLatestScannerJob(){
+ if(scannerRequestBusy||scannerActiveJobId)return;
+ try{
+  const job=await get("/api/v1/scanner/latest");
+  if(job.scan_id){
+   scannerActiveJobId=job.scan_id;
+   if(job.state==="completed"){
+    const report=await get("/api/v1/scanner/scans/"+encodeURIComponent(job.scan_id)+"/result",{timeoutMs:90000});
+    renderScannerReport(report);
+   }else if(["queued","running"].includes(job.state)){
+    pollScannerJob(job.scan_id);
+   }else{
+    scannerSetStatus(String(job.state||"unknown").toUpperCase());
+    scannerMessage(job.error||"Latest scanner job is not active.");
+   }
+  }else{
+   scannerSetStatus("NO SCAN YET");
+   scannerMessage("No saved scanner job is available. Start a scan only after owner access and provider permission are enabled.");
+  }
+ }catch(error){
+  scannerSetStatus(error.status===404?"PRIVATE MODE REQUIRED":"SCANNER UNAVAILABLE");
+  scannerMessage(error.message+" Scanner endpoints remain private and provider-permission gated.");
+ }
+}
+async function startWholeMarketScan(){
+ if(scannerRequestBusy||scannerActiveJobId)return;
+ const button=$("scanner-run");
+ const minVolume=Number($("scanner-min-volume")?.value||1_000_000);
+ if(!Number.isFinite(minVolume)||minVolume<=0){scannerMessage("Enter a positive quote-volume threshold.");return;}
+ scannerRequestBusy=true;
+ if(button){button.disabled=true;button.textContent="Starting scan…";}
+ scannerSetStatus("REQUESTING SCAN");
+ scannerMessage("Submitting a private scan request. No provider call is made until the API accepts the job.");
+ try{
+  const query=new URLSearchParams({
+   quote_asset:"USDT",
+   min_quote_volume:String(minVolume),
+   max_deep_candidates:"1000",
+   universe_limit:"10000"
+  });
+  const job=await scannerRequest("/api/v1/scanner/scan?"+query.toString(),{
+   method:"POST",
+   headers:{"Idempotency-Key":"web-scan-"+Date.now()}
+  });
+  scannerActiveJobId=job.scan_id;
+  scannerSetStatus(String(job.state||"queued").toUpperCase());
+  scannerMessage("Scan accepted. Pair discovery and candle analysis will run in bounded batches.");
+  pollScannerJob(job.scan_id);
+ }catch(error){
+  if(error.status===409&&error.detail?.active_scan?.scan_id){
+   scannerActiveJobId=error.detail.active_scan.scan_id;
+   scannerMessage("An existing scan is already active. Showing its progress.");
+   pollScannerJob(scannerActiveJobId);
+  }else{
+   scannerSetStatus(error.status===404?"PRIVATE MODE REQUIRED":error.status===503?"PROVIDER ACCESS DISABLED":"REQUEST FAILED");
+   scannerMessage(error.message+" No scan coverage is claimed.");
+  }
+ }finally{
+  scannerRequestBusy=false;
+  if(button){button.disabled=false;button.textContent="Start whole-market scan ↗";}
+ }
+}
+if($("scanner-run"))$("scanner-run").addEventListener("click",startWholeMarketScan);
