@@ -1404,38 +1404,52 @@ def analyze_market_universe(
             "error": message,
         }
 
-    def fetch_timeframes(symbol: str) -> list[dict]:
-        try:
-            server_time_ms = binance_adapter.get_server_time_ms()
-        except ExchangeDataError as exc:
-            message = f"Binance exchange server time unavailable: {exc}"
-            rows = [unavailable_row(symbol, interval, message) for interval in ("1h", "4h", "1d")]
-            with candle_bundles_lock:
-                candle_bundles[symbol] = rows
-            return rows
-
+    def fetch_timeframes(symbol: str, *, store_bundle: bool = True) -> list[dict]:
+        """Fetch completed 1h/4h/1d candles with a fresh server-time reference per interval."""
         rows = []
         for interval in ("1h", "4h", "1d"):
             try:
-                candle_row = binance_adapter.get_klines(
+                server_time_ms = binance_adapter.get_server_time_ms(force_refresh=True)
+            except ExchangeDataError as exc:
+                rows.append(unavailable_row(
+                    symbol, interval, f"Binance exchange server time unavailable: {exc}"
+                ))
+                continue
+            try:
+                candle_payload = binance_adapter.get_klines(
                     symbol, interval, limit=201, server_time_ms=server_time_ms
                 )
-                candles = candle_row.get("candles") if isinstance(candle_row, dict) else None
-                if not isinstance(candles, list):
-                    rows.append(unavailable_row(symbol, interval, "Binance returned no valid candle list."))
+                if not isinstance(candle_payload, dict):
+                    rows.append(unavailable_row(
+                        symbol, interval, "Binance returned no usable candle payload."
+                    ))
                     continue
-                # The newest exchange kline is commonly still open. Request 201
-                # so the strict analyzer can retain 200 completed candles.
+                candle_row = dict(candle_payload)
+                candles = candle_row.get("candles") or []
+                if not isinstance(candles, list):
+                    rows.append(unavailable_row(
+                        symbol, interval, "Binance returned no valid candle list."
+                    ))
+                    continue
+                # Copy the mapping before replacing its candle list: adapters may
+                # return a cached/shared dictionary that must remain immutable.
                 candle_row["candles"] = [
                     candle for candle in candles
                     if isinstance(candle, dict) and candle.get("is_closed") is True
                 ][-200:]
                 rows.append(candle_row)
             except ExchangeDataError as exc:
-                rows.append(unavailable_row(symbol, interval, f"Binance {interval} candles unavailable: {exc}"))
-        with candle_bundles_lock:
-            candle_bundles[symbol] = rows
+                rows.append(unavailable_row(
+                    symbol, interval, f"Binance {interval} candles unavailable: {exc}"
+                ))
+        if store_bundle:
+            with candle_bundles_lock:
+                candle_bundles[symbol] = rows
         return rows
+
+    def refetch_verification_timeframes(symbol: str) -> list[dict]:
+        """Independently refetch candles immediately before final verification."""
+        return fetch_timeframes(symbol, store_bundle=False)
 
     try:
         deep = analyze_liquidity_shortlist(
@@ -1450,7 +1464,13 @@ def analyze_market_universe(
 
     # Final verification is deliberately restricted to the three highest
     # technical-ranked candidates and requires a fresh same-venue trade event.
-    final_candidates = deep.get("results", [])[:3]
+    ranked_directional = [
+        candidate for candidate in deep.get("results", [])
+        if (candidate.get("technical_analysis") or {}).get("status") == "ranked"
+        and (candidate.get("technical_analysis") or {}).get("directional_research_bias")
+        in ("bullish", "bearish")
+    ]
+    final_candidates = ranked_directional[:3]
     final_checked_count = 0
     for candidate in final_candidates:
         symbol = str(candidate.get("symbol") or "").strip().upper()
@@ -1472,8 +1492,7 @@ def analyze_market_universe(
             continue
 
         final_checked_count += 1
-        with candle_bundles_lock:
-            timeframe_rows = candle_bundles.get(symbol, [])
+        timeframe_rows = refetch_verification_timeframes(symbol)
         final_timeframes = []
         for interval in ("1h", "4h", "1d"):
             source_row = next(
@@ -1535,6 +1554,7 @@ def analyze_market_universe(
         final_report = build_market_signal_report(
             symbol, market_report, generated_at=datetime.now(timezone.utc).isoformat()
         )
+        final_report["fresh_candle_refetch"] = True
         if trade_error is not None:
             final_report["market_observation_error"] = trade_error
         expected_direction = "BUY" if bias == "bullish" else "SELL"
