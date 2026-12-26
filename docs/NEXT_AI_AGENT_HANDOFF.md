@@ -13,7 +13,7 @@
 - Binance Spot/Futures, Coinbase and Bybit: not cleared. CoinPaprika: personal use/no redistribution. CoinLore: clarification required (API page vs general terms conflict). Kraken: not reviewed.
 - Homepage platform status now displays both the data-use warning and provider connectivity message.
 - Final exact head a1bf4df97344da02e97d6b25d226d8039c7438e7: Tests 51969452732 passed (669 backend, 6 skipped; 53 coin-comparison; frontend/JS passed); Futures integration 51969452676 passed (57 focused + full backend); PostgreSQL migrations 51969452686 passed (51 checks).
-- An intermediate malformed escaped-newline commit failed CI and was corrected before the passing final head. No live provider requests or production changes.
+- An intermediate malformed escaped-newline commit failed CI and was corrected before the passing final head. No live provider requests or provider flag changes were made; deployed flag values remain unverified. No production changes.
 
 
 ## Expanded provider licensing blocker — 2026-12-26
