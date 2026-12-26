@@ -344,7 +344,7 @@ def run_usdm_futures_walk_forward_backtest(
                       risk_per_trade, stop_atr_multiple, target_r_multiple, max_hold_bars, normalized_funding, normalized_symbol)
     # OOS equity starts at the original capital: in-sample results do not compound into test.
     test = _simulate(rows, split, len(rows), initial_equity, fee_bps, slip_bps,
-                     risk_per_trade, stop_atr_multiple, target_r_multiple, max_hold_bars, normalized_funding)
+                     risk_per_trade, stop_atr_multiple, target_r_multiple, max_hold_bars, normalized_funding, normalized_symbol)
     return {
         "status": "completed",
         "symbol": normalized_symbol,
