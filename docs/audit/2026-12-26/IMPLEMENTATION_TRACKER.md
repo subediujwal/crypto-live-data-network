@@ -25,7 +25,8 @@ This tracker records code changes made after the independent audit. CI status re
 | S4 — failed logins not rate-limited | [#194](https://github.com/subediujwal/crypto-live-data-network/pull/194) | Fresh exact-head CI passed (run 51942443100) | Five failed Basic-auth attempts per IP per 60 seconds, then 429/Retry-After; successful auth clears the bucket. |
 | S5 — CORS documentation mismatch | [#193](https://github.com/subediujwal/crypto-live-data-network/pull/193) | CI passed | Documents allowlisted POST origins, X-Requested-With preflight and credentials disabled. |
 | M3 — provider cooldown lost on process restart | [#195](https://github.com/subediujwal/crypto-live-data-network/pull/195) | Fresh exact-head CI passed (PR #222; runs 51943207922 and 51943317905) | Cooldown deadlines persist in the selected SQLite/PostgreSQL scan-job backend and are reloaded before requests; production durability still requires an approved persistent DB. |
-| M2 — worker thread can die on SQLite errors | [#196](https://github.com/subediujwal/crypto-live-data-network/pull/196) | Fresh CI pending | Recovery/claim/heartbeat store errors are logged and retried with bounded backoff; persistent DB corruption is separate. |
+| M2 — worker thread can die on SQLite errors | [#196](https://github.com/subediujwal/crypto-live-data-network/pull/196) | Fresh exact-head CI passed (PR #223; runs 51943639045 and 51943639046) | Recovery/claim/heartbeat store errors are logged and retried with bounded backoff; persistent DB corruption is separate. |
+| M1 — corrupt scan DB can prevent app startup | [#197](https://github.com/subediujwal/crypto-live-data-network/pull/197) | CI pending | Quarantines corrupt SQLite/WAL/SHM files, creates a fresh DB so the app can boot, and leaves scanner/research routes disabled with 503 pending owner review. |
 
 ## Archive and branch housekeeping
 
