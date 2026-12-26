@@ -1525,3 +1525,7 @@ Known gaps:
 - Duplicate ticker symbols are now excluded even when the first duplicate row is malformed.
 - Provider retry-after values are included in scan restriction diagnostics.
 - New regression tests cover these fail-closed cases; exact-head CI is pending.
+
+## 2026-12-26 — finality and provider restriction test expansion
+- Added explicit tests for open candle rejection, candle gaps, timeframe misalignment, stale candles and HTTP 403/418/429/451 fail-closed behavior.
+- Exact-head CI pending.

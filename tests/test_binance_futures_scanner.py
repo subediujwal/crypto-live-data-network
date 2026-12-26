@@ -210,3 +210,58 @@ def test_malformed_base_asset_is_not_an_eligible_perpetual():
     tickers = [{"symbol":"BTCUSDT","quoteVolume":"10","lastPrice":"1"}]
     rows, _, _ = BinanceFuturesSignalScanner._discover(markets, tickers)
     assert rows == []
+
+
+def test_open_candle_is_excluded_and_cannot_satisfy_minimum_history():
+    interval = 900_000
+    now = (1_800_000_000_000 // interval) * interval
+    received = datetime.fromtimestamp(now / 1000, timezone.utc)
+    base = now - 200 * interval
+    rows = [[base+i*interval, "10", "12", "9", "11", "100", base+(i+1)*interval-1, "1000", 10, "50", "500", "0"] for i in range(200)]
+    with pytest.raises(ValueError, match="Insufficient completed history"):
+        BinanceFuturesSignalScanner._validate_candles(rows, symbol="BTCUSDT", timeframe="15m", server_time_ms=now-1, received_at=received)
+
+
+def test_missing_interval_and_timeframe_misalignment_are_rejected():
+    interval = 900_000
+    now = (1_800_000_000_000 // interval) * interval
+    received = datetime.fromtimestamp(now / 1000, timezone.utc)
+    base = now - 200 * interval
+    rows = [[base+i*interval, "10", "12", "9", "11", "100", base+(i+1)*interval-1, "1000", 10, "50", "500", "0"] for i in range(200)]
+    gap = [row[:] for row in rows]
+    for row in gap[100:]:
+        row[0] += interval
+        row[6] += interval
+    received_after_shift = datetime.fromtimestamp((now + interval) / 1000, timezone.utc)
+    with pytest.raises(ValueError, match="gap or overlap"):
+        BinanceFuturesSignalScanner._validate_candles(gap, symbol="BTCUSDT", timeframe="15m", server_time_ms=now + interval, received_at=received_after_shift)
+    with pytest.raises(ValueError, match="misaligned"):
+        BinanceFuturesSignalScanner._validate_candles(rows, symbol="BTCUSDT", timeframe="1h", server_time_ms=now, received_at=received)
+
+
+def test_stale_completed_candles_are_rejected():
+    interval = 900_000
+    now = (1_800_000_000_000 // interval) * interval
+    base = now - 200 * interval
+    rows = [[base+i*interval, "10", "12", "9", "11", "100", base+(i+1)*interval-1, "1000", 10, "50", "500", "0"] for i in range(200)]
+    received = datetime.fromtimestamp((now + interval*3) / 1000, timezone.utc)
+    with pytest.raises(ValueError, match="stale"):
+        BinanceFuturesSignalScanner._validate_candles(rows, symbol="BTCUSDT", timeframe="15m", server_time_ms=now, received_at=received)
+
+
+@pytest.mark.parametrize("status", [403, 418, 429, 451])
+def test_all_binance_restriction_statuses_stop_without_provider_rotation(status):
+    from app.exchanges.binance_futures_research import BinanceFuturesResearchError
+    class RestrictedAdapter:
+        source = "Binance USD-M Futures public REST API"
+        def __init__(self):
+            self.calls = []
+        def _get_json(self, path, params=None):
+            self.calls.append(path)
+            raise BinanceFuturesResearchError("restricted", status_code=status, retry_after="60")
+    adapter = RestrictedAdapter()
+    report = BinanceFuturesSignalScanner(adapter).scan(limit=1)
+    assert report["status"] == "unavailable"
+    assert report["provider_restriction"]["active"] is True
+    assert report["provider_restriction"]["http_status"] == status
+    assert adapter.calls == ["/fapi/v1/time"]

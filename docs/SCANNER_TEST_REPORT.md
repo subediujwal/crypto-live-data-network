@@ -19,3 +19,5 @@ Date: 26 December 2026.
 - Commit `71ed9c73c9023f7a360d865d606f58d2ed25cf5a`: GitHub Actions run `51908503558` passed; frontend syntax and regression checks passed. The next checkpoint adds stricter malformed-duplicate metadata tests and is awaiting exact-head CI.
 
 Mocked tests do not establish Binance availability or production freshness. A real provider-backed scan remains a separate release gate.
+
+- Added tests for open-candle exclusion, missing intervals, timeframe boundary mismatch, stale candles, and all four Binance restriction codes (403/418/429/451). Exact-head CI for this added set is pending.
