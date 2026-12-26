@@ -118,3 +118,32 @@ def test_worker_executes_queued_job_and_persists_result(tmp_path):
         assert store.get(job["scan_id"])["state"] == "completed"
     finally:
         worker.stop()
+
+
+
+def test_worker_periodically_recovers_job_that_becomes_stale_after_startup(tmp_path):
+    store = ScanJobStore(str(tmp_path / "late-recovery.sqlite3"))
+    job, _ = store.create_or_get({"universe_limit": 25})
+    store.claim_next()  # Simulate a worker that died just before this process starts.
+    completed = threading.Event()
+
+    def runner(payload, checkpoint, save_checkpoint):
+        completed.set()
+        return {"status": "completed", "decision": {"signal": "HOLD"}}
+
+    worker = ScanJobWorker(
+        store,
+        runner,
+        recovery_interval_seconds=0.01,
+        stale_after_seconds=0,
+    )
+    worker.start()
+    try:
+        assert completed.wait(3)
+        deadline = time.time() + 3
+        while time.time() < deadline and store.get(job["scan_id"])["state"] == "running":
+            time.sleep(0.02)
+        assert store.get(job["scan_id"])["state"] == "completed"
+        assert store.get(job["scan_id"])["resume_count"] == 1
+    finally:
+        worker.stop()
