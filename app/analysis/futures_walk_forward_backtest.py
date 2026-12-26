@@ -69,6 +69,7 @@ def _metrics(trades: list[dict], initial_equity: float, final_equity: float,
         "funding_cashflow": round(sum(t["funding_cashflow"] for t in trades), 8),
         "funding_paid": round(sum(t["funding_paid"] for t in trades), 8),
         "funding_received": round(sum(t["funding_received"] for t in trades), 8),
+        "funding_events_ambiguous_omitted": sum(t["funding_events_ambiguous_omitted"] for t in trades),
         "gross_profit": round(gross_profit, 8),
         "gross_loss": round(gross_loss, 8),
         "initial_equity": round(initial_equity, 8),
@@ -208,10 +209,26 @@ def _simulate(candles: list[dict], start: int, end: int, initial_equity: float,
         exit_time_ms = candles[exit_index]["close_time_ms"]
         entry_time_ms = entry_bar["open_time_ms"]
         direction_sign = 1 if direction == "BUY" else -1
-        applied_funding = [
-            event for event in funding_events
-            if entry_time_ms < event["funding_time_ms"] <= exit_time_ms
-        ]
+        if exit_reason in ("stop_loss", "target"):
+            # OHLC data cannot reveal whether a settlement at/inside the exit
+            # candle occurred before or after an intrabar stop/target fill.
+            funding_cutoff = candles[exit_index]["open_time_ms"]
+            applied_funding = [
+                event for event in funding_events
+                if entry_time_ms < event["funding_time_ms"] < funding_cutoff
+            ]
+            ambiguous_funding = [
+                event for event in funding_events
+                if entry_time_ms < event["funding_time_ms"] <= exit_time_ms
+                and event["funding_time_ms"] >= funding_cutoff
+            ]
+        else:
+            funding_cutoff = exit_time_ms
+            applied_funding = [
+                event for event in funding_events
+                if entry_time_ms < event["funding_time_ms"] <= funding_cutoff
+            ]
+            ambiguous_funding = []
         funding_cashflow = sum(
             -direction_sign * quantity * event["mark_price"] * event["funding_rate"]
             for event in applied_funding
@@ -246,6 +263,7 @@ def _simulate(candles: list[dict], start: int, end: int, initial_equity: float,
             "fees_paid": round(fees, 8),
             "slippage_estimated": round(slippage_estimated, 8),
             "funding_events_applied": len(applied_funding),
+            "funding_events_ambiguous_omitted": len(ambiguous_funding),
             "funding_cashflow": round(funding_cashflow, 8),
             "funding_paid": round(max(0.0, -funding_cashflow), 8),
             "funding_received": round(max(0.0, funding_cashflow), 8),
