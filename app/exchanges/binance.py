@@ -6,6 +6,8 @@ not the time of the latest trade.
 """
 from __future__ import annotations
 
+from app.provider_data_use import guarded_transport
+
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 import json
@@ -47,7 +49,7 @@ class BinanceSpotAdapter:
             or min_request_interval_seconds < 0
         ):
             raise ValueError("min_request_interval_seconds must be a non-negative number")
-        self._http_get = http_get or self._default_http_get
+        self._http_get = guarded_transport("binance", http_get or self._default_http_get, ExchangeDataError)
         self.timeout_seconds = timeout_seconds
         self.min_request_interval_seconds = float(min_request_interval_seconds)
         # One shared gate for every Binance endpoint on this adapter instance.
