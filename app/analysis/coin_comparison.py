@@ -253,21 +253,20 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
             window_coin = coin_returns[-bars:]
             window_btc = btc_returns[-bars:]
             complete = len(window_coin) == bars and len(window_btc) == bars
-            if not complete:
-                horizon_status = "insufficient_history"
+            relative = ((1 + cr) / (1 + br) - 1) if cr is not None and br is not None and br > -1 else None
+            horizon_status = "available" if relative is not None else "insufficient_history"
+            # Correlation status follows the documented priority: an interval
+            # with fewer than 20 possible pairs is intrinsically too small,
+            # even when the retained history is also shorter than that window.
+            if bars < 20:
+                horizon_corr = None
+                corr_status = "insufficient_sample"
+            elif len(window_coin) < bars or len(window_btc) < bars:
+                horizon_corr = None
                 corr_status = "insufficient_history"
-                relative = horizon_corr = None
             else:
-                relative = ((1 + cr) / (1 + br) - 1) if cr is not None and br is not None and br > -1 else None
-                horizon_status = "available" if relative is not None else "insufficient_sample"
-                if bars < 20:
-                    # Pearson's minimum paired-sample rule is independent of
-                    # the availability of a simple point-to-point return.
-                    horizon_corr = None
-                    corr_status = "insufficient_sample"
-                else:
-                    horizon_corr = _pearson(window_coin, window_btc)
-                    corr_status = "available" if horizon_corr is not None else "insufficient_sample"
+                horizon_corr = _pearson(window_coin, window_btc)
+                corr_status = "available" if horizon_corr is not None else "insufficient_sample"
         horizons[label] = {
             "coin_return": cr, "bitcoin_return": br, "relative_return": relative,
             "value": relative, "sample_pairs": len(window_coin),
