@@ -1958,7 +1958,7 @@ def analyze_market_universe(
     quote_asset: str = Query(default="USDT", min_length=2, max_length=10),
     min_quote_volume: float = Query(default=1_000_000, gt=0, le=1_000_000_000_000),
     min_market_cap_usd: float | None = Query(default=None, gt=0, le=1_000_000_000_000_000),
-    max_deep_candidates: int = Query(default=10_000, ge=1, le=10_000),
+    max_deep_candidates: int = Query(default=1_000, ge=1, le=1_000),
     universe_limit: int = Query(default=10_000, ge=1, le=10_000),
 ) -> dict:
     """Run the synchronous research endpoint; durable jobs use the same core pipeline."""
@@ -2018,7 +2018,7 @@ def create_scanner_job(
     quote_asset: str = Query(default="USDT", min_length=2, max_length=10),
     min_quote_volume: float = Query(default=1_000_000, gt=0, le=1_000_000_000_000),
     min_market_cap_usd: float | None = Query(default=None, gt=0, le=1_000_000_000_000_000),
-    max_deep_candidates: int = Query(default=10_000, ge=1, le=10_000),
+    max_deep_candidates: int = Query(default=1_000, ge=1, le=1_000),
     universe_limit: int = Query(default=10_000, ge=1, le=10_000),
 ):
     """Queue one durable, private market-research scan; never submits orders."""
