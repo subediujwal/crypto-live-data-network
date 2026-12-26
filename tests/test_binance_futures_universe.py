@@ -127,12 +127,10 @@ def test_duplicate_ticker_rows_are_not_arbitrarily_selected():
 
 def test_invalid_scan_bounds_and_server_clock_are_rejected():
     for kwargs in ({"max_pairs": 101}, {"max_pairs": 0}, {"server_time_ms": True}):
-        options = {"max_pairs": 50}
+        options = {"max_pairs": 50, "server_time_ms": SERVER_TIME}
         options.update(kwargs)
         try:
-            discover_usdm_perpetual_pairs(
-                {"symbols": []}, [], server_time_ms=SERVER_TIME, **options
-            )
+            discover_usdm_perpetual_pairs({"symbols": []}, [], **options)
         except ValueError:
             pass
         else:
