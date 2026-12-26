@@ -25,18 +25,25 @@ function rowDetails(row){
  const name=(row.dataset.name||row.querySelector(".coin-name,.home-asset-name b")?.textContent||"").trim();
  return {id:String(id),symbol,name};
 }
+async function findCoinLoreDirectoryIdentity(symbol,name){
+ const first=await get("/api/v1/coins?page=1&limit=100");
+ const pages=Number(first?.pages)||1;
+ if(!Array.isArray(first?.coins)||pages<1||pages>200)throw new Error("The complete CoinLore directory could not be read safely.");
+ const catalogueStamp=first.catalogue_received_at||null;
+ const rows=[...first.coins];
+ for(let page=2;page<=pages;page++){
+  const data=await get("/api/v1/coins?page="+page+"&limit=100");
+  if(!Array.isArray(data?.coins)||((data.catalogue_received_at||null)!==catalogueStamp))throw new Error("The CoinLore directory changed during pagination; identity resolution was withheld.");
+  rows.push(...data.coins);
+ }
+ const matches=rows.filter(coin=>String(coin.symbol||"").trim().toUpperCase()===symbol&&(!name||String(coin.name||"").trim().toLowerCase()===name.toLowerCase())&&/^[0-9]{1,20}$/.test(String(coin.id||"")));
+ if(matches.length!==1)throw new Error(matches.length>1?"Multiple CoinLore assets match this identity; no profile was guessed.":"No exact CoinLore name-and-symbol match was found; the profile was not guessed.");
+ return String(matches[0].id);
+}
 async function resolveCoinLoreId({id,symbol,name}){
  if(/^\d{1,20}$/.test(id))return id;
  if(!symbol)throw new Error("This provider row has no symbol; the CoinLore asset ID cannot be resolved safely.");
- const query=new URLSearchParams({search:symbol,page:"1",limit:"100"});
- const result=await get("/api/v1/coins?"+query.toString());
- const rows=Array.isArray(result.coins)?result.coins:[];
- const exactSymbol=rows.filter(coin=>String(coin.symbol||"").toUpperCase()===symbol);
- const matches=name?exactSymbol.filter(coin=>String(coin.name||"").trim().toLowerCase()===name.toLowerCase()):exactSymbol;
- if(matches.length!==1||!/^[0-9]{1,20}$/.test(String(matches[0]?.id||""))){
-  throw new Error(matches.length>1?"Multiple CoinLore assets match this identity; no profile was guessed.":name?"No exact CoinLore name-and-symbol match was found; the profile was not guessed.":"No unique exact CoinLore symbol match was found; the profile was not guessed.");
- }
- return String(matches[0].id);
+ return findCoinLoreDirectoryIdentity(symbol,name);
 }
 async function openFromRow(row){
  const details=rowDetails(row);
@@ -91,14 +98,8 @@ async function resolveVerifiedSignalPair(id, quote){
  const expectedName=verifiedSignalAssetNames[symbol];
  // Require the provider's own identity to agree with the requested numeric ID.
  if(!/^\d{1,20}$/.test(assetId)||String(quote?.id??"")!==assetId||!expectedName||name.toLowerCase()!==expectedName.toLowerCase())return null;
- const params=new URLSearchParams({search:symbol,page:"1",limit:"20"});
- const result=await get("/api/v1/coins?"+params.toString());
- const rows=Array.isArray(result?.coins)?result.coins:[];
- // CoinLore search is capped at 20. A full page is not a complete uniqueness proof.
- if(rows.length===0||rows.length>=20)return null;
- const sameSymbol=rows.filter(item=>String(item?.symbol||"").trim().toUpperCase()===symbol);
- const exact=sameSymbol.filter(item=>String(item?.id||"")===assetId&&String(item?.name||"").trim().toLowerCase()===expectedName.toLowerCase());
- if(exact.length!==1)return null;
+ // The CoinLore profile was fetched by this exact numeric ID. Its quote identity
+ // must agree with the selected asset and the explicit supported-asset map.
  return symbol+"USDT";
 }
 async function load(id,n){
