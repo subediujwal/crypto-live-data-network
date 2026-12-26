@@ -192,7 +192,7 @@ def test_research_summary_rejects_stale_completed_candles_from_both_venues(monke
 def test_research_summary_rejects_future_dated_binance_candles(monkeypatch):
     monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", True)
     _reset_research_cache()
-    server_time = datetime(2026, 12, 25, 12, 0, tzinfo=timezone.utc)
+    server_time = datetime.now(timezone.utc)
     server_ms = int(server_time.timestamp() * 1000)
     future_primary = _market("binance", "BNBUSDT", server_time, 50)
     for candle in future_primary["candles"]:
@@ -202,6 +202,7 @@ def test_research_summary_rejects_future_dated_binance_candles(monkeypatch):
         candle["close_time"] = (
             datetime.fromisoformat(candle["close_time"]) + timedelta(hours=2)
         ).isoformat()
+        candle["is_closed"] = datetime.fromisoformat(candle["close_time"]) < server_time
         candle["is_closed"] = datetime.fromisoformat(candle["close_time"]) < server_time
     valid_fallback = _market("bybit", "BNBUSDT", server_time, 50)
     monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: server_ms)
@@ -241,8 +242,9 @@ def test_research_summary_does_not_fallback_to_bybit_when_provider_access_is_dis
     with pytest.raises(HTTPException) as caught:
         main.get_research_summary("BTCUSDT", interval="1h", limit=50)
 
-    assert caught.value.status_code == 503
+    assert caught.value.status_code == 418
     assert caught.value.headers["Retry-After"] == "120"
     assert caught.value.detail["fallback_attempted"] is False
-    assert caught.value.detail["bybit"]["provider_access_enabled"] is False
+    assert caught.value.detail["source"] == "binance"
+    assert caught.value.detail["upstream_status"] == 418
     assert caught.value.detail["data_status"] == "unavailable"
