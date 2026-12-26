@@ -207,3 +207,14 @@ Private memory visibility reminder: GitHub reports the project repository as pub
 - Futures backtest/scanner API integration run `51964547391`: PASS — 54 focused tests passed and the complete 663-test backend suite passed.
 - PostgreSQL scan-job migration run `51964547501`: PASS — migrations, SQLite/PostgreSQL outage/concurrency checks, schema constraints and idempotent rerun all passed.
 - No code changes after `641cbecc...` are planned in this session; this sync is documentation-only. No merge/deploy/provider enablement/live exchange request occurred.
+
+
+## Private AI memory workspace — rebase and security blockers (2026-12-26)
+
+- Draft PR #116 has useful code: Fernet-encrypted GitHub snapshot store, private-repository metadata guard, owner-only CRUD/search/status API, no-store middleware, request budgets, mutation CSRF header and UI workspace. The fake-transport/API tests do not prove real persistence because no private repository or credentials are configured.
+- PR #116 branch feat/private-ai-memory-workspace-20261225 is 133 commits ahead / 260 commits behind current main and is not merge-ready. Do not merge or rebase blindly; reconcile after PR #235/#236 are reviewed.
+- Current repository is intentionally public. The memory store defaults to this public repository when AI_MEMORY_GITHUB_REPOSITORY is omitted, but the runtime visibility guard rejects it before Contents access. No memory was written. A separate owner-created private repository is required before configuring a fine-grained token or Fernet key.
+- Security regression found: PR #116 changes the existing main authentication throttle from 5 failures/60 seconds to 8/60 seconds. This weakens security and must not be carried forward. Preserve the current stricter 5/60s threshold when reconciling.
+- Enabling APP_ACCESS_MODE=private protects the entire dashboard and API, not just the memory workspace; this requires separate explicit production approval. No settings or secrets were changed.
+- The PR exposes a REST API and website workspace but does not provide a verified ChatGPT-facing MCP server or GPT Actions configuration. app/exchanges/coinlore_mcp.py is a client to CoinLore's remote MCP service, not a ChatGPT-facing server; its 900-second cache is not suitable as a scalping live-data source.
+- Required owner involvement: create/approve a separate private GitHub repository name before the memory store can be configured. Never paste a GitHub token or Fernet key into chat or commit them.
