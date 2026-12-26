@@ -67,12 +67,14 @@ def test_private_scanner_job_api_is_idempotent_and_reports_progress(monkeypatch,
         assert "checkpoint" not in status.json()
 
 
-def test_scanner_job_api_fails_closed_when_provider_flags_are_disabled(monkeypatch):
+def test_scanner_job_api_fails_closed_when_provider_flags_are_disabled(monkeypatch, tmp_path):
     monkeypatch.setenv("APP_ACCESS_MODE", "private")
     monkeypatch.setenv("APP_ACCESS_USERNAME", "owner")
     monkeypatch.setenv("APP_ACCESS_PASSWORD", "a-strong-test-password")
     monkeypatch.setenv("BINANCE_DATA_ACCESS_ENABLED", "false")
     monkeypatch.setenv("UNIVERSE_SCAN_BINANCE_ENABLED", "false")
+    store = ScanJobStore(str(tmp_path / "disabled-api-jobs.sqlite3"))
+    monkeypatch.setattr(main, "_ensure_scan_job_worker", lambda: (store, FakeWorker()))
 
     with TestClient(main.app) as client:
         response = client.post(
