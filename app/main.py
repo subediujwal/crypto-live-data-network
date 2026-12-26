@@ -9,7 +9,7 @@ import re
 import threading
 import time
 
-from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -1787,6 +1787,7 @@ def stop_durable_scan_worker():
 @app.post("/api/v1/scanner/scan", tags=["market universe"], status_code=202)
 def create_scanner_job(
     request: Request,
+    response: Response,
     quote_asset: str = Query(default="USDT", min_length=2, max_length=10),
     min_quote_volume: float = Query(default=1_000_000, gt=0, le=1_000_000_000_000),
     min_market_cap_usd: float | None = Query(default=None, gt=0, le=1_000_000_000_000_000),
@@ -1794,6 +1795,8 @@ def create_scanner_job(
     universe_limit: int = Query(default=10_000, ge=1, le=10_000),
 ):
     """Queue one durable, private market-research scan; never submits orders."""
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
     if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
         raise HTTPException(status_code=404, detail="Not found.")
     if not BINANCE_DATA_ACCESS_ENABLED or not UNIVERSE_SCAN_BINANCE_ENABLED:
@@ -1828,7 +1831,9 @@ def create_scanner_job(
 
 
 @app.get("/api/v1/scanner/latest", tags=["market universe"])
-def get_latest_scanner_job():
+def get_latest_scanner_job(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
     if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
         raise HTTPException(status_code=404, detail="Not found.")
     store, _ = _ensure_scan_job_worker()
@@ -1837,7 +1842,9 @@ def get_latest_scanner_job():
 
 
 @app.get("/api/v1/scanner/scans/{scan_id}", tags=["market universe"])
-def get_scanner_job(scan_id: str):
+def get_scanner_job(scan_id: str, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
     if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
         raise HTTPException(status_code=404, detail="Not found.")
     if not re.fullmatch(r"[0-9a-fA-F-]{36}", scan_id):
@@ -1867,4 +1874,4 @@ def get_scanner_job_result(scan_id: str):
             "state": job["state"],
             "message": "The scan report is available only after the job completes.",
         })
-    return JSONResponse(content=result, headers={"Cache-Control": "no-store"})
+    return JSONResponse(content=result, headers={"Cache-Control": "no-store", "Pragma": "no-cache"})
