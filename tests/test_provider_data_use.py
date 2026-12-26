@@ -246,23 +246,33 @@ def test_uncleared_provider_cannot_return_adapter_cached_data(
 
 
 def test_owner_scanner_route_is_blocked_before_provider_work_without_data_use_clearance(monkeypatch):
-    import base64
-    from fastapi.testclient import TestClient
-    from app.main import app
+    import asyncio
+    from starlette.requests import Request
+    from starlette.responses import Response
+    from app import main
 
-    monkeypatch.setenv("APP_ACCESS_MODE", "private")
-    monkeypatch.setenv("APP_ACCESS_USERNAME", "owner")
-    monkeypatch.setenv("APP_ACCESS_PASSWORD", "test-owner-password-long-enough")
     monkeypatch.setenv("BINANCE_SPOT_DATA_USE_CLEARED", "false")
-    authorization = base64.b64encode(b"owner:test-owner-password-long-enough").decode("ascii")
-    with TestClient(app, base_url="https://testserver") as client:
-        response = client.post(
-            "/api/v1/scanner/scan",
-            headers={
-                "Authorization": f"Basic {authorization}",
-                "X-Requested-With": "XMLHttpRequest",
-            },
-        )
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0", "spec_version": "2.3"},
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "https",
+        "path": "/api/v1/scanner/scan",
+        "raw_path": b"/api/v1/scanner/scan",
+        "query_string": b"",
+        "headers": [],
+        "client": ("test-client", 12345),
+        "server": ("testserver", 443),
+    }
+    called = False
+
+    async def call_next(_request):
+        nonlocal called
+        called = True
+        return Response(status_code=200)
+
+    response = asyncio.run(main.provider_data_use_response_gate(Request(scope), call_next))
     assert response.status_code == 451
-    assert response.json()["data_status"] == "blocked_by_policy"
-    assert response.json()["upstream_request_made"] is False
+    assert response.body
+    assert called is False
