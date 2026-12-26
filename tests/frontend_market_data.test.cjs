@@ -680,3 +680,16 @@ test("Futures scan summary keeps BUY, SELL, WAIT, unavailable, candle coverage a
   assert.match(source, /signals_wait/);
   assert.match(source, /coverage\.unavailable/);
 });
+
+
+test("private AI memory workspace is owner-only and uses encrypted API routes", () => {
+  assert.match(html, /id="private-memory"/);
+  assert.match(html, /OWNER-ONLY · ENCRYPTED STORAGE/);
+  assert.match(source, /const PRIVATE_MEMORY_BASE="\/api\/v1\/private-memory"/);
+  assert.match(source, /X-CLDN-Memory-Request/);
+  assert.match(source, /credentials:"same-origin"/);
+  assert.match(source, /loadPrivateMemoryWorkspace/);
+  assert.match(source, /Save encrypted memory/);
+  assert.match(source, /private-memory-delete/);
+  assert.doesNotMatch(source, /localStorage[^\n]*privateMemory/i);
+});
