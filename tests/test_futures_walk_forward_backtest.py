@@ -148,11 +148,11 @@ def test_input_candles_are_not_mutated():
 
 def test_positive_funding_is_charged_to_longs_and_credited_to_shorts():
     long_rows = _candles()
+    long_rows[73]["high"] = 103.0  # Keep the position open through the entry candle.
     long_baseline = backtest.run_usdm_futures_walk_forward_backtest(long_rows, symbol="BTCUSDT")
-    first_entry = long_rows[73]["open_time_ms"]
     event = {
         "symbol": "BTCUSDT",
-        "funding_time_ms": first_entry + 100,
+        "funding_time_ms": long_rows[74]["open_time_ms"] - 100,
         "funding_rate": 0.001,
         "mark_price": 100.0,
     }
@@ -168,8 +168,8 @@ def test_positive_funding_is_charged_to_longs_and_credited_to_shorts():
     assert long_result["data_quality"]["funding_data_status"] == "provided_completeness_unverified"
 
     short_rows = _candles(direction="SELL")
-    short_entry = short_rows[73]["open_time_ms"]
-    short_event = {**event, "funding_time_ms": short_entry + 100}
+    short_rows[73]["low"] = 97.0  # Keep the short open through the entry candle.
+    short_event = {**event, "funding_time_ms": short_rows[74]["open_time_ms"] - 100}
     short_result = backtest.run_usdm_futures_walk_forward_backtest(
         short_rows, symbol="BTCUSDT", funding_events=[short_event]
     )
@@ -180,15 +180,19 @@ def test_positive_funding_is_charged_to_longs_and_credited_to_shorts():
 
 def test_funding_events_at_entry_are_not_applied_but_exit_time_is_inclusive():
     rows = _candles()
+    rows[73]["high"] = 103.0  # Avoid stop/target so this is a time exit at candle close.
     entry_time = rows[73]["open_time_ms"]
     exit_time = rows[73]["close_time_ms"]
     events = [
         {"funding_time_ms": entry_time, "funding_rate": 0.001, "mark_price": 100},
         {"funding_time_ms": exit_time, "funding_rate": 0.001, "mark_price": 100},
     ]
-    result = backtest.run_usdm_futures_walk_forward_backtest(rows, symbol="BTCUSDT", funding_events=events)
+    result = backtest.run_usdm_futures_walk_forward_backtest(
+        rows, symbol="BTCUSDT", funding_events=events, max_hold_bars=1
+    )
     trade = result["out_of_sample_trades"][0]
     assert trade["funding_events_applied"] == 1
+    assert trade["funding_events_ambiguous_omitted"] == 0
 
 
 def test_malformed_or_out_of_order_funding_events_fail_closed():
@@ -219,3 +223,18 @@ def test_funding_event_for_different_symbol_is_rejected():
     }
     result = backtest.run_usdm_futures_walk_forward_backtest(rows, symbol="BTCUSDT", funding_events=[event])
     assert result["status"] == "invalid_data"
+
+
+def test_funding_settlement_inside_intrabar_exit_candle_is_marked_ambiguous():
+    rows = _candles()
+    rows[73]["high"] = 103.0
+    event = {
+        "funding_time_ms": rows[74]["open_time_ms"] + 100,
+        "funding_rate": 0.001,
+        "mark_price": 100.0,
+    }
+    result = backtest.run_usdm_futures_walk_forward_backtest(rows, symbol="BTCUSDT", funding_events=[event])
+    trade = result["out_of_sample_trades"][0]
+    assert trade["exit_reason"] == "target"
+    assert trade["funding_events_applied"] == 0
+    assert trade["funding_events_ambiguous_omitted"] == 1
