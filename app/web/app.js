@@ -46,6 +46,8 @@ function renderHourlyResearch(report){
  $("research-status").textContent=state+" · "+httpStatusLabel+" · "+(report.reports||[]).length+"/"+(report.coverage||[]).length+" markets";
  const statusCopy=failed?"Last attempt failed.":report.status==="completed"?"Last attempt completed.":report.status==="partial"?"Last attempt partially completed.":"Last attempt status is unknown.";
  const failureDetails=errors.map(error=>safe(error.symbol)+": "+safe(error.error||"Failure reason not recorded")).join(" · ");
+ const displayedLimitations=Array.isArray(report.limitations)?report.limitations.filter(item=>!/hourly GitHub Actions schedule|displayed next time/i.test(String(item))):[];
+ displayedLimitations.push("The current repository publisher is manual-only; no automatic hourly schedule is active.");
  $("research-message").textContent=statusCopy+" "+httpStatusLabel+"."+(failureDetails?" Failure details: "+failureDetails:"")+(ageMs>2*3600000?" The saved attempt is more than two hours old.":"");
  const cards=(report.reports||[]).map(item=>{
   const analysis=item.technical_analysis||{};
@@ -63,7 +65,7 @@ function renderHourlyResearch(report){
   return '<article class="research-card"><div class="research-card-head"><div><b>'+safe(item.request?.symbol||"Unknown pair")+'</b><small>Binance Spot · '+safe(item.request?.timeframe||"1h")+' candles</small></div><span class="research-pill '+(verified?"verified":"unverified")+'">'+(verified?"TRADE VERIFIED":"TRADE UNVERIFIED")+'</span></div><strong class="research-price">'+fmt(price,"USDT")+'</strong><small class="research-price-label">'+priceLabel+'</small><div class="research-metrics"><div><span>TREND</span><b>'+safe(trend)+'</b></div><div><span>RSI · 14</span><b>'+(Number.isFinite(rsi)?rsi.toFixed(1):"—")+'</b></div><div><span>20-CANDLE MOMENTUM</span><b class="'+(momentum>0?"positive":momentum<0?"negative":"")+'">'+(Number.isFinite(momentum)?(momentum>0?"+":"")+momentum.toFixed(2)+"%":"—")+'</b></div><div><span>BREAKOUT</span><b>'+safe(breakout)+'</b></div></div><div class="research-card-foot"><span>Trade event: '+safe(eventTime)+'</span><span>Candles received: '+safe(candleTime)+'</span><span>Historical candle analysis · not a prediction</span></div></article>';
  }).join("");
  $("research-results").innerHTML=cards||'<div class="empty">No successful market reports in this attempt.</div>';
- $("research-provenance").textContent="Attempt started "+researchDate(attemptTime)+" · report generated "+researchDate(report.generated_at)+" · "+httpStatusLabel+" · Source: Binance Spot public REST API · 1h OHLCV · "+(report.requested_candles||100)+" candles per pair · "+(report.reports||[]).length+" successful / "+errors.length+" unavailable. Candle data is historical and never marked live-verified. "+(report.limitations||[]).join(" ");
+ $("research-provenance").textContent="Attempt started "+researchDate(attemptTime)+" · report generated "+researchDate(report.generated_at)+" · "+httpStatusLabel+" · Source: Binance Spot public REST API · 1h OHLCV · "+(report.requested_candles||100)+" candles per pair · "+(report.reports||[]).length+" successful / "+errors.length+" unavailable. Candle data is historical and never marked live-verified. "+displayedLimitations.join(" ");
 }
 async function loadHourlyResearch(force=false){
  if(hourlyResearchLoading||(!force&&hourlyResearchLoaded))return;
