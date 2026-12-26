@@ -62,7 +62,7 @@ def test_batch_rejects_unbounded_configuration():
     import pytest
 
     with pytest.raises(ValueError):
-        analyze_ranked_shortlist([], lambda row: row, max_candidates=21)
+        analyze_ranked_shortlist([], lambda row: row, max_candidates=501)
     with pytest.raises(ValueError):
         analyze_ranked_shortlist([], lambda row: row, max_workers=5)
 
