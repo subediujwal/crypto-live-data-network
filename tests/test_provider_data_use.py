@@ -71,3 +71,19 @@ def test_data_quality_discloses_enforced_clearance_state(monkeypatch):
     payload = response.json()
     assert payload["data_use_gate_enforced"] is True
     assert payload["provider_data_use"]["bybit"]["state"] == "not_cleared"
+
+
+def test_coinlore_mcp_blocks_both_network_and_cached_research(monkeypatch):
+    import time
+    from app.exchanges.coinlore_mcp import CoinLoreMCPAdapter, CoinLoreMCPError
+
+    monkeypatch.setenv("COINLORE_DATA_USE_CLEARED", "false")
+    calls = []
+    adapter = CoinLoreMCPAdapter(
+        http_post=lambda *args: calls.append(args)
+    )
+    adapter._cache["1"] = (time.monotonic(), {"status": "available", "data": {"price": 1}})
+    with pytest.raises(CoinLoreMCPError) as error:
+        adapter.get_research("1")
+    assert error.value.status_code == 451
+    assert calls == []
