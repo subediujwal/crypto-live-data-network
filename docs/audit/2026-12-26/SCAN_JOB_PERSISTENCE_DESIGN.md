@@ -153,8 +153,11 @@ The adapter implements:
 - the existing synchronous store operations through a narrow PostgreSQL connection facade, including SQLite-to-PostgreSQL null-safe comparison and retention syntax translations;
 - shared candle normalization/rehydration logic and existing state predicates.
 
-Real PostgreSQL integration tests now cover concurrent same-key submission, cross-instance single-active-job admission, competing claims, and completed Futures candle rehydration. CI also runs the existing SQLite scan-job regression suite against the same branch.
+Real PostgreSQL integration tests now cover concurrent same-key submission, cross-instance single-active-job admission, competing claims, completed Futures candle rehydration, and checkpoint/candle recovery after a stale worker is requeued. CI also runs the existing SQLite scan-job regression suite against the same branch.
 
 ### Verification caveat
 
 The first real-PostgreSQL CI attempts exposed issues in package discovery and psycopg's row-factory contract; both were corrected in subsequent commits. A further SQL translation correction was made for the terminal-retention query. The latest commits are being re-tested on PostgreSQL 16. Until the latest-head CI run is green, this adapter remains an implementation candidate, not a verified production backend. It has not been connected to Render or any external database.
+
+
+The latest completed full verification before the checkpoint-recovery test was added passed on PostgreSQL 16: **20 tests passed**, migration application and idempotent rerun succeeded, and schema/foreign-key/unique-index assertions passed. The additional checkpoint-recovery test is now queued in CI against the latest branch head.
