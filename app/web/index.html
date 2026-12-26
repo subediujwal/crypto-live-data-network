@@ -79,7 +79,7 @@
   <button id="scanner-stop" class="outline" type="button" hidden>Stop automatic scanning</button>
  </div>
  <div id="scanner-job-message" class="scanner-job-message" role="status">Provider access is permission-gated. If private mode or provider access is disabled, the API will report that explicitly.</div>
-  <p class="notice storage-warning">Storage limitation: scan history and checkpoints use the selected database. On Render Free, local filesystem storage is ephemeral and can be lost on restart, spin-down or redeploy. Use a durable PostgreSQL database for production job history and recovery.</p>
+  <p class="notice storage-warning">Storage limitation: Render Free has no permanent durable database. Local SQLite scan history, cooldowns and checkpoints can disappear on restart, spin-down or redeploy. Do not rely on scan history surviving a restart; no paid database is provisioned.</p>
  <div id="scanner-coverage" class="scanner-coverage">
   <div><span>Eligible pairs</span><strong id="scanner-eligible">—</strong></div>
   <div><span>Pairs attempted</span><strong id="scanner-attempted">—</strong></div>
@@ -119,10 +119,11 @@
  <div class="futures-scan-controls">
   <label>Universe<select id="futures-scan-pairs"><option value="50" selected>Top 50 USDT perpetuals</option><option value="100">Top 100 USDT perpetuals</option></select></label>
   <div class="futures-scan-budget"><span>REQUEST-WEIGHT BUDGET</span><b id="futures-scan-budget-value">342</b><small id="futures-scan-budget-help">42 discovery + 50 × 3 intervals × 2</small></div>
-  <button id="futures-scan-start" class="primary" type="button">Start USD-M scan ↗</button>
+  <button id="futures-scan-start" class="primary" type="button">Start continuous USD-M scan ↗</button>
+  <button id="futures-scan-stop" class="outline" type="button" hidden>Stop automatic scanning</button>
  </div>
- <div id="futures-scan-job-status" class="research-message" role="status">Not requested. This scan is owner-only and requires private access plus explicit written data-use clearance. No scan runs automatically.</div>
-  <p class="notice storage-warning">Storage limitation: scan history and checkpoints use the selected database. On Render Free, local filesystem storage is ephemeral and can be lost on restart, spin-down or redeploy. Use a durable PostgreSQL database for production job history and recovery.</p>
+ <div id="futures-scan-job-status" class="research-message" role="status">Not started. Press Start once to begin continuous owner-only USD-M scanning. Each completed scan waits for the persisted Futures cooldown plus a 60-second safety buffer; press Stop to end the loop.</div>
+  <p class="notice storage-warning">Storage limitation: Render Free has no permanent durable database. Local SQLite scan history, cooldowns and checkpoints can disappear on restart, spin-down or redeploy. Do not rely on scan history surviving a restart; no paid database is provisioned.</p>
  <div id="futures-scan-summary" class="futures-scan-summary" hidden></div>
  <div id="futures-scan-results" class="futures-scan-results" aria-live="polite"><div class="empty">BUY / SELL candidates will appear only when the completed 15m, 1h and 4h evidence passes the quality gates.</div></div>
  <p class="notice">Binance USD-M Futures only; no Spot fallback or alternate-provider substitution. The provisional ruleset is not a probability forecast or validated profitable strategy. This view emits no entry, stop, target, leverage, sizing or orders. The API remains disabled unless both Futures environment gates are enabled in private owner mode after written data-use clearance.</p>
@@ -145,6 +146,27 @@
  <div id="futures-research-features" class="indicator-grid"><div class="empty">Descriptive features will appear after a request.</div></div>
  <div id="futures-research-sections" class="futures-research-sections"><div class="empty">Funding, open interest, taker flow, positioning, order book and completed candles are loaded only when requested.</div></div>
  <p class="notice">Read-only Binance USD-M Futures public data. This is not Binance Spot data, not a latest-trade verification, and not a buy/sell signal. Missing or stale sections remain visibly unavailable. Top-trader account endpoints requiring an API key and liquidation-event streams are not included. No account access or order execution is enabled. On-demand limit: 12 requests per 60 seconds shared across visitors on this service instance; no automatic refresh runs.</p>
+</section>
+<section class="section private-memory-workspace" id="private-memory">
+ <div class="section-head"><div><p class="eyebrow">OWNER-ONLY · ENCRYPTED STORAGE</p><h2>Private AI Memory</h2></div><span class="muted">Authenticated · No local fallback</span></div>
+ <p class="notice">Store private project notes and reusable context for later research. The API is available only in private mode after the server-side GitHub token and encryption key are configured.</p>
+ <div id="private-memory-status" class="research-message" role="status" aria-live="polite">Checking private memory availability when this section opens…</div>
+ <div class="private-memory-layout">
+  <div class="private-memory-form">
+   <h3 id="private-memory-form-heading">Create a memory</h3>
+   <label>Title<input id="private-memory-title" type="text" maxlength="120" autocomplete="off" placeholder="e.g. Futures research rules"></label>
+   <label>Memory<textarea id="private-memory-content" rows="5" maxlength="8000" placeholder="Write a project note or reusable context…"></textarea></label>
+   <label>Tags <span class="muted">(comma-separated)</span><input id="private-memory-tags" type="text" maxlength="500" placeholder="research, data-quality"></label>
+   <button id="private-memory-save" class="primary" type="button">Save encrypted memory</button>
+   <button id="private-memory-cancel-edit" class="outline" type="button" hidden>Cancel edit</button>
+   <p id="private-memory-save-status" class="muted" role="status"></p>
+  </div>
+  <div class="private-memory-list">
+   <div class="private-memory-list-head"><h3>Saved memories</h3><div class="private-memory-search"><input id="private-memory-search" type="search" maxlength="120" placeholder="Search saved memories"><button id="private-memory-search-button" class="outline" type="button">Search</button></div></div>
+   <div id="private-memory-entries"><div class="empty">No private memory has been loaded.</div></div>
+  </div>
+ </div>
+ <p class="notice">Storage is encrypted before it reaches the private GitHub branch. Deleting a memory removes it from the current snapshot but does not erase prior encrypted Git history. Do not store information requiring guaranteed cryptographic erasure.</p>
 </section>
 <section class="section analysis-section" id="analysis"><div class="section-head"><div><p class="eyebrow">04 / TECHNICAL RESEARCH</p><h2>Indicator workspace</h2></div><span class="muted">Binance Spot · BTCUSDT</span></div><div class="analysis-panel"><div class="analysis-copy"><h3>Read the structure.<br><em>Respect the uncertainty.</em></h3><p>Request a 100-candle window and calculate deterministic indicators from the returned OHLCV series.</p><button id="analyze" class="primary">Run BTC analysis ↗</button></div><div id="analysis-result" class="indicator-grid"><div class="empty">Analysis has not been requested.</div></div></div><p class="notice">Indicators describe historical candle inputs; they are not predictions or trading instructions. Results are only as reliable as their source data.</p></section>
 <section class="section" id="data-contract"><div class="section-head"><div><p class="eyebrow">05 / DATA CONTRACT</p><h2>Built for traceability</h2></div></div><div class="principles"><article><b>01</b><h3>Venue separation</h3><p>Each observation retains its exchange and native trading pair.</p></article><article><b>02</b><h3>Honest timestamps</h3><p>Source event time, candle boundaries and receipt time are never conflated.</p></article><article><b>03</b><h3>Explicit quality</h3><p>Unavailable, delayed, cached and unverified data are not presented as live.</p></article></div></section>

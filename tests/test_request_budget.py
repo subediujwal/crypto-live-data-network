@@ -258,3 +258,26 @@ def test_spot_and_futures_durable_scans_have_independent_private_budgets(monkeyp
     assert middleware._consume(futures)[0] is True
     assert middleware._consume(futures)[0] is True
     assert middleware._consume(futures)[0] is False
+
+
+
+def test_private_memory_request_budgets_are_private_and_method_specific(monkeypatch):
+    rules = {rule.name: rule for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS
+             if rule.name.startswith("private-memory-")}
+    assert set(rules) == {"private-memory-read", "private-memory-search", "private-memory-write"}
+    assert rules["private-memory-read"].limit == 30
+    assert rules["private-memory-read"].private_only
+    assert rules["private-memory-search"].limit == 30
+    assert rules["private-memory-search"].methods == ("POST",)
+    assert rules["private-memory-search"].exact
+    assert rules["private-memory-search"].private_only
+    assert rules["private-memory-write"].limit == 12
+    assert rules["private-memory-write"].methods == ("POST", "PATCH", "DELETE")
+    assert rules["private-memory-write"].private_only
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    middleware = GlobalRequestBudgetMiddleware(_app())
+    assert middleware._rule_for("/api/v1/private-memory/entries", "GET") is None
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    assert middleware._rule_for("/api/v1/private-memory/entries", "GET") == rules["private-memory-read"]
+    assert middleware._rule_for("/api/v1/private-memory/search", "POST") == rules["private-memory-search"]
+    assert middleware._rule_for("/api/v1/private-memory/entries/abc", "PATCH") == rules["private-memory-write"]

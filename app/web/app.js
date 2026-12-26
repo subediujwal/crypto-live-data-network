@@ -31,7 +31,7 @@ async function post(path,{timeoutMs=15000,headers={}}={}){
   if(!response.ok){
    const detail=body.detail;
    const message=detail?.error||detail?.message||(typeof detail==="string"?detail:"Request failed (HTTP "+response.status+")");
-   const error=new Error(message);error.status=response.status;error.activeScan=detail?.active_scan;throw error;
+   const error=new Error(message);error.status=response.status;error.activeScan=detail?.active_scan;error.retryAfter=Number(response.headers.get("Retry-After")||detail?.retry_after_seconds||detail?.retry_after||0);throw error;
   }
   return body;
  }catch(error){
@@ -519,8 +519,160 @@ $("coin-research-back").addEventListener("click",()=>{window.history.pushState({
 $("coin-research-chart-range").addEventListener("change",()=>drawCoinResearchCandles(coinResearchHistorySection||{status:"unavailable"}));
 window.addEventListener("resize",()=>{if(document.body.dataset.view==="coin-research"&&coinResearchHistoryRows.length>1)drawCoinResearchCandles(coinResearchHistorySection||{status:"unavailable"});});
 
+const PRIVATE_MEMORY_BASE="/api/v1/private-memory";
+let privateMemoryWorkspaceReady=false;
+let privateMemoryLoading=false;
+let privateMemoryEditingId=null;
+
+async function privateMemoryRequest(path,options={}){
+ const method=String(options.method||"GET").toUpperCase();
+ const headers={Accept:"application/json"};
+ if(options.body!==undefined){headers["Content-Type"]="application/json";}
+ if(["POST","PATCH","DELETE"].includes(method)){headers["X-CLDN-Memory-Request"]="1";}
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),15000);
+ try{
+  const response=await fetch(API+PRIVATE_MEMORY_BASE+path,{
+   method,cache:"no-store",credentials:"same-origin",headers,signal:controller.signal,
+   body:options.body===undefined?undefined:JSON.stringify(options.body)
+  });
+  let payload={};
+  if(response.status!==204){try{payload=await response.json();}catch{}}
+  if(!response.ok){
+   const detail=payload?.detail;
+   const message=typeof detail==="string"?detail:(detail?.message||"Private memory request failed (HTTP "+response.status+").");
+   const error=new Error(message);error.status=response.status;throw error;
+  }
+  return payload;
+ }catch(error){
+  if(error?.name==="AbortError")throw new Error("Private memory request timed out after 15 seconds.");
+  throw error;
+ }finally{clearTimeout(timer);}
+}
+function renderPrivateMemoryEntries(items){
+ const target=$("private-memory-entries");
+ if(!target)return;
+ const rows=Array.isArray(items)?items:[];
+ if(!rows.length){target.innerHTML='<div class="empty">No matching memories are stored.</div>';return;}
+ target.innerHTML=rows.map(item=>{
+  const tags=(Array.isArray(item.tags)?item.tags:[]).map(tag=>'<span class="private-memory-tag">'+safe(tag)+'</span>').join("");
+  const date=item.updated_at?researchDate(item.updated_at):"Timestamp unavailable";
+  const body=safe(item.content).replace(/\r?\n/g,"<br>");
+  return '<article class="private-memory-entry"><div class="private-memory-entry-head"><div><h4>'+safe(item.title)+'</h4><small>Updated '+safe(date)+'</small></div><div class="private-memory-entry-actions"><button type="button" class="outline private-memory-edit" data-memory-edit="'+safe(item.id)+'">Edit</button><button type="button" class="outline private-memory-delete" data-memory-delete="'+safe(item.id)+'">Delete</button></div></div><p>'+body+'</p><div class="private-memory-tags">'+tags+'</div></article>';
+ }).join("");
+}
+async function loadPrivateMemoryEntries(query=""){
+ const target=$("private-memory-entries");
+ if(target)target.innerHTML='<div class="empty">Loading encrypted memories…</div>';
+ try{
+  const result=query
+   ?await privateMemoryRequest("/search",{method:"POST",body:{query,limit:50}})
+   :await privateMemoryRequest("/entries?limit=50&offset=0");
+  renderPrivateMemoryEntries(result.items||[]);
+  const status=$("private-memory-status");
+  if(status)status.textContent="Encrypted memory connected · "+(result.total||0)+" active entries · revision "+(result.revision||0)+".";
+ }catch(error){
+  if(target)target.innerHTML='<div class="empty">Unable to load memories: '+safe(error.message)+'</div>';
+  const status=$("private-memory-status");
+  if(status)status.textContent=error.status===404?"Private memory is hidden until the application is configured for private mode.":error.message;
+ }
+}
+async function loadPrivateMemoryWorkspace(){
+ if(privateMemoryLoading)return;
+ privateMemoryLoading=true;
+ const status=$("private-memory-status");
+ if(status)status.textContent="Checking private encrypted storage…";
+ try{
+  const result=await privateMemoryRequest("/status");
+  if(!result.enabled){
+   if(status)status.textContent=result.message||"Private memory storage is not configured. No unencrypted fallback is used.";
+   $("private-memory-entries").innerHTML='<div class="empty">Configure the server-side storage token and encryption key before saving memories.</div>';
+   privateMemoryWorkspaceReady=false;
+   return;
+  }
+  privateMemoryWorkspaceReady=true;
+  await loadPrivateMemoryEntries();
+ }catch(error){
+  privateMemoryWorkspaceReady=false;
+  if(status)status.textContent=error.status===404?"Private memory is available only when APP_ACCESS_MODE=private.":error.message;
+  $("private-memory-entries").innerHTML='<div class="empty">Private memory is unavailable. Check owner authentication and server-side configuration.</div>';
+ }finally{privateMemoryLoading=false;}
+}
+async function savePrivateMemory(){
+ const title=$("private-memory-title"),content=$("private-memory-content"),tags=$("private-memory-tags");
+ const button=$("private-memory-save"),status=$("private-memory-save-status");
+ if(!privateMemoryWorkspaceReady){status.textContent="Private memory storage is not ready.";return;}
+ if(!title.value.trim()||!content.value.trim()){status.textContent="Enter a title and memory content.";return;}
+ button.disabled=true;status.textContent="Saving to encrypted storage…";
+ try{
+  const payload={title:title.value.trim(),content:content.value.trim(),tags:tags.value.split(",").map(value=>value.trim()).filter(Boolean)};
+  const editingId=privateMemoryEditingId;
+  const path=editingId?"/entries/"+encodeURIComponent(editingId):"/entries";
+  await privateMemoryRequest(path,{method:editingId?"PATCH":"POST",body:payload});
+  title.value="";content.value="";tags.value="";
+  privateMemoryEditingId=null;
+  $("private-memory-save").textContent="Save encrypted memory";
+  $("private-memory-form-heading").textContent="Create a memory";
+  $("private-memory-cancel-edit").hidden=true;
+  status.textContent=editingId?"Memory updated in encrypted storage.":"Memory saved to encrypted storage.";
+  await loadPrivateMemoryEntries();
+ }catch(error){status.textContent=error.message;}
+ finally{button.disabled=false;}
+}
+if($("private-memory-save"))$("private-memory-save").addEventListener("click",savePrivateMemory);
+if($("private-memory-search-button"))$("private-memory-search-button").addEventListener("click",()=>{
+ const query=$("private-memory-search").value.trim();
+ if(query.length>=2)loadPrivateMemoryEntries(query);
+ else loadPrivateMemoryEntries();
+});
+if($("private-memory-search"))$("private-memory-search").addEventListener("keydown",event=>{
+ if(event.key==="Enter"){event.preventDefault();$("private-memory-search-button").click();}
+});
+if($("private-memory-cancel-edit"))$("private-memory-cancel-edit").addEventListener("click",()=>{
+ privateMemoryEditingId=null;
+ $("private-memory-title").value="";
+ $("private-memory-content").value="";
+ $("private-memory-tags").value="";
+ $("private-memory-save").textContent="Save encrypted memory";
+ $("private-memory-form-heading").textContent="Create a memory";
+ $("private-memory-cancel-edit").hidden=true;
+ $("private-memory-save-status").textContent="Edit cancelled.";
+});
+if($("private-memory-entries"))$("private-memory-entries").addEventListener("click",async event=>{
+ const editButton=event.target.closest("[data-memory-edit]");
+ if(editButton&&privateMemoryWorkspaceReady){
+  editButton.disabled=true;
+  try{
+   const item=await privateMemoryRequest("/entries/"+encodeURIComponent(editButton.dataset.memoryEdit));
+   $("private-memory-title").value=item.title||"";
+   $("private-memory-content").value=item.content||"";
+   $("private-memory-tags").value=Array.isArray(item.tags)?item.tags.join(", "):"";
+   privateMemoryEditingId=item.id;
+   $("private-memory-save").textContent="Update encrypted memory";
+   $("private-memory-form-heading").textContent="Edit memory";
+   $("private-memory-cancel-edit").hidden=false;
+   $("private-memory-save-status").textContent="Editing selected memory.";
+   $("private-memory-title").focus();
+  }catch(error){
+   const status=$("private-memory-status");if(status)status.textContent=error.message;
+  }finally{editButton.disabled=false;}
+  return;
+ }
+ const button=event.target.closest("[data-memory-delete]");
+ if(!button||!privateMemoryWorkspaceReady)return;
+ if(!window.confirm("Remove this memory from the current encrypted snapshot? Earlier encrypted Git history is retained."))return;
+ button.disabled=true;
+ try{
+  await privateMemoryRequest("/entries/"+encodeURIComponent(button.dataset.memoryDelete),{method:"DELETE"});
+  if(privateMemoryEditingId===button.dataset.memoryDelete)$("private-memory-cancel-edit").click();
+  await loadPrivateMemoryEntries();
+ }catch(error){const status=$("private-memory-status");if(status)status.textContent=error.message;button.disabled=false;}
+});
+
+
 const RESOURCE_ITEMS=[
- {id:"hourly-research",title:"Hourly Research",description:"Scheduled BTC, ETH, BNB, XRP and SOL reports",icon:"◷",keywords:"hourly background research report"},
+ {id:"private-memory",title:"Private AI Memory",description:"Encrypted owner-only notes and reusable project context",icon:"⌘",keywords:"private memory encrypted notes saved context workspace"},
+ {id:"hourly-research",title:"Hourly Research",description:"On-demand cached BTC, ETH, BNB, XRP and SOL reports",icon:"◷",keywords:"hourly on-demand research snapshot report"},
  {id:"futures-research",title:"Binance Futures Research",description:"Funding, open interest, taker flow and order-book evidence",icon:"⌁",keywords:"binance futures funding open interest taker flow derivatives research"},
  {id:"futures-market-scanner",title:"USD-M Futures Market Scanner",description:"Owner-only top-50/100 15m, 1h and 4h research candidates",icon:"⌗",keywords:"binance futures whole market scanner buy sell research candidates"},
  {id:"overview",title:"Market Overview",description:"Bitcoin, Ethereum and platform status",icon:"◫",keywords:"overview price snapshot status"},
@@ -718,6 +870,64 @@ async function loadFuturesResearch(){
 }
 let futuresScanInProgress=false;
 let futuresScanPollTimer=null;
+let futuresScanAutoLoopEnabled=false;
+let futuresScanAutoLoopTimer=null;
+let futuresScanAutoLoopNextAt=0;
+const FUTURES_SCAN_AUTO_LOOP_BUFFER_SECONDS=60;
+
+function setFuturesScanStartVisible(visible){
+ const button=$("futures-scan-start");if(button)button.hidden=!visible;
+}
+function setFuturesScanAutoLoopEnabled(enabled){
+ futuresScanAutoLoopEnabled=Boolean(enabled);
+ const stopButton=$("futures-scan-stop");if(stopButton)stopButton.hidden=!futuresScanAutoLoopEnabled;
+ if(futuresScanAutoLoopEnabled)setFuturesScanStartVisible(false);
+}
+function clearFuturesScanAutoLoopTimer(){
+ if(futuresScanAutoLoopTimer){clearTimeout(futuresScanAutoLoopTimer);futuresScanAutoLoopTimer=null;}
+ futuresScanAutoLoopNextAt=0;
+}
+function restoreFuturesScanControls(){
+ const button=$("futures-scan-start"),pairs=$("futures-scan-pairs");
+ if(button){button.disabled=false;button.textContent="Start continuous USD-M scan ↗";}
+ if(pairs)pairs.disabled=futuresScanAutoLoopEnabled||futuresScanInProgress;
+ setFuturesScanStartVisible(!futuresScanAutoLoopEnabled&&!futuresScanInProgress);
+ const stopButton=$("futures-scan-stop");if(stopButton)stopButton.hidden=!futuresScanAutoLoopEnabled;
+}
+function stopFuturesScanAutoLoop(message){
+ clearFuturesScanAutoLoopTimer();setFuturesScanAutoLoopEnabled(false);
+ if(!futuresScanInProgress)restoreFuturesScanControls();
+ if(message){const status=$("futures-scan-job-status");if(status)status.textContent=message;}
+}
+function scheduleNextFuturesScanCycle(cooldownSeconds=0,upstreamStatus=null){
+ if(!futuresScanAutoLoopEnabled)return;
+ clearFuturesScanAutoLoopTimer();
+ const providerWait=Math.max(0,Number(cooldownSeconds)||0);
+ const totalWait=providerWait+FUTURES_SCAN_AUTO_LOOP_BUFFER_SECONDS;
+ futuresScanAutoLoopNextAt=Date.now()+totalWait*1000;
+ setFuturesScanStartVisible(false);
+ const tick=()=>{
+  if(!futuresScanAutoLoopEnabled){clearFuturesScanAutoLoopTimer();return;}
+  const remaining=Math.max(0,Math.ceil((futuresScanAutoLoopNextAt-Date.now())/1000));
+  if(remaining<=0){
+   clearFuturesScanAutoLoopTimer();
+   const status=$("futures-scan-job-status");
+   if(status)status.textContent="Automatic USD-M Futures scan starting…";
+   startFuturesScan({automatic:true});return;
+  }
+  const minutes=Math.floor(remaining/60),seconds=remaining%60;
+  const wait=minutes?minutes+"m "+String(seconds).padStart(2,"0")+"s":seconds+"s";
+  const status=$("futures-scan-job-status");
+  if(status)status.textContent=(providerWait>0?"FUTURES COOLDOWN + 60s SAFETY WAIT":"NEXT USD-M SCAN IN 60s")+
+   " · next scan in "+wait+(upstreamStatus?" · last provider restriction HTTP "+upstreamStatus:"");
+  const stopButton=$("futures-scan-stop");if(stopButton)stopButton.hidden=false;
+  futuresScanAutoLoopTimer=setTimeout(tick,1000);
+ };
+ tick();
+}
+async function getFuturesScanCooldown(){
+ return await get("/api/v1/scanner/futures/cooldown");
+}
 
 function updateFuturesScanBudget(){
  const pairs=Number($("futures-scan-pairs")?.value||50);
@@ -830,8 +1040,9 @@ async function pollFuturesScanJob(scanId,startedAt){
  if(!futuresScanInProgress)return;
  const status=$("futures-scan-job-status"),button=$("futures-scan-start");
  if(Date.now()-startedAt>20*60*1000){
-  futuresScanInProgress=false;if(button){button.disabled=false;button.textContent="Start USD-M scan ↗";}if($("futures-scan-pairs"))$("futures-scan-pairs").disabled=false;
-  status.textContent="Polling stopped after 20 minutes. The job may still be running; scan ID: "+scanId;
+  futuresScanInProgress=false;
+  stopFuturesScanAutoLoop("Polling stopped after 20 minutes. The job may still be running; reconnect using scan ID "+scanId+".");
+  restoreFuturesScanControls();
   return;
  }
  try{
@@ -840,55 +1051,95 @@ async function pollFuturesScanJob(scanId,startedAt){
   if(job.state==="completed"){
    const result=await get("/api/v1/scanner/scans/"+encodeURIComponent(scanId)+"/result");
    renderFuturesScanReport(result,scanId);
-   futuresScanInProgress=false;if(button){button.disabled=false;button.textContent="Start USD-M scan ↗";}if($("futures-scan-pairs"))$("futures-scan-pairs").disabled=false;
+   futuresScanInProgress=false;
+   if(futuresScanAutoLoopEnabled){
+    if(button){button.disabled=true;button.textContent="Waiting for next scan…";}
+    try{
+     const cooldown=await getFuturesScanCooldown();
+     scheduleNextFuturesScanCycle(cooldown.active?cooldown.retry_after_seconds:0,cooldown.upstream_status);
+    }catch(error){
+     stopFuturesScanAutoLoop("Automatic Futures scanning paused because the saved cooldown could not be verified: "+String(error.message||error));
+    }
+   }else{
+    restoreFuturesScanControls();
+   }
    return;
   }
   if(job.state==="failed"||job.state==="cancelled"){
-   futuresScanInProgress=false;if(button){button.disabled=false;button.textContent="Start USD-M scan ↗";}if($("futures-scan-pairs"))$("futures-scan-pairs").disabled=false;
-   status.textContent="Futures scan "+job.state+": "+(job.error?.message||job.error_message||"No result was produced.")+" · scan ID "+scanId;
+   futuresScanInProgress=false;
+   stopFuturesScanAutoLoop("Futures scan "+job.state+": "+(job.error?.message||job.error_message||"No result was produced.")+" · scan ID "+scanId);
+   restoreFuturesScanControls();
    return;
   }
   status.textContent=String(job.state||"queued").toUpperCase()+" · "+String(progress.stage||"starting")+" · "+Number(progress.completed||0)+"/"+Number(progress.total||0)+" · scan "+scanId;
   futuresScanPollTimer=setTimeout(()=>pollFuturesScanJob(scanId,startedAt),2500);
  }catch(error){
-  futuresScanInProgress=false;if(button){button.disabled=false;button.textContent="Start USD-M scan ↗";}if($("futures-scan-pairs"))$("futures-scan-pairs").disabled=false;
-  status.textContent="Unable to read Futures scan job: "+String(error.message||error)+" · scan ID "+scanId;
+  futuresScanInProgress=false;
+  stopFuturesScanAutoLoop("Unable to read Futures scan job: "+String(error.message||error)+" · scan ID "+scanId);
+  restoreFuturesScanControls();
  }
 }
 
-async function startFuturesScan(){
+async function startFuturesScan({automatic=false}={}){
  const button=$("futures-scan-start"),status=$("futures-scan-job-status");
  if(!button||!status||futuresScanInProgress)return;
+ if(!automatic)setFuturesScanAutoLoopEnabled(true);
+ if(automatic&&!futuresScanAutoLoopEnabled)return;
  const pairs=Number($("futures-scan-pairs")?.value||50);
  const budget=pairs===100?642:342;
  const params=new URLSearchParams({
   max_pairs:String(pairs),candle_limit:"100",request_weight_budget:String(budget),benchmark_symbol:"BTCUSDT"
  });
  const requestKey=window.crypto?.randomUUID?window.crypto.randomUUID():"usdm-"+Date.now()+"-"+Math.random().toString(36).slice(2);
- button.disabled=true;button.textContent="Queueing scan…";
+ button.disabled=true;button.textContent="Checking cooldown…";
  const pairSelect=$("futures-scan-pairs");if(pairSelect)pairSelect.disabled=true;
- status.textContent="Submitting an on-demand owner-only scan. No market-data request is made until the job worker claims it.";
+ setFuturesScanStartVisible(!futuresScanAutoLoopEnabled);
  const summary=$("futures-scan-summary");if(summary)summary.hidden=true;
  const resultsNode=$("futures-scan-results");if(resultsNode)resultsNode.innerHTML='<div class="empty">Waiting for completed scan evidence…</div>';
- if(futuresScanPollTimer)clearTimeout(futuresScanPollTimer);
+ if(futuresScanPollTimer){clearTimeout(futuresScanPollTimer);futuresScanPollTimer=null;}
  try{
+  status.textContent="Checking the persisted USD-M Futures cooldown before queueing. No exchange request is made by this check.";
+  const cooldown=await getFuturesScanCooldown();
+  if(!futuresScanAutoLoopEnabled){
+   restoreFuturesScanControls();
+   status.textContent="Automatic Futures scanning stopped before a new job was queued.";
+   return;
+  }
+  if(cooldown.active){
+   button.disabled=false;button.textContent="Waiting for cooldown…";
+   scheduleNextFuturesScanCycle(cooldown.retry_after_seconds,cooldown.upstream_status);
+   return;
+  }
+  button.textContent="Queueing USD-M scan…";
+  status.textContent="Submitting an on-demand owner-only Futures scan. The worker will collect market data only after the job is claimed.";
   const job=await post("/api/v1/scanner/futures/scan?"+params.toString(),{headers:{"Idempotency-Key":requestKey}});
   if(!job.scan_id)throw new Error("The API accepted no scan ID.");
   futuresScanInProgress=true;
-  button.textContent="Scan running…";
+  button.disabled=true;button.textContent="Scan running…";
   status.textContent="Queued · scan "+job.scan_id;
   await pollFuturesScanJob(job.scan_id,Date.now());
  }catch(error){
   if(error.status===409&&error.activeScan?.scanner_type==="binance_usdm_futures"&&error.activeScan.scan_id){
-   futuresScanInProgress=true;button.textContent="Scan running…";
+   futuresScanInProgress=true;button.disabled=true;button.textContent="Scan running…";
    status.textContent="An existing Futures scan is active; reconnecting to its progress.";
    await pollFuturesScanJob(error.activeScan.scan_id,Date.now());
    return;
   }
-  button.disabled=false;button.textContent="Start USD-M scan ↗";if(pairSelect)pairSelect.disabled=false;
-  status.textContent=error.status===409
-   ?"Another scanner job is active. Wait for it to finish before starting the Futures scan."
-   :"Futures scan not started: "+String(error.message||error)+". This endpoint requires private owner mode and both explicit data-use gates.";
+  if(error.status===429){
+   try{
+    const cooldown=await getFuturesScanCooldown();
+    const wait=Math.max(cooldown.active?cooldown.retry_after_seconds:0,error.retryAfter||0);
+    button.disabled=false;button.textContent="Waiting for rate limit…";
+    scheduleNextFuturesScanCycle(wait,cooldown.upstream_status||null);
+    return;
+   }catch(cooldownError){
+    stopFuturesScanAutoLoop("Automatic Futures scanning paused because rate-limit/cooldown state could not be verified: "+String(cooldownError.message||cooldownError));
+    restoreFuturesScanControls();
+    return;
+   }
+  }
+  stopFuturesScanAutoLoop("Futures scan not started: "+String(error.message||error)+". This endpoint requires private owner mode, both explicit data-use gates and healthy storage.");
+  restoreFuturesScanControls();
  }
 }
 
@@ -964,6 +1215,7 @@ function openResource(id){
  const results=$("global-search-results");if(results)results.hidden=true;
  window.scrollTo({top:0,behavior:"smooth"});
  if(id==="hourly-research")loadHourlyResearch();
+ if(id==="private-memory")loadPrivateMemoryWorkspace();
  if(id==="futures-research"){$("futures-research-status").textContent="Ready. Press Load Futures research to request a fresh snapshot; no data is fetched automatically.";}
  if(id==="futures-market-scanner"){$("futures-scan-job-status").textContent="On-demand only. Requires private owner mode and explicit data-use clearance; no scan is started automatically.";updateFuturesScanBudget();}
  if(id==="market-signals")$("market-signal-status").textContent="Ready. Enter a Binance Spot pair and request a source-verified three-timeframe report.";
@@ -976,6 +1228,7 @@ function openResource(id){
 }
 if($("futures-run"))$("futures-run").addEventListener("click",loadFuturesResearch);
 if($("futures-scan-start"))$("futures-scan-start").addEventListener("click",startFuturesScan);
+if($("futures-scan-stop"))$("futures-scan-stop").addEventListener("click",()=>stopFuturesScanAutoLoop(futuresScanInProgress?"Automatic repeat stopped. The current Futures scan will finish; no next scan will be queued.":"Automatic Futures scanning stopped."));
 if($("futures-scan-results"))$("futures-scan-results").addEventListener("click",event=>{
  const button=event.target.closest("[data-run-futures-backtest]");
  if(!button)return;

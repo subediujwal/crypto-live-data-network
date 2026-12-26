@@ -12,7 +12,7 @@ Build a source-aware cryptocurrency market-data, analytics, research, and decisi
 
 - GitHub repository: https://github.com/subediujwal/crypto-live-data-network
 - Default branch observed: `main`
-- Repository visibility observed by connected GitHub integration: private
+- Repository visibility: public (owner intentionally changed it on 2026-12-26; public visibility is intentional, but secret exposure must still be audited).
 - Production API/dashboard URL recorded in README: https://crypto-live-data-network-api.onrender.com
 - Render service is documented as Free plan; re-check current limits and service state before relying on them.
 
@@ -1651,3 +1651,116 @@ Known gaps:
 - No provider requests, environment changes, merge or deployment.
 
 - Extended the same navigation audit to all resource-menu views. It found the existing Spot `market-scanner` was also omitted from the single-view CSS allow-list; added its selector and a regression assertion. The API Docs menu item is a documentation action rather than an in-page section and is intentionally not included in this visibility list.
+
+
+## 2026-12-26 — SQLite scan-job corruption recovery continuation
+
+The stale recovery PR was found to be based eight commits behind current main, so a new branch was created from the latest main containing the one-tap continuous scanner. The new branch narrows quarantine to confirmed SQLite corruption/not-a-database errors, preserves database/WAL/SHM evidence, keeps storage-backed routes fail-closed, separates read-only storage from worker availability, and guards direct provider paths against missing persistent cooldown storage. Generic disk I/O errors are explicitly preserved without quarantine. Exact-head test run 51962442525 is pending at the time of this record; do not claim verification until the latest test and migration workflows complete. No production merge/deploy or provider enablement occurred.
+
+
+## 2026-12-26 — SQLite recovery final verification and PR #235
+
+- Reconciled feature branch: `fix/sqlite-corruption-recovery-20261226`, based on latest main `bebb6355be0e75ca32a111a3af92e9c910934be9`; final verified head before these documentation-only updates: `9a9bf32fa4a87382bf726b2c4e62f8fb9126e743`.
+- Exact-head GitHub Actions Tests run `51962536654`: PASS. Backend suite: 657 passed, 6 skipped, 5 warnings. Coin-comparison regressions: 53 passed, 5 warnings. JavaScript syntax checks and frontend market-data regression step passed.
+- PostgreSQL scan-job migrations workflow run `51962438739`: PASS on code commit `663451952a2a28b10206512b78775afc71bf9a34`; subsequent commits through `9a9bf32...` were documentation-only.
+- Draft PR #235 opened and confirmed mergeable against main: https://github.com/subediujwal/crypto-live-data-network/pull/235. It has not been merged.
+- Stale duplicate PRs #197 and #226 were closed with comments pointing to PR #235. No production merge/deploy, provider enablement, live exchange request, paid resource, credential or order execution occurred.
+- Next step is owner review of draft PR #235. Do not merge or deploy until explicit owner approval. Afterward, continue with provider-use rights, private AI memory private-repository prerequisite, live permitted data verification and remaining dashboard/device checks.
+
+
+## 2026-12-26 — Futures scanner stack consolidation and continuous loop
+
+- Audited current main against the open Futures PR stack. Main already contains the private USD-M Futures scan-job backend, checkpointable candle scanner, quality-gated signal pipeline, dashboard panel, new-tab Futures chart links, point-in-time backtester, and request-weight budgeting. Core scanner files on PR #199 are byte-identical to main; the default request-weight formula and pair-count tests are already present.
+- Closed superseded PRs #160, #170, #171, #172, #175 and #199 with rationale. #160's synchronous duplicate scanner was replaced by the existing durable job pipeline; #170's dashboard is already on main; #171/#175 are older backtester copies; #172 modifies a legacy offline module not used by the active API/dashboard backtest path; #199's core files and budget logic are already on main.
+- Found a remaining UX gap: the existing one-tap continuous loop applies to Binance Spot only. The Futures dashboard on main previously ran a single job per click. New feature branch `feat/usdm-futures-continuous-scan-20261226` is stacked on PR #235's SQLite recovery branch. It adds a user-started continuous Futures loop, explicit Stop control, persisted `binance_futures` cooldown read endpoint, and a 60-second buffer after cooldown expiry. It does not start on page load; it stops if cooldown/storage/provider gates cannot be verified.
+- Added `GET /api/v1/scanner/futures/cooldown`, private-only and gated by both Futures environment flags. It reads persisted cooldown state only and performs no exchange request. The UI checks this before queueing and after each completed job; active cooldown plus 60 seconds is waited out before the next job. A 429 response also respects Retry-After plus the safety buffer. A failed job, timeout, revoked gate or unreadable cooldown stops the loop.
+- Fixed same-origin CSRF validation: the scanner POST helper already sends `X-Requested-With: XMLHttpRequest`, but the server previously rejected same-origin Origin values unless they were also in the external CORS allowlist. The helper now accepts an exact request-origin match while still rejecting unlisted cross-origin and cross-site requests.
+- Exact code head before docs-only updates: `037854594a1a55290b93401d276e9cf4896034b9`. Actions Tests run `51963905141`: PASS — 663 backend passed, 6 skipped, 5 warnings; 53 coin-comparison passed, 5 warnings; 46 frontend tests passed; JavaScript syntax passed. PostgreSQL migration run `51963895259`: PASS on code commit `4917f8717a26f2869d185ca904dbbc3ab4af2faf`; no database schema changes were introduced by later UI/test/documentation commits.
+- New branch is not merged or deployed. It depends on PR #235 being reviewed/merged first. Provider flags remain disabled by default and no live Binance request was made. The repository is intentionally public per owner instruction; the inspected `.env.example` contains only a placeholder and `.gitignore` excludes `.env` and local SQLite state. GitHub secret-scanning alert status could not be queried through the connected GitHub tool, so a full platform secret-scan status is unverified.
+
+
+## Final code verification update — 2026-12-26
+
+- Latest code head before this documentation-only sync: `80054471c01b1ba57505741be4113e77e557d396`.
+- Exact-head Actions Tests run `51964246803`: PASS — 663 backend tests passed, 6 skipped, 5 warnings; 53 coin-comparison tests passed, 5 warnings; 46 frontend tests passed; JavaScript syntax passed.
+- PostgreSQL migration workflow `51963895259`: PASS on code commit `4917f8717a26f2869d185ca904dbbc3ab4af2faf`. No database schema changes were introduced by later UI/test/documentation commits.
+- The Stop-before-queue race is fixed: if the owner stops while the cooldown check is in flight, the browser returns without submitting another job.
+- The continuous loop is browser-session-only: keep the tab open; reload/close ends the loop. It is not a background scheduler. Render Free local SQLite remains ephemeral, so a restart/spin-down can lose persisted cooldown and scan history; durable storage is still a release blocker.
+
+
+## PR #236 disposition — 2026-12-26
+
+- Draft PR #236 is open and confirmed mergeable against its base branch: https://github.com/subediujwal/crypto-live-data-network/pull/236.
+- PR #236 is intentionally stacked on draft PR #235; it must not be retargeted/merged to main until #235 is owner-approved and merged. A dependency comment was added to PR #235.
+- Neither PR is merged. No production deploy or provider enablement occurred.
+
+
+## Final stacked PR verification — 2026-12-26
+
+- PR #236 is open, draft and mergeable against the PR #235 feature branch: https://github.com/subediujwal/crypto-live-data-network/pull/236. It depends on PR #235 and must not be merged directly to main first.
+- Exact branch head before this documentation-only sync: `641cbecc561eae5089eb913f15edfdd526aa9274`.
+- Actions Tests run `51964547424`: PASS — 663 backend passed, 6 skipped, 5 warnings; 53 coin-comparison passed, 5 warnings; 46 frontend tests passed; JS syntax passed.
+- Futures backtest/scanner API integration run `51964547391`: PASS — 54 focused tests passed and the complete 663-test backend suite passed.
+- PostgreSQL scan-job migration run `51964547501`: PASS — migrations, SQLite/PostgreSQL outage/concurrency checks, schema constraints and idempotent rerun all passed.
+- No code changes after `641cbecc...` are planned in this session; this sync is documentation-only. No merge/deploy/provider enablement/live exchange request occurred.
+
+
+## Render production configuration audit — 2026-12-26
+
+- Backend Render web service is on the Free plan, branch `main`, auto-deploy off, and currently live on commit `bebb6355be0e75ca32a111a3af92e9c910934be9` (PR #234 one-tap Binance Spot scanner). PR #235 and PR #236 are not deployed.
+- Direct service-level environment variable names include APP_ACCESS_MODE, APP_ACCESS_USERNAME, APP_ACCESS_PASSWORD, BINANCE_DATA_ACCESS_ENABLED and UNIVERSE_SCAN_BINANCE_ENABLED. Values were not read. The service-level listing did not show SCAN_JOB_STORAGE, BINANCE_USDM_FUTURES_SCAN_ENABLED, BINANCE_USDM_FUTURES_DATA_USE_CLEARED or AI_MEMORY_* keys; linked environment-group variables are not included in this listing, so their presence/values remain unverified.
+- With no verified durable storage selection, the code defaults scan-job persistence to local SQLite. Render Free local filesystem is ephemeral; restart/spin-down can lose scan jobs and provider cooldown state. Do not claim restart-safe persistence.
+- The separate Render static dashboard service is configured to deploy branch `website` from the excluded repository `subediujwal/New-research`, with auto-deploy on. Its source was not inspected or modified. This is a deployment-source mismatch with the authoritative repository; do not change it or deploy it without explicit owner approval.
+- No Render environment values were read or changed; no deployment was triggered. The production API service's current main deployment is the only verified live backend release.
+
+
+## ChatGPT integration path audit — 2026-12-26
+
+- Current OpenAI Help Center documentation says custom GPT Actions retired on 2026-12-11 across all ChatGPT plans. Do not build a new GPT Action as the primary integration path.
+- Current custom MCP server connections/full MCP support are documented for ChatGPT Business and Enterprise/Edu workspaces on ChatGPT web, not as a standard personal Plus upgrade. Custom MCP connection setup is web-only; do not promise setup in the iPhone app. Confirm the user's workspace eligibility before claiming direct ChatGPT connectivity.
+- A custom MCP server must expose a public HTTPS endpoint using streamable HTTP (typically /mcp) or use Secure MCP Tunnel. OpenAI's developer docs recommend testing tools with MCP Inspector and validating auth, schemas and result payloads before connecting.
+- Current main has no ChatGPT-facing MCP server or custom integration. FastAPI's ordinary OpenAPI docs do not equal a connected ChatGPT app. app/exchanges/coinlore_mcp.py is an outbound client to CoinLore's MCP service, not a server for ChatGPT; its 900-second cache is not suitable as a scalping live-data source.
+- Recommended design: read-only MCP tools for fresh market snapshot, coin search/profile, Futures research, completed scan results, data freshness/quality and provider provenance. No trade execution, order placement or memory writes. Add authenticated access and rate limits; host on the existing service only if technically safe and free. Test with MCP Inspector before user setup.
+- Owner must have an eligible Business or Enterprise/Edu workspace and use ChatGPT web to connect/test the custom MCP server. A regular personal subscription should not be purchased solely on the assumption that it enables this integration. No connector was created or connected in this session.
+
+
+## Provider-use and redistribution review — 2026-12-26
+
+- Reviewed current official Binance API Market Data Terms (version 1.0, updated 2026-12-04): https://bin.bnbstatic.com/static/cms/cg08ou2ak0tn7mcplvfg/file/357e770240217327e18cb0709bffb5012253c00efaa7b52eb96add4d2fdb99c9.pdf . They state API market datasets are CC BY-NC-SA 4.0, govern derived charts/models/indicators, restrict use to listed non-commercial/research purposes, prohibit hosting/repackaging/reselling datasets or derivative feeds, require attribution and same license for redistributed derivative work, and require compliance with rate limits/automated access rules. These terms create a material unresolved question for a cloud-hosted API that relays data/derived outputs to ChatGPT, even if this is a personal non-commercial tool.
+- Reviewed Binance Vision Dataset Terms v1.1, updated 2026-12-21: https://github.com/binance/binance-public-data/blob/master/TERMS_AND_CONDITIONS.md . Those terms apply specifically to Binance Vision datasets and distinguish personal trading on one's own account from distributing data/results to third parties; they are not automatically interchangeable with the separate API Market Data Terms.
+- Binance Spot docs confirm the unauthenticated market-data-only host data-api.binance.vision for public Spot endpoints; this is technical endpoint availability, not a blanket redistribution license: https://github.com/binance/binance-spot-api-docs/blob/master/faqs/market_data_only.md .
+- Reviewed Bybit API Terms: https://www.bybit.com/common-static/compliance/legal/BYBIT/df1923006718fbba8ba70d7d762b9866.pdf . They prohibit repackaging/reselling API or Service Data and commercially exploiting APIs; API rights are limited, revocable and non-transferable. Do not treat a free public endpoint as blanket permission to host or relay Bybit data.
+- These documents are not a legal opinion and may have scope distinctions by product, entity, jurisdiction and endpoint. Do not conclude that the project is prohibited; instead, keep data-use gates disabled until the owner/provider confirms that this exact private, personal, non-commercial, ChatGPT-assisted processing architecture is permitted, or redesign it so data stays in the owner's own client/session and is not redistributed/hosted.
+- No provider requests were made in this review; no gates or environment variables were changed. Do not enable Binance Spot, Binance USD-M Futures or Bybit providers based only on the fact that endpoints are technically public.
+
+
+## Render Free durability — official platform limit (2026-12-26)
+
+- Render's official Free plan documentation: https://render.com/docs/free . Free web service filesystems are ephemeral; SQLite/local file changes are lost on restart, redeploy or spin-down. Free web services cannot attach persistent disks. Free Postgres is 1 GB, expires after 30 days and has no backups; Free Key Value is memory-only and loses state on restart.
+- This confirms that the current Free backend cannot guarantee durable SQLite scan-job records or provider cooldowns across service restarts. No permanent zero-cost Render-managed datastore is available in the documented Free tiers. Do not describe scan jobs/cooldowns as restart-safe. No datastore was provisioned or paid for.
+
+
+## USD-M Futures server-side cooldown enforcement — 2026-12-26
+
+- Static review found the browser checked persisted Futures cooldown before queueing, but POST /api/v1/scanner/futures/scan did not independently check it. A direct API caller could bypass the browser guard and create a job while cooldown was active (the adapter still had its own upstream gate, but the job was needlessly queued).
+- Added a mandatory server-side `get_provider_cooldown("binance_futures")` check after storage/worker acquisition and before `create_or_get`. Active cooldown returns HTTP 429 with exact Retry-After and `live_scan_performed=false`; malformed/unavailable cooldown state returns 503 and fails closed. No scan is queued in either case.
+- Added regressions for active 418 cooldown, malformed cooldown state, storage read failure, and updated route test doubles. Existing browser loop remains advisory; server is now authoritative.
+- Exact branch head `469f25523aea5bef18c3d515b534829cd5250607`: Tests run `51968336906` passed (666 backend passed, 6 skipped, 5 warnings; 53 coin-comparison regressions passed; 47 frontend passed; JS syntax passed). Futures integration run `51968336883` passed (57 focused tests plus complete 666-test backend suite). PostgreSQL migrations run `51968336904` passed; duplicate push Tests run `51968332655` passed.
+- Initial test attempt exposed an incomplete CSRF test double missing `get_provider_cooldown`; fixed the fixture and reran successfully. No production deployment or live Binance request.
+
+
+## 2026-12-26 — storage durability UI/API correction
+
+- Updated scanner UI warnings: Render Free has no permanent durable database; local SQLite scan history/cooldowns/checkpoints can disappear on restart, spin-down or redeploy. Removed misleading suggestion that a durable free PostgreSQL option is available.
+- Extended /api/v1/ready with storage_backend, persistence, durability and non-secret durability_warning. SQLite is host-dependent local filesystem; external DB durability remains unverified until backup/retention review.
+- Added readiness metadata tests for SQLite and external DB, plus UI warning regression tests.
+- Exact code-head CI succeeded: Tests run 51969028990; Futures integration 51969028933; PostgreSQL migrations 51969028904. Duplicate push Tests 51969027081 and migration run 51969027100 also succeeded.
+- Closed duplicate stale PR #225 in favor of canonical recovery PR #235. No merge or production deploy.
+
+
+## Private AI memory workspace — PR #237 (2026-12-26)
+
+- Fresh branch `feat/private-ai-memory-workspace-rebased-20261226` carries encrypted GitHub snapshot storage, owner-only CRUD/search/status API, no-store middleware, private-only budgets, website UI and tests.
+- Hardened config to require explicit separate `AI_MEMORY_GITHUB_REPOSITORY`; public project repo name is rejected. Preserved 5 failed-auth attempts/60s. Added CORS PATCH/DELETE + mutation header support.
+- Prior exact code head `327a26066475fa193f0ad2448854811798498b32`: 688 backend passed, 6 skipped, 5 warnings; 53 coin-comparison; 47 frontend; JS syntax; PostgreSQL migration passed. Re-testing after latest base synchronization.
+- No private repo, credentials, real GitHub write, Render change, merge or deploy. Owner setup and explicit deployment approval remain required.

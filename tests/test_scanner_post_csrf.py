@@ -92,6 +92,10 @@ def test_scanner_post_accepts_allowlisted_owner_action_header(monkeypatch):
     calls = []
 
     class Store:
+        def get_provider_cooldown(self, provider):
+            assert provider == "binance_futures"
+            return None
+
         def create_or_get(self, payload, request_key=None):
             calls.append((payload, request_key))
             return {
