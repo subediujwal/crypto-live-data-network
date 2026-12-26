@@ -43,7 +43,7 @@ def _successful_analysis(row):
     return (
         _complete_candle_result(row)
         and isinstance(technical, dict)
-        and technical.get("status") in ("ranked", "hold_no_alignment")
+        and technical.get("status") in ("ranked", "hold_no_alignment", "hold_data_quality")
     )
 
 
