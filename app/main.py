@@ -22,6 +22,7 @@ from app.analysis.coin_identity import resolve_coin_identity
 from app.analysis.universe_scanner import asset_provider_rank, discover_binance_spot_usdt_pairs, screen_spot_universe, select_asset_universe
 from app.analysis.universe_pipeline import analyze_liquidity_shortlist
 from app.analysis.scan_coverage import build_scan_coverage
+from app.analysis.scanner_backtest import run_walk_forward_backtest
 from app.cache import TTLCache
 from app.security import AccessControlMiddleware
 from app.request_budget import GlobalRequestBudgetMiddleware
@@ -2330,6 +2331,53 @@ def get_scanner_job(scan_id: str, response: Response):
     return job
 
 
+
+@app.get("/api/v1/scanner/backtest/{symbol}", tags=["market universe"])
+def get_scanner_backtest(
+    symbol: str,
+    interval: str = Query(default="1h", pattern="^(15m|1h|4h|1d)$"),
+    limit: int = Query(default=500, ge=250, le=500),
+):
+    """Run a bounded long-only walk-forward baseline using Binance Spot history."""
+    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
+        raise HTTPException(status_code=404, detail="Not found.")
+    if not BINANCE_DATA_ACCESS_ENABLED or not UNIVERSE_SCAN_BINANCE_ENABLED:
+        raise HTTPException(status_code=503, detail="Binance backtesting is disabled until provider-use permission is resolved.")
+    normalized_symbol = str(symbol or "").strip().upper()
+    if not re.fullmatch(r"[A-Z0-9]{2,30}USDT", normalized_symbol):
+        raise HTTPException(status_code=422, detail="symbol must be a Binance Spot USDT pair.")
+    try:
+        server_time_ms = binance_adapter.get_server_time_ms(force_refresh=True)
+        symbol_payload = binance_adapter.get_klines(normalized_symbol, interval, limit=limit, server_time_ms=server_time_ms)
+        benchmark_payload = binance_adapter.get_klines("BTCUSDT", interval, limit=limit, server_time_ms=server_time_ms)
+        report = run_walk_forward_backtest(
+            symbol_payload.get("candles", []),
+            benchmark_payload.get("candles", []),
+            symbol=normalized_symbol,
+            interval=interval,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ExchangeDataError as exc:
+        status = exc.status_code if exc.status_code in (403, 418, 429, 451) else 503
+        headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
+        raise HTTPException(status_code=status, detail={
+            "status": "backtest_market_data_unavailable",
+            "provider": "binance_spot",
+            "error": str(exc),
+            "upstream_status": exc.status_code,
+            "retry_after": exc.retry_after,
+        }, headers=headers) from exc
+    report["source"] = {
+        "exchange": "binance_spot",
+        "symbol": normalized_symbol,
+        "benchmark_symbol": "BTCUSDT",
+        "interval": interval,
+        "symbol_received_at": symbol_payload.get("received_at"),
+        "benchmark_received_at": benchmark_payload.get("received_at"),
+        "server_time_ms": server_time_ms,
+    }
+    return JSONResponse(content=report, headers={"Cache-Control": "no-store", "Pragma": "no-cache"})
 
 @app.get("/api/v1/scanner/scans/{scan_id}/result", tags=["market universe"])
 def get_scanner_job_result(scan_id: str):
