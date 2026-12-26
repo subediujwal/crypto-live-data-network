@@ -250,3 +250,11 @@ Build a reliable, secure cryptocurrency market-data and research workspace for C
 
 ---
 
+
+
+## 2026-12-26 — Critical correction: project repository is public
+
+- GitHub metadata now reports subediujwal/crypto-live-data-network as public (private=false), contrary to earlier entries in this document. Earlier repository-is-private statements are historical and stale.
+- The private-ai-memory-store branch exists but inherits public visibility; private-memory/store.enc is absent. No memory data is stored there.
+- The memory storage code's repository-visibility guard correctly rejects this public repository. Do not weaken the guard.
+- Operational storage is blocked until the owner creates a separate private GitHub repository and configures AI_MEMORY_GITHUB_REPOSITORY to that repository. No token, Fernet key, password, memory entry or hosted write has been configured.
