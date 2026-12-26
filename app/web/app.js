@@ -336,7 +336,7 @@ function renderCoinResearchSection(name,section){
  const title=labels[name]||name;
  if(!section||section.status!=="available"){
   const reason=(section?.error||section?.reason||(section?.status==="not_requested"?"Not requested because provider limits or availability stopped further calls.":"No data returned by provider."))+(section?.retry_after?" Retry-After: "+section.retry_after+".":"");
-  return '<article class="coin-research-card"><h3>'+safe(title)+'</h3><p class="research-unavailable">'+safe(reason)+'</p></article>';
+  return '<article class="coin-research-card"><h3>'+safe(title)+'</h3><p class="research-unavailable">'+safe(reason)+'</p><a class="futures-chart-link" href="/coin/'+encodeURIComponent(String(row.symbol||""))+'" target="_blank" rel="noopener">Open candlestick chart ↗</a></article>';
  }
  const raw=section.raw??section.data;
  const object=researchObject(section);
