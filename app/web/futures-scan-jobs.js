@@ -42,7 +42,7 @@ function renderResults(report){
  }));
 }
 async function requestJson(url,options){
- const response=await fetch(url,{cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json",...(options&&options.headers||{})},...(options||{})});
+ const response=await fetch(url,{cache:"no-store",credentials:"same-origin",...(options||{}),headers:{Accept:"application/json",...(options&&options.headers||{})}});
  let body={};try{body=await response.json();}catch(_){}
  if(!response.ok){
   const detail=body.detail;
