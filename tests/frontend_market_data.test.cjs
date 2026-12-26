@@ -635,6 +635,7 @@ test("USD-M whole-market signal scanner is manually triggered and exposes truthf
   assert.match(source, /futures-chart-link/);
   assert.match(source, /24h ticker last price/);
   assert.match(html, /Spot data is never substituted/);
+  assert.match(html, /Derivative analysis is CC BY-NC-SA 4.0/);
   assert.match(cssForTest, /\.futures-scan-results/);
 });
 

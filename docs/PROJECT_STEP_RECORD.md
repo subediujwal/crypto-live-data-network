@@ -1555,3 +1555,5 @@ Known gaps:
 - Reviewed Binance API Market Data Terms v1.0, last updated 4 December 2026. Clauses 4.3, 4.5 and 7.2 raise a written-permission gate for hosting derivative feeds and require attribution/CC BY-NC-SA obligations.
 - The Futures scan endpoint is disabled by default using `BINANCE_FUTURES_SCANNER_ENABLED=false` and requires owner Basic authentication with a strong `APP_ACCESS_PASSWORD` if enabled.
 - No Render environment variables or secrets were changed. Do not enable hosted output without written Binance clearance.
+
+- Updated the homepage attribution note to state the CC BY-NC-SA 4.0 attribution, non-commercial and share-alike conditions explicitly, and added a frontend assertion.
