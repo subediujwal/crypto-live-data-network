@@ -294,3 +294,39 @@ def test_budget_exhaustion_checkpoint_does_not_spend_more_weight_after_restart()
     ).scan(checkpoint=saved["checkpoint"])
     assert resumed["request_budget"]["weight_used"] == used_before_restart
     assert resumed["sections"]["candles"]["budget_skipped_symbol_interval_pairs"] > 0
+
+
+
+def test_resume_rejects_old_ticker_snapshot_before_requesting_more_candles():
+    class SimulatedCrash(RuntimeError):
+        pass
+
+    saved = {}
+    first = FakeFuturesAdapter([market()], [ticker()], kline_rows=kline())
+
+    def interrupt_after_first_interval(checkpoint, progress):
+        saved["checkpoint"] = deepcopy(checkpoint)
+        row = checkpoint["futures_scan"]["results_by_symbol"].get("BTCUSDT")
+        if row and "15m" in row.get("candles", {}):
+            raise SimulatedCrash("stop after first interval")
+
+    try:
+        BinanceFuturesCandleScanner(
+            first, request_weight_budget=46, max_pairs=1, candle_limit=30
+        ).scan(checkpoint_callback=interrupt_after_first_interval)
+    except SimulatedCrash:
+        pass
+    else:
+        raise AssertionError("expected simulated restart")
+
+    saved["checkpoint"]["futures_scan"]["universe_full"]["pairs"][0]["ticker_close_time_ms"] -= 120_000
+    resume_adapter = FakeFuturesAdapter([market()], [ticker()], kline_rows=kline())
+    report = BinanceFuturesCandleScanner(
+        resume_adapter, request_weight_budget=46, max_pairs=1, candle_limit=30
+    ).scan(checkpoint=saved["checkpoint"])
+
+    assert report["status"] == "partial"
+    assert report["coverage"] if "coverage" in report else True
+    assert report["universe"]["coverage"]["resume_ticker_freshness"]["selected_stale"] == 1
+    assert report["results"][0]["candles"]["1h"]["status"] == "not_requested_ticker_unavailable"
+    assert [path for path, _ in resume_adapter.calls] == ["/fapi/v1/time"]
