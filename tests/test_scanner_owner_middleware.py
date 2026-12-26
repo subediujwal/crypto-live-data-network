@@ -139,7 +139,8 @@ def test_analyst_owner_route_reports_missing_auth_configuration(monkeypatch):
         monkeypatch, "/api/v1/analysis/analyst/BTCUSDT", configure=False,
     )
     assert _status(messages) == 503
-    assert b"scanner_owner_auth_not_configured" in messages[0]["body"]
+    response_body = next(message["body"] for message in messages if message["type"] == "http.response.body")
+    assert b"scanner_owner_auth_not_configured" in response_body
     assert not called
 
 
