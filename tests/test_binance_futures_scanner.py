@@ -269,3 +269,18 @@ def test_all_binance_restriction_statuses_stop_without_provider_rotation(status)
     assert report["provider_restriction"]["active"] is True
     assert report["provider_restriction"]["http_status"] == status
     assert adapter.calls == ["/fapi/v1/time"]
+
+
+def test_sell_requires_full_bearish_alignment_and_volume_confirmation():
+    rows = {
+        frame: {"status":"complete","analysis":{
+            "direction":"bearish","trend_direction":"bearish",
+            "momentum_direction":"bearish","relative_volume":1.2,
+            "conflicting_indicators":[],
+        }}
+        for frame in ("15m","1h","4h")
+    }
+    signal = BinanceFuturesSignalScanner._signal(rows)
+    assert signal["direction"] == "SELL"
+    assert signal["score"] >= 90
+    assert set(signal["components"]) == {"trend_alignment","momentum_alignment","relative_volume_support"}

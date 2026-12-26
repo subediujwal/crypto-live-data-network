@@ -25,3 +25,5 @@ Mocked tests do not establish Binance availability or production freshness. A re
 - Added frontend assertions that the Futures panel is manual-trigger only, displays eligible/scanned/coverage/failure counts, has no invented progress percentage, and links to the existing candlestick page. Exact-head CI pending.
 
 - Signal gate hardened to require an aggregate evidence score of at least 90, all three timeframes aligned, per-timeframe relative volume >=0.8, and no opposing breakout/EMA conflict. Regression tests cover this gate.
+
+- Added a bearish SELL setup test and frontend assertions for component score breakdown, per-timeframe trend/momentum, conflicts and chart navigation.

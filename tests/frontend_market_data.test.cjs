@@ -637,3 +637,12 @@ test("USD-M whole-market signal scanner is manually triggered and exposes truthf
   assert.match(html, /Spot data is never substituted/);
   assert.match(cssForTest, /\.futures-scan-results/);
 });
+
+test("Futures signal cards expose component scores, timeframe conflicts and chart navigation", () => {
+  assert.match(source, /componentText/);
+  assert.match(source, /conflicting_indicators/);
+  assert.match(source, /futures-signal-conflicts/);
+  assert.match(source, /trend_direction/);
+  assert.match(source, /momentum_direction/);
+  assert.match(source, /Open candlestick chart/);
+});

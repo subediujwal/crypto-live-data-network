@@ -1541,3 +1541,8 @@ Known gaps:
 ## 2026-12-26 — signal evidence threshold hardening
 - Raised the aggregate evidence score threshold to 90 and added a no-opposing-breakout conflict gate, in addition to full 15m/1h/4h alignment and per-timeframe relative-volume floor.
 - Added regression coverage for weak aggregate volume and conflicting breakout evidence.
+
+## 2026-12-26 — signal explanation and SELL coverage
+- Signal cards now show independent trend/momentum/volume score components, per-timeframe EMA/momentum, conflicting indicator explanations and chart navigation.
+- Added a symmetric bearish SELL regression test.
+- Raised the directional evidence score floor to 90 and require no opposing breakout/EMA conflict.
