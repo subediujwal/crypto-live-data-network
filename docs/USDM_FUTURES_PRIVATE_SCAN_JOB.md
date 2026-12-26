@@ -106,3 +106,23 @@ Private-mode Basic authentication allows five failed attempts per client IP in a
 The Binance USD-M Futures adapter persists HTTP 403/418/429/451 and 5xx cooldown deadlines in the scan-job SQLite database. A new adapter instance reloads the active deadline before any outbound request; if the cooldown store cannot be read or written, provider access fails closed. Cooldown timestamps are absolute UTC epoch milliseconds, not process-local monotonic timestamps.
 
 **Render Free limitation:** this state is only as durable as the local SQLite file. On a free service with ephemeral storage, a spin-down/redeploy or filesystem reset can still remove the database and its cooldown record. This change does not claim cross-redeploy durability and does not add paid storage.
+
+
+## Request-weight budget
+
+When omitted, the USD-M Futures scan budget is derived as 42 + 6 × max_pairs (bounded to the API maximum): 48 units for one pair, 342 for 50 pairs and 642 for 100 pairs. An explicit lower budget is honored and may yield a partial scan; it is not silently raised.
+
+
+## Worker recovery behavior
+
+The worker catches transient scan-store failures during stale-job recovery, job claiming and heartbeat updates. Recovery and claim errors are logged and retried with bounded exponential backoff so the worker thread remains alive. Persistent corruption is separately quarantined and scanner APIs fail closed with HTTP 503.
+
+
+## Corrupt scan-job database recovery
+
+For local SQLite, a startup DatabaseError moves the database and any WAL/SHM sidecars into a timestamped .corrupt-* quarantine file. A fresh database permits the web application to boot, but scanner and Futures research APIs remain disabled with HTTP 503 until owner review. PostgreSQL initialization failures also fail closed; PostgreSQL data is never quarantined as a SQLite file.
+
+
+## Render Free storage limitation
+
+Local SQLite storage on Render Free is ephemeral and may be lost on restart, spin-down or redeploy. A configured PostgreSQL backend is required for cross-redeploy persistence; no paid resource or persistent disk is provisioned automatically.
