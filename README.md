@@ -78,6 +78,10 @@ Recent-trade endpoints mark an observation verified only when the exchange event
 
 The existing Render Web Service is on the Free plan. Free-tier sleep behavior, quotas, and availability limitations apply. No database, paid add-on, or paid plan is configured. Global Coin Search and per-coin research use CoinLore's keyless API. Text search covers names, symbols, slugs and token contract addresses. Exact numeric provider-ID lookup is proposed in PR #86 and is not yet merged into main. The retained Top 10,000 snapshot API is not loaded by the browser. No API credential is required.
 
+## Authentication rate-limit deployment limitation
+
+The login and legacy Basic-auth throttles are process-local and use the ASGI client address. Behind a reverse proxy, that address may identify the proxy rather than the original visitor, causing multiple visitors to share one bucket. The application deliberately does not trust arbitrary `X-Forwarded-For` values; forwarded client identity must not be enabled without an explicit trusted-proxy configuration. Until a trusted proxy chain and distributed limiter are configured and tested, treat this as a shared per-process bucket and a possible owner-availability limitation, not as per-visitor protection.
+
 ## Binance cooldown and scanner auto-loop
 
 Binance Retry-After is parsed as seconds or an HTTP date and provider cooldown state is written to the configured scan-job store. This can survive an application-process restart only while the SQLite database file itself survives. Render's default Free filesystem is ephemeral, so cooldown state is not guaranteed to survive an instance restart, spin-down, or redeploy; durable cross-instance protection requires an owner-approved persistent store, which is not configured. If an attached store cannot be read, Binance access fails closed with HTTP 503. If Binance omits Retry-After, the adapter uses conservative defaults: 120 seconds for HTTP 418, 60 seconds for 429, and 300 seconds for 403/451. While a recorded cooldown is active, further Binance requests are suppressed.
