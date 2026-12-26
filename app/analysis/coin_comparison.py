@@ -119,11 +119,11 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
     evidence = []
     if fresh and len(rows) >= 20 and correlation is not None and selected_relative is not None:
         relative_component = max(0, min(100, 50 + selected_relative * 500))
-        trend_component = 100 if coin_trend == "bullish" and btc_trend != "bullish" else 70 if coin_trend == "bullish" else 30
-        consistency = sum(1 for a,b in zip(coin_returns,btc_returns) if a > b) / len(coin_returns) * 100
+        trend_component = (100 if coin_trend == "bullish" else 0) if coin_trend != btc_trend else 50
+        consistency = sum(1 if a > b else 0.5 if a == b else 0 for a,b in zip(coin_returns,btc_returns)) / len(coin_returns) * 100
         volume_component = max(0, min(100, 50 + ((rows[-1]["coin_volume"] / max(rows[-1]["btc_volume"],1e-12))-1)*10))
-        correlation_component = 50 + correlation * 25
-        volatility_component = 50 if coin_vol is None or btc_vol is None else max(0, min(100, 100 - abs(coin_vol-btc_vol)*1000))
+        correlation_component = 50
+        volatility_component = 50 if coin_vol is None or btc_vol is None else max(0, min(50, 50 - abs(coin_vol-btc_vol)*1000))
         score = round(max(0, min(100, .30*relative_component + .15*trend_component +
                                   .15*consistency + .10*volume_component +
                                   .10*correlation_component + .20*volatility_component)), 1)
