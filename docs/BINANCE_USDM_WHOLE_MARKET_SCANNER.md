@@ -1,6 +1,6 @@
 # Binance USD-M Futures whole-market scan foundation
 
-Status: draft implementation; not connected to a public route or production dashboard.
+Status: connected on `main` to a private owner-only async scan-job route and dashboard panel. Provider gates default to disabled; no live scan is claimed. A one-click continuous repeat loop is on feature branch `feat/usdm-futures-continuous-scan-20261226` (stacked on PR #235), not yet merged/deployed.
 
 ## Scope
 
@@ -91,3 +91,21 @@ The next engineering slice is the private owner-only API/job integration, but it
 
 
 Request-weight source: Binance USDⓈ-M Futures REST API documentation, `GET /fapi/v1/klines` request-weight table and `GET /fapi/v1/ticker/24hr` all-symbol weight: https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data
+
+
+## Current dashboard integration
+
+- Private job creation: `POST /api/v1/scanner/futures/scan` (HTTP 202; asynchronous, idempotent, bounded request-weight budget).
+- Status/result: existing scan-job status and result endpoints. The Futures panel renders BUY, SELL, WAIT and unavailable results separately, plus coverage, freshness, request weight and provider circuit-breaker status.
+- Candidate/WAIT/unavailable chart links open a new tab with the selected symbol loaded in the Futures research workspace and candlestick chart.
+- Point-in-time historical backtest is available only for a completed scan and remains research-only; no orders are created.
+- Continuous repeat is being added on the feature branch: read persisted Futures cooldown, wait remaining cooldown + 60 seconds, then queue the next job. Stop halts future repeats; no loop starts automatically on page load.
+
+## Release gates
+
+Private owner mode and both `BINANCE_USDM_FUTURES_SCAN_ENABLED` and `BINANCE_USDM_FUTURES_DATA_USE_CLEARED` must be enabled only after written provider-use/hosting clearance. The current Render Free local filesystem is ephemeral; durable scan history requires a durable database. Neither gate is enabled and no live provider request is claimed by the feature branch.
+
+
+## Continuous loop limitations
+
+The repeat loop is started explicitly by the owner from the Futures dashboard and runs only while that browser tab remains open. It is not a server-side scheduler; closing/reloading the tab stops future repeats. The loop waits persisted provider cooldown plus 60 seconds, but Render Free local SQLite is ephemeral and can lose cooldown/history on restart or spin-down. Do not treat cooldown persistence across restarts as guaranteed until a durable storage backend is verified.

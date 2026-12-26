@@ -212,10 +212,28 @@ def readiness() -> dict:
             status_code=503,
             detail={"status": "not_ready", "component": "scan_job_storage"},
         ) from None
+    backend = os.getenv("SCAN_JOB_STORAGE", "sqlite").strip().lower()
+    if backend == "sqlite":
+        persistence = "local_filesystem"
+        durability = "host_dependent"
+        warning = (
+            "SQLite uses the service local filesystem. On Render Free this filesystem is "
+            "ephemeral and scan history/cooldowns can be lost on restart, spin-down or redeploy."
+        )
+    else:
+        persistence = "external_database"
+        durability = "not_verified"
+        warning = (
+            "An external database is configured, but backup policy, retention and restart "
+            "recovery have not been independently verified."
+        )
     return {
         "status": "ready",
         "component": "scan_job_storage",
-        "storage_backend": os.getenv("SCAN_JOB_STORAGE", "sqlite").strip().lower(),
+        "storage_backend": backend,
+        "persistence": persistence,
+        "durability": durability,
+        "durability_warning": warning,
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -396,31 +414,45 @@ def get_binance_futures_research(
 @app.get("/api/v1/data-quality", tags=["data"])
 def data_quality() -> dict:
     return {
-        "status": "configured_not_checked", "live_verified": False, "sources_configured": 7,
+        "status": "configured_not_checked",
+        "live_verified": False,
+        "data_use_status": "not_cleared",
+        "data_use_message": (
+            "Provider connectivity has not been checked. Separate written data-use clearance "
+            "for cloud hosting, relaying and ChatGPT/third-party processing has not been verified."
+        ),
+        "sources_configured": 7,
         "sources": [
             {"exchange": "binance", "status": "configured_not_checked", "live_verified": False,
+             "data_use_status": "not_cleared",
              "available_data": ["ticker_price", "recent_trade", "rolling_24h_statistics", "ohlcv_klines"],
-             "limitations": ["Ticker endpoint has no source event timestamp; use recent_trade for event-time freshness.", "Recent trade is live_verified only when event age is within the requested threshold.", "Kline timestamps are candle boundaries, not latest-trade timestamps."]},
+             "limitations": ["Ticker endpoint has no source event timestamp; use recent_trade for event-time freshness.", "Recent trade is live_verified only when event age is within the requested threshold.", "Kline timestamps are candle boundaries, not latest-trade timestamps.", "API Market Data Terms govern derived charts/models and create unresolved hosting/redistribution restrictions."]},
             {"exchange": "binance_futures", "status": "configured_not_checked", "live_verified": False,
+             "data_use_status": "not_cleared",
              "available_data": ["mark_and_index_price", "funding_history", "open_interest", "open_interest_history", "taker_flow", "global_long_short_ratio", "order_book_depth", "completed_ohlcv"],
              "limitations": ["USD-M Futures public market data only; no account or order endpoints.", "Each section is loaded only when requested and cached for 60 seconds.", "Top-trader ratio endpoints requiring an API key are intentionally omitted.", "Historical liquidation event stream is not included; no liquidation risk score is produced."]},
             {"exchange": "coinbase", "status": "configured_not_checked", "live_verified": False,
+             "data_use_status": "not_cleared",
              "available_data": ["recent_trade", "ohlcv_candles"],
-             "limitations": ["Recent trade is live_verified only when event age is within the requested threshold.", "Candle start is a bucket boundary, not a latest-trade timestamp.", "Public candle endpoint is window-limited to 350 records."]},
+             "limitations": ["Recent trade is live_verified only when event age is within the requested threshold.", "Candle start is a bucket boundary, not a latest-trade timestamp.", "Market Data terms limit use to personal/research and prohibit third-party redistribution of raw or derived data without written consent.", "Public candle endpoint is window-limited to 350 records."]},
             {"provider": "coinpaprika", "status": "configured_not_checked", "live_verified": False,
+             "data_use_status": "personal_use_only_no_redistribution",
              "available_data": ["top_market_cap_tickers", "aggregated_usd_prices"],
-             "limitations": ["Free endpoint requires no API key; 20,000 requests/month per IP and up to 2,000 assets.", "Free data refreshes on average every five minutes; personal use and attribution required.", "Aggregated prices are not exchange-specific trades."]},
+             "limitations": ["Free Keyless plan is personal use; current licensing page reserves redistribution/sharing for Enterprise.", "Current free plan is limited to 20,000 requests/month per IP and 2,000 assets; aggregated prices are not exchange-specific trades.", "Cloud relaying or third-party display is not cleared."]},
             {"provider": "coinlore", "status": "configured_not_checked", "live_verified": False,
+             "data_use_status": "clarification_required",
              "available_data": ["top_10000_market_cap_rankings", "aggregated_usd_prices"],
-             "limitations": ["Keyless API; CoinLore documents free personal and commercial use with visible attribution.", "No monthly quota; fair-use guidance recommends about one request per second and caching.", "Market snapshots refresh every few minutes; dashboard refreshes every five minutes.", "Aggregated prices are not exchange-specific trades."]},
+             "limitations": ["API product page says free personal/commercial use with attribution, but general Terms restrict redistribution and automated bots; written scope clarification is required.", "Fair-use guidance recommends about one request per second and caching.", "Market snapshots refresh every few minutes; dashboard refreshes every five minutes.", "Aggregated prices are not exchange-specific trades."]},
             {"exchange": "bybit", "status": "configured_not_checked", "live_verified": False,
+             "data_use_status": "not_cleared",
              "available_data": ["spot_tickers", "linear_derivatives_tickers", "inverse_derivatives_tickers", "spot_ohlcv_klines"],
-             "limitations": ["Ticker snapshots do not include a latest-trade event timestamp; live_verified remains false.", "Kline timestamps are candle bucket boundaries, not latest-trade timestamps.", "Bybit Spot candles are used only as a separately attributed fallback when Binance candles fail.", "Only markets listed on Bybit are available."]},
+             "limitations": ["Ticker snapshots do not include a latest-trade event timestamp; live_verified remains false.", "Kline timestamps are candle bucket boundaries, not latest-trade timestamps.", "Bybit Spot candles are used only as a separately attributed fallback when Binance candles fail.", "API terms restrict use/repackaging of Service Data; cloud relaying/redistribution is not cleared.", "Only markets listed on Bybit are available."]},
             {"exchange": "kraken", "status": "configured_not_checked", "live_verified": False,
+             "data_use_status": "not_reviewed",
              "available_data": ["spot_tickers", "best_bid_ask", "24h_volume"],
              "limitations": ["Ticker snapshots do not include a latest-trade event timestamp; live_verified remains false.", "Kraken uses venue-native pair identifiers such as XBTUSD."]},
         ],
-        "message": "Four spot/venue adapters, one Binance USD-M Futures research adapter, and two aggregated global asset-data providers are configured. This endpoint does not probe upstream connectivity.",
+        "message": "Seven adapters are configured, but this endpoint does not probe upstream connectivity. Data-use clearance is tracked separately and is not currently verified for cloud relaying or third-party processing.",
         "checked_at": datetime.now(timezone.utc).isoformat(),
     }
 
@@ -2441,6 +2473,51 @@ def get_scanner_provider_cooldown(response: Response):
     }
 
 
+@app.get("/api/v1/scanner/futures/cooldown", tags=["market universe"])
+def get_usdm_futures_provider_cooldown(response: Response):
+    """Return the persisted USD-M Futures provider cooldown without contacting Binance."""
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
+        raise HTTPException(status_code=404, detail="Not found.")
+    if not BINANCE_USDM_FUTURES_SCAN_ENABLED or not BINANCE_USDM_FUTURES_DATA_USE_CLEARED:
+        raise HTTPException(status_code=503, detail={
+            "status": "provider_access_disabled",
+            "message": "USD-M Futures cooldown status is available only after both private owner/data-use gates are enabled.",
+            "live_scan_performed": False,
+        })
+    store, _ = _require_scan_job_store()
+    try:
+        cooldown = store.get_provider_cooldown("binance_futures")
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail={
+            "status": "provider_cooldown_state_unavailable",
+            "message": "The saved Binance USD-M Futures cooldown could not be checked; automatic scanning is paused.",
+        }) from exc
+    if not cooldown:
+        return {
+            "active": False,
+            "retry_after_seconds": 0,
+            "provider": "binance_usdm_futures",
+        }
+    try:
+        remaining = max(
+            0,
+            (int(cooldown["cooldown_until_ms"]) - int(time.time() * 1000) + 999) // 1000,
+        )
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail={
+            "status": "provider_cooldown_state_unavailable",
+            "message": "The saved Binance USD-M Futures cooldown is malformed; automatic scanning is paused.",
+        }) from exc
+    return {
+        "active": remaining > 0,
+        "retry_after_seconds": remaining,
+        "upstream_status": cooldown.get("status_code"),
+        "provider": "binance_usdm_futures",
+    }
+
+
 @app.post("/api/v1/scanner/scan", tags=["market universe"], status_code=202)
 def create_scanner_job(
     request: Request,
@@ -2536,7 +2613,15 @@ def _require_scanner_post_csrf(request: Request) -> None:
     if request.headers.get("X-Requested-With") != "XMLHttpRequest":
         raise HTTPException(status_code=403, detail="A same-origin scanner action header is required.")
     origin = request.headers.get("Origin")
-    if origin and origin.rstrip("/") not in ALLOWED_CORS_ORIGINS:
+    same_origin = False
+    if origin:
+        try:
+            request_url = request.url
+            request_origin = f"{request_url.scheme}://{request_url.netloc}"
+            same_origin = origin.rstrip("/") == request_origin.rstrip("/")
+        except (AttributeError, ValueError):
+            same_origin = False
+    if origin and origin.rstrip("/") not in ALLOWED_CORS_ORIGINS and not same_origin:
         raise HTTPException(status_code=403, detail="Cross-origin scanner requests are not allowed.")
     if request.headers.get("Sec-Fetch-Site", "").lower() == "cross-site":
         raise HTTPException(status_code=403, detail="Cross-site scanner requests are not allowed.")
@@ -2587,6 +2672,41 @@ def create_usdm_futures_scanner_job(
         "benchmark_symbol": normalized_benchmark,
     }
     store, worker = _require_scan_job_store(require_worker=True)
+    try:
+        cooldown = store.get_provider_cooldown("binance_futures")
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail={
+            "status": "provider_cooldown_state_unavailable",
+            "provider": "binance_usdm_futures",
+            "message": "Binance USD-M Futures cooldown state could not be checked. No scan was queued.",
+            "live_scan_performed": False,
+        }) from exc
+    if cooldown:
+        try:
+            remaining_seconds = max(
+                0,
+                (int(cooldown["cooldown_until_ms"]) - int(time.time() * 1000) + 999) // 1000,
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            raise HTTPException(status_code=503, detail={
+                "status": "provider_cooldown_state_invalid",
+                "provider": "binance_usdm_futures",
+                "message": "The saved Futures cooldown state is invalid. No scan was queued.",
+                "live_scan_performed": False,
+            }) from exc
+        if remaining_seconds > 0:
+            raise HTTPException(
+                status_code=429,
+                detail={
+                    "status": "provider_cooldown_active",
+                    "provider": "binance_usdm_futures",
+                    "message": "Binance USD-M Futures is temporarily restricted. No scan was queued or started.",
+                    "upstream_status": cooldown.get("status_code"),
+                    "retry_after_seconds": remaining_seconds,
+                    "live_scan_performed": False,
+                },
+                headers={"Retry-After": str(remaining_seconds)},
+            )
     try:
         job, created = store.create_or_get(
             payload, request_key=_namespaced_scanner_request_key("binance_usdm_futures", request_key)

@@ -113,3 +113,56 @@ def test_candles_endpoint_rejects_invalid_interval():
 
 def test_candles_endpoint_rejects_invalid_limit():
     assert client.get("/api/v1/candles/BTCUSDT?limit=501").status_code == 422
+
+
+
+def test_readiness_reports_sqlite_storage_as_host_dependent_not_durable(monkeypatch):
+    from app import main
+
+    class ReadyStore:
+        def check_ready(self):
+            return True
+
+    monkeypatch.setenv("SCAN_JOB_STORAGE", "sqlite")
+    monkeypatch.setattr(main, "_scan_job_store", ReadyStore())
+    response = client.get("/api/v1/ready")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["storage_backend"] == "sqlite"
+    assert body["persistence"] == "local_filesystem"
+    assert body["durability"] == "host_dependent"
+    assert "Render Free" in body["durability_warning"]
+
+
+def test_readiness_does_not_claim_external_database_durability_is_verified(monkeypatch):
+    from app import main
+
+    class ReadyStore:
+        def check_ready(self):
+            return True
+
+    monkeypatch.setenv("SCAN_JOB_STORAGE", "postgres")
+    monkeypatch.setattr(main, "_scan_job_store", ReadyStore())
+    response = client.get("/api/v1/ready")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["persistence"] == "external_database"
+    assert body["durability"] == "not_verified"
+    assert "backup policy" in body["durability_warning"]
+
+
+def test_data_quality_exposes_separate_provider_data_use_clearance(monkeypatch):
+    response = client.get("/api/v1/data-quality")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["live_verified"] is False
+    assert body["data_use_status"] == "not_cleared"
+    assert "ChatGPT/third-party processing" in body["data_use_message"]
+    by_provider = {
+        item.get("provider") or item.get("exchange"): item
+        for item in body["sources"]
+    }
+    assert by_provider["coinpaprika"]["data_use_status"] == "personal_use_only_no_redistribution"
+    assert by_provider["coinlore"]["data_use_status"] == "clarification_required"
+    assert by_provider["coinbase"]["data_use_status"] == "not_cleared"
+    assert by_provider["kraken"]["data_use_status"] == "not_reviewed"
