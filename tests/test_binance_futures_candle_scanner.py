@@ -56,6 +56,20 @@ def kline(interval_ms=60_000, count=30):
         ])
     return rows
 
+def _save_checkpoint_with_deltas(saved, checkpoint):
+    copied = deepcopy(checkpoint)
+    state = copied["futures_scan"]
+    if state.get("current_stage") == "completed" and isinstance(state.get("final_report"), dict):
+        state["results_by_symbol"] = {}
+    else:
+        delta = state.pop("results_by_symbol_delta", {})
+        cumulative = saved.setdefault("results_by_symbol", {})
+        if isinstance(delta, dict):
+            cumulative.update(delta)
+        state["results_by_symbol"] = deepcopy(cumulative)
+    saved["checkpoint"] = copied
+
+
 
 def test_scanner_uses_only_futures_discovery_and_three_candle_endpoints():
     adapter = FakeFuturesAdapter([market()], [ticker()], kline_rows=kline())
@@ -185,9 +199,9 @@ def test_checkpoint_resume_skips_completed_intervals_and_preserves_scan_weight()
     saved = {}
 
     def interrupt_after_first_interval(checkpoint, progress):
-        saved["checkpoint"] = deepcopy(checkpoint)
+        _save_checkpoint_with_deltas(saved, checkpoint)
         state = checkpoint["futures_scan"]
-        row = state.get("results_by_symbol", {}).get("BTCUSDT")
+        row = state.get("results_by_symbol_delta", state.get("results_by_symbol", {})).get("BTCUSDT")
         if row and "15m" in row.get("candles", {}):
             raise SimulatedCrash("simulate worker restart after checkpoint")
 
@@ -306,7 +320,7 @@ def test_resume_rejects_old_ticker_snapshot_before_requesting_more_candles():
 
     def interrupt_after_first_interval(checkpoint, progress):
         saved["checkpoint"] = deepcopy(checkpoint)
-        row = checkpoint["futures_scan"]["results_by_symbol"].get("BTCUSDT")
+        row = checkpoint["futures_scan"].get("results_by_symbol_delta", checkpoint["futures_scan"].get("results_by_symbol", {})).get("BTCUSDT")
         if row and "15m" in row.get("candles", {}):
             raise SimulatedCrash("stop after first interval")
 
