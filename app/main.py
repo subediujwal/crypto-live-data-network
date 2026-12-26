@@ -260,6 +260,17 @@ def scanner_owner_logout(request: Request, response: Response):
 def scanner_owner_session(request: Request, response: Response):
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
+    if (
+        len(os.getenv("SCANNER_OWNER_PASSWORD", "")) < 16
+        or len(os.getenv("SCANNER_SESSION_SECRET", "")) < 32
+    ):
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "error": "scanner_owner_auth_not_configured",
+                "message": "Scanner owner sign-in is not configured. The public dashboard remains available; scanner access is disabled.",
+            },
+        )
     authenticated = verify_scanner_session(
         request.cookies.get("cldn_scanner_session"),
         secret=os.getenv("SCANNER_SESSION_SECRET", ""),
