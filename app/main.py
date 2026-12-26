@@ -1818,7 +1818,7 @@ def _analyze_market_universe_impl(
         }
 
     def fetch_timeframes(symbol: str, *, store_bundle: bool = True) -> list[dict]:
-        """Fetch completed 15m/1h/4h/1d candles with a fresh server-time reference per interval."""
+        """Fetch completed candles using the adapter’s short-lived cached exchange-time reference."""
         rows = []
         for interval in ("15m", "1h", "4h", "1d"):
             if provider_halted.is_set():
@@ -1828,7 +1828,7 @@ def _analyze_market_universe_impl(
                 ))
                 continue
             try:
-                server_time_ms = binance_adapter.get_server_time_ms(force_refresh=True)
+                server_time_ms = binance_adapter.get_server_time_ms()
             except ExchangeDataError as exc:
                 if exc.status_code in (403, 418, 429, 451):
                     provider_halt_details.update({"status": exc.status_code, "reason": str(exc), "retry_after": exc.retry_after})
