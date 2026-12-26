@@ -20,7 +20,26 @@ document.addEventListener("error",event=>{
  img.remove();
 },true);
 
-async function get(path,{timeoutMs=15000}={}){const controller=new AbortController();const duration=Math.max(1000,Number(timeoutMs)||15000);const timer=setTimeout(()=>controller.abort(),duration);try{const r=await fetch(API+path,{cache:"no-store",headers:{Accept:"application/json"},signal:controller.signal});let body={};try{body=await r.json();}catch{}if(!r.ok){const detail=body.detail;const retryAfter=Number(r.headers.get("Retry-After")||detail?.retry_after_seconds||detail?.retry_after||body.retry_after_seconds||0);const message=detail?.error||detail?.message||(typeof detail==="string"?detail:"Request failed (HTTP "+r.status+")");const error=new Error(retryAfter>0?message+" Retry in "+retryAfter+" seconds.":message);error.status=r.status;error.retryAfter=retryAfter;error.setup=detail?.setup;throw error;}return body;}catch(error){if(error?.name==="AbortError")throw new Error("Request timed out after "+Math.round(duration/1000)+" seconds.");throw error;}finally{clearTimeout(timer);}}
+async function get(path,{timeoutMs=15000}={}){const controller=new AbortController();const duration=Math.max(1000,Number(timeoutMs)||15000);const timer=setTimeout(()=>controller.abort(),duration);try{const r=await fetch(API+path,{cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json"},signal:controller.signal});let body={};try{body=await r.json();}catch{}if(!r.ok){const detail=body.detail;const retryAfter=Number(r.headers.get("Retry-After")||detail?.retry_after_seconds||detail?.retry_after||body.retry_after_seconds||0);const message=detail?.error||detail?.message||(typeof detail==="string"?detail:"Request failed (HTTP "+r.status+")");const error=new Error(retryAfter>0?message+" Retry in "+retryAfter+" seconds.":message);error.status=r.status;error.retryAfter=retryAfter;error.setup=detail?.setup;throw error;}return body;}catch(error){if(error?.name==="AbortError")throw new Error("Request timed out after "+Math.round(duration/1000)+" seconds.");throw error;}finally{clearTimeout(timer);}}
+async function post(path,{timeoutMs=15000,headers={}}={}){
+ const controller=new AbortController();
+ const duration=Math.max(1000,Number(timeoutMs)||15000);
+ const timer=setTimeout(()=>controller.abort(),duration);
+ try{
+  const response=await fetch(API+path,{method:"POST",cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json",...headers},signal:controller.signal});
+  let body={};try{body=await response.json();}catch{}
+  if(!response.ok){
+   const detail=body.detail;
+   const message=detail?.error||detail?.message||(typeof detail==="string"?detail:"Request failed (HTTP "+response.status+")");
+   const error=new Error(message);error.status=response.status;error.activeScan=detail?.active_scan;throw error;
+  }
+  return body;
+ }catch(error){
+  if(error?.name==="AbortError")throw new Error("Request timed out after "+Math.round(duration/1000)+" seconds.");
+  throw error;
+ }finally{clearTimeout(timer);}
+}
+
 async function loadHealth(){try{const [health,quality]=await Promise.all([get("/api/v1/health"),get("/api/v1/data-quality")]);$("api-health").textContent=health.status.toUpperCase();$("venue-count").textContent=quality.sources_configured;$("network-status").textContent="API online";$("status-copy").textContent=quality.message||"Source status loaded. Review each feed's limitations.";}catch(e){$("network-status").textContent="API unavailable";$("api-health").textContent="Unavailable";$("status-copy").textContent=e.message;}}
 
 const HOURLY_RESEARCH_URL="/api/v1/research/hourly/latest";
@@ -503,6 +522,7 @@ window.addEventListener("resize",()=>{if(document.body.dataset.view==="coin-rese
 const RESOURCE_ITEMS=[
  {id:"hourly-research",title:"Hourly Research",description:"Scheduled BTC, ETH, BNB, XRP and SOL reports",icon:"◷",keywords:"hourly background research report"},
  {id:"futures-research",title:"Binance Futures Research",description:"Funding, open interest, taker flow and order-book evidence",icon:"⌁",keywords:"binance futures funding open interest taker flow derivatives research"},
+ {id:"futures-market-scanner",title:"USD-M Futures Market Scanner",description:"Owner-only top-50/100 15m, 1h and 4h research candidates",icon:"⌗",keywords:"binance futures whole market scanner buy sell research candidates"},
  {id:"overview",title:"Market Overview",description:"Bitcoin, Ethereum and platform status",icon:"◫",keywords:"overview price snapshot status"},
  {id:"market-signals",title:"Market Research & Signals",description:"Three-timeframe conditional BUY / SELL scenarios",icon:"◈",keywords:"buy sell signals market research technical analysis"},
  {id:"market-scanner",title:"Whole-Market Scanner",description:"Binance Spot USDT candles across 15m, 1h, 4h and 1d",icon:"⌗",keywords:"whole market scanner binance candles relative strength btc"},
@@ -696,6 +716,153 @@ async function loadFuturesResearch(){
   if(button){button.disabled=false;button.textContent="Load Futures research ↗";}
  }
 }
+let futuresScanInProgress=false;
+let futuresScanPollTimer=null;
+
+function updateFuturesScanBudget(){
+ const pairs=Number($("futures-scan-pairs")?.value||50);
+ const budget=pairs===100?642:342;
+ const budgetNode=$("futures-scan-budget-value"),helpNode=$("futures-scan-budget-help");
+ if(budgetNode)budgetNode.textContent=String(budget);
+ if(helpNode)helpNode.textContent="42 discovery + "+pairs+" × 3 intervals × 2";
+}
+
+function futuresScanTimeframeSummary(row){
+ const timeframes=row.timeframes||{};
+ return ["15m","1h","4h"].map(interval=>{
+  const timeframe=timeframes[interval]||{};
+  const quality=timeframe.quality_report?.status||"unavailable";
+  const freshness=timeframe.freshness?.status||"unavailable";
+  const ageMs=timeframe.freshness?.age_ms;
+  const ageLabel=typeof ageMs==="number"&&Number.isFinite(ageMs)?" "+Math.max(0,Math.round(ageMs/60000))+"m":" age n/a";
+  return interval.toUpperCase()+" "+quality+"/"+freshness+ageLabel;
+ }).join(" · ");
+}
+
+function renderFuturesScanReport(report){
+ const status=$("futures-scan-job-status"),summary=$("futures-scan-summary"),resultsNode=$("futures-scan-results");
+ if(!status||!summary||!resultsNode)return;
+ const scan=report.scan||{},signals=report.signals||{},coverage=signals.coverage||{},candleCoverage=scan.sections?.candles||{};
+ const budget=scan.request_budget||{};
+ const buys=Number(coverage.signals_buy||0),sells=Number(coverage.signals_sell||0);
+ const waits=Number(coverage.signals_wait||0),unavailable=Number(coverage.unavailable||0);
+ const rows=Array.isArray(signals.results)?signals.results:[];
+ const byLiquidity=(a,b)=>(Number(a.liquidity_rank)||999999)-(Number(b.liquidity_rank)||999999);
+ const candidates=rows.filter(row=>row.signal_status==="candidate"&&(row.signal==="BUY"||row.signal==="SELL"))
+  .sort(byLiquidity).slice(0,10);
+ const waitsList=rows.filter(row=>row.signal_status==="wait").sort(byLiquidity).slice(0,8);
+ const unavailableList=rows.filter(row=>row.signal_status==="unavailable").sort(byLiquidity).slice(0,8);
+ status.textContent="Job complete · scan "+String(report.scan_status||"unknown").toUpperCase()+" · signals "+String(report.signal_status||"unknown").toUpperCase()+" · generated "+(report.generated_at?new Date(report.generated_at).toLocaleString():"time unavailable")+" · NOT LIVE-VERIFIED";
+ summary.hidden=false;
+ summary.innerHTML=
+  '<div><span>BUY</span><b>'+buys+'</b></div>'+
+  '<div><span>SELL</span><b>'+sells+'</b></div>'+
+  '<div><span>WAIT</span><b>'+waits+'</b></div>'+
+  '<div><span>UNAVAILABLE</span><b>'+unavailable+'</b></div>'+
+  '<div><span>CANDLE COVERAGE</span><b>'+Number(candleCoverage.completed_symbol_interval_pairs||0)+' / '+Number(candleCoverage.requested_symbol_interval_pairs||0)+'</b></div>'+
+  '<div><span>REQUEST WEIGHT</span><b>'+Number(budget.weight_used||0)+' / '+Number(budget.weight_limit||0)+'</b></div>';
+ const waitMarkup=waitsList.length
+  ?'<div class="futures-scan-secondary-heading"><b>Representative WAIT results</b><small>Top '+waitsList.length+' by liquidity · not eligible BUY/SELL candidates</small></div>'+
+   '<div class="futures-scan-wait-list">'+waitsList.map(row=>
+    '<div><b>'+safe(row.symbol)+'</b><span>WAIT · '+safe((row.reasons||[]).slice(0,2).join(" · ")||"No aligned setup")+'</span>'+
+    '<a class="outline futures-scan-open-chart" href="'+safe("/?futures="+encodeURIComponent(row.symbol)+"#futures-research")+'" target="_blank" rel="noopener noreferrer">Open chart ↗</a></div>'
+   ).join("")+'</div>'
+  :"";
+ const unavailableMarkup=unavailableList.length
+  ?'<div class="futures-scan-secondary-heading"><b>Unavailable evidence</b><small>First '+unavailableList.length+' unavailable symbols · inspect source/coverage on the chart page</small></div>'+
+   '<div class="futures-scan-unavailable-list">'+unavailableList.map(row=>
+    '<div><b>'+safe(row.symbol)+'</b><span>'+safe((row.reasons||[]).slice(0,2).join(" · ")||"Required market evidence unavailable")+'</span>'+
+    '<a class="outline futures-scan-open-chart" href="'+safe("/?futures="+encodeURIComponent(row.symbol)+"#futures-research")+'" target="_blank" rel="noopener noreferrer">Open chart ↗</a></div>'
+   ).join("")+'</div>'
+  :"";
+ if(candidates.length){
+  resultsNode.innerHTML='<div class="futures-scan-results-heading"><b>Top eligible research candidates</b><small>Liquidity rank order · not a trade recommendation</small></div>'+
+   '<div class="futures-scan-candidate-grid">'+candidates.map(row=>{
+    const signal=row.signal==="BUY"?"buy":"sell";
+    const reasons=Array.isArray(row.reasons)?row.reasons.slice(0,4):[];
+    return '<article class="futures-scan-candidate '+signal+'">'+
+     '<div class="futures-scan-candidate-head"><b>'+safe(row.symbol)+'</b><span class="futures-scan-signal '+signal+'">'+safe(row.signal)+'</span></div>'+
+     '<div class="futures-scan-candidate-meta">Liquidity rank #'+safe(row.liquidity_rank??"—")+' · 24h quote volume '+safe(compactUsd(row.quote_volume_24h))+'</div>'+
+     '<div class="futures-scan-timeframes">'+safe(futuresScanTimeframeSummary(row))+'</div>'+
+     '<p>'+safe(reasons.join(" · ")||"All provisional eligibility conditions passed.")+'</p>'+
+     '<a class="outline futures-scan-open-chart" href="'+safe("/?futures="+encodeURIComponent(row.symbol)+"#futures-research")+'" target="_blank" rel="noopener noreferrer">Open chart ↗</a>'+
+    '</article>';
+   }).join("")+'</div>'+waitMarkup+unavailableMarkup;
+ }else{
+  resultsNode.innerHTML='<div class="empty">No eligible BUY / SELL candidates in this scan. The ruleset returned WAIT for '+waits+' symbols and unavailable evidence for '+unavailable+'. No candidate is fabricated.</div>'+
+   waitMarkup+unavailableMarkup;
+ }
+ if(candleCoverage.provider_circuit_breaker?.halted){
+  status.textContent+=" · PROVIDER CIRCUIT BREAKER OPEN ("+String(candleCoverage.provider_circuit_breaker.upstream_status||"blocked")+")";
+ }
+}
+
+async function pollFuturesScanJob(scanId,startedAt){
+ if(!futuresScanInProgress)return;
+ const status=$("futures-scan-job-status"),button=$("futures-scan-start");
+ if(Date.now()-startedAt>20*60*1000){
+  futuresScanInProgress=false;if(button){button.disabled=false;button.textContent="Start USD-M scan ↗";}if($("futures-scan-pairs"))$("futures-scan-pairs").disabled=false;
+  status.textContent="Polling stopped after 20 minutes. The job may still be running; scan ID: "+scanId;
+  return;
+ }
+ try{
+  const job=await get("/api/v1/scanner/scans/"+encodeURIComponent(scanId));
+  const progress=job.progress||{};
+  if(job.state==="completed"){
+   const result=await get("/api/v1/scanner/scans/"+encodeURIComponent(scanId)+"/result");
+   renderFuturesScanReport(result);
+   futuresScanInProgress=false;if(button){button.disabled=false;button.textContent="Start USD-M scan ↗";}if($("futures-scan-pairs"))$("futures-scan-pairs").disabled=false;
+   return;
+  }
+  if(job.state==="failed"||job.state==="cancelled"){
+   futuresScanInProgress=false;if(button){button.disabled=false;button.textContent="Start USD-M scan ↗";}if($("futures-scan-pairs"))$("futures-scan-pairs").disabled=false;
+   status.textContent="Futures scan "+job.state+": "+(job.error?.message||job.error_message||"No result was produced.")+" · scan ID "+scanId;
+   return;
+  }
+  status.textContent=String(job.state||"queued").toUpperCase()+" · "+String(progress.stage||"starting")+" · "+Number(progress.completed||0)+"/"+Number(progress.total||0)+" · scan "+scanId;
+  futuresScanPollTimer=setTimeout(()=>pollFuturesScanJob(scanId,startedAt),2500);
+ }catch(error){
+  futuresScanInProgress=false;if(button){button.disabled=false;button.textContent="Start USD-M scan ↗";}if($("futures-scan-pairs"))$("futures-scan-pairs").disabled=false;
+  status.textContent="Unable to read Futures scan job: "+String(error.message||error)+" · scan ID "+scanId;
+ }
+}
+
+async function startFuturesScan(){
+ const button=$("futures-scan-start"),status=$("futures-scan-job-status");
+ if(!button||!status||futuresScanInProgress)return;
+ const pairs=Number($("futures-scan-pairs")?.value||50);
+ const budget=pairs===100?642:342;
+ const params=new URLSearchParams({
+  max_pairs:String(pairs),candle_limit:"100",request_weight_budget:String(budget),benchmark_symbol:"BTCUSDT"
+ });
+ const requestKey=window.crypto?.randomUUID?window.crypto.randomUUID():"usdm-"+Date.now()+"-"+Math.random().toString(36).slice(2);
+ button.disabled=true;button.textContent="Queueing scan…";
+ const pairSelect=$("futures-scan-pairs");if(pairSelect)pairSelect.disabled=true;
+ status.textContent="Submitting an on-demand owner-only scan. No market-data request is made until the job worker claims it.";
+ const summary=$("futures-scan-summary");if(summary)summary.hidden=true;
+ const resultsNode=$("futures-scan-results");if(resultsNode)resultsNode.innerHTML='<div class="empty">Waiting for completed scan evidence…</div>';
+ if(futuresScanPollTimer)clearTimeout(futuresScanPollTimer);
+ try{
+  const job=await post("/api/v1/scanner/futures/scan?"+params.toString(),{headers:{"Idempotency-Key":requestKey}});
+  if(!job.scan_id)throw new Error("The API accepted no scan ID.");
+  futuresScanInProgress=true;
+  button.textContent="Scan running…";
+  status.textContent="Queued · scan "+job.scan_id;
+  await pollFuturesScanJob(job.scan_id,Date.now());
+ }catch(error){
+  if(error.status===409&&error.activeScan?.scanner_type==="binance_usdm_futures"&&error.activeScan.scan_id){
+   futuresScanInProgress=true;button.textContent="Scan running…";
+   status.textContent="An existing Futures scan is active; reconnecting to its progress.";
+   await pollFuturesScanJob(error.activeScan.scan_id,Date.now());
+   return;
+  }
+  button.disabled=false;button.textContent="Start USD-M scan ↗";if(pairSelect)pairSelect.disabled=false;
+  status.textContent=error.status===409
+   ?"Another scanner job is active. Wait for it to finish before starting the Futures scan."
+   :"Futures scan not started: "+String(error.message||error)+". This endpoint requires private owner mode and both explicit data-use gates.";
+ }
+}
+
 function signalPrice(value,quote){
  const number=Number(value);
  if(value===null||value===undefined||value===""||!Number.isFinite(number))return "Unavailable";
@@ -769,6 +936,7 @@ function openResource(id){
  window.scrollTo({top:0,behavior:"smooth"});
  if(id==="hourly-research")loadHourlyResearch();
  if(id==="futures-research"){$("futures-research-status").textContent="Ready. Press Load Futures research to request a fresh snapshot; no data is fetched automatically.";}
+ if(id==="futures-market-scanner"){$("futures-scan-job-status").textContent="On-demand only. Requires private owner mode and explicit data-use clearance; no scan is started automatically.";updateFuturesScanBudget();}
  if(id==="market-signals")$("market-signal-status").textContent="Ready. Enter a Binance Spot pair and request a source-verified three-timeframe report.";
  if(id==="market-scanner")loadLatestScannerJob();
  if(id==="markets")loadGlobalCoins();
@@ -778,6 +946,8 @@ function openResource(id){
  if(id==="chart"&&!chartLoading)loadChart();
 }
 if($("futures-run"))$("futures-run").addEventListener("click",loadFuturesResearch);
+if($("futures-scan-start"))$("futures-scan-start").addEventListener("click",startFuturesScan);
+if($("futures-scan-pairs"))$("futures-scan-pairs").addEventListener("change",updateFuturesScanBudget);
 function updateFuturesDetailLink(){const symbol=$("futures-symbol")?.value.trim().toUpperCase()||"BTCUSDT";if($("futures-detail-open")&&/^[A-Z0-9]{5,20}$/.test(symbol))$("futures-detail-open").href="/?futures="+encodeURIComponent(symbol)+"#futures-research";}
 if($("futures-symbol"))$("futures-symbol").addEventListener("input",updateFuturesDetailLink);
 updateFuturesDetailLink();
