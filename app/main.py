@@ -25,7 +25,7 @@ from app.analysis.scan_coverage import build_scan_coverage
 from app.analysis.scanner_backtest import run_walk_forward_backtest
 from app.cache import TTLCache
 from app.security import AccessControlMiddleware
-from app.provider_data_use import provider_clearance_report
+from app.provider_data_use import is_provider_cleared, provider_clearance_report
 from app.request_budget import GlobalRequestBudgetMiddleware
 from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
 from app.exchanges.binance_futures_research import BinanceFuturesResearchAdapter, BinanceFuturesResearchError
@@ -95,6 +95,65 @@ app.add_middleware(
     max_age=600,
 )
 
+class ProviderDataUseMiddleware:
+    """Block provider-backed routes, including shared-cache hits, until cleared."""
+
+    ROUTE_PROVIDERS = (
+        ("/api/v1/research/binance-futures/", ("binance_futures",)),
+        ("/api/v1/market/bybit/", ("bybit",)),
+        ("/api/v1/candles/bybit/", ("bybit",)),
+        ("/api/v1/market/kraken/", ("kraken",)),
+        ("/api/v1/last-trade/coinbase/", ("coinbase",)),
+        ("/api/v1/candles/coinbase/", ("coinbase",)),
+        ("/api/v1/last-trade/binance/", ("binance",)),
+        ("/api/v1/stats/24h/binance/", ("binance",)),
+        ("/api/v1/prices/", ("binance",)),
+        ("/api/v1/candles/", ("binance",)),
+        ("/api/v1/analysis/binance/", ("binance",)),
+        ("/api/v1/analysis/multi-timeframe/", ("binance", "bybit")),
+        ("/api/v1/analysis/signal/", ("binance", "bybit")),
+        ("/api/v1/research/summary/", ("binance", "bybit")),
+        ("/assistant/market/", ("binance", "bybit")),
+        ("/api/v1/coin-comparison/", ("coinlore", "coinpaprika", "binance")),
+        ("/api/v1/coin-research/", ("coinlore",)),
+        ("/api/v1/coins/top-market-cap", ("coinpaprika", "coinlore")),
+        ("/api/v1/coins/resolve", ("coinlore", "coingecko")),
+        ("/api/v1/coins", ("coinlore", "coingecko")),
+    )
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+        path = scope.get("path", "")
+        required = ()
+        for prefix, providers in self.ROUTE_PROVIDERS:
+            if path.startswith(prefix):
+                required = providers
+                break
+        blocked = [name for name in required if not is_provider_cleared(name)]
+        if blocked:
+            response = JSONResponse(
+                status_code=451,
+                content={
+                    "detail": {
+                        "error": "Provider data use has not been cleared for this hosted API.",
+                        "providers": list(required),
+                        "blocked_providers": blocked,
+                        "data_status": "blocked_by_policy",
+                        "upstream_request_made": False,
+                    }
+                },
+                headers={"Cache-Control": "no-store"},
+            )
+            await response(scope, receive, send)
+            return
+        await self.app(scope, receive, send)
+
+
 class ScannerNoStoreMiddleware:
     """Prevent private scanner job state and errors from being cached."""
 
@@ -125,6 +184,8 @@ class ScannerNoStoreMiddleware:
 
         await self.app(scope, receive, send_no_store)
 
+
+app.add_middleware(ProviderDataUseMiddleware)
 
 # Register after CORS so the scanner privacy headers also cover CORS, auth,
 # request-budget, validation and handled storage errors.
