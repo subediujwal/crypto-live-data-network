@@ -19,6 +19,7 @@ from app.analysis.analyst import TIMEFRAMES, build_analyst_report
 from app.analysis.market_signal import build_market_signal_report
 from app.analysis.universe_scanner import asset_provider_rank, screen_spot_universe, select_asset_universe
 from app.analysis.universe_pipeline import analyze_liquidity_shortlist
+from app.analysis.scan_coverage import build_scan_coverage
 from app.cache import TTLCache
 from app.security import AccessControlMiddleware
 from app.request_budget import GlobalRequestBudgetMiddleware
@@ -1275,6 +1276,7 @@ def scan_market_universe(
             "live_scan_performed": False,
         })
 
+    scan_started_at = datetime.now(timezone.utc).isoformat()
     try:
         catalogue = coinlore_adapter.get_asset_catalogue()
     except CoinLoreDataError as exc:
@@ -1377,6 +1379,7 @@ def scan_market_universe(
         "cache_age_seconds": catalogue.get("cache_age_seconds"),
         "data_status": catalogue.get("data_status"),
     }
+    report["scan_started_at"] = scan_started_at
     report["venue_snapshot"] = {
         "source": venue_snapshot.get("source"),
         "market_source_url": venue_snapshot.get("market_source_url"),
@@ -1387,6 +1390,10 @@ def scan_market_universe(
         "request_count": venue_snapshot.get("request_count"),
         "data_status": venue_snapshot.get("data_status"),
     }
+    report["coverage_contract"] = build_scan_coverage(
+        report, requested_limit=universe_limit, min_quote_volume=min_quote_volume,
+        min_market_cap_usd=min_market_cap_usd,
+    )
     report["api_contract"] = {
         "endpoint": "/api/v1/research/universe/scan",
         "access": "private_mode_only",
@@ -1454,6 +1461,7 @@ def _analyze_market_universe_impl(
             checkpoint_callback({
                 "schema_version": 1,
                 "current_stage": "deep_analysis",
+                "scan_id": saved_checkpoint.get("scan_id"),
                 "scan_snapshot": scan,
                 "completed_results": [],
             }, {"stage": "deep_analysis", "completed": 0, "total": max_deep_candidates})
@@ -1535,6 +1543,7 @@ def _analyze_market_universe_impl(
             checkpoint_callback({
                 "schema_version": 1,
                 "current_stage": "deep_analysis",
+                "scan_id": saved_checkpoint.get("scan_id"),
                 "scan_snapshot": scan,
                 "completed_results": partial_results,
             }, {
@@ -1559,6 +1568,7 @@ def _analyze_market_universe_impl(
         checkpoint_callback({
             "schema_version": 1,
             "current_stage": "final_verification",
+            "scan_id": saved_checkpoint.get("scan_id"),
             "scan_snapshot": scan,
             "completed_results": deep.get("results", []),
         }, {"stage": "final_verification", "completed": 0, "total": 3})
@@ -1650,6 +1660,20 @@ def _analyze_market_universe_impl(
             symbol, market_report, generated_at=datetime.now(timezone.utc).isoformat()
         )
         final_report["fresh_candle_refetch"] = True
+        final_report["fresh_candle_refetch_complete"] = (
+            len(final_timeframes) == 3
+            and all(
+                row.get("exchange") == "binance"
+                and row.get("symbol") == symbol
+                and row.get("completed_candles_only") is True
+                and isinstance(row.get("analysis"), dict)
+                and isinstance(row["analysis"].get("sample_size"), int)
+                and row["analysis"]["sample_size"] >= 200
+                and isinstance(row.get("received_at"), str)
+                and isinstance(row.get("completion_time_timestamp"), str)
+                for row in final_timeframes
+            )
+        )
         if trade_error is not None:
             final_report["market_observation_error"] = trade_error
         expected_direction = "BUY" if bias == "bullish" else "SELL"
@@ -1716,9 +1740,21 @@ def _analyze_market_universe_impl(
             "signal_eligible": False,
         }
 
+    completed_at = datetime.now(timezone.utc).isoformat()
+    coverage = build_scan_coverage(
+        scan,
+        deep=deep,
+        decision=decision,
+        requested_limit=universe_limit,
+        min_quote_volume=min_quote_volume,
+        min_market_cap_usd=min_market_cap_usd,
+        completed_at=completed_at,
+        job_id=saved_checkpoint.get("scan_id") if job_checkpoint is not None else None,
+    )
     return {
         "schema_version": "1.0",
         "report_type": "global_market_universe_analysis",
+        "coverage_contract": coverage,
         "status": deep.get("status"),
         "generated_at": deep.get("finished_at"),
         "source_scan": {
