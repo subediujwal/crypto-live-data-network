@@ -6,8 +6,18 @@ from statistics import pstdev
 
 
 def _values(values, minimum=1):
-    result = [float(v) for v in values]
-    if len(result) < minimum or any(not isfinite(v) for v in result):
+    result = []
+    for value in values:
+        if value is None or isinstance(value, bool):
+            raise ValueError("Indicator inputs must contain finite numeric observations.")
+        try:
+            number = float(value)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError("Indicator inputs must contain finite numeric observations.") from exc
+        if not isfinite(number):
+            raise ValueError("Indicator inputs must contain finite numeric observations.")
+        result.append(number)
+    if len(result) < minimum:
         raise ValueError(f"At least {minimum} finite observations are required.")
     return result
 
@@ -105,17 +115,30 @@ def analyze_candles(candles):
     # When a source supplies candle-finality metadata, exclude the still-forming
     # bucket from reproducible indicators. Sources without this field retain
     # their existing contract and must disclose their own timestamp semantics.
-    completed_only = any(isinstance(candle, dict) and "is_closed" in candle for candle in candles)
+    if any(not isinstance(candle, dict) for candle in candles):
+        raise ValueError("Every candle must be a mapping.")
+    completed_only = any("is_closed" in candle for candle in candles)
     if completed_only:
-        candles = [candle for candle in candles if isinstance(candle, dict) and candle.get("is_closed") is True]
+        if any("is_closed" not in candle or not isinstance(candle["is_closed"], bool) for candle in candles):
+            raise ValueError("Candle finality metadata must be present and boolean for every candle.")
+        candles = [candle for candle in candles if candle["is_closed"]]
     # MACD(12, 26, 9) needs 34 closes after its signal line is seeded.
     # Enforce that true minimum after incomplete candles have been removed.
     if len(candles) < 34:
         raise ValueError("At least 34 completed candles are required for the analysis summary.")
+    required = ("open", "high", "low", "close", "volume")
+    if any(not isinstance(candle, dict) or any(field not in candle for field in required) for candle in candles):
+        raise ValueError("Every candle must contain complete OHLCV fields.")
+    opens = _values([c["open"] for c in candles], 34)
+    highs = _values([c["high"] for c in candles], 34)
+    lows = _values([c["low"] for c in candles], 34)
     closes = _values([c["close"] for c in candles], 34)
-    highs = [float(c["high"]) for c in candles]
-    lows = [float(c["low"]) for c in candles]
-    volumes = [float(c["volume"]) for c in candles]
+    volumes = _values([c["volume"] for c in candles], 34)
+    for opened, high, low, close, volume in zip(opens, highs, lows, closes, volumes):
+        if min(opened, high, low, close) <= 0 or volume < 0:
+            raise ValueError("OHLC prices must be positive and volume must be non-negative.")
+        if high < max(opened, low, close) or low > min(opened, high, close):
+            raise ValueError("Candle OHLC bounds are inconsistent.")
     latest = closes[-1]
     rsi_values = rsi(closes, 14)
     macd_values = macd(closes)
