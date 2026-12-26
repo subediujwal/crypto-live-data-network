@@ -763,3 +763,5 @@ body[data-view="futures-market-scanner"] .futures-scan-unavailable-list>div span
 
 /* Hide the one-tap scanner action while a job or provider cooldown is active. */
 #scanner-run[hidden]{display:none!important}
+
+#scanner-run[hidden],#scanner-stop[hidden]{display:none!important}
