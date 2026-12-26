@@ -113,3 +113,13 @@ Branch head a76b1e5f5b41ea6a09b44b1f65c8959a719f73c2 passed Tests runs 519653250
 
 ---
 
+# Provider data-use enforcement — issue #238
+
+- New branch `fix/provider-data-use-enforcement-20261226` adds default-deny gates at adapter boundaries for Binance Spot/Futures, Coinbase, Bybit, Kraken, CoinPaprika, CoinLore/MCP and optional CoinGecko.
+- Network requests and cached payloads are blocked until a separate `*_DATA_USE_CLEARED=true` flag is set. Connectivity flags do not override data-use gates. Flags are owner attestations only, not legal verification.
+- Local policy block returns 451, `data_use_gate=blocked`, `provider_request_made=false`, `upstream_status=null`. Genuine upstream HTTP 451 retains its upstream status.
+- Exact code head `dffd61c84c3be329e2ad25a1662009bb33b8728e`: 678 backend passed, 6 skipped, 5 warnings; 53 coin-comparison; 47 frontend; JS syntax; PostgreSQL migrations/outage/concurrency passed.
+- No flags/secrets/Render changes, no live provider requests, no merge/deploy. Review PR #239 after it is opened.
+
+---
+
