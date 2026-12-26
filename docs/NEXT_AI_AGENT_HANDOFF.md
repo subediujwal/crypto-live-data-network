@@ -1,5 +1,22 @@
 # Next AI Agent Handoff — Crypto Live Data Network
 
+**Current checkpoint — 2026-12-26**
+
+- Repository: `subediujwal/crypto-live-data-network`; production branch: `main`; active feature branch: `feat/coin-detail-drawer-20261226`.
+- Draft PR #145: https://github.com/subediujwal/crypto-live-data-network/pull/145. No merge or deployment is authorized by this checkpoint. Render auto-deploy remains disabled.
+- Latest verified CI before the latest exact-name identity hardening: commit `1b1d3897dfde402280049c1b036c0f548e636a62`, two completed workflow runs passed. Each run executed frontend syntax checks for app.js and coin-detail.js, backend `pytest -q` (286 passed, 1 warning), and frontend regressions (28 passed).
+- Follow-up identity hardening is committed in `06d9be275b25e2c258d703cc16a5d2f4c56ffa06`; tests in `6a0464cf6d077e282e64da9bee65835a5eac904d`. Latest head CI is pending; recheck before claiming the final PR head passes.
+- PR #145 implements the source-aware coin detail drawer for Top 100 and homepage market leaders. Global Coin Search retains separate-tab profiles. Drawer reuses CoinLore research API and existing signal API; it does not introduce duplicate backend endpoints.
+- Provider identity mapping: numeric CoinLore IDs open directly. CoinPaprika IDs require exact ticker plus exact name whenever the source row supplies a name. Missing/ambiguous/mismatched identity fails closed; never guess from ticker alone.
+- Signal mapping is deliberately limited to BTC/ETH/BNB/XRP/SOL USDT. Conditional BUY/SELL requires a matching scenario, conditional research status, live-verified current market and disabled execution. Otherwise show HOLD/WATCHLIST. No order execution.
+- Read `docs/AI_PROJECT_MEMORY.md`, `docs/WEBSITE_COMPLETION_CHECKLIST.md`, `docs/PROJECT_STEP_RECORD.md`, `docs/COIN_DETAIL_DRAWER.md`, README, architecture/data-contract docs before the next implementation task.
+- Known release blockers: latest CI pending; no browser/iPhone runtime verification; live Render endpoint not independently verified in this session; provider licensing/redistribution terms need resolution before public exposure. Do not change access settings or deploy.
+- Next: check latest CI and inspect its logs; add/fix tests as needed; test drawer interactions and source rendering; then proceed sequentially through unchecked P0/P1 checklist items. Keep production unchanged without explicit approval.
+
+---
+
+# Next AI Agent Handoff — Crypto Live Data Network
+
 **Current status — 2026-12-25 (verified from GitHub main)**
 
 **Market search and Technical Analysis audit — 2026-12-25**
