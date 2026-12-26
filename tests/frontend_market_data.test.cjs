@@ -113,9 +113,9 @@ test("top-100 section loads paginated aggregated market-cap rankings and labels 
 test("hourly research dashboard reads the persisted public latest and history artifacts", () => {
   assert.ok(source.includes('const HOURLY_RESEARCH_URL="https://raw.githubusercontent.com/subediujwal/crypto-live-data-network/main/docs/research/latest.json";'));
   assert.ok(source.includes('const HOURLY_HISTORY_URL="https://raw.githubusercontent.com/subediujwal/crypto-live-data-network/main/docs/research/history.json";'));
-  assert.match(source, /loadHourlyResearch\\(\\)/);
-  assert.match(source, /if\\(id==="hourly-research"\\)loadHourlyResearch\\(\\);/);
-  assert.match(source, /research-refresh.*loadHourlyResearch\\(true\\)/);
+  assert.match(source, /loadHourlyResearch\(\)/);
+  assert.match(source, /if\(id==="hourly-research"\)loadHourlyResearch\(\);/);
+  assert.match(source, /research-refresh.*loadHourlyResearch\(true\)/);
   assert.match(source, /recent_trade_live_verified===true/);
   assert.match(source, /Candle data is historical/);
   assert.match(html, /id="hourly-research"/);
@@ -129,7 +129,7 @@ test("hourly research dashboard reads the persisted public latest and history ar
 
 test("a saved HTTP 503 report renders as last attempt failed with timestamp and reason", () => {
   const renderStart = source.indexOf("function renderHourlyResearch(report){");
-  const renderEnd = source.indexOf("\\nasync function loadHourlyResearch", renderStart);
+  const renderEnd = source.indexOf("\nasync function loadHourlyResearch", renderStart);
   assert.notEqual(renderStart, -1);
   assert.notEqual(renderEnd, -1);
   const renderSource = source.slice(renderStart, renderEnd);
@@ -415,7 +415,7 @@ test("homepage does not hardcode market prices or claim global market cap", () =
 
 test("homepage CoinPaprika slugs resolve to numeric CoinLore research IDs before opening profiles", () => {
   assert.match(source, /async function openHomeAssetResearch\(row\)/);
-  assert.match(source, /if\(\/\^\\d\{1,20\}\$\/\.test\(providerId\)\)/);
+  assert.match(source, /if\(\/\^\d\{1,20\}\$\/\.test\(providerId\)\)/);
   assert.match(source, /new URLSearchParams\(\{search:ticker,page:"1",limit:"20"\}\)/);
   assert.match(source, /String\(c\.symbol\|\|""\)\.toUpperCase\(\)===ticker/);
   assert.match(source, /tab\.location\.replace\("\/asset\/"\+encodeURIComponent\(exact\.id\)/);
