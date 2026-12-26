@@ -952,7 +952,7 @@ function updateFuturesDetailLink(){const symbol=$("futures-symbol")?.value.trim(
 if($("futures-symbol"))$("futures-symbol").addEventListener("input",updateFuturesDetailLink);
 updateFuturesDetailLink();
 const futuresDetailSymbol=new URLSearchParams(location.search).get("futures");
-if(futuresDetailSymbol&&/^[A-Z0-9]{5,20}$/i.test(futuresDetailSymbol)){ $("futures-symbol").value=futuresDetailSymbol.toUpperCase(); updateFuturesDetailLink(); setTimeout(()=>{ $("futures-research")?.scrollIntoView({behavior:"instant",block:"start"}); loadFuturesResearch(); },0); }
+if(futuresDetailSymbol&&/^[A-Z0-9]{5,20}$/i.test(futuresDetailSymbol)){ $("futures-symbol").value=futuresDetailSymbol.toUpperCase(); updateFuturesDetailLink(); setTimeout(()=>{ openResource("futures-research"); $("futures-research")?.scrollIntoView({behavior:"instant",block:"start"}); loadFuturesResearch(); },0); }
 if($("futures-symbol"))$("futures-symbol").addEventListener("keydown",event=>{if(event.key==="Enter")loadFuturesResearch();});
 function goHome(){
  closeResourceMenu();
