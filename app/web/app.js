@@ -967,7 +967,7 @@ function openResource(id){
  if(id==="futures-research"){$("futures-research-status").textContent="Ready. Press Load Futures research to request a fresh snapshot; no data is fetched automatically.";}
  if(id==="futures-market-scanner"){$("futures-scan-job-status").textContent="On-demand only. Requires private owner mode and explicit data-use clearance; no scan is started automatically.";updateFuturesScanBudget();}
  if(id==="market-signals")$("market-signal-status").textContent="Ready. Enter a Binance Spot pair and request a source-verified three-timeframe report.";
- if(id==="market-scanner"){refreshScannerCooldown();loadLatestScannerJob();}
+ if(id==="market-scanner"){ensureScannerOwnerLogin().then(ok=>{if(ok){refreshScannerCooldown();loadLatestScannerJob();}else scannerMessage("Owner sign-in is required before scanner status or results can be viewed.");}).catch(error=>scannerMessage(error.message));}
  if(id==="markets")loadGlobalCoins();
  if(id==="top-coins")loadTopCoins();
  if(id==="overview"){loadHealth();loadPrices();}
@@ -1154,16 +1154,37 @@ let scannerActiveJobId=null;
 let scannerPollTimer=null;
 let scannerRequestBusy=false;
 
-async function scannerRequest(path,options={}){
+let scannerOwnerLoginPromise=null;
+async function ensureScannerOwnerLogin(){
+ if(scannerOwnerLoginPromise)return scannerOwnerLoginPromise;
+ scannerOwnerLoginPromise=(async()=>{
+  const statusResponse=await fetch(API+"/api/v1/scanner/auth/session",{cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json"}});
+  let status={};try{status=await statusResponse.json();}catch{}
+  if(statusResponse.ok&&status.authenticated){const logout=$("scanner-owner-logout");if(logout)logout.hidden=false;return true;}
+  const password=window.prompt("Enter the Crypto Live Data Network owner password to unlock private scanner research:");
+  if(password===null||password.length===0)return false;
+  const response=await fetch(API+"/api/v1/scanner/auth/login",{method:"POST",cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json","Content-Type":"application/json","X-Requested-With":"XMLHttpRequest"},body:JSON.stringify({password})});
+  let body={};try{body=await response.json();}catch{}
+  if(!response.ok){const detail=body.detail;throw new Error(typeof detail==="string"?detail:detail?.message||"Owner sign-in failed (HTTP "+response.status+").");}
+  const logout=$("scanner-owner-logout");if(logout)logout.hidden=false;
+  return true;
+ })().finally(()=>{scannerOwnerLoginPromise=null;});
+ return scannerOwnerLoginPromise;
+}
+async function scannerRequest(path,options={},retryAuth=true){
  const response=await fetch(API+path,{
   ...options,
   cache:"no-store",
-  headers:{Accept:"application/json",...(options.headers||{})}
+  credentials:"same-origin",
+  headers:{Accept:"application/json","X-Requested-With":"XMLHttpRequest",...(options.headers||{})}
  });
  let body={};
  try{body=await response.json();}catch{}
  if(!response.ok){
   const detail=body.detail;
+  if(retryAuth&&response.status===401&&detail?.error==="scanner_owner_auth_required"){
+   if(await ensureScannerOwnerLogin())return scannerRequest(path,options,false);
+  }
   const message=detail?.message||detail?.error||(typeof detail==="string"?detail:"Scanner request failed (HTTP "+response.status+").");
   const error=new Error(message);
   error.status=response.status;
@@ -1404,6 +1425,13 @@ async function startWholeMarketScan(options={}){
  }
 }
 if($("scanner-run"))$("scanner-run").addEventListener("click",startWholeMarketScan);
+if($("scanner-owner-logout"))$("scanner-owner-logout").addEventListener("click",async()=>{
+ try{
+  const response=await fetch(API+"/api/v1/scanner/auth/logout",{method:"POST",cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json","X-Requested-With":"XMLHttpRequest"}});
+  if(!response.ok)throw new Error("Sign out failed (HTTP "+response.status+").");
+  $("scanner-owner-logout").hidden=true;stopScannerAutoLoop("Signed out. Sign in again to access scanner results.");scannerSetStatus("OWNER SIGN-IN REQUIRED");
+ }catch(error){scannerMessage(error.message);}
+});
 if($("scanner-stop"))$("scanner-stop").addEventListener("click",()=>{stopScannerAutoLoop("Automatic scanning stopped. The current scan, if any, will finish, but no further scan will start.");refreshScannerCooldown();});
 if(scannerAutoLoopEnabled){setScannerAutoLoopEnabled(true);}
 
