@@ -201,6 +201,8 @@ def test_cors_allows_private_futures_job_headers_only_for_existing_dashboard_ori
     assert "POST" in cors.kwargs["allow_methods"]
     assert "Authorization" in cors.kwargs["allow_headers"]
     assert "Idempotency-Key" in cors.kwargs["allow_headers"]
+    assert "X-Requested-With" in cors.kwargs["allow_headers"]
+    assert cors.kwargs["allow_credentials"] is False
     assert set(cors.kwargs["allow_origins"]) == {
         "https://new-research-market-dashboard.onrender.com",
         "http://localhost:5173",
