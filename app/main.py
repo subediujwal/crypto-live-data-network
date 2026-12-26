@@ -1764,6 +1764,9 @@ def _analyze_market_universe_impl(
             try:
                 trade_observation = binance_adapter.get_recent_trade(symbol, max_age_seconds=30)
             except ExchangeDataError as exc:
+                if exc.status_code in (403, 418, 429, 451):
+                    provider_halt_details.update({"status": exc.status_code, "reason": str(exc), "retry_after": exc.retry_after})
+                    provider_halted.set()
                 trade_error = {
                     "exchange": "binance",
                     "error": str(exc),
