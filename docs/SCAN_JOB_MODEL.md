@@ -1,117 +1,62 @@
-# Durable scan job model — owner decision required
+# Durable scan jobs
 
-Status: **design specification only; not implemented**.
+Status: **implemented in PR draft; local code and CI verification pending**.
 
-The current `POST /api/v1/research/universe/scan` and `/analyze` handlers execute synchronously. Their API contract currently declares `persistent: false`. An in-flight request can be lost when the Render process restarts. This is a known reliability limitation, not a verified durable job system.
+The synchronous endpoints remain unchanged:
+- `POST /api/v1/research/universe/scan`
+- `POST /api/v1/research/universe/analyze`
 
-## Owner decision
+The new private job API wraps the bounded deep-analysis endpoint:
+- `POST /api/v1/scanner/scan` — enqueue a job; returns HTTP 202.
+- `GET /api/v1/scanner/latest` — latest safe progress projection.
+- `GET /api/v1/scanner/scans/{scan_id}` — status for one UUID.
 
-Choose one:
+All routes require `APP_ACCESS_MODE=private`. Job creation additionally requires both `BINANCE_DATA_ACCESS_ENABLED=true` and `UNIVERSE_SCAN_BINANCE_ENABLED=true`; both remain false by default. The worker does not bypass the existing provider permission gates. The scanner remains research-only and cannot place orders.
 
-- **Build for this release:** authorize the minimal SQLite-backed scan job described below. Implementation must be a separate PR with migration, concurrency tests, restart-recovery tests, and exact-head CI.
-- **Defer for this release:** keep the synchronous API, document that an in-flight scan is lost on restart, and require the caller to start a new scan. Do not imply restart recovery.
+## Storage and deployment
 
-No choice is assumed by this document.
+The implementation uses Python's standard-library `sqlite3`; it adds no Redis, Celery, paid service, or third-party dependency. It creates a dedicated `scan_jobs` table and schema-version row in `SCAN_JOB_DB_PATH` (default `data/scan_jobs.sqlite3`). This is a new database file, not an existing project database.
 
-## Minimal data model
+**Render persistence gate:** the default Render filesystem is ephemeral. Before relying on job records across a deploy or instance replacement, the owner must configure `SCAN_JOB_DB_PATH` to a path on an already-authorized persistent disk and verify that path in the running service. No disk was created or attached by this change. Without persistent storage, SQLite records can be lost when the Render instance is replaced. Do not claim production durability until this is resolved.
 
-Use the existing SQLite database and store. Do not add Redis, Celery, a paid service, or a general-purpose queue.
+The worker is deliberately single-process and single-instance. Do not scale this service to multiple instances with this design: SQLite does not provide the cross-instance lease required to prevent duplicate workers.
 
-One row per scan in `scan_runs`:
+## Data model
 
-| Field | Purpose |
-|---|---|
-| `scan_id` | UUID primary identifier |
-| `state` | `queued`, `running`, `completed`, `failed`, or `cancelled` |
-| `started_at` | UTC ISO-8601 start timestamp |
-| `heartbeat_at` | UTC timestamp refreshed while work is active |
-| `heartbeat_at_unix` | Numeric UTC epoch used for robust age comparisons |
-| `checkpoint_json` | Validated, versioned progress and partial results |
-| `resume_count` | Number of automatic restart resumes |
-| `owner_request_id` | Client idempotency key, unique when supplied |
-| `completed_at` | UTC completion timestamp, nullable |
-| `error_code` | Stable machine-readable failure code, nullable |
+Each `scan_jobs` row stores:
+- UUID `scan_id`, state, timestamps and heartbeat epoch.
+- Optional unique `Idempotency-Key` (1–128 safe ASCII characters).
+- Bounded JSON request parameters.
+- Versioned checkpoint JSON and a small progress projection.
+- Resume count and bounded machine-readable failure details.
 
-The existing store schema and migration strategy must be inspected before implementation. Do not assume a `scan_runs` table already exists or alter unrelated historical tables blindly.
+Terminal states are immutable because updates require `state='running'`. One active queued/running scan is allowed. A different request while one is active receives HTTP 409; a repeated idempotency key returns the original job.
 
-## State transitions
+## Recovery and honest limitation
 
-Allowed transitions:
+The worker refreshes its heartbeat every 10 seconds. On startup, jobs with a heartbeat older than 60 seconds are checked transactionally. A valid version-1 checkpoint can be requeued at most twice; malformed/unknown-version checkpoints and exhausted retries fail closed as `interrupted_no_resume`.
 
-- `queued -> running`
-- `running -> completed`
-- `running -> failed`
-- `running -> queued` only during bounded restart recovery
-- `queued -> cancelled`
-- `running -> cancelled` only at a cooperative cancellation checkpoint
+**Important current limitation:** the existing scanner is a monolithic synchronous analysis function. The current worker checkpoints the analysis stage and final result, but it does not yet persist completed candidate batches or resume at a candidate offset. An interrupted scan is therefore re-run from the beginning, not resumed midway. This is bounded restart retry, not full partial-progress recovery. The API progress projection currently reports coarse stage status, not measured nine-stage funnel counts.
 
-Terminal states (`completed`, `failed`, `cancelled`) are immutable.
+No full scan result is exposed by the status API. Completed results are stored inside the bounded checkpoint; the public projection exposes only status, decision summary and candidate count. Checkpoints are capped at 1 MiB and request payloads at 32 KiB.
 
-## Checkpoint contract
+## Operational behavior
 
-Checkpoint JSON must be schema-versioned and validated before resume. It should contain only serializable, bounded data:
+- The worker starts with the FastAPI application and attempts stale-job recovery.
+- No network I/O occurs inside a SQLite write transaction.
+- One scan executes at a time in the process.
+- The old synchronous endpoints retain their existing behavior and are not silently redirected.
+- Request idempotency supplements, and does not replace, route-level request budgets.
+- A job that fails the existing private/provider gates is marked failed; job creation itself is gated before enqueue.
 
-- `schema_version`
-- `current_stage`
-- `completed_stage_counts`
-- `completed_candidate_ids`
-- `next_candidate_offset`
-- `partial_results` within a documented size cap
-- `updated_at`
+## Required acceptance gates
 
-Never store credentials, request headers, raw secrets, or unbounded provider payloads. A malformed, unknown-version, oversized, or inconsistent checkpoint must fail closed rather than resume.
+Before merge/deploy:
+1. Exact-head GitHub Actions must pass the full backend and frontend suites.
+2. Add/verify tests for migration, idempotency, one-active-job concurrency, state immutability, heartbeat, stale recovery, malformed checkpoint handling, worker execution, and API access control.
+3. Configure and verify an authorized persistent SQLite path on Render; no production durability claim before this.
+4. Confirm service remains single-instance; multi-instance deployment is unsupported.
+5. Keep provider flags disabled until data-use permissions are approved.
+6. Run a bounded read-only smoke test after explicit deployment authorization.
 
-## Restart recovery
-
-On startup, inspect rows in `running` state. If heartbeat age is at most 60 seconds, leave the row alone until a separate stale-worker policy is designed; do not start a duplicate worker. If heartbeat age exceeds 60 seconds:
-
-1. If checkpoint JSON validates and `resume_count < 2`, atomically change state to `queued`, increment `resume_count`, and preserve the checkpoint.
-2. Otherwise set state to `failed` with `error_code="interrupted_no_resume"`.
-
-Recovery must use a transaction and a compare-and-set condition on the previous state/heartbeat to avoid racing a still-live worker. A single-process Render deployment is assumed only while the service remains single-instance; this design is not safe for multiple concurrent service instances without a cross-process lease/lock.
-
-## Heartbeat and worker execution
-
-- Refresh heartbeat at least every 10 seconds while actively processing.
-- Persist checkpoints at stage boundaries and after bounded candidate batches, not after every candle.
-- A worker must own one scan at a time in this MVP.
-- Do not hold a SQLite write transaction during network I/O.
-- On shutdown, attempt a final checkpoint and relinquish the running lease; correctness must not depend on graceful shutdown.
-
-## Idempotency and duplicate protection
-
-For a supplied `owner_request_id`:
-
-1. Return the existing scan row for a repeated key; do not create duplicate work.
-2. Enforce a unique constraint on the key.
-3. If a different request arrives while an active scan exists, return HTTP 409 with the active scan ID.
-4. Keep the existing route-level request budgets as an additional abuse-control layer; idempotency is not a replacement for rate limiting.
-
-Requests without an idempotency key must still be protected by the one-active-scan rule.
-
-## API surface
-
-- `POST /api/v1/scanner/scan`: create or retrieve a scan job; return HTTP 202 and `scan_id`.
-- `GET /api/v1/scanner/latest`: return the latest scan state, timestamps, stage, counts, and bounded progress summary.
-- `GET /api/v1/scanner/scans/{scan_id}`: return the same progress for a specific scan.
-- Do not expose full checkpoint internals publicly. Return a safe, documented progress projection.
-
-These are proposed endpoints; they are not currently implemented by this spec.
-
-## Required tests before acceptance
-
-- Schema migration from an empty DB and from the current deployed DB snapshot.
-- Unique idempotency key under repeated and concurrent requests.
-- Two different requests cannot create two active scans.
-- Legal and illegal state transitions.
-- Heartbeat updates and stale heartbeat detection.
-- Valid checkpoint resumes once; second interruption fails at resume limit.
-- Invalid/oversized/unknown-version checkpoint fails closed.
-- Recovery compare-and-set cannot requeue a scan whose heartbeat has advanced.
-- Terminal states remain immutable.
-- API returns state/progress without exposing secrets or full oversized checkpoint data.
-- Restart integration test simulates process death between candidate batches.
-
-## Explicit limitations
-
-This is a single-process, single-instance SQLite design. It does not provide distributed locking, multi-instance coordination, historical replay/re-analysis, or a general queue. If Render is scaled to multiple instances, this design must be replaced or extended before relying on its single-writer assumptions.
+No production deployment, provider enablement, or automated trading is authorized by this implementation.
