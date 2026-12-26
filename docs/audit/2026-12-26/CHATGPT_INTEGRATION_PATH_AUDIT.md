@@ -36,3 +36,10 @@ Do not expose order placement, trade execution, or private-memory mutation tools
 The owner must have access to a Business or Enterprise/Edu workspace that permits custom MCP connections and use ChatGPT web to configure/test the server. A standard personal Plus subscription should not be assumed to unlock this capability. If the owner does not have an eligible workspace, keep the REST API usable but do not claim direct ChatGPT app integration.
 
 No paid resource, workspace change, MCP server, connector, credential or deployment was created.
+
+
+## MCP authentication design constraint — 2026-12-26
+
+- OpenAI's current developer guidance expects OAuth 2.1 for authenticated MCP servers. The server must publish protected-resource metadata and OAuth discovery, echo the resource parameter through authorization/token exchange, support authorization-code + PKCE S256, and validate issuer, audience/resource, expiry and scopes on every request.
+- OpenAI recommends using an established identity provider rather than implementing OAuth from scratch. Fixed API keys/basic auth should not be assumed to work for an authenticated public MCP plugin; public remote MCP submissions explicitly disallow API keys/fixed bearer tokens. Do not reuse the existing website Basic Auth as the MCP authentication design.
+- A possible staged design is anonymous read-only market-data tools only after provider-use rights are cleared, plus a separate OAuth-protected private-memory server after a private repository and identity provider are approved. No auth server or MCP endpoint was implemented.
