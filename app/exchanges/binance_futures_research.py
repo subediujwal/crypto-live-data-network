@@ -19,6 +19,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from app.provider_data_use import require_provider_data_use
+
 
 class BinanceFuturesResearchError(RuntimeError):
     def __init__(self, message: str, *, status_code: int | None = None,
@@ -114,6 +116,7 @@ class BinanceFuturesResearchAdapter:
             ) from exc
 
     def _get_json(self, path: str, params: dict | None = None):
+        require_provider_data_use("binance_futures", BinanceFuturesResearchError)
         query = urlencode(params or {})
         url = f"{self.base_url}{path}" + (f"?{query}" if query else "")
         with self._request_lock:
@@ -452,6 +455,7 @@ class BinanceFuturesResearchAdapter:
             return lock
 
     def get_research(self, symbol: str, interval: str = "1h", limit: int = 100) -> dict:
+        require_provider_data_use("binance_futures", BinanceFuturesResearchError)
         normalized = self._validate_symbol(symbol)
         if interval not in self.intervals_ms:
             raise ValueError("interval must be one of 15m, 1h, 4h, 6h, or 1d")
