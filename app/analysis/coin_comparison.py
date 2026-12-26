@@ -33,10 +33,17 @@ def _closed_rows(market: dict, interval_seconds: int) -> dict[str, dict]:
     if not isinstance(rows, list):
         return {}
     output = {}
+    seen_timestamps = set()
     for candle in rows:
         if not isinstance(candle, dict) or candle.get("is_closed") is not True:
             continue
         opened = _timestamp(candle.get("open_time"))
+        if opened is None:
+            continue
+        key = opened.isoformat()
+        if key in seen_timestamps:
+            raise ValueError("Duplicate candle timestamp; comparison is withheld.")
+        seen_timestamps.add(key)
         closed = _timestamp(candle.get("close_time"))
         try:
             close = float(candle.get("close"))
@@ -44,15 +51,11 @@ def _closed_rows(market: dict, interval_seconds: int) -> dict[str, dict]:
         except (TypeError, ValueError, OverflowError):
             continue
         if (
-            opened is None or closed is None
-            or closed <= opened
+            closed is None or closed <= opened
             or abs((closed - opened).total_seconds() - interval_seconds) > 2
             or not (isfinite(close) and isfinite(volume) and close > 0 and volume >= 0)
         ):
             continue
-        key = opened.isoformat()
-        if key in output:
-            raise ValueError("Duplicate candle timestamp; comparison is withheld.")
         output[key] = {
             "time": key, "close": close, "volume": volume,
             "open_time": opened, "close_time": closed,
@@ -162,8 +165,8 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
     ) else None
     close_skew_ms = abs((coin_latest_close - btc_latest_close).total_seconds() * 1000)
     close_fresh = (
-        -interval_seconds <= coin_age <= max_age
-        and -interval_seconds <= btc_age <= max_age
+        -5 <= coin_age <= max_age
+        and -5 <= btc_age <= max_age
         and close_skew_ms <= MAX_CLOSE_TIME_SKEW_MS
     )
     receipt_fresh = (
