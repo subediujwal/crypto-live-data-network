@@ -107,11 +107,7 @@ async def provider_data_use_response_gate(request: Request, call_next):
             },
             headers={"Cache-Control": "no-store", "Pragma": "no-cache"},
         )
-    response = await call_next(request)
-    if alternatives:
-        response.headers["Cache-Control"] = "no-store"
-        response.headers["Pragma"] = "no-cache"
-    return response
+    return await call_next(request)
 
 binance_adapter = BinanceSpotAdapter()
 binance_futures_research_adapter = BinanceFuturesResearchAdapter()
