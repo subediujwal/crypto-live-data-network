@@ -70,7 +70,7 @@ def test_universe_analyze_endpoint_wires_bounded_pipeline_and_preserves_hold(mon
     )
 
     assert observed["candidate_count"] == 1
-    assert [row["timeframe"] for row in observed["rows"]] == ["1h", "4h", "1d"]
+    assert [row["timeframe"] for row in observed["rows"]] == ["15m", "1h", "4h", "1d"]
     assert all(row["limit"] == 201 for row in observed["rows"])
     assert all(len(row["candles"]) == 200 for row in observed["rows"])
     assert all(all(candle["is_closed"] is True for candle in row["candles"]) for row in observed["rows"])
@@ -171,7 +171,7 @@ def test_universe_analyze_endpoint_requires_fresh_trade_for_conditional_decision
         assert market_report["exchange"] == "binance"
         assert market_report["fallback_used"] is False
         assert market_report["market_observation"]["live_verified"] is True
-        assert len(market_report["timeframes"]) == 3
+        assert len(market_report["timeframes"]) == 4
         return {
             "symbol": symbol,
             "signal": engine_signal,
@@ -203,7 +203,7 @@ def test_universe_analyze_endpoint_requires_fresh_trade_for_conditional_decision
                     "ranking_score": 90,
                     "timeframes": {
                         interval: {"status": "validated", "candle_count": 200}
-                        for interval in ("1h", "4h", "1d")
+                        for interval in ("15m", "1h", "4h", "1d")
                     },
                 },
             }],
@@ -220,10 +220,10 @@ def test_universe_analyze_endpoint_requires_fresh_trade_for_conditional_decision
 
     assert adapter.trade_calls == 1
     assert len(signal_reports) == 1
-    assert adapter.klines_calls == ["1h", "4h", "1d", "1h", "4h", "1d"]
-    assert len(adapter.server_time_calls) == 6
+    assert adapter.klines_calls == ["15m", "1h", "4h", "1d"] * 3
+    assert len(adapter.server_time_calls) == 12
     assert all(force_refresh is True for _, force_refresh in adapter.server_time_calls)
-    assert len({value for value, _ in adapter.server_time_calls}) == 6
+    assert len({value for value, _ in adapter.server_time_calls}) == 12
     assert result["deep_analysis"]["results"][0]["final_verification"]["fresh_candle_refetch"] is True
     assert result["deep_analysis"]["results"][0]["final_verification"]["fresh_candle_refetch_complete"] is True
     assert all(
