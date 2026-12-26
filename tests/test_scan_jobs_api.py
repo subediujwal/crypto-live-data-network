@@ -109,9 +109,11 @@ def test_scanner_job_routes_never_cache_auth_or_public_mode_errors(monkeypatch):
         assert unauthorized.headers["pragma"] == "no-cache"
 
     monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setenv("SCANNER_OWNER_PASSWORD", "owner-test-password-long")
+    monkeypatch.setenv("SCANNER_SESSION_SECRET", "test-session-secret-that-is-at-least-32-bytes")
     with TestClient(main.app) as client:
         hidden = client.get("/api/v1/scanner/latest")
-        assert hidden.status_code == 404
+        assert hidden.status_code == 401
         assert hidden.headers["cache-control"] == "no-store"
         assert hidden.headers["pragma"] == "no-cache"
 
