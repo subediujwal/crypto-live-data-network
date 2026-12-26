@@ -88,3 +88,14 @@
 
 ---
 
+
+## Private AI memory — exact-head verification — 2026-12-26
+
+- [x] Exact-head CI Tests run `51967608610`: 685 backend passed, 6 skipped, 5 warnings; 53 coin-comparison regressions passed; 47 frontend tests passed; JS syntax passed.
+- [x] PostgreSQL migration run `51967608608` passed.
+- [x] Added missing `cryptography>=42` runtime dependency after first CI caught the omission.
+- [ ] Owner creates/approves a separate private GitHub repository and configures secrets only after explicit deployment approval.
+- [ ] Verify real encrypted GitHub persistence and private-mode deployment; do not infer from fake transport tests.
+
+---
+
