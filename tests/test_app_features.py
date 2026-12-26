@@ -526,12 +526,26 @@ def test_top_10000_status_returns_cached_snapshot_when_ready(monkeypatch):
 
 def test_top_10000_refresh_endpoint_allows_explicit_retry(monkeypatch):
     from app import main
+    from app.scanner_auth import create_scanner_session
+    session_secret = "test-top10000-refresh-session-secret-with-more-than-32-chars"
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setenv("SCANNER_SESSION_SECRET", session_secret)
+    monkeypatch.setenv("SCANNER_OWNER_PASSWORD", "test-owner-password-long-enough")
+    token = create_scanner_session(secret=session_secret)
     received = {}
     def restart(*, force=False):
         received["force"] = force
         return {"status": "refreshing", "pages_completed": 0, "pages_total": 100}
     monkeypatch.setattr(main.coinlore_adapter, "start_background_refresh", restart)
-    response = client.post("/api/v1/coins/top-market-cap-10000/refresh")
+    with TestClient(main.app, base_url="https://testserver") as owner_client:
+        response = owner_client.post(
+            "/api/v1/coins/top-market-cap-10000/refresh",
+            headers={
+                "Cookie": f"cldn_scanner_session={token}",
+                "Origin": "https://testserver",
+                "X-Requested-With": "XMLHttpRequest",
+            },
+        )
     assert response.status_code == 200
     assert response.json()["status"] == "refreshing"
     assert received["force"] is True
