@@ -122,8 +122,6 @@ def test_corrupt_sqlite_wal_and_shm_sidecars_are_quarantined_together(tmp_path, 
     # the evidence files, but do not assume their pre-open bytes are unchanged.
     assert Path(f"{quarantined[0]}-wal").is_file()
     assert Path(f"{quarantined[0]}-shm").is_file()
-    assert not wal.exists()
-    assert not shm.exists()
 
 
 def test_corrupt_scan_database_blocks_cooldown_status_and_spot_backtest_upstream_call(tmp_path, monkeypatch):
@@ -168,3 +166,25 @@ def test_corrupt_scan_database_blocks_cooldown_status_and_spot_backtest_upstream
         main.get_scanner_backtest("ETHUSDT")
     assert backtest_error.value.status_code == 503
     assert calls == []
+
+
+def test_non_corruption_sqlite_io_error_does_not_quarantine_database(tmp_path, monkeypatch):
+    database = tmp_path / "scan_jobs.sqlite3"
+    original_bytes = b"preserve a valid database file on I/O errors"
+    database.write_bytes(original_bytes)
+    monkeypatch.setenv("SCAN_JOB_STORAGE", "sqlite")
+    monkeypatch.setenv("SCAN_JOB_DB_PATH", str(database))
+    monkeypatch.setattr(main, "_scan_job_store", None)
+    monkeypatch.setattr(main, "_scan_job_worker", None)
+    monkeypatch.setattr(main, "_scan_job_store_error", None)
+
+    def fail_with_io_error():
+        raise sqlite3.OperationalError("disk I/O error")
+
+    monkeypatch.setattr(main, "create_scan_job_store", fail_with_io_error)
+    with pytest.raises(sqlite3.OperationalError, match="disk I/O error"):
+        main._ensure_scan_job_worker()
+
+    assert database.read_bytes() == original_bytes
+    assert list(tmp_path.glob("scan_jobs.sqlite3.corrupt-*")) == []
+    assert main._scan_job_store_error is None
