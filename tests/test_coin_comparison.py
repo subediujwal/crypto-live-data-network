@@ -95,7 +95,13 @@ def test_mismatched_timestamps_only_use_intersection():
     btc = market("BTCUSDT", [200+i for i in range(30)])
     btc["candles"][10]["open_time"] = (NOW - timedelta(days=2)).isoformat()
     result = build_coin_comparison(coin, btc, interval="1h", now=NOW)
-    assert result["matched_observation_count"] == 29
+    assert result["synchronized_observation_count"] == 29
+    assert result["matched_observation_count"] == 19
+    assert result["discarded_noncontiguous_observation_count"] == 10
+    assert all(
+        (datetime.fromisoformat(right["time"]) - datetime.fromisoformat(left["time"])).total_seconds() == 3600
+        for left, right in zip(result["observations"], result["observations"][1:])
+    )
     assert all(row["time"] == btc_row["open_time"]
                for row, btc_row in zip(result["observations"],
                    [c for c in btc["candles"] if c["open_time"] in {r["time"] for r in result["observations"]}]))
@@ -187,7 +193,7 @@ def test_api_response_schema_and_unique_identity(monkeypatch):
         return market(pair, [100+i if pair == "ETHUSDT" else 200+i for i in range(30)], interval=interval)
     monkeypatch.setattr(main.coinlore_adapter, "get_coin_research", research)
     monkeypatch.setattr(main.coinlore_adapter, "get_directory", directory)
-    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: 1)
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda **kwargs: int(NOW.timestamp() * 1000))
     monkeypatch.setattr(main.binance_adapter, "get_klines", candles)
     response = TestClient(main.app).get("/api/v1/coin-comparison/1027/bitcoin?interval=1h")
     assert response.status_code == 200
@@ -195,6 +201,7 @@ def test_api_response_schema_and_unique_identity(monkeypatch):
     assert body["coin"] == {"id": "1027", "name": "Ethereum", "symbol": "ETH", "pair": "ETHUSDT"}
     assert body["bitcoin"]["pair"] == "BTCUSDT"
     assert body["interval"] == "1h"
+    assert body["server_time_timestamp"] == NOW.isoformat()
     assert body["relative_strength"]["label"] == "Evidence weight, not probability of profit."
     assert isinstance(body["observations"], list)
     assert "source_timestamps" in body and "freshness" in body and "methodology" in body
@@ -277,3 +284,41 @@ def test_seven_day_score_uses_seven_day_relative_return():
 def test_unsupported_interval_rejected():
     with pytest.raises(ValueError, match="Unsupported candle interval"):
         build_coin_comparison({}, {}, interval="7d", now=NOW)
+
+
+def test_stale_btc_receipt_withholds_comparison_even_when_candles_are_recent():
+    coin = market("ETHUSDT", [100+i for i in range(30)])
+    btc = market("BTCUSDT", [200+i for i in range(30)])
+    btc["received_at"] = (NOW - timedelta(minutes=3)).isoformat()
+    result = build_coin_comparison(coin, btc, interval="1h", now=NOW)
+    assert result["status"] == "stale"
+    assert result["freshness"]["bitcoin_receipt_age_seconds"] == pytest.approx(180)
+    assert result["relative_strength"]["score"] is None
+
+
+def test_coin_and_btc_close_time_skew_withholds_score():
+    coin = market("ETHUSDT", [100+i for i in range(30)])
+    btc = market("BTCUSDT", [200+i for i in range(30)])
+    for candle in btc["candles"]:
+        close = datetime.fromisoformat(candle["close_time"]) + timedelta(milliseconds=1500)
+        candle["close_time"] = close.isoformat()
+    result = build_coin_comparison(coin, btc, interval="1h", now=NOW)
+    assert result["status"] == "stale"
+    assert result["freshness"]["close_time_skew_ms"] == pytest.approx(1500)
+    assert result["relative_strength"]["score"] is None
+
+
+def test_candle_close_duration_must_match_requested_interval():
+    coin = market("ETHUSDT", [100+i for i in range(30)])
+    btc = market("BTCUSDT", [200+i for i in range(30)])
+    coin["candles"][0]["close_time"] = (
+        datetime.fromisoformat(coin["candles"][0]["open_time"]) + timedelta(minutes=20)
+    ).isoformat()
+    result = build_coin_comparison(coin, btc, interval="1h", now=NOW)
+    assert result["synchronized_observation_count"] == 29
+    assert result["matched_observation_count"] == 29
+
+
+def test_non_finite_score_is_rejected():
+    with pytest.raises(ValueError, match="finite"):
+        bounded_score(float("nan"))
