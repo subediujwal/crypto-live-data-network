@@ -69,7 +69,6 @@ def _enable_private_futures_research(monkeypatch):
 
 def test_binance_futures_research_route_is_read_only_and_on_demand(monkeypatch):
     _enable_private_futures_research(monkeypatch)
-    from app import main
 
     class FakeAdapter:
         def get_research(self, symbol, interval="1h", limit=100):
@@ -80,20 +79,21 @@ def test_binance_futures_research_route_is_read_only_and_on_demand(monkeypatch):
                 "research_status": "partial", "sections": {},
             }
 
-    monkeypatch.setattr(main, "binance_futures_research_adapter", FakeAdapter())
-    response = client.get("/api/v1/research/binance-futures/btcusdt?interval=4h&limit=60")
-    assert response.status_code == 200
-    body = response.json()
+    monkeypatch.setattr(main_module, "binance_futures_research_adapter", FakeAdapter())
+    response = main_module.Response()
+    body = main_module.get_binance_futures_research("btcusdt", response, interval="4h", limit=60)
     assert body["exchange"] == "binance_futures"
     assert body["symbol"] == "BTCUSDT"
     assert body["interval"] == "4h"
     assert body["requested_candles"] == 60
     assert body["live_verified"] is False
     assert body["trading_enabled"] is False
+    assert response.headers["Cache-Control"] == "no-store"
 
 
 def test_binance_futures_research_route_preserves_upstream_http_451(monkeypatch):
     _enable_private_futures_research(monkeypatch)
+
     class RestrictedAdapter:
         def get_research(self, symbol, interval="1h", limit=100):
             raise main_module.BinanceFuturesResearchError(
@@ -101,17 +101,19 @@ def test_binance_futures_research_route_preserves_upstream_http_451(monkeypatch)
             )
 
     monkeypatch.setattr(main_module, "binance_futures_research_adapter", RestrictedAdapter())
-    response = client.get("/api/v1/research/binance-futures/BTCUSDT")
+    with pytest.raises(main_module.HTTPException) as error:
+        main_module.get_binance_futures_research("BTCUSDT", main_module.Response(), interval="1h", limit=100)
 
-    assert response.status_code == 451
-    assert response.json()["detail"]["upstream_status"] == 451
-    assert response.json()["detail"]["data_status"] == "unavailable"
+    assert error.value.status_code == 451
+    assert error.value.detail["upstream_status"] == 451
+    assert error.value.detail["data_status"] == "unavailable"
 
 
 def test_binance_futures_research_route_rejects_invalid_symbols(monkeypatch):
     _enable_private_futures_research(monkeypatch)
-    response = client.get("/api/v1/research/binance-futures/BTCUSDT!")
-    assert response.status_code == 422
+    with pytest.raises(main_module.HTTPException) as error:
+        main_module.get_binance_futures_research("BTCUSDT!", main_module.Response(), interval="1h", limit=100)
+    assert error.value.status_code == 422
 
 
 def test_data_quality_reports_two_exchange_sources_and_global_catalogue():
