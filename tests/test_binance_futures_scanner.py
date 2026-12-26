@@ -79,14 +79,14 @@ def test_candle_validation_accepts_completed_contiguous_history_and_rejects_bad_
 
 
 def test_signal_requires_all_three_timeframes_and_relative_volume():
-    complete = {"analysis":{"direction":"bullish","relative_volume":1.2}}
+    complete = {"analysis":{"direction":"bullish","trend_direction":"bullish","momentum_direction":"bullish","relative_volume":1.2}}
     rows = {frame:{"status":"complete",**complete} for frame in ("15m","1h","4h")}
     assert BinanceFuturesSignalScanner._signal(rows)["direction"] == "BUY"
     rows["4h"] = {"status":"unavailable"}
     assert BinanceFuturesSignalScanner._signal(rows)["direction"] == "INSUFFICIENT_DATA"
-    rows["4h"] = {"status":"complete","analysis":{"direction":"bearish","relative_volume":2}}
+    rows["4h"] = {"status":"complete","analysis":{"direction":"bearish","trend_direction":"bearish","momentum_direction":"bearish","relative_volume":2}}
     assert BinanceFuturesSignalScanner._signal(rows)["direction"] == "WAIT"
-    rows["4h"] = {"status":"complete","analysis":{"direction":"bullish","relative_volume":0.2}}
+    rows["4h"] = {"status":"complete","analysis":{"direction":"bullish","trend_direction":"bullish","momentum_direction":"bullish","relative_volume":0.2}}
     assert BinanceFuturesSignalScanner._signal(rows)["direction"] == "WAIT"
 
 
