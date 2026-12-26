@@ -496,6 +496,8 @@ class BinanceFuturesCandleScanner:
                 "weight_limit": self.request_weight_budget,
                 "weight_used": self._weight_used,
                 "weight_remaining": max(0, self.request_weight_budget - self._weight_used),
+                "weight_per_kline_request": self.kline_weight,
+                "default_request_weight_budget": self.DEFAULT_REQUEST_WEIGHT_BUDGET,
                 "max_concurrency": 1,
             },
             "sections": sections,
