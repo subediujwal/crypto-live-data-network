@@ -861,3 +861,15 @@ test("scanner page distinguishes missing results from owner and provider access 
   const disabled = present({ status: 503, message: "Scanner provider access is disabled." });
   assert.equal(disabled.status, "SCANNER NOT CONFIGURED");
 });
+
+
+test("scanner start handler uses accurate error presentation and stops on provider policy blocks", () => {
+  const start = source.indexOf("async function startWholeMarketScan(options={})");
+  const end = source.indexOf("\\nif($(\\"scanner-run\\"))", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const handler = source.slice(start, end);
+  assert.match(handler, /scannerLoadErrorPresentation\\(error\\)/);
+  assert.doesNotMatch(handler, /PRIVATE MODE REQUIRED/);
+  assert.match(handler, /\\[401,403,404,451,503\\]\\.includes\\(error\\.status\\)/);
+});
