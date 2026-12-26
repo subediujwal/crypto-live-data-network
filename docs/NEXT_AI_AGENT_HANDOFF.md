@@ -1,3 +1,11 @@
+
+## Latest storage durability correction — 2026-12-26
+
+- The scanner UI no longer recommends "durable PostgreSQL" as if Render Free offered permanent free persistence. It states Render Free has no permanent durable DB and local SQLite history/cooldowns/checkpoints may disappear on restart/spin-down/redeploy.
+- `GET /api/v1/ready` now returns storage_backend, persistence, durability and durability_warning. SQLite = local_filesystem/host_dependent; external DB = external_database/not_verified until retention/backups are verified. Reachable does not mean durable.
+- Added readiness/UI regression tests. Code-head CI: Tests 51969028990 passed, Futures integration 51969028933 passed, PostgreSQL migrations 51969028904 passed. Duplicate push checks 51969027081 and 51969027100 passed.
+- Duplicate stale PR #225 closed in favor of canonical PR #235. No merge/deploy.
+
 ## Render Free durability (official docs checked)
 
 - https://render.com/docs/free confirms Free web-service filesystems are ephemeral and local SQLite is lost on restart/redeploy/spin-down; Free web services cannot attach persistent disks.
