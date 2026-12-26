@@ -472,7 +472,7 @@ class BinanceFuturesCandleScanner:
             },
         }
         report = self._result(
-            generated_at, sections, universe, ordered_results,
+            generated_at, sections, universe, ordered_results if universe is not None else None,
             status=scan_status,
             error=error or (None if completed else "No completed candle sets were collected."),
         )
