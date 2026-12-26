@@ -295,9 +295,29 @@ def get_binance_futures_research(
 
 @app.get("/api/v1/signals/binance-futures/scan", tags=["AI Futures signals"])
 def scan_binance_futures_signals(
+    request: Request,
     limit: int = Query(default=50, ge=1, le=100),
 ) -> dict:
-    """Run a bounded, read-only Binance USD-M Futures multi-timeframe scan."""
+    """Run a bounded, owner-authenticated, read-only USD-M Futures scan."""
+    enabled = os.getenv("BINANCE_FUTURES_SCANNER_ENABLED", "false").strip().lower()
+    if enabled not in {"1", "true", "yes"}:
+        raise HTTPException(
+            status_code=503,
+            detail="Binance Futures scanner is disabled pending written data-hosting permission and owner-only configuration.",
+        )
+    owner_password = os.getenv("APP_ACCESS_PASSWORD", "")
+    owner_username = os.getenv("APP_ACCESS_USERNAME", "owner")
+    if len(owner_password) < 16 or not owner_username or ":" in owner_username:
+        raise HTTPException(
+            status_code=503,
+            detail="Owner-only scanner authentication is not configured. Set a strong APP_ACCESS_PASSWORD and optional APP_ACCESS_USERNAME.",
+        )
+    if not AccessControlMiddleware._authorized(request.scope, owner_username, owner_password):
+        raise HTTPException(
+            status_code=401,
+            detail="Owner authentication required for the Futures scanner.",
+            headers={"WWW-Authenticate": 'Basic realm="Crypto Live Data Network Futures Scanner"'},
+        )
     try:
         return binance_futures_signal_scanner.scan(limit=limit)
     except ValueError as exc:
