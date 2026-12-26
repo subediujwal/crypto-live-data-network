@@ -1602,3 +1602,11 @@ Known gaps:
 
 ---
 
+
+
+## 2026-12-26 — Homepage CI regressions corrected (PR #140 branch)
+
+- Tightened the cache-busting regression: both stylesheet and JavaScript URLs must include a non-empty version value of at least eight hash-like characters; empty or malformed `?v=` values fail.
+- The next exact-head Actions run showed backend tests passing but two frontend failures. One test asserted obsolete literal sort expressions despite the null-safe `changeOf` helper; the other exposed that the homepage's market-leaders container was never populated.
+- Updated the frontend regression to assert the current null-safe sort expressions and restored rendering of the five highest-ranked provider-backed market leaders using the same escaped asset markup.
+- This PR now includes a small homepage behavior fix as well as test maintenance. It remains draft until the new exact-head Actions run passes. No deployment or merge performed.
