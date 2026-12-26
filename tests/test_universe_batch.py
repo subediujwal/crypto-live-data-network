@@ -65,3 +65,33 @@ def test_batch_rejects_unbounded_configuration():
         analyze_ranked_shortlist([], lambda row: row, max_candidates=21)
     with pytest.raises(ValueError):
         analyze_ranked_shortlist([], lambda row: row, max_workers=5)
+
+
+
+def test_batch_resumes_completed_candidates_and_checkpoints_each_new_result():
+    candidates = [
+        {"symbol": "BTCUSDT", "ranking_score": 90},
+        {"symbol": "ETHUSDT", "ranking_score": 80},
+        {"symbol": "SOLUSDT", "ranking_score": 70},
+    ]
+    completed = [{"symbol": "BTCUSDT", "status": "restored"}]
+    analyzed = []
+    progress = []
+
+    def analyze(row):
+        analyzed.append(row["symbol"])
+        return {"symbol": row["symbol"], "status": "new"}
+
+    report = analyze_ranked_shortlist(
+        candidates,
+        analyze,
+        max_candidates=2,
+        completed_results=completed,
+        progress_callback=lambda results, errors: progress.append(
+            ([row["symbol"] for row in results], list(errors))
+        ),
+    )
+
+    assert analyzed == ["ETHUSDT"]
+    assert [row["symbol"] for row in report["results"]] == ["BTCUSDT", "ETHUSDT"]
+    assert progress == [(["BTCUSDT", "ETHUSDT"], [])]
