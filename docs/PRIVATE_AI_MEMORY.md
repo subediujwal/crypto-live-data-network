@@ -81,7 +81,7 @@ The current ChatGPT GitHub connector can read and update this project's private 
 ## Verification still required
 
 - Install cryptography from pyproject.toml and run focused storage/API tests plus the full pytest and Node suites.
-- Exact-head GitHub Actions execution remains blocked by runner allocation; no CI pass is claimed.
+- Exact reconciled-head CI passed on 2026-12-26: 307 backend tests passed (1 existing warning), 30 frontend regressions passed, and app.js syntax check passed. This verifies code/tests, not hosted encrypted storage.
 - Once the owner configures secrets and separately approves deployment, verify private Basic auth, memory status, encrypted round-trip, concurrency conflict, update/delete, no-store headers and unauthorized/public-mode denial against the deployed exact commit.
 
 
@@ -148,3 +148,10 @@ The project repository is currently public according to GitHub repository metada
 Required owner action: create a separate private GitHub repository for the encrypted memory snapshot, then configure AI_MEMORY_GITHUB_REPOSITORY to that repository after code review and explicit deployment approval. A fine-grained token must be restricted to that private repository with Metadata read and Contents read/write only. The current project repo must never be used as the private-memory backend while public.
 
 This feature is not operationally private yet. No secrets, encryption key, memory entry or hosted write has been created.
+
+
+## Exact-head CI checkpoint — 2026-12-26
+
+- Reconciled branch head before this documentation update: fbed65db1cfd6b02eff9e50d9147e336c734b922 (merge commit with current main).
+- GitHub Actions runs 51894699798 and 51894695379 both completed successfully: 307 backend tests passed with one Starlette/httpx deprecation warning; 30 frontend tests passed, 0 failed; app/web/app.js syntax check passed.
+- This does not verify a real encrypted GitHub round-trip because no token or Fernet key exists and the project repository is public. A separate private repository is still required.
