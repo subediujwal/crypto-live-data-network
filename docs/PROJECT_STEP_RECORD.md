@@ -1508,3 +1508,9 @@ Known gaps:
 - Files: `app/background_job.py`, `app/main.py`, `tests/test_background_job.py`, `tests/test_hourly_research_proxy.py`, review document.
 - A run older than 10 minutes is abandoned and replaced; at most 2 abandoned threads.
 - Limitation: a hang holding a shared lock can also hang the replacement. Not load tested, not merged, not deployed.
+## 2026-12-26 — Rate-limit cooldowns for Coinbase, Kraken and CoinPaprika (Claude, branch only)
+
+- Files: `app/exchanges/{cooldown,coinbase,kraken,coinpaprika}.py`, `tests/test_provider_cooldown.py`.
+- After HTTP 418/429 the adapter fails fast until Retry-After (default 60 s for 429, 120 s for 418) instead of calling again.
+- Limitations: process-local; Kraken rate limits reported inside a 200 body do not trigger it; Bybit unchanged (several open PRs edit it).
+- Not merged, not deployed.
