@@ -1689,3 +1689,18 @@ Known gaps:
 - No additional Render settings, secrets, provider flags, or production deployments were changed during this checkpoint. No live scanner run or production market-data freshness is claimed.
 - Overall engineering progress estimate: 68%. Release readiness remains lower because the three draft PRs are not merged, owner authentication is not deployed, provider-use permissions are unresolved, and a permitted live scan has not been verified.
 - Next: finish cross-PR merge/conflict review; confirm the intended Render workspace before inspecting logs; only after owner approval and provider clearance, perform a read-only live scanner smoke test and capture job ID, source timestamps, candle coverage, and provider failure states. Do not deploy without explicit approval.
+
+
+### 2026-12-26 — Consolidated current-main integration and exact-head verification
+
+- Created the consolidated current-main draft PR #249: https://github.com/subediujwal/crypto-live-data-network/pull/249. It combines public-dashboard/owner-session scanner auth, strict research-summary candle integrity, and default-deny provider data-use gates in one branch.
+- Owner authentication now includes signed 30-minute HttpOnly/Secure/SameSite=Strict sessions, login/logout/status routes, same-origin mutation checks, failed-login rate limiting, public dashboard access, and legacy site-wide Basic auth compatibility.
+- Candle integrity includes server-time completion checks, OHLCV and continuity validation, stale/future-window rejection, completed-candle-only indicators, and no Binance 403/418/429/451 fallback to Bybit.
+- Provider data-use enforcement covers eight providers at adapter transport, adapter/cache-return, and API response/cache layers. All clearance flags remain false by default; no provider permission is claimed.
+- Exact-head CI on commit c014b1845c5dd26ce06c92e91671427c64ec8cd4 passed: 711 backend tests passed, 6 skipped, 5 warnings; 53 frontend market-data tests passed; JavaScript syntax and coin-comparison regressions passed (run 51988363912).
+- PostgreSQL scan-job migration workflow passed on the immediately preceding code commit eea4229991662d42e20f2e0dc201efce63efb91a (run 51988251164); no migration files changed after that run. Futures backtest API integration passed on the carried provider/candle code (run 51986629727).
+- PRs #240, #241, #245, #246, #247 and stale integration PR #248 were closed as superseded. PR #249 is the single active integration review path. PR #121 remains a legacy source branch for additional reliability/publisher work and must not be merged wholesale.
+- The earlier owner-approved production APP_ACCESS_MODE=public setting remains unchanged. The new owner-auth code and provider gates are not deployed. SCANNER_OWNER_PASSWORD and SCANNER_SESSION_SECRET remain blank in .env.example; all provider-use flags remain false. No Render environment, secret, provider flag, or deployment was changed during this work.
+- No live provider request, scanner run, or production freshness claim is made. Owner login alone does not enable provider access.
+- Overall engineering progress estimate: 72%. Release readiness remains lower because PR #249 is draft/unmerged, owner secrets are not configured in Render, provider clearances are unresolved, and live production scanner verification has not been approved/performed.
+- Next: complete final security review of PR #249, confirm the intended Render workspace before read-only log inspection, then obtain owner approval for any secret configuration/provider permission changes and run a read-only live scanner smoke test. Do not deploy without explicit approval.
