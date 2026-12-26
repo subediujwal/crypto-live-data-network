@@ -100,6 +100,7 @@ def test_pipeline_composes_quality_indicators_and_buy_sell_wait_rules(monkeypatc
     assert by_symbol["BTCUSDT"]["signal_status"] == "candidate"
     assert by_symbol["BTCUSDT"]["benchmark_comparison"]["is_self_comparison"] is True
     assert by_symbol["ETHUSDT"]["ruleset_version"] == "usdm-mtf-candidate-v2"
+    assert by_symbol["ETHUSDT"]["valid_until_ms"] > report["freshness_checked_at_ms"]
     assert "data" not in by_symbol["ETHUSDT"]["timeframes"]["15m"]
 
 
