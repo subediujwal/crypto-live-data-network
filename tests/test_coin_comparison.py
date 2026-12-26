@@ -270,7 +270,8 @@ def test_daily_candles_do_not_mislabel_one_day_return_as_one_hour():
         market("BTCUSDT", [200+i for i in range(40)], interval="1d"),
         interval="1d", now=NOW,
     )
-    assert result["relative_returns"]["1h"]["status"] == "insufficient_history"
+    assert result["relative_returns"]["1h"]["status"] == "unavailable_for_interval"
+    assert result["correlation_by_horizon"]["1h"]["status"] == "unavailable_for_interval"
     assert result["relative_returns"]["24h"]["status"] == "available"
 
 
@@ -339,3 +340,37 @@ def test_future_candle_close_timestamp_withholds_comparison():
     assert result["status"] == "stale"
     assert result["freshness"]["age_seconds"] == pytest.approx(-9.999)
     assert result["relative_strength"]["score"] is None
+
+def test_gap_quality_is_measured_before_splitting_and_only_latest_run_is_used():
+    coin = market("ETHUSDT", [100+i for i in range(30)])
+    btc = market("BTCUSDT", [200+i for i in range(30)])
+    # Move the older half back by two hours, creating a three-hour adjacent gap
+    # while preserving the latest candle timestamps and freshness.
+    for candle in coin["candles"][:15] + btc["candles"][:15]:
+        candle["open_time"] = (datetime.fromisoformat(candle["open_time"]) - timedelta(hours=2)).isoformat()
+        candle["close_time"] = (datetime.fromisoformat(candle["close_time"]) - timedelta(hours=2)).isoformat()
+    result = build_coin_comparison(coin, btc, interval="1h", now=NOW)
+    quality = result["data_quality"]
+    assert quality["total_synchronized_samples"] == 30
+    assert quality["latest_run_samples"] == 15
+    assert quality["discarded_samples"] == 15
+    assert quality["observed_max_gap_seconds"] == pytest.approx(3 * 3600)
+    assert quality["latest_run_max_gap_seconds"] == pytest.approx(3600)
+    assert quality["gap_detected"] is True
+    assert result["relative_returns"]["24h"]["relative_return"] is None
+    assert result["relative_returns"]["24h"]["status"] == "insufficient_history"
+    assert result["correlation_by_horizon"]["24h"]["value"] is None
+    assert result["correlation_by_horizon"]["24h"]["status"] == "insufficient_sample"
+
+
+@pytest.mark.parametrize("interval", ["4h", "1d"])
+def test_sub_interval_horizons_are_unavailable_not_fabricated(interval):
+    result = build_coin_comparison(
+        market("ETHUSDT", [100+i for i in range(40)], interval=interval),
+        market("BTCUSDT", [200+i for i in range(40)], interval=interval),
+        interval=interval, now=NOW,
+    )
+    assert result["relative_returns"]["1h"]["status"] == "unavailable_for_interval"
+    assert result["relative_returns"]["1h"]["relative_return"] is None
+    assert result["correlation_by_horizon"]["1h"]["status"] == "unavailable_for_interval"
+    assert result["correlation_by_horizon"]["1h"]["value"] is None
