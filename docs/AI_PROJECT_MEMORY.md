@@ -297,10 +297,29 @@ Feature branch head a76b1e5f5b41ea6a09b44b1f65c8959a719f73c2 passed all four Git
 - Initial test attempt exposed an incomplete CSRF test double missing `get_provider_cooldown`; fixed the fixture and reran successfully. No production deployment or live Binance request.
 
 
+## Storage durability UI/API correction — 2026-12-26
+
+- Fixed a misleading scanner warning that told users to use durable PostgreSQL without disclosing Render Free Postgres expires after 30 days and is not a permanent zero-cost solution.
+- The whole-market Spot and USD-M Futures panels now state plainly that Render Free has no permanent durable database and that local SQLite history/cooldowns/checkpoints can disappear on restart, spin-down or redeploy. They no longer recommend an assumed free durable Postgres option.
+- `GET /api/v1/ready` now reports storage backend, persistence type, durability status and a non-secret warning. SQLite is `local_filesystem` / `host_dependent`; external Postgres is `external_database` / `not_verified` until backups/retention are independently checked. Readiness means the store is reachable, not durable.
+- Added tests for both readiness metadata paths and exact UI warning text.
+- Exact code-head CI before documentation-only follow-up: Tests run 51969028990 passed; Futures backtest API integration 51969028933 passed; PostgreSQL migrations 51969028904 passed. Duplicate push Tests 51969027081 and migration 51969027100 also passed.
+- Closed duplicate stale PR #225 in favor of canonical PR #235; no code was merged.
+- Production remains unchanged; no provider flags enabled, no live exchange request, no paid resource, and no production deploy.
+
+
+## Expanded provider licensing review — 2026-12-26
+
+- Coinbase Exchange Market Data terms limit use to personal/research purposes and prohibit redistributing/displaying Market Data or derived works to third parties outside the user's organization without prior written consent. Public API availability is not a redistribution license. Official docs/terms: https://docs.cdp.coinbase.com/exchange/introduction/welcome and https://www.coinbase.com/en-nl/legal/market_data.
+- CoinPaprika's current licensing page says Free Keyless is personal use, paid tiers are internal commercial, and Enterprise alone includes redistribution. Do not use Free as a customer/third-party feed: https://coinpaprika.com/api/licensing.
+- CoinLore API product page says free personal/commercial use with attribution and roughly one request/second, while its general Terms of Use prohibit redistribution without written consent and automated bots/data mining. Scope conflict requires written clarification: https://www.coinlore.com/cryptocurrency-data-api and https://www.coinlore.com/terms-of-use.
+- No reviewed provider offers an unambiguous blanket free right to cloud-host and relay raw market data/derived research to ChatGPT or third parties. Keep provider gates disabled until scope is confirmed; no live requests/settings changed.
+
+
 ## Private AI memory workspace — PR #237 (2026-12-26)
 
-- Cleanly ported encrypted GitHub snapshot store, owner-only API, no-store middleware, private-only quotas, website create/list/search/edit/delete UI and tests to branch `feat/private-ai-memory-workspace-rebased-20261226`, based on current scanner stack.
-- Preserves current 5 failed Basic-auth attempts per 60 seconds; does not carry stale PR #116's weaker 8/60s throttle. Storage now requires explicit `AI_MEMORY_GITHUB_REPOSITORY` and rejects the public project repository. Runtime metadata must report `private=true`.
+- Cleanly ported encrypted GitHub snapshot store, owner-only API, no-store middleware, private-only quotas, website create/list/search/edit/delete UI and tests to branch `feat/private-ai-memory-workspace-rebased-20261226`, based on the latest scanner stack including the Render Free storage readiness correction.
+- Preserves current 5 failed Basic-auth attempts per 60 seconds; does not carry stale PR #116's weaker 8/60s throttle. Storage requires explicit `AI_MEMORY_GITHUB_REPOSITORY` and rejects the public project repository. Runtime metadata must report `private=true`.
 - CORS explicitly allows PATCH/DELETE and `X-CLDN-Memory-Request`; regression test covers mutation preflight. `cryptography>=42` added to pyproject dependencies after CI found it missing.
-- Exact code head `327a26066475fa193f0ad2448854811798498b32`: Tests run `51968391673` passed (688 backend, 6 skipped, 5 warnings; 53 coin-comparison; 47 frontend; JS syntax); PostgreSQL migration run `51968391653` passed.
+- Previous exact code head `327a26066475fa193f0ad2448854811798498b32` passed 688 backend tests, 6 skipped, 5 warnings; 53 coin-comparison; 47 frontend; JS syntax; PostgreSQL migration. Re-run exact-head CI after final base synchronization.
 - No private repository, token, Fernet key, real GitHub round-trip, Render configuration, merge or deployment. Owner must create/approve separate private repo and separately approve production access-mode configuration.
