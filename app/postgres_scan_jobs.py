@@ -36,6 +36,8 @@ class _HybridRow(dict):
 
 
 def _hybrid_row_factory(cursor):
+    if cursor.description is None:
+        return lambda row: row
     columns = tuple(column.name for column in cursor.description)
     return lambda row: _HybridRow(zip(columns, row))
 
