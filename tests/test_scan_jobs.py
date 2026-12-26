@@ -150,3 +150,40 @@ def test_worker_periodically_recovers_job_that_becomes_stale_after_startup(tmp_p
         assert store.get(job["scan_id"])["resume_count"] == 1
     finally:
         worker.stop()
+
+
+
+def test_futures_job_status_summary_exposes_buy_sell_wait_and_unavailable_counts(tmp_path):
+    store = ScanJobStore(str(tmp_path / "futures-jobs.sqlite3"))
+    job, _ = store.create_or_get({"scanner_type": "binance_usdm_futures"})
+    store.claim_next()
+    result = {
+        "scanner_type": "binance_usdm_futures",
+        "status": "partial",
+        "generated_at": "2026-12-26T00:00:00+00:00",
+        "scan_status": "partial",
+        "signal_status": "partial",
+        "signals": {
+            "ruleset_version": "usdm-mtf-candidate-v1",
+            "coverage": {
+                "signals_buy": 3,
+                "signals_sell": 2,
+                "signals_wait": 7,
+                "unavailable": 4,
+            },
+        },
+    }
+    assert store.finish(job["scan_id"], result) is True
+    summary = store.get(job["scan_id"])["result_summary"]
+    assert summary == {
+        "status": "partial",
+        "generated_at": "2026-12-26T00:00:00+00:00",
+        "decision": "usdm-mtf-candidate-v1",
+        "candidate_count": 5,
+        "buy_count": 3,
+        "sell_count": 2,
+        "wait_count": 7,
+        "unavailable_count": 4,
+        "scan_status": "partial",
+        "signal_status": "partial",
+    }
