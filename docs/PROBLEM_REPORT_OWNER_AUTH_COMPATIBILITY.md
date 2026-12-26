@@ -33,7 +33,7 @@ The new authentication layer was initially treated as an additional mandatory fa
 ## Evidence and verification
 
 - GitHub Actions run `51982572916` for commit `bd73fa778fcc6e4cb6bc4b5bd00db0199c86fb9b`: JavaScript syntax, coin-comparison regressions, backend tests, and frontend market-data regressions all completed successfully.
-- The later commit adds explicit login-cookie/logout lifecycle and provider-clearance separation tests. GitHub Actions completed the full backend, frontend market-data, and JavaScript syntax suites successfully on commit 6f33855f7ebfbbba99003d59258d189b7cad1be1. The PostgreSQL migration, outage, concurrency, schema, and idempotent-rerun workflow also completed successfully in run 51982634738.
+- The later commit adds explicit login-cookie/logout lifecycle and provider-clearance separation tests. GitHub Actions completed the full backend, frontend market-data, JavaScript syntax, and coin-comparison suites successfully on latest code/test commit 9d7cbc3879ab2393b2f574e99808cc097f20b10d (run 51983543546). The PostgreSQL migration, outage, concurrency, schema, and idempotent-rerun workflow also completed successfully on the same commit (run 51983543498).
 - No Render secrets, environment variables, provider flags, production settings, or deployments were changed.
 
 ## Follow-up
