@@ -1,3 +1,13 @@
+# Final Futures loop verification — 2026-12-26
+
+- Feature branch latest code head before documentation-only sync: `80054471c01b1ba57505741be4113e77e557d396`.
+- Exact-head Actions Tests run `51964246803` passed: 663 backend, 6 skipped, 5 warnings; 53 coin comparison; 46 frontend; JavaScript syntax passed.
+- PostgreSQL migration run `51963895259` passed on code commit `4917f8717a26f2869d185ca904dbbc3ab4af2faf`; no schema changes followed.
+- Stop-before-queue race fixed. The loop is browser-session-only (tab must remain open); closing/reloading stops it. Render Free local SQLite can lose cooldown/history on restart/spin-down; durable storage remains unresolved.
+- PR #236 should be a draft stacked on PR #235; merge #235 first only after owner approval. No production deployment/provider enablement/live scan.
+
+---
+
 # Current continuation handoff — 2026-12-26 (Futures continuous scanner)
 
 - Feature branch: `feat/usdm-futures-continuous-scan-20261226`, stacked on PR #235 branch `fix/sqlite-corruption-recovery-20261226`. It must not be merged before PR #235 is approved and merged.
