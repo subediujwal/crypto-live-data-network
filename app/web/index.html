@@ -78,6 +78,7 @@
   <button id="scanner-run" class="primary" type="button">Start whole-market scan ↗</button>
  </div>
  <div id="scanner-job-message" class="scanner-job-message" role="status">Provider access is permission-gated. If private mode or provider access is disabled, the API will report that explicitly.</div>
+ <p class="notice storage-warning">Storage limitation: scan history and checkpoints use local SQLite. On Render Free the filesystem is ephemeral and may be lost on restart, spin-down or redeploy; a job can resume only while its database file survives. No persistent disk is configured.</p>
  <div id="scanner-coverage" class="scanner-coverage">
   <div><span>Eligible pairs</span><strong id="scanner-eligible">—</strong></div>
   <div><span>Pairs attempted</span><strong id="scanner-attempted">—</strong></div>
