@@ -577,7 +577,7 @@ def test_multi_timeframe_uses_bybit_only_for_failed_binance_interval(monkeypatch
     assert [item["exchange"] for item in body["timeframes"]] == ["binance", "bybit", "binance"]
     assert body["timeframes"][1]["fallback"]["used"] is True
     assert body["timeframes"][1]["fallback"]["primary_upstream_status"] == 503
-    assert body["timeframes"][1]["source_timestamp"] == "2026-01-01T00:00:00+00:00"
+    assert body["timeframes"][1]["source_timestamp"] == _TEST_SERVER_TIME.isoformat()
     assert all(item["live_verified"] is False for item in body["timeframes"])
 
 def test_research_summary_uses_bybit_candles_without_mixing_binance_trade(monkeypatch):
