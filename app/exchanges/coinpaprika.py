@@ -14,11 +14,15 @@ import time
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from app.exchanges.cooldown import RateLimitCooldown
+
 
 class CoinPaprikaDataError(RuntimeError):
-    def __init__(self, message: str, *, status_code: int | None = None):
+    def __init__(self, message: str, *, status_code: int | None = None,
+                 retry_after: str | None = None):
         super().__init__(message)
         self.status_code = status_code
+        self.retry_after = retry_after
 
 
 class CoinPaprikaAdapter:
@@ -31,6 +35,14 @@ class CoinPaprikaAdapter:
         self.timeout_seconds = timeout_seconds
         self._lock = threading.Lock()
         self._cache: tuple[float, dict] | None = None
+        self._cooldown = RateLimitCooldown()
+
+    def _fetch(self, url: str) -> bytes:
+        return self._cooldown.call(
+            lambda: self._http_get(url, self.timeout_seconds),
+            lambda wait: CoinPaprikaDataError(
+                "CoinPaprika rate limit cooldown is active.", status_code=429, retry_after=wait),
+        )
 
     @staticmethod
     def _default_http_get(url: str, timeout: float) -> bytes:
@@ -45,6 +57,7 @@ class CoinPaprikaAdapter:
             raise CoinPaprikaDataError(
                 f"CoinPaprika returned HTTP {exc.code}.",
                 status_code=exc.code,
+                retry_after=exc.headers.get("Retry-After"),
             ) from exc
         except (URLError, TimeoutError) as exc:
             raise CoinPaprikaDataError("Unable to reach CoinPaprika public API.") from exc
@@ -86,7 +99,7 @@ class CoinPaprikaAdapter:
 
             url = f"{self.base_url}/tickers?quotes=USD"
             try:
-                payload = json.loads(self._http_get(url, self.timeout_seconds).decode("utf-8"))
+                payload = json.loads(self._fetch(url).decode("utf-8"))
             except CoinPaprikaDataError:
                 raise
             except (UnicodeDecodeError, json.JSONDecodeError) as exc:

@@ -9,6 +9,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from app.exchanges.binance import ExchangeDataError
+from app.exchanges.cooldown import RateLimitCooldown
 
 
 class KrakenAdapter:
@@ -19,6 +20,14 @@ class KrakenAdapter:
     def __init__(self, http_get=None, timeout_seconds: float = 6.0):
         self._http_get = http_get or self._default_http_get
         self.timeout_seconds = timeout_seconds
+        self._cooldown = RateLimitCooldown()
+
+    def _fetch(self, url: str) -> bytes:
+        return self._cooldown.call(
+            lambda: self._http_get(url, self.timeout_seconds),
+            lambda wait: ExchangeDataError(
+                "Kraken rate limit cooldown is active.", status_code=429, retry_after=wait),
+        )
 
     @staticmethod
     def _default_http_get(url: str, timeout: float) -> bytes:
@@ -38,7 +47,7 @@ class KrakenAdapter:
             raise ValueError("Use a Kraken pair such as XBTUSD or ETHUSD.")
         url = f"{self.base_url}/Ticker?{urlencode({'pair': normalized})}"
         try:
-            payload = json.loads(self._http_get(url, self.timeout_seconds).decode("utf-8"))
+            payload = json.loads(self._fetch(url).decode("utf-8"))
         except ExchangeDataError:
             raise
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
