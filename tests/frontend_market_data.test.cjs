@@ -678,5 +678,10 @@ test("internal Futures detail page is separate, timeframe-aware and rejects Spot
   assert.match(futuresDetailScript, /market_type/);
   assert.match(futuresDetailScript, /source_timestamp/);
   assert.match(futuresDetailScript, /received_at/);
+  assert.match(futuresDetailHtml, /id="futures-rsi"/);
+  assert.match(futuresDetailHtml, /id="futures-ema20"/);
+  assert.match(futuresDetailHtml, /id="futures-macd"/);
+  assert.match(futuresDetailScript, /drawLine\(ema\(20\)/);
+  assert.match(futuresDetailScript, /drawLine\(ema\(50\)/);
   assert.match(source, /Open internal Futures research/);
 });
