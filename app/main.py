@@ -2360,7 +2360,9 @@ def _ensure_scan_job_worker():
                 # PostgreSQL failures are not SQLite corruption and must never
                 # trigger local-file quarantine or an implicit backend fallback.
                 _scan_job_store = create_scan_job_store()
-        binance_futures_research_adapter.configure_cooldown_store(_scan_job_store)
+        configure_cooldown_store = getattr(binance_futures_research_adapter, "configure_cooldown_store", None)
+        if callable(configure_cooldown_store):
+            configure_cooldown_store(_scan_job_store)
         if _scan_job_worker is None:
             _scan_job_worker = ScanJobWorker(
                 _scan_job_store,
