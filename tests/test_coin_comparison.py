@@ -497,3 +497,30 @@ def test_unknown_identity_returns_unavailable_asset_resolution_failed(monkeypatc
     assert response.json()["detail"]["status"] == "unavailable"
     assert response.json()["detail"]["reason"] == "asset_resolution_failed"
     assert calls == []
+
+
+
+def test_coin_research_accepts_exact_coinpaprika_slug(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    seen = []
+    monkeypatch.setattr(main.coinlore_adapter, "get_coin_research", lambda asset_id: (
+        seen.append(asset_id) or {"coin_id": asset_id, "sections": {}}
+    ))
+    response = TestClient(main.app).get("/api/v1/coin-research/btc-bitcoin")
+    assert response.status_code == 200
+    assert response.json()["coin_id"] == "90"
+    assert seen == ["90"]
+
+
+def test_coin_research_rejects_unknown_slug_without_guessing(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    calls = []
+    monkeypatch.setattr(main.coinlore_adapter, "get_coin_research", lambda asset_id: calls.append(asset_id))
+    response = TestClient(main.app).get("/api/v1/coin-research/xyz-random-slug")
+    assert response.status_code == 404
+    assert response.json()["detail"]["reason"] == "unsupported_pair"
+    assert calls == []
