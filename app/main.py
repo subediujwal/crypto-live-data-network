@@ -1214,13 +1214,14 @@ def get_request_budget_metrics(request: Request):
 def scan_market_universe(
     quote_asset: str = Query(default="USDT", min_length=2, max_length=10),
     min_quote_volume: float = Query(default=1_000_000, gt=0, le=1_000_000_000_000),
-    min_market_cap_usd: float = Query(default=5_000_000, gt=0, le=1_000_000_000_000_000),
+    min_market_cap_usd: float | None = Query(default=None, gt=0, le=1_000_000_000_000_000),
     max_candidates: int = Query(default=100, ge=1, le=500),
 ) -> dict:
-    """Screen the already-cached Top 10,000 universe against one gated Binance Spot snapshot.
+    """Screen the full cached CoinLore identity catalogue against gated Binance Spot data.
 
-    This endpoint is owner-only and provider-disabled by default. It never
-    starts the expensive CoinLore refresh implicitly and never issues signals.
+    This endpoint is owner-only and provider-disabled by default. It fetches the
+    lightweight global identity catalogue once per 24h cache window and never
+    triggers the expensive 100-page Top 10,000 refresh.
     """
     if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
         raise HTTPException(status_code=404, detail="Not found.")
@@ -1236,32 +1237,38 @@ def scan_market_universe(
             "live_scan_performed": False,
         })
 
-    asset_snapshot = coinlore_adapter.get_cached_top_market_cap()
-    if asset_snapshot is None:
-        refresh = coinlore_adapter.refresh_status()
-        raise HTTPException(status_code=202, detail={
-            "status": "asset_universe_not_ready",
-            "message": (
-                "A complete fresh CoinLore Top 10,000 snapshot is required. "
-                "Use the explicit Top 10,000 refresh action, then retry this scan."
-            ),
-            "refresh_status": refresh,
+    try:
+        catalogue = coinlore_adapter.get_asset_catalogue()
+    except CoinLoreDataError as exc:
+        status = 429 if exc.status_code == 429 else 503
+        headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
+        raise HTTPException(status_code=status, detail={
+            "status": "asset_catalogue_unavailable",
+            "provider": "coinlore",
+            "error": str(exc),
+            "upstream_status": exc.status_code,
+            "retry_after": exc.retry_after,
             "live_scan_performed": False,
-        })
+        }, headers=headers) from exc
 
-    assets = asset_snapshot.get("coins")
+    raw_assets = catalogue.get("assets")
     if (
-        asset_snapshot.get("partial") is True
-        or not isinstance(assets, list)
-        or len(assets) != 10_000
-        or asset_snapshot.get("limit") != 10_000
+        not isinstance(raw_assets, list)
+        or not raw_assets
+        or catalogue.get("catalogue_count") != len(raw_assets)
     ):
         raise HTTPException(status_code=503, detail={
-            "status": "asset_universe_incomplete",
-            "message": "The cached asset universe is not a validated complete 10,000-row snapshot.",
-            "discovered_asset_count": len(assets) if isinstance(assets, list) else 0,
+            "status": "asset_catalogue_incomplete",
+            "message": "CoinLore did not return a validated non-empty global asset identity catalogue.",
+            "discovered_asset_count": len(raw_assets) if isinstance(raw_assets, list) else 0,
             "live_scan_performed": False,
         })
+    catalogue_received_at = catalogue.get("received_at")
+    assets = [
+        {**asset, "identity_received_at": catalogue_received_at}
+        for asset in raw_assets
+        if isinstance(asset, dict)
+    ]
 
     try:
         venue_snapshot = binance_adapter.get_spot_universe_snapshot()
@@ -1291,12 +1298,16 @@ def scan_market_universe(
         }, headers=headers) from exc
 
     report["asset_universe"] = {
-        "source": asset_snapshot.get("source"),
-        "source_url": asset_snapshot.get("source_url"),
-        "discovered_asset_count": len(assets),
-        "received_at": asset_snapshot.get("received_at"),
-        "cache_age_seconds": asset_snapshot.get("cache_age_seconds"),
-        "data_status": asset_snapshot.get("data_status"),
+        "source": catalogue.get("source"),
+        "source_url": catalogue.get("source_url"),
+        "discovered_asset_count": catalogue.get("catalogue_count"),
+        "raw_asset_row_count": catalogue.get("catalogue_raw_count"),
+        "invalid_identity_rows": catalogue.get("invalid_rows"),
+        "duplicate_provider_ids": catalogue.get("duplicate_ids"),
+        "received_at": catalogue_received_at,
+        "cache_status": catalogue.get("cache_status"),
+        "cache_age_seconds": catalogue.get("cache_age_seconds"),
+        "data_status": catalogue.get("data_status"),
     }
     report["venue_snapshot"] = {
         "source": venue_snapshot.get("source"),
@@ -1312,7 +1323,7 @@ def scan_market_universe(
         "endpoint": "/api/v1/research/universe/scan",
         "access": "private_mode_only",
         "provider_access_default": "disabled",
-        "asset_universe": "cached_complete_coinlore_top_10000_only",
+        "asset_universe": "full_coinlore_global_identity_catalogue",
         "venue": "binance_spot",
         "execution_enabled": False,
         "deep_technical_analysis": "not_run",
