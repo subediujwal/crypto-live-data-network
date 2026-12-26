@@ -2641,6 +2641,41 @@ def create_usdm_futures_scanner_job(
     }
     store, worker = _require_scan_job_store(require_worker=True)
     try:
+        cooldown = store.get_provider_cooldown("binance_futures")
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail={
+            "status": "provider_cooldown_state_unavailable",
+            "provider": "binance_usdm_futures",
+            "message": "Binance USD-M Futures cooldown state could not be checked. No scan was queued.",
+            "live_scan_performed": False,
+        }) from exc
+    if cooldown:
+        try:
+            remaining_seconds = max(
+                0,
+                (int(cooldown["cooldown_until_ms"]) - int(time.time() * 1000) + 999) // 1000,
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            raise HTTPException(status_code=503, detail={
+                "status": "provider_cooldown_state_invalid",
+                "provider": "binance_usdm_futures",
+                "message": "The saved Futures cooldown state is invalid. No scan was queued.",
+                "live_scan_performed": False,
+            }) from exc
+        if remaining_seconds > 0:
+            raise HTTPException(
+                status_code=429,
+                detail={
+                    "status": "provider_cooldown_active",
+                    "provider": "binance_usdm_futures",
+                    "message": "Binance USD-M Futures is temporarily restricted. No scan was queued or started.",
+                    "upstream_status": cooldown.get("status_code"),
+                    "retry_after_seconds": remaining_seconds,
+                    "live_scan_performed": False,
+                },
+                headers={"Retry-After": str(remaining_seconds)},
+            )
+    try:
         job, created = store.create_or_get(
             payload, request_key=_namespaced_scanner_request_key("binance_usdm_futures", request_key)
         )
