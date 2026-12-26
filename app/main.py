@@ -413,8 +413,14 @@ def get_binance_futures_research(
 def data_quality() -> dict:
     return {
         "status": "configured_not_checked", "live_verified": False, "sources_configured": 7,
+        "provider_access_flags": {
+            "binance_spot_enabled": BINANCE_DATA_ACCESS_ENABLED,
+            "bybit_spot_fallback_enabled": BYBIT_DATA_ACCESS_ENABLED,
+            "universe_scan_binance_enabled": UNIVERSE_SCAN_BINANCE_ENABLED,
+            "note": "Local access switches are not provider permission or upstream connectivity checks.",
+        },
         "sources": [
-            {"exchange": "binance", "status": "configured_not_checked", "live_verified": False,
+            {"exchange": "binance", "access_enabled": BINANCE_DATA_ACCESS_ENABLED, "status": "configured_not_checked", "live_verified": False,
              "available_data": ["ticker_price", "recent_trade", "rolling_24h_statistics", "ohlcv_klines"],
              "limitations": ["Ticker endpoint has no source event timestamp; use recent_trade for event-time freshness.", "Recent trade is live_verified only when event age is within the requested threshold.", "Kline timestamps are candle boundaries, not latest-trade timestamps."]},
             {"exchange": "binance_futures", "status": "configured_not_checked", "live_verified": False,
@@ -429,7 +435,7 @@ def data_quality() -> dict:
             {"provider": "coinlore", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["top_10000_market_cap_rankings", "aggregated_usd_prices"],
              "limitations": ["Keyless API; CoinLore documents free personal and commercial use with visible attribution.", "No monthly quota; fair-use guidance recommends about one request per second and caching.", "Market snapshots refresh every few minutes; dashboard refreshes every five minutes.", "Aggregated prices are not exchange-specific trades."]},
-            {"exchange": "bybit", "status": "configured_not_checked", "live_verified": False,
+            {"exchange": "bybit", "access_enabled": BYBIT_DATA_ACCESS_ENABLED, "status": "configured_not_checked", "live_verified": False,
              "available_data": ["spot_tickers", "linear_derivatives_tickers", "inverse_derivatives_tickers", "spot_ohlcv_klines"],
              "limitations": ["Ticker snapshots do not include a latest-trade event timestamp; live_verified remains false.", "Kline timestamps are candle bucket boundaries, not latest-trade timestamps.", "Bybit Spot candles are used only as a separately attributed fallback when Binance candles fail.", "Only markets listed on Bybit are available."]},
             {"exchange": "kraken", "status": "configured_not_checked", "live_verified": False,
