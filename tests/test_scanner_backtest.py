@@ -103,8 +103,12 @@ def test_backtest_rejects_insufficient_history_and_benchmark_misalignment():
     assert report["status"] == "insufficient_history"
 
     candles = _candles()
-    benchmark = _candles()
-    benchmark = benchmark[:-20]
+    benchmark = _candles(250)
+    for row in benchmark:
+        open_time = datetime.fromisoformat(row["open_time"]) + timedelta(days=1)
+        close_time = datetime.fromisoformat(row["close_time"]) + timedelta(days=1)
+        row["open_time"] = open_time.isoformat()
+        row["close_time"] = close_time.isoformat()
     report = backtest.run_walk_forward_backtest(candles, benchmark, symbol="TESTUSDT", interval="1h")
     assert report["status"] == "invalid_data"
     assert report["data_quality"]["minimum_alignment_pct"] == 95.0
