@@ -103,8 +103,7 @@ class AccessControlMiddleware:
 
     async def __call__(self, scope, receive, send):
         if scope.get("type") != "http":
-            self._clear_failed_attempts(scope)
-        await self.app(scope, receive, send)
+            await self.app(scope, receive, send)
             return
 
         if scope.get("path") == _HEALTH_PATH and scope.get("method") == "GET":
@@ -131,4 +130,6 @@ class AccessControlMiddleware:
             else:
                 await self._respond(send, 401, _AUTH_REQUIRED, challenge=True)
             return
+
+        self._clear_failed_attempts(scope)
         await self.app(scope, receive, send)
