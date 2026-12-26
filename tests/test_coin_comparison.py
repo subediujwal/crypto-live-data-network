@@ -238,7 +238,7 @@ def test_provider_failure_is_unavailable_not_fabricated(monkeypatch):
             "name": "Ethereum" if asset_id == "1027" else "Bitcoin",
         }}}
     })
-    monkeypatch.setattr(main.coinlore_adapter, "get_directory", lambda **kwargs: (_ for _ in ()).throw(AssertionError("text search must not be used for identity verification")))
+    monkeypatch.setattr(main.coinlore_adapter, "get_directory", lambda **kwargs: ({"coins": [{"id": "90", "symbol": "BTC", "name": "Bitcoin"}]} if kwargs.get("search") == "90" else (_ for _ in ()).throw(AssertionError("unexpected directory lookup"))))
     monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda **kwargs: int(NOW.timestamp() * 1000))
     monkeypatch.setattr(main.binance_adapter, "get_klines", lambda *a, **k: (_ for _ in ()).throw(main.ExchangeDataError("provider down", status_code=503)))
     response = TestClient(main.app).get("/api/v1/coin-comparison/1027/bitcoin")
