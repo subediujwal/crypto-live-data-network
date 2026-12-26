@@ -32,7 +32,7 @@ def test_market_scanner_processes_pair_universe_in_bounded_500_pair_batches(monk
         },
         "candidates": [],
     }
-    monkeypatch.setattr(main, "scan_market_universe", lambda **kwargs: scan)
+    monkeypatch.setattr(main, "scan_binance_pair_universe", lambda **kwargs: scan)
 
     class FakeBinance:
         def get_server_time_ms(self, *, force_refresh=False):
