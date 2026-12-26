@@ -558,33 +558,13 @@ def test_multi_timeframe_uses_bybit_only_for_failed_binance_interval(monkeypatch
     monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", True)
     from app.exchanges.binance import ExchangeDataError
 
-    candles = []
-    for i in range(60):
-        close = 100 + i
-        candles.append({
-            "open": str(close - 0.5), "high": str(close + 1), "low": str(close - 1),
-            "close": str(close), "volume": "10", "open_time": str(i), "close_time": str(i + 1),
-        })
-
     def binance_klines(symbol, interval, limit, **kwargs):
         if interval == "4h":
             raise ExchangeDataError("Binance unavailable", status_code=503)
-        return {
-            "exchange": "binance", "symbol": symbol, "timeframe": interval,
-            "source": "Binance test", "source_url": "https://example.invalid/binance",
-            "received_at": "2026-01-01T00:00:01+00:00", "data_status": "timestamped_candles",
-            "live_verified": False, "candles": candles[:limit],
-        }
+        return _cache_test_market(symbol, interval, limit)
 
-    def bybit_klines(symbol, interval, limit, category="spot"):
-        return {
-            "exchange": "bybit", "symbol": symbol, "timeframe": interval,
-            "source": "Bybit test", "source_url": "https://example.invalid/bybit",
-            "received_at": "2026-01-01T00:00:02+00:00",
-            "source_timestamp": "2026-01-01T00:00:00+00:00", "source_age_ms": 2000,
-            "data_status": "timestamped_candles",
-            "live_verified": False, "candles": candles[:limit],
-        }
+    def bybit_klines(symbol, interval, limit, category="spot", **kwargs):
+        return _cache_test_market(symbol, interval, limit, exchange="bybit")
 
     monkeypatch.setattr(main.binance_adapter, "get_klines", binance_klines)
     monkeypatch.setattr(main.bybit_adapter, "get_klines", bybit_klines)
@@ -604,28 +584,19 @@ def test_research_summary_uses_bybit_candles_without_mixing_binance_trade(monkey
     monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", True)
     from app.exchanges.binance import ExchangeDataError
 
-    candles = []
-    for i in range(60):
-        close = 100 + i
-        candles.append({
-            "open": str(close - 0.5), "high": str(close + 1), "low": str(close - 1),
-            "close": str(close), "volume": "10",
-            "open_time": f"2026-01-01T{i % 24:02d}:00:00+00:00",
-            "close_time": f"2026-01-01T{i % 24:02d}:59:59+00:00",
-        })
-
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade",
                         lambda symbol: (_ for _ in ()).throw(ExchangeDataError("Binance trade unavailable", status_code=503)))
     monkeypatch.setattr(main.binance_adapter, "get_klines",
                         lambda symbol, interval, limit, **kwargs: (_ for _ in ()).throw(ExchangeDataError("Binance candles unavailable", status_code=503)))
-    monkeypatch.setattr(main.bybit_adapter, "get_klines", lambda symbol, interval, limit, category="spot": {
-        "exchange": "bybit", "symbol": symbol, "timeframe": interval,
-        "source": "Bybit test", "source_url": "https://example.invalid/bybit",
-        "received_at": "2026-01-01T01:00:00+00:00",
-        "source_timestamp": "2026-01-01T00:59:59+00:00", "source_age_ms": 1000,
-        "timestamp_semantics": "Bybit candle bucket time", "data_status": "timestamped_candles",
-        "live_verified": False, "candles": candles[:limit],
-    })
+    monkeypatch.setattr(
+        main.bybit_adapter, "get_klines",
+        lambda symbol, interval, limit, category="spot", **kwargs:
+            _cache_test_market(symbol, interval, limit, exchange="bybit"),
+    )
+    monkeypatch.setattr(
+        main.bybit_adapter, "get_recent_trade",
+        lambda *args, **kwargs: (_ for _ in ()).throw(ExchangeDataError("Bybit trade unavailable", status_code=503)),
+    )
     response = client.get("/api/v1/research/summary/BTCUSDT?interval=1h&limit=50")
     assert response.status_code == 200
     body = response.json()
@@ -663,20 +634,10 @@ def test_bybit_candle_api_route_keeps_venue_and_historical_status(monkeypatch):
 def test_multi_timeframe_candles_alone_never_claim_fresh_trade_verification(monkeypatch):
     from app import main
 
-    candles = []
-    for i in range(60):
-        close = 100 + i
-        candles.append({
-            "open": str(close - 0.5), "high": str(close + 1), "low": str(close - 1),
-            "close": str(close), "volume": "10", "open_time": str(i), "close_time": str(i + 1),
-        })
-    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda symbol, interval, limit, **kwargs: {
-        "exchange": "binance", "symbol": symbol, "timeframe": interval,
-        "source": "Binance test", "source_url": "https://example.invalid",
-        "received_at": "2026-01-01T00:00:01+00:00",
-        "data_status": "timestamped_candles", "live_verified": False,
-        "candles": candles[:limit],
-    })
+    monkeypatch.setattr(
+        main.binance_adapter, "get_klines",
+        lambda symbol, interval, limit, **kwargs: _cache_test_market(symbol, interval, limit),
+    )
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol: {
         "exchange": "binance", "symbol": symbol, "price": "160", "live_verified": False,
         "data_status": "stale", "source_timestamp": "2025-12-31T23:00:00+00:00",
