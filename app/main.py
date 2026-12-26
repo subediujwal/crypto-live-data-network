@@ -210,7 +210,7 @@ app.add_middleware(
 )
 
 class ScannerNoStoreMiddleware:
-    """Prevent private scanner job state and errors from being cached."""
+    """Prevent owner-only scanner job state and errors from being cached."""
 
     def __init__(self, app):
         self.app = app
@@ -619,7 +619,7 @@ def get_binance_futures_research(
         raise HTTPException(status_code=503, detail={
             "status": "provider_access_disabled",
             "message": (
-                "Binance USD-M Futures research is disabled. Enable only in private owner mode "
+                "Binance USD-M Futures research is disabled. Enable only for an authenticated owner " 
                 "after written data-use/hosting clearance."
             ),
             "upstream_request_performed": False,
@@ -1891,7 +1891,7 @@ def _load_analyst_trade(exchange: str, symbol: str, quote_currency: str, adapter
 
 @app.get("/api/v1/analysis/analyst/{symbol}", tags=["analysis"])
 def get_five_timeframe_analyst_report(symbol: str) -> dict:
-    """Return a bounded, private-only five-timeframe research report; never place orders."""
+    """Return a bounded, owner-authenticated five-timeframe research report; never place orders."""
     _require_scanner_owner_route(
         status_code=403,
         detail={
@@ -1990,7 +1990,7 @@ def get_five_timeframe_analyst_report(symbol: str) -> dict:
 
 @app.get("/api/v1/ops/request-budgets", tags=["operations"])
 def get_request_budget_metrics(request: Request):
-    """Expose process-local budget counters only when the service is in private mode."""
+    """Expose process-local budget counters only to an authenticated owner."""
     middleware = _find_request_budget_middleware(request.app)
     if middleware is None:
         raise HTTPException(status_code=503, detail="Request budget metrics are unavailable.")
@@ -2789,7 +2789,7 @@ def analyze_market_universe(
         universe_limit=universe_limit,
     )
 
-# Durable scanner jobs are private and disabled whenever provider access is
+# Durable scanner jobs are owner-only and disabled whenever provider access is
 # disabled. SQLite is intentionally single-process/single-instance only.
 _scan_job_store = None
 _scan_job_worker = None
@@ -2877,7 +2877,7 @@ def create_scanner_job(
     max_deep_candidates: int = Query(default=1_000, ge=1, le=1_000),
     universe_limit: int = Query(default=10_000, ge=1, le=10_000),
 ):
-    """Queue one durable, private market-research scan; never submits orders."""
+    """Queue one durable, owner-authorized market-research scan; never submits orders."""
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
     if not BINANCE_DATA_ACCESS_ENABLED or not UNIVERSE_SCAN_BINANCE_ENABLED:
@@ -2983,7 +2983,7 @@ def create_usdm_futures_scanner_job(
         raise HTTPException(status_code=503, detail={
             "status": "provider_access_disabled",
             "message": (
-                "USD-M Futures scanning is disabled. Enable only in private owner mode "
+                "USD-M Futures scanning is disabled. Enable only for an authenticated owner " 
                 "after written data-use/hosting clearance."
             ),
             "live_scan_performed": False,
@@ -3102,7 +3102,7 @@ def get_scanner_backtest(
 
 @app.get("/api/v1/scanner/scans/{scan_id}/result", tags=["market universe"])
 def get_scanner_job_result(scan_id: str):
-    """Return the completed research report to the authenticated private owner."""
+    """Return the completed research report to the authenticated owner."""
     if not re.fullmatch(r"[0-9a-fA-F-]{36}", scan_id):
         raise HTTPException(status_code=422, detail="Invalid scan ID.")
     store, _ = _ensure_scan_job_worker()
@@ -3131,7 +3131,7 @@ def backtest_futures_scan_result(
     max_leverage: float = Query(default=1.0, ge=1, le=2),
     folds: int = Query(default=3, ge=2, le=5),
 ):
-    """Run research-only point-in-time backtesting on candles from a completed private Futures scan."""
+    """Run research-only point-in-time backtesting on candles from a completed owner-authorized Futures scan."""
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
     _require_scanner_owner_route(status_code=404)
