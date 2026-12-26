@@ -11,9 +11,9 @@
 
 **PARTIAL IMPLEMENTATION. The full master mission is NOT complete and is NOT production-ready.**
 
-The existing branch adds an owner-only, provider-gated, first-pass spot-market liquidity screen. This hardening slice makes the selected universe deterministic and caps it at 10,000 assets, reconciles provider catalogue counts before making venue requests, excludes markets without explicit Spot permission, and prevents false market-cap provenance.
+The existing branch adds an owner-only, provider-gated, first-pass spot-market liquidity screen. This hardening slice makes the selected universe deterministic and caps it at 10,000 assets, reconciles provider catalogue counts before making venue requests, excludes markets without explicit Spot permission, and prevents false market-cap provenance. It also adds a pure technical-ranking helper for validated 1h/4h/1d candle bundles, including EMA200 and transparent directional score components.
 
-This is not yet a multi-stage technical scanner. It does not produce verified BUY/SELL/HOLD signals, deep-analysis records, persistent scan history, or a dedicated scanner dashboard.
+This is still not an end-to-end multi-stage scanner: the technical helper is not yet invoked by a durable scan worker or the catalogue scan API. It does not produce verified BUY/SELL signals, persistent scan history, or a dedicated scanner dashboard.
 
 ## What the current code does
 
@@ -31,6 +31,16 @@ Important data semantics:
 - Returned candidates remain `live_verified=false`, `data_status=aggregated_screen_only` and `technical_analysis_status=not_run`.
 - The CoinLore catalogue does not provide robust cross-chain contract identity in the current adapter. Assets with ambiguous symbols are excluded rather than guessed.
 - Market cap is optional; when present, the source label is copied only from explicit provenance fields. It is not automatically labeled as coming from the Top 10,000 snapshot.
+
+## Technical ranking helper added in this branch
+
+### `app/analysis/universe_technical.py`
+- Validates one Binance Spot observation per 1h, 4h and 1d timeframe, including matching symbol, exchange-server-time completion metadata, receipt freshness, and at least 200 closed candles.
+- Rejects missing/duplicate intervals, mixed venues, stale/future receipt times, unclosed candles, invalid OHLC bounds, inconsistent candle boundaries, gaps and stale final closes.
+- Reuses the existing RSI/MACD/ATR/EMA20/EMA50/pivot analysis and calculates EMA200, volume expansion, ATR percentage, and trend/momentum/volatility metrics.
+- Produces separate bullish/bearish weighted research scores with trend, momentum, volume, liquidity, volatility, multi-timeframe agreement and data-quality components.
+- Always returns `signal=HOLD` and `signal_eligible=false`; a fresh event-time trade and the existing final signal engine remain separate prerequisites. Scores are not probabilities.
+- The helper is currently standalone and is **not yet called by the 10k catalogue scan route or a background worker**.
 
 ## Hardening changes in this branch
 
@@ -92,7 +102,7 @@ The current terms describe specified non-commercial research and personal own-fu
 1. **Durable asynchronous jobs:** persistent scan IDs, progress, retry state, resumable stages, cross-process duplicate-job exclusion and a bounded worker queue. Existing process-local locks and caches are not durable or multi-instance coordination.
 2. **Observation storage:** persist provider, asset identity, market identity, source event time, receipt time, age, validation outcome, missing fields, error information and exact observation IDs.
 3. **Exchange-grade verification:** fetch fresh same-venue trades and completed candles. A bulk ticker timestamp is not sufficient. Validate OHLCV shape, closure, continuity, timestamps, symbol mapping and stale observations.
-4. **Technical screening:** RSI, MACD, EMA 20/50/200, moving-average structure, volume context, ATR, support/resistance, trend, momentum and volatility.
+4. **Technical pipeline integration:** The new pure helper supplies a validated 1h/4h/1d ranking layer with EMA20/50/200, RSI, MACD, ATR, support/resistance, volume expansion, trend, momentum, volatility and transparent directional score components. It is not yet wired to retrieve candles for the top 10–20 scan candidates or invoked from the scan route.
 5. **Multi-timeframe confirmation:** separate 1h, 4h and daily validation and agreement. Missing or incomplete timeframes must block a confirmed signal.
 6. **Transparent ranking:** trend, momentum, volume, liquidity, volatility, multi-timeframe agreement and data-quality score. Current ranking is primarily volume-based and must not be described as the requested quantitative model.
 7. **Deep and independent verification:** deep-analysis limit of 10–20 candidates and final fresh independent checks of 3–5 candidates.
@@ -103,7 +113,7 @@ The current terms describe specified non-commercial research and personal own-fu
 ## Test and release status
 
 - Parent PR #132 is still a draft; this hardening branch is based on its then-current head `c2ae6ad09729c26ba25ed03778bece16181e9d52`.
-- New regression tests have been authored in `tests/test_universe_scanner.py`, `tests/test_coinlore_adapter.py` and `tests/test_app_features.py`.
+- New regression tests have been authored in `tests/test_universe_scanner.py`, `tests/test_coinlore_adapter.py`, `tests/test_app_features.py` and `tests/test_universe_technical.py` (12 technical-ranking scenarios covering complete, missing, incomplete, stale, mixed-venue, gap, OHLC, duplicate, insufficient-history, liquidity and conflicting-evidence cases).
 - GitHub Actions jobs observed during this work have failed before a runner was allocated (`runner_id=0`, empty runner name, `steps=[]`) or remained queued. There is no executed pytest result from those runs. **Tests are not verified as passing.**
 - No provider live scan was performed; provider gates were not enabled.
 - No merge or deployment was performed. No paid services, secrets, exchange accounts, order endpoints or automated trading have been added.
