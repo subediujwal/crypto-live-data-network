@@ -491,7 +491,7 @@ def get_coin_bitcoin_comparison(
                         "status": "unavailable", "reason": "bitcoin_identity_unavailable",
                         "error": "The canonical Bitcoin CoinLore identity could not be verified.",
                     })
-            server_time_ms = binance_adapter.get_server_time_ms(force_refresh=True)
+            server_time_ms = binance_adapter.get_server_time_ms()
             if isinstance(server_time_ms, bool) or not isinstance(server_time_ms, int) or server_time_ms <= 0:
                 raise ExchangeDataError("Binance server time is unavailable or invalid.")
             server_time = datetime.fromtimestamp(server_time_ms / 1000, timezone.utc)
@@ -1818,7 +1818,7 @@ def _analyze_market_universe_impl(
         }
 
     def fetch_timeframes(symbol: str, *, store_bundle: bool = True) -> list[dict]:
-        """Fetch completed 15m/1h/4h/1d candles with a fresh server-time reference per interval."""
+        """Fetch completed candles using the adapter’s short-lived cached exchange-time reference."""
         rows = []
         for interval in ("15m", "1h", "4h", "1d"):
             if provider_halted.is_set():
