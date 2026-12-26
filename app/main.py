@@ -194,8 +194,13 @@ def health() -> dict:
 @app.get("/api/v1/ready", tags=["system"])
 def readiness() -> dict:
     """Report whether the configured scan-job storage backend is reachable."""
+    store = _scan_job_store
+    if store is None:
+        raise HTTPException(
+            status_code=503,
+            detail={"status": "not_ready", "component": "scan_job_storage"},
+        )
     try:
-        store, _ = _ensure_scan_job_worker()
         if not store.check_ready():
             raise RuntimeError("storage readiness probe returned no result")
     except Exception:
