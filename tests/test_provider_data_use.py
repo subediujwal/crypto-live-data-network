@@ -243,3 +243,28 @@ def test_uncleared_provider_cannot_return_adapter_cached_data(
     with pytest.raises(error_type) as error:
         invoke(adapter)
     assert error.value.status_code == 451
+
+
+def test_owner_scanner_route_is_blocked_before_provider_work_without_data_use_clearance(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    from app.scanner_auth import create_scanner_session
+
+    session_secret = "test-provider-gate-session-secret-longer-than-32-characters"
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setenv("SCANNER_SESSION_SECRET", session_secret)
+    monkeypatch.setenv("SCANNER_OWNER_PASSWORD", "test-owner-password-long-enough")
+    monkeypatch.setenv("BINANCE_SPOT_DATA_USE_CLEARED", "false")
+    token = create_scanner_session(secret=session_secret)
+    with TestClient(app, base_url="https://testserver") as client:
+        response = client.post(
+            "/api/v1/scanner/scan",
+            headers={
+                "Cookie": f"cldn_scanner_session={token}",
+                "Origin": "https://testserver",
+                "X-Requested-With": "XMLHttpRequest",
+            },
+        )
+    assert response.status_code == 451
+    assert response.json()["data_status"] == "blocked_by_policy"
+    assert response.json()["upstream_request_made"] is False
