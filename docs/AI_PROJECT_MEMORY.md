@@ -295,3 +295,14 @@ Feature branch head a76b1e5f5b41ea6a09b44b1f65c8959a719f73c2 passed all four Git
 - Added regressions for active 418 cooldown, malformed cooldown state, storage read failure, and updated route test doubles. Existing browser loop remains advisory; server is now authoritative.
 - Exact branch head `469f25523aea5bef18c3d515b534829cd5250607`: Tests run `51968336906` passed (666 backend passed, 6 skipped, 5 warnings; 53 coin-comparison regressions passed; 47 frontend passed; JS syntax passed). Futures integration run `51968336883` passed (57 focused tests plus complete 666-test backend suite). PostgreSQL migrations run `51968336904` passed; duplicate push Tests run `51968332655` passed.
 - Initial test attempt exposed an incomplete CSRF test double missing `get_provider_cooldown`; fixed the fixture and reran successfully. No production deployment or live Binance request.
+
+
+## Storage durability UI/API correction — 2026-12-26
+
+- Fixed a misleading scanner warning that told users to use durable PostgreSQL without disclosing Render Free Postgres expires after 30 days and is not a permanent zero-cost solution.
+- The whole-market Spot and USD-M Futures panels now state plainly that Render Free has no permanent durable database and that local SQLite history/cooldowns/checkpoints can disappear on restart, spin-down or redeploy. They no longer recommend an assumed free durable Postgres option.
+- `GET /api/v1/ready` now reports storage backend, persistence type, durability status and a non-secret warning. SQLite is `local_filesystem` / `host_dependent`; external Postgres is `external_database` / `not_verified` until backups/retention are independently checked. Readiness means the store is reachable, not durable.
+- Added tests for both readiness metadata paths and exact UI warning text.
+- Exact code-head CI before documentation-only follow-up: Tests run 51969028990 passed; Futures backtest API integration 51969028933 passed; PostgreSQL migrations 51969028904 passed. Duplicate push Tests 51969027081 and migration 51969027100 also passed.
+- Closed duplicate stale PR #225 in favor of canonical PR #235; no code was merged.
+- Production remains unchanged; no provider flags enabled, no live exchange request, no paid resource, and no production deploy.
