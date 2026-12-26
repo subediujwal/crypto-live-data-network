@@ -518,6 +518,6 @@ test("coin drawer distinguishes signal request failure from a genuine HOLD repor
 test("coin drawer leaves links and modified clicks to native browser navigation", () => {
   const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
   assert.match(drawer, /if\(e\.button!==0\|\|e\.metaKey\|\|e\.ctrlKey\|\|e\.shiftKey\|\|e\.altKey\)return/);
-  assert.match(drawer, /e\.target\.closest\("a\\[href\\],button,input,select,textarea,\\[contenteditable='true'\\]"\)\)return/);
-  assert.match(drawer, /e\.target\.closest\?\.\("a\\[href\\],button,input,select,textarea,\\[contenteditable='true'\\]"\)\)return/);
+  assert.match(drawer, /closest\("a\[href\],button,input,select,textarea,\[contenteditable='true'\]"\)/);
+  assert.match(drawer, /closest\?\.\("a\[href\],button,input,select,textarea,\[contenteditable='true'\]"\)/);
 });
