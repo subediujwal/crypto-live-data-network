@@ -29,13 +29,13 @@ def isolate_shared_scanner_request_budget():
         yield
         return
     with budget._lock:
-        previous = tuple(budget._events["durable-scanner-job"])
-        budget._events["durable-scanner-job"].clear()
+        previous = tuple(budget._events["futures-durable-scanner-job"])
+        budget._events["futures-durable-scanner-job"].clear()
     try:
         yield
     finally:
         with budget._lock:
-            events = budget._events["durable-scanner-job"]
+            events = budget._events["futures-durable-scanner-job"]
             events.clear()
             events.extend(previous)
 
