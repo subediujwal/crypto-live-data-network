@@ -72,6 +72,7 @@ def test_scanner_uses_only_futures_discovery_and_three_candle_endpoints():
         "/fapi/v1/time", "/fapi/v1/exchangeInfo", "/fapi/v1/ticker/24hr",
         "/fapi/v1/klines", "/fapi/v1/klines", "/fapi/v1/klines",
     ]
+    assert {call[1]["limit"] for call in adapter.calls if call[0] == "/fapi/v1/klines"} == {31}
     assert {call[1]["interval"] for call in adapter.calls if call[0] == "/fapi/v1/klines"} == {
         "15m", "1h", "4h"
     }
@@ -124,7 +125,7 @@ def test_unavailable_server_time_prevents_candle_finality_guess():
 
 def test_scan_rejects_unrealistic_budget_and_pair_bounds():
     adapter = FakeFuturesAdapter([], [])
-    for kwargs in ({"request_weight_budget": 41}, {"max_pairs": 101}, {"max_pairs": True}):
+    for kwargs in ({"request_weight_budget": 41}, {"max_pairs": 101}, {"max_pairs": True}, {"candle_limit": 500}):
         try:
             BinanceFuturesCandleScanner(adapter, **kwargs)
         except ValueError:
