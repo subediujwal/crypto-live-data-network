@@ -1721,3 +1721,17 @@ Known gaps:
 - When Retry-After is absent, conservative defaults are 120 seconds for HTTP 418, 60 seconds for 429, and 300 seconds for 403/451. Requests are suppressed while a provider cooldown is active.
 - The scanner's opt-in automatic loop waits until the provider cooldown ends plus an additional 60-second safety buffer, has a Stop control, and pauses rather than retrying when cooldown state cannot be verified.
 - This is source/test-verified in the current integration branch; no live Binance request or production cooldown timing was tested. These are retry-safety controls, not a guarantee that Binance will unblock the Render IP.
+
+
+
+### 2026-12-27 — Consolidated PR verification and production acceptance audit
+
+- Re-checked the authoritative repository and active integration: `subediujwal/crypto-live-data-network`, draft PR #249, head `a443743b119c156fc07af4784e63b8f25ea84407`, base `main` at `109a3bee1a2bb65d5be63f56acc4e94d8b6a1c40`.
+- GitHub reports all three check-runs attached to the exact PR head as completed/success: `test`, `migrate`, and `test`. The full code/test run on `c014b1845c5dd26ce06c92e91671427c64ec8cd4` passed 711 backend tests (6 skipped, 5 warnings), 53 frontend market-data tests, JavaScript syntax, and coin-comparison regressions. The PostgreSQL migration workflow passed on `eea4229991662d42e20f2e0dc201efce63efb91a`; no migration files changed afterward.
+- Compared the exact full-test commit to the current PR head: five commits ahead, with only `README.md` and `docs/PROJECT_STEP_RECORD.md` changed. This confirms the current-head delta after the full code/test run is documentation-only.
+- Updated Issue #120 with this checkpoint, the current PR identity, exact CI evidence, and explicit remaining acceptance criteria. The previous concern about the shared summary cache requiring both Binance and Bybit clearance was withdrawn after confirming the existing test deliberately protects a cache that may contain either venue.
+- Reaffirmed the production boundary: PR #249 remains draft/unmerged; no Render settings, secrets, provider flags, or production deployment were changed. The owner has not yet approved the pending read-only Render inspection. Provider data-use clearance remains false by default; no written hosted-use clearance or permitted Render-origin live scan is verified.
+- The repository's earlier evidence notes that Bybit's restricted-jurisdiction notice excluded Singapore while the Render service was located in Singapore. Do not enable Bybit based only on public endpoint availability; obtain written provider clearance for the actual service region and ChatGPT-facing use, or identify a provider with compatible terms.
+- Acceptance remains blocked on owner-approved Render inspection, provider permission, fresh completed candles plus same-venue recent trades, scanner/UI smoke tests, and explicit approval before merge/deployment. Green CI is not production readiness.
+- Overall engineering progress estimate: **80%**. This estimate reflects the consolidated code path, exact-head checks, documentation audit, and incident handoff. Release readiness is materially lower until the production acceptance gates above are satisfied.
+- Next: complete the final code-path/security review and test-evidence audit. Do not select a Render workspace, change secrets/settings, enable a provider, merge, or deploy without the owner's explicit approval.
