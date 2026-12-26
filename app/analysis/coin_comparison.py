@@ -190,8 +190,10 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
         }
         for key in common
     ]
+    observed_max_gap = _observed_max_gap_seconds(synchronized_rows)
     rows = _latest_contiguous_run(synchronized_rows, interval_seconds)
     discarded = len(synchronized_rows) - len(rows)
+    latest_run_max_gap = _latest_run_max_gap_seconds(rows)
     coin_latest_close = coin_rows[common[-1]]["close_time"]
     btc_latest_close = btc_rows[common[-1]]["close_time"]
     coin_age = (current - coin_latest_close).total_seconds()
