@@ -613,7 +613,8 @@ def get_binance_futures_research(
     """Fetch a cached, read-only USD-M Futures market research snapshot on demand."""
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
-    if not _futures_job_results_enabled():    _require_scanner_owner_route(status_code=404)
+    _require_scanner_owner_route(status_code=404)
+    if not _futures_job_results_enabled():
 
         raise HTTPException(status_code=503, detail={
             "status": "provider_access_disabled",
@@ -2268,8 +2269,6 @@ def _analyze_market_universe_impl(
     if min_market_cap_usd is not None:
         raise HTTPException(status_code=422, detail="Market-cap filtering is unavailable in the Binance-native scanner; no third-party market-cap provider is queried.")
     if job_checkpoint is not None:
-        if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-            raise HTTPException(status_code=404, detail="Not found.")
         if not BINANCE_DATA_ACCESS_ENABLED or not UNIVERSE_SCAN_BINANCE_ENABLED:
             raise HTTPException(status_code=503, detail={
                 "status": "provider_access_disabled",
