@@ -64,3 +64,21 @@ A read-only exact-head review followed the additional technical handoff findings
 The follow-up fixes include failed-login-only accounting with atomic concurrency control, explicit shared-proxy rate-limit limitation, a durable-cooldown signal that stops the browser auto-loop on Render Free's unconfirmed ephemeral SQLite storage, strict exchange-time candle finality regressions, and a local-development-only HTTP cookie exception while production cookies remain Secure.
 
 The release boundary is unchanged: PR #249 is not deployed. Render Free's ephemeral filesystem does not provide guaranteed SQLite cooldown persistence; provider clearance flags must remain false until written permission is documented; owner-session secret presence/strength must be verified in Render (including linked environment groups) without sharing values; browser/mobile production acceptance and an explicit owner-approved rollout remain outstanding. No Render setting, secret, provider flag, merge, or deployment was changed.
+
+
+## 2026-12-27 — Superseding deployment result
+
+The earlier “not production-ready / do not merge or deploy” decision above was written before the owner explicitly authorized merge and deployment. It is superseded by the following verified release record:
+
+- PR #249 was marked ready and squash-merged. Merge commit: `d9e4979a7b241d9bd3fe170da0da7630ca129727`.
+- Render deploy `dep-dco4u3rtqb8s73enbdvg` for that exact commit reached **live**; build succeeded.
+- Production logs confirm app startup complete, listener on `0.0.0.0:10000`, `GET /api/v1/health` returned 200, and `GET /` returned 200. No error-level Render logs were returned for the deployment window.
+- Render auto-deploy remains disabled. No secrets, provider flags, service plan, or connectivity settings were changed.
+- Direct environment key listing does not show `SCANNER_OWNER_PASSWORD` or `SCANNER_SESSION_SECRET`; linked environment-group values are omitted from this listing. Their presence/strength is therefore **unverified**, not proven absent. The owner must check the service and linked groups in Render Dashboard without sharing values.
+- Provider data-use clearance remains default-deny, and Binance/Bybit must not be enabled without written permission for the hosted ChatGPT-facing use.
+- Render Free's ephemeral filesystem does not guarantee SQLite cooldown durability. The scanner auto-loop remains disabled unless durable storage is explicitly confirmed.
+- This is a successful application deployment and basic health smoke test, **not** proof of authenticated scanner readiness, provider permission, or live market-data quality. Full owner login, browser/mobile expiry/re-login, anonymous-denial, and live-provider acceptance remain open.
+
+Dashboard: https://dashboard.render.com/web/srv-dcme15bl550s738dak50  
+Service: https://crypto-live-data-network-api.onrender.com  
+Deploy: `dep-dco4u3rtqb8s73enbdvg`
