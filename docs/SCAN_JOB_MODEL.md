@@ -1,6 +1,6 @@
 # SQLite-backed scanner jobs
 
-Status: **integrated on current main in PR #155. Direct Binance Spot pair discovery, 15m/1h/4h/1d candle analysis, BTC-relative strength, bounded 500-pair batches, per-candidate checkpoints, provider circuit breaker and scanner dashboard are implemented. Exact-head CI on PR #155 commit ba5ac30be8d15c0603297f5e04c3209f477918c8 passed: 441 backend tests, 28 frontend tests, coin-comparison regressions and JavaScript syntax check.**
+Status: **merged into main by PR #155. Direct Binance Spot pair discovery, 15m/1h/4h/1d candle analysis, BTC-relative strength, bounded 500-pair batches, per-candidate checkpoints, provider circuit breaker and scanner dashboard are implemented. Exact-head CI on PR #155 commit ba5ac30be8d15c0603297f5e04c3209f477918c8 passed: 441 backend tests, 28 frontend tests, coin-comparison regressions and JavaScript syntax check.**
 
 The synchronous endpoints remain unchanged:
 - `POST /api/v1/research/universe/scan`
@@ -96,5 +96,5 @@ Completed job results now include the measured nine-stage funnel in `coverage_co
 - A job analyzes up to 1,000 pairs in sequential 500-pair chunks. The 16 MiB checkpoint cap bounds serialized candidate results. Render Free's default filesystem remains ephemeral, so this is not restart-durable in production without an owner-authorized persistent path.
 - Binance HTTP 403/418/429/451 opens a scan-local circuit breaker. The scanner makes no further upstream requests or final trade checks after the restriction response and reports incomplete candle coverage.
 - The responsive scanner dashboard is integrated, but it requires private application mode and explicit provider flags. Both Binance flags remain disabled.
-- The latest main-integrated PR is [#155](https://github.com/subediujwal/crypto-live-data-network/pull/155). PR #143 is superseded and must not be merged.
+- PR [#155](https://github.com/subediujwal/crypto-live-data-network/pull/155) is merged as `bdacb0103db71be2f15f9b0dcfaf1eeb2bd9afd2`. PR #143 is closed as superseded.
 - Historical walk-forward backtesting, multi-job aggregation beyond 1,000 pairs, live provider verification, and production deployment remain outstanding.
