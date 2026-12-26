@@ -8,7 +8,7 @@ This module computes deterministic descriptive indicators only. It emits no BUY/
 - MACD(12,26,9): EMA(12) minus EMA(26); signal is a 9-period EMA of available MACD values, using an SMA seed; histogram is line minus signal.
 - ATR(14): true range = max(high-low, abs(high-prev_close), abs(low-prev_close)); first bar uses high-low. Wilder smoothing is seeded by the mean of the first 14 true ranges.
 - Relative volume: latest completed candle volume divided by the arithmetic mean of the preceding 20 completed candle volumes. Current candle is excluded from baseline. A zero baseline returns null.
-- BTC-relative strength: symbol and BTC close-to-close percentage returns over the same configurable lookback (default 20 bars), compared as percentage-point difference. Both series must have identical open-time windows.
+- BTC-relative strength: symbol and BTC close-to-close percentage returns over the same configurable lookback (default 20 bars), compared as percentage-point difference. Both series must have valid independent candle-quality reports and identical open-time windows.
 
 At least 35 contiguous quality-validated candles are required to initialize the MACD signal. The module does not sort, repair, or fill data.
 
