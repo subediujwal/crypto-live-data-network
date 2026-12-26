@@ -198,10 +198,10 @@ def test_spot_job_status_remains_available_when_futures_gate_is_off(monkeypatch)
 
 def test_cors_allows_private_futures_job_headers_only_for_existing_dashboard_origins():
     cors = next(item for item in main.app.user_middleware if item.cls.__name__ == "CORSMiddleware")
-    assert "POST" in cors.options["allow_methods"]
-    assert "Authorization" in cors.options["allow_headers"]
-    assert "Idempotency-Key" in cors.options["allow_headers"]
-    assert set(cors.options["allow_origins"]) == {
+    assert "POST" in cors.kwargs["allow_methods"]
+    assert "Authorization" in cors.kwargs["allow_headers"]
+    assert "Idempotency-Key" in cors.kwargs["allow_headers"]
+    assert set(cors.kwargs["allow_origins"]) == {
         "https://new-research-market-dashboard.onrender.com",
         "http://localhost:5173",
     }
