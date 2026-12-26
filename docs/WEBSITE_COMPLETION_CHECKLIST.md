@@ -20,7 +20,7 @@
 
 **Last updated:** 2026-12-25  
 **Repository:** `subediujwal/crypto-live-data-network`  
-**Active development branch:** `feat/private-ai-memory-workspace-20261225` (private memory feature branch; not merged)  
+**Active development branch:** `feat/private-ai-memory-workspace-20261225` (private memory feature branch; draft PR #116; current main homepage fix preserved)  
 **Purpose:** The single durable source of truth for unfinished website work. Read this file before every website task, verify the current repository state, complete items in order, run audits/tests, then update this file and `docs/NEXT_AI_AGENT_HANDOFF.md` before moving to the next item.
 
 ## Completion standard
@@ -757,7 +757,7 @@ Implementation branch is draft work only; the live site is unchanged.
 
 ## Private AI Memory — security continuation (2026-12-25)
 
-- [x] Verify repository visibility and private-branch storage assumption: GitHub reports the authoritative repository visibility as private.
+- [ ] Verify private storage backend: current GitHub repository is PUBLIC; the memory branch inherits public visibility and the encrypted file is absent. Runtime guard correctly refuses access. Owner must create a separate private repository before storage can be enabled.
 - [x] Audit middleware order and identify why route budgets do not protect failed Basic-auth attempts.
 - [x] Add bounded per-ASGI-peer authentication failure throttling (8 attempts / 60 seconds, HTTP 429 + Retry-After, successful-login reset, bounded peer map, no forwarded-header trust).
 - [x] Add focused regression tests for threshold, peer isolation and successful-login reset.
@@ -794,3 +794,12 @@ Implementation branch is draft work only; the live site is unchanged.
 - Exact-head Actions run 51808633418 / job 160168226571 failed before runner allocation (runner_id=0, steps=[]). No checkout or test command ran. The previous exact-head run 51808404188 / job 160167500529 had the same result.
 - Static source audit confirms the repository privacy guard executes before Contents API access; public repositories are rejected; same-origin mutation header is not CORS-allowed cross-origin; app CORS credentials are disabled; HTTP Basic uses hmac.compare_digest and per-peer failure throttling; memory content is HTML-escaped and not placed in browser storage.
 - PR #116 remains draft/open/unmerged. The owner still must configure secrets, confirm password/key backup and separately approve private-mode deployment before runtime verification. No deployment has occurred.
+
+
+## 2026-12-26 — Private memory visibility blocker
+
+- [x] Recheck repository metadata and storage branch: project repository is public; private-ai-memory-store branch is public by inheritance; private-memory/store.enc is absent.
+- [x] Confirm source code fails closed on public repository visibility; no private-memory write can occur against this repository.
+- [ ] Owner creates a separate private repository for encrypted memory storage.
+- [ ] After owner-provided repository exists, configure the environment variable through the approved secure interface only after code review and explicit deployment approval.
+- [ ] Re-run full tests and verify encrypted round-trip, auth, conflict, no-store and failure paths against the separate private backend.
