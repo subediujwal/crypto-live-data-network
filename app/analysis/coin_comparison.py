@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from math import log, sqrt
+from math import isfinite, log, sqrt
 from statistics import pstdev
 from typing import Any
 
@@ -37,7 +37,7 @@ def _closed_rows(market: dict) -> dict[str, dict]:
             volume = float(candle.get("quote_volume", candle.get("volume")))
         except (TypeError, ValueError):
             continue
-        if stamp is None or not (close > 0 and volume >= 0):
+        if stamp is None or not (isfinite(close) and isfinite(volume) and close > 0 and volume >= 0):
             continue
         key = stamp.isoformat()
         if key in output:
@@ -109,8 +109,8 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
     horizons = {}
     for label, seconds in HORIZON_SECONDS.items():
         bars = round(seconds / interval_seconds)
-        cr, br = (_return(rows, bars), _return(
-            [{"close": row["btc_price"]} for row in rows], bars)) if bars >= 1 else (None, None)
+        cr, br = (_return([{"close": row["coin_price"]} for row in rows], bars),
+                  _return([{"close": row["btc_price"]} for row in rows], bars)) if bars >= 1 else (None, None)
         relative = ((1 + cr) / (1 + br) - 1) if cr is not None and br is not None and br > -1 else None
         horizons[label] = {"coin_return": cr, "bitcoin_return": br,
                            "relative_return": relative,
