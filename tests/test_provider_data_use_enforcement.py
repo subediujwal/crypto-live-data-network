@@ -30,6 +30,7 @@ def _disable_all_provider_clearance(monkeypatch):
         "KRAKEN_DATA_USE_CLEARED",
         "COINPAPRIKA_DATA_USE_CLEARED",
         "COINLORE_DATA_USE_CLEARED",
+        "COINGECKO_DATA_USE_CLEARED",
     ):
         monkeypatch.setenv(name, "false")
 
@@ -154,5 +155,5 @@ def test_api_returns_451_and_does_not_call_coinlore_when_not_cleared(monkeypatch
     monkeypatch.setattr(main.coinlore_adapter, "_request_json", lambda url: calls.append(url) or b"{}")
     response = TestClient(main.app).get("/api/v1/coins?search=bitcoin")
     assert response.status_code == 451
-    assert response.json()["source"] == "coinlore"
+    assert response.json()["detail"]["source"] == "coinlore"
     assert calls == []
