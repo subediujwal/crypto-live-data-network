@@ -159,8 +159,8 @@ def build_scan_coverage(
     later_methods = {
         "6_complete_candles": (
             "Binance Spot OHLCV",
-            "unique assets with validated 200 completed candles for each of 1h, 4h and 1d",
-            {"timeframes": ["1h", "4h", "1d"], "min_candles_per_timeframe": 200},
+            "unique assets with validated 200 completed candles for each of 15m, 1h, 4h and 1d",
+            {"timeframes": ["15m", "1h", "4h", "1d"], "min_candles_per_timeframe": 200},
         ),
         "7_successfully_analyzed": (
             "universe technical analysis pipeline",
