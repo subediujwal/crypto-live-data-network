@@ -350,3 +350,72 @@ def test_scanner_post_csrf_accepts_same_origin_and_rejects_unlisted_cross_origin
     with pytest.raises(HTTPException) as error:
         main._require_scanner_post_csrf(cross_origin)
     assert error.value.status_code == 403
+
+
+def test_futures_scan_route_rejects_active_persisted_cooldown_before_queueing(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_SCAN_ENABLED", True)
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_DATA_USE_CLEARED", True)
+    now = 1_800_000_000
+    monkeypatch.setattr(main.time, "time", lambda: now)
+
+    class Store:
+        def get_provider_cooldown(self, provider):
+            assert provider == "binance_futures"
+            return {"cooldown_until_ms": (now + 45) * 1000, "status_code": 418}
+
+        def create_or_get(self, *args, **kwargs):
+            pytest.fail("active provider cooldown must reject before job creation")
+
+    class Worker:
+        def notify(self):
+            pytest.fail("active provider cooldown must not notify the worker")
+
+    monkeypatch.setattr(main, "_ensure_scan_job_worker", lambda: (Store(), Worker()))
+    with pytest.raises(HTTPException) as error:
+        _call_route()
+    assert error.value.status_code == 429
+    assert error.value.detail["status"] == "provider_cooldown_active"
+    assert error.value.detail["retry_after_seconds"] == 45
+    assert error.value.detail["upstream_status"] == 418
+    assert error.value.detail["live_scan_performed"] is False
+    assert error.value.headers["Retry-After"] == "45"
+
+
+def test_futures_scan_route_fails_closed_when_cooldown_storage_cannot_be_read(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_SCAN_ENABLED", True)
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_DATA_USE_CLEARED", True)
+
+    class Store:
+        def get_provider_cooldown(self, provider):
+            raise RuntimeError("database unavailable")
+
+        def create_or_get(self, *args, **kwargs):
+            pytest.fail("must not queue without verified cooldown state")
+
+    monkeypatch.setattr(main, "_ensure_scan_job_worker", lambda: (Store(), object()))
+    with pytest.raises(HTTPException) as error:
+        _call_route()
+    assert error.value.status_code == 503
+    assert error.value.detail["status"] == "provider_cooldown_state_unavailable"
+    assert error.value.detail["live_scan_performed"] is False
+
+
+def test_futures_scan_route_fails_closed_on_malformed_cooldown_state(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_SCAN_ENABLED", True)
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_DATA_USE_CLEARED", True)
+
+    class Store:
+        def get_provider_cooldown(self, provider):
+            return {"cooldown_until_ms": "not-a-timestamp", "status_code": 418}
+
+        def create_or_get(self, *args, **kwargs):
+            pytest.fail("must not queue with malformed cooldown state")
+
+    monkeypatch.setattr(main, "_ensure_scan_job_worker", lambda: (Store(), object()))
+    with pytest.raises(HTTPException) as error:
+        _call_route()
+    assert error.value.status_code == 503
+    assert error.value.detail["status"] == "provider_cooldown_state_invalid"
