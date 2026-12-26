@@ -57,7 +57,7 @@ def test_backtest_runs_exact_buy_rules_and_reports_oos_costs(monkeypatch):
     assert result["status"] == "completed"
     assert result["market"] == "BINANCE_USDM_FUTURES"
     assert result["symbol"] == "BTCUSDT"
-    assert result["ruleset_version"] == "usdm-mtf-candidate-v1"
+    assert result["ruleset_version"] == "usdm-mtf-candidate-v2"
     assert result["out_of_sample"]["trade_count"] > 0
     assert result["out_of_sample"]["fees_paid"] > 0
     assert result["out_of_sample"]["slippage_estimated"] > 0
@@ -238,3 +238,29 @@ def test_funding_settlement_inside_intrabar_exit_candle_is_marked_ambiguous():
     assert trade["exit_reason"] == "target"
     assert trade["funding_events_applied"] == 0
     assert trade["funding_events_ambiguous_omitted"] == 1
+
+
+def test_legacy_engine_stop_gap_fills_at_worse_bar_open(monkeypatch):
+    rows = _candles()
+    signal_index = 60
+    rows[signal_index + 1].update({"open": 100.0, "high": 101.0, "low": 99.0, "close": 100.0})
+    gap_bar = rows[signal_index + 2]
+    gap_bar.update({"open": 90.0, "high": 91.0, "low": 89.0, "close": 90.0})
+
+    monkeypatch.setattr(
+        backtest,
+        "_point_in_time_signal",
+        lambda candle, symbol=None: {
+            "signal": "BUY", "signal_eligible": True, "status": "candidate",
+            "reasons": ["stop_gap_test"],
+        } if candle["close_time_ms"] == rows[signal_index]["close_time_ms"] else {
+            "signal": "WAIT", "signal_eligible": False, "status": "wait", "reasons": [],
+        },
+    )
+    result = backtest.run_usdm_futures_walk_forward_backtest(rows, symbol="ETHUSDT")
+    trade = next(item for item in result["in_sample_trades"] + result["out_of_sample_trades"] if item["signal_time_ms"] == rows[signal_index]["close_time_ms"])
+
+    assert trade["exit_reason"] == "stop_loss"
+    assert trade["exit_price"] < trade["stop_price"]
+    assert trade["exit_price"] < gap_bar["open"]
+    assert backtest.DEPRECATED is True
