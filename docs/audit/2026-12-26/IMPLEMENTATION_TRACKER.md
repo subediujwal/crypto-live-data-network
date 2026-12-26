@@ -20,6 +20,8 @@ This tracker records code changes made after the independent audit. CI status re
 | H6 — inconsistent backtest engines / stop gaps / funding | [#188](https://github.com/subediujwal/crypto-live-data-network/pull/188) | Exact-head CI passed | Canonical USD-M engine accepts optional funding events; legacy Futures engine is deprecated and gap-aware. Exact code-head workflow run 5527 on `c022103fc90493b1733b084b5af5d44fc4e84a4f`: 593 backend tests passed, 45 frontend regressions passed, 53 coin-comparison regressions passed; 5 Python warnings. A later docs-only tracker commit did not change code. Funding-event completeness remains unverified. |
 | Spot stop-gap defect | [#187](https://github.com/subediujwal/crypto-live-data-network/pull/187) | CI passed | Spot long stop fills at the worse opening price on a gap through the stop. |
 
+| M1 — corrupt scan DB can prevent app startup | [#197](https://github.com/subediujwal/crypto-live-data-network/pull/197) | CI pending | Quarantines corrupt SQLite/WAL/SHM files, creates a fresh DB so the app can boot, and leaves scanner/research routes disabled with 503 pending owner review. |
+
 ## Archive and branch housekeeping
 
 - [#176](https://github.com/subediujwal/crypto-live-data-network/pull/176) contains the full independent audit, index and three reproduction scripts. It remains an unmerged documentation PR.
