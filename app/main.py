@@ -37,7 +37,7 @@ from app.exchanges.bybit import BybitAdapter
 from app.exchanges.kraken import KrakenAdapter
 from app.exchanges.coinpaprika import CoinPaprikaAdapter, CoinPaprikaDataError
 from app.exchanges.coinlore import CoinLoreAdapter, CoinLoreDataError
-from app.scan_jobs import ActiveScanExists, ScanJobWorker, create_scan_job_store
+from app.scan_jobs import ActiveScanExists, ScanJobStore, ScanJobWorker, create_scan_job_store
 from app.analysis.futures_scan_job import run_usdm_futures_scan_job
 from app.analysis.usdm_futures_backtest import run_usdm_futures_backtest
 
@@ -2464,7 +2464,7 @@ def create_usdm_futures_scanner_job(
     response: Response,
     max_pairs: int = Query(default=50, ge=1, le=100),
     candle_limit: int = Query(default=100, ge=35, le=100),
-    request_weight_budget: int = Query(default=342, ge=44, le=1_000),
+    request_weight_budget: int | None = Query(default=None, ge=44, le=1_000),
     benchmark_symbol: str = Query(default="BTCUSDT", min_length=6, max_length=20),
 ):
     """Queue an owner-only USD-M Futures scan; data-use clearance is mandatory."""
@@ -2482,6 +2482,11 @@ def create_usdm_futures_scanner_job(
             "live_scan_performed": False,
         })
     _require_scanner_post_csrf(request)
+    effective_request_weight_budget = (
+        request_weight_budget
+        if request_weight_budget is not None
+        else min(1_000, max(44, 42 + (6 * max_pairs)))
+    )
     normalized_benchmark = benchmark_symbol.strip().upper()
     if not re.fullmatch(r"[A-Z0-9]{2,12}USDT", normalized_benchmark):
         raise HTTPException(status_code=422, detail="benchmark_symbol must be a valid USDT perpetual symbol.")
@@ -2494,7 +2499,7 @@ def create_usdm_futures_scanner_job(
         "scanner_type": "binance_usdm_futures",
         "max_pairs": max_pairs,
         "candle_limit": candle_limit,
-        "request_weight_budget": request_weight_budget,
+        "request_weight_budget": effective_request_weight_budget,
         "benchmark_symbol": normalized_benchmark,
     }
     store, worker = _ensure_scan_job_worker()
