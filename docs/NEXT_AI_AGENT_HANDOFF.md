@@ -1,3 +1,13 @@
+# ChatGPT integration blocker — current handoff
+
+- Do not build a new GPT Action: OpenAI's current Help Center says custom GPT Actions retired 2026-12-11 across plans.
+- Direct custom MCP server connections are currently documented for Business and Enterprise/Edu workspaces on ChatGPT web, and setup is web-only. A personal Plus subscription is not listed as sufficient. Verify workspace eligibility before promising ChatGPT integration.
+- MCP server endpoint must be public HTTPS streamable HTTP (typically /mcp) or use Secure MCP Tunnel; use MCP Inspector for tool/auth/schema validation.
+- Current repo has no ChatGPT-facing MCP server. coinlore_mcp.py is an outbound CoinLore client with 900s cache, not the ChatGPT server and not a scalping source.
+- Next: build read-only market/research MCP tools with auth and rate limits, test locally with MCP Inspector, then connect only if the owner has an eligible workspace. No trade execution or memory write tools.
+
+---
+
 # Latest CI confirmation — 2026-12-26
 
 Branch head a76b1e5f5b41ea6a09b44b1f65c8959a719f73c2 passed Tests runs 51965325066 and 51965322664, Futures integration run 51965325077, and PostgreSQL migrations run 51965325093. Results: 663 backend passed (6 skipped, 5 warnings), 53 coin-comparison passed, 46 frontend passed, JS syntax passed, 54 focused Futures tests passed, migration/outage/concurrency/schema/idempotency checks passed. No merge/deploy/provider enablement/live exchange request.
