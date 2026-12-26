@@ -28,6 +28,7 @@ from app.exchanges.bybit import BybitAdapter
 from app.exchanges.kraken import KrakenAdapter
 from app.exchanges.coinpaprika import CoinPaprikaAdapter, CoinPaprikaDataError
 from app.exchanges.coinlore import CoinLoreAdapter, CoinLoreDataError
+from app.provider_data_use import is_provider_cleared, provider_clearance_report
 
 app = FastAPI(
     title="Crypto Live Data Network API",
@@ -57,6 +58,78 @@ BINANCE_DATA_ACCESS_ENABLED = os.getenv("BINANCE_DATA_ACCESS_ENABLED", "false").
 }
 coinpaprika_adapter = CoinPaprikaAdapter()
 coinlore_adapter = CoinLoreAdapter()
+
+
+@app.middleware("http")
+async def provider_data_use_response_gate(request: Request, call_next):
+    """Block provider-backed routes and cache hits without explicit data-use clearance."""
+    path = request.url.path
+    required = None
+
+    if path == "/api/v1/coins/top-market-cap":
+        # This route can return either CoinPaprika primary data or CoinLore fallback data.
+        required = ("coinpaprika", "coinlore")
+    elif path.startswith("/api/v1/coin-comparison/"):
+        required = ("coinlore", "binance")
+    elif path.startswith("/api/v1/coins/resolve"):
+        required = ("coinpaprika", "coinlore")
+    elif path.startswith((
+        "/api/v1/coin-research/",
+        "/api/v1/coins/top-market-cap-10000",
+        "/api/v1/coins/top-market-cap-1000",
+    )) or path == "/api/v1/coins":
+        required = ("coinlore",)
+    elif path.startswith("/api/v1/research/binance-futures/"):
+        required = ("binance_futures",)
+    elif path.startswith((
+        "/api/v1/analysis/multi-timeframe/",
+        "/api/v1/analysis/signal/",
+        "/api/v1/research/summary/",
+        "/api/v1/research/hourly/",
+        "/assistant/market/",
+    )):
+        # These endpoints may return cached data from either venue. Require
+        # clearance for both possible sources; one cleared source must not
+        # authorize a cache entry created from the other source.
+        required = ("binance", "bybit")
+    elif path.startswith("/api/v1/analysis/analyst/"):
+        sources = ["binance"]
+        if BYBIT_DATA_ACCESS_ENABLED:
+            sources.append("bybit")
+        if COINBASE_DATA_ACCESS_ENABLED:
+            sources.append("coinbase")
+        required = tuple(sources)
+    elif path.startswith("/api/v1/analysis/binance/"):
+        required = ("binance",)
+    elif path.startswith("/api/v1/market/bybit/") or path.startswith("/api/v1/candles/bybit/"):
+        required = ("bybit",)
+    elif path.startswith("/api/v1/market/kraken/"):
+        required = ("kraken",)
+    elif path.startswith("/api/v1/last-trade/coinbase/") or path.startswith("/api/v1/candles/coinbase/"):
+        required = ("coinbase",)
+    elif path.startswith((
+        "/api/v1/prices/",
+        "/api/v1/stats/24h/binance/",
+        "/api/v1/last-trade/binance/",
+        "/api/v1/candles/",
+    )):
+        required = ("binance",)
+
+    if required and not all(is_provider_cleared(provider) for provider in required):
+        states = provider_clearance_report()
+        return JSONResponse(
+            status_code=451,
+            content={
+                "error": "provider_data_use_not_cleared",
+                "message": "This endpoint is blocked until every provider that may contribute data has documented clearance for this hosted use.",
+                "providers": list(required),
+                "clearance": {provider: states[provider] for provider in required},
+                "data_status": "blocked_by_policy",
+                "upstream_request_made": False,
+            },
+            headers={"Cache-Control": "no-store", "Pragma": "no-cache"},
+        )
+    return await call_next(request)
 
 
 def _require_binance_data_access(source: str = "binance") -> None:
@@ -609,6 +682,8 @@ def get_binance_futures_research(
 def data_quality() -> dict:
     return {
         "status": "configured_not_checked", "live_verified": False, "sources_configured": 7,
+        "data_use_gate_enforced": True,
+        "provider_data_use": provider_clearance_report(),
         "sources": [
             {"exchange": "binance", "status": "configured_not_checked" if BINANCE_DATA_ACCESS_ENABLED else "unavailable",
              "access_enabled": BINANCE_DATA_ACCESS_ENABLED, "live_verified": False,
@@ -624,10 +699,25 @@ def data_quality() -> dict:
              "limitations": ["Recent trade is live_verified only when event age is within the requested threshold.", "Candle start is a bucket boundary, not a latest-trade timestamp.", "Public candle endpoint is window-limited to 350 records.", "Disabled by default pending written permission for use related to operation of AI technologies."]},
             {"provider": "coinpaprika", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["top_market_cap_tickers", "aggregated_usd_prices"],
-             "limitations": ["Free endpoint requires no API key; 20,000 requests/month per IP and up to 2,000 assets.", "Free data refreshes on average every five minutes; personal use and attribution required.", "Aggregated prices are not exchange-specific trades."]},
+             "limitations": ["Free endpoint requires no API key; 20,000 requests/month per IP and up to 2,000 assets.", "Free data refreshes on average every five minutes; published licence is personal-use with attribution, not cleared for this hosted ChatGPT-facing relay.", "Aggregated prices are not exchange-specific trades."]},
             {"provider": "coinlore", "status": "configured_not_checked", "live_verified": False,
-             "available_data": ["top_10000_market_cap_rankings", "aggregated_usd_prices"],
-             "limitations": ["Keyless API; CoinLore documents free personal and commercial use with visible attribution.", "No monthly quota; fair-use guidance recommends about one request per second and caching.", "Market snapshots refresh every few minutes; dashboard refreshes every five minutes.", "Aggregated prices are not exchange-specific trades."]},
+             "available_data": [
+                 "top_10000_market_cap_rankings", "aggregated_usd_prices",
+                 "daily_usd_ohlcv", "intraday_usd_price_observations_1h_or_30m",
+             ],
+             "data_shape": {
+                 "daily_ohlcv": True, "intraday_ohlcv": False,
+                 "intraday_observations_are_ohlc": False,
+                 "exchange_specific_trade_events": False,
+                 "exchange_specific_futures_candles": False,
+             },
+             "limitations": [
+                 "Keyless API; API documentation advertises free website/trading-tool/research use with visible attribution and AI/MCP integration.",
+                 "General Terms of Use section 6 separately prohibits copying or redistribution without express written consent; permission for this hosted ChatGPT-facing relay is unresolved.",
+                 "No monthly quota; fair-use guidance recommends about one request per second and caching.",
+                 "Intraday history is hourly or 30-minute USD price observations for the last 24 hours, not OHLCV candles.",
+                 "Daily OHLCV is aggregated USD data, not exchange-specific trades or USD-M Futures candles.",
+             ]},
             {"exchange": "bybit", "status": "configured_not_checked" if BYBIT_DATA_ACCESS_ENABLED else "unavailable",
              "access_enabled": BYBIT_DATA_ACCESS_ENABLED, "live_verified": False,
              "available_data": ["spot_tickers", "linear_derivatives_tickers", "inverse_derivatives_tickers", "spot_ohlcv_klines"] if BYBIT_DATA_ACCESS_ENABLED else [],
