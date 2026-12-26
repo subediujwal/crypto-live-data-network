@@ -956,7 +956,7 @@ function renderScannerReport(report){
   const trend=key=>safe(tf[key]?.analysis?.trend||tf[key]?.analysis?.market_structure||tf[key]?.status||"—");
   return '<tr><td><b>'+safe(row.symbol||"—")+'</b></td><td>'+safe(bias)+'</td><td>'+score+'</td><td>'+safe(rsLabel)+'</td><td>'+trend("15m")+'</td><td>'+trend("1h")+'</td><td>'+trend("4h")+'</td><td>'+trend("1d")+'</td><td>'+safe(tech.status||"unavailable")+'</td></tr>';
  }).join("");
- $("scanner-results").innerHTML=html||'<tr><td colspan="9" class="empty">No ranked results. Check the data-quality and provider coverage report below.</td></tr>';
+ $("scanner-results").innerHTML=html||'<tr><td colspan="10" class="empty">No ranked results. Check the data-quality and provider coverage report below.</td></tr>';
  const circuit=coverage.provider_circuit_breaker||{};
  const status=coverage.status||"partial";
  const limitations=Array.isArray(report.deep_analysis?.limitations)?report.deep_analysis.limitations.join(" "):"";
@@ -1061,3 +1061,31 @@ async function startWholeMarketScan(){
  }
 }
 if($("scanner-run"))$("scanner-run").addEventListener("click",startWholeMarketScan);
+
+
+let scannerBacktestBusy=false;
+async function runScannerBacktest(symbol){
+ if(scannerBacktestBusy)return;
+ scannerBacktestBusy=true;
+ const panel=$("scanner-backtest-result");
+ if(panel)panel.textContent="Running the 500-candle long-only Spot walk-forward baseline for "+symbol+"…";
+ try{
+  const report=await get("/api/v1/scanner/backtest/"+encodeURIComponent(symbol)+"?interval=1h&limit=500",{timeoutMs:90000});
+  const oos=report.out_of_sample||{};
+  const pct=value=>value===null||value===undefined?"n/a":Number(value).toFixed(2)+"%";
+  const number=value=>value===null||value===undefined?"n/a":Number(value).toFixed(2);
+  const folds=Array.isArray(report.walk_forward_folds)?report.walk_forward_folds.length:0;
+  if(panel)panel.textContent=
+   symbol+" · OUT-OF-SAMPLE "+number(oos.trade_count)+" trades · net return "+pct(oos.net_return_pct)+
+   " · win rate "+pct(oos.win_rate_pct)+" · profit factor "+number(oos.profit_factor)+
+   " · average trade "+pct(oos.average_return_pct)+" · max drawdown "+pct(oos.max_drawdown_pct)+
+   " · fees "+number(oos.fees_paid)+" · estimated slippage "+number(oos.slippage_estimated)+
+   " · "+folds+" walk-forward folds. "+(report.limitations||[]).join(" ");
+ }catch(error){
+  if(panel)panel.textContent="Backtest unavailable for "+symbol+": "+error.message+" No profitability claim is made.";
+ }finally{scannerBacktestBusy=false;}
+}
+if($("scanner-results"))$("scanner-results").addEventListener("click",event=>{
+ const button=event.target?.closest?.("[data-scanner-backtest]");
+ if(button)runScannerBacktest(button.getAttribute("data-scanner-backtest"));
+});
