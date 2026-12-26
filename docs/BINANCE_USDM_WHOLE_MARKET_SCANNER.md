@@ -40,23 +40,23 @@ The scanner fetches only Binance USD-M Futures klines for 15m, 1h and 4h.
 
 ## Request budget and rate limiting
 
-The scanner has a scan-wide Binance request-weight budget (default 120):
+The scanner has a scan-wide Binance request-weight budget (default 342):
 
 | Request | Reserved weight |
 |---|---:|
 | `/fapi/v1/time` | 1 |
 | `/fapi/v1/exchangeInfo` | 1 |
 | `/fapi/v1/ticker/24hr` (all symbols) | 40 |
-| Each `/fapi/v1/klines` request | 1 |
+| Each `/fapi/v1/klines` request | Depends on requested `limit`: [1,100) = 1; [100,500) = 2; [500,1000] = 5; >1000 = 10 |
 
-The ticker endpoint's all-symbol weight is treated conservatively as 40. Verify current Binance USD-M documentation before changing these assumptions or enabling scheduled/production scans. Budget is reserved before dispatch, so failed requests still consume local budget. The default budget leaves 78 weights for candles, i.e. at most 26 symbols with all three intervals. The scanner never exceeds the configured budget.
+The official Binance USD-M documentation specifies weight 40 for all-symbol 24-hour tickers and limit-based weights for klines. The scanner requests `candle_limit + 1` (101 by default), so each default kline request costs 2. The default budget 342 exactly covers discovery (42) plus 50 symbols × 3 intervals × 2. A 100-symbol scan at the same history depth would require 642 weight. Budget is reserved and checkpointed before dispatch, so failed requests still consume local budget. The scanner never exceeds the configured budget.
 
 Concurrency is fixed at one worker. This deliberately serializes calls through the existing adapter's shared cooldown and avoids a burst while Render Free capacity and upstream behavior remain unmeasured.
 
 ## Result statuses
 
 - Scan: `complete`, `partial`, or `unavailable`.
-- Per timeframe: `available`, `partial`, `stale`, `unavailable`, or `not_requested_budget_exhausted`.
+- Per timeframe: `available`, `partial`, `stale`, `unavailable`, `not_requested_budget_exhausted`, `not_requested_provider_halted`, `not_requested_ticker_unavailable`, or `not_requested_interrupted`.
 - Coverage distinguishes completed, partial, unavailable, budget-skipped and ticker-unavailable symbol/timeframe pairs.
 - `live_verified` is always false in this foundation; a successful mocked test is not evidence of a live provider request.
 
@@ -69,7 +69,7 @@ from app.exchanges.binance_futures_research import BinanceFuturesResearchAdapter
 adapter = BinanceFuturesResearchAdapter()
 scanner = BinanceFuturesCandleScanner(
     adapter,
-    request_weight_budget=120,
+    request_weight_budget=342,
     max_pairs=50,
     candle_limit=100,
 )
@@ -81,13 +81,13 @@ Do not expose this through an unauthenticated public route or background schedul
 ## Not implemented yet
 
 - API/job route and authentication/visitor quotas.
-- Persistent checkpoints and cancellation.
+- Cancellation and a multi-instance/distributed job queue.
 - Technical indicators, BTC-relative analysis, deterministic scoring or directional signal eligibility.
 - Walk-forward/backtest and out-of-sample validation.
 - Dashboard progress/results UI.
 - Live provider verification and production deployment.
 
-The next engineering slice is a pure candle-quality/feature layer with explicit sample and gap checks, followed by tests for trend, momentum, volatility and relative strength. BUY/SELL must remain unavailable until those checks and a separate signal specification are in place.
+The next engineering slice is the private owner-only API/job integration, but it must remain disabled by default and require explicit data-hosting/processing clearance. The existing job store is single-process/single-instance; Render Free does not provide a cross-instance durable queue guarantee.
 
 
 Request-weight source: Binance USDⓈ-M Futures REST API documentation, `GET /fapi/v1/klines` request-weight table and `GET /fapi/v1/ticker/24hr` all-symbol weight: https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data
