@@ -1357,6 +1357,15 @@ async function pollScannerJob(scanId){
   scannerPollTimer=setTimeout(()=>pollScannerJob(scanId),7000);
  }
 }
+function scannerLoadErrorPresentation(error){
+ const status=Number(error?.status||0);
+ if(status===401)return {status:"OWNER SIGN-IN REQUIRED",message:error.message||"Sign in with the owner password to access private scanner results."};
+ if(status===403)return {status:"SCANNER ACCESS BLOCKED",message:error.message||"The scanner request was rejected by its access or same-origin security check."};
+ if(status===404)return {status:"SCANNER RESULT NOT AVAILABLE",message:"The scanner API returned HTTP 404: "+(error.message||"the requested scanner resource was not found")+". This does not by itself mean private mode is required; the latest job may be absent, hidden by a disabled scanner mode, or the deployed API may not match this page."};
+ if(status===451)return {status:"PROVIDER PERMISSION BLOCKED",message:error.message||"Provider data-use clearance is not enabled. No upstream market-data request was made."};
+ if(status===503)return {status:"SCANNER NOT CONFIGURED",message:error.message||"Scanner access or provider configuration is unavailable. No scan should be assumed to have started."};
+ return {status:"SCANNER UNAVAILABLE",message:error.message||"The scanner API could not be reached (HTTP "+(status||"unknown")+")."};
+}
 async function loadLatestScannerJob(){
  if(scannerRequestBusy||scannerActiveJobId)return;
  try{
@@ -1390,26 +1399,9 @@ async function loadLatestScannerJob(){
    if(scannerAutoLoopEnabled){const cooldown=await refreshScannerCooldown();if(cooldown)scheduleNextScannerCycle(cooldown.active?cooldown.retry_after_seconds:0,cooldown.upstream_status);else stopScannerAutoLoop("Automatic scanning paused because provider cooldown could not be verified.");}
   }
  }catch(error){
-  const status=Number(error.status||0);
-  if(status===401){
-   scannerSetStatus("OWNER SIGN-IN REQUIRED");
-   scannerMessage(error.message||"Sign in with the owner password to access private scanner results.");
-  }else if(status===403){
-   scannerSetStatus("SCANNER ACCESS BLOCKED");
-   scannerMessage(error.message||"The scanner request was rejected by its access or same-origin security check.");
-  }else if(status===404){
-   scannerSetStatus("SCANNER RESULT NOT AVAILABLE");
-   scannerMessage("The scanner API returned HTTP 404: "+(error.message||"the requested scanner resource was not found")+". This does not by itself mean private mode is required; the latest job may be absent, hidden by a disabled scanner mode, or the deployed API may not match this page.");
-  }else if(status===451){
-   scannerSetStatus("PROVIDER PERMISSION BLOCKED");
-   scannerMessage(error.message||"Provider data-use clearance is not enabled. No upstream market-data request was made.");
-  }else if(status===503){
-   scannerSetStatus("SCANNER NOT CONFIGURED");
-   scannerMessage(error.message||"Scanner access or provider configuration is unavailable. No scan should be assumed to have started.");
-  }else{
-   scannerSetStatus("SCANNER UNAVAILABLE");
-   scannerMessage(error.message||"The scanner API could not be reached (HTTP "+(status||"unknown")+").");
-  }
+  const presentation=scannerLoadErrorPresentation(error);
+  scannerSetStatus(presentation.status);
+  scannerMessage(presentation.message);
  }
 }
 async function startWholeMarketScan(options={}){
