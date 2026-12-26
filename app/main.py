@@ -420,16 +420,14 @@ def get_coin_bitcoin_comparison(
             # Do not use CoinLore's 20-result text search as an identity oracle.
             btc_id = coin_id if symbol == "BTC" else "90"
             if symbol != "BTC":
-                btc_profile = coinlore_adapter.get_coin_research(btc_id)
-                btc_section = btc_profile.get("sections", {}).get("quote", {})
-                btc_quote = btc_section.get("data") if isinstance(btc_section, dict) else {}
-                if isinstance(btc_quote, list):
-                    btc_quote = btc_quote[0] if btc_quote and isinstance(btc_quote[0], dict) else {}
+                # Numeric CoinLore ID lookup uses /price/?ids=...; unlike text search,
+                # it is an exact one-asset lookup and cannot be truncated at 20 results.
+                btc_rows = coinlore_adapter.get_directory(search=btc_id, page=1, limit=1).get("coins", [])
                 if (
-                    not isinstance(btc_quote, dict)
-                    or str(btc_quote.get("id") or "") != btc_id
-                    or str(btc_quote.get("symbol") or "").upper() != "BTC"
-                    or str(btc_quote.get("name") or "").casefold() != "bitcoin"
+                    len(btc_rows) != 1
+                    or str(btc_rows[0].get("id") or "") != btc_id
+                    or str(btc_rows[0].get("symbol") or "").upper() != "BTC"
+                    or str(btc_rows[0].get("name") or "").casefold() != "bitcoin"
                 ):
                     raise HTTPException(status_code=503, detail={
                         "error": "The canonical Bitcoin provider identity could not be verified.",
