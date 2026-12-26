@@ -227,3 +227,14 @@ Private memory visibility reminder: GitHub reports the project repository as pub
 - With no verified durable storage selection, the code defaults scan-job persistence to local SQLite. Render Free local filesystem is ephemeral; restart/spin-down can lose scan jobs and provider cooldown state. Do not claim restart-safe persistence.
 - The separate Render static dashboard service is configured to deploy branch `website` from the excluded repository `subediujwal/New-research`, with auto-deploy on. Its source was not inspected or modified. This is a deployment-source mismatch with the authoritative repository; do not change it or deploy it without explicit owner approval.
 - No Render environment values were read or changed; no deployment was triggered. The production API service's current main deployment is the only verified live backend release.
+
+
+## Private AI memory workspace — rebase and security blockers (2026-12-26)
+
+- Draft PR #116 contains a Fernet-encrypted GitHub-backed snapshot store, private-repository metadata guard, owner-only CRUD/search API, no-store middleware, request budgets, mutation CSRF guard and UI workspace. Fake-transport tests do not prove real remote persistence.
+- PR #116 branch is 133 commits ahead / 260 behind current main and is not merge-ready. Do not merge/rebase blindly; reconcile only after PR #235/#236 stack is reviewed.
+- Current project repository is intentionally public. The memory store defaults to this public repository if AI_MEMORY_GITHUB_REPOSITORY is omitted, but the runtime visibility guard rejects it before Contents access. No memory was written and no token/key was configured. A separate owner-created private repository is required.
+- Security regression: PR #116 changes the current-main authentication throttle from 5 failures per 60 seconds to 8 per 60 seconds. Preserve 5/60s when reconciling; do not merge its security.py wholesale.
+- APP_ACCESS_MODE=private protects the entire dashboard/API, not only the memory workspace, and needs explicit production approval. No settings/secrets were changed.
+- PR #116 supplies REST API + website UI, not a verified ChatGPT-facing MCP server or GPT Action. coinlore_mcp.py is an outbound client to CoinLore's MCP server with 900-second cache, not the ChatGPT integration and not suitable as scalping live data.
+- Owner action needed: create/approve a separate private GitHub repository before configuring private memory persistence. Never paste token or Fernet key into chat or commit them.
