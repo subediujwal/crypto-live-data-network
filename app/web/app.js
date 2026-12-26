@@ -967,7 +967,7 @@ function openResource(id){
  if(id==="futures-research"){$("futures-research-status").textContent="Ready. Press Load Futures research to request a fresh snapshot; no data is fetched automatically.";}
  if(id==="futures-market-scanner"){$("futures-scan-job-status").textContent="On-demand only. Requires private owner mode and explicit data-use clearance; no scan is started automatically.";updateFuturesScanBudget();}
  if(id==="market-signals")$("market-signal-status").textContent="Ready. Enter a Binance Spot pair and request a source-verified three-timeframe report.";
- if(id==="market-scanner")loadLatestScannerJob();
+ if(id==="market-scanner"){refreshScannerCooldown();loadLatestScannerJob();}
  if(id==="markets")loadGlobalCoins();
  if(id==="top-coins")loadTopCoins();
  if(id==="overview"){loadHealth();loadPrices();}
@@ -1168,12 +1168,34 @@ async function scannerRequest(path,options={}){
   const error=new Error(message);
   error.status=response.status;
   error.detail=detail;
-  error.retryAfterSeconds=Number(body.retry_after_seconds||response.headers.get("Retry-After")||0);
+  error.retryAfterSeconds=Number(detail?.retry_after_seconds||body.retry_after_seconds||response.headers.get("Retry-After")||0);
   throw error;
  }
  return body;
 }
 function scannerMessage(message){const node=$("scanner-job-message");if(node)node.textContent=message;}
+let scannerCooldownTimer=null;
+let scannerCooldownUntil=0;
+function setScannerStartVisible(visible){const button=$("scanner-run");if(button)button.hidden=!visible;}
+function stopScannerCooldownTimer(){if(scannerCooldownTimer){clearInterval(scannerCooldownTimer);scannerCooldownTimer=null;}scannerCooldownUntil=0;}
+function beginScannerCooldown(seconds,upstreamStatus){
+ const duration=Math.max(0,Number(seconds)||0);stopScannerCooldownTimer();
+ if(duration<=0){setScannerStartVisible(true);return;}
+ scannerCooldownUntil=Date.now()+duration*1000;setScannerStartVisible(false);scannerSetStatus("BINANCE COOLING DOWN");
+ const tick=()=>{
+  const remaining=Math.max(0,Math.ceil((scannerCooldownUntil-Date.now())/1000));
+  if(remaining<=0){stopScannerCooldownTimer();setScannerStartVisible(true);scannerSetStatus("READY TO SCAN");scannerMessage("Binance cooldown has expired. You can start one new scan.");return;}
+  const minutes=Math.floor(remaining/60),secs=remaining%60;
+  const wait=minutes?minutes+"m "+String(secs).padStart(2,"0")+"s":secs+"s";
+  scannerMessage("Start button hidden to prevent repeat requests. Binance Spot cooldown"+(upstreamStatus?" (HTTP "+upstreamStatus+")":"")+" · available again in "+wait+".");
+ };
+ tick();scannerCooldownTimer=setInterval(tick,1000);
+}
+async function refreshScannerCooldown(){
+ try{const state=await get("/api/v1/scanner/cooldown");if(state.active)beginScannerCooldown(state.retry_after_seconds,state.upstream_status);else{stopScannerCooldownTimer();setScannerStartVisible(true);}return state;}
+ catch(error){if(error.status===404||error.status===401||error.status===403)setScannerStartVisible(true);return null;}
+}
+
 function scannerSetStatus(value){const node=$("scanner-job-status");if(node)node.textContent=value;}
 function scannerNumber(value){return value!==null&&value!==undefined&&Number.isFinite(Number(value))?Number(value).toLocaleString("en-US"):"—";}
 function renderScannerReport(report){
@@ -1223,6 +1245,7 @@ async function pollScannerJob(scanId){
     scannerSetStatus(String(job.state).toUpperCase());
     scannerMessage(job.error||"The scanner job did not complete. No successful full-market scan is claimed.");
    }
+   await refreshScannerCooldown();
    return;
   }
   scannerPollTimer=setTimeout(()=>pollScannerJob(scanId),3000);
@@ -1273,7 +1296,7 @@ async function startWholeMarketScan(){
  const minVolume=Number($("scanner-min-volume")?.value||1_000_000);
  if(!Number.isFinite(minVolume)||minVolume<=0){scannerMessage("Enter a positive quote-volume threshold.");return;}
  scannerRequestBusy=true;
- if(button){button.disabled=true;button.textContent="Starting scan…";}
+ if(button){button.disabled=true;button.textContent="Starting scan…";button.hidden=true;}
  scannerSetStatus("REQUESTING SCAN");
  scannerMessage("Submitting a private scan request. No provider call is made until the API accepts the job.");
  try{
@@ -1289,7 +1312,7 @@ async function startWholeMarketScan(){
   });
   scannerActiveJobId=job.scan_id;
   scannerSetStatus(String(job.state||"queued").toUpperCase());
-  scannerMessage("Scan accepted. Pair discovery and candle analysis will run in bounded batches.");
+  scannerMessage("One scan has been accepted. The Start button stays hidden until this job finishes.");
   pollScannerJob(job.scan_id);
  }catch(error){
   if(error.status===409&&error.detail?.active_scan?.scan_id){
@@ -1299,12 +1322,12 @@ async function startWholeMarketScan(){
   }else if(error.status===429){
    const retryAfter=Math.max(1,Number(error.retryAfterSeconds||0));
    if(error.detail?.status==="provider_cooldown_active"){
-    const minutes=Math.max(1,Math.ceil(retryAfter/60));
-    scannerSetStatus("BINANCE COOLING DOWN");
-    scannerMessage("Binance Spot is temporarily restricted (HTTP "+(error.detail.upstream_status||"418")+"). No scan was queued or started. Check again in about "+minutes+" minutes; do not keep retrying while the cooldown is active.");
+    beginScannerCooldown(retryAfter,error.detail.upstream_status||418);
+    scannerMessage("No scan was queued. The Start button will return automatically when Binance's cooldown expires.");
    }else{
+    beginScannerCooldown(retryAfter,null);
     scannerSetStatus("RATE LIMITED");
-    scannerMessage("The scanner start limit was reached. Retry in "+retryAfter+" seconds. No scan coverage is claimed.");
+    scannerMessage("The scan start limit was reached. The Start button will return when the cooldown expires. No scan coverage is claimed.");
    }
   }else{
    scannerSetStatus(error.status===404?"PRIVATE MODE REQUIRED":error.status===503?"PROVIDER ACCESS DISABLED":"REQUEST FAILED");
@@ -1313,6 +1336,8 @@ async function startWholeMarketScan(){
  }finally{
   scannerRequestBusy=false;
   if(button){button.disabled=false;button.textContent="Start whole-market scan ↗";}
+  if(scannerActiveJobId){setScannerStartVisible(false);}
+  else if(!scannerCooldownTimer){setScannerStartVisible(true);}
  }
 }
 if($("scanner-run"))$("scanner-run").addEventListener("click",startWholeMarketScan);
