@@ -64,3 +64,4 @@ CI tests exercise routing, gates, payload bounds, job dispatch and offline scann
 - Scanner callbacks send only the changed symbol/interval section; weight reservations update only small metadata. Identical candle sections are not re-serialized or rewritten on every checkpoint callback.
 - At most 25 terminal scan-job records are retained; active jobs are never pruned.
 - Schema v1 databases are migrated to v2 by adding the normalized candle-section table. Existing completed v1 reports remain readable in their original format.
+
