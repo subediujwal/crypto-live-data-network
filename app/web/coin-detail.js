@@ -174,11 +174,11 @@ function renderComparison(){
 function render(){
  const p=state.profile||{},q=obj(getSection(p,"quote")?.data),pr=obj(getSection(p,"profile")?.data),sym=pick(q,["symbol"])||pick(pr,["symbol"])||state.symbol,name=pick(q,["name"])||pick(pr,["name"])||state.name;
  $("cd-title").textContent=[name,sym?"("+sym+")":""].filter(Boolean).join(" ")||"Coin details";
- $("cd-subtitle").textContent=(p.data_status||"unknown").toUpperCase()+" · CoinLore aggregated · received "+time(p.received_at)+" · live verification false";
+ $("cd-subtitle").textContent=(p.data_status||"unknown").toUpperCase()+" · CoinLore aggregated · provider "+time(getSection(p,"quote")?.source_timestamp)+" · received "+time(getSection(p,"quote")?.received_at||p.received_at)+" · live verification false";
  const unavailable=Object.entries(p.sections||{}).filter(([,s])=>s?.status!=="available").map(([k,s])=>k+": "+(s?.error||s?.reason||s?.status||"unavailable"));
  const limits=Array.isArray(p.limitations)?p.limitations:[];
  $("cd-body").innerHTML=
- '<section class="cd-section"><h3>Market metrics</h3><div class="cd-grid">'+metric("Price USD",pick(q,["price_usd","price"]),usd)+metric("Market cap USD",pick(q,["market_cap_usd","market_cap"]),usd)+metric("24h volume USD",pick(q,["volume_24h_usd","volume24"]),usd)+metric("24h change",pick(q,["percent_change_24h"]),v=>fmt(v)+"%")+metric("Provider rank",pick(q,["rank"]))+'</div><p class="cd-meta">CoinLore aggregated quote; no exchange-specific latest trade is claimed.</p></section>'+
+ '<section class="cd-section"><h3>Market metrics</h3><div class="cd-grid">'+metric("Price USD",pick(q,["price_usd","price"]),usd)+metric("Price USDT",state.comparison?.observations?.slice(-1)[0]?.coin_price,v=>fmt(v)+" USDT")+metric("Market cap USD",pick(q,["market_cap_usd","market_cap"]),usd)+metric("24h volume USD",pick(q,["volume_24h_usd","volume24"]),usd)+metric("24h change",pick(q,["percent_change_24h"]),v=>fmt(v)+"%")+metric("24h volume change",pick(q,["volume_change_24h_pct","volume_change_24h","volume_change_pct"]),v=>fmt(v)+"%")+metric("Provider rank",pick(q,["rank"]))+'</div><p class="cd-meta">CoinLore aggregated quote; no exchange-specific latest trade is claimed.</p></section>'+
  '<section class="cd-section"><h3>Daily price chart</h3>'+renderChart(p.sections?.history)+'</section>'+
  '<section class="cd-section"><h3>Coin vs Bitcoin</h3>'+renderComparison()+'</section>'+
  '<section class="cd-section"><h3>Conditional signal</h3>'+renderSignal()+'</section>'+
