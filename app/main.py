@@ -6,6 +6,7 @@ import html
 import json
 import os
 import re
+import sqlite3
 import threading
 import time
 
@@ -348,6 +349,7 @@ def get_binance_futures_research(
             ),
             "upstream_request_performed": False,
         })
+    _require_scan_job_store()
     try:
         return binance_futures_research_adapter.get_research(symbol, interval=interval, limit=limit)
     except ValueError as exc:
@@ -2253,6 +2255,7 @@ def analyze_market_universe(
 # disabled. SQLite is intentionally single-process/single-instance only.
 _scan_job_store = None
 _scan_job_worker = None
+_scan_job_store_error = None
 _scan_job_lock = threading.Lock()
 
 
@@ -2275,11 +2278,46 @@ def _run_durable_scan_job(payload, checkpoint, save_checkpoint):
     )
 
 
+def _quarantine_corrupt_scan_job_database(database_path: str) -> str | None:
+    if database_path == ":memory:":
+        return None
+    path = Path(database_path).expanduser()
+    if not path.exists():
+        return None
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    quarantined = path.with_name(f"{path.name}.corrupt-{stamp}")
+    os.replace(path, quarantined)
+    for suffix in ("-wal", "-shm"):
+        sidecar = Path(f"{path}{suffix}")
+        if sidecar.exists():
+            os.replace(sidecar, Path(f"{quarantined}{suffix}"))
+    return str(quarantined)
+
+
 def _ensure_scan_job_worker():
-    global _scan_job_store, _scan_job_worker
+    global _scan_job_store, _scan_job_worker, _scan_job_store_error
     with _scan_job_lock:
+        if _scan_job_store_error:
+            return _scan_job_store, None
         if _scan_job_store is None:
-            _scan_job_store = ScanJobStore()
+            database_path = os.getenv("SCAN_JOB_DB_PATH", "data/scan_jobs.sqlite3")
+            try:
+                _scan_job_store = ScanJobStore(database_path)
+            except sqlite3.DatabaseError:
+                try:
+                    quarantined_path = _quarantine_corrupt_scan_job_database(database_path)
+                    _scan_job_store = ScanJobStore(database_path)
+                    _scan_job_store_error = "corrupt_database_quarantined"
+                    logger.error(
+                        "Scan-job database was corrupt and has been quarantined at %s; scanner remains disabled.",
+                        quarantined_path or "an unavailable path",
+                    )
+                    return _scan_job_store, None
+                except Exception:
+                    _scan_job_store_error = "corrupt_database_recovery_failed"
+                    logger.exception("Unable to quarantine/recreate corrupt scan-job database; scanner remains disabled.")
+                    _scan_job_store = None
+                    return None, None
         binance_futures_research_adapter.configure_cooldown_store(_scan_job_store)
         if _scan_job_worker is None:
             _scan_job_worker = ScanJobWorker(
@@ -2288,6 +2326,17 @@ def _ensure_scan_job_worker():
             )
         _scan_job_worker.start()
         return _scan_job_store, _scan_job_worker
+
+
+def _require_scan_job_store():
+    store, worker = _require_scan_job_store()
+    if _scan_job_store_error or store is None or worker is None:
+        raise HTTPException(status_code=503, detail={
+            "status": "scan_storage_unavailable",
+            "message": "Scanner storage is unavailable or was quarantined after corruption. Scanning remains disabled pending owner review.",
+            "scan_jobs_available": False,
+        })
+    return store, worker
 
 
 @app.on_event("startup")
@@ -2431,7 +2480,7 @@ def get_latest_scanner_job(response: Response):
     response.headers["Pragma"] = "no-cache"
     if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
         raise HTTPException(status_code=404, detail="Not found.")
-    store, _ = _ensure_scan_job_worker()
+    store, _ = _require_scan_job_store()
     job = store.latest()
     if job and job.get("scanner_type") == "binance_usdm_futures" and not _futures_job_results_enabled():
         raise HTTPException(status_code=404, detail="Not found.")
