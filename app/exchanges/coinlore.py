@@ -20,6 +20,8 @@ from urllib.request import Request, urlopen
 from app.exchanges.coinlore_mcp import CoinLoreMCPAdapter
 
 
+from app.provider_data_use import guarded_transport
+
 class CoinLoreDataError(RuntimeError):
     def __init__(self, message: str, *, status_code: int | None = None, retry_after: str | None = None):
         super().__init__(message)
@@ -38,7 +40,6 @@ class CoinLoreAdapter:
     max_cached_research_assets = 200
 
     def __init__(self, http_get=None, timeout_seconds: float = 15.0, sleeper=None, mcp_adapter=None):
-from app.provider_data_use import guarded_transport
         self._http_get = guarded_transport("coinlore", http_get or self._default_http_get, CoinLoreDataError)
         self._mcp_research = mcp_adapter or CoinLoreMCPAdapter(sleeper=sleeper)
         self._sleep = sleeper or time.sleep
