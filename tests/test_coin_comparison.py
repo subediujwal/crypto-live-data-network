@@ -231,6 +231,24 @@ def test_frontend_exposes_comparison_charts_and_unavailable_states():
     assert "INSUFFICIENT DATA" in source
 
 
+def test_daily_candles_do_not_mislabel_one_day_return_as_one_hour():
+    result = build_coin_comparison(
+        market("ETHUSDT", [100+i for i in range(40)], interval="1d"),
+        market("BTCUSDT", [200+i for i in range(40)], interval="1d"),
+        interval="1d", now=NOW,
+    )
+    assert result["relative_returns"]["1h"]["status"] == "insufficient_history"
+    assert result["relative_returns"]["24h"]["status"] == "available"
+
+
+def test_seven_day_score_uses_seven_day_relative_return():
+    coin = market("ETHUSDT", [100+i*2 for i in range(40)], interval="1d")
+    btc = market("BTCUSDT", [100+i for i in range(40)], interval="1d")
+    result = build_coin_comparison(coin, btc, interval="1d", score_horizon="7d", now=NOW)
+    assert result["score_horizon"] == "7d"
+    assert result["relative_strength"]["score"] > 50
+
+
 def test_unsupported_interval_rejected():
     with pytest.raises(ValueError, match="Unsupported candle interval"):
         build_coin_comparison({}, {}, interval="7d", now=NOW)
