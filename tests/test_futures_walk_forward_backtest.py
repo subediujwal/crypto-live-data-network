@@ -86,7 +86,7 @@ def test_future_higher_timeframe_snapshot_is_rejected_as_lookahead():
 
 def test_stale_higher_timeframe_snapshot_is_rejected():
     candle = _candles(100)[30]
-    candle["timeframes"]["4h"]["close_time_ms"] = candle["close_time_ms"] - 8 * 60 * 60 * 1000
+    candle["timeframes"]["4h"]["close_time_ms"] -= 2 * 4 * 60 * 60 * 1000
     result = backtest._point_in_time_signal(candle)
     assert result["status"] == "unavailable"
     assert result["reasons"] == ["4h_snapshot_stale"]
