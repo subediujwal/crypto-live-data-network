@@ -680,3 +680,9 @@ test("Futures scan summary keeps BUY, SELL, WAIT, unavailable, candle coverage a
   assert.match(source, /signals_wait/);
   assert.match(source, /coverage\.unavailable/);
 });
+
+test("homepage status separates market connectivity from provider data-use clearance", () => {
+  assert.match(source, /quality\.data_use_message/);
+  assert.match(source, /filter\(Boolean\)\.join\(" "\)/);
+  assert.match(html, /id="status-copy"/);
+});
