@@ -203,6 +203,8 @@ def test_cors_allows_private_futures_job_headers_only_for_existing_dashboard_ori
     assert "POST" in cors.kwargs["allow_methods"]
     assert "Authorization" in cors.kwargs["allow_headers"]
     assert "Idempotency-Key" in cors.kwargs["allow_headers"]
+    assert "X-Requested-With" in cors.kwargs["allow_headers"]
+    assert cors.kwargs["allow_credentials"] is False
     assert set(cors.kwargs["allow_origins"]) == {
         "https://new-research-market-dashboard.onrender.com",
         "http://localhost:5173",
@@ -218,3 +220,27 @@ def test_scanner_idempotency_keys_are_scoped_by_scanner_type():
     assert main._namespaced_scanner_request_key("spot", None) is None
     with pytest.raises(ValueError):
         main._namespaced_scanner_request_key("unknown", "same-key")
+
+
+@pytest.mark.parametrize(("pairs", "expected_budget"), [(1, 48), (50, 342), (100, 642)])
+def test_futures_scan_route_derives_default_weight_budget_from_pair_count(monkeypatch, pairs, expected_budget):
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_SCAN_ENABLED", True)
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_DATA_USE_CLEARED", True)
+
+    class Store:
+        payload = None
+
+        def create_or_get(self, payload, request_key=None):
+            self.payload = payload
+            return {"scan_id": "12345678-1234-1234-1234-123456789abc", "state": "queued"}, False
+
+    class Worker:
+        def notify(self):
+            raise AssertionError("existing job must not notify")
+
+    store = Store()
+    monkeypatch.setattr(main, "_ensure_scan_job_worker", lambda: (store, Worker()))
+    result = _call_route(request=_request(), max_pairs=pairs, request_weight_budget=None)
+    json.loads(result.body)
+    assert store.payload["request_weight_budget"] == expected_budget
