@@ -93,7 +93,12 @@ def _upsert_futures_candle_sections(db, scan_id: str, markets) -> int:
 def _restore_futures_checkpoint(db, scan_id: str, checkpoint: dict) -> dict:
     """Rehydrate the scanner's expected in-memory map from normalized SQLite rows."""
     futures_scan = checkpoint.get("futures_scan") if isinstance(checkpoint, dict) else None
-    if not isinstance(futures_scan, dict) or isinstance(futures_scan.get("results_by_symbol"), dict):
+    if not isinstance(futures_scan, dict):
+        return checkpoint
+    # An empty map is a deliberate compact marker used by the scanner's final
+    # checkpoint; normalized candle rows still need rehydrating after a restart.
+    existing = futures_scan.get("results_by_symbol")
+    if isinstance(existing, dict) and existing:
         return checkpoint
     rows = db.execute(
         "SELECT symbol, interval, market_json, section_json FROM scan_job_candle_sections WHERE scan_id=?",
