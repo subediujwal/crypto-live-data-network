@@ -1,3 +1,19 @@
+## 2026-12-26 — SQLite corruption recovery continuation
+
+- [x] Rebase/reconcile by creating a focused branch from latest main (`bebb6355be0e75ca32a111a3af92e9c910934be9`); do not use the stale PR #226 branch based on `57a9756...`.
+- [x] Add narrow SQLite corruption classification (SQLITE_CORRUPT / SQLITE_NOTADB and explicit corruption messages); generic SQLite I/O errors are not quarantined.
+- [x] Preserve corrupt database plus WAL/SHM sidecars in timestamped quarantine names and keep scanner/storage-backed research fail-closed pending owner review.
+- [x] Separate read-only storage availability from worker availability; job creation still requires a worker.
+- [x] Add storage guards to direct Spot backtest, USD-M Futures research and scanner cooldown status before upstream calls.
+- [x] Add regression coverage for SQLite corruption, PostgreSQL no-fallback behavior, WAL/SHM preservation, storage fail-closed routes and generic I/O error preservation.
+- [ ] Exact-head test workflow on `241c0c0146ffbb97f4aa8f5be5ece51597cffc42` (run `51962442525`) — pending at documentation time; verify backend tests, frontend tests and JS syntax.
+- [ ] Verify PostgreSQL migration workflow on the final branch head.
+- [ ] Open/refresh draft PR from the reconciled branch after exact-head checks pass; do not merge or deploy without owner approval.
+- [ ] Live provider scan remains blocked by provider-use clearance; no live scan is claimed.
+- [ ] Private AI memory remains blocked until a separate owner-created private repository exists.
+
+---
+
 # Website Completion Master Checklist
 
 **Last updated:** 2026-12-26 (feature merged; deployment gate pending)  
