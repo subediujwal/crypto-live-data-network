@@ -379,6 +379,11 @@ class ScanJobStore:
             try:
                 futures_scan = checkpoint.get("futures_scan")
                 if isinstance(futures_scan, dict):
+                    results_by_symbol_delta = futures_scan.pop("results_by_symbol_delta", None)
+                    if isinstance(results_by_symbol_delta, dict):
+                        _upsert_futures_candle_sections(db, scan_id, results_by_symbol_delta)
+                    # Backward compatibility for full-map checkpoints produced
+                    # before the delta format was introduced.
                     results_by_symbol = futures_scan.pop("results_by_symbol", None)
                     if isinstance(results_by_symbol, dict):
                         _upsert_futures_candle_sections(db, scan_id, results_by_symbol)
