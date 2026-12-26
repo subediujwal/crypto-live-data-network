@@ -205,3 +205,14 @@ def test_cors_allows_private_futures_job_headers_only_for_existing_dashboard_ori
         "https://new-research-market-dashboard.onrender.com",
         "http://localhost:5173",
     }
+
+
+def test_scanner_idempotency_keys_are_scoped_by_scanner_type():
+    spot = main._namespaced_scanner_request_key("spot", "same-key")
+    futures = main._namespaced_scanner_request_key("binance_usdm_futures", "same-key")
+    assert spot == "spot:same-key"
+    assert futures == "binance_usdm_futures:same-key"
+    assert spot != futures
+    assert main._namespaced_scanner_request_key("spot", None) is None
+    with pytest.raises(ValueError):
+        main._namespaced_scanner_request_key("unknown", "same-key")
