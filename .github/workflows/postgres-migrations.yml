@@ -18,6 +18,10 @@ on:
       - 'migrations/postgres/**'
       - 'scripts/migrate_scan_jobs.py'
       - 'pyproject.toml'
+      - 'app/scan_jobs.py'
+      - 'app/postgres_scan_jobs.py'
+      - 'tests/test_postgres_scan_jobs.py'
+      - 'app/main.py'
       - '.github/workflows/postgres-migrations.yml'
 
 permissions:
