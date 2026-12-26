@@ -1422,3 +1422,16 @@ The integrated dashboard submits private jobs and polls only while active. The A
 Exact-head CI passed on commit ba5ac30be8d15c0603297f5e04c3209f477918c8 (run 51909191248): 441 backend tests, 28 frontend tests, coin-comparison regressions and JavaScript syntax check. After it passes, inspect the mergeability and full diff, then decide whether to merge. Do not merge PR #143. Do not claim a live scan or deployment. Render Free uses ephemeral storage, so SQLite job history/checkpoints can be lost on restart. Historical walk-forward backtesting and multi-job aggregation beyond 1,000 pairs remain incomplete.
 
 Backtest update: a private `GET /api/v1/scanner/backtest/{symbol}` endpoint and responsive per-candidate Backtest action now exist. The baseline is long-only Spot, uses exact BTC close-time alignment, seven-factor gates, fees/slippage, ATR stops, conservative stop-first intrabar assumptions and three expanding-window out-of-sample folds. It is experimental; historical universe/survivorship control and profitability validation remain incomplete. Do not claim performance until tested on permitted real history.
+
+
+## Latest ChatGPT checkpoint — 2026-12-26 (continuous Spot scanner)
+
+Authoritative project: `subediujwal/crypto-live-data-network` only. Production API: `https://crypto-live-data-network-api.onrender.com`, Render service `srv-dcme15bl550s738dak50`. The separate static-site service/repository is not the target for this work.
+
+- Current production deploy is live at `bebb6355be0e75ca32a111a3af92e9c910934be9` (PR #234, one-tap continuous scanner). Render service is Free/Singapore, branch main, auto-deploy off.
+- PR #242 added frontend timer regression tests and was merged as `50c62faa7497e20ef2423e88b9bb3dfde21c23ab`. Exact-head Actions run `51979146485` passed: backend 651 passed / 6 skipped / 5 warnings; frontend 47 passed / 0 failed; syntax and comparison steps passed. The tests exercise no-cooldown, 120s and 900s cooldown paths plus Stop cancellation.
+- The loop schedules one next scan only after the full reported provider cooldown plus 60 seconds. This verifies timer logic, not provider availability or scan correctness.
+- No live scan is verified: the filtered Render scanner request log returned no records, a separate log query returned HTTP 503 from the Render logging service, and direct API retrieval was inaccessible from this runtime.
+- Keep Binance/provider access gates disabled until written use/redistribution permission and the owner-approved access model are clear. Do not enable paid resources, bypass provider restrictions, or deploy without approval.
+- Render Free storage is ephemeral by default. SQLite scan history/cooldowns are not durable across service replacement unless an authorized persistent storage solution exists; do not claim restart durability on the current service without confirming storage.
+- Next task: perform a read-only authenticated scanner smoke test only after provider clearance, recording job ID, discovered/selected/attempted/completed coverage, same-venue source timestamps and explicit failure states. Keep HOLD/unavailable when evidence is incomplete.

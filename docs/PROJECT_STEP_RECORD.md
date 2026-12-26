@@ -1651,3 +1651,16 @@ Known gaps:
 - No provider requests, environment changes, merge or deployment.
 
 - Extended the same navigation audit to all resource-menu views. It found the existing Spot `market-scanner` was also omitted from the single-view CSS allow-list; added its selector and a regression assertion. The API Docs menu item is a documentation action rather than an in-page section and is intentionally not included in this visibility list.
+
+
+### 2026-12-26 — Continuous Spot scanner cooldown-loop verification
+
+- Scope confirmed: repository `subediujwal/crypto-live-data-network`; production Render API service `crypto-live-data-network-api` (`srv-dcme15bl550s738dak50`). Do not confuse it with the separate static site service or the retired `New-research` repository.
+- Render reports the latest production deploy as live: commit `bebb6355be0e75ca32a111a3af92e9c910934be9`, PR #234 one-tap continuous scanner. Service remains Free, Singapore, branch `main`, with auto-deploy disabled.
+- Added functional frontend regression tests in PR #242 for the actual one-shot timer controller: zero cooldown, 120-second cooldown and 900-second cooldown each wait the full provider cooldown plus 60 seconds before restarting; Stop cancels the pending automatic restart.
+- The first exact-head CI run caught a test-harness cross-realm deep-equality assertion (not an application failure). The assertion was corrected to compare the callback count and its `automatic` flag directly.
+- Final exact-head CI run `51979146485` passed: backend **651 passed, 6 skipped, 5 warnings**; frontend **47 passed, 0 failed**; JavaScript syntax and coin-comparison regression steps passed. Both new scanner-loop tests passed.
+- PR #242 was squash-merged as `50c62faa7497e20ef2423e88b9bb3dfde21c23ab`. It changed tests only. No application code, provider flags, secrets, billing, or production deployment changed.
+- Render's latest deploy event is successful and health checks returned HTTP 200. The filtered scanner request-log query returned no scanner requests; a separate Render log retrieval attempt returned HTTP 503. Direct web retrieval of the production API was inaccessible from this execution environment. Therefore **no live market scan or current provider candle coverage is verified**.
+- Remaining release gates: provider-use/redistribution permission, a permitted live private scanner smoke test, owner access-model confirmation, mobile/browser verification, and durable SQLite storage (Render Free's default filesystem is ephemeral). Keep provider gates fail-closed; do not bypass 418/429/451 or enable paid resources.
+- Next: verify a read-only scanner run from the owner's authenticated website session only after the applicable data-use permissions and provider flags are explicitly cleared; capture job ID, coverage, source timestamps and failure states. Do not deploy as part of this checkpoint.
