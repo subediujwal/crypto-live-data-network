@@ -348,7 +348,7 @@ test("dark homepage dashboard renders only provider-backed prices and Top 100 mo
   assert.match(source, /24h movers are ranked only within this returned Top 100 dataset/);
   assert.match(source, /const stable=new Set\(\["USDT","USDC","DAI"/);
   assert.match(source, /\.sort\(\(a,b\)=>changeOf\(b\)-changeOf\(a\)\)/);
-  assert.match(source, /\.sort\(\(a,b\)=>changeOf\(b\)-changeOf\(a\)\)/);
+  assert.match(source, /\.sort\(\(a,b\)=>changeOf\(a\)-changeOf\(b\)\)/);
   assert.match(source, /homePrice\)homePrice\.textContent=fmt\(trade\.price,"USD"\)/);
   assert.match(source, /homeStatus\)homeStatus\.textContent=status/);
   assert.match(cssForTest, /body:not\(\[data-view\]\)\{--bg:#0b1019/);
