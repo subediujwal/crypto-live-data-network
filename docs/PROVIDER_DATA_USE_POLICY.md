@@ -25,6 +25,8 @@ use case.
 
 - The guarded HTTP transport checks clearance immediately before every outbound
   provider request. This also covers adapter calls made by background workers.
+- Cache-bearing adapters check clearance before returning cached data, including
+  CoinPaprika, CoinLore, CoinLore MCP, CoinGecko Demo and Binance USD-M Futures.
 - API middleware blocks provider-specific routes before route handlers can
   return cached provider payloads.
 - Multi-provider routes and shared caches require clearance for every provider
