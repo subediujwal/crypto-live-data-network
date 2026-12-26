@@ -90,12 +90,12 @@ def _normalize_candles(rows: Iterable[dict], interval: str) -> tuple[list[dict],
             "close_time_ms": close_ms,
             **values,
         })
-    candles.sort(key=lambda row: row["open_time_ms"])
     for index in range(1, len(candles)):
-        if candles[index]["open_time_ms"] == candles[index - 1]["open_time_ms"]:
-            errors.append("duplicate_candle_open_time")
+        delta = candles[index]["open_time_ms"] - candles[index - 1]["open_time_ms"]
+        if delta <= 0:
+            errors.append("duplicate_or_out_of_order_candle_open_time")
             break
-        if candles[index]["open_time_ms"] - candles[index - 1]["open_time_ms"] != step:
+        if delta != step:
             errors.append("missing_or_misaligned_candle_interval")
             break
     return candles, errors
@@ -116,11 +116,17 @@ def _ema(values: list[float], period: int) -> list[float | None]:
 
 def _rsi(values: list[float], period: int = 14) -> list[float | None]:
     result: list[float | None] = [None] * len(values)
-    for index in range(period, len(values)):
-        changes = [values[pos] - values[pos - 1] for pos in range(index - period + 1, index + 1)]
-        gains = sum(max(change, 0.0) for change in changes) / period
-        losses = sum(max(-change, 0.0) for change in changes) / period
-        result[index] = 100.0 if losses == 0 else 100 - (100 / (1 + gains / losses))
+    if len(values) <= period:
+        return result
+    changes = [values[index] - values[index - 1] for index in range(1, len(values))]
+    average_gain = sum(max(change, 0.0) for change in changes[:period]) / period
+    average_loss = sum(max(-change, 0.0) for change in changes[:period]) / period
+    result[period] = 100.0 if average_loss == 0 else 100 - (100 / (1 + average_gain / average_loss))
+    for index in range(period + 1, len(values)):
+        change = changes[index - 1]
+        average_gain = (average_gain * (period - 1) + max(change, 0.0)) / period
+        average_loss = (average_loss * (period - 1) + max(-change, 0.0)) / period
+        result[index] = 100.0 if average_loss == 0 else 100 - (100 / (1 + average_gain / average_loss))
     return result
 
 
@@ -134,8 +140,13 @@ def _atr(candles: list[dict], period: int = 14) -> list[float | None]:
             abs(candle["high"] - previous_close),
             abs(candle["low"] - previous_close),
         ))
-        if index >= period - 1:
-            result[index] = sum(true_ranges[index - period + 1:index + 1]) / period
+    if len(true_ranges) < period:
+        return result
+    current = sum(true_ranges[:period]) / period
+    result[period - 1] = current
+    for index in range(period, len(true_ranges)):
+        current = (current * (period - 1) + true_ranges[index]) / period
+        result[index] = current
     return result
 
 
@@ -288,6 +299,7 @@ def _simulate_segment(
                 exit_index = future_index
                 break
         exit_fill = exit_price * (1 - slippage_rate)
+        slippage_cost = quantity * (entry_bar["open"] * slippage_rate + exit_price * slippage_rate)
         exit_notional = quantity * exit_fill
         exit_fee = exit_notional * fee_rate
         gross_pnl = quantity * (exit_fill - entry_price)
@@ -315,6 +327,7 @@ def _simulate_segment(
             "quantity": round(quantity, 10),
             "gross_pnl": round(gross_pnl, 8),
             "fees_paid": round(fees, 8),
+            "slippage_estimated": round(slippage_cost, 8),
             "net_pnl": round(net_pnl, 8),
             "return_pct": round(net_pnl / entry_notional * 100, 6) if entry_notional else 0.0,
             "equity_before": round(equity_before, 8),
@@ -348,6 +361,7 @@ def _metrics(result: dict, initial_equity: float) -> dict:
         "average_return_pct": round(sum(row["return_pct"] for row in trades) / len(trades), 6) if trades else None,
         "max_drawdown_pct": round(result["max_drawdown_pct"], 6),
         "fees_paid": round(sum(row["fees_paid"] for row in trades), 8),
+        "slippage_estimated": round(sum(row["slippage_estimated"] for row in trades), 8),
         "gross_profit": round(gross_profit, 8),
         "gross_loss": round(gross_loss, 8),
     }
@@ -458,12 +472,19 @@ def run_walk_forward_backtest(
         test_results.append(result)
         equity = result["final_equity"]
 
+    combined_curve = [initial_equity] + [value for result in test_results for value in result["equity_curve"][1:]]
+    peak_equity = initial_equity
+    combined_drawdown = 0.0
+    for value in combined_curve:
+        peak_equity = max(peak_equity, value)
+        if peak_equity > 0:
+            combined_drawdown = max(combined_drawdown, (peak_equity - value) / peak_equity * 100)
     combined_test = {
         "initial_equity": initial_equity,
         "final_equity": equity,
         "trades": [trade for result in test_results for trade in result["trades"]],
-        "equity_curve": [initial_equity] + [value for result in test_results for value in result["equity_curve"][1:]],
-        "max_drawdown_pct": max((result["max_drawdown_pct"] for result in test_results), default=0.0),
+        "equity_curve": combined_curve,
+        "max_drawdown_pct": combined_drawdown,
     }
     return {
         "status": "completed",
