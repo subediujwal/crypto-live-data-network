@@ -1,6 +1,6 @@
 # Current continuation handoff — 2026-12-26
 
-- PR #143 scanner/job branch is reconciled with current main. Exact tested head: 94023d8c5ee5af7fd475594507468427b3957ecb. Both Actions runs 51895919891 and 51895914209 passed (361 backend, 28 frontend, app.js syntax; 5 deprecation warnings).
+- PR #143 scanner/job branch is reconciled with current main. Latest tested head: 74e4fe252f7d6265074b6f79d98927f711c5a99d. Both Actions runs 51896087946 and 51896083086 passed (361 backend, 28 frontend, app.js syntax; 5 deprecation warnings).
 - Scanner branch adds measured nine-stage coverage, unique-asset candidate deduplication, complete fresh candle-refetch status and scanner path no-store middleware. No live scan has been run; Binance/provider access flags remain disabled.
 - SQLite job API is single-instance and only durable if SCAN_JOB_DB_PATH points to an authorized persistent volume. Render Free filesystem is ephemeral; no paid disk was created.
 - PR #116 memory API/UI is separately CI-verified, but private storage is blocked because this project repository is public. Owner must create a separate private repository before memory credentials/storage can be configured.
@@ -1384,3 +1384,11 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Render auto-deploy remains disabled; no additional resources or paid services were created.
 - Remaining verification caveats: GitHub Actions runner provisioning prevented automated tests from running; browser/device rendering and actual client asset fetches are not independently confirmed because the available web retrieval client cannot access the Render host. Ask the owner to open the website and hard-refresh, then use request logs to confirm fingerprinted CSS/JS requests if needed.
 - Do not claim CI tests passed. Eight static source checks passed before merge; these are not a substitute for test execution.
+
+
+## Final exact-head CI checkpoint — 2026-12-26
+
+- Latest documented scanner feature head: 74e4fe252f7d6265074b6f79d98927f711c5a99d.
+- Actions runs 51896087946 and 51896083086 both passed: 361 backend tests passed, 5 non-blocking deprecation warnings; 28 frontend tests passed, 0 failed; app.js syntax check passed.
+- The latest tested head includes the coverage contract, unique-asset deduplication, scan completion timestamps, fresh candle-refetch completeness, SQLite job-ID propagation, no-store middleware and the documentation updates.
+- No real provider-backed 10,000-asset scan was run; provider flags remain disabled. SQLite durability still requires an authorized persistent volume. Private AI memory remains blocked until a separate private repo exists.
