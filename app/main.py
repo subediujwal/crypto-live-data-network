@@ -1879,12 +1879,12 @@ def _load_analyst_trade(exchange: str, symbol: str, quote_currency: str, adapter
 
 @app.get("/api/v1/analysis/analyst/{symbol}", tags=["analysis"])
 def get_five_timeframe_analyst_report(symbol: str) -> dict:
-    """Return a bounded, private-only five-timeframe research report; never place orders."""
+    """Return a bounded, owner-only five-timeframe research report; never place orders."""
     _require_scanner_owner_route(
         status_code=403,
         detail={
-            "error": "analyst_api_requires_private_mode",
-            "message": "The five-timeframe analyst API requires owner authentication.",
+            "error": "scanner_owner_auth_required",
+            "message": "The five-timeframe analyst API requires an authenticated owner session.",
         },
     )
     normalized = symbol.strip().upper()
