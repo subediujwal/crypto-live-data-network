@@ -95,6 +95,7 @@ def test_default_budgets_cover_expensive_routes_not_health_or_status():
         ("futures-research", "/api/v1/research/binance-futures/"),
         ("market-universe-scan", "/api/v1/research/universe/scan"),
         ("market-universe-analysis", "/api/v1/research/universe/analyze"),
+        ("durable-scanner-job", "/api/v1/scanner/scan"),
         ("market-signal", "/api/v1/analysis/signal/"),
         ("analysis-candles", "/api/v1/analysis/binance/"),
         ("analysis-candles", "/api/v1/analysis/multi-timeframe/"),
@@ -208,3 +209,23 @@ def test_market_universe_analysis_budget_is_separate_and_tighter():
     assert rule.matches("/api/v1/research/universe/analyze", "POST")
     assert not rule.matches("/api/v1/research/universe/scan", "POST")
     assert not rule.matches("/api/v1/research/universe/analyze", "GET")
+
+
+
+def test_durable_scanner_job_budget_is_private_post_only_and_allows_one_retry(monkeypatch):
+    rule = next(rule for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS if rule.name == "durable-scanner-job")
+    assert rule.path == "/api/v1/scanner/scan"
+    assert rule.limit == 2
+    assert rule.window_seconds == 300
+    assert rule.methods == ("POST",)
+    assert rule.exact is True
+    assert rule.private_only is True
+    assert rule.matches("/api/v1/scanner/scan", "POST")
+    assert not rule.matches("/api/v1/scanner/latest", "GET")
+    assert not rule.matches("/api/v1/scanner/scan/extra", "POST")
+
+    middleware = GlobalRequestBudgetMiddleware(_app())
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    assert middleware._rule_for("/api/v1/scanner/scan", "POST") is None
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    assert middleware._rule_for("/api/v1/scanner/scan", "POST") == rule
