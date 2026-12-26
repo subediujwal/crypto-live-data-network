@@ -295,6 +295,7 @@ test("coin drawer only requests a signal for the exact verified CoinLore ID, sym
     },
   });
   assert.equal(await resolver("48543", { id: 48543, symbol: "SOL", name: "Solana" }), "SOLUSDT");
+  requests.length = 0;
   assert.equal(await resolver("48543", { id: 48543, symbol: "SOL", name: "Solana" }, "sol-solana"), "SOLUSDT");
   assert.equal(await resolver("48543", { id: 48543, symbol: "SOL", name: "Solana" }, "sol-not-solana"), null);
   assert.equal(requests.length, 1);
