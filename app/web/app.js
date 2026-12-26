@@ -739,7 +739,7 @@ function futuresScanTimeframeSummary(row){
  }).join(" · ");
 }
 
-function renderFuturesScanReport(report){
+function renderFuturesScanReport(report,scanId){
  const status=$("futures-scan-job-status"),summary=$("futures-scan-summary"),resultsNode=$("futures-scan-results");
  if(!status||!summary||!resultsNode)return;
  const scan=report.scan||{},signals=report.signals||{},coverage=signals.coverage||{},candleCoverage=scan.sections?.candles||{};
@@ -786,6 +786,7 @@ function renderFuturesScanReport(report){
      '<div class="futures-scan-timeframes">'+safe(futuresScanTimeframeSummary(row))+'</div>'+
      '<p>'+safe(reasons.join(" · ")||"All provisional eligibility conditions passed.")+'</p>'+
      '<a class="outline futures-scan-open-chart" href="'+safe("/?futures="+encodeURIComponent(row.symbol)+"#futures-research")+'" target="_blank" rel="noopener noreferrer">Open chart ↗</a>'+
+     (scanId?'<button type="button" class="outline futures-backtest-run" data-run-futures-backtest="1" data-scan-id="'+safe(scanId)+'" data-symbol="'+safe(row.symbol)+'">Run historical backtest</button><div class="futures-backtest-result" data-backtest-result="'+safe(row.symbol)+'" aria-live="polite"></div>':"")+
     '</article>';
    }).join("")+'</div>'+waitMarkup+unavailableMarkup;
  }else{
@@ -794,6 +795,34 @@ function renderFuturesScanReport(report){
  }
  if(candleCoverage.provider_circuit_breaker?.halted){
   status.textContent+=" · PROVIDER CIRCUIT BREAKER OPEN ("+String(candleCoverage.provider_circuit_breaker.upstream_status||"blocked")+")";
+ }
+}
+
+async function runFuturesScanBacktest(button){
+ const scanId=button.dataset.scanId||"",symbol=(button.dataset.symbol||"").toUpperCase();
+ const output=$("futures-scan-results")?.querySelector('[data-backtest-result="'+symbol+'"]');
+ if(!/^[0-9a-f-]{36}$/i.test(scanId)||!/^[A-Z0-9]{5,20}$/.test(symbol)||!output)return;
+ button.disabled=true;button.textContent="Backtesting…";
+ output.textContent="Running point-in-time historical research using only this completed scan's candles. No orders are created.";
+ try{
+  const params=new URLSearchParams({initial_equity:"10000",fee_bps_per_side:"6",slippage_bps_per_side:"5",risk_per_trade:"0.01",max_leverage:"1",folds:"3"});
+  const result=await post("/api/v1/scanner/scans/"+encodeURIComponent(scanId)+"/backtest/"+encodeURIComponent(symbol)+"?"+params.toString(),{timeoutMs:90000});
+  const oos=result.out_of_sample||{},ins=result.in_sample||{},funding=result.funding||{};
+  const metric=(value,suffix="")=>value===null||value===undefined||!Number.isFinite(Number(value))?"n/a":Number(value).toFixed(2)+suffix;
+  output.innerHTML='<div class="futures-backtest-heading"><b>Historical backtest · '+safe(result.symbol||symbol)+'</b><span>'+safe(result.strategy_validation_status||"research only")+'</span></div>'+
+   '<div class="futures-backtest-metrics">'+
+    '<div><span>OUT-OF-SAMPLE TRADES</span><b>'+safe(oos.trade_count??0)+'</b></div>'+
+    '<div><span>NET RETURN</span><b>'+safe(metric(oos.net_return_pct,"%"))+'</b></div>'+
+    '<div><span>WIN RATE</span><b>'+safe(metric(oos.win_rate_pct,"%"))+'</b></div>'+
+    '<div><span>PROFIT FACTOR</span><b>'+safe(metric(oos.profit_factor_net))+'</b></div>'+
+    '<div><span>MAX DRAWDOWN</span><b>'+safe(metric(oos.max_drawdown_pct,"%"))+'</b></div>'+
+    '<div><span>IN-SAMPLE TRADES</span><b>'+safe(ins.trade_count??0)+'</b></div>'+
+   '</div><p class="futures-backtest-warning">Research only · funding '+safe(funding.status||"not supplied")+' · liquidation not modelled · live verification false · no orders. Performance claims are not allowed.</p>';
+  if(result.status!=="completed")output.textContent="Backtest status: "+String(result.status||"unknown")+" · "+JSON.stringify(result.data_quality||{});
+ }catch(error){
+  output.textContent="Backtest unavailable: "+String(error.message||error)+" · scan ID "+scanId;
+ }finally{
+  button.disabled=false;button.textContent="Run historical backtest";
  }
 }
 
@@ -810,7 +839,7 @@ async function pollFuturesScanJob(scanId,startedAt){
   const progress=job.progress||{};
   if(job.state==="completed"){
    const result=await get("/api/v1/scanner/scans/"+encodeURIComponent(scanId)+"/result");
-   renderFuturesScanReport(result);
+   renderFuturesScanReport(result,scanId);
    futuresScanInProgress=false;if(button){button.disabled=false;button.textContent="Start USD-M scan ↗";}if($("futures-scan-pairs"))$("futures-scan-pairs").disabled=false;
    return;
   }
@@ -947,6 +976,11 @@ function openResource(id){
 }
 if($("futures-run"))$("futures-run").addEventListener("click",loadFuturesResearch);
 if($("futures-scan-start"))$("futures-scan-start").addEventListener("click",startFuturesScan);
+if($("futures-scan-results"))$("futures-scan-results").addEventListener("click",event=>{
+ const button=event.target.closest("[data-run-futures-backtest]");
+ if(!button)return;
+ runFuturesScanBacktest(button);
+});
 if($("futures-scan-pairs"))$("futures-scan-pairs").addEventListener("change",updateFuturesScanBudget);
 function updateFuturesDetailLink(){const symbol=$("futures-symbol")?.value.trim().toUpperCase()||"BTCUSDT";if($("futures-detail-open")&&/^[A-Z0-9]{5,20}$/.test(symbol))$("futures-detail-open").href="/?futures="+encodeURIComponent(symbol)+"#futures-research";}
 if($("futures-symbol"))$("futures-symbol").addEventListener("input",updateFuturesDetailLink);

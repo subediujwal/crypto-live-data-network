@@ -1,0 +1,25 @@
+name: Futures backtest API integration
+
+on:
+  push:
+    branches: ['engineering/futures-backtest-api-from-scan']
+  pull_request:
+    branches: ['fix/**']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install test dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Run Futures backtest API and engine regressions
+        run: pytest -q tests/test_futures_backtest_api.py tests/test_futures_scanner_job_api.py tests/test_usdm_futures_backtest.py
+      - name: Run complete backend suite
+        run: pytest -q
