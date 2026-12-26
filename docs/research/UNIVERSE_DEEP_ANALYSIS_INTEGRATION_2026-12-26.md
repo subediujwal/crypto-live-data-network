@@ -14,13 +14,13 @@ Implemented on feature branch `feat/universe-deep-analysis-api`, stacked on draf
 - The endpoint requests up to 201 candles for each of 1h, 4h and 1d, discards the in-progress candle(s), and retains the latest 200 completed candles, using Binance server time for completed-candle validation.
 - Up to five candidates are analyzed by default, with a maximum of ten and two workers to bound synchronous request load.
 - Candle/server-time failures are represented as unavailable timeframe rows and fail closed through the technical validator.
-- Added unit tests for liquidity prioritization, duplicate handling, accounting, failure isolation, endpoint wiring and HOLD-only output.
+- Added unit tests for liquidity prioritization, duplicate handling, accounting, failure isolation, endpoint wiring, completed-candle filtering and final-verification routing.
 - Updated README endpoint documentation.
 
 ## Safety and decision policy
 
 - Existing `APP_ACCESS_MODE=private`, `BINANCE_DATA_ACCESS_ENABLED`, and `UNIVERSE_SCAN_BINANCE_ENABLED` gates are inherited from the existing scan route. This change does not bypass or enable them.
-- The endpoint returns `signal=HOLD`, `signal_count=0`, and `signal_eligible=false`. It does not perform final same-venue recent-trade verification and does not publish BUY/SELL.
+- The technical shortlist stage always returns HOLD and signal-ineligible. The endpoint then runs the existing final signal engine on at most the three highest technical-ranked candidates, using retained 1h/4h/1d completed candles plus a fresh same-Binance event-time trade (maximum age 30 seconds). Any BUY/SELL is a conditional research scenario only; `is_trading_signal=false` and `execution_enabled=false`. Missing, stale, mixed-venue, conflicting or malformed evidence remains HOLD.
 - No exchange account credentials, order endpoints, automated trading, paid services, subscriptions, Render secrets, merge, or production deployment were added.
 - The provider gate remains disabled in production until the owner resolves the provider-use policy. CoinLore's current API documentation says its free API is available for personal and commercial projects with attribution and recommends about one request per second; its separate Terms page still contains broad restrictions on automated data mining/copying/redistribution. Do not infer legal clearance from API accessibility alone.
 - Binance provider-use restrictions remain unresolved; this endpoint must remain gated off until the specific hosted use is cleared.
@@ -38,5 +38,5 @@ Implemented on feature branch `feat/universe-deep-analysis-api`, stacked on draf
 2. Independently review endpoint access control, per-request rate budget, and worst-case execution time.
 3. Resolve written/provider-terms clearance or replace the restricted exchange source before enabling the scan flags.
 4. Add durable job/checkpoint persistence and resumable processing before claiming reliable 10,000-asset unattended scanning.
-5. Add a separate final-verification stage that requires fresh same-venue trade event time and the existing signal engine before any BUY/SELL label can be considered.
+5. Validate final verification against stale, future-dated, mixed-venue and restricted-provider fixtures; keep BUY/SELL conditional and non-executable.
 6. Add dashboard progress/history only after durable job semantics exist.
