@@ -1,3 +1,16 @@
+## Private AI memory follow-up blockers — 2026-12-26
+
+- [x] Review PR #116 encrypted store/API/UI design and runtime private-repository guard.
+- [x] Confirm PR #116 is 133 ahead / 260 behind current main; keep draft and do not merge blindly.
+- [x] Identify auth-throttle regression (main 5/60s vs PR branch 8/60s); preserve stricter main value.
+- [x] Confirm current public repo is rejected by memory store; no memory write or credentials configured.
+- [x] Confirm no ChatGPT-facing MCP server/GPT Action is included in PR #116.
+- [ ] Owner creates/approves a separate private GitHub repository before live memory persistence can be configured.
+- [ ] Reconcile memory feature onto current main after PR #235/#236, retaining 5/60s auth throttle.
+- [ ] Design and test a supported ChatGPT-facing read-only integration; do not claim connected until verified.
+
+---
+
 ## Render production configuration audit — 2026-12-26
 
 - [x] Verified backend service is live on main commit bebb6355be0e75ca32a111a3af92e9c910934be9; auto-deploy is off.
