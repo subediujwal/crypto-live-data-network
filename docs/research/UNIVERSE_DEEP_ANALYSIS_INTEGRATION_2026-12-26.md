@@ -28,15 +28,15 @@ Implemented on feature branch `feat/universe-deep-analysis-api`, stacked on draf
 ## Verification status
 
 - Tests were authored in `tests/test_universe_pipeline.py` and `tests/test_universe_api.py`.
-- Tests have **not** been executed in this environment. Do not claim a pass until exact-head CI runs.
+- Exact-head GitHub Actions run **51875817095** on commit `e9cc862270b24c8e76b4406405f29cf190ca8359` passed: **339 backend tests passed, 1 existing Starlette/httpx deprecation warning; frontend JavaScript syntax passed; 28 frontend regression tests passed**. These are automated tests, not a live provider scan.
 - No live provider scan was performed. No actual asset coverage, candle availability, candidate ranking or trading signal is claimed.
 - The endpoint is synchronous and in-process. It does not persist scan jobs/results or resume work after a Render process restart. A durable worker/checkpoint store remains separate work.
 
 ## Next required work
 
-1. Execute exact-head backend and frontend tests; resolve any failures.
+1. Complete independent code review and validate the final-verification path against stale, future-dated, mixed-venue and restricted-provider cases.
 2. Independently review endpoint access control, per-request rate budget, and worst-case execution time.
 3. Resolve written/provider-terms clearance or replace the restricted exchange source before enabling the scan flags.
 4. Add durable job/checkpoint persistence and resumable processing before claiming reliable 10,000-asset unattended scanning.
-5. Validate final verification against stale, future-dated, mixed-venue and restricted-provider fixtures; keep BUY/SELL conditional and non-executable.
+5. Keep BUY/SELL conditional and non-executable; add historical backtesting and calibration before treating research scores as predictive.
 6. Add dashboard progress/history only after durable job semantics exist.
