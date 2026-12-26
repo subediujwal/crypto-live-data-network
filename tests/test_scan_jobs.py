@@ -187,3 +187,12 @@ def test_futures_job_status_summary_exposes_buy_sell_wait_and_unavailable_counts
         "scan_status": "partial",
         "signal_status": "partial",
     }
+
+
+
+def test_public_job_metadata_includes_scanner_type_without_exposing_payload(tmp_path):
+    store = ScanJobStore(str(tmp_path / "scanner-type.sqlite3"))
+    job, _ = store.create_or_get({"scanner_type": "binance_usdm_futures", "max_pairs": 50})
+    public = store.get(job["scan_id"])
+    assert public["scanner_type"] == "binance_usdm_futures"
+    assert "payload" not in public
