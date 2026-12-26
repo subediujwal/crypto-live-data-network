@@ -931,6 +931,7 @@ def test_universe_scan_endpoint_caps_full_catalogue_at_ten_thousand(monkeypatch)
         "id": "bitcoin-id",
         "name": "Bitcoin",
         "symbol": "BTC",
+        "provider_rank": 1,
         "market_cap_usd": 1_000_000_000_000,
         "source_timestamp": now,
     }
