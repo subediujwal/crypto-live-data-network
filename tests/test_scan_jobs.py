@@ -99,8 +99,10 @@ def test_worker_executes_queued_job_and_persists_result(tmp_path):
     job, _ = store.create_or_get({"universe_limit": 50})
     completed = threading.Event()
 
-    def runner(payload):
+    def runner(payload, checkpoint, save_checkpoint):
         assert payload["universe_limit"] == 50
+        assert checkpoint["current_stage"] == "scan_discovery"
+        save_checkpoint({"schema_version": 1, "current_stage": "final_verification"}, {"stage": "final_verification", "completed": 0, "total": 3})
         completed.set()
         return {"status": "completed", "decision": {"signal": "HOLD"}}
 
