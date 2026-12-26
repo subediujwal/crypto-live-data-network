@@ -930,8 +930,6 @@ def test_universe_scan_endpoint_screens_fifteen_thousand_catalogue_assets(monkey
         "id": "bitcoin-id",
         "name": "Bitcoin",
         "symbol": "BTC",
-        "market_cap_usd": 1_000_000_000_000,
-        "source_timestamp": now,
     }
     monkeypatch.setattr(
         main_module.coinlore_adapter,
