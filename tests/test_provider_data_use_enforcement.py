@@ -16,6 +16,7 @@ from app.exchanges.kraken import KrakenAdapter
 from app.exchanges.coinpaprika import CoinPaprikaAdapter, CoinPaprikaDataError
 from app.exchanges.coinlore import CoinLoreAdapter, CoinLoreDataError
 from app.exchanges.coinlore_mcp import CoinLoreMCPAdapter, CoinLoreMCPError
+from app.exchanges.coingecko import CoinGeckoAdapter, CoinGeckoDataError
 from app.provider_data_use import provider_data_use_gate_status
 from app import main
 
@@ -58,6 +59,7 @@ def test_every_provider_fails_closed_before_fake_transport(monkeypatch):
         (CoinPaprikaAdapter(http_get=http_get), lambda a: a.get_top_market_cap(limit=10), CoinPaprikaDataError),
         (CoinLoreAdapter(http_get=http_get), lambda a: a.get_directory(search="bitcoin"), CoinLoreDataError),
         (CoinLoreMCPAdapter(http_post=http_post), lambda a: a.get_research("90"), CoinLoreMCPError),
+        (CoinGeckoAdapter(http_get=http_get, api_key="demo"), lambda a: a.get_top_market_cap(limit=10), CoinGeckoDataError),
     ]
     for adapter, invoke, error_type in cases:
         with pytest.raises(error_type) as error:
@@ -99,7 +101,7 @@ def test_data_quality_reports_default_deny_provider_gate_state(monkeypatch):
     gates = {row["provider"]: row for row in payload["provider_data_use_gates"]}
     assert set(gates) == {
         "binance_spot", "binance_futures", "coinbase", "bybit",
-        "kraken", "coinpaprika", "coinlore",
+        "kraken", "coinpaprika", "coinlore", "coingecko",
     }
     assert all(row["gate_enforced"] is True for row in gates.values())
     assert all(row["clearance_enabled"] is False for row in gates.values())
