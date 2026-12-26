@@ -948,6 +948,11 @@ async function startFuturesScan({automatic=false}={}){
  try{
   status.textContent="Checking the persisted USD-M Futures cooldown before queueing. No exchange request is made by this check.";
   const cooldown=await getFuturesScanCooldown();
+  if(!futuresScanAutoLoopEnabled){
+   restoreFuturesScanControls();
+   status.textContent="Automatic Futures scanning stopped before a new job was queued.";
+   return;
+  }
   if(cooldown.active){
    button.disabled=false;button.textContent="Waiting for cooldown…";
    scheduleNextFuturesScanCycle(cooldown.retry_after_seconds,cooldown.upstream_status);
