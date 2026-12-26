@@ -2,6 +2,7 @@ from copy import deepcopy
 from datetime import datetime, timezone
 
 import app.analysis.futures_scan_signal_pipeline as pipeline
+import time
 
 STEPS = {"15m": 900_000, "1h": 3_600_000, "4h": 14_400_000}
 
@@ -12,7 +13,8 @@ def _iso(value):
 
 def _section(interval, *, stale=False, status="available"):
     step = STEPS[interval]
-    base = 1_800_000_000_000
+    now_ms = int(time.time() * 1000)
+    base = (now_ms // step) * step - 60 * step
     candles = []
     close = 100.0
     changes = [1, 1, -1, -1, 1, 1]
@@ -55,7 +57,7 @@ def _scan_report():
         "exchange": "binance_futures",
         "contract_type": "USD-M perpetual",
         "source": "Binance USD-M Futures public REST API",
-        "generated_at": _iso(1_800_000_000_000),
+        "generated_at": _iso(int(time.time() * 1000)),
         "status": "complete",
         "live_verified": False,
         "sections": {
@@ -98,6 +100,7 @@ def test_pipeline_composes_quality_indicators_and_buy_sell_wait_rules(monkeypatc
     assert by_symbol["BTCUSDT"]["signal_status"] == "candidate"
     assert by_symbol["BTCUSDT"]["benchmark_comparison"]["is_self_comparison"] is True
     assert by_symbol["ETHUSDT"]["ruleset_version"] == "usdm-mtf-candidate-v2"
+    assert by_symbol["ETHUSDT"]["valid_until_ms"] > report["freshness_checked_at_ms"]
     assert "data" not in by_symbol["ETHUSDT"]["timeframes"]["15m"]
 
 
@@ -187,3 +190,19 @@ def test_minimum_candle_parameter_cannot_exceed_scanner_limit():
         assert "35 through 499" in str(exc)
     else:
         raise AssertionError("min_candles above scanner cap must be rejected")
+
+
+def test_pipeline_marks_old_candle_sections_unavailable_using_current_time():
+    report = _scan_report()
+    now_ms = int(time.time() * 1000) + 24 * 60 * 60 * 1000
+    result = pipeline.build_usdm_futures_signal_report(report, now_ms=now_ms)
+
+    assert result["freshness_checked_at_ms"] == now_ms
+    assert result["status"] == "unavailable"
+    assert all(row["signal"] == "WAIT" for row in result["results"])
+    assert all(row["signal_status"] == "unavailable" for row in result["results"])
+    assert all(
+        "latest_candle_stale_or_future" in row["timeframes"][interval]["quality_report"]["reasons"]
+        for row in result["results"]
+        for interval in STEPS
+    )
