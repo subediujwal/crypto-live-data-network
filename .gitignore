@@ -12,3 +12,8 @@ venv/
 .env.*
 !.env.example
 .DS_Store
+
+# Local SQLite scan-job state (never commit runtime data)
+data/*.sqlite3
+data/*.sqlite3-shm
+data/*.sqlite3-wal
