@@ -48,6 +48,7 @@ def test_claim_heartbeat_checkpoint_and_completion_are_persisted(tmp_path):
     assert job["result_summary"]["decision"]["signal"] == "HOLD"
     assert job["result_summary"]["candidate_count"] == 0
     assert job["progress"]["stage"] == "completed"
+    assert reopened.get_result(created["scan_id"])["decision"]["signal"] == "HOLD"
     assert reopened.heartbeat(created["scan_id"]) is False
 
 
