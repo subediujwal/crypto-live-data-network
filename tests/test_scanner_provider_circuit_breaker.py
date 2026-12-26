@@ -25,7 +25,7 @@ def test_provider_restriction_opens_circuit_breaker_for_remaining_pair_scans(mon
             "pairs": pairs,
         },
     }
-    monkeypatch.setattr(main, "scan_market_universe", lambda **kwargs: scan)
+    monkeypatch.setattr(main, "scan_binance_pair_universe", lambda **kwargs: scan)
 
     class RestrictedBinance:
         def __init__(self):
