@@ -6,7 +6,7 @@ not the time of the latest trade.
 """
 from __future__ import annotations
 
-from app.provider_data_use import guarded_transport
+from app.provider_data_use import guarded_transport, require_provider_clearance
 
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
@@ -187,6 +187,7 @@ class BinanceSpotAdapter:
             raise ExchangeDataError("Binance returned malformed JSON.") from exc
 
     def get_server_time_ms(
+        require_provider_clearance("binance", ExchangeDataError)
         self, timeout_seconds: float | None = None, *, force_refresh: bool = False
     ) -> int:
         """Return Binance server time; optionally bypass the short cache for validation."""
@@ -233,6 +234,7 @@ class BinanceSpotAdapter:
         return str(number)
 
     def get_spot_universe_snapshot(self) -> dict:
+        require_provider_clearance("binance", ExchangeDataError)
         """Fetch one spot-market catalogue and one 24h ticker snapshot.
 
         This is a bounded two-request collector. It is intentionally separate
@@ -281,6 +283,7 @@ class BinanceSpotAdapter:
             return snapshot
 
     def get_recent_trade(self, symbol: str, max_age_seconds: int = 30) -> dict:
+        require_provider_clearance("binance", ExchangeDataError)
         """Fetch the latest public trade and verify freshness against its event time."""
         normalized = self._validate_symbol(symbol)
         if not isinstance(max_age_seconds, int) or isinstance(max_age_seconds, bool) or not 1 <= max_age_seconds <= 300:
@@ -325,6 +328,7 @@ class BinanceSpotAdapter:
         }
 
     def get_24h_stats(self, symbol: str) -> dict:
+        require_provider_clearance("binance", ExchangeDataError)
         """Fetch Binance rolling 24-hour ticker statistics; no event freshness is claimed."""
         normalized = self._validate_symbol(symbol)
         url = f"{self.base_url}/api/v3/ticker/24hr?{urlencode({'symbol': normalized})}"
@@ -373,6 +377,7 @@ class BinanceSpotAdapter:
         }
 
     def get_price(self, symbol: str) -> dict:
+        require_provider_clearance("binance", ExchangeDataError)
         normalized = self._validate_symbol(symbol)
         url = f"{self.base_url}/api/v3/ticker/price?{urlencode({'symbol': normalized})}"
         payload = self._get_json(url)
@@ -401,6 +406,7 @@ class BinanceSpotAdapter:
         }
 
     def get_klines(self, symbol: str, interval: str, limit: int = 100, *, server_time_ms: int | None = None, timeout_seconds: float | None = None) -> dict:
+        require_provider_clearance("binance", ExchangeDataError)
         normalized = self._validate_symbol(symbol)
         if interval not in self.intervals:
             raise ValueError(f"Unsupported Binance kline interval: {interval}")
