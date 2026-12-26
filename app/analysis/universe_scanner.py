@@ -188,7 +188,7 @@ def screen_spot_universe(
 
     market_by_symbol: dict[str, dict] = {}
     duplicate_markets: set[str] = set()
-    for market in market_rows:
+    for market in markets or []:
         if not isinstance(market, dict):
             continue
         symbol = market.get("symbol")
@@ -221,7 +221,7 @@ def screen_spot_universe(
 
     ticker_rows: dict[str, dict] = {}
     duplicate_tickers: set[str] = set()
-    for ticker in ticker_rows:
+    for ticker in tickers or []:
         if not isinstance(ticker, dict) or not isinstance(ticker.get("symbol"), str):
             counts["invalid_ticker_rows"] += 1
             continue
@@ -410,7 +410,7 @@ def discover_binance_spot_usdt_pairs(
     ticker_map: dict[str, dict] = {}
     duplicate_tickers: set[str] = set()
     invalid_tickers = 0
-    for ticker in tickers or []:
+    for ticker in ticker_rows:
         if not isinstance(ticker, dict) or not isinstance(ticker.get("symbol"), str):
             invalid_tickers += 1
             continue
@@ -432,7 +432,7 @@ def discover_binance_spot_usdt_pairs(
     active_spot_quote_markets = 0
     excluded_stablecoins = 0
     excluded_leveraged = 0
-    for market in markets or []:
+    for market in market_rows:
         if not isinstance(market, dict):
             invalid_markets += 1
             continue
