@@ -18,6 +18,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from app.provider_data_use import require_provider_data_use
+
 
 class ExchangeDataError(RuntimeError):
     """A source request failed or returned an invalid market-data payload."""
@@ -132,6 +134,7 @@ class BinanceSpotAdapter:
             raise ExchangeDataError("Binance request timed out.") from exc
 
     def _get_json(self, url: str, timeout_seconds: float | None = None):
+        require_provider_data_use("binance_spot", ExchangeDataError)
         # Serialize Binance REST calls per process and enforce one adapter-wide
         # cooldown, so a 429/418 on one endpoint pauses every endpoint.
         with self._request_lock:
@@ -237,6 +240,7 @@ class BinanceSpotAdapter:
         from candle/trade verification and its result is never live_verified.
         Callers must enforce the owner/provider-access gate before invoking it.
         """
+        require_provider_data_use("binance_spot", ExchangeDataError)
         with self._universe_snapshot_lock:
             now = time.monotonic()
             cached = self._universe_snapshot_cache

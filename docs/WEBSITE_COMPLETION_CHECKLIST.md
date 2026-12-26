@@ -130,3 +130,23 @@
 
 ---
 
+## Provider data-use enforcement — issue #238
+
+- [x] Add default-deny flags for all connected provider adapters and optional CoinGecko.
+- [x] Block network requests and cached provider payloads when clearance is absent.
+- [x] Add API gate status and truthful local-vs-upstream HTTP 451 provenance.
+- [x] Test all providers, cache blocks, CoinLore partial payload, API denial and no fallback bypass.
+- [x] CI: 678 backend passed, 6 skipped; 53 coin-comparison; 47 frontend; JS syntax; PostgreSQL migration workflow passed.
+- [ ] Owner documents provider permissions for private cloud and ChatGPT/OpenAI processing before setting any flag.
+- [ ] Review draft PR #239; no merge or deployment without explicit approval.
+
+---
+
+
+## Provider data-use cache coverage — exact test head
+
+- [x] Verify Binance Spot cached universe and Futures cached research are blocked when clearance is absent.
+- [x] Exact-head Tests run `51972223263`: 679 backend passed, 6 skipped; 53 coin-comparison; 47 frontend; JS syntax passed.
+
+---
+

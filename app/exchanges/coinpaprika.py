@@ -14,6 +14,8 @@ import time
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from app.provider_data_use import require_provider_data_use
+
 
 class CoinPaprikaDataError(RuntimeError):
     def __init__(self, message: str, *, status_code: int | None = None):
@@ -74,6 +76,7 @@ class CoinPaprikaAdapter:
             return None
 
     def get_top_market_cap(self, *, limit: int = 100) -> dict:
+        require_provider_data_use("coinpaprika", CoinPaprikaDataError)
         if not isinstance(limit, int) or isinstance(limit, bool) or not 10 <= limit <= 100:
             raise ValueError("limit must be between 10 and 100")
         now = time.monotonic()

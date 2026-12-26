@@ -10,6 +10,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from app.exchanges.binance import ExchangeDataError
+from app.provider_data_use import require_provider_data_use
 
 
 class CoinbaseAdapter:
@@ -43,6 +44,7 @@ class CoinbaseAdapter:
             raise ExchangeDataError("Unable to reach Coinbase public market-data host.") from exc
 
     def _json(self, url: str):
+        require_provider_data_use("coinbase", ExchangeDataError)
         try:
             return json.loads(self._http_get(url, self.timeout_seconds).decode("utf-8"))
         except ExchangeDataError:

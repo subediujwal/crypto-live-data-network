@@ -10,6 +10,8 @@ import time
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from app.provider_data_use import require_provider_data_use
+
 
 class CoinLoreMCPError(RuntimeError):
     def __init__(self, message: str, *, status_code: int | None = None, retry_after: str | None = None):
@@ -104,6 +106,7 @@ class CoinLoreMCPAdapter:
         return envelope
 
     def _call_tool(self, tool_name: str, arguments: dict) -> dict:
+        require_provider_data_use("coinlore", CoinLoreMCPError)
         request_id = 1
         payload = {
             "jsonrpc": "2.0",
@@ -198,6 +201,7 @@ class CoinLoreMCPAdapter:
         }
 
     def get_research(self, coin_id: str) -> dict:
+        require_provider_data_use("coinlore", CoinLoreMCPError)
         if not isinstance(coin_id, str) or not coin_id.isdigit() or len(coin_id) > 20:
             return {
                 "status": "unavailable",

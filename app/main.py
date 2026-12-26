@@ -26,6 +26,7 @@ from app.analysis.universe_pipeline import analyze_liquidity_shortlist
 from app.analysis.scan_coverage import build_scan_coverage
 from app.analysis.scanner_backtest import run_walk_forward_backtest
 from app.cache import TTLCache
+from app.provider_data_use import provider_data_use_gate_status
 from app.security import AccessControlMiddleware
 from app.request_budget import GlobalRequestBudgetMiddleware
 from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
@@ -44,6 +45,56 @@ app = FastAPI(
     description="Source-aware cryptocurrency market data, technical analysis, and AI-friendly JSON APIs. Venue identity and timestamp semantics are preserved.",
     version="0.5.0",
 )
+
+
+def _provider_data_error_status(exc, default: int = 503) -> int:
+    if getattr(exc, "status_code", None) == 451:
+        return 451
+    if getattr(exc, "status_code", None) in (418, 429):
+        return 503
+    return default
+
+
+def _provider_data_error_metadata(exc) -> dict:
+    if getattr(exc, "data_use_gate_blocked", False):
+        return {
+            "upstream_status": None,
+            "data_use_gate": "blocked",
+            "provider_request_made": False,
+        }
+    return {
+        "upstream_status": getattr(exc, "status_code", None),
+        "data_use_gate": "passed",
+        "provider_request_made": None,
+    }
+
+
+@app.exception_handler(CoinLoreDataError)
+async def coinlore_data_error_handler(request: Request, exc: CoinLoreDataError):
+    return JSONResponse(
+        status_code=_provider_data_error_status(exc),
+        content={
+            "source": "coinlore",
+            "error": str(exc),
+            **_provider_data_error_metadata(exc),
+            "data_status": "unavailable",
+        },
+        headers={"Cache-Control": "no-store", "Pragma": "no-cache"},
+    )
+
+
+@app.exception_handler(CoinPaprikaDataError)
+async def coinpaprika_data_error_handler(request: Request, exc: CoinPaprikaDataError):
+    return JSONResponse(
+        status_code=_provider_data_error_status(exc),
+        content={
+            "source": "coinpaprika",
+            "error": str(exc),
+            **_provider_data_error_metadata(exc),
+            "data_status": "unavailable",
+        },
+        headers={"Cache-Control": "no-store", "Pragma": "no-cache"},
+    )
 binance_adapter = BinanceSpotAdapter()
 binance_futures_research_adapter = BinanceFuturesResearchAdapter()
 coinbase_adapter = CoinbaseAdapter()
@@ -166,12 +217,12 @@ def coin_page(symbol: str):
 
 def _upstream_http_error(exc: ExchangeDataError, source: str) -> HTTPException:
     headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
-    status_code = 503 if exc.status_code in (418, 429) else 502
+    status_code = 451 if exc.status_code == 451 else (503 if exc.status_code in (418, 429) else 502)
     return HTTPException(
         status_code=status_code,
         detail={
             "source": source, "error": str(exc),
-            "upstream_status": exc.status_code,
+            **_provider_data_error_metadata(exc),
             "retry_after": exc.retry_after, "data_status": "unavailable",
             "retry_policy": "Honor the source Retry-After value and use backoff; do not retry in a tight loop.",
         },
@@ -406,7 +457,7 @@ def get_binance_futures_research(
         headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
         raise HTTPException(status_code=status, detail={
             "source": "binance_futures", "error": str(exc),
-            "upstream_status": exc.status_code, "retry_after": exc.retry_after,
+            **_provider_data_error_metadata(exc), "retry_after": exc.retry_after,
             "data_status": "unavailable",
         }, headers=headers) from exc
 
@@ -419,9 +470,25 @@ def data_quality() -> dict:
         "data_use_status": "not_cleared",
         "data_use_message": (
             "Provider connectivity has not been checked. Separate written data-use clearance "
-            "for cloud hosting, relaying and ChatGPT/third-party processing has not been verified."
+            "for cloud hosting, relaying and ChatGPT/third-party processing has not been verified. "
+            "All provider data routes and cached payloads are blocked by default with HTTP 451 "
+            "until the corresponding owner-attestation flag is enabled; that flag is not legal verification."
         ),
+        "data_use_enforcement": {
+            "mode": "default_deny",
+            "status": "enforced",
+            "blocked_http_status": 451,
+            "clearance_basis": "owner_attestation_only_not_verified_by_application",
+            "cached_provider_payloads_blocked": True,
+        },
         "sources_configured": 7,
+        "provider_data_use_gates": [
+            provider_data_use_gate_status(provider)
+            for provider in (
+                "binance_spot", "binance_futures", "coinbase", "bybit",
+                "kraken", "coinpaprika", "coinlore", "coingecko",
+            )
+        ],
         "sources": [
             {"exchange": "binance", "status": "configured_not_checked", "live_verified": False,
              "data_use_status": "not_cleared",
@@ -567,11 +634,11 @@ def get_coin_bitcoin_comparison(
         except HTTPException:
             raise
         except (CoinLoreDataError, ExchangeDataError) as exc:
-            status = 429 if getattr(exc, "status_code", None) == 429 else 503
+            status = _provider_data_error_status(exc)
             raise HTTPException(status_code=status, detail={
                 "error": str(exc), "data_status": "unavailable",
                 "source": "coinlore_or_binance",
-                "upstream_status": getattr(exc, "status_code", None),
+                **_provider_data_error_metadata(exc),
                 "retry_after": getattr(exc, "retry_after", None),
             }) from exc
 
@@ -596,6 +663,14 @@ def get_top_market_cap_coins() -> dict:
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except CoinPaprikaDataError as exc:
+        if exc.status_code == 451:
+            raise HTTPException(status_code=451, detail={
+                "source": "coinpaprika",
+                "error": str(exc),
+                **_provider_data_error_metadata(exc),
+                "data_status": "unavailable",
+                "message": "Provider data-use clearance is not enabled; no fallback provider was queried.",
+            }) from exc
         # Keep the Top 100 directory usable if CoinPaprika is unavailable.
         # CoinLore's keyless asset catalogue is an explicitly labelled fallback;
         # it is aggregated data, not exchange-specific or live-verified.
@@ -620,12 +695,12 @@ def get_top_market_cap_coins() -> dict:
                 ],
             }
         except CoinLoreDataError as fallback_exc:
-            status = 429 if fallback_exc.status_code == 429 else 503
+            status = _provider_data_error_status(fallback_exc)
             raise HTTPException(status_code=status, detail={
                 "source": "coinpaprika_and_coinlore",
                 "error": str(fallback_exc),
                 "primary_upstream_error": str(exc),
-                "upstream_status": fallback_exc.status_code,
+                **_provider_data_error_metadata(fallback_exc),
                 "data_status": "unavailable",
                 "message": "Both Top 100 market-data sources are temporarily unavailable.",
             }) from fallback_exc
@@ -639,9 +714,9 @@ def get_coin_research(coin_id: str) -> dict:
     try:
         return coinlore_adapter.get_coin_research(coin_id)
     except CoinLoreDataError as exc:
-        raise HTTPException(status_code=503, detail={
+        raise HTTPException(status_code=_provider_data_error_status(exc), detail={
             "source": "coinlore", "error": str(exc),
-            "upstream_status": exc.status_code, "retry_after": exc.retry_after,
+            **_provider_data_error_metadata(exc), "retry_after": exc.retry_after,
             "data_status": "unavailable",
         }) from exc
 
@@ -716,11 +791,11 @@ def resolve_coin_directory_identity(
             "error": str(exc),
         }) from exc
     except CoinLoreDataError as exc:
-        status = 429 if exc.status_code == 429 else 503
+        status = _provider_data_error_status(exc)
         headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
         raise HTTPException(status_code=status, detail={
             "source": "coinlore", "status": "unavailable", "error": str(exc),
-            "upstream_status": exc.status_code, "retry_after": exc.retry_after,
+            **_provider_data_error_metadata(exc), "retry_after": exc.retry_after,
         }, headers=headers) from exc
 
 
@@ -736,11 +811,11 @@ def get_global_coin_directory(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except CoinLoreDataError as exc:
-        status = 429 if exc.status_code == 429 else 503
+        status = _provider_data_error_status(exc)
         headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
         raise HTTPException(status_code=status, detail={
             "source": "coinlore", "error": str(exc),
-            "upstream_status": exc.status_code, "retry_after": exc.retry_after,
+            **_provider_data_error_metadata(exc), "retry_after": exc.retry_after,
             "data_status": "unavailable",
         }, headers=headers) from exc
 
@@ -892,7 +967,7 @@ def get_multi_timeframe_analysis(
                 except ExchangeDataError as exc:
                     server_time_error = {
                         "source": "binance", "error": str(exc),
-                        "upstream_status": exc.status_code, "retry_after": exc.retry_after,
+                        **_provider_data_error_metadata(exc), "retry_after": exc.retry_after,
                     }
                     if exc.status_code in (403, 418, 429, 451):
                         restricted_error = exc
@@ -916,7 +991,7 @@ def get_multi_timeframe_analysis(
             results.append({
                 "timeframe": interval, "exchange": "binance",
                 "data_status": "unavailable", "live_verified": False,
-                "error": str(error), "upstream_status": error.status_code,
+                "error": str(error), **_provider_data_error_metadata(error),
                 "retry_after": error.retry_after, "restricted_provider": True,
                 "fallback": {
                     "used": False, "from": None, "primary_error": str(error),
@@ -979,7 +1054,7 @@ def get_multi_timeframe_analysis(
                         results.append({
                             "timeframe": interval, "exchange": "bybit",
                             "data_status": "unavailable", "live_verified": False,
-                            "error": str(fallback_error), "upstream_status": fallback_error.status_code,
+                            "error": str(fallback_error), **_provider_data_error_metadata(fallback_error),
                             "retry_after": fallback_error.retry_after,
                             "fallback": {
                                 "used": False, "from": "binance",
@@ -1053,7 +1128,7 @@ def get_multi_timeframe_analysis(
         except ExchangeDataError as exc:
             market_observation_error = {
                 "exchange": "binance", "error": str(exc),
-                "upstream_status": exc.status_code, "retry_after": exc.retry_after,
+                **_provider_data_error_metadata(exc), "retry_after": exc.retry_after,
             }
     else:
         market_observation_error = {
@@ -1156,9 +1231,9 @@ def get_research_summary(
             except ExchangeDataError as fallback_error:
                 raise HTTPException(status_code=503, detail={
                     "error": "Neither Binance nor Bybit returned the requested candle window.",
-                    "binance": {"error": str(primary_error), "upstream_status": primary_error.status_code,
+                    "binance": {"error": str(primary_error), **_provider_data_error_metadata(primary_error),
                                 "retry_after": primary_error.retry_after},
-                    "bybit": {"error": str(fallback_error), "upstream_status": fallback_error.status_code,
+                    "bybit": {"error": str(fallback_error), **_provider_data_error_metadata(fallback_error),
                               "retry_after": fallback_error.retry_after},
                     "data_status": "unavailable",
                 }) from fallback_error
@@ -1185,7 +1260,7 @@ def get_research_summary(
                 # Refresh the trade observation on every request; only historical candles are cached.
                 trade = binance_adapter.get_recent_trade(symbol)
             except ExchangeDataError as exc:
-                trade_error = {"source": "binance", "error": str(exc), "upstream_status": exc.status_code,
+                trade_error = {"source": "binance", "error": str(exc), **_provider_data_error_metadata(exc),
                                "retry_after": exc.retry_after}
         generated_at = datetime.now(timezone.utc).isoformat()
         return {
@@ -1549,13 +1624,13 @@ def scan_market_universe(
     try:
         catalogue = coinlore_adapter.get_asset_catalogue()
     except CoinLoreDataError as exc:
-        status = 429 if exc.status_code == 429 else 503
+        status = _provider_data_error_status(exc)
         headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
         raise HTTPException(status_code=status, detail={
             "status": "asset_catalogue_unavailable",
             "provider": "coinlore",
             "error": str(exc),
-            "upstream_status": exc.status_code,
+            **_provider_data_error_metadata(exc),
             "retry_after": exc.retry_after,
             "live_scan_performed": False,
         }, headers=headers) from exc
@@ -1630,7 +1705,7 @@ def scan_market_universe(
             "status": "venue_snapshot_unavailable",
             "provider": "binance_spot",
             "error": str(exc),
-            "upstream_status": exc.status_code,
+            **_provider_data_error_metadata(exc),
             "retry_after": exc.retry_after,
             "live_scan_performed": False,
         }, headers=headers) from exc
@@ -1731,7 +1806,7 @@ def scan_binance_pair_universe(*, quote_asset: str = "USDT", universe_limit: int
             "status": "binance_pair_universe_unavailable",
             "provider": "binance_spot",
             "error": str(exc),
-            "upstream_status": exc.status_code,
+            **_provider_data_error_metadata(exc),
             "retry_after": exc.retry_after,
             "live_scan_performed": False,
         }, headers=headers) from exc
@@ -2109,7 +2184,7 @@ def _analyze_market_universe_impl(
                 trade_error = {
                     "exchange": "binance",
                     "error": str(exc),
-                    "upstream_status": exc.status_code,
+                    **_provider_data_error_metadata(exc),
                     "retry_after": exc.retry_after,
                 }
         market_report = {
@@ -2789,7 +2864,7 @@ def get_scanner_backtest(
             "status": "backtest_market_data_unavailable",
             "provider": "binance_spot",
             "error": str(exc),
-            "upstream_status": exc.status_code,
+            **_provider_data_error_metadata(exc),
             "retry_after": exc.retry_after,
         }, headers=headers) from exc
     report["source"] = {
