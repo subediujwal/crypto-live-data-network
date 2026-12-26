@@ -69,3 +69,18 @@ The middleware test module exercises anonymous denial across every documented pr
 - Do not merge or deploy until CI passes and environment-variable setup has been explicitly approved.
 
 No Render secrets, provider flags, deployment, or production settings have been changed by this branch.
+
+
+## Read-only Render configuration audit (2026-12-27)
+
+The Render service-level environment-key listing for `crypto-live-data-network-api`
+contained `APP_ACCESS_MODE`, `APP_ACCESS_PASSWORD`, `APP_ACCESS_USERNAME`,
+`BINANCE_DATA_ACCESS_ENABLED`, and `UNIVERSE_SCAN_BINANCE_ENABLED`, but did not list
+`SCANNER_OWNER_PASSWORD` or `SCANNER_SESSION_SECRET`. The listing does not include
+variables inherited from linked environment groups, so the owner must verify those in
+the Render Dashboard before treating the keys as definitively absent.
+
+Do not switch `APP_ACCESS_MODE=private` as a shortcut: it enables legacy site-wide Basic
+authentication, not the dedicated scanner-owner session flow. For the public-dashboard /
+private-scanner design, both dedicated owner-auth keys must be configured securely before
+the PR is deployed. No values were read or changed during this audit.
