@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from typing import Callable, Iterable, Any
 import uuid
 
-MAX_DEEP_ANALYSIS_CANDIDATES = 20
+MAX_DEEP_ANALYSIS_CANDIDATES = 500
 MAX_DEEP_ANALYSIS_WORKERS = 4
 
 
