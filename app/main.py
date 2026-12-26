@@ -820,6 +820,24 @@ def get_public_market_signal(symbol: str) -> dict:
             normalized, limit=100, require_server_time=True
         )
         return build_market_signal_report(normalized, market_report)
+    except HTTPException as exc:
+        if exc.status_code in (429, 502, 503, 504):
+            detail = exc.detail
+            failure = {
+                "timeframes": [],
+                "market_observation_error": (
+                    detail.get("error") or str(detail)
+                    if isinstance(detail, dict) else str(detail)
+                ),
+                "restricted_provider": bool(
+                    isinstance(detail, dict) and any(
+                        isinstance(row, dict) and row.get("restricted_provider") is True
+                        for row in detail.get("results", [])
+                    )
+                ),
+            }
+            return build_market_signal_report(normalized, failure)
+        raise
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
