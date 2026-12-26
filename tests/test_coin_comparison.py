@@ -322,3 +322,16 @@ def test_candle_close_duration_must_match_requested_interval():
 def test_non_finite_score_is_rejected():
     with pytest.raises(ValueError, match="finite"):
         bounded_score(float("nan"))
+
+
+def test_future_candle_close_timestamp_withholds_comparison():
+    coin = market("ETHUSDT", [100+i for i in range(30)])
+    btc = market("BTCUSDT", [200+i for i in range(30)])
+    for candle in coin["candles"][-1:] + btc["candles"][-1:]:
+        candle["close_time"] = (
+            datetime.fromisoformat(candle["close_time"]) + timedelta(seconds=10)
+        ).isoformat()
+    result = build_coin_comparison(coin, btc, interval="1h", now=NOW)
+    assert result["status"] == "stale"
+    assert result["freshness"]["age_seconds"] == pytest.approx(-9.999)
+    assert result["relative_strength"]["score"] is None
