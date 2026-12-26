@@ -534,3 +534,15 @@ test("coin drawer requires backend signal_eligible true before showing condition
   const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
   assert.match(drawer, /s\.signal_eligible===true&&\(sig==="BUY"\|\|sig==="SELL"\)/);
 });
+
+
+test("CoinPaprika Solana slug resolves to the mapped CoinLore ID before pair eligibility", async () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  const start = drawer.indexOf("async function resolveCoinLoreId(");
+  const end = drawer.indexOf("async function openFromRow", start);
+  const resolver = vm.runInNewContext("(" + drawer.slice(start, end) + ")", {
+    URLSearchParams,
+    get: async () => ({ coins: [{ id: "48543", symbol: "SOL", name: "Solana" }] }),
+  });
+  assert.equal(await resolver({ id: "sol-solana", symbol: "SOL", name: "Solana" }), "48543");
+});
