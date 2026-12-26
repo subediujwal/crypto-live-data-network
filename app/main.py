@@ -29,6 +29,7 @@ from app.exchanges.bybit import BybitAdapter
 from app.exchanges.kraken import KrakenAdapter
 from app.exchanges.coinpaprika import CoinPaprikaAdapter, CoinPaprikaDataError
 from app.exchanges.coinlore import CoinLoreAdapter, CoinLoreDataError
+from app.scan_jobs import ActiveScanExists, ScanJobStore, ScanJobWorker
 
 app = FastAPI(
     title="Crypto Live Data Network API",
@@ -1668,3 +1669,108 @@ def analyze_market_universe(
             "execution_enabled": False,
         },
     }
+
+
+
+# Durable scanner jobs are private and disabled whenever provider access is
+# disabled. SQLite is intentionally single-process/single-instance only.
+_scan_job_store = None
+_scan_job_worker = None
+_scan_job_lock = threading.Lock()
+
+
+def _ensure_scan_job_worker():
+    global _scan_job_store, _scan_job_worker
+    with _scan_job_lock:
+        if _scan_job_store is None:
+            _scan_job_store = ScanJobStore()
+        if _scan_job_worker is None:
+            _scan_job_worker = ScanJobWorker(
+                _scan_job_store,
+                lambda payload: analyze_market_universe(
+                    quote_asset=payload["quote_asset"],
+                    min_quote_volume=payload["min_quote_volume"],
+                    min_market_cap_usd=payload.get("min_market_cap_usd"),
+                    max_deep_candidates=payload["max_deep_candidates"],
+                    universe_limit=payload["universe_limit"],
+                ),
+            )
+        _scan_job_worker.start()
+        return _scan_job_store, _scan_job_worker
+
+
+@app.on_event("startup")
+def start_durable_scan_worker():
+    """Recover stale single-instance jobs and start the local worker."""
+    _ensure_scan_job_worker()
+
+
+@app.on_event("shutdown")
+def stop_durable_scan_worker():
+    if _scan_job_worker is not None:
+        _scan_job_worker.stop()
+
+
+@app.post("/api/v1/scanner/scan", tags=["market universe"], status_code=202)
+def create_scanner_job(
+    request: Request,
+    quote_asset: str = Query(default="USDT", min_length=2, max_length=10),
+    min_quote_volume: float = Query(default=1_000_000, gt=0, le=1_000_000_000_000),
+    min_market_cap_usd: float | None = Query(default=None, gt=0, le=1_000_000_000_000_000),
+    max_deep_candidates: int = Query(default=5, ge=1, le=10),
+    universe_limit: int = Query(default=10_000, ge=1, le=10_000),
+):
+    """Queue one durable, private market-research scan; never submits orders."""
+    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
+        raise HTTPException(status_code=404, detail="Not found.")
+    if not BINANCE_DATA_ACCESS_ENABLED or not UNIVERSE_SCAN_BINANCE_ENABLED:
+        raise HTTPException(status_code=503, detail={
+            "status": "provider_access_disabled",
+            "message": "Scanner provider access is disabled pending owner permission review.",
+            "live_scan_performed": False,
+        })
+    request_key = request.headers.get("Idempotency-Key")
+    if request_key is not None:
+        request_key = request_key.strip()
+        if not request_key or len(request_key) > 128 or not re.fullmatch(r"[A-Za-z0-9._:-]+", request_key):
+            raise HTTPException(status_code=422, detail="Idempotency-Key must be 1-128 safe ASCII characters.")
+    payload = {
+        "quote_asset": quote_asset.upper(),
+        "min_quote_volume": min_quote_volume,
+        "min_market_cap_usd": min_market_cap_usd,
+        "max_deep_candidates": max_deep_candidates,
+        "universe_limit": universe_limit,
+    }
+    store, worker = _ensure_scan_job_worker()
+    try:
+        job, created = store.create_or_get(payload, request_key=request_key)
+    except ActiveScanExists as exc:
+        raise HTTPException(status_code=409, detail={
+            "error": "A scan is already queued or running.",
+            "active_scan": exc.active_job,
+        }) from exc
+    if created:
+        worker.notify()
+    return {**job, "created": created, "status_url": f"/api/v1/scanner/scans/{job['scan_id']}"}
+
+
+@app.get("/api/v1/scanner/latest", tags=["market universe"])
+def get_latest_scanner_job():
+    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
+        raise HTTPException(status_code=404, detail="Not found.")
+    store, _ = _ensure_scan_job_worker()
+    job = store.latest()
+    return job or {"state": "not_started", "scan_id": None}
+
+
+@app.get("/api/v1/scanner/scans/{scan_id}", tags=["market universe"])
+def get_scanner_job(scan_id: str):
+    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
+        raise HTTPException(status_code=404, detail="Not found.")
+    if not re.fullmatch(r"[0-9a-fA-F-]{36}", scan_id):
+        raise HTTPException(status_code=422, detail="Invalid scan ID.")
+    store, _ = _ensure_scan_job_worker()
+    job = store.get(scan_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Scan job not found.")
+    return job
