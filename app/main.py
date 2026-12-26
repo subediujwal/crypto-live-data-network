@@ -1563,33 +1563,104 @@ def _analyze_market_universe_impl(
         if not isinstance(saved_results, list):
             saved_results = []
 
+        selected_candidates = candidates[:max_deep_candidates]
+        selected_symbols = {str(row.get("symbol") or "").strip().upper() for row in selected_candidates if isinstance(row, dict)}
+        all_results_by_symbol = {
+            str(row.get("symbol") or "").strip().upper(): row
+            for row in saved_results
+            if isinstance(row, dict) and str(row.get("symbol") or "").strip().upper() in selected_symbols
+        }
+        all_errors = []
+        aggregate_invalid = 0
+        aggregate_duplicates = 0
+        scan_started = datetime.now(timezone.utc).isoformat()
+        pending_symbols = selected_symbols - set(all_results_by_symbol)
+        benchmark_timeframes = fetch_timeframes("BTCUSDT", store_bundle=False) if pending_symbols else []
+        batch_size = 500
+        batch_count = (len(selected_candidates) + batch_size - 1) // batch_size
+        scan_id = saved_checkpoint.get("scan_id")
+
         def persist_candidate_progress(partial_results, partial_errors):
             if checkpoint_callback is None:
                 return
+            merged = dict(all_results_by_symbol)
+            for row in partial_results:
+                if isinstance(row, dict) and row.get("symbol"):
+                    merged[str(row["symbol"]).strip().upper()] = row
+            merged_errors = all_errors + list(partial_errors)
             checkpoint_callback({
                 "schema_version": 1,
                 "current_stage": "deep_analysis",
-                "scan_id": saved_checkpoint.get("scan_id"),
+                "scan_id": scan_id,
                 "scan_snapshot": scan,
-                "completed_results": partial_results,
+                "completed_results": list(merged.values()),
             }, {
                 "stage": "deep_analysis",
-                "completed": len(partial_results) + len(partial_errors),
-                "total": max_deep_candidates,
+                "completed": len(merged) + len(merged_errors),
+                "total": len(selected_candidates),
             })
 
-        # Fetch one shared BTC benchmark bundle for exact timestamp-aligned comparisons.
-        benchmark_timeframes = fetch_timeframes("BTCUSDT", store_bundle=False)
-        deep = analyze_liquidity_shortlist(
-            candidates,
-            fetch_timeframes,
-            benchmark_timeframes=benchmark_timeframes,
-            max_candidates=max_deep_candidates,
-            max_workers=2,
-            min_quote_volume=min_quote_volume,
-            completed_results=saved_results,
-            progress_callback=persist_candidate_progress if checkpoint_callback is not None else None,
+        for offset in range(0, len(selected_candidates), batch_size):
+            chunk = selected_candidates[offset:offset + batch_size]
+            chunk_symbols = {str(row.get("symbol") or "").strip().upper() for row in chunk if isinstance(row, dict)}
+            chunk_completed = [row for symbol, row in all_results_by_symbol.items() if symbol in chunk_symbols]
+            chunk_result = analyze_liquidity_shortlist(
+                chunk,
+                fetch_timeframes,
+                benchmark_timeframes=benchmark_timeframes,
+                max_candidates=len(chunk),
+                max_workers=2,
+                min_quote_volume=min_quote_volume,
+                completed_results=chunk_completed,
+                progress_callback=persist_candidate_progress if checkpoint_callback is not None else None,
+            )
+            if scan_id is None:
+                scan_id = chunk_result.get("scan_id")
+            aggregate_invalid += chunk_result.get("accounting", {}).get("invalid_candidates", 0)
+            aggregate_duplicates += chunk_result.get("accounting", {}).get("duplicate_symbols", 0)
+            for row in chunk_result.get("results", []):
+                if isinstance(row, dict) and row.get("symbol"):
+                    all_results_by_symbol[str(row["symbol"]).strip().upper()] = row
+            all_errors.extend(chunk_result.get("errors", []))
+            persist_candidate_progress(list(all_results_by_symbol.values()), [])
+
+        deep_results = sorted(
+            all_results_by_symbol.values(),
+            key=lambda row: (
+                row.get("ranking_score") is None,
+                -(float(row.get("ranking_score") or 0.0)),
+                str(row.get("symbol") or ""),
+            ),
         )
+        truncated_candidates = max(0, len(candidates) - len(selected_candidates))
+        deep_status = "completed" if not all_errors and not truncated_candidates and len(deep_results) == len(selected_candidates) else "partial" if deep_results else "failed"
+        deep = {
+            "schema_version": "1.0",
+            "report_type": "universe_technical_screen",
+            "scan_id": scan_id,
+            "status": deep_status,
+            "started_at": scan_started,
+            "finished_at": datetime.now(timezone.utc).isoformat(),
+            "accounting": {
+                "candidates_received": len(candidates),
+                "invalid_candidates": aggregate_invalid,
+                "duplicate_symbols": aggregate_duplicates,
+                "unique_ranked_candidates": len(candidates) - aggregate_invalid - aggregate_duplicates,
+                "selected_for_deep_analysis": len(selected_candidates),
+                "truncated_candidates": truncated_candidates,
+                "deep_analyses_succeeded": len(deep_results),
+                "deep_analyses_failed": len(all_errors),
+                "signal_count": 0,
+            },
+            "execution": {"bounded": True, "max_workers": 2, "batch_size": batch_size, "batch_count": batch_count},
+            "results": deep_results,
+            "errors": sorted(all_errors, key=lambda row: str(row.get("symbol") or "")),
+            "limitations": [
+                "All eligible Binance Spot pairs are processed in sequential bounded batches, up to the configured max_deep_candidates cap.",
+                "A scan is partial when the universe exceeds the cap, provider requests fail, or required completed candles are unavailable.",
+                "No orders are created or submitted.",
+            ],
+        }
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -1858,7 +1929,7 @@ def analyze_market_universe(
     quote_asset: str = Query(default="USDT", min_length=2, max_length=10),
     min_quote_volume: float = Query(default=1_000_000, gt=0, le=1_000_000_000_000),
     min_market_cap_usd: float | None = Query(default=None, gt=0, le=1_000_000_000_000_000),
-    max_deep_candidates: int = Query(default=500, ge=1, le=500),
+    max_deep_candidates: int = Query(default=10_000, ge=1, le=10_000),
     universe_limit: int = Query(default=10_000, ge=1, le=10_000),
 ) -> dict:
     """Run the synchronous research endpoint; durable jobs use the same core pipeline."""
