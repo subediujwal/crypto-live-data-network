@@ -64,6 +64,10 @@ class _PostgresConnection:
             # without issuing a nested SQL BEGIN (and without PostgreSQL warnings).
             return self._connection.execute("SELECT 1")
         sql = re.sub(r"\bIS\s+\?", "IS NOT DISTINCT FROM ?", sql, flags=re.IGNORECASE)
+        sql = sql.replace(
+            "WHERE market_json != excluded.market_json OR section_json != excluded.section_json",
+            "WHERE scan_job_candle_sections.market_json IS DISTINCT FROM excluded.market_json OR scan_job_candle_sections.section_json IS DISTINCT FROM excluded.section_json",
+        )
         sql = sql.replace("LIMIT -1 OFFSET ?", "LIMIT ALL OFFSET ?")
         sql = self._placeholder.sub("%s", sql)
         return self._connection.execute(sql, params)
