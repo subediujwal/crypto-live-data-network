@@ -1509,3 +1509,16 @@ Known gaps:
 - Updated README with scanner reliability/release-contract links and clarified F8 decision semantics against the actual implementation: top-level `decision.signal` is conditional research direction; top-level `signal_eligible` is currently false for every aggregate decision; candidate-level final verification is not a published eligible setup; execution remains disabled. The suggested `research_status="verified_setup"` contract was not adopted because the current API does not implement that status or allow eligible setups.
 - PR #142 remains draft, unmerged, and undeployed. These documentation-only changes do not change the prior exact-head test result (343 backend tests passed; frontend syntax and market-data regressions passed on code/test commit `240c935bc98ea74065d95281065d04a1ce4f4c44`). The new documentation head has not had a new Actions run yet.
 - Remaining owner decision: choose whether to implement durable SQLite scan jobs in this release or explicitly defer them and accept/document loss of in-flight synchronous scans on restart.
+
+
+## 2026-12-26 — SQLite-backed scanner job implementation (draft)
+
+- Owner approved building the durable scan-job system. Created a separate branch, `feat/durable-scan-jobs-20261226`, stacked on the scanner verification branch; PR #142 remains untouched.
+- Repository inspection found no existing SQLite database or persistence layer. Added a dedicated standard-library SQLite store in `app/scan_jobs.py`; no Redis, Celery, paid service, exchange credentials, or order execution was added.
+- Added private endpoints: `POST /api/v1/scanner/scan` (HTTP 202), `GET /api/v1/scanner/latest`, and `GET /api/v1/scanner/scans/{scan_id}`. Job creation is gated by private mode and both existing Binance provider flags. Provider flags remain disabled by default.
+- Added unique idempotency keys, one-active-job protection, a bounded versioned checkpoint, heartbeat updates every 10 seconds, stale-job recovery after 60 seconds, a two-retry cap, and terminal-state updates guarded by `state='running'`.
+- Added a private-only POST request budget for job creation (two requests per five minutes, allowing one idempotent retry), plus store, worker, API and request-budget tests.
+- Important implementation limitation: current `analyze_market_universe` is a monolithic synchronous function. The worker checkpoints stage start and final result but cannot resume completed candidate batches; after a stale interruption it retries the full scan from the beginning. Do not describe this as mid-batch checkpoint resume.
+- Render durability is not yet established. Default Render filesystems are ephemeral; the owner must configure `SCAN_JOB_DB_PATH` on an already-authorized persistent disk and verify it. No disk was created/attached, no paid resources were added, and no deployment was performed.
+- Worker design assumes one process and one Render instance. Multiple instances are unsupported because no cross-process lease exists.
+- Tests have been authored but not yet run in this environment. Exact-head GitHub Actions is required before considering this PR review-ready. No merge, provider enablement, live scan, or deployment has occurred.
