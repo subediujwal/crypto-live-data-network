@@ -137,8 +137,8 @@ def _point_in_time_signal(
     close_times_by_interval: dict[str, list[int]],
     indicator_cache: dict,
     *,
-    symbol: str,
-    benchmark_symbol: str,
+    symbol: str | None = None,
+    benchmark_symbol: str = "BTCUSDT",
 ) -> dict:
     """Evaluate the existing eligibility rules using only bars closed by t."""
     timeframes = {}
