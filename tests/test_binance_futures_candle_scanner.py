@@ -204,8 +204,8 @@ def test_checkpoint_resume_skips_completed_intervals_and_preserves_scan_weight()
 
     def interrupt_after_first_interval(checkpoint, progress):
         _save_checkpoint_with_deltas(saved, checkpoint)
-        state = checkpoint["futures_scan"]
-        row = state.get("results_by_symbol_delta", state.get("results_by_symbol", {})).get("BTCUSDT")
+        state = saved["checkpoint"]["futures_scan"]
+        row = state.get("results_by_symbol", {}).get("BTCUSDT")
         if row and "15m" in row.get("candles", {}):
             raise SimulatedCrash("simulate worker restart after checkpoint")
 
@@ -324,7 +324,7 @@ def test_resume_rejects_old_ticker_snapshot_before_requesting_more_candles():
 
     def interrupt_after_first_interval(checkpoint, progress):
         _save_checkpoint_with_deltas(saved, checkpoint)
-        row = checkpoint["futures_scan"].get("results_by_symbol_delta", checkpoint["futures_scan"].get("results_by_symbol", {})).get("BTCUSDT")
+        row = saved["checkpoint"]["futures_scan"].get("results_by_symbol", {}).get("BTCUSDT")
         if row and "15m" in row.get("candles", {}):
             raise SimulatedCrash("stop after first interval")
 
