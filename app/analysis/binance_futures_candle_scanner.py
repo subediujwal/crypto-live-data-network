@@ -10,6 +10,7 @@ from __future__ import annotations
 from copy import deepcopy
 from datetime import datetime, timezone
 import threading
+import time
 from typing import Iterable
 
 from app.analysis.binance_futures_universe import discover_usdm_perpetual_pairs
@@ -223,6 +224,7 @@ class BinanceFuturesCandleScanner:
             if not isinstance(server_time_ms, int) or isinstance(server_time_ms, bool) or server_time_ms <= 0:
                 raise BinanceFuturesResearchError("Binance server time is missing or invalid.")
             server_age_ms = int(datetime.now(timezone.utc).timestamp() * 1000) - server_time_ms
+            server_time_monotonic = time.monotonic()
             if not -5_000 <= server_age_ms <= self.adapter.max_age_ms["server_time"]:
                 raise BinanceFuturesResearchError("Binance server-time observation is stale.")
             sections["server_time"] = {
@@ -321,7 +323,24 @@ class BinanceFuturesCandleScanner:
         results = results_by_symbol
         pairs = universe.get("pairs", []) if isinstance(universe, dict) else []
         total_pairs = len(pairs)
+        selected_fresh = selected_stale = selected_other = 0
         for market_index, market in enumerate(pairs):
+            effective_server_time_ms = server_time_ms + int((time.monotonic() - server_time_monotonic) * 1000)
+            ticker_close_time_ms = market.get("ticker_close_time_ms")
+            ticker_age_ms = (
+                effective_server_time_ms - ticker_close_time_ms
+                if isinstance(ticker_close_time_ms, int) and not isinstance(ticker_close_time_ms, bool)
+                else None
+            )
+            market["ticker_age_ms"] = ticker_age_ms
+            if ticker_age_ms is None or ticker_age_ms < -5_000 or ticker_age_ms > self.max_ticker_age_ms:
+                market["ticker_status"] = "stale"
+            if market.get("ticker_status") == "fresh":
+                selected_fresh += 1
+            elif market.get("ticker_status") == "stale":
+                selected_stale += 1
+            else:
+                selected_other += 1
             symbol = market["symbol"]
             existing = results.get(symbol) if isinstance(results.get(symbol), dict) else {}
             interval_results = existing.get("candles") if isinstance(existing.get("candles"), dict) else {}
@@ -395,6 +414,17 @@ class BinanceFuturesCandleScanner:
                 "candles": interval_results,
             }
             persist("candle_collection", completed=market_index + 1, total=total_pairs)
+
+        if isinstance(universe, dict):
+            scan_freshness = {
+                "selected_fresh": selected_fresh,
+                "selected_stale": selected_stale,
+                "selected_other_unavailable": selected_other,
+                "max_ticker_age_ms": self.max_ticker_age_ms,
+                "interpretation": "Ticker freshness is rechecked against server time as the sequential scan progresses; stale markets receive no further candle requests.",
+            }
+            universe.setdefault("coverage", {})["ticker_freshness_during_scan"] = scan_freshness
+            sections.setdefault("universe", {})["ticker_freshness_during_scan"] = scan_freshness
 
         return self._finalize(
             generated_at, sections, universe, results,
