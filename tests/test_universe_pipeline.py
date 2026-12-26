@@ -33,7 +33,7 @@ def test_analyze_liquidity_shortlist_selects_top_liquidity_and_ranks_technical(m
 
     assert set(calls) == {"AAAUSDT", "BBBUSDT"}
     assert [row["symbol"] for row in result["results"]] == ["BBBUSDT", "AAAUSDT"]
-    assert result["results"][0]["asset_id"] == "1-duplicate"
+    assert next(row for row in result["results"] if row["symbol"] == "AAAUSDT")["asset_id"] == "1-duplicate"
     assert result["accounting"]["candidates_received"] == 5
     assert result["accounting"]["invalid_candidates"] == 1
     assert result["accounting"]["duplicate_symbols"] == 1
