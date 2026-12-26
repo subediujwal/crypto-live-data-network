@@ -1764,12 +1764,12 @@ def _analyze_market_universe_impl(
             try:
                 trade_observation = binance_adapter.get_recent_trade(symbol, max_age_seconds=30)
             except ExchangeDataError as exc:
-            trade_error = {
-                "exchange": "binance",
-                "error": str(exc),
-                "upstream_status": exc.status_code,
-                "retry_after": exc.retry_after,
-            }
+                trade_error = {
+                    "exchange": "binance",
+                    "error": str(exc),
+                    "upstream_status": exc.status_code,
+                    "retry_after": exc.retry_after,
+                }
         market_report = {
             "exchange": "binance",
             "fallback_used": False,
