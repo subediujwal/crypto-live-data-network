@@ -96,6 +96,8 @@ async def provider_data_use_response_gate(request: Request, call_next):
         required = ("binance",)
     elif path == "/api/v1/scanner/scan" or path.startswith("/api/v1/scanner/backtest/"):
         required = ("binance",)
+    elif path.startswith("/api/v1/scanner/scans/") and "/backtest/" in path:
+        required = ("binance_futures",)
     elif path.startswith("/api/v1/scanner/scans/") and path.endswith("/result"):
         required = ("binance", "binance_futures")
     elif path == "/api/v1/scanner/latest":
