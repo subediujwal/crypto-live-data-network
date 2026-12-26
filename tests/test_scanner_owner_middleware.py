@@ -281,3 +281,22 @@ def test_every_privileged_route_matrix_entry_denies_anonymous_requests(monkeypat
         )
         assert _status(messages) == 401, f"{method} {path}"
         assert not called, f"anonymous request reached {method} {path}"
+
+
+def test_concurrent_owner_login_attempts_are_reserved_atomically(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+
+    with main._SCANNER_LOGIN_LOCK:
+        main._SCANNER_LOGIN_FAILURES.clear()
+
+    def reserve(_):
+        return main._scanner_login_rate_limited("concurrent-client")
+
+    with ThreadPoolExecutor(max_workers=24) as pool:
+        results = list(pool.map(reserve, range(24)))
+
+    assert results.count(0) == 5
+    assert all(value > 0 for value in results if value != 0)
+    with main._SCANNER_LOGIN_LOCK:
+        assert len(main._SCANNER_LOGIN_FAILURES["concurrent-client"]) == 5
+        main._SCANNER_LOGIN_FAILURES.clear()
