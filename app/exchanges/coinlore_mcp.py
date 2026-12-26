@@ -10,6 +10,8 @@ import time
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from app.provider_data_use import ProviderDataUseError, require_provider_clearance
+
 
 class CoinLoreMCPError(RuntimeError):
     def __init__(self, message: str, *, status_code: int | None = None, retry_after: str | None = None):
@@ -104,6 +106,10 @@ class CoinLoreMCPAdapter:
         return envelope
 
     def _call_tool(self, tool_name: str, arguments: dict) -> dict:
+        try:
+            require_provider_clearance("coinlore")
+        except ProviderDataUseError as exc:
+            raise CoinLoreMCPError(str(exc), status_code=451) from exc
         request_id = 1
         payload = {
             "jsonrpc": "2.0",
@@ -198,6 +204,11 @@ class CoinLoreMCPAdapter:
         }
 
     def get_research(self, coin_id: str) -> dict:
+        # Check before cache access as well as before each MCP HTTP POST.
+        try:
+            require_provider_clearance("coinlore")
+        except ProviderDataUseError as exc:
+            raise CoinLoreMCPError(str(exc), status_code=451) from exc
         if not isinstance(coin_id, str) or not coin_id.isdigit() or len(coin_id) > 20:
             return {
                 "status": "unavailable",
