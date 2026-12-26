@@ -33,6 +33,10 @@ from app.exchanges.kraken import KrakenAdapter
 from app.exchanges.coinpaprika import CoinPaprikaAdapter, CoinPaprikaDataError
 from app.exchanges.coinlore import CoinLoreAdapter, CoinLoreDataError
 from app.scan_jobs import ActiveScanExists, ScanJobStore, ScanJobWorker
+from app.analysis.futures_scan_job import (
+    FuturesScanJobDisabled,
+    run_usdm_futures_scan_job,
+)
 
 app = FastAPI(
     title="Crypto Live Data Network API",
@@ -49,6 +53,8 @@ coinlore_adapter = CoinLoreAdapter()
 _COIN_COMPARISON_CACHE = TTLCache(ttl_seconds=15, max_entries=128)
 BINANCE_DATA_ACCESS_ENABLED = os.getenv("BINANCE_DATA_ACCESS_ENABLED", "false").strip().lower() == "true"
 UNIVERSE_SCAN_BINANCE_ENABLED = os.getenv("UNIVERSE_SCAN_BINANCE_ENABLED", "false").strip().lower() == "true"
+BINANCE_USDM_FUTURES_SCAN_ENABLED = os.getenv("BINANCE_USDM_FUTURES_SCAN_ENABLED", "false").strip().lower() == "true"
+BINANCE_USDM_FUTURES_DATA_USE_CLEARED = os.getenv("BINANCE_USDM_FUTURES_DATA_USE_CLEARED", "false").strip().lower() == "true"
 _ANALYST_FETCH_EXECUTOR = ThreadPoolExecutor(max_workers=24)
 ANALYST_CANDLE_LIMIT = 250
 ANALYST_MAX_TRADE_AGE_SECONDS = 30
@@ -67,8 +73,8 @@ app.add_middleware(
         "https://new-research-market-dashboard.onrender.com",
         "http://localhost:5173",
     ],
-    allow_methods=["GET", "OPTIONS"],
-    allow_headers=["Accept", "Content-Type"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Accept", "Content-Type", "Authorization", "Idempotency-Key"],
     expose_headers=["Retry-After"],
     allow_credentials=False,
     max_age=600,
@@ -2224,6 +2230,25 @@ _scan_job_worker = None
 _scan_job_lock = threading.Lock()
 
 
+def _run_durable_scan_job(payload, checkpoint, save_checkpoint):
+    if payload.get("scanner_type") == "binance_usdm_futures":
+        return run_usdm_futures_scan_job(
+            payload,
+            checkpoint,
+            save_checkpoint,
+            adapter=binance_futures_research_adapter,
+        )
+    return _analyze_market_universe_impl(
+        quote_asset=payload["quote_asset"],
+        min_quote_volume=payload["min_quote_volume"],
+        min_market_cap_usd=payload.get("min_market_cap_usd"),
+        max_deep_candidates=payload["max_deep_candidates"],
+        universe_limit=payload["universe_limit"],
+        job_checkpoint=checkpoint,
+        checkpoint_callback=save_checkpoint,
+    )
+
+
 def _ensure_scan_job_worker():
     global _scan_job_store, _scan_job_worker
     with _scan_job_lock:
@@ -2232,15 +2257,7 @@ def _ensure_scan_job_worker():
         if _scan_job_worker is None:
             _scan_job_worker = ScanJobWorker(
                 _scan_job_store,
-                lambda payload, checkpoint, save_checkpoint: _analyze_market_universe_impl(
-                    quote_asset=payload["quote_asset"],
-                    min_quote_volume=payload["min_quote_volume"],
-                    min_market_cap_usd=payload.get("min_market_cap_usd"),
-                    max_deep_candidates=payload["max_deep_candidates"],
-                    universe_limit=payload["universe_limit"],
-                    job_checkpoint=checkpoint,
-                    checkpoint_callback=save_checkpoint,
-                ),
+                _run_durable_scan_job,
             )
         _scan_job_worker.start()
         return _scan_job_store, _scan_job_worker
@@ -2303,6 +2320,59 @@ def create_scanner_job(
         worker.notify()
     return {**job, "created": created, "status_url": f"/api/v1/scanner/scans/{job['scan_id']}"}
 
+
+
+
+
+@app.post("/api/v1/scanner/futures/scan", tags=["market universe"], status_code=202)
+def create_usdm_futures_scanner_job(
+    request: Request,
+    response: Response,
+    max_pairs: int = Query(default=50, ge=1, le=100),
+    candle_limit: int = Query(default=100, ge=35, le=100),
+    request_weight_budget: int = Query(default=342, ge=44, le=1_000),
+    benchmark_symbol: str = Query(default="BTCUSDT", min_length=6, max_length=20),
+):
+    """Queue an owner-only USD-M Futures scan; data-use clearance is mandatory."""
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
+        raise HTTPException(status_code=404, detail="Not found.")
+    if not BINANCE_USDM_FUTURES_SCAN_ENABLED or not BINANCE_USDM_FUTURES_DATA_USE_CLEARED:
+        raise HTTPException(status_code=503, detail={
+            "status": "provider_access_disabled",
+            "message": (
+                "USD-M Futures scanning is disabled. Enable only in private owner mode "
+                "after written data-use/hosting clearance."
+            ),
+            "live_scan_performed": False,
+        })
+    normalized_benchmark = benchmark_symbol.strip().upper()
+    if not re.fullmatch(r"[A-Z0-9]{2,12}USDT", normalized_benchmark):
+        raise HTTPException(status_code=422, detail="benchmark_symbol must be a valid USDT perpetual symbol.")
+    request_key = request.headers.get("Idempotency-Key")
+    if request_key is not None:
+        request_key = request_key.strip()
+        if not request_key or len(request_key) > 128 or not re.fullmatch(r"[A-Za-z0-9._:-]+", request_key):
+            raise HTTPException(status_code=422, detail="Idempotency-Key must be 1-128 safe ASCII characters.")
+    payload = {
+        "scanner_type": "binance_usdm_futures",
+        "max_pairs": max_pairs,
+        "candle_limit": candle_limit,
+        "request_weight_budget": request_weight_budget,
+        "benchmark_symbol": normalized_benchmark,
+    }
+    store, worker = _ensure_scan_job_worker()
+    try:
+        job, created = store.create_or_get(payload, request_key=request_key)
+    except ActiveScanExists as exc:
+        raise HTTPException(status_code=409, detail={
+            "error": "A scan is already queued or running.",
+            "active_scan": exc.active_job,
+        }) from exc
+    if created:
+        worker.notify()
+    return {**job, "created": created, "status_url": f"/api/v1/scanner/scans/{job['scan_id']}"}
 
 @app.get("/api/v1/scanner/latest", tags=["market universe"])
 def get_latest_scanner_job(response: Response):
