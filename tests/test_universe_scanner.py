@@ -343,3 +343,63 @@ def test_multiple_pairs_for_one_asset_count_once_and_keep_highest_liquidity_pair
     assert result["counts"]["eligible_assets"] == 1
     assert len(result["candidates"]) == 1
     assert result["candidates"][0]["symbol"] == "ABCUSDT2"
+
+
+def test_binance_pair_discovery_keeps_all_active_spot_usdt_pairs_and_excludes_invalid_markets():
+    from app.analysis.universe_scanner import discover_binance_spot_usdt_pairs
+
+    markets = [
+        market("BTCUSDT", "BTC"),
+        market("ETHUSDT", "ETH"),
+        market("USDCUSDT", "USDC"),
+        market("BTCUPUSDT", "BTCUP"),
+        market("ETHDOWNUSDT", "ETHDOWN"),
+        market("BNBUSDT", "BNB", status="BREAK"),
+        market("SOLUSDT", "SOL", spot=False),
+        market("BADUSDT", "WRONG"),
+        market("BTCUSDT", "BTC"),
+    ]
+    tickers = [
+        ticker("BTCUSDT", 5_000_000),
+        ticker("ETHUSDT", 3_000_000),
+    ]
+    result = discover_binance_spot_usdt_pairs(markets, tickers)
+
+    assert result["eligible_pairs_discovered"] == 2
+    assert result["pairs_returned"] == 2
+    assert [row["symbol"] for row in result["pairs"]] == ["BTCUSDT", "ETHUSDT"]
+    assert result["stablecoin_pairs_excluded"] == 1
+    assert result["leveraged_token_pairs_excluded"] == 2
+    assert result["duplicate_market_symbols"] == 1
+    assert all(row["status"] == "TRADING" for row in result["pairs"])
+
+
+def test_binance_pair_discovery_keeps_pairs_without_tickers_visible():
+    from app.analysis.universe_scanner import discover_binance_spot_usdt_pairs
+
+    result = discover_binance_spot_usdt_pairs(
+        [market("BTCUSDT", "BTC"), market("ETHUSDT", "ETH")],
+        [ticker("BTCUSDT", 5_000_000)],
+    )
+
+    assert result["eligible_pairs_discovered"] == 2
+    assert result["pairs_with_ticker"] == 1
+    assert result["pairs_without_ticker"] == 1
+    missing = next(row for row in result["pairs"] if row["symbol"] == "ETHUSDT")
+    assert missing["ticker_status"] == "unavailable"
+    assert missing["last_price"] is None
+    assert missing["quote_volume_24h"] is None
+
+
+def test_binance_pair_discovery_reports_partial_when_pair_limit_truncates():
+    from app.analysis.universe_scanner import discover_binance_spot_usdt_pairs
+
+    result = discover_binance_spot_usdt_pairs(
+        [market("BTCUSDT", "BTC"), market("ETHUSDT", "ETH")],
+        [ticker("BTCUSDT", 5_000_000), ticker("ETHUSDT", 3_000_000)],
+        max_pairs=1,
+    )
+    assert result["status"] == "partial"
+    assert result["eligible_pairs_discovered"] == 2
+    assert result["pairs_returned"] == 1
+    assert result["truncated_pairs"] == 1
