@@ -248,3 +248,33 @@ def test_private_futures_http_route_fails_closed_when_data_use_gate_is_off(monke
     assert response.status_code == 503
     assert response.headers["cache-control"] == "no-store"
     assert response.json()["detail"]["live_scan_performed"] is False
+
+
+def test_private_dashboard_chart_deep_link_and_job_script_are_owner_authenticated(monkeypatch):
+    """The iPhone/browser entry page and its same-origin scanner JS share one auth boundary."""
+    _enable_private_futures(monkeypatch)
+    client = TestClient(main.app)
+
+    unauthenticated_page = client.get("/?futures=BTCUSDT")
+    assert unauthenticated_page.status_code == 401
+    assert unauthenticated_page.headers["cache-control"] == "no-store"
+
+    unauthenticated_script = client.get("/static/futures-scan-jobs.js")
+    assert unauthenticated_script.status_code == 401
+    assert unauthenticated_script.headers["cache-control"] == "no-store"
+
+    page = client.get("/?futures=BTCUSDT", headers=_basic())
+    assert page.status_code == 200
+    assert "futures-research" in page.text
+    assert "futures-scan-jobs.js" in page.text
+
+    script = client.get("/static/futures-scan-jobs.js", headers=_basic())
+    assert script.status_code == 200
+    assert "/api/v1/scanner/futures/scan?" in script.text
+    assert 'credentials:"same-origin"' in script.text
+    assert "localStorage" not in script.text
+    assert "sessionStorage" not in script.text
+
+    # Process liveness is the only intentionally unauthenticated application route.
+    health = client.get("/api/v1/health")
+    assert health.status_code == 200
