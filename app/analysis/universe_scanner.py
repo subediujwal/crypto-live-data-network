@@ -486,7 +486,8 @@ def discover_binance_spot_usdt_pairs(
     return {
         "provider": "binance_spot",
         "quote_asset": quote,
-        "status": "complete" if total <= max_pairs else "partial",
+        "status": "discovered",
+        "discovery_status": "complete" if total <= max_pairs else "partial",
         "eligible_pairs_discovered": total,
         "pairs_returned": len(selected),
         "truncated_pairs": max(0, total - len(selected)),
