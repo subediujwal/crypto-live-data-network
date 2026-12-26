@@ -1606,3 +1606,7 @@ Known gaps:
 - Added regression tests for market discovery, completed candles, signal gating, provider restrictions, cache behavior, API access controls and frontend behavior.
 - Reviewed Binance API Market Data Terms v1.0 (4 December 2026); hosted output remains disabled until written data-hosting permission is obtained.
 - No Render environment variables, secrets, repository visibility, merge or production deployment were changed.
+
+## 2026-12-26 — source timestamp visibility
+- Futures signal cards now show the exchange ticker event timestamp and each timeframe's latest completed-candle source timestamp, alongside age in milliseconds-derived display units.
+- Added frontend regression assertions for ticker and candle timestamp provenance.
