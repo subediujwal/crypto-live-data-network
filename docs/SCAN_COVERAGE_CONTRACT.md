@@ -8,6 +8,7 @@ The scanner must report counts as measured funnel stages, not marketing claims. 
 
 ```json
 {
+  "coverage_contract": {
   "scan_id": null,
   "state": "synchronous_not_persisted",
   "started_at": null,
@@ -30,6 +31,7 @@ The scanner must report counts as measured funnel stages, not marketing claims. 
   "decision_scope": "final decision stage not run",
   "request_budget": {"used": null, "limit": null, "weight_used": null, "weight_limit_per_min": null},
   "duration_ms": null
+  }
 }
 ```
 
@@ -60,7 +62,7 @@ Nulls above are intentionally unknown/unmeasured values, not zero. The live scan
 
 ## Monotonicity regression
 
-Once the API emits this contract, add a test equivalent to:
+The implemented helper validates monotonicity at runtime and the tests use the following equivalent invariant:
 
 ```python
 def assert_coverage_funnel_is_monotonic(coverage):
@@ -85,4 +87,4 @@ def assert_coverage_funnel_is_monotonic(coverage):
         previous = value
 ```
 
-The helper tests validate the counting rules and monotonicity on deterministic fixtures. They do not prove real provider coverage; a live scan remains blocked by provider permission flags and has not been run.
+Regression tests in `tests/test_scan_coverage.py`, `tests/test_universe_scanner.py` and `tests/test_universe_api.py` validate counting, monotonicity, deduplication, timestamps and final-verification semantics on deterministic fixtures. They do not prove real provider coverage; a live scan remains blocked by provider permission flags and has not been run.
