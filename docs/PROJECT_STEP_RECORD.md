@@ -1738,3 +1738,12 @@ The stale recovery PR was found to be based eight commits behind current main, s
 
 - Render's official Free plan documentation: https://render.com/docs/free . Free web service filesystems are ephemeral; SQLite/local file changes are lost on restart, redeploy or spin-down. Free web services cannot attach persistent disks. Free Postgres is 1 GB, expires after 30 days and has no backups; Free Key Value is memory-only and loses state on restart.
 - This confirms that the current Free backend cannot guarantee durable SQLite scan-job records or provider cooldowns across service restarts. No permanent zero-cost Render-managed datastore is available in the documented Free tiers. Do not describe scan jobs/cooldowns as restart-safe. No datastore was provisioned or paid for.
+
+
+## USD-M Futures server-side cooldown enforcement — 2026-12-26
+
+- Static review found the browser checked persisted Futures cooldown before queueing, but POST /api/v1/scanner/futures/scan did not independently check it. A direct API caller could bypass the browser guard and create a job while cooldown was active (the adapter still had its own upstream gate, but the job was needlessly queued).
+- Added a mandatory server-side `get_provider_cooldown("binance_futures")` check after storage/worker acquisition and before `create_or_get`. Active cooldown returns HTTP 429 with exact Retry-After and `live_scan_performed=false`; malformed/unavailable cooldown state returns 503 and fails closed. No scan is queued in either case.
+- Added regressions for active 418 cooldown, malformed cooldown state, storage read failure, and updated route test doubles. Existing browser loop remains advisory; server is now authoritative.
+- Exact branch head `469f25523aea5bef18c3d515b534829cd5250607`: Tests run `51968336906` passed (666 backend passed, 6 skipped, 5 warnings; 53 coin-comparison regressions passed; 47 frontend passed; JS syntax passed). Futures integration run `51968336883` passed (57 focused tests plus complete 666-test backend suite). PostgreSQL migrations run `51968336904` passed; duplicate push Tests run `51968332655` passed.
+- Initial test attempt exposed an incomplete CSRF test double missing `get_provider_cooldown`; fixed the fixture and reran successfully. No production deployment or live Binance request.
