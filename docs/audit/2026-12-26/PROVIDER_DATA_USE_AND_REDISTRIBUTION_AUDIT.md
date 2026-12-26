@@ -86,3 +86,10 @@ The feature branch now makes data-use clearance a separate first-class API field
 - This is disclosure, not an enforcement bypass. Provider-specific request flags remain separately gated; no provider flags were changed; deployed values were not read or verified.
 
 Verification on exact branch head a1bf4df97344da02e97d6b25d226d8039c7438e7: Actions Tests 51969452732 passed (669 backend tests, 6 skipped; 53 coin-comparison; frontend regression and JS syntax steps); Futures integration 51969452676 passed (57 focused tests plus full backend); PostgreSQL migration 51969452686 passed (51 checks). No live provider requests or deployment.
+
+
+## Addendum — application enforcement gap (2026-12-26)
+
+The newly added `/api/v1/data-quality` data-use statuses are informational only. A static route audit found direct adapter calls remain reachable for CoinLore directory/profile/refresh, CoinPaprika Top 100, Bybit ticker, Kraken ticker, Coinbase trade/candles and Binance Spot price/candles. The Binance connectivity flags do not constitute a complete legal/data-use gate. The reviewed Futures scan route is the only path with a separate `BINANCE_USDM_FUTURES_DATA_USE_CLEARED` clearance check.
+
+This means `data_use_status=not_cleared` must not be interpreted as a technical block. An endpoint can still attempt an upstream call when invoked, and a cache may still serve previously obtained provider content. No live requests were made during this audit. Follow-up issue #239 tracks default-deny per-provider enforcement at both network and API/cache response boundaries, separate from connectivity controls. Until that is implemented, keep the application private and do not expose these provider-backed endpoints as a public data relay.
