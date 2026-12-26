@@ -214,13 +214,7 @@ class AccessControlMiddleware:
             session_secret = os.getenv("SCANNER_SESSION_SECRET", "")
             owner_password = os.getenv("SCANNER_OWNER_PASSWORD", "")
             if len(session_secret) < 32 or len(owner_password) < 16:
-                path = scope.get("path", "")
-                if path.startswith("/api/v1/analysis/analyst/"):
-                    await self._respond(send, 503, _OWNER_AUTH_CONFIG_ERROR)
-                elif path.startswith("/api/v1/research/hourly/"):
-                    await self._respond(send, 403, _OWNER_AUTH_CONFIG_ERROR)
-                else:
-                    await self._respond(send, 404, _OWNER_AUTH_CONFIG_ERROR)
+                await self._respond(send, 503, _OWNER_AUTH_CONFIG_ERROR)
                 return
             if not verify_scanner_session(_owner_cookie(scope), secret=session_secret):
                 await self._respond(send, 401, _OWNER_AUTH_REQUIRED)
