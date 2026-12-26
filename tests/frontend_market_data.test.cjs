@@ -282,7 +282,7 @@ test("coin directory opens profiles in a new tab and profiles render daily OHLCV
 
 test("coin drawer only requests a signal for the exact verified CoinLore ID, symbol and canonical name", async () => {
   const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
-  const start = drawer.indexOf("const verifiedSignalAssetNames");
+  const start = drawer.indexOf("const verifiedSignalAssets");
   const end = drawer.indexOf("\nasync function load(id,n)", start);
   assert.notEqual(start, -1);
   assert.notEqual(end, -1);
@@ -295,6 +295,8 @@ test("coin drawer only requests a signal for the exact verified CoinLore ID, sym
     },
   });
   assert.equal(await resolver("48543", { id: 48543, symbol: "SOL", name: "Solana" }), "SOLUSDT");
+  assert.equal(await resolver("48543", { id: 48543, symbol: "SOL", name: "Solana" }, "sol-solana"), "SOLUSDT");
+  assert.equal(await resolver("48543", { id: 48543, symbol: "SOL", name: "Solana" }, "sol-not-solana"), null);
   assert.equal(requests.length, 1);
   requests.length = 0;
   assert.equal(await resolver("999999", { id: 999999, symbol: "SOL", name: "Unrelated Token" }), null);
@@ -305,7 +307,7 @@ test("coin drawer only requests a signal for the exact verified CoinLore ID, sym
 
 test("coin drawer rejects truncated CoinLore symbol search results while preserving canonical identity", async () => {
   const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
-  const start = drawer.indexOf("const verifiedSignalAssetNames");
+  const start = drawer.indexOf("const verifiedSignalAssets");
   const end = drawer.indexOf("\nasync function load(id,n)", start);
   const ambiguous = vm.runInNewContext(drawer.slice(start, end) + "; resolveVerifiedSignalPair", {
     URLSearchParams,
