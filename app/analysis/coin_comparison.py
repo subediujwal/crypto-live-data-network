@@ -6,6 +6,8 @@ from math import isfinite, log, sqrt
 from statistics import pstdev
 from typing import Any
 
+from app.analysis.indicators import rsi
+
 
 HORIZON_SECONDS = {"1h": 3600, "24h": 86400, "7d": 604800, "30d": 2592000}
 INTERVAL_SECONDS = {"5m": 300, "15m": 900, "1h": 3600, "4h": 14400, "1d": 86400}
@@ -138,10 +140,15 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
     selected_relative = horizons[selected_horizon]["relative_return"]
     coin_vol = pstdev(coin_returns) if fresh and len(coin_returns) > 1 else None
     btc_vol = pstdev(btc_returns) if fresh and len(btc_returns) > 1 else None
+    coin_rsi = btc_rsi = None
+    if fresh and len(rows) >= 15:
+        coin_rsi = rsi([row["coin_price"] for row in rows], 14)[-1]
+        btc_rsi = rsi([row["btc_price"] for row in rows], 14)[-1]
     score = None
     evidence = []
     if fresh and len(rows) >= 20 and correlation is not None and selected_relative is not None:
         relative_component = max(0, min(100, 50 + selected_relative * 500))
+        momentum_component = max(0, min(100, 50 + (coin_rsi - btc_rsi))) if coin_rsi is not None and btc_rsi is not None else 50
         trend_component = (100 if coin_trend == "bullish" else 0) if coin_trend != btc_trend else 50
         consistency = sum(1 if a > b else 0.5 if a == b else 0 for a,b in zip(coin_returns,btc_returns)) / len(coin_returns) * 100
         volume_window = rows[-min(20, len(rows)):]
@@ -150,11 +157,13 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
         volume_component = max(0, min(100, 50 + (coin_relative_volume - btc_relative_volume) * 20))
         correlation_component = 50
         volatility_component = 50 if coin_vol is None or btc_vol is None else max(0, min(50, 50 - abs(coin_vol-btc_vol)*1000))
-        score = bounded_score(.30*relative_component + .15*trend_component +
+        score = bounded_score(.25*relative_component + .15*trend_component +
                               .15*consistency + .10*volume_component +
-                              .10*correlation_component + .20*volatility_component)
+                              .15*momentum_component + .10*correlation_component +
+                              .10*volatility_component)
         evidence = [
             f"Relative performance component: {relative_component:.1f}/100.",
+            f"RSI momentum: coin {coin_rsi:.1f} vs BTC {btc_rsi:.1f}; momentum component {momentum_component:.1f}/100." if coin_rsi is not None and btc_rsi is not None else "RSI momentum unavailable; neutral momentum component used.",
             f"Trend direction: coin {coin_trend}; BTC {btc_trend}.",
             f"Coin beat BTC in {consistency:.1f}% of synchronized candle intervals.",
             f"Return correlation: {correlation:.3f}.",
@@ -220,6 +229,7 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
             "classification": classification, "evidence": evidence},
         "market_trend": trend, "market_behaviour": market_behaviour, "coin_trend": coin_trend, "bitcoin_trend": btc_trend,
         "correlation_interpretation": correlation_interpretation,
+        "rsi": {"coin": coin_rsi, "bitcoin": btc_rsi, "period": 14},
         "volatility": {"coin_pct_per_candle": coin_vol * 100 if coin_vol is not None else None,
                        "bitcoin_pct_per_candle": btc_vol * 100 if btc_vol is not None else None},
         "limitations": limitations + [
