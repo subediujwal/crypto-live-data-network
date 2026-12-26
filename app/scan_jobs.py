@@ -277,8 +277,11 @@ class ScanJobStore:
                     "decision": result.get("decision"),
                     "candidate_count": (result.get("source_scan") or {}).get("candidate_count"),
                 }
+        payload = _decode(row["payload_json"], {})
         output = {
-            "scan_id": row["scan_id"], "state": row["state"],
+            "scan_id": row["scan_id"],
+            "scanner_type": payload.get("scanner_type", "spot") if isinstance(payload, dict) else "spot",
+            "state": row["state"],
             "created_at": row["created_at"], "updated_at": row["updated_at"],
             "started_at": row["started_at"], "completed_at": row["completed_at"],
             "resume_count": row["resume_count"], "progress": _decode(row["progress_json"], {}),
