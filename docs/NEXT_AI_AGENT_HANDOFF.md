@@ -3,7 +3,7 @@
 - GitHub metadata reports project repository subediujwal/crypto-live-data-network is PUBLIC (private=false). Previous notes claiming it was private are stale.
 - The private-ai-memory-store branch exists in that public repo and inherits public visibility. private-memory/store.enc does not exist. The runtime memory store correctly refuses public repositories; never bypass that guard.
 - To make memory persistence operational, owner must create a separate private GitHub repository and set AI_MEMORY_GITHUB_REPOSITORY to it. Do not create/configure credentials or deploy without separate owner approval.
-- PR #116 branch contains the memory API/UI and has been updated to preserve current main's homepage fix and tests; verify mergeability and exact-head CI before proceeding.
+- PR #116 branch was reconciled with current main at merge commit fbed65db1cfd6b02eff9e50d9147e336c734b922 (zero commits behind). Exact-head CI passed: 307 backend tests, 30 frontend tests, app.js syntax check; 1 existing warning. Latest documentation commits need a fresh final-head CI check.
 - No token, Fernet key, password, memory data, repository visibility change, paid resource or production deploy was created.
 
 ---
@@ -1537,3 +1537,10 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Exact-head Actions run 51808633418 / job 160168226571 failed before runner allocation (runner_id=0, steps=[]). No checkout or test command ran. The previous exact-head run 51808404188 / job 160167500529 had the same result.
 - Static source audit confirms the repository privacy guard executes before Contents API access; public repositories are rejected; same-origin mutation header is not CORS-allowed cross-origin; app CORS credentials are disabled; HTTP Basic uses hmac.compare_digest and per-peer failure throttling; memory content is HTML-escaped and not placed in browser storage.
 - PR #116 remains draft/open/unmerged. The owner still must configure secrets, confirm password/key backup and separately approve private-mode deployment before runtime verification. No deployment has occurred.
+
+
+## CI checkpoint — 2026-12-26
+
+- Reconciled feature branch head: fbed65db1cfd6b02eff9e50d9147e336c734b922.
+- Actions runs 51894699798 and 51894695379 passed: 307 backend tests passed (one deprecation warning), 30 frontend tests passed, app.js syntax check passed.
+- Private storage remains BLOCKED because this repository is public. A separate owner-created private repo is required; no credentials or hosted memory round-trip exists.
