@@ -56,7 +56,7 @@ def _provider_data_error_status(exc, default: int = 503) -> int:
 
 
 def _provider_data_error_metadata(exc) -> dict:
-    if getattr(exc, "status_code", None) == 451:
+    if getattr(exc, "data_use_gate_blocked", False):
         return {
             "upstream_status": None,
             "data_use_gate": "blocked",
