@@ -74,7 +74,7 @@ def _relative_strength(candles,btc_candles,lookback):
     return {"status":"available","lookback_bars":lookback,"symbol_return_pct":sr,
             "btc_return_pct":br,"relative_return_pct_points":sr-br}
 
-def compute_futures_indicators(candles: list[dict],quality_report: dict,*,btc_candles=None,relative_lookback: int=20) -> dict:
+def compute_futures_indicators(candles: list[dict],quality_report: dict,*,btc_candles=None,btc_quality_report=None,relative_lookback: int=20) -> dict:
     """Calculate EMA12/26, RSI14, MACD12/26/9, ATR14 and relative volume."""
     if not isinstance(quality_report,dict) or quality_report.get("status")!="valid":
         return {"status":"rejected_quality","reason":"A valid candle-quality report is required before indicators.",
@@ -107,6 +107,6 @@ def compute_futures_indicators(candles: list[dict],quality_report: dict,*,btc_ca
       "macd":{"line":_latest(macd),"signal":_latest(signal),"histogram":_latest(hist)},
       "atr_14":_latest(atr),
       "relative_volume":{"value":relative_volume,"baseline_mean_volume":baseline,"current_volume":volumes[-1]},
-      "btc_relative_strength":_relative_strength(candles,btc_candles,relative_lookback) if btc_candles is not None else {"status":"not_requested","lookback_bars":relative_lookback},
+      "btc_relative_strength": ({"status":"rejected_quality","reason":"BTC candles also require a valid candle-quality report."} if btc_candles is not None and (not isinstance(btc_quality_report,dict) or btc_quality_report.get("status")!="valid") else _relative_strength(candles,btc_candles,relative_lookback)) if btc_candles is not None else {"status":"not_requested","lookback_bars":relative_lookback},
       "signal":None,"trading_enabled":False
     }
