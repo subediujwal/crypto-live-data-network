@@ -133,6 +133,9 @@ def test_data_quality_reports_two_exchange_sources_and_global_catalogue():
     assert {item["exchange"] for item in body["sources"] if "exchange" in item} == {"binance", "binance_futures", "coinbase", "bybit", "kraken"}
     assert {item.get("provider") for item in body["sources"] if "provider" in item} == {"coinpaprika", "coinlore"}
     assert body["live_verified"] is False
+    assert body["provider_access_flags"]["binance_spot_enabled"] is True
+    assert body["provider_access_flags"]["bybit_spot_fallback_enabled"] is False
+    assert "not provider permission" in body["provider_access_flags"]["note"]
 
 
 def test_global_coin_directory_route_uses_keyless_coinlore_search(monkeypatch):
