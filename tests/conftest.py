@@ -12,5 +12,6 @@ def enable_provider_data_use_for_fake_transport_tests(monkeypatch):
         "KRAKEN_DATA_USE_CLEARED",
         "COINPAPRIKA_DATA_USE_CLEARED",
         "COINLORE_DATA_USE_CLEARED",
+        "COINGECKO_DATA_USE_CLEARED",
     ):
         monkeypatch.setenv(name, "true")
