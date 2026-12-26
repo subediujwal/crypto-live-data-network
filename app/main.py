@@ -1412,11 +1412,20 @@ def analyze_market_universe(
         rows = []
         for interval in ("1h", "4h", "1d"):
             try:
-                rows.append(
-                    binance_adapter.get_klines(
-                        symbol, interval, limit=200, server_time_ms=server_time_ms
-                    )
+                candle_row = binance_adapter.get_klines(
+                    symbol, interval, limit=201, server_time_ms=server_time_ms
                 )
+                candles = candle_row.get("candles") if isinstance(candle_row, dict) else None
+                if not isinstance(candles, list):
+                    rows.append(unavailable_row(symbol, interval, "Binance returned no valid candle list."))
+                    continue
+                # The newest exchange kline is commonly still open. Request 201
+                # so the strict analyzer can retain 200 completed candles.
+                candle_row["candles"] = [
+                    candle for candle in candles
+                    if isinstance(candle, dict) and candle.get("is_closed") is True
+                ][-200:]
+                rows.append(candle_row)
             except ExchangeDataError as exc:
                 rows.append(unavailable_row(symbol, interval, f"Binance {interval} candles unavailable: {exc}"))
         return rows
@@ -1460,7 +1469,8 @@ def analyze_market_universe(
             "provider_access_default": "disabled",
             "max_deep_candidates": 10,
             "timeframes": ["1h", "4h", "1d"],
-            "candles_per_timeframe": 200,
+            "candles_requested_per_timeframe": 201,
+            "completed_candles_required_per_timeframe": 200,
             "max_workers": 2,
             "persistent": False,
             "execution_enabled": False,
