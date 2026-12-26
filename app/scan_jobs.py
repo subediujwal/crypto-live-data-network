@@ -762,6 +762,12 @@ class ScanJobWorker:
                 if not self.store.finish(scan_id, report):
                     raise RuntimeError("Scan job state changed before completion could be committed.")
             except Exception as exc:
+                _LOGGER.exception(
+                    "Scan job %s failed (error_code=%s): %s",
+                    scan_id,
+                    type(exc).__name__,
+                    exc,
+                )
                 try:
                     self.store.fail(scan_id, type(exc).__name__, str(exc))
                 except Exception:
