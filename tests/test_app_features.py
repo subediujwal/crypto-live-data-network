@@ -605,7 +605,7 @@ def test_research_summary_uses_bybit_candles_without_mixing_binance_trade(monkey
     assert body["market_observation"] is None
     assert body["candle_window"]["exchange"] == "bybit"
     assert body["candle_window"]["fallback"]["used"] is True
-    assert body["candle_window"]["source_timestamp"] == "2026-01-01T00:59:59+00:00"
+    assert body["candle_window"]["source_timestamp"] == _TEST_SERVER_TIME.isoformat()
     assert body["data_quality"]["recent_trade_live_verified"] is False
     assert body["data_quality"]["status"] == "bybit_candles_unverified"
 
@@ -737,8 +737,8 @@ def test_multi_timeframe_cache_reuses_candles_but_fetches_a_fresh_trade_each_tim
             "exchange": "binance", "symbol": symbol.upper(),
             "price": str(160 + len(trade_calls)), "live_verified": True,
             "data_status": "verified_recent_trade",
-            "source_timestamp": "2026-12-25T12:00:00+00:00",
-            "received_at": "2026-12-25T12:00:01+00:00",
+            "source_timestamp": (_TEST_SERVER_TIME - timedelta(milliseconds=100)).isoformat(),
+            "received_at": _TEST_SERVER_TIME.isoformat(),
         }
 
     monkeypatch.setattr(main_module.binance_adapter, "get_klines", fake_klines)
@@ -769,8 +769,8 @@ def test_research_summary_cache_reuses_candles_but_refreshes_recent_trade(monkey
             "exchange": "binance", "symbol": symbol.upper(),
             "price": str(170 + len(trade_calls)), "live_verified": True,
             "data_status": "verified_recent_trade",
-            "source_timestamp": "2026-12-25T12:00:00+00:00",
-            "received_at": "2026-12-25T12:00:01+00:00",
+            "source_timestamp": (_TEST_SERVER_TIME - timedelta(milliseconds=100)).isoformat(),
+            "received_at": _TEST_SERVER_TIME.isoformat(),
             "freshness": {"age_ms": 1000},
         }
 
