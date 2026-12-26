@@ -9,6 +9,8 @@ from __future__ import annotations
 import os
 import re
 import threading
+import time
+import uuid
 from urllib.parse import urlparse
 
 from app.scan_jobs import (
@@ -125,7 +127,7 @@ class PostgresScanJobStore(ScanJobStore):
     def create_or_get(self, payload: dict, request_key: str | None = None) -> tuple[dict, bool]:
         payload_json = _json_bytes(payload, 32_768)
         now = utc_now()
-        scan_id = __import__("uuid").uuid4().__str__()
+        scan_id = str(uuid.uuid4())
         initial = {"schema_version": 1, "current_stage": "queued", "updated_at": now}
         checkpoint_json = _json_bytes(initial, 16_777_216)
         progress_json = _json_bytes({"stage": "queued", "completed": 0, "total": 1}, 4096)
@@ -172,7 +174,7 @@ class PostgresScanJobStore(ScanJobStore):
         with self._lock, self._connect() as db:
             db.execute("BEGIN")
             row = db.execute(
-                "SELECT * FROM scan_jobs WHERE state='queued' ORDER BY created_at, scan_id FOR UPDATE SKIP LOCKED LIMIT 1"
+                "SELECT * FROM scan_jobs WHERE state='queued' ORDER BY created_at, scan_id LIMIT 1 FOR UPDATE SKIP LOCKED"
             ).fetchone()
             if row is None:
                 db.execute("COMMIT")
@@ -185,7 +187,7 @@ class PostgresScanJobStore(ScanJobStore):
                 """,
                 (
                     now,
-                    __import__("time").time(),
+                    time.time(),
                     now,
                     _json_bytes({"stage": "starting", "completed": 0, "total": 1}, 4096),
                     row["scan_id"],
