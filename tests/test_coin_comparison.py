@@ -183,11 +183,11 @@ def test_api_response_schema_and_unique_identity(monkeypatch):
 
     main._COIN_COMPARISON_CACHE.clear()
     def research(asset_id):
-        symbol, name = ("ETH", "Ethereum") if asset_id == "1027" else ("BTC", "Bitcoin")
+        symbol, name = ("ETH", "Ethereum") if asset_id == "80" else ("BTC", "Bitcoin")
         return {"sections": {"quote": {"data": {"symbol": symbol, "name": name}}}}
     def directory(*, search, page, limit):
         if search.upper() == "ETH":
-            return {"coins": [{"id": "1027", "symbol": "ETH", "name": "Ethereum"}]}
+            return {"coins": [{"id": "80", "symbol": "ETH", "name": "Ethereum"}]}
         return {"coins": [{"id": "90", "symbol": "BTC", "name": "Bitcoin"}]}
     def candles(pair, interval, limit, *, server_time_ms):
         return market(pair, [100+i if pair == "ETHUSDT" else 200+i for i in range(30)], interval=interval)
@@ -195,11 +195,12 @@ def test_api_response_schema_and_unique_identity(monkeypatch):
     monkeypatch.setattr(main.coinlore_adapter, "get_directory", directory)
     monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda **kwargs: int(NOW.timestamp() * 1000))
     monkeypatch.setattr(main.binance_adapter, "get_klines", candles)
-    response = TestClient(main.app).get("/api/v1/coin-comparison/1027/bitcoin?interval=1h")
+    response = TestClient(main.app).get("/api/v1/coin-comparison/80/bitcoin?interval=1h")
     assert response.status_code == 200
     assert response.headers["cache-control"] == "public, max-age=5"
     body = response.json()
-    assert body["coin"] == {"id": "1027", "name": "Ethereum", "symbol": "ETH", "pair": "ETHUSDT"}
+    assert body["coin"] == {"id": "80", "name": "Ethereum", "symbol": "ETH", "pair": "ETHUSDT", "coinpaprika_id": "eth-ethereum"}
+    assert body["identity_mapping_verified"] is True
     assert body["bitcoin"]["pair"] == "BTCUSDT"
     assert body["interval"] == "1h"
     assert body["server_time_timestamp"] == NOW.isoformat()
@@ -217,17 +218,17 @@ def test_duplicate_ticker_identity_is_rejected_by_api(monkeypatch):
     main._COIN_COMPARISON_CACHE.clear()
     monkeypatch.setattr(main.coinlore_adapter, "get_coin_research", lambda asset_id: {
         "sections": {"quote": {"data": (
-            {"symbol": "ETH", "name": "Ethereum"} if asset_id == "1027"
+            {"symbol": "ETH", "name": "Ethereum"} if asset_id == "80"
             else {"symbol": "BTC", "name": "Bitcoin"}
         )}}
     })
     monkeypatch.setattr(main.coinlore_adapter, "get_directory", lambda **kwargs: {
-        "coins": [{"id": "1027", "symbol": "ETH", "name": "Ethereum"},
+        "coins": [{"id": "80", "symbol": "ETH", "name": "Ethereum"},
                   {"id": "9999", "symbol": "ETH", "name": "Wrapped Ethereum"}]
     } if kwargs["search"] == "ETH" else {"coins": [{"id": "90", "symbol": "BTC", "name": "Bitcoin"}]})
     response = TestClient(main.app).get("/api/v1/coin-comparison/1027/bitcoin")
     assert response.status_code == 409
-    assert response.json()["detail"]["data_status"] == "ambiguous_identity"
+    assert response.json()["detail"]["reason"] == "asset_resolution_failed"
 
 
 def test_provider_failure_is_unavailable_not_fabricated(monkeypatch):
@@ -237,12 +238,12 @@ def test_provider_failure_is_unavailable_not_fabricated(monkeypatch):
     main._COIN_COMPARISON_CACHE.clear()
     monkeypatch.setattr(main.coinlore_adapter, "get_coin_research", lambda asset_id: {
         "sections": {"quote": {"data": (
-            {"symbol": "ETH", "name": "Ethereum"} if asset_id == "1027"
+            {"symbol": "ETH", "name": "Ethereum"} if asset_id == "80"
             else {"symbol": "BTC", "name": "Bitcoin"}
         )}}
     })
     monkeypatch.setattr(main.coinlore_adapter, "get_directory", lambda **kwargs: {
-        "coins": [{"id": "1027", "symbol": "ETH", "name": "Ethereum"}] if kwargs["search"] == "ETH"
+        "coins": [{"id": "80", "symbol": "ETH", "name": "Ethereum"}] if kwargs["search"] == "ETH"
         else [{"id": "90", "symbol": "BTC", "name": "Bitcoin"}]
     })
     monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda **kwargs: int(NOW.timestamp() * 1000))
@@ -457,3 +458,42 @@ def test_invalid_timestamp_on_one_leg_is_excluded_and_gap_remains_visible():
     assert result["data_quality"]["synchronized_samples"] == 39
     assert result["data_quality"]["observed_max_gap_seconds"] >= 7200
     assert all(row["time"] != "not-a-date" for row in result["observations"])
+
+
+def test_identity_mapping_accepts_coinlore_id_and_coinpaprika_slug(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    main._COIN_COMPARISON_CACHE.clear()
+    monkeypatch.setattr(main.coinlore_adapter, "get_coin_research", lambda asset_id: {
+        "sections": {"quote": {"data": {"symbol": "ETH", "name": "Ethereum"}}}
+    })
+    monkeypatch.setattr(main.coinlore_adapter, "get_directory", lambda **kwargs: {
+        "coins": [{"id": "80", "symbol": "ETH", "name": "Ethereum"}]
+    } if kwargs["search"] == "ETH" else {
+        "coins": [{"id": "90", "symbol": "BTC", "name": "Bitcoin"}]
+    })
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda **kwargs: int(NOW.timestamp() * 1000))
+    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda pair, interval, limit, **kwargs:
+                        market(pair, [100+i for i in range(30)], interval=interval))
+    client = TestClient(main.app)
+    numeric = client.get("/api/v1/coin-comparison/80/bitcoin")
+    slug = client.get("/api/v1/coin-comparison/eth-ethereum/bitcoin")
+    assert numeric.status_code == slug.status_code == 200
+    assert numeric.json()["coin"]["id"] == slug.json()["coin"]["id"] == "80"
+    assert numeric.json()["coin"]["pair"] == slug.json()["coin"]["pair"] == "ETHUSDT"
+    assert slug.json()["coin"]["coinpaprika_id"] == "eth-ethereum"
+    assert slug.json()["identity_mapping_verified"] is True
+
+
+def test_unknown_identity_returns_unavailable_asset_resolution_failed(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    calls = []
+    monkeypatch.setattr(main.coinlore_adapter, "get_coin_research", lambda *args: calls.append(args))
+    response = TestClient(main.app).get("/api/v1/coin-comparison/not-a-verified-coin/bitcoin")
+    assert response.status_code == 409
+    assert response.json()["detail"]["status"] == "unavailable"
+    assert response.json()["detail"]["reason"] == "asset_resolution_failed"
+    assert calls == []
