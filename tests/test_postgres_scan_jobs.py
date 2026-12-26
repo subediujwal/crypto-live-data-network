@@ -118,3 +118,38 @@ def test_completed_futures_report_rehydrates_normalized_candles(stores):
     assert first.finish(job["scan_id"], report) is True
     result = first.get_result(job["scan_id"], now_ms=2)
     assert result["scan"]["results"][0]["candles"]["1h"]["data"][0]["close"] == 50000
+
+
+def test_checkpoint_candles_survive_stale_worker_recovery(stores):
+    first, second = stores
+    job, created = first.create_or_get(
+        {"scanner_type": "binance_usdm_futures"},
+        "pg-integration-checkpoint-recovery",
+    )
+    assert created is True
+    claimed = first.claim_next()
+    assert claimed is not None
+    checkpoint = {
+        "schema_version": 1,
+        "current_stage": "futures_scan",
+        "futures_scan": {
+            "results_by_symbol_delta": {
+                "ETHUSDT": {
+                    "exchange": "binance",
+                    "candles": {
+                        "1h": {
+                            "status": "complete",
+                            "data": [{"close": 3200, "close_time_ms": 10}],
+                        }
+                    },
+                }
+            }
+        },
+    }
+    assert first.checkpoint(job["scan_id"], checkpoint, {"stage": "candles"}) is True
+    recovery = second.recover_stale(stale_after=0)
+    assert recovery == {"requeued": 1, "failed": 0}
+    resumed = second.claim_next()
+    assert resumed is not None and resumed["scan_id"] == job["scan_id"]
+    restored = resumed["checkpoint"]["futures_scan"]["results_by_symbol"]
+    assert restored["ETHUSDT"]["candles"]["1h"]["data"][0]["close"] == 3200
