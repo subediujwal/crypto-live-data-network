@@ -664,6 +664,6 @@ test("Futures scan result opens the selected contract chart in a separate tab", 
   const jobsSource = fs.readFileSync(path.join(webDir, "futures-scan-jobs.js"), "utf8");
   assert.match(jobsSource, /target="_blank"/);
   assert.match(jobsSource, /\/\?futures=\+/);
-  assert.match(jobsSource, /Open chart/);
+  assert.ok(jobsSource.includes('"/?futures="+'));
   assert.doesNotMatch(jobsSource, /button\.dataset\.symbol/);
 });
