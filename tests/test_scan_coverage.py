@@ -105,7 +105,7 @@ def test_eligible_research_setup_requires_actual_eligibility_gate():
 
 def test_non_monotonic_stage_counts_fail_closed():
     scan = _scan()
-    scan["binance_pair_universe"]["valid_market_rows"] = 105
+    scan["binance_pair_universe"]["market_rows_received"] = 100
     import pytest
     with pytest.raises(ValueError, match="not monotonic"):
         build_scan_coverage(scan)
