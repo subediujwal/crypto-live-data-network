@@ -234,3 +234,18 @@ def test_private_memory_hidden_route_response_is_never_cached(monkeypatch):
     assert preflight.status_code == 200
     assert preflight.headers["cache-control"] == "no-store"
     assert preflight.headers["pragma"] == "no-cache"
+    mutation_preflight = client.options(
+        "/api/v1/private-memory/entries",
+        headers={
+            "Origin": "https://new-research-market-dashboard.onrender.com",
+            "Access-Control-Request-Method": "PATCH",
+            "Access-Control-Request-Headers": "content-type,x-cldn-memory-request",
+        },
+    )
+    assert mutation_preflight.status_code == 200
+    allowed_methods = mutation_preflight.headers.get("access-control-allow-methods", "")
+    allowed_headers = mutation_preflight.headers.get("access-control-allow-headers", "").lower()
+    assert "PATCH" in allowed_methods and "DELETE" in allowed_methods
+    assert "x-cldn-memory-request" in allowed_headers
+    assert mutation_preflight.headers["cache-control"] == "no-store"
+    assert mutation_preflight.headers["pragma"] == "no-cache"
