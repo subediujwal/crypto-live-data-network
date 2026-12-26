@@ -925,7 +925,7 @@ async function scannerRequest(path,options={}){
 }
 function scannerMessage(message){const node=$("scanner-job-message");if(node)node.textContent=message;}
 function scannerSetStatus(value){const node=$("scanner-job-status");if(node)node.textContent=value;}
-function scannerNumber(value){return Number.isFinite(Number(value))?Number(value).toLocaleString("en-US"):"—";}
+function scannerNumber(value){return value!==null&&value!==undefined&&Number.isFinite(Number(value))?Number(value).toLocaleString("en-US"):"—";}
 function renderScannerReport(report){
  const coverage=report.pair_scan_coverage||{};
  $("scanner-eligible").textContent=scannerNumber(coverage.eligible_pairs_discovered);
@@ -937,10 +937,10 @@ function renderScannerReport(report){
   const tech=row.technical_analysis||{};
   const tf=tech.timeframes||{};
   const rs=tech.relative_strength_vs_btc?.timeframes||{};
-  const rsValues=["1h","4h","1d"].map(key=>rs[key]?.relative_performance_pct).filter(value=>Number.isFinite(Number(value)));
+  const rsValues=["1h","4h","1d"].map(key=>rs[key]?.relative_performance_pct).filter(value=>value!==null&&value!==undefined&&Number.isFinite(Number(value)));
   const rsLabel=rsValues.length?(rsValues.reduce((a,b)=>a+Number(b),0)/rsValues.length).toFixed(2)+"%":"—";
   const bias=String(tech.directional_research_bias||"unavailable").toUpperCase();
-  const score=Number.isFinite(Number(row.ranking_score))?Number(row.ranking_score).toFixed(1):"—";
+  const score=row.ranking_score!==null&&row.ranking_score!==undefined&&Number.isFinite(Number(row.ranking_score))?Number(row.ranking_score).toFixed(1):"—";
   const trend=key=>safe(tf[key]?.analysis?.trend||tf[key]?.analysis?.market_structure||tf[key]?.status||"—");
   return '<tr><td><b>'+safe(row.symbol||"—")+'</b></td><td>'+safe(bias)+'</td><td>'+score+'</td><td>'+safe(rsLabel)+'</td><td>'+trend("15m")+'</td><td>'+trend("1h")+'</td><td>'+trend("4h")+'</td><td>'+trend("1d")+'</td><td>'+safe(tech.status||"unavailable")+'</td></tr>';
  }).join("");
