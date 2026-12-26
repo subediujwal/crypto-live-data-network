@@ -147,7 +147,7 @@ def test_private_authenticated_futures_scan_http_lifecycle_uses_mocked_runner(mo
         accepted = client.post(
             "/api/v1/scanner/futures/scan",
             params=params,
-            headers={**_basic(), "Idempotency-Key": "private-integration-001"},
+            headers={**_basic(), "X-Requested-With": "XMLHttpRequest", "Idempotency-Key": "private-integration-001"},
         )
         assert accepted.status_code == 202
         assert accepted.headers["cache-control"] == "no-store"
