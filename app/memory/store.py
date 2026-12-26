@@ -140,10 +140,15 @@ class GitHubEncryptedMemoryStore:
         encryption_key = os.getenv("AI_MEMORY_ENCRYPTION_KEY", "").strip()
         if not token or not encryption_key:
             raise MemoryStoreNotConfigured("Private memory storage has not been configured.")
-        repository = os.getenv(
-            "AI_MEMORY_GITHUB_REPOSITORY",
-            "subediujwal/crypto-live-data-network",
-        ).strip()
+        repository = os.getenv("AI_MEMORY_GITHUB_REPOSITORY", "").strip()
+        if not repository:
+            raise MemoryStoreNotConfigured(
+                "Set AI_MEMORY_GITHUB_REPOSITORY to a separate owner-controlled private repository."
+            )
+        if repository.casefold() == "subediujwal/crypto-live-data-network":
+            raise MemoryStoreNotConfigured(
+                "Private memory must use a separate repository, never the public project repository."
+            )
         branch = os.getenv("AI_MEMORY_GITHUB_BRANCH", "private-ai-memory-store").strip()
         path = os.getenv("AI_MEMORY_GITHUB_PATH", "private-memory/store.enc").strip()
         return cls(
