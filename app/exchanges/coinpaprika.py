@@ -6,7 +6,7 @@ and is subject to the provider's personal-use terms and attribution.
 """
 from __future__ import annotations
 
-from app.provider_data_use import guarded_transport
+from app.provider_data_use import guarded_transport, require_provider_clearance
 
 from datetime import datetime, timezone
 import json
@@ -76,6 +76,7 @@ class CoinPaprikaAdapter:
             return None
 
     def get_top_market_cap(self, *, limit: int = 100) -> dict:
+        require_provider_clearance("coinpaprika", CoinPaprikaDataError)
         if not isinstance(limit, int) or isinstance(limit, bool) or not 10 <= limit <= 100:
             raise ValueError("limit must be between 10 and 100")
         now = time.monotonic()
