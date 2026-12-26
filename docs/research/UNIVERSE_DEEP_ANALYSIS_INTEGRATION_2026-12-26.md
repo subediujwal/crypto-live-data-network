@@ -43,4 +43,11 @@ Implemented on feature branch `feat/universe-deep-analysis-api`, stacked on draf
 4. Add durable job/checkpoint persistence and resumable processing before claiming reliable 10,000-asset unattended scanning.
 5. Keep BUY/SELL conditional and non-executable; add historical backtesting and calibration before treating research scores as predictive.
 6. Add dashboard progress/history only after durable job semantics exist.
-\n\n## 2026-12-26 scanner job and coverage follow-up\n\n- The connected pipeline now emits the nine-stage measured coverage object in the full analyze report. The first-pass scan route reports only measured stages 1–5 and returns null for candle/analysis/final-verification stages.\n- Draft PR #143 adds a private SQLite-backed job API with checkpointed results and a single-process worker. It is not production-durable on Render Free's ephemeral filesystem; a persistent volume would require separate owner approval and may incur cost.\n- Final verification records `fresh_candle_refetch_complete` separately from the fact that a refetch was attempted. Coverage stage 8 requires complete fresh candles, live-verified same-venue trade and a valid conditional scenario. Stage 9 remains zero unless `signal_eligible` is explicitly true.\n- No live scan was run; provider flags remain disabled pending written provider-use clearance.\n
+
+
+## 2026-12-26 scanner job and coverage follow-up
+
+- The connected pipeline now emits the nine-stage measured coverage object in the full analyze report. The first-pass scan route reports only measured stages 1–5 and returns null for candle/analysis/final-verification stages.
+- Draft PR #143 adds a private SQLite-backed job API with checkpointed results and a single-process worker. It is not production-durable on Render Free's ephemeral filesystem; a persistent volume would require separate owner approval and may incur cost.
+- Final verification records `fresh_candle_refetch_complete` separately from the fact that a refetch was attempted. Coverage stage 8 requires complete fresh candles, live-verified same-venue trade and a valid conditional scenario. Stage 9 remains zero unless `signal_eligible` is explicitly true.
+- No live scan was run; provider flags remain disabled pending written provider-use clearance.
