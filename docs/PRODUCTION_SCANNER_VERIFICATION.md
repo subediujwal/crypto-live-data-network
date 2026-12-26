@@ -16,13 +16,13 @@ Status: **not executed**. This checklist applies only after explicit owner autho
 
 1. [ ] Call the documented health endpoint; record response body and UTC timestamp.
 2. [ ] Verify deployed SHA equals the CI-verified merge SHA using Render deploy metadata.
-3. [ ] Trigger one bounded read-only scan; record response and scan ID. Use the actual implemented endpoint—do not assume the proposed `/api/v1/scanner/scan` job endpoints exist.
-4. [ ] Poll the scan using the implemented status API; record state transitions and timestamps. If durable jobs have not been implemented, explicitly record that this test is not applicable and that requests are synchronous.
-5. [ ] Capture the full measured coverage JSON; verify all nine stages, provenance, and monotonicity.
+3. [ ] Trigger one bounded read-only scan with `POST /api/v1/scanner/scan`; cap `max_deep_candidates` at 1,000 and record response and scan ID.
+4. [ ] Poll `GET /api/v1/scanner/scans/{scan_id}` and retrieve `GET /api/v1/scanner/scans/{scan_id}/result`; record state transitions and timestamps. The current SQLite file is ephemeral on Render Free unless an authorized persistent path is configured.
+5. [ ] Capture the full measured Binance-native nine-stage coverage JSON; verify eligible pair counts, four-timeframe candle coverage, provenance, and monotonicity. Do not confuse discovered pairs with pairs having complete candles.
 6. [ ] Verify each directional candidate has fresh, completed, same-venue evidence and passes every actual eligibility gate. If no candidate qualifies, a truthful HOLD/no-setup result is acceptable.
 7. [ ] Verify at least one unavailable/insufficient-data case is represented honestly, or record why the bounded scan did not produce one.
 8. [ ] Test request-budget behavior only against the documented configured limits. Do not assume "first two succeed" unless the live rule is exactly two requests in that window.
-9. [ ] Test restart recovery only if durable scan jobs have been implemented and enabled; record checkpoint and resume evidence.
+9. [ ] Test restart recovery only after an authorized persistent SQLite path is configured; verify completed-candidate checkpoint reuse and in-flight candidate retry.
 10. [ ] Inspect the current website in a browser; record console errors and a screenshot.
 11. [ ] Compare API latest-scan data with what the frontend displays.
 12. [ ] Inspect provider logs/headers for rate-limit or ban responses and record measured request weight where the provider exposes it.
@@ -54,3 +54,6 @@ Record:
 ## Issue #139 handoff
 
 Attach the evidence record to issue #139 only after a real deployment verification has been executed. A checklist template without execution evidence must not be posted as a completed production report.
+
+
+Current implementation note: the scanner job discovers pairs directly from Binance exchangeInfo + 24h ticker metadata, processes up to 1,000 pairs per job in sequential 500-pair batches, and stops upstream requests after HTTP 403/418/429/451. No live scan has been executed; provider flags remain disabled and this checklist is still unexecuted.
