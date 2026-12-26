@@ -43,7 +43,7 @@ async function get(path,{timeoutMs=15000,retryAuth=true}={}){
   throw error;
  }finally{clearTimeout(timer);}
 }
-async function post(path,{timeoutMs=15000,headers={}}={}){
+async function post(path,{timeoutMs=15000,headers={},retryAuth=true}={}){
  const controller=new AbortController();
  const duration=Math.max(1000,Number(timeoutMs)||15000);
  const timer=setTimeout(()=>controller.abort(),duration);
@@ -52,6 +52,9 @@ async function post(path,{timeoutMs=15000,headers={}}={}){
   let body={};try{body=await response.json();}catch{}
   if(!response.ok){
    const detail=body.detail;
+   if(retryAuth&&response.status===401&&detail?.error==="scanner_owner_auth_required"){
+    if(await ensureScannerOwnerLogin())return post(path,{timeoutMs,headers,retryAuth:false});
+   }
    const message=detail?.error||detail?.message||(typeof detail==="string"?detail:"Request failed (HTTP "+response.status+")");
    const error=new Error(message);error.status=response.status;error.activeScan=detail?.active_scan;throw error;
   }
@@ -61,7 +64,6 @@ async function post(path,{timeoutMs=15000,headers={}}={}){
   throw error;
  }finally{clearTimeout(timer);}
 }
-
 async function loadHealth(){try{const [health,quality]=await Promise.all([get("/api/v1/health"),get("/api/v1/data-quality")]);$("api-health").textContent=health.status.toUpperCase();$("venue-count").textContent=quality.sources_configured;$("network-status").textContent="API online";$("status-copy").textContent=quality.message||"Source status loaded. Review each feed's limitations.";}catch(e){$("network-status").textContent="API unavailable";$("api-health").textContent="Unavailable";$("status-copy").textContent=e.message;}}
 
 const HOURLY_RESEARCH_URL="/api/v1/research/hourly/latest";
