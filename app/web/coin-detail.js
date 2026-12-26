@@ -19,16 +19,52 @@ function init(){
  document.addEventListener("click",onClick,true);document.addEventListener("keydown",onKey,true);window.addEventListener("popstate",onHistory);window.addEventListener("hashchange",onHistory);
  if(location.hash.startsWith("#coin/")){const id=location.hash.slice(6);if(/^\d{1,20}$/.test(id))open(id,"","",false);}
 }
+function rowDetails(row){
+ const id=row.dataset.coinId||row.dataset.homeAsset||row.dataset.assetId||"";
+ const symbol=(row.dataset.symbol||row.querySelector(".pair,.home-asset-name small")?.textContent||"").trim().split(/\\s+/)[0].toUpperCase();
+ const name=(row.dataset.name||row.querySelector(".coin-name,.home-asset-name b")?.textContent||"").trim();
+ return {id:String(id),symbol,name};
+}
+async function resolveCoinLoreId({id,symbol,name}){
+ if(/^\\d{1,20}$/.test(id))return id;
+ if(!symbol)throw new Error("This provider row has no symbol; the CoinLore asset ID cannot be resolved safely.");
+ const query=new URLSearchParams({search:symbol,page:"1",limit:"100"});
+ const result=await get("/api/v1/coins?"+query.toString());
+ const rows=Array.isArray(result.coins)?result.coins:[];
+ const exactSymbol=rows.filter(coin=>String(coin.symbol||"").toUpperCase()===symbol);
+ const exactName=exactSymbol.filter(coin=>String(coin.name||"").trim().toLowerCase()===name.toLowerCase());
+ const matches=exactName.length?exactName:exactSymbol;
+ if(matches.length!==1||!/^\\d{1,20}$/.test(String(matches[0]?.id||""))){
+  throw new Error(matches.length>1?"Multiple CoinLore assets share this ticker; no profile was guessed.":"No exact CoinLore asset match was found; the profile was not guessed.");
+ }
+ return String(matches[0].id);
+}
+async function openFromRow(row){
+ const details=rowDetails(row);
+ if(/^\\d{1,20}$/.test(details.id)){open(details.id,details.symbol,details.name);return;}
+ const request=++state.request;
+ state.id="resolving";state.symbol=details.symbol;state.name=details.name;state.profile=null;state.signal=null;
+ const drawer=$("coin-detail-drawer"),overlay=$("coin-detail-overlay");
+ drawer.inert=false;drawer.setAttribute("aria-hidden","false");drawer.classList.add("open");overlay.classList.add("open");
+ $("cd-title").textContent=details.name||details.symbol||"Coin details";
+ $("cd-subtitle").textContent="Resolving provider identity · no ticker-only guess";
+ $("cd-body").innerHTML='<div class="cd-note">Matching this provider asset to an exact CoinLore ID…</div>';
+ $("cd-close").focus();
+ try{
+  const id=await resolveCoinLoreId(details);
+  if(request!==state.request)return;
+  open(id,details.symbol,details.name);
+ }catch(error){
+  if(request!==state.request)return;
+  $("cd-body").innerHTML='<div class="cd-note cd-warning">'+esc(error.message)+'</div><p class="cd-meta">The profile was not opened because provider IDs must match exactly. Try the Global Coin Search catalogue, which uses numeric CoinLore IDs.</p>';
+ }
+}
 function onClick(e){
  const row=e.target.closest("[data-coin-id],[data-home-asset],[data-asset-id]");if(!row)return;
- const id=row.dataset.coinId||row.dataset.homeAsset||row.dataset.assetId;if(!/^\d{1,20}$/.test(String(id||"")))return;
- e.preventDefault();e.stopImmediatePropagation();
- const symbol=(row.dataset.symbol||row.querySelector(".pair,.home-asset-name small")?.textContent||"").trim().split(/\s+/)[0].toUpperCase();
- const name=(row.dataset.name||row.querySelector(".coin-name,.home-asset-name b")?.textContent||"").trim();
- open(String(id),symbol,name);
+ e.preventDefault();e.stopImmediatePropagation();openFromRow(row);
 }
 function onKey(e){
- if(state.id===null&&(e.key==="Enter"||e.key===" ")){const row=e.target.closest?.("[data-coin-id],[data-home-asset],[data-asset-id]");if(row){const id=row.dataset.coinId||row.dataset.homeAsset||row.dataset.assetId;if(/^\d{1,20}$/.test(String(id||""))){e.preventDefault();e.stopImmediatePropagation();const symbol=(row.dataset.symbol||row.querySelector(".pair,.home-asset-name small")?.textContent||"").trim().split(/\s+/)[0].toUpperCase();const name=(row.dataset.name||row.querySelector(".coin-name,.home-asset-name b")?.textContent||"").trim();open(String(id),symbol,name);return;}}}
+ if(state.id===null&&(e.key==="Enter"||e.key===" ")){const row=e.target.closest?.("[data-coin-id],[data-home-asset],[data-asset-id]");if(row){e.preventDefault();e.stopImmediatePropagation();openFromRow(row);return;}}
  const d=$("coin-detail-drawer");if(!d||d.inert)return;
  if(e.key==="Escape"){e.preventDefault();close();return;}
  if(e.key==="Tab"){const a=[...d.querySelectorAll('a[href],button:not([disabled])')];if(!a.length)return;const first=a[0],last=a[a.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
@@ -69,14 +105,14 @@ function renderSection(p,key,title){
 }
 function renderSignal(){
  if(!state.signal)return '<div class="cd-note">No verified Binance USDT pair mapping is enabled for this asset. No trading pair is guessed.</div>';
- const s=state.signal,sig=String(s.signal||"HOLD").toUpperCase(),eligible=s.signal_eligible===true,label=!eligible?"WATCHLIST":(sig==="BUY"||sig==="SELL"?sig+" SETUP":sig);
+ const s=state.signal,sig=String(s.signal||"HOLD").toUpperCase(),scenario=s.scenarios&&typeof s.scenarios==="object"&&s.scenarios[s.signal_direction],conditional=Boolean((sig==="BUY"||sig==="SELL")&&s.research_status==="conditional_scenario"&&scenario&&s.current_market?.live_verified===true&&s.execution_enabled===false),label=conditional?"CONDITIONAL "+sig+" SCENARIO":(sig==="HOLD"?"HOLD / WATCHLIST":"WATCHLIST");
  const reasons=[...(Array.isArray(s.reasons)?s.reasons:[]),...(Array.isArray(s.limitations)?s.limitations:[]),...(Array.isArray(s.data_quality?.reasons)?s.data_quality.reasons:[])];
  const current=s.current_market||{};
  const tfs=Array.isArray(s.timeframes)?s.timeframes:[];
  const tfRows=tfs.map(tf=>{const a=tf.analysis||{},unavailable=tf.data_status==="unavailable";return '<tr><th>'+esc(tf.timeframe||"—")+'</th><td>'+esc(unavailable?"UNAVAILABLE":tf.data_status||"unknown")+'</td><td>'+esc(fmt(a.ema_20??a.ema20))+'</td><td>'+esc(fmt(a.ema_50??a.ema50))+'</td><td>'+esc(fmt(a.ema_200??a.ema200))+'</td><td>'+esc(fmt(a.rsi_14??a.rsi14))+'</td><td>'+esc(fmt(a.macd_histogram))+'</td><td>'+esc(fmt(a.atr_14??a.atr14))+'</td></tr>'+(unavailable&&tf.error?'<tr><td colspan="8">'+esc(tf.error)+'</td></tr>':"");}).join("");
  const evidence=s.evidence&&typeof s.evidence==="object"?Object.entries(s.evidence).map(([direction,item])=>'<div class="cd-card"><b>'+esc(direction)+' evidence · '+esc(item.score??"—")+'</b><p class="cd-meta">Trend votes '+esc(item.trend_votes??"—")+' · momentum votes '+esc(item.momentum_votes??"—")+' · structure confirmations '+esc(item.structure_confirmations??"—")+' · conflicts '+esc(item.structure_conflicts??"—")+'</p></div>').join(""):"";
  const scenarios=s.scenarios&&typeof s.scenarios==="object"?Object.entries(s.scenarios).filter(([,v])=>v&&typeof v==="object").map(([direction,v])=>'<div class="cd-card"><b>'+esc(direction)+' conditional scenario</b><p class="cd-meta">Entry reference '+esc(fmt(v.entry_reference_range?.low))+' – '+esc(fmt(v.entry_reference_range?.high))+' · trigger '+esc(fmt(v.entry_reference_range?.trigger))+' · invalidation '+esc(fmt(v.invalidation_level))+'</p><p class="cd-meta">Targets '+esc((v.targets||[]).map(fmt).join(" / ")||"—")+' · R/R '+esc(v.risk_reward?.target_1??"—")+' / '+esc(v.risk_reward?.target_2??"—")+'</p><p>'+esc(v.activation_condition||"Conditional; no order is placed.")+'</p><p class="cd-meta">'+esc(v.methodology||"")+'</p></div>').join(""):"";
- return '<div class="cd-card"><b>'+esc(label)+'</b><p class="cd-meta">'+esc(state.symbol+"USDT")+' · research_status: '+esc(s.research_status||"not supplied")+' · signal_eligible: '+esc(s.signal_eligible===true?"true":s.signal_eligible===false?"false":"not supplied")+'</p><p>'+(!eligible?"This result is WATCHLIST only. signal_eligible is not true; no actionable BUY/SELL is displayed.":"Conditional research only; no order is placed.")+'</p><p class="cd-meta">Reference price '+esc(fmt(current.price))+' '+esc(current.quote_currency||"")+' · event '+esc(time(current.source_timestamp))+' · received '+esc(time(current.received_at))+' · trade age '+esc(current.freshness_age_ms===undefined?"—":fmt(current.freshness_age_ms)+"ms")+' · receipt age '+esc(current.receipt_age_ms===undefined?"—":fmt(current.receipt_age_ms)+"ms")+'</p></div>'+
+ return '<div class="cd-card"><b>'+esc(label)+'</b><p class="cd-meta">'+esc(state.symbol+"USDT")+' · research_status: '+esc(s.research_status||"not supplied")+' · live trade verified: '+esc(current.live_verified===true?"yes":"no")+' · execution enabled: no</p><p>'+(conditional?"A conditional research scenario only. It is inactive until its stated completed-candle trigger is met; this is not an active entry instruction and no order is placed.":"No verified conditional setup is available. Treat this pair as HOLD / WATCHLIST; missing or stale evidence is never promoted to a trade.")+'</p><p class="cd-meta">Reference price '+esc(fmt(current.price))+' '+esc(current.quote_currency||"")+' · event '+esc(time(current.source_timestamp))+' · received '+esc(time(current.received_at))+' · trade age '+esc(current.freshness_age_ms===undefined?"—":fmt(current.freshness_age_ms)+"ms")+' · receipt age '+esc(current.receipt_age_ms===undefined?"—":fmt(current.receipt_age_ms)+"ms")+'</p></div>'+
  (tfRows?'<div class="cd-card"><b>Signal timeframe evidence</b><div style="overflow-x:auto"><table class="cd-table"><thead><tr><th>TF</th><th>Status</th><th>EMA20</th><th>EMA50</th><th>EMA200</th><th>RSI14</th><th>MACD hist</th><th>ATR14</th></tr></thead><tbody>'+tfRows+'</tbody></table></div></div>':"")+
  (evidence?'<div class="cd-section"><h4>Evidence scores · not probabilities</h4>'+evidence+'</div>':"")+
  (scenarios?'<div class="cd-section"><h4>Conditional levels · inactive until trigger</h4>'+scenarios+'</div>':"")+
