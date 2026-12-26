@@ -294,7 +294,7 @@ def get_binance_futures_research(
         }, headers=headers) from exc
 
 
-@app.get("/api/v1/data-quality", tags=["data"], response_model=DataQualityResponse)
+@app.get("/api/v1/data-quality", tags=["data"], response_model=DataQualityResponse, response_model_exclude_none=True)
 def data_quality() -> dict:
     return {
         "status": "configured_not_checked", "live_verified": False, "sources_configured": 7,
