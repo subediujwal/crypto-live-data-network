@@ -196,3 +196,17 @@ def test_public_job_metadata_includes_scanner_type_without_exposing_payload(tmp_
     public = store.get(job["scan_id"])
     assert public["scanner_type"] == "binance_usdm_futures"
     assert "payload" not in public
+
+
+def test_worker_heartbeat_does_not_overwrite_detailed_scanner_progress(tmp_path):
+    store = ScanJobStore(str(tmp_path / "heartbeat-progress.sqlite3"))
+    job, _ = store.create_or_get({"scanner_type": "binance_usdm_futures"})
+    store.claim_next()
+    expected = {"stage": "fetching_1h", "completed": 17, "total": 50, "weight_used": 76}
+    assert store.checkpoint(
+        job["scan_id"],
+        {"schema_version": 1, "current_stage": "futures_scan"},
+        expected,
+    )
+    assert store.heartbeat(job["scan_id"])
+    assert store.get(job["scan_id"])["progress"] == expected
