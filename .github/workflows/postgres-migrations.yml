@@ -7,6 +7,10 @@ on:
       - 'migrations/postgres/**'
       - 'scripts/migrate_scan_jobs.py'
       - 'pyproject.toml'
+      - 'app/scan_jobs.py'
+      - 'app/postgres_scan_jobs.py'
+      - 'tests/test_postgres_scan_jobs.py'
+      - 'app/main.py'
       - '.github/workflows/postgres-migrations.yml'
   pull_request:
     branches: [main, 'fix/**', 'feat/**']
@@ -44,9 +48,11 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install PostgreSQL migration dependency
-        run: python -m pip install -e ".[postgres]"
+        run: python -m pip install -e ".[dev,postgres]"
       - name: Apply migrations
         run: python -m scripts.migrate_scan_jobs
+      - name: Run PostgreSQL store concurrency integration tests
+        run: pytest -q tests/test_postgres_scan_jobs.py
       - name: Verify schema, constraints, and idempotent rerun
         run: |
           python -m scripts.migrate_scan_jobs
