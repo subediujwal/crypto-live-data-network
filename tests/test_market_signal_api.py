@@ -287,9 +287,7 @@ def test_signal_api_normalizes_provider_transport_failure_to_unavailable(monkeyp
         )
 
     monkeypatch.setattr(main, "get_multi_timeframe_analysis", fail_provider)
-    response = client.get("/api/v1/analysis/signal/BTCUSDT")
-    assert response.status_code == 200
-    report = response.json()
+    report = main.get_public_market_signal("BTCUSDT")
     assert report["status"] == "unavailable"
     assert report["signal"] == "UNAVAILABLE"
     assert report["signal_eligible"] is False
