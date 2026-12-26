@@ -400,6 +400,13 @@ def run_usdm_futures_backtest(
         number = _finite(value)
         if number is None or number < minimum:
             raise ValueError(f"{name} must be finite and within its allowed range.")
+    initial_equity = float(initial_equity)
+    fee_bps_per_side = float(fee_bps_per_side)
+    slippage_bps_per_side = float(slippage_bps_per_side)
+    risk_per_trade = float(risk_per_trade)
+    max_leverage = float(max_leverage)
+    stop_atr_multiple = float(stop_atr_multiple)
+    target_r_multiple = float(target_r_multiple)
     if risk_per_trade > 0.05:
         raise ValueError("risk_per_trade cannot exceed 5%.")
     if max_leverage > 2.0:
