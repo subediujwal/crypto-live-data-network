@@ -13,7 +13,6 @@ def test_corrupt_scan_database_is_quarantined_and_startup_fails_scanner_closed(t
     database.write_bytes(corrupt_bytes)
 
     monkeypatch.setenv("SCAN_JOB_STORAGE", "sqlite")
-    monkeypatch.setenv("SCAN_JOB_STORAGE", "sqlite")
     monkeypatch.setenv("SCAN_JOB_DB_PATH", str(database))
     monkeypatch.setattr(main, "_scan_job_store", None)
     monkeypatch.setattr(main, "_scan_job_worker", None)
@@ -28,7 +27,10 @@ def test_corrupt_scan_database_is_quarantined_and_startup_fails_scanner_closed(t
     with sqlite3.connect(database) as connection:
         assert connection.execute("SELECT version FROM scan_job_schema").fetchone()[0] == 3
 
-    quarantined = list(tmp_path.glob("scan_jobs.sqlite3.corrupt-*"))
+    quarantined = [
+        path for path in tmp_path.glob("scan_jobs.sqlite3.corrupt-*")
+        if not path.name.endswith(("-wal", "-shm"))
+    ]
     assert len(quarantined) == 1
     assert quarantined[0].read_bytes() == corrupt_bytes
 
@@ -110,7 +112,10 @@ def test_corrupt_sqlite_wal_and_shm_sidecars_are_quarantined_together(tmp_path, 
 
     assert store is not None
     assert worker is None
-    quarantined = list(tmp_path.glob("scan_jobs.sqlite3.corrupt-*"))
+    quarantined = [
+        path for path in tmp_path.glob("scan_jobs.sqlite3.corrupt-*")
+        if not path.name.endswith(("-wal", "-shm"))
+    ]
     assert len(quarantined) == 1
     assert quarantined[0].read_bytes() == b"corrupt sqlite database"
     assert Path(f"{quarantined[0]}-wal").read_bytes() == b"wal sidecar"
