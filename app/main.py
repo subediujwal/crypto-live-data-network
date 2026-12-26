@@ -211,15 +211,19 @@ def _generate_hourly_research_snapshot() -> dict:
     }
 
 
-def _build_and_record_hourly_report() -> dict:
-    report = _generate_hourly_research_snapshot()
+def _record_hourly_report(report: dict) -> None:
     with _hourly_research_lock:
         _hourly_research_history.append(_hourly_research_history_entry(report))
         del _hourly_research_history[:-24]
-    return report
 
 
-_hourly_research_job = BackgroundReport(_build_and_record_hourly_report)
+def _new_hourly_research_job() -> BackgroundReport:
+    return BackgroundReport(
+        lambda: _generate_hourly_research_snapshot(), on_publish=_record_hourly_report
+    )
+
+
+_hourly_research_job = _new_hourly_research_job()
 
 
 def _stale_hourly_report(report: dict, age: float) -> dict:

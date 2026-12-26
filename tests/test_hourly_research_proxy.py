@@ -36,7 +36,7 @@ def _private_headers(monkeypatch):
 
 
 def _reset_cache(monkeypatch):
-    monkeypatch.setattr(main, "_hourly_research_job", main.BackgroundReport(main._build_and_record_hourly_report))
+    monkeypatch.setattr(main, "_hourly_research_job", main._new_hourly_research_job())
     monkeypatch.setattr(main, "_hourly_research_history", [])
     monkeypatch.setattr(main, "_hourly_force_refresh_last_started_at", {})
 

@@ -1494,3 +1494,10 @@ Known gaps:
 - Files: `app/background_job.py`, `app/main.py`, `tests/test_background_job.py`, `tests/test_hourly_research_proxy.py`, `docs/reviews/2026-12-26-claude-background-research.md`.
 - Local: `python -m pytest -q tests/test_background_job.py` — 3 passed. API tests NOT RUN locally (FastAPI unavailable); see the branch's GitHub Actions run.
 - Not merged, not deployed, live site not verified. Limitations and next steps are in the review document.
+
+
+## 2026-12-26 — Watchdog for stuck hourly research runs (Claude, PR #150)
+
+- Files: `app/background_job.py`, `app/main.py`, `tests/test_background_job.py`, `tests/test_hourly_research_proxy.py`, review document.
+- A run older than 10 minutes is abandoned and replaced; at most 2 abandoned threads.
+- Limitation: a hang holding a shared lock can also hang the replacement. Not load tested, not merged, not deployed.

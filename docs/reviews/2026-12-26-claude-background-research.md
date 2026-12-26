@@ -10,7 +10,10 @@ request waits up to 25 s, then returns 503 with `Retry-After: 15`.
 
 ## Limitations
 - State is process-local and lost on restart. Multiple processes would each generate.
-- No watchdog: a generation that never returns blocks later refreshes.
+- A run older than 10 minutes is abandoned on the next request and replaced; its late
+  result is discarded. At most 2 abandoned threads are kept. A hang that holds a shared
+  lock (for example a `TTLCache` per-key load) can also hang the replacement, so
+  provider timeouts remain the first defence.
 - A run where every market fails still replaces an older good report (unchanged behaviour).
 - Overlaps PRs #117, #118 and #121, which edit the same function. Pick one before merging.
 
