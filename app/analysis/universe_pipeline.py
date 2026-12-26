@@ -1,7 +1,7 @@
 """End-to-end technical screening for a prefiltered venue-liquidity shortlist.
 
 The caller owns provider access and supplies a candle-fetch callback. This module
-keeps candidate selection bounded, validates every 1h/4h/1d bundle through the
+keeps candidate selection bounded, validates every 15m/1h/4h/1d bundle through the
 strict technical analyzer, and never emits a trade signal.
 """
 from __future__ import annotations
