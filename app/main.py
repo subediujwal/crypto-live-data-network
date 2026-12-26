@@ -1475,7 +1475,23 @@ def _analyze_market_universe_impl(
                 "scan_snapshot": scan,
                 "completed_results": [],
             }, {"stage": "deep_analysis", "completed": 0, "total": max_deep_candidates})
-    candidates = scan.get("candidates") if isinstance(scan, dict) else []
+    pair_universe = scan.get("binance_pair_universe") if isinstance(scan, dict) else None
+    pair_rows = pair_universe.get("pairs") if isinstance(pair_universe, dict) else None
+    if isinstance(pair_rows, list):
+        candidates = [
+            {
+                **pair,
+                "asset_id": pair.get("base_asset"),
+                "name": pair.get("base_asset"),
+                "venue": "binance",
+                "liquidity_rank": index,
+                "ticker_snapshot_received_at": (scan.get("venue_snapshot") or {}).get("received_at"),
+            }
+            for index, pair in enumerate(pair_rows, start=1)
+            if isinstance(pair, dict)
+        ]
+    else:
+        candidates = scan.get("candidates") if isinstance(scan, dict) else []
     if not isinstance(candidates, list):
         candidates = []
     candle_bundles: dict[str, list[dict]] = {}
@@ -1815,7 +1831,7 @@ def analyze_market_universe(
     quote_asset: str = Query(default="USDT", min_length=2, max_length=10),
     min_quote_volume: float = Query(default=1_000_000, gt=0, le=1_000_000_000_000),
     min_market_cap_usd: float | None = Query(default=None, gt=0, le=1_000_000_000_000_000),
-    max_deep_candidates: int = Query(default=5, ge=1, le=10),
+    max_deep_candidates: int = Query(default=500, ge=1, le=500),
     universe_limit: int = Query(default=10_000, ge=1, le=10_000),
 ) -> dict:
     """Run the synchronous research endpoint; durable jobs use the same core pipeline."""
