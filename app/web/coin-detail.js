@@ -60,11 +60,14 @@ async function openFromRow(row){
  }
 }
 function onClick(e){
- const timeframe=e.target.closest("[data-cd-timeframe]");if(timeframe){e.preventDefault();e.stopImmediatePropagation();const interval=timeframe.dataset.cdTimeframe;if(["5m","15m","1h","4h","1d","7d","30d"].includes(interval)&&interval!==state.comparisonInterval){state.comparisonInterval=interval;state.comparison=null;state.comparisonError=null;render();loadComparison(state.id,state.request);}return;}
+ // Preserve native navigation and modified/new-tab clicks on links inside asset rows.
+ if(e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+ if(e.target.closest("a[href],button,input,select,textarea,[contenteditable='true']"))return;
  const row=e.target.closest("[data-coin-id],[data-home-asset],[data-asset-id]");if(!row)return;
  e.preventDefault();e.stopImmediatePropagation();openFromRow(row);
 }
 function onKey(e){
+ if(e.target.closest?.("a[href],button,input,select,textarea,[contenteditable='true']"))return;
  if(state.id===null&&(e.key==="Enter"||e.key===" ")){const row=e.target.closest?.("[data-coin-id],[data-home-asset],[data-asset-id]");if(row){e.preventDefault();e.stopImmediatePropagation();openFromRow(row);return;}}
  const d=$("coin-detail-drawer");if(!d||d.inert)return;
  if(e.key==="Escape"){e.preventDefault();close();return;}
@@ -80,12 +83,38 @@ function open(id,symbol,name,push=true){
 }
 function close(update=true){const d=$("coin-detail-drawer");if(!d||d.inert)return;d.classList.remove("open");$("coin-detail-overlay").classList.remove("open");d.inert=true;d.setAttribute("aria-hidden","true");state.request++;state.id=null;if(update&&location.hash.startsWith("#coin/"))history.replaceState(history.state,"",location.pathname+location.search);}
 async function get(url){const r=await fetch(url,{cache:"no-store",headers:{Accept:"application/json"}});const b=await r.json().catch(()=>null);if(!r.ok)throw new Error(typeof b?.detail==="string"?b.detail:b?.detail?.error||b?.detail?.message||"HTTP "+r.status);return b;}
+const verifiedSignalAssetNames = Object.freeze({BTC:"Bitcoin",ETH:"Ethereum",BNB:"BNB",XRP:"XRP",SOL:"Solana"});
+async function resolveVerifiedSignalPair(id, quote){
+ const assetId=String(id||"");
+ const symbol=String(quote?.symbol||"").trim().toUpperCase();
+ const name=String(quote?.name||"").trim();
+ const expectedName=verifiedSignalAssetNames[symbol];
+ // Require the provider's own identity to agree with the requested numeric ID.
+ if(!/^\d{1,20}$/.test(assetId)||String(quote?.id??"")!==assetId||!expectedName||name.toLowerCase()!==expectedName.toLowerCase())return null;
+ const params=new URLSearchParams({search:symbol,page:"1",limit:"20"});
+ const result=await get("/api/v1/coins?"+params.toString());
+ const rows=Array.isArray(result?.coins)?result.coins:[];
+ // CoinLore search is capped at 20. A full page is not a complete uniqueness proof.
+ if(rows.length===0||rows.length>=20)return null;
+ const sameSymbol=rows.filter(item=>String(item?.symbol||"").trim().toUpperCase()===symbol);
+ const exact=sameSymbol.filter(item=>String(item?.id||"")===assetId&&String(item?.name||"").trim().toLowerCase()===expectedName.toLowerCase());
+ if(exact.length!==1)return null;
+ return symbol+"USDT";
+}
 async function load(id,n){
  try{
   state.profile=await get("/api/v1/coin-research/"+encodeURIComponent(id));if(n!==state.request)return;
   const quote=obj(getSection(state.profile,"quote")?.data),profileData=obj(getSection(state.profile,"profile")?.data);
   state.symbol=String(pick(quote,["symbol"])||pick(profileData,["symbol"])||state.symbol||"").toUpperCase();
-  const pair=state.symbol+"USDT";if(allowedSignals.has(pair)){try{state.signal=await get("/api/v1/analysis/signal/"+pair);}catch(e){state.signal={signal:"HOLD",signal_eligible:false,research_status:"unavailable",limitations:[e.message]};}}
+  const pair=await resolveVerifiedSignalPair(id,quote);
+  if(pair){
+   try{
+    const signal=await get("/api/v1/analysis/signal/"+pair);
+    state.signal=signal?.symbol===pair&&signal?.exchange==="binance"&&signal?.product_type==="spot"
+     ?signal
+     :{signal:"UNAVAILABLE",signal_eligible:false,research_status:"unavailable",limitations:["Signal response did not confirm the exact Binance Spot pair."]};
+   }catch(e){state.signal={signal:"UNAVAILABLE",signal_eligible:false,research_status:"unavailable",limitations:[e.message]};}
+  }else state.signal={signal:"UNAVAILABLE",signal_eligible:false,research_status:"unavailable",limitations:["No exact CoinLore ID, symbol and canonical-name match is available for a supported Binance Spot pair."]};
   if(n===state.request){render();loadComparison(id,n);}
  }catch(e){if(n==state.request)$("cd-body").innerHTML='<div class="cd-note cd-error">Coin profile unavailable: '+esc(e.message)+'</div>';}
 }
