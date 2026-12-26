@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from app.analysis.indicators import analyze_candles
 from app.analysis.analyst import TIMEFRAMES, build_analyst_report
 from app.analysis.market_signal import build_market_signal_report
+from app.analysis.universe_scanner import screen_spot_universe
 from app.cache import TTLCache
 from app.security import AccessControlMiddleware
 from app.request_budget import GlobalRequestBudgetMiddleware
@@ -40,6 +41,7 @@ bybit_adapter = BybitAdapter()
 kraken_adapter = KrakenAdapter()
 coinpaprika_adapter = CoinPaprikaAdapter()
 coinlore_adapter = CoinLoreAdapter()
+UNIVERSE_SCAN_BINANCE_ENABLED = os.getenv("UNIVERSE_SCAN_BINANCE_ENABLED", "false").strip().lower() == "true"
 _ANALYST_FETCH_EXECUTOR = ThreadPoolExecutor(max_workers=24)
 ANALYST_CANDLE_LIMIT = 250
 ANALYST_MAX_TRADE_AGE_SECONDS = 30
@@ -1205,3 +1207,113 @@ def get_request_budget_metrics(request: Request):
         content=middleware.snapshot(),
         headers={"Cache-Control": "no-store"},
     )
+
+
+@app.post("/api/v1/research/universe/scan", tags=["market universe"])
+def scan_market_universe(
+    quote_asset: str = Query(default="USDT", min_length=2, max_length=10),
+    min_quote_volume: float = Query(default=1_000_000, gt=0, le=1_000_000_000_000),
+    min_market_cap_usd: float = Query(default=5_000_000, gt=0, le=1_000_000_000_000_000),
+    max_candidates: int = Query(default=100, ge=1, le=500),
+) -> dict:
+    """Screen the already-cached Top 10,000 universe against one gated Binance Spot snapshot.
+
+    This endpoint is owner-only and provider-disabled by default. It never
+    starts the expensive CoinLore refresh implicitly and never issues signals.
+    """
+    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
+        raise HTTPException(status_code=404, detail="Not found.")
+    if not UNIVERSE_SCAN_BINANCE_ENABLED:
+        raise HTTPException(status_code=503, detail={
+            "status": "provider_access_disabled",
+            "provider": "binance_spot",
+            "message": (
+                "Universe screening against Binance is disabled until the owner "
+                "has resolved provider permission and explicitly enables "
+                "UNIVERSE_SCAN_BINANCE_ENABLED."
+            ),
+            "live_scan_performed": False,
+        })
+
+    asset_snapshot = coinlore_adapter.get_cached_top_market_cap()
+    if asset_snapshot is None:
+        refresh = coinlore_adapter.refresh_status()
+        raise HTTPException(status_code=202, detail={
+            "status": "asset_universe_not_ready",
+            "message": (
+                "A complete fresh CoinLore Top 10,000 snapshot is required. "
+                "Use the explicit Top 10,000 refresh action, then retry this scan."
+            ),
+            "refresh_status": refresh,
+            "live_scan_performed": False,
+        })
+
+    assets = asset_snapshot.get("coins")
+    if (
+        asset_snapshot.get("partial") is True
+        or not isinstance(assets, list)
+        or len(assets) != 10_000
+        or asset_snapshot.get("limit") != 10_000
+    ):
+        raise HTTPException(status_code=503, detail={
+            "status": "asset_universe_incomplete",
+            "message": "The cached asset universe is not a validated complete 10,000-row snapshot.",
+            "discovered_asset_count": len(assets) if isinstance(assets, list) else 0,
+            "live_scan_performed": False,
+        })
+
+    try:
+        venue_snapshot = binance_adapter.get_spot_universe_snapshot()
+        report = screen_spot_universe(
+            assets,
+            venue_snapshot.get("markets", []),
+            venue_snapshot.get("tickers", []),
+            venue="binance",
+            quote_asset=quote_asset,
+            min_quote_volume=min_quote_volume,
+            min_market_cap_usd=min_market_cap_usd,
+            max_candidates=max_candidates,
+            snapshot_received_at=venue_snapshot.get("received_at"),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ExchangeDataError as exc:
+        status = exc.status_code if exc.status_code in (403, 418, 429, 451) else 503
+        headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
+        raise HTTPException(status_code=status, detail={
+            "status": "venue_snapshot_unavailable",
+            "provider": "binance_spot",
+            "error": str(exc),
+            "upstream_status": exc.status_code,
+            "retry_after": exc.retry_after,
+            "live_scan_performed": False,
+        }, headers=headers) from exc
+
+    report["asset_universe"] = {
+        "source": asset_snapshot.get("source"),
+        "source_url": asset_snapshot.get("source_url"),
+        "discovered_asset_count": len(assets),
+        "received_at": asset_snapshot.get("received_at"),
+        "cache_age_seconds": asset_snapshot.get("cache_age_seconds"),
+        "data_status": asset_snapshot.get("data_status"),
+    }
+    report["venue_snapshot"] = {
+        "source": venue_snapshot.get("source"),
+        "market_source_url": venue_snapshot.get("market_source_url"),
+        "ticker_source_url": venue_snapshot.get("ticker_source_url"),
+        "received_at": venue_snapshot.get("received_at"),
+        "cache_status": venue_snapshot.get("cache_status"),
+        "cache_age_seconds": venue_snapshot.get("cache_age_seconds"),
+        "request_count": venue_snapshot.get("request_count"),
+        "data_status": venue_snapshot.get("data_status"),
+    }
+    report["api_contract"] = {
+        "endpoint": "/api/v1/research/universe/scan",
+        "access": "private_mode_only",
+        "provider_access_default": "disabled",
+        "asset_universe": "cached_complete_coinlore_top_10000_only",
+        "venue": "binance_spot",
+        "execution_enabled": False,
+        "deep_technical_analysis": "not_run",
+    }
+    return report
