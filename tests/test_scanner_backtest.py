@@ -112,3 +112,28 @@ def test_backtest_rejects_insufficient_history_and_benchmark_misalignment():
     report = backtest.run_walk_forward_backtest(candles, benchmark, symbol="TESTUSDT", interval="1h")
     assert report["status"] == "invalid_data"
     assert report["data_quality"]["minimum_alignment_pct"] == 95.0
+
+
+def test_backtest_stop_gap_fills_at_worse_open(monkeypatch):
+    candles = _candles()
+    benchmark = _candles()
+    signal_index = 200
+    candles[signal_index + 1].update({"open": 100.0, "high": 101.0, "low": 99.0, "close": 100.0})
+    gap_bar = candles[signal_index + 2]
+    gap_bar.update({"open": 90.0, "high": 91.0, "low": 89.0, "close": 90.0})
+
+    monkeypatch.setattr(
+        backtest,
+        "_signal",
+        lambda rows, indicators, benchmark_by_close, index: (
+            {"score": 80, "atr": 2.0, "relative_strength_pct": 1.0, "relative_volume": 1.5, "rsi": 60}
+            if index == signal_index else None
+        ),
+    )
+    report = backtest.run_walk_forward_backtest(candles, benchmark, symbol="TESTUSDT", interval="1h")
+    trade = next(item for item in report["trades"] if item["signal_index"] == signal_index)
+
+    assert trade["exit_reason"] == "stop_loss"
+    assert trade["stop_gap_fill"] is True
+    assert trade["exit_price"] < trade["stop_price"]
+    assert trade["exit_price"] < gap_bar["open"]
