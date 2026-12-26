@@ -95,12 +95,12 @@ class CoinGeckoAdapter:
             return catalogue
 
     def get_top_market_cap(self, *, limit: int = 10) -> dict:
-        require_provider_data_use("coingecko", CoinGeckoDataError)
         """Return the ten largest crypto assets by CoinGecko market-cap rank.
 
         Values are aggregated provider observations, not exchange-specific trades.
         Successful results are cached briefly to protect the free API quota.
         """
+        require_provider_data_use("coingecko", CoinGeckoDataError)
         if limit != 10:
             raise ValueError("limit must be exactly 10")
         now = time.monotonic()
