@@ -2441,6 +2441,45 @@ def get_scanner_provider_cooldown(response: Response):
     }
 
 
+@app.get("/api/v1/scanner/futures/cooldown", tags=["market universe"])
+def get_usdm_futures_provider_cooldown(response: Response):
+    """Return the persisted USD-M Futures provider cooldown without contacting Binance."""
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
+        raise HTTPException(status_code=404, detail="Not found.")
+    if not BINANCE_USDM_FUTURES_SCAN_ENABLED or not BINANCE_USDM_FUTURES_DATA_USE_CLEARED:
+        raise HTTPException(status_code=503, detail={
+            "status": "provider_access_disabled",
+            "message": "USD-M Futures cooldown status is available only after both private owner/data-use gates are enabled.",
+            "live_scan_performed": False,
+        })
+    store, _ = _require_scan_job_store()
+    try:
+        cooldown = store.get_provider_cooldown("binance_futures")
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail={
+            "status": "provider_cooldown_state_unavailable",
+            "message": "The saved Binance USD-M Futures cooldown could not be checked; automatic scanning is paused.",
+        }) from exc
+    if not cooldown:
+        return {
+            "active": False,
+            "retry_after_seconds": 0,
+            "provider": "binance_usdm_futures",
+        }
+    remaining = max(
+        0,
+        (int(cooldown["cooldown_until_ms"]) - int(time.time() * 1000) + 999) // 1000,
+    )
+    return {
+        "active": remaining > 0,
+        "retry_after_seconds": remaining,
+        "upstream_status": cooldown.get("status_code"),
+        "provider": "binance_usdm_futures",
+    }
+
+
 @app.post("/api/v1/scanner/scan", tags=["market universe"], status_code=202)
 def create_scanner_job(
     request: Request,
