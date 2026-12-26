@@ -1,3 +1,9 @@
+## Render Free durability (official docs checked)
+
+- https://render.com/docs/free confirms Free web-service filesystems are ephemeral and local SQLite is lost on restart/redeploy/spin-down; Free web services cannot attach persistent disks.
+- Free Postgres is 1 GB, expires after 30 days and has no backups; Free Key Value is in-memory only and loses state on restart.
+- Therefore do not describe current SQLite jobs/cooldowns as durable or restart-safe. Do not provision a 30-day database as a permanent solution. Any replacement must be free, non-expiring, privacy-safe and allowed by provider terms.
+
 # Provider-use rights blocker — current handoff
 
 - Official Binance API Market Data Terms v1.0 updated 2026-12-04: https://bin.bnbstatic.com/static/cms/cg08ou2ak0tn7mcplvfg/file/357e770240217327e18cb0709bffb5012253c00efaa7b52eb96add4d2fdb99c9.pdf . Terms govern derived charts/models/indicators; include CC BY-NC-SA 4.0, limited research/non-commercial scope, prohibition on hosting/repackaging/reselling datasets or derivative feeds, attribution/share-alike for redistributed derivative works and strict rate-limit/automated access requirements.
