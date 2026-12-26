@@ -1,3 +1,4 @@
+import json
 import pytest
 from fastapi import HTTPException, Response
 from starlette.requests import Request
@@ -109,7 +110,7 @@ def test_scanner_post_accepts_allowlisted_owner_action_header(monkeypatch):
         "Origin": "https://new-research-market-dashboard.onrender.com",
         "Sec-Fetch-Site": "same-site",
     })
-    result = _invoke(request)
+    result = json.loads(_invoke(request).body)
 
     assert result["scanner_type"] == "binance_usdm_futures"
     assert result["created"] is False
