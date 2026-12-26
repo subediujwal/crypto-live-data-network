@@ -10,8 +10,7 @@ def _snapshot(direction="BUY", decision_close=None):
     bullish = direction == "BUY"
     blocks = {}
     for timeframe, interval in (("15m", STEP), ("1h", 4 * STEP), ("4h", 16 * STEP)):
-        close_time = decision_close - (decision_close % interval)
-        close_time -= 1
+        close_time = decision_close if timeframe == "15m" else decision_close - (decision_close % interval) - 1
         blocks[timeframe] = {
             "close_time_ms": close_time,
             "quality_report": {"status": "valid"},
