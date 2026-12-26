@@ -66,18 +66,8 @@ def _closed_rows(market: dict, interval_seconds: int) -> dict[str, dict]:
 CONTIGUITY_TOLERANCE_SECONDS = 1.0
 
 
-def _observed_max_gap_seconds(rows: list[dict]) -> float:
-    """Maximum positive adjacent gap across the full sorted synchronized series."""
-    stamps = [_timestamp(row.get("time")) for row in rows]
-    gaps = [
-        (right - left).total_seconds()
-        for left, right in zip(stamps, stamps[1:])
-        if left is not None and right is not None and right > left
-    ]
-    return max(gaps, default=0.0)
-
-
-def _latest_run_max_gap_seconds(rows: list[dict]) -> float:
+def _max_gap_seconds(rows: list[dict]) -> float:
+    """Maximum positive adjacent timestamp gap in the supplied ordered rows."""
     stamps = [_timestamp(row.get("time")) for row in rows]
     gaps = [
         (right - left).total_seconds()
@@ -192,10 +182,10 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
         }
         for key in common
     ]
-    observed_max_gap = _observed_max_gap_seconds(synchronized_rows)
+    observed_max_gap = _max_gap_seconds(synchronized_rows)
     rows = _latest_contiguous_run(synchronized_rows, interval_seconds)
     discarded = len(synchronized_rows) - len(rows)
-    latest_run_max_gap = _latest_run_max_gap_seconds(rows)
+    latest_run_max_gap = _max_gap_seconds(rows)
     coin_latest_close = coin_rows[common[-1]]["close_time"]
     btc_latest_close = btc_rows[common[-1]]["close_time"]
     coin_age = (current - coin_latest_close).total_seconds()
