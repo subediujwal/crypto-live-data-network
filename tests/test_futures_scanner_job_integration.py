@@ -84,9 +84,9 @@ def test_private_authenticated_futures_scan_http_lifecycle_uses_mocked_runner(mo
                 "ruleset_version": "integration-test-v1",
                 "coverage": {
                     "signals_buy": 1,
-                    "signals_sell": 2,
-                    "signals_wait": 3,
-                    "unavailable": 4,
+                    "signals_sell": 0,
+                    "signals_wait": 1,
+                    "unavailable": 1,
                 },
                 "results": [
                     {
@@ -199,11 +199,11 @@ def test_private_authenticated_futures_scan_http_lifecycle_uses_mocked_runner(mo
             "status": "partial",
             "generated_at": "2026-12-26T00:00:00+00:00",
             "decision": "integration-test-v1",
-            "candidate_count": 3,
+            "candidate_count": 1,
             "buy_count": 1,
-            "sell_count": 2,
-            "wait_count": 3,
-            "unavailable_count": 4,
+            "sell_count": 0,
+            "wait_count": 1,
+            "unavailable_count": 1,
             "scan_status": "partial",
             "signal_status": "partial",
         }
