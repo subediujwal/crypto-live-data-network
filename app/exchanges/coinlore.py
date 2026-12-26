@@ -485,6 +485,7 @@ class CoinLoreAdapter:
                     raise CoinLoreDataError("CoinLore asset directory contained no valid assets.")
                 catalogue_received_at = datetime.now(timezone.utc).isoformat()
                 self._directory_assets_cache = (time.monotonic(), assets, catalogue_received_at)
+                self._directory_catalogue_stats = None
                 catalogue_cache_status = "fresh"
                 catalogue_cache_age = 0
 
