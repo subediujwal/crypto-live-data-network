@@ -35,3 +35,11 @@ to an arbitrary ticker. Unknown or mismatched identifiers return
 The Binance pair names in this table are the explicit supported Spot USDT symbols.
 The application still treats an exchange-side rejection or unavailable candle
 request as unavailable; this table alone is not a live market-data assertion.
+
+
+## Regression coverage
+
+- Frontend verifies exact CoinPaprika slug → CoinLore ID resolution and then requires the same slug/ID/name/symbol tuple before returning a Binance pair.
+- Backend comparison API accepts either exact provider identifier and asserts both resolve to the same CoinLore ID and Binance pair.
+- Unknown identifiers and mismatched identities return `asset_resolution_failed` before provider requests are made.
+- Keep the frontend allowlist and `app/analysis/coin_identity.py` rows synchronized; do not expand either list from symbol-only matches.
