@@ -221,3 +221,20 @@ def test_insufficient_completed_candle_sample_returns_hold():
     assert report["signal"] == "HOLD"
     assert report["timeframes"][0]["data_status"] == "unavailable"
     assert report["scenarios"]["bullish"] is None
+
+
+
+def test_signal_eligibility_contract_is_boolean_and_matches_directional_signal():
+    eligible = build_market_signal_report("BTCUSDT", _report("bullish"))
+    assert "signal_eligible" in eligible
+    assert isinstance(eligible["signal_eligible"], bool)
+    assert eligible["signal_eligible"] is True
+    assert eligible["signal"] in ("BUY", "SELL")
+    assert eligible["reason"] is None
+
+    ineligible = build_market_signal_report("BTCUSDT", _report("bullish", missing="1d"))
+    assert "signal_eligible" in ineligible
+    assert isinstance(ineligible["signal_eligible"], bool)
+    assert ineligible["signal_eligible"] is False
+    assert ineligible["signal"] == "HOLD"
+    assert ineligible["reason"]
