@@ -90,7 +90,7 @@ async function resolveVerifiedSignalPair(id, quote){
  const name=String(quote?.name||"").trim();
  const expectedName=verifiedSignalAssetNames[symbol];
  // Require the provider's own identity to agree with the requested numeric ID.
- if(!/^\\d{1,20}$/.test(assetId)||String(quote?.id??"")!==assetId||!expectedName||name.toLowerCase()!==expectedName.toLowerCase())return null;
+ if(!/^\d{1,20}$/.test(assetId)||String(quote?.id??"")!==assetId||!expectedName||name.toLowerCase()!==expectedName.toLowerCase())return null;
  const params=new URLSearchParams({search:symbol,page:"1",limit:"20"});
  const result=await get("/api/v1/coins?"+params.toString());
  const rows=Array.isArray(result?.coins)?result.coins:[];
@@ -107,15 +107,19 @@ async function load(id,n){
   const quote=obj(getSection(state.profile,"quote")?.data),profileData=obj(getSection(state.profile,"profile")?.data);
   state.symbol=String(pick(quote,["symbol"])||pick(profileData,["symbol"])||state.symbol||"").toUpperCase();
   state.name=String(pick(quote,["name"])||pick(profileData,["name"])||state.name||"");
-  const pair=await resolveVerifiedSignalPair(id,quote);
+  let pair=null;
+  try{pair=await resolveVerifiedSignalPair(id,quote);}
+  catch(e){state.signal={unavailable:true,error:"Could not verify this asset's provider identity: "+(e?.message||"directory lookup failed")};}
   if(n!==state.request)return;
-  if(pair&&allowedSignals.has(pair)){
-   try{
-    const report=await get("/api/v1/analysis/signal/"+pair);
-    if(String(report?.symbol||"").toUpperCase()!==pair)throw new Error("The signal API returned a different or unverified market symbol.");
-    state.signal=report;
-   }catch(e){state.signal={unavailable:true,error:e?.message||"Signal research request failed."};}
-  }else state.signal={unsupported:true};
+  if(!state.signal?.unavailable){
+   if(pair&&allowedSignals.has(pair)){
+    try{
+     const report=await get("/api/v1/analysis/signal/"+pair);
+     if(String(report?.symbol||"").toUpperCase()!==pair)throw new Error("The signal API returned a different or unverified market symbol.");
+     state.signal=report;
+    }catch(e){state.signal={unavailable:true,error:e?.message||"Signal research request failed."};}
+   }else state.signal={unsupported:true};
+  }
   if(n===state.request)render();
  }catch(e){if(n==state.request)$("cd-body").innerHTML='<div class="cd-note cd-error">Coin profile unavailable: '+esc(e.message)+'</div>';}
 }
