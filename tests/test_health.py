@@ -15,6 +15,44 @@ def test_health_reports_application_ok_but_market_data_partially_configured():
     assert body["timestamp"]
 
 
+def test_readiness_returns_503_when_scan_store_is_not_initialized(monkeypatch):
+    from app import main
+    monkeypatch.setattr(main, "_scan_job_store", None)
+    response = client.get("/api/v1/ready")
+    assert response.status_code == 503
+    assert response.json()["detail"] == {
+        "status": "not_ready", "component": "scan_job_storage"
+    }
+
+
+def test_readiness_returns_ready_when_scan_store_is_reachable(monkeypatch):
+    from app import main
+
+    class ReadyStore:
+        def check_ready(self):
+            return True
+
+    monkeypatch.setattr(main, "_scan_job_store", ReadyStore())
+    response = client.get("/api/v1/ready")
+    assert response.status_code == 200
+    assert response.json()["status"] == "ready"
+    assert response.json()["component"] == "scan_job_storage"
+
+
+def test_readiness_hides_storage_connection_errors(monkeypatch):
+    from app import main
+
+    class BrokenStore:
+        def check_ready(self):
+            raise OSError("connection string contains private credentials")
+
+    monkeypatch.setattr(main, "_scan_job_store", BrokenStore())
+    response = client.get("/api/v1/ready")
+    assert response.status_code == 503
+    assert "credentials" not in response.text
+    assert "connection string" not in response.text
+
+
 def test_data_quality_does_not_claim_live_data():
     response = client.get("/api/v1/data-quality")
     assert response.status_code == 200
