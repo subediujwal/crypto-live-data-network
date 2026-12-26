@@ -2581,7 +2581,15 @@ def _require_scanner_post_csrf(request: Request) -> None:
     if request.headers.get("X-Requested-With") != "XMLHttpRequest":
         raise HTTPException(status_code=403, detail="A same-origin scanner action header is required.")
     origin = request.headers.get("Origin")
-    if origin and origin.rstrip("/") not in ALLOWED_CORS_ORIGINS:
+    same_origin = False
+    if origin:
+        try:
+            request_url = request.url
+            request_origin = f"{request_url.scheme}://{request_url.netloc}"
+            same_origin = origin.rstrip("/") == request_origin.rstrip("/")
+        except (AttributeError, ValueError):
+            same_origin = False
+    if origin and origin.rstrip("/") not in ALLOWED_CORS_ORIGINS and not same_origin:
         raise HTTPException(status_code=403, detail="Cross-origin scanner requests are not allowed.")
     if request.headers.get("Sec-Fetch-Site", "").lower() == "cross-site":
         raise HTTPException(status_code=403, detail="Cross-site scanner requests are not allowed.")
