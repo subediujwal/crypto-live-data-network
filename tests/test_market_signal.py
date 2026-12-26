@@ -105,7 +105,7 @@ def test_bearish_levels_use_resistance_above_live_trade_and_nearest_support():
 def test_missing_timeframe_returns_hold_without_scenario():
     report = build_market_signal_report("BTCUSDT", _report("bullish", missing="1d"))
     assert report["signal"] == "HOLD"
-    assert report["research_status"] == "no_opportunity"
+    assert report["research_status"] == "insufficient_data"
     assert report["scenarios"] == {"bullish": None, "bearish": None}
     assert report["data_quality"]["candle_coverage"] == "incomplete"
 
@@ -221,3 +221,18 @@ def test_insufficient_completed_candle_sample_returns_hold():
     assert report["signal"] == "HOLD"
     assert report["timeframes"][0]["data_status"] == "unavailable"
     assert report["scenarios"]["bullish"] is None
+
+
+
+def test_signal_eligible_contract_is_boolean_and_requires_complete_evidence():
+    eligible = build_market_signal_report("BTCUSDT", _report("bullish"))
+    assert "signal_eligible" in eligible
+    assert isinstance(eligible["signal_eligible"], bool)
+    assert eligible["signal_eligible"] is True
+    assert eligible["signal"] in {"BUY", "SELL"}
+
+    insufficient = build_market_signal_report("BTCUSDT", _report("bullish", missing="1d"))
+    assert isinstance(insufficient["signal_eligible"], bool)
+    assert insufficient["signal_eligible"] is False
+    assert insufficient["research_status"] == "insufficient_data"
+    assert insufficient["signal"] not in {"BUY", "SELL"}
