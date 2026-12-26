@@ -346,12 +346,12 @@ def test_owner_session_cookie_is_not_secure_only_in_explicit_local_development(m
     monkeypatch.setenv("APP_ACCESS_MODE", "public")
     monkeypatch.setenv("SCANNER_SESSION_SECRET", SESSION_SECRET)
     monkeypatch.setenv("SCANNER_OWNER_PASSWORD", OWNER_PASSWORD)
-    with TestClient(main.app, base_url="http://testserver") as client:
+    with TestClient(main.app, base_url="http://localhost") as client:
         response = client.post(
             "/api/v1/scanner/auth/login",
             json={"password": OWNER_PASSWORD},
             headers={
-                "Origin": "http://testserver",
+                "Origin": "http://localhost",
                 "X-Requested-With": "XMLHttpRequest",
             },
         )
