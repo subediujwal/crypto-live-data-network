@@ -1,3 +1,13 @@
+## Exact-head CI confirmation — 2026-12-26
+
+- [x] Branch head a76b1e5f5b41ea6a09b44b1f65c8959a719f73c2: Tests runs 51965325066 and 51965322664 passed.
+- [x] Futures integration run 51965325077 passed: 54 focused tests and full 663 backend suite.
+- [x] PostgreSQL migrations run 51965325093 passed: migrations, SQLite/PostgreSQL outage/concurrency, schema constraints and idempotent rerun.
+- [x] Frontend: 46 tests passed; coin comparison: 53 passed; JS syntax passed.
+- [ ] Owner review and explicit approval of PR #235 then #236; no production merge/deploy.
+
+---
+
 ## Private AI memory follow-up blockers — 2026-12-26
 
 - [x] Review PR #116 encrypted store/API/UI design and runtime private-repository guard.
