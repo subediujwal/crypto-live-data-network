@@ -1756,3 +1756,11 @@ The stale recovery PR was found to be based eight commits behind current main, s
 - Added readiness metadata tests for SQLite and external DB, plus UI warning regression tests.
 - Exact code-head CI succeeded: Tests run 51969028990; Futures integration 51969028933; PostgreSQL migrations 51969028904. Duplicate push Tests 51969027081 and migration run 51969027100 also succeeded.
 - Closed duplicate stale PR #225 in favor of canonical recovery PR #235. No merge or production deploy.
+
+
+## 2026-12-26 — provider data-use status API/UI
+
+- Expanded /api/v1/data-quality to expose root and per-provider data_use_status separately from connectivity freshness. CoinPaprika free personal-only/no redistribution; CoinLore clarification required; Coinbase/Binance/Bybit not cleared; Kraken not reviewed.
+- Homepage status card now displays the data-use warning together with source/connectivity state.
+- Intermediate malformed escaped newline caused CI failures; corrected in source. Final exact head a1bf4df97344da02e97d6b25d226d8039c7438e7 passed: 669 backend (6 skipped), 53 coin-comparison, 57 focused Futures + full backend, 51 PostgreSQL migration/outage/concurrency/schema/idempotency tests; frontend and JS syntax steps passed.
+- No live provider calls, env changes, merges or deploys.
