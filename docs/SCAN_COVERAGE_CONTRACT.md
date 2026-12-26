@@ -22,7 +22,7 @@ The scanner must report counts as measured funnel stages, not marketing claims. 
     "4_eligible_pairs_discovered": {"count": null, "method": "unique pairs after stablecoin, leveraged-token and duplicate exclusions", "measured_at": null},
     "5_pairs_included_in_scan": {"count": null, "max_pairs": 10000, "measured_at": null},
     "6_complete_candles": {"count": null, "timeframes": ["15m", "1h", "4h", "1d"], "min_candles": 200, "measured_at": null},
-    "7_successfully_analyzed": {"count": null, "batch_size": 500, "max_pairs_per_job": 10000, "measured_at": null},
+    "7_successfully_analyzed": {"count": null, "batch_size": 500, "max_pairs_per_job": 1000, "measured_at": null},
     "8_passed_final_verification": {"count": null, "fresh_refetch": true, "verification_exchange": "binance_spot", "measured_at": null},
     "9_eligible_research_setups": {"count": null, "eligibility_gate": "signal_eligible_true", "measured_at": null}
   },
