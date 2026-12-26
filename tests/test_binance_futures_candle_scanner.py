@@ -379,24 +379,31 @@ def test_completed_checkpoint_keeps_one_final_report_copy_only():
 
 
 
-def test_ticker_freshness_is_rechecked_during_sequential_scan():
-    ticks = iter([0.0, 0.0, 100.0])
+def test_ticker_freshness_is_snapshotted_once_before_slow_sequential_scan():
+    # Simulate a scan that takes 100 seconds, beyond the 90-second ticker
+    # freshness threshold. The ranked ticker snapshot remains valid for this
+    # scan; candle finality is independently checked for every response.
+    ticks = iter([0.0, 100.0])
     markets = [market("BTCUSDT", "BTC"), market("ETHUSDT", "ETH")]
     tickers = [ticker("BTCUSDT"), ticker("ETHUSDT")]
     adapter = FakeFuturesAdapter(markets, tickers, kline_rows=kline())
     report = BinanceFuturesCandleScanner(
-        adapter, request_weight_budget=45, max_pairs=2, candle_limit=30,
+        adapter, request_weight_budget=48, max_pairs=2, candle_limit=30,
         max_ticker_age_ms=90_000, monotonic_clock=lambda: next(ticks),
     ).scan()
 
-    assert report["status"] == "partial"
-    freshness = report["universe"]["coverage"]["ticker_freshness_during_scan"]
-    assert freshness["selected_fresh"] == 1
-    assert freshness["selected_stale"] == 1
+    assert report["status"] == "complete"
+    freshness = report["universe"]["coverage"]["ticker_freshness_at_scan_start"]
+    assert freshness["selected_fresh"] == 2
+    assert freshness["selected_stale"] == 0
+    assert freshness["scan_elapsed_ms"] == 100_000
+    assert "evaluated once" in freshness["interpretation"]
+    assert [params["symbol"] for path, params in adapter.calls if path == "/fapi/v1/klines"] == [
+        "BTCUSDT", "BTCUSDT", "BTCUSDT", "ETHUSDT", "ETHUSDT", "ETHUSDT",
+    ]
     eth = next(row for row in report["results"] if row["symbol"] == "ETHUSDT")
-    assert eth["ticker_status"] == "stale"
-    assert all(section["status"] == "not_requested_ticker_unavailable" for section in eth["candles"].values())
-    assert [params["symbol"] for path, params in adapter.calls if path == "/fapi/v1/klines"] == ["BTCUSDT"] * 3
+    assert eth["ticker_status"] == "fresh"
+    assert all(section["status"] == "available" for section in eth["candles"].values())
 
 
 
