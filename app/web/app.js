@@ -23,8 +23,8 @@ document.addEventListener("error",event=>{
 async function get(path,{timeoutMs=15000}={}){const controller=new AbortController();const duration=Math.max(1000,Number(timeoutMs)||15000);const timer=setTimeout(()=>controller.abort(),duration);try{const r=await fetch(API+path,{cache:"no-store",headers:{Accept:"application/json"},signal:controller.signal});let body={};try{body=await r.json();}catch{}if(!r.ok){const detail=body.detail;const retryAfter=Number(r.headers.get("Retry-After")||detail?.retry_after_seconds||detail?.retry_after||body.retry_after_seconds||0);const message=detail?.error||detail?.message||(typeof detail==="string"?detail:"Request failed (HTTP "+r.status+")");const error=new Error(retryAfter>0?message+" Retry in "+retryAfter+" seconds.":message);error.status=r.status;error.retryAfter=retryAfter;error.setup=detail?.setup;throw error;}return body;}catch(error){if(error?.name==="AbortError")throw new Error("Request timed out after "+Math.round(duration/1000)+" seconds.");throw error;}finally{clearTimeout(timer);}}
 async function loadHealth(){try{const [health,quality]=await Promise.all([get("/api/v1/health"),get("/api/v1/data-quality")]);$("api-health").textContent=health.status.toUpperCase();$("venue-count").textContent=quality.sources_configured;$("network-status").textContent="API online";$("status-copy").textContent=quality.message||"Source status loaded. Review each feed's limitations.";}catch(e){$("network-status").textContent="API unavailable";$("api-health").textContent="Unavailable";$("status-copy").textContent=e.message;}}
 
-const HOURLY_RESEARCH_URL="/api/v1/research/hourly/latest";
-const HOURLY_HISTORY_URL="/api/v1/research/hourly/history";
+const HOURLY_RESEARCH_URL="https://raw.githubusercontent.com/subediujwal/crypto-live-data-network/main/docs/research/latest.json";
+const HOURLY_HISTORY_URL="https://raw.githubusercontent.com/subediujwal/crypto-live-data-network/main/docs/research/history.json";
 let hourlyResearchLoading=false;
 let hourlyResearchLoaded=false;
 function researchDate(value){
@@ -35,14 +35,20 @@ function renderHourlyResearch(report){
  const generated=report.generated_at?new Date(report.generated_at):null;
  const validDate=generated&&!Number.isNaN(generated.getTime());
  const ageMs=validDate?Date.now()-generated.getTime():Infinity;
- const next=validDate?new Date(generated.getTime()+3600000):null;
- $("research-generated-at").textContent=researchDate(report.generated_at)+" (local time)";
- $("research-next-at").textContent=next?researchDate(next.toISOString())+(Date.now()>next.getTime()?" · overdue":""):"Not available";
- const state=ageMs>2*3600000?"REPORT STALE":ageMs>75*60000?"SCHEDULE DELAYED":String(report.status||"unknown").toUpperCase();
- $("research-status").textContent=state+" · "+(report.reports||[]).length+"/"+(report.coverage||[]).length+" markets";
+ const attemptTime=report.started_at||report.generated_at;
  const errors=Array.isArray(report.errors)?report.errors:[];
- const statusCopy=report.status==="completed"?"Latest scheduled research completed.":report.status==="partial"?"Partial research run: some markets could not be retrieved.":"The latest scheduled run could not retrieve market research.";
- $("research-message").textContent=statusCopy+(ageMs>75*60000?" The hourly schedule appears overdue; the last saved report remains visible.":"");
+ const httpStatuses=[...new Set(errors.map(error=>String(error.error||"").match(/HTTP Error (\d{3})/)?.[1]).filter(Boolean))];
+ const httpStatusLabel=httpStatuses.length?"HTTP "+httpStatuses.join(", HTTP "):errors.length?"HTTP status not recorded":"No HTTP errors recorded";
+ $("research-generated-at").textContent=researchDate(attemptTime)+" (last attempt · local time)";
+ $("research-next-at").textContent="Manual only · no automatic schedule";
+ const failed=report.status==="unavailable"||(errors.length>0&&(report.reports||[]).length===0);
+ const state=failed?"LAST ATTEMPT FAILED":ageMs>2*3600000?"REPORT STALE":String(report.status||"unknown").toUpperCase();
+ $("research-status").textContent=state+" · "+httpStatusLabel+" · "+(report.reports||[]).length+"/"+(report.coverage||[]).length+" markets";
+ const statusCopy=failed?"Last attempt failed.":report.status==="completed"?"Last attempt completed.":report.status==="partial"?"Last attempt partially completed.":"Last attempt status is unknown.";
+ const failureDetails=errors.map(error=>safe(error.symbol)+": "+safe(error.error||"Failure reason not recorded")).join(" · ");
+ const displayedLimitations=Array.isArray(report.limitations)?report.limitations.filter(item=>!/hourly GitHub Actions schedule|displayed next time/i.test(String(item))):[];
+ displayedLimitations.push("The current repository publisher is manual-only; no automatic hourly schedule is active.");
+ $("research-message").textContent=statusCopy+" "+httpStatusLabel+"."+(failureDetails?" Failure details: "+failureDetails:"")+(ageMs>2*3600000?" The saved attempt is more than two hours old.":"");
  const cards=(report.reports||[]).map(item=>{
   const analysis=item.technical_analysis||{};
   const quality=item.data_quality||{};
@@ -54,37 +60,32 @@ function renderHourlyResearch(report){
   const rsi=Number(analysis.rsi_14), momentum=Number(analysis.momentum_pct?.["20_candles"]);
   const trend=String(analysis.trend||"unknown").replace(/_/g," ");
   const breakout=String(analysis.breakout||"not available").replace(/_/g," ");
-  const structure=String(analysis.market_structure||"not available").replace(/_/g," ");
   const candleTime=researchDate(candles.received_at);
   const eventTime=trade?.source_timestamp?researchDate(trade.source_timestamp):"No verified trade timestamp";
   return '<article class="research-card"><div class="research-card-head"><div><b>'+safe(item.request?.symbol||"Unknown pair")+'</b><small>Binance Spot · '+safe(item.request?.timeframe||"1h")+' candles</small></div><span class="research-pill '+(verified?"verified":"unverified")+'">'+(verified?"TRADE VERIFIED":"TRADE UNVERIFIED")+'</span></div><strong class="research-price">'+fmt(price,"USDT")+'</strong><small class="research-price-label">'+priceLabel+'</small><div class="research-metrics"><div><span>TREND</span><b>'+safe(trend)+'</b></div><div><span>RSI · 14</span><b>'+(Number.isFinite(rsi)?rsi.toFixed(1):"—")+'</b></div><div><span>20-CANDLE MOMENTUM</span><b class="'+(momentum>0?"positive":momentum<0?"negative":"")+'">'+(Number.isFinite(momentum)?(momentum>0?"+":"")+momentum.toFixed(2)+"%":"—")+'</b></div><div><span>BREAKOUT</span><b>'+safe(breakout)+'</b></div></div><div class="research-card-foot"><span>Trade event: '+safe(eventTime)+'</span><span>Candles received: '+safe(candleTime)+'</span><span>Historical candle analysis · not a prediction</span></div></article>';
  }).join("");
- $("research-results").innerHTML=cards||'<div class="empty">No successful market reports in this run.</div>';
- if(errors.length){
-  const failed=errors.map(error=>safe(error.symbol)+": "+safe(error.error)).join(" · ");
-  $("research-message").textContent+=" Failed markets: "+failed;
- }
- $("research-provenance").textContent="Generated "+researchDate(report.generated_at)+" · Source: Binance Spot public REST API · 1h OHLCV · "+(report.requested_candles||100)+" candles per pair · "+(report.reports||[]).length+" successful / "+errors.length+" unavailable. Candle data is historical and never marked live-verified. "+(report.limitations||[]).join(" ");
+ $("research-results").innerHTML=cards||'<div class="empty">No successful market reports in this attempt.</div>';
+ $("research-provenance").textContent="Attempt started "+researchDate(attemptTime)+" · report generated "+researchDate(report.generated_at)+" · "+httpStatusLabel+" · Source: Binance Spot public REST API · 1h OHLCV · "+(report.requested_candles||100)+" candles per pair · "+(report.reports||[]).length+" successful / "+errors.length+" unavailable. Candle data is historical and never marked live-verified. "+displayedLimitations.join(" ");
 }
 async function loadHourlyResearch(force=false){
  if(hourlyResearchLoading||(!force&&hourlyResearchLoaded))return;
  hourlyResearchLoading=true;
  try{
   const stamp=Date.now();
-  const report=await get(HOURLY_RESEARCH_URL+"?t="+stamp,{timeoutMs:90000});
-  if(report.report_type!=="hourly_market_research"||!Array.isArray(report.reports))throw new Error("Research report has an unsupported format.");
+  const report=await get(HOURLY_RESEARCH_URL+"?t="+stamp,{timeoutMs:30000});
+  if(report.report_type!=="hourly_market_research"||!Array.isArray(report.reports))throw new Error("Saved research report has an unsupported format.");
   renderHourlyResearch(report);
   try{
    const history=await get(HOURLY_HISTORY_URL+"?t="+stamp,{timeoutMs:30000});
    const runs=Array.isArray(history.reports)?history.reports.slice(-6).reverse():[];
-   $("research-history").innerHTML=runs.length?runs.map(run=>'<div class="research-history-row"><span>'+safe(researchDate(run.generated_at))+'</span><b class="'+(run.status==="completed"?"positive":run.status==="partial"?"warn":"negative")+'">'+safe(String(run.status||"unknown").toUpperCase())+'</b><small>'+safe(run.symbols_completed)+' completed · '+safe(run.symbols_failed)+' unavailable</small></div>').join(""):'<span class="muted">No completed research runs recorded yet.</span>';
+   $("research-history").innerHTML=runs.length?runs.map(run=>'<div class="research-history-row"><span>'+safe(researchDate(run.generated_at))+'</span><b class="'+(run.status==="completed"?"positive":run.status==="partial"?"warn":"negative")+'">'+safe(String(run.status||"unknown").toUpperCase())+'</b><small>'+safe(run.symbols_completed)+' completed · '+safe(run.symbols_failed)+' unavailable</small></div>').join(""):'<span class="muted">No published research runs recorded yet.</span>';
   }catch(historyError){
-   $("research-history").innerHTML='<span class="muted">Recent history is unavailable in this process.</span>';
+   $("research-history").innerHTML='<span class="muted">Saved run history is unavailable.</span>';
   }
   hourlyResearchLoaded=true;
  }catch(error){
-  $("research-status").textContent="REPORT UNAVAILABLE";
-  $("research-message").textContent="On-demand hourly research is unavailable: "+error.message+" Provider errors and missing sections are not replaced with fabricated values.";
+  $("research-status").textContent="SAVED REPORT UNAVAILABLE";
+  $("research-message").textContent="Could not load docs/research/latest.json: "+error.message+". No market values or failure details are inferred.";
  }finally{hourlyResearchLoading=false;}
 }
 
@@ -162,6 +163,11 @@ function renderHomeMarketBoard(data){
   const change=changeOf(c);
   return '<div class="home-asset-row" role="button" tabindex="0" data-home-asset="'+safe(c.id||"")+'" data-home-rank="'+safe(c.market_cap_rank||"")+'">'+coinLogo(c)+'<span class="home-asset-name"><b>'+safe(c.name)+'</b><small>'+safe(String(c.symbol).toUpperCase())+' · #'+safe(c.market_cap_rank??"—")+'</small></span><span class="home-asset-price">'+fmt(c.price_usd)+'</span><span class="home-asset-change '+(change>0?"positive":change<0?"negative":"")+'">'+(Number.isFinite(change)?((change>0?"+":"")+change.toFixed(2)+"%"):"—")+'</span></div>';
  };
+ const leadersList=unique.slice().sort((a,b)=>{
+  const rankA=Number(a.market_cap_rank),rankB=Number(b.market_cap_rank);
+  return (Number.isFinite(rankA)?rankA:Infinity)-(Number.isFinite(rankB)?rankB:Infinity);
+ }).slice(0,5);
+ leaders.innerHTML=leadersList.map(assetMarkup).join("")||'<div class="home-empty">No eligible market leaders in this snapshot.</div>';
  const stable=new Set(["USDT","USDC","DAI","FDUSD","TUSD","USDE","USDS","USDD","PYUSD","USDP","FRAX","USTC"]);
  const movers=unique.filter(c=>!stable.has(String(c.symbol).toUpperCase())&&Number.isFinite(changeOf(c)));
  const gainers=movers.filter(c=>changeOf(c)>0).sort((a,b)=>changeOf(b)-changeOf(a)).slice(0,5);

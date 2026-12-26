@@ -118,7 +118,7 @@ def health() -> dict:
     """Application process health; does not certify upstream market-data freshness."""
     return {
         "status": "ok", "service": "crypto-live-data-network-api",
-        "environment": os.getenv("APP_ENV", "development"),
+        "environment": os.getenv("APP_ENV", "production" if os.getenv("RENDER") else "development"),
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "market_data": {
             "status": "not_checked",
