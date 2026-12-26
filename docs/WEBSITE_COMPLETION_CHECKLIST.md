@@ -119,3 +119,14 @@
 
 ---
 
+## Provider data-use enforcement — critical follow-up
+
+- [x] Audit confirms current data-use statuses are disclosure-only; direct provider routes remain callable.
+- [x] Open issue #239 for fail-closed per-provider request and response/cache enforcement.
+- [ ] Implement default-deny provider data-use flags separate from connectivity flags.
+- [ ] Block raw and cached provider data from being served to downstream clients when clearance is absent.
+- [ ] Add tests proving no HTTP call occurs and no provider payload is returned for uncleared providers.
+- [ ] Document the precise provider permission basis and keep unverified providers disabled.
+
+---
+
