@@ -6,7 +6,7 @@ every few minutes. Requests are deliberately sequential and cached locally.
 """
 from __future__ import annotations
 
-from app.provider_data_use import guarded_transport
+from app.provider_data_use import guarded_transport, require_provider_clearance
 
 from collections import OrderedDict
 from datetime import datetime, timezone
@@ -243,6 +243,7 @@ class CoinLoreAdapter:
         return payload
 
     def get_asset_catalogue(self) -> dict:
+        require_provider_clearance("coinlore", CoinLoreDataError)
         """Return the complete lightweight asset identity catalogue without fetching quotes."""
         with self._directory_lock:
             now = time.monotonic()
@@ -334,6 +335,7 @@ class CoinLoreAdapter:
             }
 
     def get_directory(self, *, search: str = "", page: int = 1, limit: int = 50) -> dict:
+        require_provider_clearance("coinlore", CoinLoreDataError)
         """Return a keyless global asset directory, using CoinLore search or its lightweight asset list."""
         if not isinstance(page, int) or isinstance(page, bool) or page < 1:
             raise ValueError("page must be at least 1")
@@ -670,6 +672,7 @@ class CoinLoreAdapter:
         }
 
     def get_coin_research(self, coin_id: str) -> dict:
+        require_provider_clearance("coinlore", CoinLoreDataError)
         """Return available profile, market, social, historical and analysis fields for one CoinLore asset."""
         if not isinstance(coin_id, str) or not coin_id.isdigit() or len(coin_id) > 20:
             raise CoinLoreDataError("CoinLore asset ID must be a numeric provider ID.")
@@ -817,6 +820,7 @@ class CoinLoreAdapter:
         return value
 
     def get_cached_top_market_cap(self) -> dict | None:
+        require_provider_clearance("coinlore", CoinLoreDataError)
         """Return a complete, unexpired snapshot without waiting for or starting provider work."""
         cached = self._cache
         if cached is None:
@@ -832,6 +836,7 @@ class CoinLoreAdapter:
         }
 
     def get_top_market_cap(self) -> dict:
+        require_provider_clearance("coinlore", CoinLoreDataError)
         with self._lock:
             now = time.monotonic()
             if self._cache is not None and now - self._cache[0] < self.cache_ttl_seconds:
