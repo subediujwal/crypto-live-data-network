@@ -1,84 +1,121 @@
-# Market-Universe Screening Audit — 2026-12-26
+# Market-Universe Scanner Hardening Audit — 2026-12-26
 
 **Repository:** `subediujwal/crypto-live-data-network`  
-**Base:** `main` at `f68c0899146cceadf22e15695b90d58fb5ed0d92`  
-**Working branch:** `feat/market-universe-screening`  
-**Scope:** First-pass universe-screening core only. No production changes.
+**Base implementation:** `feat/market-universe-screening` (parent PR #132)  
+**Hardening branch:** `feat/market-universe-hardening`  
+**Production state:** unchanged; no merge or deployment  
+**Scope:** harden asset accounting, cap the selected universe at 10,000, and tighten venue identity eligibility.
 
 ## Executive result
 
-**PARTIAL IMPLEMENTATION — NOT LIVE-READY.**
+**PARTIAL IMPLEMENTATION — NOT A COMPLETE SCANNER AND NOT LIVE-READY.**
 
-The repository already contains:
-- A CoinLore Top 10,000 market-cap snapshot collector (100 pages of 100 records).
-- A global CoinLore asset catalogue/search endpoint.
-- Per-asset research profiles.
-- Separate venue-specific market-data adapters and multi-timeframe technical-analysis logic.
+This change builds on the existing first-pass spot-universe screening work in draft PR #132. It does not claim that 10,000 assets have been scanned, that market data is live-verified, or that a BUY/SELL signal has been generated.
 
-The missing feature is a safe, auditable bridge from the broad asset catalogue to confirmed, tradable spot pairs and then to a ranked candidate list. A pure screening module, a bounded Binance bulk-snapshot adapter, a private API route that is disabled by default, and regression tests have been added on this branch. The route is wired but has not been enabled or used for a live scan.
+The current code path consists of:
+1. CoinLore's lightweight global asset identity catalogue (`/assets/`) with provider-ID de-duplication and identity-only metadata.
+2. Deterministic selection of no more than 10,000 entries, ordered by provider rank and stable provider ID.
+3. One Binance Spot market catalogue and one bulk 24-hour ticker response, behind private-mode and two disabled-by-default provider gates.
+4. Deterministic first-pass liquidity screening that requires a unique asset symbol, a confirmed `TRADING` market, explicit `isSpotTradingAllowed=true`, a fresh service-receipt timestamp, and valid venue-specific ticker fields.
 
-## Changes on this branch
+The result remains a **liquidity shortlist only**. Binance's bulk 24-hour ticker does not provide a latest-trade event timestamp for each asset, so it is not a final-verified observation and cannot authorize a signal.
 
-### `app/analysis/universe_scanner.py`
-Adds a deterministic, network-free screening function that accepts:
-1. Aggregated asset records with stable provider IDs, unique symbols, market cap and source timestamps.
-2. One venue's spot market metadata.
-3. One venue's 24-hour ticker snapshot and its collection timestamp.
+## Changes in this hardening slice
 
-It then:
-- Requires a fresh, timezone-aware venue snapshot timestamp.
-- Requires fresh, timezone-aware per-asset source timestamps.
-- Matches only unique base-asset symbols to an explicitly confirmed `TRADING` spot pair and the requested quote asset.
-- Excludes ambiguous asset symbols, duplicate IDs, duplicate market/ticker symbols and known stablecoin base assets.
-- Rejects missing/non-finite/non-positive market caps, ticker prices and quote volumes.
-- Applies configurable market-cap and quote-volume thresholds.
-- Ranks eligible pairs by venue-specific quote volume, then market cap, with deterministic tie-breaking.
-- Reports requested, valid, duplicate, ambiguous, stale, excluded, eligible and returned counts.
-- Labels output `aggregated_screen_only`, `live_verified=false`, and `technical_analysis_status=not_run`.
+### Catalogue accounting and cache correctness
 
-It deliberately does not calculate technical indicators or issue BUY/SELL/HOLD decisions.
+- Preserve raw row count, invalid identity row count, and duplicate provider-ID count beside the cached CoinLore catalogue.
+- Return the same quality counts on cache hits instead of silently resetting invalid/duplicate counts to zero.
+- Preserve the count metadata when the existing directory endpoint populates the shared catalogue cache.
+- Refuse a scan when complete quality-count metadata is unavailable rather than fabricate zero counts.
 
-### `app/exchanges/binance.py` and `app/main.py`
-Adds a cached 30-second, two-request Binance Spot snapshot (`exchangeInfo` plus `ticker/24hr`) and `POST /api/v1/research/universe/scan`. The API requires `APP_ACCESS_MODE=private`, valid owner Basic authentication through the existing middleware, and both `BINANCE_DATA_ACCESS_ENABLED=true` and `UNIVERSE_SCAN_BINANCE_ENABLED=true`, and an already-complete fresh cached CoinLore Top 10,000 snapshot. It never starts the 100-page CoinLore refresh itself. Binance 403/418/429/451 errors are preserved and no alternate venue is attempted. The result remains first-pass screening only.
+### Universe limit and identity quality
 
-### `tests/test_universe_scanner.py`, `tests/test_binance_adapter.py`, and `tests/test_app_features.py`
-Adds deterministic fixture coverage for:
-- Liquidity ranking and exact counts.
-- Ambiguous symbols and duplicate asset IDs.
-- Duplicate ticker and exchange-market symbols.
-- Stablecoin and inactive/non-spot exclusion.
-- Missing/stale source timestamps and stale venue snapshots.
-- Invalid values and market-cap/volume thresholds.
-- Candidate caps and argument validation.
+- Add a configurable `universe_limit` query parameter constrained to 1–10,000.
+- Select ranked assets by ascending provider rank, with provider ID as deterministic tie-breaker; unranked assets follow ranked assets and are ordered by provider ID.
+- Report discovered, selected, screened, truncated, ranked-selected and unranked-selected counts separately.
+- Count malformed identity rows in the pure screening function.
+- Require explicit `isSpotTradingAllowed=true`; missing or ambiguous permission metadata is excluded.
+- Remove the incorrect hard-coded claim that every market-cap observation originated from the CoinLore Top 10,000 feed. Market-cap provenance is now emitted only when the input asset record supplies provenance.
 
-## Critical integration and release blockers
+### Tests authored
 
-1. **No live scan yet.** The private route and Binance adapter are wired, but the route is disabled by default and no provider call or live scan has been made.
-2. **Provider permission gate.** The new route requires both `BINANCE_DATA_ACCESS_ENABLED=true` and `UNIVERSE_SCAN_BINANCE_ENABLED=true` (both default false) plus private app mode. PR #121 and the provider audit record that Binance Spot/Futures, Bybit and Coinbase access should remain disabled pending written terms clarification for the hosted ChatGPT-assisted use. This branch does not enable the flag or make provider calls.
-3. **Catalogue scope.** The existing Top 10,000 snapshot is not the same as all assets in the global catalogue. The exact number of discovered, uniquely identified assets must be measured from the actual catalogue response; no 10,000+ coverage claim is made here.
-4. **Venue coverage.** A first integration should discover active spot markets from one permitted venue, preserve venue identity, and never infer a tradable pair from a ticker symbol alone. Multi-venue support should follow only after each source is cleared and tested.
-5. **Deep verification.** The shortlist must be passed to a bounded second stage that retrieves completed 1h, 4h and 6h candles from one venue, validates continuity/freshness, and uses a fresh same-venue trade before any conditional scenario is considered.
-6. **Runtime verification.** GitHub Actions runner allocation has recently failed before job steps. The new tests are authored but are not claimed as executed or passed.
+Regression tests were added for:
+- CoinLore raw/valid/invalid/duplicate counts on fresh and cached catalogue reads.
+- Cache metadata preservation when the existing directory API populates the shared cache.
+- The 10,000-asset universe cap and deterministic provider-rank ordering.
+- Stable tie-breaking and ordering of unranked assets.
+- Invalid universe-limit values.
+- Missing Spot permission being excluded.
+- Market-cap provenance not being invented.
+- Invalid asset identity rows being counted.
+- Route-level truncation/accounting for a catalogue containing 10,002 identities.
 
-## Proposed staged delivery
+**These tests are authored but have not been executed in this environment.** No passing test result is claimed.
 
-- **Stage 1 — implemented on this branch:** Pure deterministic screening and exact accounting.
-- **Stage 2 — implemented on this branch:** Add a provider-gated, owner-only read-only API route and a 30-second cached two-request Binance Spot snapshot collector. It uses the existing cached Top 10,000 snapshot only; it does not trigger the 100-page refresh implicitly and returns a clear not-ready response when the snapshot is absent.
-- **Stage 3:** Confirm written provider permission and enable one venue only after explicit owner configuration. Fetch exchange market metadata and 24h tickers with bounded requests, cache and exact source timestamps.
-- **Stage 4:** Deep-analyse only the strongest bounded shortlist (for example, 10–20), with 1h/4h/6h same-venue completed candles and fresh event-time trade checks.
-- **Stage 5:** Publish an audit report containing discovered, identity-valid, pair-matched, stale, filtered, failed, eligible, deeply analysed and final-shortlist counts. Never label partial scans complete.
+## Actual coverage and scan accounting
 
-## Verification record
+| Acceptance measure | Verified result in this audit |
+|---|---:|
+| Live CoinLore assets discovered | **Not run** |
+| Live Binance markets retrieved | **Not run** |
+| Live ticker rows retrieved | **Not run** |
+| Live assets screened | **Not run** |
+| Live data-validated assets | **0 verified** |
+| Technical-analysis candidates | **0 verified** |
+| Deeply analysed candidates | **0 verified** |
+| Final independently verified candidates | **0 verified** |
+| BUY / SELL / HOLD signals from this scanner | **0** |
 
-- Source files and existing Top 10,000/global-catalogue routes were inspected on GitHub `main`.
-- Pure screening implementation, Binance snapshot collector, private provider-gated API route, README contract and regression tests were committed to the feature branch.
-- **Automated test execution: NOT VERIFIED.** The exact-head GitHub Actions run failed before exposing any job steps (`steps=[]`); no pytest or syntax-check step ran. No test pass is claimed.
-- **Live provider scan: NOT RUN.** The provider flag remains default-off and no exchange endpoint was called.
-- **API endpoint integration: IMPLEMENTED IN THE DRAFT BRANCH; NOT LIVE-VERIFIED.**
-- **Production deployment: NOT PERFORMED.**
-- **Merge: NOT PERFORMED.**
-- No paid service, subscription, secret, exchange account, order endpoint or automated trading capability was added.
+The test fixture includes 10,002 synthetic catalogue identities to verify that the selection helper truncates to 10,000. This is a mocked regression scenario, **not evidence of 10,002 real assets being discovered or scanned**.
 
-## Safety decision
+The scanner route has not been called against live providers during this work. Both `BINANCE_DATA_ACCESS_ENABLED` and `UNIVERSE_SCAN_BINANCE_ENABLED` remain false by default; private mode is also required. No provider credentials or trading endpoints were added.
 
-Keep this work in a draft pull request. Do not merge or deploy until exact-head tests run successfully, provider permissions are resolved, the live collector is independently audited, and the owner explicitly approves production deployment.
+## Provider permission and free-source review
+
+### CoinLore
+
+- API FAQ: https://dev.coinlore.com/cryptocurrency-data-api
+- Terms of Use: https://dev.coinlore.com/terms-of-use
+- API v2 documentation: https://dev.coinlore.com/cryptocurrency-data-api
+
+The API FAQ describes free personal and commercial API use with attribution. The Terms page contains a commercial-use restriction that is not obviously consistent with that FAQ. This discrepancy is unresolved. The code therefore preserves CoinLore attribution and does not treat public availability as legal clearance for every hosted, commercial, redistribution, or derived-data use. Obtain written clarification before widening public/commercial usage.
+
+### Binance
+
+- Official Market Data Terms (last updated December 4, 2026): https://www.binance.com/en/terms-market-data
+
+The terms distinguish limited non-commercial research use from commercial/third-party distribution and impose conditions on sharing datasets or research outputs. Whether this hosted scanner's use and any presentation/distribution of derived signals are permitted must be confirmed directly with Binance. Until that is resolved, the two Binance scanner flags remain disabled. No attempt is made to bypass HTTP 403/418/429/451 access or rate restrictions.
+
+### Source semantics
+
+- CoinLore `/assets/` supplies identity metadata; its catalogue receipt time is not a price-event timestamp.
+- Binance `exchangeInfo` establishes exchange-reported market status and permissions, not market freshness.
+- Binance bulk `ticker/24hr` provides rolling 24-hour statistics, not a per-asset latest-trade event time.
+- Aggregated market cap, where present, is separate from exchange-specific quote volume.
+- A future deep-analysis stage must obtain complete, closed 1h, 4h and daily candles and a fresh event-time observation from the same venue before signal eligibility.
+
+## Remaining requirements — not implemented by this slice
+
+1. A persistent scan-job and scan-history model containing scan ID, timestamps, provider counts, progress, failures, retries, completion status and exact observation references.
+2. A durable asynchronous worker/job queue, bounded concurrency, interruption recovery and cross-process duplicate-job protection. Current in-process caches/locks do not provide multi-instance coordination.
+3. A verified-observation store with source timestamp, receipt timestamp, data age, market identity, validation status, missing fields and immutable evidence references.
+4. A technical-analysis stage for shortlisted assets: RSI, MACD, EMA 20/50/200, ATR, volume context, support/resistance, trend, momentum and volatility.
+5. Separate 1h, 4h and daily completeness/finality/continuity checks and agreement scoring.
+6. A transparent multi-factor ranking stage including data-quality weighting; the current ranking is venue 24-hour quote volume, then market cap, then symbol.
+7. Deep analysis of only the strongest 10–20 candidates and independent final verification of 3–5 candidates with same-venue latest-trade observations.
+8. Evidence-linked BUY/SELL/HOLD signal records, reproducible confidence calibration, justified entry/risk levels, invalidation and expiry rules. Until this exists and data passes final checks, this scanner emits no signal.
+9. Persistent dashboard integration for scan progress, exact counts, health, filters, candidate evidence and signal history. This hardening slice changes the existing API contract and README only; it does not add a scanner dashboard.
+10. Provider permission confirmation, live read-only verification, load testing and a full security/performance review.
+
+## Verification and release gate
+
+- Source review was performed against the parent scanner branch and the child hardening branch.
+- New tests are present in `tests/test_coinlore_adapter.py`, `tests/test_universe_scanner.py` and `tests/test_app_features.py`.
+- GitHub Actions on the parent implementation SHA `c6b5976e3f64ac782c3a3c7e6591107c725b1e72` failed before runner allocation: jobs reported `runner_id=0`, no runner name and `steps=[]`. That is a CI runner failure, not a code-test failure; tests did not execute.
+- The hardening branch's exact-head CI status must be checked after this branch is pushed / the draft PR is created. No local pytest execution is claimed.
+- No live provider scan, merge, production deployment, paid service, subscription, secret, exchange account, order endpoint or automated trading was used or added.
+
+## Decision
+
+Keep the changes in a draft pull request stacked on PR #132. Do not merge or deploy. The full master mission remains **incomplete** until the missing asynchronous persistence, technical-analysis, multi-timeframe verification, ranking, deep analysis, signal evidence, dashboard, test execution and provider permission gates are implemented and independently verified.
