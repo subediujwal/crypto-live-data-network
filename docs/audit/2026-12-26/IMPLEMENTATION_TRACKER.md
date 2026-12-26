@@ -17,13 +17,14 @@ This tracker records code changes made after the independent audit. CI status re
 | H3 — stored Futures results never expire | [#182](https://github.com/subediujwal/crypto-live-data-network/pull/182) | CI passed | Current-time candle validation, per-symbol `valid_until_ms`, read-time expiry and legacy fail-closed behavior. |
 | H4 — Futures deep links target a hidden section | [#183](https://github.com/subediujwal/crypto-live-data-network/pull/183) | CI passed | Activates the Futures Research view before scrolling/loading. |
 | H5 — repeated full checkpoint serialization | [#185](https://github.com/subediujwal/crypto-live-data-network/pull/185) | CI passed | Normalized per-symbol/interval candle rows, interval deltas, restart rehydration, schema v2 migration and 25 terminal-job retention. |
-| H6 — inconsistent backtest engines / stop gaps / funding | [#188](https://github.com/subediujwal/crypto-live-data-network/pull/188) | CI running after latest fixes | Canonical USD-M engine accepts funding events; legacy Futures engine marked deprecated and gap-aware. Final CI result still required. |
+| H6 — inconsistent backtest engines / stop gaps / funding | [#188](https://github.com/subediujwal/crypto-live-data-network/pull/188) | Exact-head CI passed | Canonical USD-M engine accepts optional funding events; legacy Futures engine is deprecated and gap-aware. Exact-head workflow: 592 backend tests passed, 45 frontend regressions passed, 53 coin-comparison regressions passed; 5 deprecation warnings. Funding-event completeness remains unverified. |
 | Spot stop-gap defect | [#187](https://github.com/subediujwal/crypto-live-data-network/pull/187) | CI passed | Spot long stop fills at the worse opening price on a gap through the stop. |
 
 ## Archive and branch housekeeping
 
 - [#176](https://github.com/subediujwal/crypto-live-data-network/pull/176) contains the full independent audit, index and three reproduction scripts. It remains an unmerged documentation PR.
 - [#184](https://github.com/subediujwal/crypto-live-data-network/pull/184) was closed as superseded by #185 after branch filters prevented its test workflow from running.
+- [#186](https://github.com/subediujwal/crypto-live-data-network/pull/186) is a separate checkpoint-rehydration fix based on #185; it is not part of #188's head and must be included or explicitly superseded before the combined release stack is considered complete.
 - The repair PRs are intentionally stacked to keep fixes reviewable and avoid importing the full dashboard branch in one step.
 
 ## Verification boundaries
