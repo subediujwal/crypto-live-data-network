@@ -57,7 +57,7 @@ def test_backtest_runs_exact_buy_rules_and_reports_oos_costs(monkeypatch):
     assert result["status"] == "completed"
     assert result["market"] == "BINANCE_USDM_FUTURES"
     assert result["symbol"] == "BTCUSDT"
-    assert result["ruleset_version"] == "usdm-mtf-candidate-v1"
+    assert result["ruleset_version"] == "usdm-mtf-candidate-v2"
     assert result["out_of_sample"]["trade_count"] > 0
     assert result["out_of_sample"]["fees_paid"] > 0
     assert result["out_of_sample"]["slippage_estimated"] > 0
