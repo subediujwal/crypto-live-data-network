@@ -89,6 +89,10 @@ def test_futures_candles_api_returns_only_validated_completed_perpetual_candles(
     assert payload["candle_count"] == 200
     assert all(row["is_closed"] is True for row in payload["candles"])
     assert payload["source_url"] == "klines-url"
+    assert "ema_20" in payload["analysis"]
+    assert "ema_50" in payload["analysis"]
+    assert "rsi_14" in payload["analysis"]
+    assert "macd_histogram" in payload["analysis"]
 
 
 def test_futures_candles_api_rejects_non_supported_timeframes(monkeypatch):
