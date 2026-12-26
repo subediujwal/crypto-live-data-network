@@ -651,6 +651,7 @@ test("USD-M Futures scanner repeats after persisted provider cooldown plus 60 se
   assert.match(source, /\/api\/v1\/scanner\/futures\/cooldown/);
   assert.match(source, /function scheduleNextFuturesScanCycle/);
   assert.match(source, /function stopFuturesScanAutoLoop/);
+  assert.match(source, /Automatic Futures scanning stopped before a new job was queued/);
   assert.match(source, /startFuturesScan\(\{automatic:true\}\)/);
   assert.match(source, /async function getFuturesScanCooldown/);
   assert.doesNotMatch(source, /localStorage[^\n]*futuresScan/i);
