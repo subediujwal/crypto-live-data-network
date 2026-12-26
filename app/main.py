@@ -79,14 +79,15 @@ _RESEARCH_SUMMARY_CANDLE_CACHE = TTLCache(ttl_seconds=ANALYSIS_CANDLE_CACHE_TTL_
 WEB_DIR = Path(__file__).parent / "web"
 app.add_middleware(GlobalRequestBudgetMiddleware)
 app.add_middleware(AccessControlMiddleware)
+ALLOWED_CORS_ORIGINS = [
+    "https://new-research-market-dashboard.onrender.com",
+    "http://localhost:5173",
+]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "https://new-research-market-dashboard.onrender.com",
-        "http://localhost:5173",
-    ],
+    allow_origins=ALLOWED_CORS_ORIGINS,
     allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Accept", "Content-Type", "Authorization", "Idempotency-Key"],
+    allow_headers=["Accept", "Content-Type", "Authorization", "Idempotency-Key", "X-Requested-With"],
     expose_headers=["Retry-After"],
     allow_credentials=False,
     max_age=600,
@@ -2356,6 +2357,17 @@ def create_scanner_job(
 
 
 
+def _require_scanner_post_csrf(request: Request) -> None:
+    """Require a non-simple owner action header and an allowlisted browser Origin."""
+    if request.headers.get("X-Requested-With") != "XMLHttpRequest":
+        raise HTTPException(status_code=403, detail="A same-origin scanner action header is required.")
+    origin = request.headers.get("Origin")
+    if origin and origin.rstrip("/") not in ALLOWED_CORS_ORIGINS:
+        raise HTTPException(status_code=403, detail="Cross-origin scanner requests are not allowed.")
+    if request.headers.get("Sec-Fetch-Site", "").lower() == "cross-site":
+        raise HTTPException(status_code=403, detail="Cross-site scanner requests are not allowed.")
+
+
 @app.post("/api/v1/scanner/futures/scan", tags=["market universe"], status_code=202)
 def create_usdm_futures_scanner_job(
     request: Request,
@@ -2379,6 +2391,7 @@ def create_usdm_futures_scanner_job(
             ),
             "live_scan_performed": False,
         })
+    _require_scanner_post_csrf(request)
     normalized_benchmark = benchmark_symbol.strip().upper()
     if not re.fullmatch(r"[A-Z0-9]{2,12}USDT", normalized_benchmark):
         raise HTTPException(status_code=422, detail="benchmark_symbol must be a valid USDT perpetual symbol.")
