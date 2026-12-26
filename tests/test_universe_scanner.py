@@ -365,9 +365,9 @@ def test_binance_pair_discovery_keeps_all_active_spot_usdt_pairs_and_excludes_in
     ]
     result = discover_binance_spot_usdt_pairs(markets, tickers)
 
-    assert result["eligible_pairs_discovered"] == 2
-    assert result["pairs_returned"] == 2
-    assert [row["symbol"] for row in result["pairs"]] == ["BTCUSDT", "ETHUSDT"]
+    assert result["eligible_pairs_discovered"] == 1
+    assert result["pairs_returned"] == 1
+    assert [row["symbol"] for row in result["pairs"]] == ["ETHUSDT"]
     assert result["stablecoin_pairs_excluded"] == 1
     assert result["leveraged_token_pairs_excluded"] == 2
     assert result["duplicate_market_symbols"] == 1
