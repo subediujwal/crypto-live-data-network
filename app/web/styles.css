@@ -90,7 +90,7 @@ body[data-view] main>.section{min-height:calc(100vh - 150px)}
  .home-welcome{padding:8px 0 24px}.resource-grid{grid-template-columns:1fr;gap:9px}
  .resource-card{min-height:79px;padding:13px;border-radius:13px}
  .resource-icon{width:40px;height:40px;flex-basis:40px}
- .mobile-bottom-nav{position:fixed;z-index:30;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);padding:7px 10px calc(7px + env(safe-area-inset-bottom));background:#ffffffed;backdrop-filter:blur(18px);border-top:1px solid #e5e7eb}
+ .mobile-bottom-nav{position:fixed;z-index:30;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:7px 8px calc(7px + env(safe-area-inset-bottom));background:#ffffffed;backdrop-filter:blur(18px);border-top:1px solid #e5e7eb}
  .mobile-bottom-nav button{display:grid;justify-items:center;gap:3px;border:0;background:transparent;color:#64748b;font:600 9px system-ui;padding:5px;cursor:pointer}
  .mobile-bottom-nav button span{font:19px system-ui}.mobile-bottom-nav button.bottom-nav-active{color:#3861fb}
  body[data-view] main>.section{padding-bottom:95px;min-height:calc(100vh - 190px)}
