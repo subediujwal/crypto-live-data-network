@@ -1429,13 +1429,22 @@ def get_research_summary(
         source_time = parse_utc_time(source_time_value)
         if source_time is None:
             raise ExchangeDataError("The exchange server-time reference is missing or invalid.")
+        parsed_candle_times = []
         for candle in candles:
             opened = parse_utc_time(candle.get("open_time"))
             closed = parse_utc_time(candle.get("close_time"))
             if opened is None or closed is None:
                 raise ExchangeDataError("A candle is missing a valid timezone-aware timestamp.")
-            if opened > source_time + timedelta(milliseconds=5_000):
-                raise ExchangeDataError("The candle window contains a future-dated candle open.")
+            parsed_candle_times.append((candle, opened, closed))
+
+        # Check the entire window for future opens before checking per-candle
+        # finality. Otherwise an earlier candle whose close crosses server time
+        # can mask a later candle that is itself future-dated.
+        if any(opened > source_time + timedelta(milliseconds=5_000)
+               for _, opened, _ in parsed_candle_times):
+            raise ExchangeDataError("The candle window contains a future-dated candle open.")
+
+        for candle, opened, closed in parsed_candle_times:
             expected_closed = (
                 closed < source_time
                 if market.get("exchange") == "binance"
