@@ -41,6 +41,7 @@ bybit_adapter = BybitAdapter()
 kraken_adapter = KrakenAdapter()
 coinpaprika_adapter = CoinPaprikaAdapter()
 coinlore_adapter = CoinLoreAdapter()
+BINANCE_DATA_ACCESS_ENABLED = os.getenv("BINANCE_DATA_ACCESS_ENABLED", "false").strip().lower() == "true"
 UNIVERSE_SCAN_BINANCE_ENABLED = os.getenv("UNIVERSE_SCAN_BINANCE_ENABLED", "false").strip().lower() == "true"
 _ANALYST_FETCH_EXECUTOR = ThreadPoolExecutor(max_workers=24)
 ANALYST_CANDLE_LIMIT = 250
@@ -1223,14 +1224,14 @@ def scan_market_universe(
     """
     if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
         raise HTTPException(status_code=404, detail="Not found.")
-    if not UNIVERSE_SCAN_BINANCE_ENABLED:
+    if not BINANCE_DATA_ACCESS_ENABLED or not UNIVERSE_SCAN_BINANCE_ENABLED:
         raise HTTPException(status_code=503, detail={
             "status": "provider_access_disabled",
             "provider": "binance_spot",
             "message": (
                 "Universe screening against Binance is disabled until the owner "
                 "has resolved provider permission and explicitly enables "
-                "UNIVERSE_SCAN_BINANCE_ENABLED."
+                "BINANCE_DATA_ACCESS_ENABLED and UNIVERSE_SCAN_BINANCE_ENABLED."
             ),
             "live_scan_performed": False,
         })
