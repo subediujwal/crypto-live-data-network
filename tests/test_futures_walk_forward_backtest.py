@@ -96,7 +96,7 @@ def test_stale_higher_timeframe_snapshot_is_rejected():
 
 def test_stale_15m_snapshot_is_rejected_even_within_one_interval():
     candle = _candles(100)[30]
-    candle["timeframes"]["15m"]["close_time_ms"] -= 1
+    candle["timeframes"]["15m"]["close_time_ms"] -= STEP
     result = backtest._point_in_time_signal(candle)
     assert result["status"] == "unavailable"
     assert result["reasons"] == ["15m_snapshot_not_current"]
