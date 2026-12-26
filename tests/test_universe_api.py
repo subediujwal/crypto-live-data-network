@@ -106,7 +106,7 @@ def test_universe_analyze_endpoint_requires_fresh_trade_for_conditional_decision
     }
     monkeypatch.setattr(
         main,
-        "scan_market_universe",
+        "scan_binance_pair_universe",
         lambda **kwargs: {"status": "screened", "scan_started_at": "2026-12-26T00:00:00+00:00", "candidates": [candidate]},
     )
 
@@ -308,7 +308,7 @@ def test_durable_analysis_reuses_saved_scan_and_completed_candidate_results(monk
     monkeypatch.setattr(main, "UNIVERSE_SCAN_BINANCE_ENABLED", True)
     monkeypatch.setattr(
         main,
-        "scan_market_universe",
+        "scan_binance_pair_universe",
         lambda **kwargs: (_ for _ in ()).throw(AssertionError("saved scan should be reused")),
     )
     observed = {}
