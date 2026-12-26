@@ -27,6 +27,7 @@ from app.analysis.scanner_backtest import run_walk_forward_backtest
 from app.cache import TTLCache
 from app.security import AccessControlMiddleware
 from app.request_budget import GlobalRequestBudgetMiddleware
+from app.provider_data_use import is_provider_cleared, provider_clearance_report
 from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
 from app.exchanges.binance_futures_research import BinanceFuturesResearchAdapter, BinanceFuturesResearchError
 from app.exchanges.coinbase import CoinbaseAdapter
@@ -55,6 +56,7 @@ BINANCE_DATA_ACCESS_ENABLED = os.getenv("BINANCE_DATA_ACCESS_ENABLED", "false").
 
 # Bybit is an optional fallback only after separate provider/jurisdiction clearance.
 BYBIT_DATA_ACCESS_ENABLED = os.getenv("BYBIT_DATA_ACCESS_ENABLED", "false").strip().lower() == "true"
+COINBASE_DATA_ACCESS_ENABLED = os.getenv("COINBASE_DATA_ACCESS_ENABLED", "false").strip().lower() == "true"
 
 
 def _require_binance_data_access() -> None:
@@ -69,6 +71,82 @@ def _require_binance_data_access() -> None:
                 "policy_gate": "provider_terms_review",
             },
         )
+
+@app.middleware("http")
+async def provider_data_use_response_gate(request: Request, call_next):
+    """Block provider-backed routes and cache hits without explicit data-use clearance."""
+    path = request.url.path
+    required = None
+
+    if path == "/api/v1/coins/top-market-cap":
+        required = ("coinpaprika", "coinlore")
+    elif path.startswith("/api/v1/coin-comparison/"):
+        required = ("coinlore", "binance")
+    elif path.startswith("/api/v1/coins/resolve"):
+        required = ("coinpaprika", "coinlore")
+    elif path.startswith((
+        "/api/v1/coin-research/",
+        "/api/v1/coins/top-market-cap-10000",
+        "/api/v1/coins/top-market-cap-1000",
+    )) or path == "/api/v1/coins":
+        required = ("coinlore",)
+    elif path.startswith("/api/v1/research/binance-futures/") or path.startswith("/api/v1/scanner/futures/"):
+        required = ("binance_futures",)
+    elif path in {"/api/v1/research/universe/scan", "/api/v1/research/universe/analyze"}:
+        required = ("binance",)
+    elif path == "/api/v1/scanner/scan" or path.startswith("/api/v1/scanner/backtest/"):
+        required = ("binance",)
+    elif path.startswith("/api/v1/scanner/scans/") and path.endswith("/result"):
+        required = ("binance", "binance_futures")
+    elif path == "/api/v1/scanner/latest":
+        required = ("binance", "binance_futures")
+    elif path.startswith((
+        "/api/v1/analysis/multi-timeframe/",
+        "/api/v1/analysis/signal/",
+        "/api/v1/research/summary/",
+        "/api/v1/research/hourly/",
+        "/assistant/market/",
+    )):
+        required = ("binance", "bybit")
+    elif path.startswith("/api/v1/analysis/analyst/"):
+        sources = ["binance"]
+        if BYBIT_DATA_ACCESS_ENABLED:
+            sources.append("bybit")
+        if COINBASE_DATA_ACCESS_ENABLED:
+            sources.append("coinbase")
+        required = tuple(sources)
+    elif path.startswith("/api/v1/analysis/binance/"):
+        required = ("binance",)
+    elif path.startswith("/api/v1/market/bybit/") or path.startswith("/api/v1/candles/bybit/"):
+        required = ("bybit",)
+    elif path.startswith("/api/v1/market/kraken/") or path.startswith("/api/v1/candles/kraken/"):
+        required = ("kraken",)
+    elif path.startswith("/api/v1/last-trade/coinbase/") or path.startswith("/api/v1/candles/coinbase/"):
+        required = ("coinbase",)
+    elif path.startswith((
+        "/api/v1/prices/",
+        "/api/v1/stats/24h/binance/",
+        "/api/v1/last-trade/binance/",
+        "/api/v1/candles/",
+    )):
+        required = ("binance",)
+
+    if required and not all(is_provider_cleared(provider) for provider in required):
+        states = provider_clearance_report()
+        return JSONResponse(
+            status_code=451,
+            content={
+                "error": "provider_data_use_not_cleared",
+                "message": "This endpoint is blocked until every provider that may contribute data has documented clearance for this hosted use.",
+                "providers": list(required),
+                "clearance": {provider: states[provider] for provider in required},
+                "data_status": "blocked_by_policy",
+                "upstream_request_made": False,
+            },
+            headers={"Cache-Control": "no-store", "Pragma": "no-cache"},
+        )
+    return await call_next(request)
+
 
 UNIVERSE_SCAN_BINANCE_ENABLED = os.getenv("UNIVERSE_SCAN_BINANCE_ENABLED", "false").strip().lower() == "true"
 BINANCE_USDM_FUTURES_SCAN_ENABLED = os.getenv("BINANCE_USDM_FUTURES_SCAN_ENABLED", "false").strip().lower() == "true"
