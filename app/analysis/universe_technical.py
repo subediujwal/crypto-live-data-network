@@ -294,7 +294,6 @@ def analyze_universe_candidate(
 
     rows = list(timeframe_rows or [])
     benchmark_rows = list(benchmark_timeframes or [])
-    relative_strength = calculate_relative_strength(rows, benchmark_rows, timeframes=TIMEFRAMES)
     by_interval: dict[str, dict] = {}
     duplicates: set[str] = set()
     for row in rows:
@@ -310,6 +309,27 @@ def analyze_universe_candidate(
     all_candles: dict[str, list[dict]] = {}
     hold_reasons: list[str] = []
     generated_ms = int(generated.timestamp() * 1000)
+    validated_benchmark_rows = []
+    benchmark_seen = set()
+    for benchmark_row in benchmark_rows:
+        if not isinstance(benchmark_row, dict):
+            continue
+        interval = benchmark_row.get("timeframe")
+        if interval not in TIMEFRAMES or interval in benchmark_seen:
+            continue
+        benchmark_seen.add(interval)
+        benchmark_candles, benchmark_errors = _validate_timeframe_row(
+            benchmark_row,
+            symbol="BTCUSDT",
+            timeframe=interval,
+            generated_ms=generated_ms,
+            max_receipt_age_ms=max_receipt_age_ms,
+        )
+        if not benchmark_errors and benchmark_candles is not None:
+            validated_benchmark_rows.append({**benchmark_row, "candles": benchmark_candles})
+    relative_strength = calculate_relative_strength(
+        rows, validated_benchmark_rows, timeframes=TIMEFRAMES
+    )
     for interval in TIMEFRAMES:
         if interval in duplicates:
             hold_reasons.append(f"{interval}: duplicate timeframe observations are ambiguous.")
