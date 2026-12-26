@@ -253,3 +253,31 @@ def test_login_rejects_cross_origin_and_rate_limits_failed_passwords(monkeypatch
         )
         assert limited.status_code == 429
         assert int(limited.headers["Retry-After"]) > 0
+
+
+def test_every_privileged_route_matrix_entry_denies_anonymous_requests(monkeypatch):
+    """Keep the documented owner-only route matrix executable at middleware level."""
+    protected_requests = [
+        ("/api/v1/research/hourly/latest", "GET", b"force=true"),
+        ("/api/v1/research/binance-futures/BTCUSDT", "GET", b""),
+        ("/api/v1/analysis/analyst/BTCUSDT", "GET", b""),
+        ("/api/v1/ops/request-budgets", "GET", b""),
+        ("/api/v1/research/universe/scan", "POST", b""),
+        ("/api/v1/research/universe/analyze", "POST", b""),
+        ("/api/v1/coins/top-market-cap-10000/refresh", "POST", b""),
+        ("/api/v1/scanner/cooldown", "GET", b""),
+        ("/api/v1/scanner/scan", "POST", b""),
+        ("/api/v1/scanner/futures/scan", "POST", b""),
+        ("/api/v1/scanner/latest", "GET", b""),
+        ("/api/v1/scanner/scans/scan-123", "GET", b""),
+        ("/api/v1/scanner/backtest/BTCUSDT", "GET", b""),
+        ("/api/v1/scanner/scans/scan-123/result", "GET", b""),
+        ("/api/v1/scanner/scans/scan-123/backtest/BTCUSDT", "POST", b""),
+    ]
+
+    for path, method, query in protected_requests:
+        messages, called = _invoke_middleware(
+            monkeypatch, path, method=method, query=query
+        )
+        assert _status(messages) == 401, f"{method} {path}"
+        assert not called, f"anonymous request reached {method} {path}"
