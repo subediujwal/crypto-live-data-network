@@ -1,3 +1,13 @@
+
+## MCP authentication design
+
+- [x] Confirm authenticated MCP requires OAuth 2.1, discovery metadata, resource binding, PKCE S256 and token validation.
+- [x] Confirm fixed API keys/basic auth should not be assumed sufficient for authenticated public MCP submissions.
+- [ ] Select an established free identity provider or keep market-data tools anonymous only after provider-use clearance.
+- [ ] Implement OAuth-protected private-memory access only after owner approves the private repository and identity provider.
+
+---
+
 ## ChatGPT integration follow-up — 2026-12-26
 
 - [x] Check current OpenAI documentation: GPT Actions retired 2026-12-11 across plans.
