@@ -258,3 +258,11 @@ Build a reliable, secure cryptocurrency market-data and research workspace for C
 - The private-ai-memory-store branch exists but inherits public visibility; private-memory/store.enc is absent. No memory data is stored there.
 - The memory storage code's repository-visibility guard correctly rejects this public repository. Do not weaken the guard.
 - Operational storage is blocked until the owner creates a separate private GitHub repository and configures AI_MEMORY_GITHUB_REPOSITORY to that repository. No token, Fernet key, password, memory entry or hosted write has been configured.
+
+
+## 2026-12-26 — Private memory PR #116 CI passed
+
+- Reconciled PR #116 feature branch with current main in merge commit fbed65db1cfd6b02eff9e50d9147e336c734b922; comparison shows zero commits behind main.
+- Exact-head Actions runs 51894699798 and 51894695379 both passed: 307 backend tests, 1 existing warning; 30 frontend regressions, 0 failures; app.js syntax check passed.
+- The code and tests are verified on that exact pre-documentation head. The docs update that follows requires its own final exact-head check.
+- Operational private storage remains blocked: current repository is public, and the store correctly refuses it. Owner must create a separate private repository; no secret, key, or memory data exists.
