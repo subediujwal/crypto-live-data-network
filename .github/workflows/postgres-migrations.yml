@@ -25,6 +25,8 @@ on:
       - 'app/postgres_scan_jobs.py'
       - 'tests/test_postgres_scan_jobs.py'
       - 'tests/test_postgres_scan_job_failures.py'
+      - 'tests/test_postgres_migration_safety.py'
+      - 'tests/test_health.py'
       - 'app/main.py'
       - '.github/workflows/postgres-migrations.yml'
 
