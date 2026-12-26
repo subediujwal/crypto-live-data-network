@@ -43,6 +43,6 @@
 ## Full-universe batch orchestration
 
 - Deep analysis now processes the discovered Binance pair universe in sequential chunks of at most 500 pairs, with two concurrent workers per chunk and per-candidate checkpoint updates.
-- The configured job cap is 10,000 pairs. If the exchange reports more than the cap, the response remains partial and reports unscanned pairs.
+- The configured job cap is 1,000 pairs. If the exchange reports more than the cap, the response remains partial and reports unscanned pairs.
 - The provider circuit breaker halts all further Binance calls after HTTP 403/418/429/451, including later timeframe requests and final trade verification. Remaining pairs receive explicit unavailable/partial data outcomes rather than repeated retries.
 - Pair coverage now uses a Binance-native funnel: raw market rows, structurally valid rows, active Spot quote markets, eligible unique pairs, pairs included in the scan, complete four-timeframe candles, successful analysis, final verification, and eligible research setups.
