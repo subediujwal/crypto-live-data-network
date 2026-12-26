@@ -792,3 +792,60 @@ def test_global_coin_search_rejects_numeric_id_payload_with_mismatched_id():
 
     assert result["total"] == 0
     assert result["coins"] == []
+
+
+def test_global_asset_catalogue_preserves_invalid_and_duplicate_counts_on_cache_hits():
+    calls = []
+
+    def http_get(url, timeout):
+        calls.append(url)
+        assert url.endswith("/assets/")
+        return json.dumps({"data": [
+            {"id": "7", "name": "Example", "symbol": "EX"},
+            {"id": "7", "name": "Duplicate", "symbol": "EX"},
+            {"id": "8", "symbol": "MISSING_NAME"},
+            None,
+        ]}).encode()
+
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None)
+    fresh = adapter.get_asset_catalogue()
+    cached = adapter.get_asset_catalogue()
+
+    assert len(calls) == 1
+    assert fresh["catalogue_raw_count"] == 4
+    assert fresh["catalogue_count"] == 1
+    assert fresh["invalid_rows"] == 2
+    assert fresh["duplicate_ids"] == 1
+    assert fresh["count_metadata_complete"] is True
+    assert cached["cache_status"] == "cached"
+    assert cached["catalogue_raw_count"] == 4
+    assert cached["catalogue_count"] == 1
+    assert cached["invalid_rows"] == 2
+    assert cached["duplicate_ids"] == 1
+    assert cached["count_metadata_complete"] is True
+
+
+def test_directory_cache_keeps_catalogue_quality_counts_for_universe_scanner():
+    calls = []
+
+    def http_get(url, timeout):
+        calls.append(url)
+        if url.endswith("/assets/"):
+            return json.dumps({"data": [
+                {"id": "1", "name": "Alpha", "symbol": "ALP", "rank": 1},
+                {"id": "1", "name": "Duplicate", "symbol": "ALP", "rank": 2},
+                {"id": "2", "symbol": "BAD"},
+            ]}).encode()
+        assert "/ticker/?" in url
+        return json.dumps({"data": [], "meta": {"synced_at": None}}).encode()
+
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None)
+    adapter.get_directory(page=1, limit=10)
+    catalogue = adapter.get_asset_catalogue()
+
+    assert len([url for url in calls if url.endswith("/assets/")]) == 1
+    assert catalogue["catalogue_raw_count"] == 3
+    assert catalogue["catalogue_count"] == 1
+    assert catalogue["invalid_rows"] == 1
+    assert catalogue["duplicate_ids"] == 1
+    assert catalogue["count_metadata_complete"] is True
