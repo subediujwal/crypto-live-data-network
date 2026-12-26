@@ -224,8 +224,8 @@ def test_full_backtest_runs_existing_indicators_and_eligibility_without_claiming
     report = backtest.run_usdm_futures_backtest("ETHUSDT", symbol, btc)
     assert report["status"] == "completed"
     assert report["signal_observations"]["observations"] == 640
-    assert report["strategy_ruleset_version"] == "usdm-mtf-candidate-v1"
-    assert report["execution_model_version"] == "usdm-mtf-candidate-v1-execution-v1"
+    assert report["strategy_ruleset_version"] == "usdm-mtf-candidate-v2"
+    assert report["execution_model_version"] == "usdm-mtf-candidate-v2-execution-v1"
     assert report["performance_claim_allowed"] is False
     assert report["live_verified"] is False
     assert report["trading_enabled"] is False
