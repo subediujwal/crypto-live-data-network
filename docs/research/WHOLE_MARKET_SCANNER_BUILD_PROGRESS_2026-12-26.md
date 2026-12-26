@@ -31,3 +31,11 @@
 - Code and tests are committed to the scanner PR branch.
 - Exact-head CI has not yet been observed for this update; no test pass is claimed.
 - No merge, production deploy, or live market coverage claim is made.
+
+## Direct Binance pair-universe integration
+
+- Added independent discovery from Binance Spot exchangeInfo + 24h ticker rows. The eligible pair denominator no longer depends on a CoinLore symbol match.
+- Active TRADING Spot USDT pairs are checked for exact base+quote symbol identity; stablecoin bases, identifiable UP/DOWN/BULL/BEAR leveraged tokens, inactive/non-spot pairs and duplicate symbols are excluded.
+- Pairs without a matching usable ticker remain visible with explicit unavailable liquidity metadata; they are not silently deleted from discovery.
+- The analysis pipeline now consumes the direct Binance pair list rather than only the CoinLore-enriched shortlist.
+- Deep candle analysis is bounded at 500 pairs per job with two workers. A larger discovered universe is explicitly reported as partial, with discovered, attempted, complete-candle and not-scanned counts. This is not yet proof of full coverage; actual pair count and candle coverage require a permitted live scan.
