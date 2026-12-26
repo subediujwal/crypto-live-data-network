@@ -536,7 +536,16 @@ def test_top_10000_refresh_endpoint_allows_explicit_retry(monkeypatch):
         received["force"] = force
         return {"status": "refreshing", "pages_completed": 0, "pages_total": 100}
     monkeypatch.setattr(main.coinlore_adapter, "start_background_refresh", restart)
-    response = client.post("/api/v1/coins/top-market-cap-10000/refresh", headers={"Authorization": authorization})
+    auth_client = TestClient(app, base_url="https://testserver")
+    response = auth_client.post(
+        "/api/v1/coins/top-market-cap-10000/refresh",
+        headers={
+            "Authorization": authorization,
+            "Origin": "https://testserver",
+            "X-Requested-With": "XMLHttpRequest",
+            "Sec-Fetch-Site": "same-origin",
+        },
+    )
     assert response.status_code == 200
     assert response.json()["status"] == "refreshing"
     assert received["force"] is True
