@@ -147,3 +147,24 @@ def test_short_candle_history_is_reported_partial_not_complete():
         assert section["status"] == "partial"
         assert section["returned_candles"] == 5
         assert section["error"]["requested_candles"] == 30
+
+
+
+def test_missing_ticker_market_is_kept_in_coverage_but_not_candle_requested():
+    adapter = FakeFuturesAdapter(
+        [market("BTCUSDT", "BTC"), market("ETHUSDT", "ETH")],
+        [ticker("BTCUSDT")],
+        kline_rows=kline(),
+    )
+    result = BinanceFuturesCandleScanner(
+        adapter, request_weight_budget=45, max_pairs=2, candle_limit=30
+    ).scan()
+    assert result["universe"]["counts"]["missing_tickers"] == 1
+    assert result["sections"]["candles"]["completed_symbol_interval_pairs"] == 3
+    assert result["sections"]["candles"]["ticker_unavailable_symbol_interval_pairs"] == 3
+    assert len([call for call in adapter.calls if call[0] == "/fapi/v1/klines"]) == 3
+    eth = next(row for row in result["results"] if row["symbol"] == "ETHUSDT")
+    assert all(
+        section["status"] == "not_requested_ticker_unavailable"
+        for section in eth["candles"].values()
+    )
