@@ -207,7 +207,15 @@ class BinanceFuturesCandleScanner:
             symbol = market["symbol"]
             interval_results = {}
             for interval in self.INTERVALS:
-                interval_results[interval] = self._fetch_candles(symbol, interval, server_time_ms)
+                if market["ticker_status"] != "fresh":
+                    interval_results[interval] = {
+                        "status": "not_requested_ticker_unavailable",
+                        "interval": interval,
+                        "data": None,
+                        "error": {"message": "A fresh 24-hour Futures ticker is required before requesting candles for liquidity ranking."},
+                    }
+                else:
+                    interval_results[interval] = self._fetch_candles(symbol, interval, server_time_ms)
             results.append({
                 "symbol": symbol,
                 "base_asset": market["base_asset"],
@@ -235,6 +243,10 @@ class BinanceFuturesCandleScanner:
             section.get("status") == "not_requested_budget_exhausted"
             for row in results for section in row["candles"].values()
         )
+        ticker_skipped = sum(
+            section.get("status") == "not_requested_ticker_unavailable"
+            for row in results for section in row["candles"].values()
+        )
         scan_status = (
             "complete" if completed == requested and not universe["coverage"]["is_partial"]
             else "partial" if completed or partial else "unavailable"
@@ -247,6 +259,7 @@ class BinanceFuturesCandleScanner:
             "partial_symbol_interval_pairs": partial,
             "unavailable_symbol_interval_pairs": unavailable,
             "budget_skipped_symbol_interval_pairs": budget_skipped,
+            "ticker_unavailable_symbol_interval_pairs": ticker_skipped,
             "finality_reference": "binance_server_time",
         }
         return self._result(
