@@ -341,7 +341,7 @@ def run_usdm_futures_walk_forward_backtest(
     target_r_multiple = _finite(target_r_multiple)
     out_of_sample_fraction = _finite(out_of_sample_fraction)
     train = _simulate(rows, 0, split, initial_equity, fee_bps, slip_bps,
-                      risk_per_trade, stop_atr_multiple, target_r_multiple, max_hold_bars, normalized_funding)
+                      risk_per_trade, stop_atr_multiple, target_r_multiple, max_hold_bars, normalized_funding, normalized_symbol)
     # OOS equity starts at the original capital: in-sample results do not compound into test.
     test = _simulate(rows, split, len(rows), initial_equity, fee_bps, slip_bps,
                      risk_per_trade, stop_atr_multiple, target_r_multiple, max_hold_bars, normalized_funding)
@@ -351,7 +351,7 @@ def run_usdm_futures_walk_forward_backtest(
         "market": "BINANCE_USDM_FUTURES",
         "interval": "15m_execution_with_15m_1h_4h_signal_snapshots",
         "methodology": "chronological_fixed_rules_holdout",
-        "ruleset_version": "usdm-mtf-candidate-v1",
+        "ruleset_version": "usdm-mtf-candidate-v2",
         "data_quality": {
             "completed_15m_candles": len(rows),
             "train_end_index_exclusive": split,
