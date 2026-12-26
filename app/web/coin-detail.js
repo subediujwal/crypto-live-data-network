@@ -1,7 +1,7 @@
 (function () {
 "use strict";
 const allowedSignals = new Set(["BTCUSDT","ETHUSDT","BNBUSDT","XRPUSDT","SOLUSDT"]);
-const state = { id: null, symbol: "", name: "", profile: null, signal: null, request: 0 };
+const state = { id: null, symbol: "", name: "", profile: null, signal: null, providerId: null, request: 0 };
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt = v => v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? "—" : Number(v).toLocaleString("en-US",{maximumFractionDigits:4});
@@ -52,7 +52,7 @@ async function openFromRow(row){
  try{
   const id=await resolveCoinLoreId(details);
   if(request!==state.request)return;
-  open(id,details.symbol,details.name);
+  open(id,details.symbol,details.name,true,details.id);
  }catch(error){
   if(request!==state.request)return;
   $("cd-body").innerHTML='<div class="cd-note cd-warning">'+esc(error.message)+'</div><p class="cd-meta">The profile was not opened because provider IDs must match exactly. Try the Global Coin Search catalogue, which uses numeric CoinLore IDs.</p>';
@@ -83,14 +83,24 @@ function open(id,symbol,name,push=true){
 }
 function close(update=true){const d=$("coin-detail-drawer");if(!d||d.inert)return;d.classList.remove("open");$("coin-detail-overlay").classList.remove("open");d.inert=true;d.setAttribute("aria-hidden","true");state.request++;state.id=null;if(update&&location.hash.startsWith("#coin/"))history.replaceState(history.state,"",location.pathname+location.search);}
 async function get(url){const r=await fetch(url,{cache:"no-store",headers:{Accept:"application/json"}});const b=await r.json().catch(()=>null);if(!r.ok)throw new Error(typeof b?.detail==="string"?b.detail:b?.detail?.error||b?.detail?.message||"HTTP "+r.status);return b;}
-const verifiedSignalAssetNames = Object.freeze({BTC:"Bitcoin",ETH:"Ethereum",BNB:"BNB",XRP:"XRP",SOL:"Solana"});
-async function resolveVerifiedSignalPair(id, quote){
+// Auditable cross-provider allowlist. The numeric CoinLore ID, CoinPaprika slug,
+// canonical CoinLore name/symbol and Binance Spot USDT pair must all agree.
+const verifiedSignalAssets = Object.freeze({
+ "90":Object.freeze({coinpaprikaId:"btc-bitcoin",name:"Bitcoin",symbol:"BTC",pair:"BTCUSDT"}),
+ "80":Object.freeze({coinpaprikaId:"eth-ethereum",name:"Ethereum",symbol:"ETH",pair:"ETHUSDT"}),
+ "2710":Object.freeze({coinpaprikaId:"bnb-binance-coin",name:"Binance Coin",symbol:"BNB",pair:"BNBUSDT"}),
+ "58":Object.freeze({coinpaprikaId:"xrp-xrp",name:"XRP",symbol:"XRP",pair:"XRPUSDT"}),
+ "48543":Object.freeze({coinpaprikaId:"sol-solana",name:"Solana",symbol:"SOL",pair:"SOLUSDT"})
+});
+async function resolveVerifiedSignalPair(id, quote, providerId=id){
  const assetId=String(id||"");
+ const mapping=verifiedSignalAssets[assetId];
  const symbol=String(quote?.symbol||"").trim().toUpperCase();
  const name=String(quote?.name||"").trim();
- const expectedName=verifiedSignalAssetNames[symbol];
- // Require the provider's own identity to agree with the requested numeric ID.
- if(!/^\d{1,20}$/.test(assetId)||String(quote?.id??"")!==assetId||!expectedName||name.toLowerCase()!==expectedName.toLowerCase())return null;
+ const sourceId=String(providerId||"");
+ // Numeric CoinLore IDs and CoinPaprika slugs must resolve to the same row.
+ if(!mapping||String(quote?.id??"")!==assetId||symbol!==mapping.symbol||name.toLowerCase()!==mapping.name.toLowerCase())return null;
+ if(sourceId!==assetId&&sourceId!==mapping.coinpaprikaId)return null;
  const params=new URLSearchParams({search:symbol,page:"1",limit:"20"});
  const result=await get("/api/v1/coins?"+params.toString());
  const rows=Array.isArray(result?.coins)?result.coins:[];
@@ -99,7 +109,7 @@ async function resolveVerifiedSignalPair(id, quote){
  const sameSymbol=rows.filter(item=>String(item?.symbol||"").trim().toUpperCase()===symbol);
  const exact=sameSymbol.filter(item=>String(item?.id||"")===assetId&&String(item?.name||"").trim().toLowerCase()===expectedName.toLowerCase());
  if(exact.length!==1)return null;
- return symbol+"USDT";
+ return mapping.pair;
 }
 async function load(id,n){
  try{
@@ -108,7 +118,7 @@ async function load(id,n){
   state.symbol=String(pick(quote,["symbol"])||pick(profileData,["symbol"])||state.symbol||"").toUpperCase();
   state.name=String(pick(quote,["name"])||pick(profileData,["name"])||state.name||"");
   let pair=null;
-  try{pair=await resolveVerifiedSignalPair(id,quote);}
+  try{pair=await resolveVerifiedSignalPair(id,quote,state.providerId);}
   catch(e){state.signal={unavailable:true,error:"Could not verify this asset's provider identity: "+(e?.message||"directory lookup failed")};}
   if(n!==state.request)return;
   if(!state.signal?.unavailable){
