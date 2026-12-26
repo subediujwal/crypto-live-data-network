@@ -167,7 +167,8 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
             "observations": [], "matched_observation_count": 0,
             "synchronized_observation_count": len(common),
             "data_quality": {
-                "total_synchronized_samples": len(common),
+                "synchronized_samples": len(common),
+                "continuous_segments": 0,
                 "latest_run_samples": len(common),
                 "discarded_samples": 0,
                 "observed_max_gap_seconds": 0.0,
@@ -240,37 +241,39 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
         if seconds < interval_seconds:
             bars = None
             horizon_status = "unavailable_for_interval"
-            cr = br = None
-        else:
-            bars = seconds // interval_seconds
-            cr, br = (
-                _return([{"close": row["coin_price"]} for row in rows], bars),
-                _return([{"close": row["btc_price"]} for row in rows], bars),
-            )
-            horizon_status = "available" if cr is not None and br is not None else "insufficient_history"
-        relative = ((1 + cr) / (1 + br) - 1) if cr is not None and br is not None and br > -1 else None
-        horizons[label] = {
-            "coin_return": cr, "bitcoin_return": br, "relative_return": relative,
-            "observations_required": bars + 1 if bars is not None else None,
-            "status": horizon_status,
-        }
-        if bars is None:
+            cr = br = relative = None
             window_coin = window_btc = []
             horizon_corr = None
             corr_status = "unavailable_for_interval"
         else:
+            bars = seconds // interval_seconds
+            cr = _return([{"close": row["coin_price"]} for row in rows], bars)
+            br = _return([{"close": row["btc_price"]} for row in rows], bars)
             window_coin = coin_returns[-bars:]
             window_btc = btc_returns[-bars:]
-            # Require the complete requested horizon, then enforce Pearson's
-            # independent minimum of 20 paired returns inside _pearson().
-            if len(window_coin) < bars or len(window_btc) < bars:
-                horizon_corr = None
+            complete = len(window_coin) == bars and len(window_btc) == bars
+            if not complete:
+                horizon_status = corr_status = "insufficient_history"
+                relative = horizon_corr = None
+            elif bars < 20:
+                # A short calendar horizon is not a statistically eligible
+                # sample even when older candles happen to be present.
+                horizon_status = corr_status = "insufficient_sample"
+                relative = horizon_corr = None
             else:
+                relative = ((1 + cr) / (1 + br) - 1) if cr is not None and br is not None and br > -1 else None
+                horizon_status = "available" if relative is not None else "insufficient_sample"
                 horizon_corr = _pearson(window_coin, window_btc)
-            corr_status = "available" if horizon_corr is not None else "insufficient_sample"
+                corr_status = "available" if horizon_corr is not None else "insufficient_sample"
+        horizons[label] = {
+            "coin_return": cr, "bitcoin_return": br, "relative_return": relative,
+            "value": relative, "sample_pairs": len(window_coin),
+            "observations_required": bars + 1 if bars is not None else None,
+            "status": horizon_status,
+        }
         correlation_by_horizon[label] = {
-            "value": horizon_corr, "sample_size": min(len(window_coin), len(window_btc)),
-            "status": corr_status,
+            "value": horizon_corr, "sample_pairs": len(window_coin),
+            "sample_size": len(window_coin), "status": corr_status,
         }
     if not fresh:
         for item in horizons.values():
@@ -381,7 +384,8 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
         "synchronized_observation_count": len(synchronized_rows),
         "discarded_noncontiguous_observation_count": discarded,
         "data_quality": {
-            "total_synchronized_samples": len(synchronized_rows),
+            "synchronized_samples": len(synchronized_rows),
+            "continuous_segments": 1 + sum(1 for a, b in zip(synchronized_rows, synchronized_rows[1:]) if (_timestamp(b["time"]) - _timestamp(a["time"])).total_seconds() > interval_seconds + CONTIGUITY_TOLERANCE_SECONDS or (_timestamp(b["time"]) - _timestamp(a["time"])).total_seconds() <= 0),
             "latest_run_samples": len(rows),
             "discarded_samples": discarded,
             "observed_max_gap_seconds": observed_max_gap,
