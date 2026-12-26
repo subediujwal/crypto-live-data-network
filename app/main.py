@@ -242,7 +242,7 @@ app.add_middleware(ScannerNoStoreMiddleware)
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
 _SCANNER_SESSION_TTL_SECONDS = 30 * 60
-_SCANNER_LOGIN_FAILURES: dict[str, deque[float]] = {}
+_SCANNER_LOGIN_ATTEMPTS: dict[str, deque[float]] = {}
 _SCANNER_LOGIN_LOCK = threading.Lock()
 
 
@@ -268,14 +268,14 @@ def _require_scanner_auth_csrf(request: Request) -> None:
 def _scanner_login_rate_limited(client_id: str) -> int:
     now = time.monotonic()
     with _SCANNER_LOGIN_LOCK:
-        for key, attempts in list(_SCANNER_LOGIN_FAILURES.items()):
+        for key, attempts in list(_SCANNER_LOGIN_ATTEMPTS.items()):
             while attempts and now - attempts[0] >= 60:
                 attempts.popleft()
             if not attempts:
-                _SCANNER_LOGIN_FAILURES.pop(key, None)
-        if client_id not in _SCANNER_LOGIN_FAILURES and len(_SCANNER_LOGIN_FAILURES) >= 4096:
-            _SCANNER_LOGIN_FAILURES.pop(next(iter(_SCANNER_LOGIN_FAILURES)), None)
-        attempts = _SCANNER_LOGIN_FAILURES.setdefault(client_id, deque())
+                _SCANNER_LOGIN_ATTEMPTS.pop(key, None)
+        if client_id not in _SCANNER_LOGIN_ATTEMPTS and len(_SCANNER_LOGIN_ATTEMPTS) >= 4096:
+            _SCANNER_LOGIN_ATTEMPTS.pop(next(iter(_SCANNER_LOGIN_ATTEMPTS)), None)
+        attempts = _SCANNER_LOGIN_ATTEMPTS.setdefault(client_id, deque())
         while attempts and now - attempts[0] >= 60:
             attempts.popleft()
         if len(attempts) >= 5:
@@ -313,8 +313,6 @@ async def scanner_owner_login(request: Request, response: Response):
         raise HTTPException(status_code=400, detail="The owner password is too long.")
     if not verify_scanner_owner_password(payload["password"]):
         raise HTTPException(status_code=401, detail="Incorrect owner password.")
-    with _SCANNER_LOGIN_LOCK:
-        _SCANNER_LOGIN_FAILURES.pop(client_id, None)
     try:
         token = create_scanner_session(ttl_seconds=_SCANNER_SESSION_TTL_SECONDS)
     except (ScannerAuthConfigurationError, ValueError) as exc:
@@ -3019,7 +3017,17 @@ def create_usdm_futures_scanner_job(
 
 def _require_scanner_job_result_clearance(job: dict) -> None:
     """Apply the clearance for the actual scanner venue, not every venue."""
-    provider = "binance_futures" if job.get("scanner_type") == "binance_usdm_futures" else "binance"
+    scanner_type = str(job.get("scanner_type") or "spot").strip().lower()
+    if scanner_type in {"spot", "binance_spot"}:
+        provider = "binance"
+    elif scanner_type == "binance_usdm_futures":
+        provider = "binance_futures"
+    else:
+        raise HTTPException(status_code=503, detail={
+            "status": "scanner_type_unsupported",
+            "message": "The saved scanner job has an unsupported scanner type; results are withheld.",
+            "upstream_request_made": False,
+        })
     if not is_provider_cleared(provider):
         raise HTTPException(status_code=451, detail={
             "status": "blocked_by_policy",
