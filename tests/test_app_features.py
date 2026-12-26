@@ -992,6 +992,9 @@ def test_universe_scan_endpoint_screens_fifteen_thousand_catalogue_assets(monkey
     assert body["asset_universe"]["unranked_selected_count"] == 9_999
     assert body["counts"]["assets_requested"] == 10_000
     assert body["counts"]["eligible_pairs"] == 1
+    assert body["binance_pair_universe"]["eligible_pairs_discovered"] == 1
+    assert body["binance_pair_universe"]["pairs_returned"] == 1
+    assert body["binance_pair_universe"]["pairs"][0]["symbol"] == "BTCUSDT"
     assert body["candidates"][0]["symbol"] == "BTCUSDT"
     assert body["candidates"][0]["live_verified"] is False
     assert body["candidates"][0]["market_cap_usd"] is None
