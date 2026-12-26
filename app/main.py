@@ -18,6 +18,7 @@ from app.analysis.indicators import analyze_candles
 from app.analysis.analyst import TIMEFRAMES, build_analyst_report
 from app.analysis.market_signal import build_market_signal_report
 from app.analysis.universe_scanner import asset_provider_rank, screen_spot_universe, select_asset_universe
+from app.analysis.universe_pipeline import analyze_liquidity_shortlist
 from app.cache import TTLCache
 from app.security import AccessControlMiddleware
 from app.request_budget import GlobalRequestBudgetMiddleware
@@ -1361,3 +1362,107 @@ def scan_market_universe(
         "deep_technical_analysis": "not_run",
     }
     return report
+
+
+@app.post("/api/v1/research/universe/analyze", tags=["market universe"])
+def analyze_market_universe(
+    quote_asset: str = Query(default="USDT", min_length=2, max_length=10),
+    min_quote_volume: float = Query(default=1_000_000, gt=0, le=1_000_000_000_000),
+    min_market_cap_usd: float | None = Query(default=None, gt=0, le=1_000_000_000_000_000),
+    max_deep_candidates: int = Query(default=5, ge=1, le=10),
+    universe_limit: int = Query(default=10_000, ge=1, le=10_000),
+) -> dict:
+    """Run global identity discovery, venue liquidity screening and bounded 1h/4h/1d analysis.
+
+    The existing private-mode and provider-permission gates are inherited from
+    scan_market_universe. This endpoint never creates BUY/SELL signals.
+    """
+    scan = scan_market_universe(
+        quote_asset=quote_asset,
+        min_quote_volume=min_quote_volume,
+        min_market_cap_usd=min_market_cap_usd,
+        max_candidates=100,
+        universe_limit=universe_limit,
+    )
+    candidates = scan.get("candidates") if isinstance(scan, dict) else []
+    if not isinstance(candidates, list):
+        candidates = []
+
+    def unavailable_row(symbol: str, interval: str, message: str) -> dict:
+        return {
+            "exchange": "binance",
+            "symbol": symbol,
+            "timeframe": interval,
+            "received_at": datetime.now(timezone.utc).isoformat(),
+            "completion_time_reference": "unavailable",
+            "completion_time_timestamp": None,
+            "candles": [],
+            "data_status": "unavailable",
+            "live_verified": False,
+            "error": message,
+        }
+
+    def fetch_timeframes(symbol: str) -> list[dict]:
+        try:
+            server_time_ms = binance_adapter.get_server_time_ms()
+        except ExchangeDataError as exc:
+            message = f"Binance exchange server time unavailable: {exc}"
+            return [unavailable_row(symbol, interval, message) for interval in ("1h", "4h", "1d")]
+
+        rows = []
+        for interval in ("1h", "4h", "1d"):
+            try:
+                rows.append(
+                    binance_adapter.get_klines(
+                        symbol, interval, limit=200, server_time_ms=server_time_ms
+                    )
+                )
+            except ExchangeDataError as exc:
+                rows.append(unavailable_row(symbol, interval, f"Binance {interval} candles unavailable: {exc}"))
+        return rows
+
+    try:
+        deep = analyze_liquidity_shortlist(
+            candidates,
+            fetch_timeframes,
+            max_candidates=max_deep_candidates,
+            max_workers=2,
+            min_quote_volume=min_quote_volume,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    return {
+        "schema_version": "1.0",
+        "report_type": "global_market_universe_analysis",
+        "status": deep.get("status"),
+        "generated_at": deep.get("finished_at"),
+        "source_scan": {
+            "status": scan.get("status"),
+            "asset_universe": scan.get("asset_universe"),
+            "venue_snapshot": scan.get("venue_snapshot"),
+            "counts": scan.get("counts"),
+            "candidate_count": len(candidates),
+            "quote_asset": scan.get("quote_asset"),
+            "thresholds": scan.get("thresholds"),
+        },
+        "deep_analysis": deep,
+        "decision": {
+            "signal": "HOLD",
+            "signal_count": 0,
+            "signal_eligible": False,
+            "reason": "This endpoint performs technical screening only. A separate fresh same-venue trade verification and final signal-engine pass are required.",
+            "execution_enabled": False,
+        },
+        "api_contract": {
+            "endpoint": "/api/v1/research/universe/analyze",
+            "access": "private_mode_only",
+            "provider_access_default": "disabled",
+            "max_deep_candidates": 10,
+            "timeframes": ["1h", "4h", "1d"],
+            "candles_per_timeframe": 200,
+            "max_workers": 2,
+            "persistent": False,
+            "execution_enabled": False,
+        },
+    }
