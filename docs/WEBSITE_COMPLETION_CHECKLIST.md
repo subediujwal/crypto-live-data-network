@@ -731,3 +731,6 @@ Implementation branch is draft work only; the live site is unchanged.
 - Merged PR: https://github.com/subediujwal/crypto-live-data-network/pull/155 (merge commit `bdacb0103db71be2f15f9b0dcfaf1eeb2bd9afd2`)
 - Previous draft PR #143 is superseded by PR #155 and must not be merged.
 - No live whole-market scan or production deployment has been verified.
+
+- [x] Add deterministic long-only Spot walk-forward baseline endpoint with BTC timestamp alignment, fees, slippage, ATR stops, conservative intrabar exit assumption and out-of-sample folds.
+- [ ] Validate the baseline on a broad historical universe with point-in-time constituents and independent out-of-sample review; survivorship bias is not yet controlled.
