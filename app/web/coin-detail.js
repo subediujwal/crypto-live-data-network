@@ -57,6 +57,7 @@ async function openFromRow(row){
  }catch(error){
   if(request!==state.request)return;
   $("cd-body").innerHTML='<div class="cd-note cd-warning">'+esc(error.message)+'</div><p class="cd-meta">The profile was not opened because provider IDs must match exactly. Try the Global Coin Search catalogue, which uses numeric CoinLore IDs.</p>';
+  state.id=null;
  }
 }
 function onClick(e){
