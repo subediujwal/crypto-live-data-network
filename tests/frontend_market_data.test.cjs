@@ -695,6 +695,7 @@ test("continuous scanner waits for the full provider cooldown plus the 60-second
       },
       clearTimeout(id) { timers.delete(id); },
       scannerActiveJobId: null,
+      scannerCooldownDurable: true,
       $: () => ({ hidden: false }),
       scannerSetStatus: value => statuses.push(value),
       scannerMessage: value => messages.push(value),
@@ -749,6 +750,7 @@ test("stopping continuous scanner clears its pending automatic restart", () => {
     setTimeout(callback, delay) { timers.set(++timerId, { callback, delay }); return timerId; },
     clearTimeout(id) { timers.delete(id); },
     scannerActiveJobId: null,
+    scannerCooldownDurable: true,
     $: () => ({ hidden: false }),
     scannerSetStatus: () => {},
     scannerMessage: () => {},
@@ -763,6 +765,30 @@ test("stopping continuous scanner clears its pending automatic restart", () => {
   assert.equal(starts, 0);
 });
 
+
+
+test("continuous scanner refuses automatic restart without confirmed durable cooldown storage", () => {
+  const loopStart = source.indexOf("let scannerCooldownTimer=null;");
+  const loopEnd = source.indexOf("\\nfunction setScannerStartVisible", loopStart);
+  const controllerSource = source.slice(loopStart, loopEnd);
+  const timers = new Map();
+  const context = {
+    Date,
+    setTimeout(callback, delay) { timers.set(timers.size + 1, { callback, delay }); return timers.size; },
+    clearTimeout(id) { timers.delete(id); },
+    scannerActiveJobId: null,
+    scannerCooldownDurable: false,
+    $: () => ({ hidden: false }),
+    scannerSetStatus: () => {},
+    scannerMessage: () => {},
+    setScannerStartVisible: () => {},
+    startWholeMarketScan: () => assert.fail("automatic scan must not start"),
+  };
+  vm.runInNewContext(controllerSource, context);
+  vm.runInNewContext("setScannerAutoLoopEnabled(true); scheduleNextScannerCycle(120, 418);", context);
+  assert.equal(timers.size, 0);
+  assert.equal(vm.runInNewContext("scannerAutoLoopEnabled", context), false);
+});
 
 test("scanner owner sessions reauthenticate protected reads and writes after expiry", () => {
   assert.ok(source.includes("async function ensureScannerOwnerLogin()"));
