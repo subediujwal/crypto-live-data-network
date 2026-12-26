@@ -1732,3 +1732,9 @@ The stale recovery PR was found to be based eight commits behind current main, s
 - Reviewed Bybit API Terms: https://www.bybit.com/common-static/compliance/legal/BYBIT/df1923006718fbba8ba70d7d762b9866.pdf . They prohibit repackaging/reselling API or Service Data and commercially exploiting APIs; API rights are limited, revocable and non-transferable. Do not treat a free public endpoint as blanket permission to host or relay Bybit data.
 - These documents are not a legal opinion and may have scope distinctions by product, entity, jurisdiction and endpoint. Do not conclude that the project is prohibited; instead, keep data-use gates disabled until the owner/provider confirms that this exact private, personal, non-commercial, ChatGPT-assisted processing architecture is permitted, or redesign it so data stays in the owner's own client/session and is not redistributed/hosted.
 - No provider requests were made in this review; no gates or environment variables were changed. Do not enable Binance Spot, Binance USD-M Futures or Bybit providers based only on the fact that endpoints are technically public.
+
+
+## Render Free durability — official platform limit (2026-12-26)
+
+- Render's official Free plan documentation: https://render.com/docs/free . Free web service filesystems are ephemeral; SQLite/local file changes are lost on restart, redeploy or spin-down. Free web services cannot attach persistent disks. Free Postgres is 1 GB, expires after 30 days and has no backups; Free Key Value is memory-only and loses state on restart.
+- This confirms that the current Free backend cannot guarantee durable SQLite scan-job records or provider cooldowns across service restarts. No permanent zero-cost Render-managed datastore is available in the documented Free tiers. Do not describe scan jobs/cooldowns as restart-safe. No datastore was provisioned or paid for.
