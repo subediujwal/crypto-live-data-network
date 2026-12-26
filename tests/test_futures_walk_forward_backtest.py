@@ -162,6 +162,23 @@ def test_requested_oos_fraction_is_not_silently_changed_to_preserve_training_min
     assert result["data_quality"]["minimum_training_candles"] == 50
 
 
+def test_wilder_atr_at_signal_time_is_independent_of_future_candles():
+    rows = _candles(120)
+    signal_index = 72
+    full_values = backtest._wilder_atr_series(rows)
+    prefix_values = backtest._wilder_atr_series(rows[: signal_index + 1])
+
+    changed_future = deepcopy(rows)
+    for candle in changed_future[signal_index + 1:]:
+        candle["high"] *= 100
+        candle["low"] /= 100
+    future_changed_values = backtest._wilder_atr_series(changed_future)
+
+    assert full_values[13] == 8.0
+    assert full_values[signal_index] == prefix_values[-1]
+    assert full_values[signal_index] == future_changed_values[signal_index]
+
+
 def test_input_candles_are_not_mutated():
     rows = _candles()
     original = deepcopy(rows)
