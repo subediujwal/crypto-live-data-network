@@ -12,6 +12,7 @@ on:
       - 'tests/test_postgres_scan_jobs.py'
       - 'tests/test_postgres_scan_job_failures.py'
       - 'tests/test_postgres_migration_safety.py'
+      - 'tests/test_health.py'
       - 'app/main.py'
       - '.github/workflows/postgres-migrations.yml'
   pull_request:
@@ -59,7 +60,7 @@ jobs:
       - name: Apply migrations
         run: python -m scripts.migrate_scan_jobs
       - name: Run SQLite, PostgreSQL outage, and concurrency tests
-        run: pytest -q tests/test_scan_jobs.py tests/test_postgres_scan_jobs.py tests/test_postgres_scan_job_failures.py tests/test_postgres_migration_safety.py
+        run: pytest -q tests/test_scan_jobs.py tests/test_postgres_scan_jobs.py tests/test_postgres_scan_job_failures.py tests/test_postgres_migration_safety.py tests/test_health.py
       - name: Verify schema, constraints, and idempotent rerun
         run: |
           python -m scripts.migrate_scan_jobs
