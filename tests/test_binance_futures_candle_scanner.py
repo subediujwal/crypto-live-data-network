@@ -1,0 +1,130 @@
+from datetime import datetime, timezone
+import time
+
+from app.analysis.binance_futures_candle_scanner import BinanceFuturesCandleScanner
+from app.exchanges.binance_futures_research import BinanceFuturesResearchAdapter
+
+
+class FakeFuturesAdapter(BinanceFuturesResearchAdapter):
+    def __init__(self, markets, ticker_rows, *, kline_rows=None, failure=None):
+        super().__init__(http_get=lambda *_: b"{}")
+        self.markets = markets
+        self.ticker_rows = ticker_rows
+        self.kline_rows = kline_rows or []
+        self.failure = failure
+        self.calls = []
+
+    def _get_json(self, path, params=None):
+        self.calls.append((path, params))
+        if self.failure and path == self.failure[0]:
+            raise self.failure[1]
+        if path == "/fapi/v1/time":
+            return {"serverTime": int(time.time() * 1000)}, self.base_url + path
+        if path == "/fapi/v1/exchangeInfo":
+            return {"symbols": self.markets}, self.base_url + path
+        if path == "/fapi/v1/ticker/24hr":
+            return self.ticker_rows, self.base_url + path
+        if path == "/fapi/v1/klines":
+            return self.kline_rows, self.base_url + path
+        raise AssertionError(f"Unexpected endpoint: {path}")
+
+
+def market(symbol="BTCUSDT", base="BTC"):
+    return {
+        "symbol": symbol, "baseAsset": base, "quoteAsset": "USDT",
+        "marginAsset": "USDT", "contractType": "PERPETUAL", "status": "TRADING",
+    }
+
+
+def ticker(symbol="BTCUSDT", volume="1000000"):
+    return {
+        "symbol": symbol, "quoteVolume": volume,
+        "closeTime": int(time.time() * 1000),
+    }
+
+
+def kline(interval_ms=60_000):
+    now = int(time.time() * 1000)
+    open_time = now - interval_ms * 3
+    close_time = open_time + interval_ms - 1
+    return [[
+        open_time, "100", "105", "99", "103", "10", close_time,
+        "1030", 50, "6", "618", "0",
+    ]]
+
+
+def test_scanner_uses_only_futures_discovery_and_three_candle_endpoints():
+    adapter = FakeFuturesAdapter([market()], [ticker()], kline_rows=kline())
+    result = BinanceFuturesCandleScanner(
+        adapter, request_weight_budget=45, max_pairs=1, candle_limit=30
+    ).scan()
+
+    assert result["exchange"] == "binance_futures"
+    assert result["status"] == "complete"
+    assert result["universe"]["counts"]["eligible_perpetual_pairs"] == 1
+    assert result["sections"]["candles"]["completed_symbol_interval_pairs"] == 3
+    assert result["request_budget"]["weight_used"] == 45
+    assert result["request_budget"]["max_concurrency"] == 1
+    assert [call[0] for call in adapter.calls] == [
+        "/fapi/v1/time", "/fapi/v1/exchangeInfo", "/fapi/v1/ticker/24hr",
+        "/fapi/v1/klines", "/fapi/v1/klines", "/fapi/v1/klines",
+    ]
+    assert {call[1]["interval"] for call in adapter.calls if call[0] == "/fapi/v1/klines"} == {
+        "15m", "1h", "4h"
+    }
+    assert all(
+        section["finality_reference"] == "binance_server_time"
+        for section in result["results"][0]["candles"].values()
+    )
+
+
+def test_scan_wide_weight_budget_stops_additional_candle_requests():
+    markets = [market("BTCUSDT", "BTC"), market("ETHUSDT", "ETH")]
+    adapter = FakeFuturesAdapter(markets, [ticker("BTCUSDT"), ticker("ETHUSDT")], kline_rows=kline())
+    result = BinanceFuturesCandleScanner(
+        adapter, request_weight_budget=45, max_pairs=2, candle_limit=30
+    ).scan()
+
+    assert result["request_budget"]["weight_used"] == 45
+    assert result["request_budget"]["weight_remaining"] == 0
+    assert result["sections"]["candles"]["completed_symbol_interval_pairs"] == 3
+    assert result["sections"]["candles"]["budget_skipped_symbol_interval_pairs"] == 3
+    assert len([call for call in adapter.calls if call[0] == "/fapi/v1/klines"]) == 3
+
+
+def test_no_candles_requested_when_futures_discovery_fails():
+    from app.exchanges.binance_futures_research import BinanceFuturesResearchError
+
+    adapter = FakeFuturesAdapter(
+        [market()], [ticker()],
+        failure=("/fapi/v1/exchangeInfo", BinanceFuturesResearchError("denied", status_code=418)),
+    )
+    result = BinanceFuturesCandleScanner(adapter, request_weight_budget=45).scan()
+    assert result["status"] == "unavailable"
+    assert result["results"] is None
+    assert not any(path == "/fapi/v1/klines" for path, _ in adapter.calls)
+    assert result["sections"]["exchange_info"]["error"]["upstream_status"] == 418
+
+
+def test_unavailable_server_time_prevents_candle_finality_guess():
+    from app.exchanges.binance_futures_research import BinanceFuturesResearchError
+
+    adapter = FakeFuturesAdapter(
+        [market()], [ticker()],
+        failure=("/fapi/v1/time", BinanceFuturesResearchError("blocked", status_code=403)),
+    )
+    result = BinanceFuturesCandleScanner(adapter, request_weight_budget=45).scan()
+    assert result["status"] == "unavailable"
+    assert result["sections"]["server_time"]["error"]["upstream_status"] == 403
+    assert not any(path != "/fapi/v1/time" for path, _ in adapter.calls)
+
+
+def test_scan_rejects_unrealistic_budget_and_pair_bounds():
+    adapter = FakeFuturesAdapter([], [])
+    for kwargs in ({"request_weight_budget": 41}, {"max_pairs": 101}, {"max_pairs": True}):
+        try:
+            BinanceFuturesCandleScanner(adapter, **kwargs)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"Expected ValueError for {kwargs}")
