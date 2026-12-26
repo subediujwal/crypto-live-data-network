@@ -20,7 +20,29 @@ document.addEventListener("error",event=>{
  img.remove();
 },true);
 
-async function get(path,{timeoutMs=15000}={}){const controller=new AbortController();const duration=Math.max(1000,Number(timeoutMs)||15000);const timer=setTimeout(()=>controller.abort(),duration);try{const r=await fetch(API+path,{cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json"},signal:controller.signal});let body={};try{body=await r.json();}catch{}if(!r.ok){const detail=body.detail;const retryAfter=Number(r.headers.get("Retry-After")||detail?.retry_after_seconds||detail?.retry_after||body.retry_after_seconds||0);const message=detail?.error||detail?.message||(typeof detail==="string"?detail:"Request failed (HTTP "+r.status+")");const error=new Error(retryAfter>0?message+" Retry in "+retryAfter+" seconds.":message);error.status=r.status;error.retryAfter=retryAfter;error.setup=detail?.setup;throw error;}return body;}catch(error){if(error?.name==="AbortError")throw new Error("Request timed out after "+Math.round(duration/1000)+" seconds.");throw error;}finally{clearTimeout(timer);}}
+async function get(path,{timeoutMs=15000,retryAuth=true}={}){
+ const controller=new AbortController();
+ const duration=Math.max(1000,Number(timeoutMs)||15000);
+ const timer=setTimeout(()=>controller.abort(),duration);
+ try{
+  const response=await fetch(API+path,{cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json"},signal:controller.signal});
+  let body={};try{body=await response.json();}catch{}
+  if(!response.ok){
+   const detail=body.detail;
+   if(retryAuth&&response.status===401&&detail?.error==="scanner_owner_auth_required"){
+    if(await ensureScannerOwnerLogin())return get(path,{timeoutMs,retryAuth:false});
+   }
+   const retryAfter=Number(response.headers.get("Retry-After")||detail?.retry_after_seconds||detail?.retry_after||body.retry_after_seconds||0);
+   const message=detail?.error||detail?.message||(typeof detail==="string"?detail:"Request failed (HTTP "+response.status+")");
+   const error=new Error(retryAfter>0?message+" Retry in "+retryAfter+" seconds.":message);
+   error.status=response.status;error.retryAfter=retryAfter;error.setup=detail?.setup;throw error;
+  }
+  return body;
+ }catch(error){
+  if(error?.name==="AbortError")throw new Error("Request timed out after "+Math.round(duration/1000)+" seconds.");
+  throw error;
+ }finally{clearTimeout(timer);}
+}
 async function post(path,{timeoutMs=15000,headers={}}={}){
  const controller=new AbortController();
  const duration=Math.max(1000,Number(timeoutMs)||15000);
