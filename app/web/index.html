@@ -35,6 +35,25 @@
   <div><p class="eyebrow">RESEARCH WORKSPACE</p><h2>Go beyond the price.</h2><p>Inspect conditional scenarios, technical indicators, exchange candles and individual coin research—only when you request them.</p></div>
   <div class="home-research-actions"><button class="primary" type="button" data-open-view="market-signals">Market research ↗</button><button class="home-action-secondary" type="button" data-open-view="chart">Open charts ↗</button><button class="home-action-secondary" type="button" data-open-view="hourly-research">Hourly research ↗</button><button class="home-action-secondary" type="button" data-open-view="market-scanner">Whole-market scanner ↗</button></div>
  </section>
+ <section class="home-futures-scanner" aria-labelledby="home-futures-title">
+  <div class="home-section-heading"><div><p class="eyebrow">BINANCE USD-M FUTURES · USDT PERPETUALS</p><h2 id="home-futures-title">AI Futures Signals</h2><p>Ranked by real 24-hour quote volume. Signals require completed 15m, 1h and 4h candles.</p></div>
+   <button id="futures-scan-run" class="primary" type="button">Scan Futures market</button>
+  </div>
+  <div id="futures-scan-status" class="futures-scan-status" role="status">Not started. A scan runs only when you request it.</div>
+  <div class="futures-scan-metrics">
+   <div><span>Eligible markets</span><b id="futures-scan-eligible">—</b></div>
+   <div><span>Successfully scanned</span><b id="futures-scan-scanned">—</b></div>
+   <div><span>Coverage</span><b id="futures-scan-coverage">—</b></div>
+   <div><span>BUY / SELL / WAIT</span><b id="futures-scan-counts">—</b></div>
+   <div><span>Failed / incomplete</span><b id="futures-scan-failed">—</b></div>
+  </div>
+  <div class="futures-scan-toolbar">
+   <label>Filter <select id="futures-scan-filter"><option value="ALL">All results</option><option value="BUY">BUY</option><option value="SELL">SELL</option><option value="WAIT">WAIT</option><option value="INSUFFICIENT_DATA">Insufficient data</option></select></label>
+   <label>Sort <select id="futures-scan-sort"><option value="ranked">Signal ranking</option><option value="volume">24h quote volume</option><option value="score">Evidence score</option></select></label>
+  </div>
+  <div id="futures-scan-results" class="futures-scan-results"><p class="home-empty">No scan results yet.</p></div>
+  <p class="home-data-note">Binance USD-M Futures public market data · Derivative analysis is CC BY-NC-SA 4.0 (attribution, non-commercial, share-alike) · not affiliated with or endorsed by Binance. Spot data is never substituted. The scanner is disabled until explicit provider enablement, written data-hosting permission and owner authentication are configured. Scores are evidence rankings, not profit probabilities.</p>
+ </section>
  <div class="home-footnote"><span class="home-status-dot"></span> Research only · no automated trading or order execution. Missing, stale or unverified data remains clearly labelled.</div>
 </section>
 <section class="hero"><div class="hero-copy"><p class="eyebrow">CRYPTO LIVE DATA NETWORK</p><h1>Cryptocurrency prices<br><em>by market cap.</em></h1><p class="sub">Explore the global crypto market with transparent rankings, exchange snapshots and research tools. Aggregated market data stays clearly separated from venue-specific trading data.</p><div class="hero-actions"><a class="primary" href="#markets">Search global coins <span>↗</span></a><a class="secondary" href="#chart">Open price chart</a><button class="outline" type="button" data-open-view="futures-research">Binance Futures Research ↗</button></div></div><div class="hero-card"><div class="card-head"><span>PLATFORM STATUS</span><span class="live-dot">● SOURCE CHECK</span></div><div class="big-status" id="network-status">Checking sources…</div><p id="status-copy">Application health is separate from market-data verification.</p><div class="status-line"><span>API process</span><b id="api-health">Checking</b></div><div class="status-line"><span>Live verification</span><b class="warn">Not verified</b></div><div class="status-line"><span>Configured sources</span><b id="venue-count">—</b></div></div></section>

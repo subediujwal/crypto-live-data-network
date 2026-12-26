@@ -22,6 +22,7 @@ from app.analysis.coin_identity import resolve_coin_identity
 from app.analysis.universe_scanner import asset_provider_rank, discover_binance_spot_usdt_pairs, screen_spot_universe, select_asset_universe
 from app.analysis.universe_pipeline import analyze_liquidity_shortlist
 from app.analysis.scan_coverage import build_scan_coverage
+from app.analysis.binance_futures_scanner import BinanceFuturesSignalScanner
 from app.analysis.scanner_backtest import run_walk_forward_backtest
 from app.cache import TTLCache
 from app.security import AccessControlMiddleware
@@ -42,6 +43,7 @@ app = FastAPI(
 )
 binance_adapter = BinanceSpotAdapter()
 binance_futures_research_adapter = BinanceFuturesResearchAdapter()
+binance_futures_signal_scanner = BinanceFuturesSignalScanner(binance_futures_research_adapter)
 coinbase_adapter = CoinbaseAdapter()
 bybit_adapter = BybitAdapter()
 kraken_adapter = KrakenAdapter()
@@ -319,6 +321,47 @@ def get_binance_futures_research(
     """Fetch a cached, read-only USD-M Futures market research snapshot on demand."""
     try:
         return binance_futures_research_adapter.get_research(symbol, interval=interval, limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except BinanceFuturesResearchError as exc:
+        status = 451 if exc.status_code == 451 else 403 if exc.status_code == 403 else 503 if exc.status_code in (418, 429) else 502
+        headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
+        raise HTTPException(status_code=status, detail={
+            "source": "binance_futures", "error": str(exc),
+            "upstream_status": exc.status_code, "retry_after": exc.retry_after,
+            "data_status": "unavailable",
+        }, headers=headers) from exc
+
+
+
+
+@app.get("/api/v1/signals/binance-futures/scan", tags=["AI Futures signals"])
+def scan_binance_futures_signals(
+    request: Request,
+    limit: int = Query(default=50, ge=1, le=100),
+) -> dict:
+    """Run a bounded, owner-authenticated, read-only USD-M Futures scan."""
+    enabled = os.getenv("BINANCE_FUTURES_SCANNER_ENABLED", "false").strip().lower()
+    if not BINANCE_DATA_ACCESS_ENABLED or enabled not in {"1", "true", "yes"}:
+        raise HTTPException(
+            status_code=503,
+            detail="Binance Futures scanner is disabled pending explicit provider enablement, written data-hosting permission and owner-only configuration.",
+        )
+    owner_password = os.getenv("APP_ACCESS_PASSWORD", "")
+    owner_username = os.getenv("APP_ACCESS_USERNAME", "owner")
+    if len(owner_password) < 16 or not owner_username or ":" in owner_username:
+        raise HTTPException(
+            status_code=503,
+            detail="Owner-only scanner authentication is not configured. Set a strong APP_ACCESS_PASSWORD and optional APP_ACCESS_USERNAME.",
+        )
+    if not AccessControlMiddleware._authorized(request.scope, owner_username, owner_password):
+        raise HTTPException(
+            status_code=401,
+            detail="Owner authentication required for the Futures scanner.",
+            headers={"WWW-Authenticate": 'Basic realm="Crypto Live Data Network Futures Scanner"'},
+        )
+    try:
+        return binance_futures_signal_scanner.scan(limit=limit)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except BinanceFuturesResearchError as exc:

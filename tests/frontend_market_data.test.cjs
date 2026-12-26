@@ -621,3 +621,34 @@ test("CoinLore identity resolver refuses incomplete or mismatched catalogue resu
   );
 });
 
+
+
+test("USD-M whole-market signal scanner is manually triggered and exposes truthful coverage", () => {
+  assert.match(html, /AI Futures Signals/);
+  assert.match(html, /id="futures-scan-run"/);
+  assert.match(html, /id="futures-scan-eligible"/);
+  assert.match(html, /id="futures-scan-scanned"/);
+  assert.match(html, /id="futures-scan-coverage"/);
+  assert.match(html, /id="futures-scan-failed"/);
+  assert.match(source, /function runFuturesSignalScan\(\)/);
+  assert.match(source, /\/api\/v1\/signals\/binance-futures\/scan\?limit=50/);
+  assert.match(source, /intentionally not auto-started on page load/);
+  assert.match(source, /No estimated progress percentage is displayed/);
+  assert.match(source, /futures-chart-link/);
+  assert.match(source, /24h ticker last price/);
+  assert.match(html, /Spot data is never substituted/);
+  assert.match(html, /Derivative analysis is CC BY-NC-SA 4.0/);
+  assert.match(cssForTest, /\.futures-scan-results/);
+});
+
+test("Futures signal cards expose component scores, timeframe conflicts and chart navigation", () => {
+  assert.match(source, /componentText/);
+  assert.match(source, /conflicting_indicators/);
+  assert.match(source, /futures-signal-conflicts/);
+  assert.match(source, /trend_direction/);
+  assert.match(source, /momentum_direction/);
+  assert.match(source, /Open candlestick chart/);
+  assert.match(source, /Ticker age/);
+  assert.match(source, /support_levels/);
+  assert.match(source, /resistance_levels/);
+});

@@ -86,40 +86,45 @@ class BinanceFuturesResearchAdapter:
     def _get_json(self, path: str, params: dict | None = None):
         query = urlencode(params or {})
         url = f"{self.base_url}{path}" + (f"?{query}" if query else "")
+        # Check the shared cooldown under lock, but do not hold the lock while
+        # performing network I/O: the bounded scanner needs limited concurrency.
         with self._request_lock:
             remaining = self._cooldown_until - time.monotonic()
-            if remaining > 0:
-                raise BinanceFuturesResearchError(
-                    "Binance Futures requests are paused by the shared Futures adapter cooldown.",
-                    status_code=self._cooldown_status,
-                    retry_after=str(max(1, int(remaining + 0.999))),
+            cooldown_status = self._cooldown_status
+        if remaining > 0:
+            raise BinanceFuturesResearchError(
+                "Binance Futures requests are paused by the shared Futures adapter cooldown.",
+                status_code=cooldown_status,
+                retry_after=str(max(1, int(remaining + 0.999))),
+            )
+        try:
+            raw = self._http_get(url, self.timeout_seconds)
+        except BinanceFuturesResearchError as exc:
+            if exc.status_code in (403, 418, 429, 451) or (exc.status_code is not None and 500 <= exc.status_code < 600):
+                default_delay = (
+                    300 if exc.status_code in (403, 451)
+                    else 5 if exc.status_code is not None and 500 <= exc.status_code < 600
+                    else 60
                 )
-            try:
-                raw = self._http_get(url, self.timeout_seconds)
-            except BinanceFuturesResearchError as exc:
-                if exc.status_code in (403, 418, 429, 451) or (exc.status_code is not None and 500 <= exc.status_code < 600):
-                    default_delay = (
-                        300 if exc.status_code in (403, 451)
-                        else 5 if exc.status_code is not None and 500 <= exc.status_code < 600
-                        else 60
-                    )
+                try:
+                    delay = max(1.0, min(86_400.0, float(exc.retry_after or default_delay)))
+                except (TypeError, ValueError):
                     try:
-                        delay = max(1.0, min(86_400.0, float(exc.retry_after or default_delay)))
-                    except (TypeError, ValueError):
-                        try:
-                            retry_at = parsedate_to_datetime(exc.retry_after)
-                            if retry_at.tzinfo is None:
-                                retry_at = retry_at.replace(tzinfo=timezone.utc)
-                            delay = max(1.0, min(86_400.0, (retry_at - datetime.now(timezone.utc)).total_seconds()))
-                        except (TypeError, ValueError, OverflowError):
-                            delay = float(default_delay)
-                    self._cooldown_until = time.monotonic() + delay
+                        retry_at = parsedate_to_datetime(exc.retry_after)
+                        if retry_at.tzinfo is None:
+                            retry_at = retry_at.replace(tzinfo=timezone.utc)
+                        delay = max(1.0, min(86_400.0, (retry_at - datetime.now(timezone.utc)).total_seconds()))
+                    except (TypeError, ValueError, OverflowError):
+                        delay = float(default_delay)
+                with self._request_lock:
+                    self._cooldown_until = max(self._cooldown_until, time.monotonic() + delay)
                     self._cooldown_status = exc.status_code
-                    raise BinanceFuturesResearchError(
-                        str(exc), status_code=exc.status_code,
-                        retry_after=str(max(1, int(delay + 0.999))),
-                    ) from exc
-                raise
+                    remaining = max(1.0, self._cooldown_until - time.monotonic())
+                raise BinanceFuturesResearchError(
+                    str(exc), status_code=exc.status_code,
+                    retry_after=str(max(1, int(remaining + 0.999))),
+                ) from exc
+            raise
         try:
             payload = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
