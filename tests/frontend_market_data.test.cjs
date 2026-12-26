@@ -510,7 +510,7 @@ test("coin drawer refuses incomplete or ambiguous CoinLore symbol search results
 
 test("coin drawer distinguishes signal request failure from a genuine HOLD report", () => {
   const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
-  assert.match(drawer, /state\.signal=\{unavailable:true,error:e\?\.message\|\|"Signal research request failed\."\}/);
+  assert.match(drawer, /state\\.signal=\\{unavailable:true,error:e\\.message\\}/);
   assert.ok(drawer.includes("<b>Signal unavailable</b>"));
   assert.match(drawer, /No HOLD, BUY or SELL conclusion is inferred from a failed request/);
   assert.doesNotMatch(drawer, /state\.signal=\{signal:"HOLD",signal_eligible:false,research_status:"unavailable"/);
