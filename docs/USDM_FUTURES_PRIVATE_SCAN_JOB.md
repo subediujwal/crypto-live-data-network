@@ -39,7 +39,7 @@ The result includes the raw Futures candle scan and derived quality-gated signal
 - Responses are no-store. The route is hidden with 404 in public mode and returns 503 when either feature/data-use gate is off.
 - No periodic scheduler, background refresh, alternate-provider fallback, Spot fallback, account endpoint, order placement or leverage is introduced.
 - The worker rechecks environment gates before provider access. Scanner checkpoints preserve request weight and prevent automatic retries after a persisted provider block.
-- The SQLite store is a single-process local queue, not a distributed or durable managed database. On Render Free the filesystem is ephemeral and may be lost on restart, spin-down or redeploy; checkpoints can resume only while the local database file survives. No persistent disk is configured, and the UI displays this limitation.
+- The existing SQLite store is not a distributed queue. Render Free restarts and ephemeral storage remain operational limitations.
 
 ## Verification boundary
 
@@ -94,3 +94,8 @@ The local worker now catches transient SQLite/store failures during stale-job re
 ## Corrupt scan-job database recovery
 
 At startup, a SQLite `DatabaseError` causes the scan-job database and any WAL/SHM sidecars to be moved to a timestamped `.corrupt-...` quarantine filename. A fresh empty database is created so the web application can boot, but scan-job operations and Binance research remain disabled with HTTP 503 until owner review. The quarantined file is preserved; no automatic attempt is made to repair or discard its contents.
+
+
+## Render Free storage limitation
+
+The SQLite scan-job database is local, not a managed durable database. On Render Free the filesystem is ephemeral and may be lost on restart, spin-down or redeploy. A job can resume only while the local database file survives. No persistent disk is configured; the UI displays this limitation.
