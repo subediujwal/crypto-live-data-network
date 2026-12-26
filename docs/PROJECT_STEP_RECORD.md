@@ -1712,3 +1712,13 @@ The stale recovery PR was found to be based eight commits behind current main, s
 - With no verified durable storage selection, the code defaults scan-job persistence to local SQLite. Render Free local filesystem is ephemeral; restart/spin-down can lose scan jobs and provider cooldown state. Do not claim restart-safe persistence.
 - The separate Render static dashboard service is configured to deploy branch `website` from the excluded repository `subediujwal/New-research`, with auto-deploy on. Its source was not inspected or modified. This is a deployment-source mismatch with the authoritative repository; do not change it or deploy it without explicit owner approval.
 - No Render environment values were read or changed; no deployment was triggered. The production API service's current main deployment is the only verified live backend release.
+
+
+## ChatGPT integration path audit — 2026-12-26
+
+- Current OpenAI Help Center documentation says custom GPT Actions retired on 2026-12-11 across all ChatGPT plans. Do not build a new GPT Action as the primary integration path.
+- Current custom MCP server connections/full MCP support are documented for ChatGPT Business and Enterprise/Edu workspaces on ChatGPT web, not as a standard personal Plus upgrade. Custom MCP connection setup is web-only; do not promise setup in the iPhone app. Confirm the user's workspace eligibility before claiming direct ChatGPT connectivity.
+- A custom MCP server must expose a public HTTPS endpoint using streamable HTTP (typically /mcp) or use Secure MCP Tunnel. OpenAI's developer docs recommend testing tools with MCP Inspector and validating auth, schemas and result payloads before connecting.
+- Current main has no ChatGPT-facing MCP server or custom integration. FastAPI's ordinary OpenAPI docs do not equal a connected ChatGPT app. app/exchanges/coinlore_mcp.py is an outbound client to CoinLore's MCP service, not a server for ChatGPT; its 900-second cache is not suitable as a scalping live-data source.
+- Recommended design: read-only MCP tools for fresh market snapshot, coin search/profile, Futures research, completed scan results, data freshness/quality and provider provenance. No trade execution, order placement or memory writes. Add authenticated access and rate limits; host on the existing service only if technically safe and free. Test with MCP Inspector before user setup.
+- Owner must have an eligible Business or Enterprise/Edu workspace and use ChatGPT web to connect/test the custom MCP server. A regular personal subscription should not be purchased solely on the assumption that it enables this integration. No connector was created or connected in this session.
