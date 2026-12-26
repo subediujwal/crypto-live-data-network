@@ -79,7 +79,7 @@
   <button id="scanner-stop" class="outline" type="button" hidden>Stop automatic scanning</button>
  </div>
  <div id="scanner-job-message" class="scanner-job-message" role="status">Provider access is permission-gated. If private mode or provider access is disabled, the API will report that explicitly.</div>
-  <p class="notice storage-warning">Storage limitation: scan history and checkpoints use the selected database. On Render Free, local filesystem storage is ephemeral and can be lost on restart, spin-down or redeploy. Use a durable PostgreSQL database for production job history and recovery.</p>
+  <p class="notice storage-warning">Storage limitation: Render Free has no permanent durable database. Local SQLite scan history, cooldowns and checkpoints can disappear on restart, spin-down or redeploy. Do not rely on scan history surviving a restart; no paid database is provisioned.</p>
  <div id="scanner-coverage" class="scanner-coverage">
   <div><span>Eligible pairs</span><strong id="scanner-eligible">—</strong></div>
   <div><span>Pairs attempted</span><strong id="scanner-attempted">—</strong></div>
@@ -123,7 +123,7 @@
   <button id="futures-scan-stop" class="outline" type="button" hidden>Stop automatic scanning</button>
  </div>
  <div id="futures-scan-job-status" class="research-message" role="status">Not started. Press Start once to begin continuous owner-only USD-M scanning. Each completed scan waits for the persisted Futures cooldown plus a 60-second safety buffer; press Stop to end the loop.</div>
-  <p class="notice storage-warning">Storage limitation: scan history and checkpoints use the selected database. On Render Free, local filesystem storage is ephemeral and can be lost on restart, spin-down or redeploy. Use a durable PostgreSQL database for production job history and recovery.</p>
+  <p class="notice storage-warning">Storage limitation: Render Free has no permanent durable database. Local SQLite scan history, cooldowns and checkpoints can disappear on restart, spin-down or redeploy. Do not rely on scan history surviving a restart; no paid database is provisioned.</p>
  <div id="futures-scan-summary" class="futures-scan-summary" hidden></div>
  <div id="futures-scan-results" class="futures-scan-results" aria-live="polite"><div class="empty">BUY / SELL candidates will appear only when the completed 15m, 1h and 4h evidence passes the quality gates.</div></div>
  <p class="notice">Binance USD-M Futures only; no Spot fallback or alternate-provider substitution. The provisional ruleset is not a probability forecast or validated profitable strategy. This view emits no entry, stop, target, leverage, sizing or orders. The API remains disabled unless both Futures environment gates are enabled in private owner mode after written data-use clearance.</p>
