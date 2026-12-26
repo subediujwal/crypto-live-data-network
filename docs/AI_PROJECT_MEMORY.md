@@ -129,3 +129,22 @@ Build a reliable, secure cryptocurrency market-data and research workspace for C
 - Render read-only inspection: intended workspace `My Workspace`; service `srv-dcme15bl550s738dak50` is Free, branch main, auto-deploy off, and currently serves the previously deployed main commit (not PR #145). Recent queried error logs and 5xx request logs were empty; HTTP request/latency metrics returned no data, so this does not prove endpoint correctness or current feed freshness.
 - Live Render `/api/v1/health` and `/api/v1/coins/top-market-cap` could not be retrieved through the available web client. Browser/iPhone verification remains unperformed. Do not claim live behavior.
 - PR #145 remains draft/open/unmerged. No deploy was triggered and no production settings changed.
+
+
+## 2026-12-26 exact-head scanner verification
+
+- PR #143 branch was reconciled with current main using merge commit 61d15659b5cbfae79ba71d07e4695287a994cf2e; current feature head before this documentation update is 94023d8c5ee5af7fd475594507468427b3957ecb.
+- Both exact-head Actions runs 51895919891 and 51895914209 passed: 361 backend tests passed (5 deprecation warnings), 28 frontend regressions passed (0 failed), and app.js syntax validation passed.
+- The scanner now emits measured nine-stage coverage, deduplicates candidates by asset identity, records complete final candle-refetch status, and applies no-store to all /api/v1/scanner responses.
+- No live provider scan has been run; provider flags remain disabled. SQLite job state is not durable on Render Free's ephemeral filesystem without an owner-authorized persistent volume.
+- The project repository is public; private memory storage remains blocked until a separate private repository is created by the owner. No secrets, paid resources, merge or deployment were created.
+
+Private memory visibility reminder: GitHub reports the project repository as public (private=false); the existing memory branch inherits public visibility and has no encrypted snapshot. Runtime guard blocks it. Separate owner-created private repository required; no credentials or memory data exist.
+
+
+## Final exact-head CI checkpoint — 2026-12-26
+
+- Latest documented scanner feature head: 74e4fe252f7d6265074b6f79d98927f711c5a99d.
+- Actions runs 51896087946 and 51896083086 both passed: 361 backend tests passed, 5 non-blocking deprecation warnings; 28 frontend tests passed, 0 failed; app.js syntax check passed.
+- The latest tested head includes the coverage contract, unique-asset deduplication, scan completion timestamps, fresh candle-refetch completeness, SQLite job-ID propagation, no-store middleware and the documentation updates.
+- No real provider-backed 10,000-asset scan was run; provider flags remain disabled. SQLite durability still requires an authorized persistent volume. Private AI memory remains blocked until a separate private repo exists.
