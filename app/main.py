@@ -1487,7 +1487,7 @@ def _analyze_market_universe_impl(
         }
 
     def fetch_timeframes(symbol: str, *, store_bundle: bool = True) -> list[dict]:
-        """Fetch completed 1h/4h/1d candles with a fresh server-time reference per interval."""
+        """Fetch completed 15m/1h/4h/1d candles with a fresh server-time reference per interval."""
         rows = []
         for interval in ("15m", "1h", "4h", "1d"):
             try:
