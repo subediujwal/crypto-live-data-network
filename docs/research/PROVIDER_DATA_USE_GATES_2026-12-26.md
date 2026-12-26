@@ -7,7 +7,7 @@ Stacked draft PR: #247 (base PR #246 branch)
 ## Enforcement layers
 
 1. **Provider clearance policy:** `app/provider_data_use.py` treats every provider as not cleared unless its provider-specific environment variable is explicitly true.
-2. **Outbound transport:** Binance Spot, Binance USD-M Futures, Bybit, Coinbase, Kraken, CoinGecko, CoinPaprika, and CoinLore adapters wrap HTTP transport so internal/background calls cannot bypass the policy.
+2. **Outbound transport and adapter entry:** Binance Spot, Binance USD-M Futures, Bybit, Coinbase, Kraken, CoinGecko, CoinPaprika, and CoinLore adapters wrap HTTP transport and check clearance before provider methods, so cached server-time/universe snapshots and other adapter-level cached returns cannot bypass the policy.
 3. **Cache protection:** CoinGecko, CoinPaprika, CoinLore, CoinLore MCP, and Futures research cache-return paths check clearance before returning cached results.
 4. **API response middleware:** provider-backed API routes are blocked with HTTP 451 before route execution, preventing public API cache hits from exposing data gathered under a disabled clearance state.
 5. **Data-quality disclosure:** `/api/v1/data-quality` reports local connectivity switches separately from provider data-use clearance. These are not proof of upstream availability or permission.
@@ -33,10 +33,10 @@ The middleware protects provider-backed top-market-cap, coin-resolution, coin-re
 
 ## Verification
 
-- Backend/frontend and JavaScript checks passed on commit `3babc71b7f458da6a9510baa8a8f861c3005719f` (Actions run 51986089802).
-- Futures backtest API integration passed on the same commit (run 51986089779).
-- PostgreSQL migrations, outage/concurrency checks, schema constraints, and idempotent rerun passed (run 51986089795).
-- Tests include default-deny state, adapter transport guards, cached-data guards, combined-provider routes, scanner-route denial, and data-quality disclosure.
+- Backend/frontend and JavaScript checks passed on latest code commit `2fb9fad62e153be7fe9900e8c3c4a1f79b8d69ab` (Actions run 51986629737).
+- Futures backtest API integration passed on the same commit (run 51986629727).
+- PostgreSQL migrations, outage/concurrency checks, schema constraints, and idempotent rerun passed (run 51986629667).
+- Tests include default-deny state, adapter transport guards, cached-data guards (including Binance server-time/universe caches), combined-provider routes, scanner-route denial, and data-quality disclosure.
 
 ## Limitations
 
