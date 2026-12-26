@@ -38,6 +38,8 @@ def analyze_ranked_shortlist(
     max_candidates: int = MAX_DEEP_ANALYSIS_CANDIDATES,
     max_workers: int = MAX_DEEP_ANALYSIS_WORKERS,
     generated_at: str | None = None,
+    completed_results: Iterable[dict] | None = None,
+    progress_callback: Callable[[list[dict], list[dict]], None] | None = None,
 ) -> dict:
     """Deep-analyse highest-ranked unique venue candidates with bounded work.
 
@@ -80,7 +82,14 @@ def analyze_ranked_shortlist(
     valid.sort(key=lambda item: (-item[0], item[1]))
     selected = valid[:max_candidates]
     truncated = max(0, len(valid) - len(selected))
+    selected_symbols = {symbol for _, symbol, _ in selected}
     results_by_symbol: dict[str, dict] = {}
+    for result in list(completed_results or []):
+        if not isinstance(result, dict):
+            continue
+        symbol = str(result.get("symbol") or "").strip().upper()
+        if symbol in selected_symbols:
+            results_by_symbol[symbol] = result
     errors: list[dict] = []
 
     def run_one(item: tuple[float, str, dict]) -> tuple[str, dict | None, str | None]:
@@ -99,15 +108,23 @@ def analyze_ranked_shortlist(
         except Exception as exc:
             return symbol, None, f"{type(exc).__name__}: {exc}"
 
-    if selected:
+    pending = [item for item in selected if item[1] not in results_by_symbol]
+    if pending:
         with ThreadPoolExecutor(max_workers=max_workers, thread_name_prefix="universe-deep-analysis") as pool:
-            futures = [pool.submit(run_one, item) for item in selected]
+            futures = [pool.submit(run_one, item) for item in pending]
             for future in as_completed(futures):
                 symbol, result, error = future.result()
                 if error:
                     errors.append({"symbol": symbol, "error": error, "status": "failed"})
                 else:
                     results_by_symbol[symbol] = result
+                if progress_callback is not None:
+                    partial = [
+                        results_by_symbol[item_symbol]
+                        for _, item_symbol, _ in selected
+                        if item_symbol in results_by_symbol
+                    ]
+                    progress_callback(partial, list(errors))
 
     ordered_results = [
         results_by_symbol[symbol]
