@@ -305,14 +305,16 @@ def test_concurrent_owner_login_attempts_are_reserved_atomically(monkeypatch):
     with main._SCANNER_LOGIN_LOCK:
         main._SCANNER_LOGIN_ATTEMPTS.clear()
 
-    def reserve(_):
-        return main._scanner_login_rate_limited("concurrent-client")
+    monkeypatch.setattr(main, "verify_scanner_owner_password", lambda _password: False)
+
+    def verify(_):
+        return main._verify_scanner_login("concurrent-client", "wrong-password")
 
     with ThreadPoolExecutor(max_workers=24) as pool:
-        results = list(pool.map(reserve, range(24)))
+        results = list(pool.map(verify, range(24)))
 
-    assert results.count(0) == 5
-    assert all(value > 0 for value in results if value != 0)
+    assert sum(not authenticated and retry_after == 0 for authenticated, retry_after in results) == 5
+    assert sum(not authenticated and retry_after > 0 for authenticated, retry_after in results) == 19
     with main._SCANNER_LOGIN_LOCK:
         assert len(main._SCANNER_LOGIN_ATTEMPTS["concurrent-client"]) == 5
         main._SCANNER_LOGIN_ATTEMPTS.clear()
