@@ -26,7 +26,7 @@ def _complete_candle_result(row):
     timeframes = technical.get("timeframes") if isinstance(technical, dict) else None
     if not isinstance(timeframes, dict):
         return False
-    for interval in ("1h", "4h", "1d"):
+    for interval in ("15m", "1h", "4h", "1d"):
         item = timeframes.get(interval)
         if not isinstance(item, dict):
             return False
