@@ -299,7 +299,9 @@ def _simulate_segment(
             "exit_time_ms": candles[exit_index]["close_time_ms"],
             "signal": signal["signal"],
             "signal_ruleset_version": RULESET_VERSION,
-            "signal_reasons": list(signal.get("reasons", [])),
+            "signal_reasons": list(signal.get("reasons", [])) if isinstance(signal.get("reasons"), list) else [],
+            "signal_evidence": deepcopy(signal.get("evidence")) if isinstance(signal.get("evidence"), dict) else None,
+            "timeframe_age_ms": deepcopy(signal.get("timeframe_age_ms")) if isinstance(signal.get("timeframe_age_ms"), dict) else None,
             "entry_price": round(entry_fill, 10),
             "stop_price": round(stop_price, 10),
             "target_price": round(target_price, 10),
@@ -402,6 +404,10 @@ def run_usdm_futures_backtest(
         raise ValueError("risk_per_trade cannot exceed 5%.")
     if max_leverage > 2.0:
         raise ValueError("max_leverage cannot exceed 2x in this conservative research model.")
+    if fee_bps_per_side > 1_000 or slippage_bps_per_side > 1_000:
+        raise ValueError("fee and slippage assumptions cannot exceed 1,000 bps per side.")
+    if stop_atr_multiple > 20 or target_r_multiple > 20:
+        raise ValueError("stop and target ATR/R multiples cannot exceed 20.")
     if isinstance(max_hold_bars, bool) or not isinstance(max_hold_bars, int) or not 1 <= max_hold_bars <= 200:
         raise ValueError("max_hold_bars must be between 1 and 200.")
     if isinstance(folds, bool) or not isinstance(folds, int) or not 2 <= folds <= 5:
