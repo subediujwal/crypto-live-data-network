@@ -49,7 +49,7 @@ DEFAULT_GLOBAL_REQUEST_BUDGETS = (
         methods=("POST",), exact=True,
     ),
     # Keep Spot and Futures start limits independent: one scanner must not
-    # consume the other scanner's private-owner retry allowance.
+    # consume the other scanner's retry allowance.
     GlobalRequestBudgetRule(
         "spot-durable-scanner-job", "/api/v1/scanner/scan", 5, 300,
         methods=("POST",), exact=True,
