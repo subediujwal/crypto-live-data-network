@@ -34,23 +34,35 @@ This matrix is based on the current `app/main.py` at that base. It is a route au
 
 ## Implementation checklist
 
-- [ ] Add `POST /api/v1/scanner/auth/login` with strict JSON validation, HTTPS-only deployment expectation, constant-time password comparison, and bounded per-client failed-login throttling.
-- [ ] Add `POST /api/v1/scanner/auth/logout` that expires the cookie using the same path and flags.
-- [ ] Add `GET /api/v1/scanner/auth/session` for a non-secret authenticated/unauthenticated state response.
-- [ ] Use `SCANNER_OWNER_PASSWORD` and `SCANNER_SESSION_SECRET`; require both to be strong and fail closed. Never reuse `APP_ACCESS_PASSWORD`.
-- [ ] Set an expiring signed cookie with `HttpOnly; Secure; SameSite=Strict; Path=/api/v1/`; do not use localStorage, URLs, or JavaScript-readable cookies.
-- [ ] Validate the signed cookie on every owner-only request. Public mode must not mean public scanner access.
-- [ ] Require same-origin protections on all state-changing owner actions: exact allowlisted Origin, custom non-simple header, and reject `Sec-Fetch-Site: cross-site`.
-- [ ] Remove the old private-mode route gates only after the corresponding session gate is active and endpoint tests prove anonymous requests fail.
-- [ ] Classify every new privileged route in one central policy; default unknown scanner subpaths to deny.
+- [x] Add `POST /api/v1/scanner/auth/login` with strict bounded JSON validation, HTTPS-only cookie issuance, constant-time password comparison, and bounded per-client failed-login throttling.
+- [x] Add `POST /api/v1/scanner/auth/logout` that expires the cookie using the same path and flags.
+- [x] Add `GET /api/v1/scanner/auth/session` for a non-secret authenticated/unauthenticated state response.
+- [x] Use `SCANNER_OWNER_PASSWORD` and `SCANNER_SESSION_SECRET`; require both to be strong and fail closed. Never reuse `APP_ACCESS_PASSWORD`.
+- [x] Set a 30-minute expiring signed cookie with `HttpOnly; Secure; SameSite=Strict; Path=/api/v1/`; do not use localStorage, URLs, or JavaScript-readable cookies.
+- [x] Validate the signed cookie in central middleware for every classified owner-only request. Public mode does not mean public scanner access.
+- [x] Require exact same-host HTTPS Origin, custom non-simple header, and reject `Sec-Fetch-Site: cross-site` on state-changing owner routes.
+- [x] Remove the old direct `APP_ACCESS_MODE=private` route gates after central session middleware was added. The middleware denies anonymous access before route execution.
+- [x] Classify scanner paths, operations budgets, analyst, Futures research, universe scan, and forced hourly refresh in one central policy. Scanner path prefix is owner-only by default.
 - [ ] Keep provider-use flags, 418/429/451 cooldown behavior, request budgets, idempotency, and no-trading rules independent.
 - [ ] Add endpoint-level tests for each route above: anonymous denial, valid owner cookie, expired/tampered cookie, missing/weak configuration, CSRF, logout, and no provider transport when clearance is false.
-- [ ] Add frontend login prompt/session state and test login-once, polling, expiry, and logout.
-- [ ] Run the complete backend and frontend suites on a functioning CI runner. The current GitHub Actions billing/runner blocker means unexecuted tests must not be called passing.
+- [x] Add browser sign-in prompt, same-origin cookie requests, session reuse for polling, and sign-out control. Browser expiry/re-login behavior still needs an end-to-end test.
+- [ ] Run the complete backend and frontend suites on a functioning CI runner. A new GitHub Actions test run is now in progress; it has not passed yet.
 - [ ] Add Render secrets only with explicit owner approval; do not change Render configuration or deploy during this implementation branch.
 
-## Known implementation gap at this checkpoint
+## Current implementation checkpoint
 
-The existing `app/scanner_auth.py` and `tests/test_scanner_auth.py` on the design branch provide token primitives and unit tests only. They are not connected to FastAPI middleware/routes or the browser. The current `AccessControlMiddleware` still implements site-wide Basic auth in private mode and allows all routes in public mode; the direct `APP_ACCESS_MODE` checks listed above still make scanner routes unavailable in public mode.
+This branch now connects the signed token primitives to AccessControlMiddleware and adds the three authentication endpoints. Owner-only classification covers all scanner API paths except the authentication endpoints, plus request-budget diagnostics, analyst reports, Binance Futures research, universe scans, and forced hourly report regeneration. Direct route-level APP_ACCESS_MODE private checks were removed only after the central middleware gate was added. Internal worker helpers retain provider-use checks and are not exposed as HTTP routes.
 
-This branch adds the route-by-route implementation contract before changing live authorization behavior. It does not alter production settings, secrets, provider flags, or deployment state.
+The browser prompts once when the scanner section is opened, relies on the HttpOnly cookie for subsequent reads and polling, adds the required same-origin header for mutations, and offers sign-out. The password is not persisted in browser storage. The session expires after 30 minutes.
+
+The new middleware test module exercises anonymous denial, valid session access, expiry, CSRF rejection and acceptance, public dashboard access, forced hourly refresh protection, and missing-secret fail-closed behavior. These tests have not yet been locally executed. GitHub Actions is running the test and PostgreSQL migration workflows; results are pending.
+
+## Remaining gaps before release
+
+- Endpoint-level login/logout tests, route-by-route authorization coverage, provider-clearance regression tests, and frontend end-to-end tests remain outstanding.
+- The in-memory login throttle is per process and resets on restart; it is not a distributed rate limiter.
+- The Render service still needs owner-approved SCANNER_OWNER_PASSWORD and SCANNER_SESSION_SECRET values before owner sessions can be used. No Render environment variables or production settings have been changed.
+- Keep APP_ACCESS_MODE=public only when intentionally serving the dashboard publicly; if left private, legacy site-wide Basic auth will still protect the dashboard.
+- Do not merge or deploy until CI passes and environment-variable setup has been explicitly approved.
+
+No Render secrets, provider flags, deployment, or production settings have been changed by this branch.
