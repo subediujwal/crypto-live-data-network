@@ -147,13 +147,13 @@ class ScanJobStore:
             return self._public(claimed, include_payload=True)
 
     def heartbeat(self, scan_id: str, stage: str = "analysis"):
+        """Refresh worker liveness without overwriting scanner-reported progress."""
         now = utc_now()
-        progress = _json_bytes({"stage": stage, "completed": 0, "total": 1}, 4096)
         with self._lock, self._connect() as db:
             return db.execute("""
-                UPDATE scan_jobs SET heartbeat_at_unix=?, updated_at=?, progress_json=?
+                UPDATE scan_jobs SET heartbeat_at_unix=?, updated_at=?
                 WHERE scan_id=? AND state='running'
-            """, (time.time(), now, progress, scan_id)).rowcount == 1
+            """, (time.time(), now, scan_id)).rowcount == 1
 
     def checkpoint(self, scan_id: str, checkpoint: dict, progress: dict | None = None):
         if not isinstance(checkpoint, dict) or checkpoint.get("schema_version") != 1:
