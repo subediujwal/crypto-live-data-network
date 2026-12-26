@@ -74,7 +74,7 @@ def test_bybit_recent_trade_marks_old_execution_event_stale():
     ({"retCode": 0, "result": {"list": [{
         "execId": "trade-1", "symbol": "ETHUSDT", "price": "65000",
         "size": "0.01", "time": "1700000000000",
-    }]}}, "did not match"),
+    }]}}, "mismatched the requested symbol"),
     ({"retCode": 0, "result": {"list": [{
         "execId": "trade-2", "symbol": "BTCUSDT", "price": "NaN",
         "size": "0.01", "time": "1700000000000",
