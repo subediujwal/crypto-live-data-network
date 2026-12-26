@@ -1467,3 +1467,15 @@ Known gaps:
 - Render confirms the new instance started, passed `/api/v1/health` checks, and returned HTTP 200 for its root-page health request. No user-originated request for the new fingerprinted asset URLs has yet appeared in the logs, so actual client-side rendering remains pending confirmation.
 - GitHub Actions run `51767951275` failed before runner allocation: job `160038259784` has `steps=[]`, `runner_id=0`, and no runner name. Automated tests were NOT executed; do not claim they passed. The regression test is committed at `tests/test_homepage_cache_busting.py`.
 - Next verification: owner should open the production homepage once after this release. Check Render logs for HTTP 200 on the two fingerprinted static asset URLs; if they appear, the browser fetched the new CSS and JavaScript. Ask the owner whether the redesigned dark dashboard is now visible. Do not make another deployment unless evidence shows a remaining defect.
+
+
+## 2026-12-26 — CI stale homepage asset assertion diagnosis and fix (branch only)
+
+- Investigated GitHub Actions failure for PR #138 (run 51876761833, job 160386401356) using the workflow job log.
+- Exact result: 285 backend tests passed and one failed. The failure was `tests/test_homepage_cache_busting.py::test_homepage_static_assets_are_versioned_to_bypass_stale_browser_cache`.
+- Root cause: the test hard-coded obsolete fingerprint query strings (`60017fdc7fbdd293` and `113d338b550fe325`), while the current `app/web/index.html` correctly uses the newer shared token `dark-global-20261225` for both assets. This was a stale test expectation, not evidence of a homepage runtime regression.
+- Created branch `fix/ci-stale-homepage-asset-test-20261226` from main and changed the regression to assert that stylesheet and JavaScript URLs both carry non-empty version query parameters, without pinning implementation-specific token values.
+- The same fix is expected to clear the inherited failure on documentation-only PR #138 and main-based PR #137 once the branch is integrated; this is NOT YET VERIFIED.
+- Tests run in this session: no local pytest execution. GitHub Actions must verify the branch head and then main after any authorized merge.
+- No production code, secrets, paid resources, deployment configuration, or production service was changed. No merge or deployment performed.
+- Next: run exact-head CI on this branch, inspect results, then separately address scanner correctness findings F1, F2, F3, and F7 on the integrated scanner branch. Keep F4 as a research/backtest task.
