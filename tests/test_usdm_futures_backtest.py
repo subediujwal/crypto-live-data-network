@@ -161,3 +161,39 @@ def test_backtest_rejects_unsafe_execution_parameters(kwargs):
     symbol, btc = _market_data()
     with pytest.raises(ValueError):
         backtest.run_usdm_futures_backtest("ETHUSDT", symbol, btc, **kwargs)
+
+
+
+def test_point_in_time_signal_is_unchanged_by_future_candle_mutations():
+    symbol, btc = _market_data()
+    index = 600
+    as_of = symbol["15m"][index]["close_time_ms"]
+    close_times = {
+        interval: [row["close_time_ms"] for row in rows]
+        for interval, rows in symbol.items()
+    }
+    baseline = backtest._point_in_time_signal(
+        index, as_of, symbol, btc, close_times,
+        {interval: {} for interval in backtest.REQUIRED_TIMEFRAMES},
+    )
+
+    future_symbol = deepcopy(symbol)
+    future_btc = deepcopy(btc)
+    for interval in backtest.REQUIRED_TIMEFRAMES:
+        prefix_end = backtest.bisect_right(close_times[interval], as_of)
+        for rows in (future_symbol[interval], future_btc[interval]):
+            for row in rows[prefix_end:]:
+                row["open"] = 50_000.0
+                row["high"] = 60_000.0
+                row["low"] = 40_000.0
+                row["close"] = 55_000.0
+                row["volume"] = 1_000_000.0
+
+    mutated = backtest._point_in_time_signal(
+        index, as_of, future_symbol, future_btc, close_times,
+        {interval: {} for interval in backtest.REQUIRED_TIMEFRAMES},
+    )
+    assert mutated["signal"] == baseline["signal"]
+    assert mutated["status"] == baseline["status"]
+    assert mutated.get("evidence") == baseline.get("evidence")
+    assert mutated["atr_14"] == baseline["atr_14"]
