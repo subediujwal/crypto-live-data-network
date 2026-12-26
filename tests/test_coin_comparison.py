@@ -328,6 +328,9 @@ def test_future_candle_close_timestamp_withholds_comparison():
     coin = market("ETHUSDT", [100+i for i in range(30)])
     btc = market("BTCUSDT", [200+i for i in range(30)])
     for candle in coin["candles"][-1:] + btc["candles"][-1:]:
+        candle["open_time"] = (
+            datetime.fromisoformat(candle["open_time"]) + timedelta(seconds=10)
+        ).isoformat()
         candle["close_time"] = (
             datetime.fromisoformat(candle["close_time"]) + timedelta(seconds=10)
         ).isoformat()
