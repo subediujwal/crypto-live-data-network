@@ -360,7 +360,8 @@ def test_multi_timeframe_analysis_keeps_each_timeframe_separate(monkeypatch):
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", lambda symbol: {
         "exchange": "binance", "symbol": symbol, "price": "160", "live_verified": True,
         "source_timestamp": (_TEST_SERVER_TIME - timedelta(milliseconds=1)).isoformat(),
-        "received_at": _TEST_SERVER_TIME.isoformat(),
+        "received_at": _TEST_SERVER_TIME.isoformat(), "size": "1",
+        "data_status": "verified_recent_trade", "freshness": {"age_ms": 1},
     })
     response=client.get("/api/v1/analysis/multi-timeframe/BTCUSDT?limit=60")
     assert response.status_code == 200
@@ -607,7 +608,7 @@ def test_research_summary_uses_bybit_candles_without_mixing_binance_trade(monkey
     assert body["candle_window"]["fallback"]["used"] is True
     assert body["candle_window"]["source_timestamp"] == _TEST_SERVER_TIME.isoformat()
     assert body["data_quality"]["recent_trade_live_verified"] is False
-    assert body["data_quality"]["status"] == "bybit_candles_unverified"
+    assert body["data_quality"]["status"] == "stale_or_unverified"
 
 def test_bybit_candle_api_route_keeps_venue_and_historical_status(monkeypatch):
     from app import main
@@ -740,7 +741,8 @@ def test_multi_timeframe_cache_reuses_candles_but_fetches_a_fresh_trade_each_tim
             "price": str(160 + len(trade_calls)), "live_verified": True,
             "data_status": "verified_recent_trade",
             "source_timestamp": (_TEST_SERVER_TIME - timedelta(milliseconds=100)).isoformat(),
-            "received_at": _TEST_SERVER_TIME.isoformat(),
+            "received_at": _TEST_SERVER_TIME.isoformat(), "size": "1",
+            "freshness": {"age_ms": 100},
         }
 
     monkeypatch.setattr(main_module.binance_adapter, "get_klines", fake_klines)
