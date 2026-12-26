@@ -203,7 +203,6 @@ def test_research_summary_rejects_future_dated_binance_candles(monkeypatch):
             datetime.fromisoformat(candle["close_time"]) + timedelta(hours=2)
         ).isoformat()
         candle["is_closed"] = datetime.fromisoformat(candle["close_time"]) < server_time
-        candle["is_closed"] = datetime.fromisoformat(candle["close_time"]) < server_time
     valid_fallback = _market("bybit", "BNBUSDT", server_time, 50)
     monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: server_ms)
     monkeypatch.setattr(main.binance_adapter, "get_klines", lambda *a, **k: future_primary)
