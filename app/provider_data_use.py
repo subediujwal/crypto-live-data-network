@@ -31,11 +31,13 @@ def require_provider_data_use(provider: str, error_type):
     if flag is None:
         raise ValueError(f"Unknown provider data-use policy: {provider}")
     if not provider_data_use_cleared(provider):
-        raise error_type(
+        error = error_type(
             f"{provider} data-use clearance is not enabled. No provider request was made "
             "and no cached provider payload may be served.",
             status_code=451,
         )
+        error.data_use_gate_blocked = True
+        raise error
 
 
 def provider_data_use_gate_status(provider: str) -> dict:
