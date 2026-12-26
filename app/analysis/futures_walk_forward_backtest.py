@@ -306,7 +306,7 @@ def run_usdm_futures_walk_forward_backtest(
 
     try:
         normalized_funding, funding_status = _normalize_funding_events(funding_events, normalized_symbol)
-    except ValueError as exc:
+    except (TypeError, ValueError) as exc:
         return {"status": "invalid_data", "symbol": normalized_symbol,
                 "data_quality": {"errors": [str(exc)]}}
 
