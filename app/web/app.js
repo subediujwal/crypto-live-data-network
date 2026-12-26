@@ -32,7 +32,7 @@ async function post(path,{timeoutMs=15000,headers={}}={}){
   if(!response.ok){
    const detail=body.detail;
    const message=detail?.error||detail?.message||(typeof detail==="string"?detail:"Request failed (HTTP "+response.status+")");
-   const error=new Error(message);error.status=response.status;throw error;
+   const error=new Error(message);error.status=response.status;error.activeScan=detail?.active_scan;throw error;
   }
   return body;
  }catch(error){
@@ -806,8 +806,16 @@ async function startFuturesScan(){
   status.textContent="Queued · scan "+job.scan_id;
   await pollFuturesScanJob(job.scan_id,Date.now());
  }catch(error){
+  if(error.status===409&&error.activeScan?.scanner_type==="binance_usdm_futures"&&error.activeScan.scan_id){
+   futuresScanInProgress=true;button.textContent="Scan running…";
+   status.textContent="An existing Futures scan is active; reconnecting to its progress.";
+   await pollFuturesScanJob(error.activeScan.scan_id,Date.now());
+   return;
+  }
   button.disabled=false;button.textContent="Start USD-M scan ↗";if(pairSelect)pairSelect.disabled=false;
-  status.textContent="Futures scan not started: "+String(error.message||error)+". This endpoint requires private owner mode and both explicit data-use gates.";
+  status.textContent=error.status===409
+   ?"Another scanner job is active. Wait for it to finish before starting the Futures scan."
+   :"Futures scan not started: "+String(error.message||error)+". This endpoint requires private owner mode and both explicit data-use gates.";
  }
 }
 
