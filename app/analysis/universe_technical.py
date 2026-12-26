@@ -1,4 +1,4 @@
-"""Quality-gated technical ranking for a single-venue three-timeframe candidate.
+"""Quality-gated technical ranking for a single-venue four-timeframe candidate.
 
 This module is deliberately pure: it accepts already retrieved candle bundles,
 performs strict validation, reuses the repository's indicator calculations,
@@ -14,8 +14,8 @@ from typing import Any, Iterable
 
 from app.analysis.indicators import analyze_candles, ema
 
-TIMEFRAME_MS = {"1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}
-TIMEFRAMES = ("1h", "4h", "1d")
+TIMEFRAME_MS = {"15m": 900_000, "1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}
+TIMEFRAMES = ("15m", "1h", "4h", "1d")
 MIN_COMPLETED_CANDLES = 200
 MAX_RECEIPT_AGE_MS = 30_000
 MAX_CLOCK_SKEW_MS = 5_000
@@ -264,7 +264,7 @@ def analyze_universe_candidate(
     min_quote_volume: float = 1_000_000.0,
     max_receipt_age_ms: int = MAX_RECEIPT_AGE_MS,
 ) -> dict:
-    """Validate 1h/4h/1d candles and return transparent directional ranking scores.
+    """Validate 15m/1h/4h/1d candles and return transparent directional ranking scores.
 
     This is a technical shortlist only. It never emits BUY/SELL and never marks
     a candidate signal-eligible without a separate final trade verification.
@@ -390,18 +390,18 @@ def analyze_universe_candidate(
     analyses = {key: value["analysis"] for key, value in timeframe_results.items()}
     bullish_agreement = sum(value["ema_alignment"]["direction"] == "bullish" for value in analyses.values())
     bearish_agreement = sum(value["ema_alignment"]["direction"] == "bearish" for value in analyses.values())
-    mtf_bull = bullish_agreement / 3 * 100
-    mtf_bear = bearish_agreement / 3 * 100
-    volume_score = sum(value["volume_score"] for value in analyses.values()) / 3
-    volatility_score = sum(value["volatility_score"] for value in analyses.values()) / 3
+    mtf_bull = bullish_agreement / len(TIMEFRAMES) * 100
+    mtf_bear = bearish_agreement / len(TIMEFRAMES) * 100
+    volume_score = sum(value["volume_score"] for value in analyses.values()) / len(TIMEFRAMES)
+    volatility_score = sum(value["volatility_score"] for value in analyses.values()) / len(TIMEFRAMES)
     liquidity_score = (
         0.0 if liquidity is None or liquidity < minimum_liquidity
         else _clamp(math.log10(max(1.0, liquidity / minimum_liquidity)) / 1.0 * 100)
     )
-    trend_bull = sum(value["trend_score"]["bullish"] for value in analyses.values()) / 3
-    trend_bear = sum(value["trend_score"]["bearish"] for value in analyses.values()) / 3
-    momentum_bull = sum(value["momentum_score"]["bullish"] for value in analyses.values()) / 3
-    momentum_bear = sum(value["momentum_score"]["bearish"] for value in analyses.values()) / 3
+    trend_bull = sum(value["trend_score"]["bullish"] for value in analyses.values()) / len(TIMEFRAMES)
+    trend_bear = sum(value["trend_score"]["bearish"] for value in analyses.values()) / len(TIMEFRAMES)
+    momentum_bull = sum(value["momentum_score"]["bullish"] for value in analyses.values()) / len(TIMEFRAMES)
+    momentum_bear = sum(value["momentum_score"]["bearish"] for value in analyses.values()) / len(TIMEFRAMES)
     data_quality_score = 100.0
 
     weights = {
@@ -485,7 +485,7 @@ def analyze_universe_candidate(
             "This output ranks technical research candidates; signal is deliberately HOLD.",
             "A fresh same-venue event-time trade and the separate final signal engine are required before BUY or SELL.",
             "Scores are transparent heuristic evidence weights, not calibrated probabilities or expected returns.",
-            "The model uses only completed 1h, 4h and daily candles; no candles are blended across venues.",
+            "The model uses only completed 15m, 1h, 4h and daily candles; no candles are blended across venues.",
             "Volatility scoring uses ATR as a percentage of the latest completed close; the 0.5%–5% preferred band is a research heuristic, not a guarantee of safety.",
             "The liquidity score is logarithmic from the configured minimum to ten times that minimum; the threshold and weights should be historically validated before production use.",
         ],
