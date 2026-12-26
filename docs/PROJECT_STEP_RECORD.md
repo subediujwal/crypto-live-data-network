@@ -1533,3 +1533,7 @@ Known gaps:
 ## 2026-12-26 — frontend scanner regression coverage
 - Added Node regression assertions for the homepage USD-M Futures panel, manual-only execution, coverage/failure metrics, no fabricated progress, and candlestick navigation.
 - Exact-head CI pending.
+
+## 2026-12-26 — ticker provenance wording
+- Homepage labels the displayed reference price explicitly as the Binance 24h ticker last price and displays its event-time age; it does not imply a separate trade endpoint was queried.
+- Added a frontend regression assertion for this provenance label.

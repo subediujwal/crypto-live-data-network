@@ -633,6 +633,7 @@ test("USD-M whole-market signal scanner is manually triggered and exposes truthf
   assert.match(source, /intentionally not auto-started on page load/);
   assert.match(source, /No estimated progress percentage is displayed/);
   assert.match(source, /futures-chart-link/);
+  assert.match(source, /24h ticker last price/);
   assert.match(html, /Spot data is never substituted/);
   assert.match(cssForTest, /\.futures-scan-results/);
 });
