@@ -1,6 +1,6 @@
 # Scan coverage accounting contract
 
-Status: **reporting contract/template; not yet emitted by the scanner API**.
+Status: **implemented in the scanner API and covered by deterministic monotonicity tests**. First-pass scan responses measure stages 1–5 and return null for stages 6–9; full analysis/job results measure all nine stages.
 
 The scanner must report counts as measured funnel stages, not marketing claims. A discovered identity is not necessarily a verified exchange market, a liquid pair, an analyzed asset, or a final-verified research setup.
 
@@ -15,25 +15,25 @@ The scanner must report counts as measured funnel stages, not marketing claims. 
   "provider": "binance_spot",
   "requested_limit": 10000,
   "coverage": {
-    "1_discovered_global": {"count": 0, "source": "coinlore", "measured_at": null},
-    "2_verified_identity": {"count": 0, "method": "validated_unique_provider_identity", "measured_at": null},
-    "3_mapped_to_exchange_market": {"count": 0, "exchange": "binance_spot", "method": "exchange_info_trading_market", "measured_at": null},
-    "4_valid_trading_pair": {"count": 0, "quote_asset": "USDT", "filter": "TRADING_and_not_delisted", "measured_at": null},
-    "5_liquidity_passed": {"count": 0, "min_quote_volume_24h_usd": 1000000, "measured_at": null},
-    "6_complete_candles": {"count": 0, "timeframes": ["1h", "4h", "1d"], "min_candles": 200, "measured_at": null},
-    "7_successfully_analyzed": {"count": 0, "shortlist_cap": 10, "measured_at": null},
-    "8_passed_final_verification": {"count": 0, "fresh_refetch": true, "verification_exchange": "binance_spot", "measured_at": null},
-    "9_eligible_research_setups": {"count": 0, "eligibility_gate": "signal_eligible_true", "measured_at": null}
+    "1_discovered_global": {"count": null, "source": "coinlore", "measured_at": null},
+    "2_verified_identity": {"count": null, "method": "validated_unique_provider_identity", "measured_at": null},
+    "3_mapped_to_exchange_market": {"count": null, "exchange": "binance_spot", "method": "exchange_info_trading_market", "measured_at": null},
+    "4_valid_trading_pair": {"count": null, "quote_asset": "USDT", "filter": "TRADING_and_not_delisted", "measured_at": null},
+    "5_liquidity_passed": {"count": null, "min_quote_volume_24h_usd": 1000000, "measured_at": null},
+    "6_complete_candles": {"count": null, "timeframes": ["1h", "4h", "1d"], "min_candles": 200, "measured_at": null},
+    "7_successfully_analyzed": {"count": null, "shortlist_cap": 10, "measured_at": null},
+    "8_passed_final_verification": {"count": null, "fresh_refetch": true, "verification_exchange": "binance_spot", "measured_at": null},
+    "9_eligible_research_setups": {"count": null, "eligibility_gate": "signal_eligible_true", "measured_at": null}
   },
-  "signals": {"BUY": 0, "SELL": 0, "HOLD": 0, "NO_TRADE": 0, "INSUFFICIENT_DATA": 0},
+  "signals": {"BUY": null, "SELL": null, "HOLD": null, "NO_TRADE": null, "INSUFFICIENT_DATA": null},\n  "decision_denominator": 0,\n  "decision_scope": "final decision stage not run",
   "request_budget": {"used": null, "limit": null, "weight_used": null, "weight_limit_per_min": null},
   "duration_ms": null
 }
 ```
 
-Zeroes above are placeholders in this template, not observed scanner results. Unknown/unmeasured values must be `null`, not zero.
+Nulls above are intentionally unknown/unmeasured values, not zero. The live scanner has not been run; CI fixtures verify accounting logic only.
 
-## Enforcement rules
+## Implemented measurement semantics\n\n- Stage 1 is raw CoinLore catalogue rows; stage 2 is the validated unique identity count after invalid rows and duplicate IDs are reconciled.\n- Stage 3 counts unique non-ambiguous asset symbols with a matching Binance Spot TRADING market for the selected quote asset. Stage 4 counts unique fresh identities with a valid market and matching ticker.\n- Stage 5 counts unique assets passing positive last-price, quote-volume and optional market-cap thresholds. If multiple venue pairs map to one asset, the highest-liquidity pair is retained for downstream analysis; pair and unique-asset counts are separately retained.\n- Stage 6 requires all three timeframes to have at least 200 validated completed candles. Stage 7 requires a recorded technical result with validated data. Stage 8 requires a successful independent same-venue candle refetch, fresh trade, and valid conditional scenario. Stage 9 requires `signal_eligible is True`; the current scanner deliberately emits false, so eligible research setups remain zero.\n- `signals` summarizes one aggregate decision across up to three final-verification candidates. `decision_denominator` and `decision_scope` make clear it is not a per-asset signal tally.\n- Request-weight and budget fields remain null until measured from provider response headers or a documented estimator.\n- First-pass scan responses set stages 6–9 to null; full analyze/job responses emit measured counts. Job results include the job ID when available, but local SQLite state is only durable on a configured persistent volume.\n\n## Enforcement rules
 
 1. Each stage count must be a non-negative integer; booleans are invalid.
 2. Counts must be monotonically non-increasing from stage 1 through stage 9.
@@ -73,4 +73,4 @@ def assert_coverage_funnel_is_monotonic(coverage):
         previous = value
 ```
 
-Do not add this test against fabricated fixture counts and call it runtime coverage validation. The API must first emit measured stage counts with provenance.
+The helper tests validate the counting rules and monotonicity on deterministic fixtures. They do not prove real provider coverage; a live scan remains blocked by provider permission flags and has not been run.
