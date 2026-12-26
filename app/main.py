@@ -4,8 +4,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 import html
 import json
+import logging
 import os
 import re
+import sqlite3
 import threading
 import time
 
@@ -196,7 +198,7 @@ def health() -> dict:
 def readiness() -> dict:
     """Report whether the configured scan-job storage backend is reachable."""
     store = _scan_job_store
-    if store is None:
+    if _scan_job_store_error or store is None:
         raise HTTPException(
             status_code=503,
             detail={"status": "not_ready", "component": "scan_job_storage"},
@@ -2281,6 +2283,7 @@ def analyze_market_universe(
 # disabled. SQLite is intentionally single-process/single-instance only.
 _scan_job_store = None
 _scan_job_worker = None
+_scan_job_store_error = None
 _scan_job_lock = threading.Lock()
 
 
@@ -2303,11 +2306,59 @@ def _run_durable_scan_job(payload, checkpoint, save_checkpoint):
     )
 
 
+def _quarantine_corrupt_scan_job_database(database_path: str) -> str | None:
+    """Move a corrupt SQLite database and WAL/SHM sidecars aside for owner review."""
+    if database_path == ":memory:":
+        return None
+    path = Path(database_path).expanduser()
+    if not path.exists():
+        return None
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    quarantined = path.with_name(f"{path.name}.corrupt-{stamp}")
+    os.replace(path, quarantined)
+    for suffix in ("-wal", "-shm"):
+        sidecar = Path(f"{path}{suffix}")
+        if sidecar.exists():
+            os.replace(sidecar, Path(f"{quarantined}{suffix}"))
+    return str(quarantined)
+
+
 def _ensure_scan_job_worker():
-    global _scan_job_store, _scan_job_worker
+    global _scan_job_store, _scan_job_worker, _scan_job_store_error
     with _scan_job_lock:
+        if _scan_job_store_error:
+            return _scan_job_store, None
         if _scan_job_store is None:
-            _scan_job_store = create_scan_job_store()
+            backend = os.getenv("SCAN_JOB_STORAGE", "sqlite").strip().lower()
+            if backend == "sqlite":
+                database_path = os.getenv("SCAN_JOB_DB_PATH", "data/scan_jobs.sqlite3")
+                try:
+                    _scan_job_store = create_scan_job_store()
+                except sqlite3.DatabaseError:
+                    try:
+                        quarantined_path = _quarantine_corrupt_scan_job_database(database_path)
+                        if quarantined_path is None:
+                            raise
+                        # Recreate the store only to keep the process bootable.
+                        # Scanning stays disabled until an owner reviews recovery.
+                        _scan_job_store = create_scan_job_store()
+                        _scan_job_store_error = "corrupt_database_quarantined"
+                        logging.getLogger(__name__).error(
+                            "Scan-job SQLite database was quarantined at %s; scanner remains disabled.",
+                            quarantined_path,
+                        )
+                        return _scan_job_store, None
+                    except Exception:
+                        _scan_job_store_error = "corrupt_database_recovery_failed"
+                        logging.getLogger(__name__).exception(
+                            "Unable to quarantine/recreate corrupt SQLite scan-job database; scanner remains disabled."
+                        )
+                        _scan_job_store = None
+                        return None, None
+            else:
+                # PostgreSQL failures are not SQLite corruption and must never
+                # trigger local-file quarantine or an implicit backend fallback.
+                _scan_job_store = create_scan_job_store()
         binance_futures_research_adapter.configure_cooldown_store(_scan_job_store)
         if _scan_job_worker is None:
             _scan_job_worker = ScanJobWorker(
@@ -2316,6 +2367,17 @@ def _ensure_scan_job_worker():
             )
         _scan_job_worker.start()
         return _scan_job_store, _scan_job_worker
+
+
+def _require_scan_job_store():
+    store, worker = _ensure_scan_job_worker()
+    if _scan_job_store_error or store is None or worker is None:
+        raise HTTPException(status_code=503, detail={
+            "status": "scan_storage_unavailable",
+            "message": "Scanner storage is unavailable or was quarantined after corruption. Scanning remains disabled pending owner review.",
+            "scan_jobs_available": False,
+        })
+    return store, worker
 
 
 @app.on_event("startup")
@@ -2363,7 +2425,7 @@ def create_scanner_job(
         "max_deep_candidates": max_deep_candidates,
         "universe_limit": universe_limit,
     }
-    store, worker = _ensure_scan_job_worker()
+    store, worker = _require_scan_job_store()
     try:
         job, created = store.create_or_get(
             payload, request_key=_namespaced_scanner_request_key("spot", request_key)
@@ -2440,7 +2502,7 @@ def create_usdm_futures_scanner_job(
         "request_weight_budget": effective_request_weight_budget,
         "benchmark_symbol": normalized_benchmark,
     }
-    store, worker = _ensure_scan_job_worker()
+    store, worker = _require_scan_job_store()
     try:
         job, created = store.create_or_get(
             payload, request_key=_namespaced_scanner_request_key("binance_usdm_futures", request_key)
@@ -2464,7 +2526,7 @@ def get_latest_scanner_job(response: Response):
     response.headers["Pragma"] = "no-cache"
     if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
         raise HTTPException(status_code=404, detail="Not found.")
-    store, _ = _ensure_scan_job_worker()
+    store, _ = _require_scan_job_store()
     job = store.latest()
     if job and job.get("scanner_type") == "binance_usdm_futures" and not _futures_job_results_enabled():
         raise HTTPException(status_code=404, detail="Not found.")
@@ -2479,7 +2541,7 @@ def get_scanner_job(scan_id: str, response: Response):
         raise HTTPException(status_code=404, detail="Not found.")
     if not re.fullmatch(r"[0-9a-fA-F-]{36}", scan_id):
         raise HTTPException(status_code=422, detail="Invalid scan ID.")
-    store, _ = _ensure_scan_job_worker()
+    store, _ = _require_scan_job_store()
     job = store.get(scan_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Scan job not found.")
@@ -2543,7 +2605,7 @@ def get_scanner_job_result(scan_id: str):
         raise HTTPException(status_code=404, detail="Not found.")
     if not re.fullmatch(r"[0-9a-fA-F-]{36}", scan_id):
         raise HTTPException(status_code=422, detail="Invalid scan ID.")
-    store, _ = _ensure_scan_job_worker()
+    store, _ = _require_scan_job_store()
     job = store.get(scan_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Scan job not found.")
@@ -2582,7 +2644,7 @@ def backtest_futures_scan_result(
     if not re.fullmatch(r"[A-Z0-9]{5,20}", normalized_symbol):
         raise HTTPException(status_code=422, detail="Invalid USD-M Futures symbol.")
 
-    store, _ = _ensure_scan_job_worker()
+    store, _ = _require_scan_job_store()
     job = store.get(scan_id)
     if job is None or job.get("scanner_type") != "binance_usdm_futures":
         raise HTTPException(status_code=404, detail="Futures scan job not found.")
