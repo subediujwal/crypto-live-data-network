@@ -226,7 +226,7 @@ def test_duplicate_ticker_identity_is_rejected_by_api(monkeypatch):
         "coins": [{"id": "80", "symbol": "ETH", "name": "Ethereum"},
                   {"id": "9999", "symbol": "ETH", "name": "Wrapped Ethereum"}]
     } if kwargs["search"] == "ETH" else {"coins": [{"id": "90", "symbol": "BTC", "name": "Bitcoin"}]})
-    response = TestClient(main.app).get("/api/v1/coin-comparison/1027/bitcoin")
+    response = TestClient(main.app).get("/api/v1/coin-comparison/80/bitcoin")
     assert response.status_code == 409
     assert response.json()["detail"]["reason"] == "asset_resolution_failed"
 
@@ -248,7 +248,7 @@ def test_provider_failure_is_unavailable_not_fabricated(monkeypatch):
     })
     monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda **kwargs: int(NOW.timestamp() * 1000))
     monkeypatch.setattr(main.binance_adapter, "get_klines", lambda *a, **k: (_ for _ in ()).throw(main.ExchangeDataError("provider down", status_code=503)))
-    response = TestClient(main.app).get("/api/v1/coin-comparison/1027/bitcoin")
+    response = TestClient(main.app).get("/api/v1/coin-comparison/80/bitcoin")
     assert response.status_code == 503
     assert response.json()["detail"]["data_status"] == "unavailable"
 
