@@ -117,3 +117,15 @@ Build a reliable, secure cryptocurrency market-data and research workspace for C
 - No production merge or deployment. Render auto-deploy remains disabled. No paid resources, credentials, trading or order functionality added.
 - Outstanding: verify latest CI after exact-identity tests; perform browser interaction testing at desktop/iPhone sizes; test against reachable live API; inspect drawer focus/history/chart behavior; review provider licensing before public display; keep PR draft until review. The Render endpoint was not independently reachable from this session, so no live data or browser behavior is claimed.
 - Next priority after PR #145 review: resume unchecked items in `docs/WEBSITE_COMPLETION_CHECKLIST.md`, starting with Step 2 HOLD/no-opportunity failure fixtures and permitted live endpoint verification, then Step 3 discovery/profile coverage. Do not skip the licensing blocker.
+
+
+## 2026-12-26 — Exact-head CI passed after identity hardening
+
+- Exact PR #145 head: `868988e35aceb654be657a0cda63d8433e38d8fc`.
+- Both GitHub Actions jobs completed successfully: runs `51893974617` and `51893970550`.
+- Each job ran `node --check app/web/app.js`, `node --check app/web/coin-detail.js`, `pytest -q` (286 passed, 1 warning), and `node --test tests/frontend_market_data.test.cjs` (30 passed, 0 failed).
+- The new resolver regression tests verify exact name+ticker selection, reject mismatched name/ticker identity, reject ambiguous ticker-only mapping, and allow a unique exact ticker only when provider name is absent.
+- CI warning remains one Starlette TestClient/httpx deprecation warning. No test failures or skips.
+- Render read-only inspection: intended workspace `My Workspace`; service `srv-dcme15bl550s738dak50` is Free, branch main, auto-deploy off, and currently serves the previously deployed main commit (not PR #145). Recent queried error logs and 5xx request logs were empty; HTTP request/latency metrics returned no data, so this does not prove endpoint correctness or current feed freshness.
+- Live Render `/api/v1/health` and `/api/v1/coins/top-market-cap` could not be retrieved through the available web client. Browser/iPhone verification remains unperformed. Do not claim live behavior.
+- PR #145 remains draft/open/unmerged. No deploy was triggered and no production settings changed.
