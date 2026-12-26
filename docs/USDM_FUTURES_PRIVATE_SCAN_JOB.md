@@ -127,3 +127,8 @@ The scanner stores durable job metadata and checkpoints in the configured storag
 The Futures dashboard's Start button enables a browser-session loop. The loop is never started on page load. It reads `GET /api/v1/scanner/futures/cooldown` before queueing and after each completed job. The endpoint reads the persisted `binance_futures` cooldown record only; it performs no exchange request and is available only in private mode with both Futures flags enabled. When a cooldown is active, the UI waits its remaining duration plus 60 seconds. When no cooldown is active after a completed scan, it waits 60 seconds before the next job. The Stop button prevents future jobs but does not cancel a job already running. The loop stops if the job fails, polling times out, storage/cooldown cannot be verified, or provider gates are disabled.
 
 The feature branch also fixes the same-origin Origin check for the existing scanner POST CSRF guard. It still requires `X-Requested-With: XMLHttpRequest`, rejects unlisted cross-origin origins and rejects `Sec-Fetch-Site: cross-site`.
+
+
+## Browser-session and persistence limitations
+
+The continuous repeat loop runs in the browser tab that the owner starts. Keep that tab open; reloading or closing it ends the loop. It is not a background scheduler and does not continue after the browser session ends. Render Free local SQLite is ephemeral: restart, spin-down or redeploy can lose scan history and saved provider cooldown state. The UI displays this limitation; a durable free storage option must be verified before relying on cooldown persistence across restarts.
