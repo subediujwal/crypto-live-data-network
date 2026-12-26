@@ -1,3 +1,4 @@
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -8,7 +9,7 @@ import app.main as main
 
 
 def _request(headers=None):
-    return SimpleNamespace(headers=headers or {})
+    return SimpleNamespace(headers={"X-Requested-With": "XMLHttpRequest", **(headers or {})})
 
 
 def _call_route(request=None, response=None, **overrides):
@@ -80,6 +81,7 @@ def test_futures_scan_route_queues_private_job_with_bounded_payload(monkeypatch)
         benchmark_symbol="btcusdt",
     )
 
+    result = json.loads(result.body)
     assert result["created"] is True
     assert result["status_url"] == "/api/v1/scanner/scans/12345678-1234-1234-1234-123456789abc"
     assert store.payload == {
