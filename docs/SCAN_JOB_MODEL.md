@@ -36,7 +36,7 @@ Terminal states are immutable because updates require `state='running'`. One act
 
 The worker refreshes its heartbeat every 10 seconds. On startup, jobs with a heartbeat older than 60 seconds are checked transactionally. A valid version-1 checkpoint can be requeued at most twice; malformed/unknown-version checkpoints and exhausted retries fail closed as `interrupted_no_resume`.
 
-**Important current limitation:** the existing scanner is a monolithic synchronous analysis function. The current worker checkpoints the analysis stage and final result, but it does not yet persist completed candidate batches or resume at a candidate offset. An interrupted scan is therefore re-run from the beginning, not resumed midway. This is bounded restart retry, not full partial-progress recovery. The API progress projection currently reports coarse stage status, not measured nine-stage funnel counts.
+**Important current limitation:** the existing scanner is a monolithic synchronous analysis function. The current worker checkpoints the analysis stage and final result, but it does not yet persist completed candidate batches or resume at a candidate offset. An interrupted scan resumes from saved deep-analysis candidate results; in-flight candidates and final verification are retried. This is bounded restart retry, not full partial-progress recovery. The API progress projection currently reports coarse stage status, not measured nine-stage funnel counts.
 
 No full scan result is exposed by the status API. Completed results are stored inside the bounded checkpoint; the public projection exposes only status, decision summary and candidate count. Checkpoints are capped at 1 MiB and request payloads at 32 KiB.
 
