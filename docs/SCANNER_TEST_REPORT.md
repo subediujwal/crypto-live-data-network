@@ -18,3 +18,5 @@ Date: 26 December 2026.
 Mocked tests do not establish Binance availability or production freshness. Written data-hosting permission and a real provider-backed scan remain separate release gates.
 
 - Added regression coverage for out-of-order candle rejection and process-local last-success timestamp; frontend now tests UNAVAILABLE counts/filter and last-success visibility.
+
+- Frontend regression verifies Futures signal cards link to the official Binance USD-M Futures market page, never the existing Spot-oriented `/coin/{symbol}` route.

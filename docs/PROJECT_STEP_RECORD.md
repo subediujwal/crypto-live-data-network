@@ -1628,3 +1628,7 @@ Known gaps:
 - Added explicit UNAVAILABLE filter/count and last-successful-scan timestamp to the homepage.
 - Reject out-of-order candles instead of sorting malformed provider rows into an apparently valid sequence.
 - Added regression tests for candle order and last-success timestamp behavior.
+
+## 2026-12-26 — prevent Futures-to-Spot chart navigation
+- Independent review found the existing internal `/coin/{symbol}` detail page is Spot-oriented. Replaced that link with the official Binance USD-M Futures market page so a Futures signal never opens a Spot chart.
+- An internal Futures-specific candlestick detail view remains a documented follow-up.

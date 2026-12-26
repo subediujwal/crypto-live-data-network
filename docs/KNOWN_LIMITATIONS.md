@@ -13,3 +13,5 @@
 - Production deployment remains pending explicit authorization and live verification.
 
 - The displayed last-successful-scan timestamp is process-local and resets when the Render Free process sleeps or restarts; it is not durable historical state.
+
+- Scanner cards open the official Binance USD-M Futures market page for chart navigation. The existing internal `/coin/{symbol}` detail route is Spot-oriented and is deliberately not used; an internal Futures candlestick detail view remains future work.
