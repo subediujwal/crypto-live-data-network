@@ -36,3 +36,14 @@ This is a deployment-source mismatch: the static dashboard service is not built 
 ## Safety
 
 No environment values were read or changed. No deployment was triggered. No provider flags were enabled. No live exchange request or trading action was performed.
+
+
+## Free-tier durability verification — 2026-12-26
+
+Official Render documentation: https://render.com/docs/free
+- Free web services have ephemeral filesystems; local SQLite changes are lost on restart, redeploy or spin-down. Free web services spin down after 15 minutes without inbound traffic and may restart at any time.
+- Free web services cannot attach persistent disks.
+- Free Render Postgres is 1 GB and expires 30 days after creation; it has no backups. It is therefore not a permanent zero-cost database for this project.
+- Free Key Value is in-memory only and loses state on restart.
+
+Conclusion: the existing Render Free service cannot provide a durable local SQLite store, persistent disk, permanent free Postgres, or restart-safe free Key Value. Do not call scan jobs/cooldowns durable. The continuous browser loop also cannot survive service restarts if its job/cooldown store is local. Any alternative must be assessed for provider data licensing, privacy, rate limits and free-tier expiration before adoption.
