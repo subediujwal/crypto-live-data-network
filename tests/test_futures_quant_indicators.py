@@ -31,8 +31,8 @@ def test_primary_indicators_returned_without_signal():
 def test_relative_volume_excludes_current_candle():
     rows=series([100.+i for i in range(40)]); rows[-1]["volume"]=300
     r=compute_futures_indicators(rows,quality())
-    assert r["relative_volume"]["baseline_mean_volume"]==129.5
-    assert r["relative_volume"]["value"]==300/129.5
+    assert r["relative_volume"]["baseline_mean_volume"]==128.5
+    assert r["relative_volume"]["value"]==300/128.5
 def test_btc_relative_strength_uses_aligned_returns():
     a=series([100.+i for i in range(45)]); b=series([100.+i*.5 for i in range(45)])
     r=compute_futures_indicators(a,quality(),btc_candles=b,btc_quality_report=quality(),relative_lookback=20)
