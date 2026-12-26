@@ -33,7 +33,7 @@ from app.exchanges.bybit import BybitAdapter
 from app.exchanges.kraken import KrakenAdapter
 from app.exchanges.coinpaprika import CoinPaprikaAdapter, CoinPaprikaDataError
 from app.exchanges.coinlore import CoinLoreAdapter, CoinLoreDataError
-from app.scan_jobs import ActiveScanExists, ScanJobStore, ScanJobWorker
+from app.scan_jobs import ActiveScanExists, ScanJobWorker, create_scan_job_store
 from app.analysis.futures_scan_job import run_usdm_futures_scan_job
 
 app = FastAPI(
@@ -188,6 +188,27 @@ def health() -> dict:
             "message": "Health verifies the application process only; use /api/v1/data-quality for configured sources and market endpoints for live connectivity.",
             "live_verified": False,
         },
+    }
+
+
+@app.get("/api/v1/ready", tags=["system"])
+def readiness() -> dict:
+    """Report whether the configured scan-job storage backend is reachable."""
+    try:
+        store, _ = _ensure_scan_job_worker()
+        if not store.check_ready():
+            raise RuntimeError("storage readiness probe returned no result")
+    except Exception:
+        # Never expose DSNs, credentials, or driver exception details.
+        raise HTTPException(
+            status_code=503,
+            detail={"status": "not_ready", "component": "scan_job_storage"},
+        ) from None
+    return {
+        "status": "ready",
+        "component": "scan_job_storage",
+        "storage_backend": os.getenv("SCAN_JOB_STORAGE", "sqlite").strip().lower(),
+        "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
 
@@ -2280,7 +2301,7 @@ def _ensure_scan_job_worker():
     global _scan_job_store, _scan_job_worker
     with _scan_job_lock:
         if _scan_job_store is None:
-            _scan_job_store = ScanJobStore()
+            _scan_job_store = create_scan_job_store()
         if _scan_job_worker is None:
             _scan_job_worker = ScanJobWorker(
                 _scan_job_store,
