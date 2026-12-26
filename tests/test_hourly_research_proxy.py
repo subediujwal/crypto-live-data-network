@@ -175,11 +175,13 @@ def test_hourly_force_refresh_is_allowed_after_cooldown(monkeypatch):
 
 
 
-def test_hourly_force_refresh_is_denied_in_public_mode(monkeypatch):
+def test_hourly_force_refresh_requires_owner_session_in_public_mode(monkeypatch):
     _reset_cache(monkeypatch)
     monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setenv("SCANNER_OWNER_PASSWORD", "owner-test-password-long")
+    monkeypatch.setenv("SCANNER_SESSION_SECRET", "test-session-secret-that-is-at-least-32-bytes")
     calls = []
     monkeypatch.setattr(main, "_generate_hourly_research_snapshot", lambda: calls.append(True) or {})
     response = client.get("/api/v1/research/hourly/latest?force=true")
-    assert response.status_code == 403
+    assert response.status_code == 401
     assert calls == []
