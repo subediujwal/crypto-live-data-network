@@ -106,3 +106,14 @@ PR #249 remains open and draft. GitHub reports the current head as mergeable wit
 The exact PR head `5a696ae31851c72ca286e11f609998e27202c77d` has successful Tests and PostgreSQL scan-job migration workflows. The Render service remains configured to deploy `main`, with auto-deploy disabled; the latest listed live deployment is still `e7a615ebee5a96481fd45292fd3000b4cf2aff2d`. No authenticated production scanner result has been collected for this PR head. In particular, CI success must not be presented as proof that Binance HTTP 418 recovery, provider clearance, candle completeness, or source freshness is fixed in production.
 
 No code, secret, provider flag, Render setting, deployment, merge, or PR draft state was changed during this review-state check.
+
+
+## Follow-up review of technical handoff (2026-12-27)
+
+- **P1/P7 — fixed in this branch:** owner login throttling now checks without reserving an attempt, records only incorrect passwords, and clears the bucket after successful authentication. Regression coverage requires six correct-password logins in one window to succeed. Awaiting exact-head CI.
+- **P2 — documented limitation, not silently “fixed”:** both login and legacy Basic-auth throttles use the ASGI client address. Behind Render's reverse proxy this may be a shared proxy address. Arbitrary forwarded headers remain untrusted; do not claim per-visitor rate limiting. A trusted proxy chain and distributed limiter remain follow-up work.
+- **P3 — auto-loop safety improved:** the cooldown API reports whether persistence is confirmed durable. SQLite is not treated as durable by default; PostgreSQL is, or an owner may explicitly confirm that the SQLite path is on persistent storage. The browser stops automatic rescanning when durability is not confirmed. This does not make the Render Free filesystem durable.
+- **P4 — current research-summary call site already enforces exchange-time finality:** after continuity validation, it compares every candle's `is_closed` value with the source server-time boundary (Binance close must be strictly before server time; Bybit's exclusive boundary may equal server time), then checks latest completed-candle age. Remaining work is regression coverage for exact-boundary cases and a complete repository-wide caller audit.
+- **P5/P6 — deferred low priority:** Secure cookies remain Secure in all environments; local HTTP owner-login testing requires HTTPS or a dedicated development-only configuration. Cookie path remains `/api/v1/` because privileged routes span multiple API families; this is broader than scanner-only paths but HttpOnly and SameSite=Strict remain enabled.
+
+No production settings, secrets, provider flags, merge state, or deployment were changed.
