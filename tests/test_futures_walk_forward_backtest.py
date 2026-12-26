@@ -43,7 +43,6 @@ def _candles(count=120, direction="BUY"):
             "low": 99.0 if direction == "BUY" else 93.0,
             "close": 101.0 if direction == "BUY" else 99.0,
             "is_closed": True,
-            "atr_15m": 2.0,
             "timeframes": _snapshot(direction, closed),
         })
     return rows
@@ -69,7 +68,9 @@ def test_backtest_runs_exact_buy_rules_and_reports_oos_costs(monkeypatch):
 
 
 def test_short_candidate_is_simulated_as_a_short_position():
-    result = backtest.run_usdm_futures_walk_forward_backtest(_candles(direction="SELL"), symbol="ETHUSDT")
+    result = backtest.run_usdm_futures_walk_forward_backtest(
+        _candles(direction="SELL"), symbol="ETHUSDT", target_r_multiple=0.5
+    )
     assert result["status"] == "completed"
     assert result["out_of_sample_trades"]
     assert result["out_of_sample_trades"][0]["direction"] == "SELL"
@@ -111,7 +112,8 @@ def test_higher_timeframe_close_timestamp_must_be_interval_aligned():
 def test_same_bar_stop_and_target_assumes_stop_first(monkeypatch):
     rows = _candles()
     # A bar that crosses both levels is resolved against the position.
-    rows[73]["low"] = 90.0
+    rows[73]["low"] = 80.0
+    rows[73]["high"] = 130.0
     result = backtest.run_usdm_futures_walk_forward_backtest(rows, symbol="BTCUSDT")
     assert result["out_of_sample_trades"]
     first = result["out_of_sample_trades"][0]
@@ -136,6 +138,28 @@ def test_incomplete_or_gapped_candles_fail_closed():
 def test_short_history_is_not_backtested():
     result = backtest.run_usdm_futures_walk_forward_backtest(_candles(99), symbol="BTCUSDT")
     assert result["status"] == "insufficient_history"
+
+
+def test_backtest_ignores_unverified_external_atr_fields():
+    rows = _candles()
+    baseline = backtest.run_usdm_futures_walk_forward_backtest(rows, symbol="BTCUSDT")
+    poisoned = deepcopy(rows)
+    for candle in poisoned:
+        candle["atr_15m"] = 1_000_000_000
+    result = backtest.run_usdm_futures_walk_forward_backtest(poisoned, symbol="BTCUSDT")
+    assert result["out_of_sample_trades"] == baseline["out_of_sample_trades"]
+    assert result["data_quality"]["atr_14_derived_from_15m_ohlc"] is True
+    assert result["data_quality"]["atr_14_method"] == "wilder_rma_using_closed_candles_through_signal_time"
+
+
+def test_requested_oos_fraction_is_not_silently_changed_to_preserve_training_minimum():
+    result = backtest.run_usdm_futures_walk_forward_backtest(
+        _candles(120), symbol="BTCUSDT", out_of_sample_fraction=0.7
+    )
+    assert result["status"] == "insufficient_history"
+    assert result["data_quality"]["requested_out_of_sample_fraction"] == 0.7
+    assert result["data_quality"]["available_training_candles"] == 36
+    assert result["data_quality"]["minimum_training_candles"] == 50
 
 
 def test_input_candles_are_not_mutated():
