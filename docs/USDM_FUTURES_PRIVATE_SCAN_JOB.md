@@ -61,6 +61,6 @@ CI tests exercise routing, gates, payload bounds, job dispatch and offline scann
 - Futures candle sections are persisted as one SQLite row per scan, symbol and interval. Checkpoint JSON retains only scanner metadata and the small request-weight/progress state.
 - Requeued jobs rehydrate their in-memory `results_by_symbol` map from those normalized rows before the scanner resumes.
 - Completed Futures reports also store raw candle sections separately and reassemble them on result reads, keeping the JSON envelope below the checkpoint-size limit.
-- Identical candle sections are not rewritten on every weight reservation/checkpoint callback.
+- Scanner callbacks send only the changed symbol/interval section; weight reservations update only small metadata. Identical candle sections are not re-serialized or rewritten on every checkpoint callback.
 - At most 25 terminal scan-job records are retained; active jobs are never pruned.
 - Schema v1 databases are migrated to v2 by adding the normalized candle-section table. Existing completed v1 reports remain readable in their original format.
