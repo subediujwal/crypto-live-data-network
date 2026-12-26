@@ -55,6 +55,20 @@ def _provider_data_error_status(exc, default: int = 503) -> int:
     return default
 
 
+def _provider_data_error_metadata(exc) -> dict:
+    if getattr(exc, "status_code", None) == 451:
+        return {
+            "upstream_status": None,
+            "data_use_gate": "blocked",
+            "provider_request_made": False,
+        }
+    return {
+        **_provider_data_error_metadata(exc),
+        "data_use_gate": "passed",
+        "provider_request_made": None,
+    }
+
+
 @app.exception_handler(CoinLoreDataError)
 async def coinlore_data_error_handler(request: Request, exc: CoinLoreDataError):
     return JSONResponse(
@@ -62,7 +76,7 @@ async def coinlore_data_error_handler(request: Request, exc: CoinLoreDataError):
         content={
             "source": "coinlore",
             "error": str(exc),
-            "upstream_status": exc.status_code,
+            **_provider_data_error_metadata(exc),
             "data_status": "unavailable",
         },
         headers={"Cache-Control": "no-store", "Pragma": "no-cache"},
@@ -76,7 +90,7 @@ async def coinpaprika_data_error_handler(request: Request, exc: CoinPaprikaDataE
         content={
             "source": "coinpaprika",
             "error": str(exc),
-            "upstream_status": exc.status_code,
+            **_provider_data_error_metadata(exc),
             "data_status": "unavailable",
         },
         headers={"Cache-Control": "no-store", "Pragma": "no-cache"},
@@ -208,7 +222,7 @@ def _upstream_http_error(exc: ExchangeDataError, source: str) -> HTTPException:
         status_code=status_code,
         detail={
             "source": source, "error": str(exc),
-            "upstream_status": exc.status_code,
+            **_provider_data_error_metadata(exc),
             "retry_after": exc.retry_after, "data_status": "unavailable",
             "retry_policy": "Honor the source Retry-After value and use backoff; do not retry in a tight loop.",
         },
@@ -456,8 +470,17 @@ def data_quality() -> dict:
         "data_use_status": "not_cleared",
         "data_use_message": (
             "Provider connectivity has not been checked. Separate written data-use clearance "
-            "for cloud hosting, relaying and ChatGPT/third-party processing has not been verified."
+            "for cloud hosting, relaying and ChatGPT/third-party processing has not been verified. "
+            "All provider data routes and cached payloads are blocked by default with HTTP 451 "
+            "until the corresponding owner-attestation flag is enabled; that flag is not legal verification."
         ),
+        "data_use_enforcement": {
+            "mode": "default_deny",
+            "status": "enforced",
+            "blocked_http_status": 451,
+            "clearance_basis": "owner_attestation_only_not_verified_by_application",
+            "cached_provider_payloads_blocked": True,
+        },
         "sources_configured": 7,
         "provider_data_use_gates": [
             provider_data_use_gate_status(provider)
@@ -676,7 +699,7 @@ def get_top_market_cap_coins() -> dict:
                 "source": "coinpaprika_and_coinlore",
                 "error": str(fallback_exc),
                 "primary_upstream_error": str(exc),
-                "upstream_status": fallback_exc.status_code,
+                **_provider_data_error_metadata(fallback_exc),
                 "data_status": "unavailable",
                 "message": "Both Top 100 market-data sources are temporarily unavailable.",
             }) from fallback_exc
