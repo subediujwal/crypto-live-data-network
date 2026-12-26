@@ -51,6 +51,7 @@ class BinanceFuturesCandleScanner:
         self.candle_limit = candle_limit
         self.kline_weight = self._kline_weight(candle_limit + 1)
         self.max_ticker_age_ms = max_ticker_age_ms
+        self._monotonic_clock = monotonic_clock or time.monotonic
         self._weight_used = 0
         self._budget_lock = threading.Lock()
 
@@ -242,7 +243,7 @@ class BinanceFuturesCandleScanner:
             if not isinstance(server_time_ms, int) or isinstance(server_time_ms, bool) or server_time_ms <= 0:
                 raise BinanceFuturesResearchError("Binance server time is missing or invalid.")
             server_age_ms = int(datetime.now(timezone.utc).timestamp() * 1000) - server_time_ms
-            server_time_monotonic = time.monotonic()
+            server_time_monotonic = self._monotonic_clock()
             if not -5_000 <= server_age_ms <= self.adapter.max_age_ms["server_time"]:
                 raise BinanceFuturesResearchError("Binance server-time observation is stale.")
             sections["server_time"] = {
@@ -343,7 +344,7 @@ class BinanceFuturesCandleScanner:
         total_pairs = len(pairs)
         selected_fresh = selected_stale = selected_other = 0
         for market_index, market in enumerate(pairs):
-            effective_server_time_ms = server_time_ms + int((time.monotonic() - server_time_monotonic) * 1000)
+            effective_server_time_ms = server_time_ms + int((self._monotonic_clock() - server_time_monotonic) * 1000)
             ticker_close_time_ms = market.get("ticker_close_time_ms")
             ticker_age_ms = (
                 effective_server_time_ms - ticker_close_time_ms
