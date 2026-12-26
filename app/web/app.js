@@ -1179,6 +1179,27 @@ let scannerPollTimer=null;
 let scannerRequestBusy=false;
 
 let scannerOwnerLoginPromise=null;
+function requestScannerOwnerPassword(){
+ return new Promise(resolve=>{
+  let dialog=document.getElementById("scanner-owner-login-dialog");
+  if(!dialog){
+   dialog=document.createElement("dialog");
+   dialog.id="scanner-owner-login-dialog";
+   dialog.className="scanner-owner-login-dialog";
+   dialog.setAttribute("aria-labelledby","scanner-owner-login-title");
+   dialog.innerHTML='<form method="dialog" class="scanner-owner-login-card"><p class="eyebrow">PRIVATE RESEARCH ACCESS</p><h2 id="scanner-owner-login-title">Owner sign in</h2><p class="muted">Enter your owner password to unlock private scanner research.</p><label for="scanner-owner-password">Owner password</label><div class="scanner-owner-password-wrap"><input id="scanner-owner-password" type="password" autocomplete="current-password" required><button type="button" id="scanner-owner-password-toggle" class="outline" aria-label="Show password">Show</button></div><p id="scanner-owner-login-error" class="scanner-owner-login-error" role="alert" hidden></p><div class="scanner-owner-login-actions"><button type="button" id="scanner-owner-login-cancel" class="outline">Cancel</button><button type="submit" id="scanner-owner-login-submit" class="primary">Sign in</button></div></form>';
+   document.body.appendChild(dialog);
+  }
+  const form=dialog.querySelector("form"),input=dialog.querySelector("#scanner-owner-password"),toggle=dialog.querySelector("#scanner-owner-password-toggle"),cancel=dialog.querySelector("#scanner-owner-login-cancel");
+  let settled=false;
+  const finish=value=>{if(settled)return;settled=true;dialog.close();form.removeEventListener("submit",submit);cancel.removeEventListener("click",onCancel);toggle.removeEventListener("click",onToggle);dialog.removeEventListener("cancel",onCancel);resolve(value);};
+  const submit=event=>{event.preventDefault();if(!input.value){input.focus();return;}finish(input.value);input.value="";};
+  const onCancel=()=>finish(null);
+  const onToggle=()=>{const show=input.type==="password";input.type=show?"text":"password";toggle.textContent=show?"Hide":"Show";toggle.setAttribute("aria-label",show?"Hide password":"Show password");};
+  form.addEventListener("submit",submit);cancel.addEventListener("click",onCancel);toggle.addEventListener("click",onToggle);dialog.addEventListener("cancel",onCancel);
+  input.value="";input.type="password";toggle.textContent="Show";dialog.showModal();setTimeout(()=>input.focus(),50);
+ });
+}
 async function ensureScannerOwnerLogin(){
  if(scannerOwnerLoginPromise)return scannerOwnerLoginPromise;
  scannerOwnerLoginPromise=(async()=>{
@@ -1189,7 +1210,7 @@ async function ensureScannerOwnerLogin(){
    throw new Error(detail?.message||detail?.error||"Scanner sign-in status is unavailable (HTTP "+statusResponse.status+").");
   }
   if(status.authenticated){const logout=$("scanner-owner-logout");if(logout)logout.hidden=false;return true;}
-  const password=window.prompt("Enter the Crypto Live Data Network owner password to unlock private scanner research:");
+  const password=await requestScannerOwnerPassword();
   if(password===null||password.length===0)return false;
   const response=await fetch(API+"/api/v1/scanner/auth/login",{method:"POST",cache:"no-store",credentials:"same-origin",headers:{Accept:"application/json","Content-Type":"application/json","X-Requested-With":"XMLHttpRequest"},body:JSON.stringify({password})});
   let body={};try{body=await response.json();}catch{}
