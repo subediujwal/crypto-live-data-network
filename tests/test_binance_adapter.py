@@ -324,3 +324,18 @@ def test_get_spot_universe_snapshot_rejects_invalid_bulk_payloads(exchange_info,
     adapter = BinanceSpotAdapter(http_get=http_get)
     with pytest.raises(ExchangeDataError, match=message):
         adapter.get_spot_universe_snapshot()
+
+
+def test_get_server_time_ms_force_refresh_bypasses_short_cache():
+    calls = []
+    values = iter([1_700_000_000_000, 1_700_000_000_123])
+
+    def http_get(url, timeout):
+        calls.append(url)
+        return json.dumps({"serverTime": next(values)}).encode("utf-8")
+
+    adapter = BinanceSpotAdapter(http_get=http_get)
+    assert adapter.get_server_time_ms() == 1_700_000_000_000
+    assert adapter.get_server_time_ms() == 1_700_000_000_000
+    assert adapter.get_server_time_ms(force_refresh=True) == 1_700_000_000_123
+    assert len(calls) == 2
