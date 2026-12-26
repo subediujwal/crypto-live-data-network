@@ -76,16 +76,16 @@ The scanner route has not been called against live providers during this work. B
 ### CoinLore
 
 - API FAQ: https://dev.coinlore.com/cryptocurrency-data-api
-- Terms of Use: https://dev.coinlore.com/terms-of-use
+- Terms of Use: https://www.coinlore.com/terms-of-use
 - API v2 documentation: https://dev.coinlore.com/cryptocurrency-data-api
 
-The API FAQ describes free personal and commercial API use with attribution. The Terms page contains a commercial-use restriction that is not obviously consistent with that FAQ. This discrepancy is unresolved. The code therefore preserves CoinLore attribution and does not treat public availability as legal clearance for every hosted, commercial, redistribution, or derived-data use. Obtain written clarification before widening public/commercial usage.
+The API FAQ describes free personal and commercial API use with attribution. CoinLore's current website Terms of Use say commercial use of site content is prohibited without express written consent. This discrepancy is unresolved. The code therefore preserves CoinLore attribution and does not treat public availability as legal clearance for every hosted, commercial, redistribution, or derived-data use. Obtain written clarification before widening public/commercial usage.
 
 ### Binance
 
 - Official Market Data Terms (last updated December 4, 2026): https://www.binance.com/en/terms-market-data
 
-The terms distinguish limited non-commercial research use from commercial/third-party distribution and impose conditions on sharing datasets or research outputs. Whether this hosted scanner's use and any presentation/distribution of derived signals are permitted must be confirmed directly with Binance. Until that is resolved, the two Binance scanner flags remain disabled. No attempt is made to bypass HTTP 403/418/429/451 access or rate restrictions.
+The official terms were last updated December 4, 2026. They permit specified non-commercial research and personal own-funds use, but do not grant a general right to host a commercial customer-facing service or distribute datasets, derived feeds, research outputs or signals to third parties. Whether this hosted scanner's use is permitted must be confirmed directly with Binance. Until that is resolved, the two Binance scanner flags remain disabled. No attempt is made to bypass HTTP 403/418/429/451 access or rate restrictions.
 
 ### Source semantics
 
