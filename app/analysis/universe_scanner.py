@@ -45,6 +45,32 @@ def _positive(value: Any) -> float | None:
     return parsed if parsed is not None and parsed > 0 else None
 
 
+MAX_UNIVERSE_ASSETS = 10_000
+
+
+def select_asset_universe(assets: Iterable[dict], *, limit: int = MAX_UNIVERSE_ASSETS) -> list[dict]:
+    """Select a deterministic, provider-rank-ordered slice of up to 10,000 identities.
+
+    Ranked assets precede unranked assets. Ties and unranked rows use provider ID
+    as a stable key, never symbol, because symbols are not globally unique.
+    The input iterable is copied and is not mutated.
+    """
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAX_UNIVERSE_ASSETS:
+        raise ValueError(f"limit must be between 1 and {MAX_UNIVERSE_ASSETS}")
+    rows = [row for row in (assets or []) if isinstance(row, dict)]
+
+    def rank_key(row: dict) -> tuple:
+        rank = row.get("provider_rank")
+        if rank is None:
+            rank = row.get("market_cap_rank")
+        if isinstance(rank, bool) or not isinstance(rank, int) or rank < 1:
+            return (1, 0, str(row.get("id", "")))
+        return (0, rank, str(row.get("id", "")))
+
+    rows.sort(key=rank_key)
+    return rows[:limit]
+
+
 def screen_spot_universe(
     assets: Iterable[dict],
     markets: Iterable[dict],
@@ -94,6 +120,7 @@ def screen_spot_universe(
 
     counts = {
         "assets_requested": 0,
+        "invalid_asset_identity_rows": 0,
         "assets_with_valid_identity": 0,
         "duplicate_asset_ids": 0,
         "ambiguous_asset_symbols": 0,
@@ -117,12 +144,14 @@ def screen_spot_universe(
     seen_ids: set[str] = set()
     for row in asset_rows:
         if not isinstance(row, dict):
+            counts["invalid_asset_identity_rows"] += 1
             continue
         asset_id = row.get("id")
         name = row.get("name")
         symbol = row.get("symbol")
         if not all(isinstance(value, (str, int)) and not isinstance(value, bool) and str(value).strip()
                    for value in (asset_id, name, symbol)):
+            counts["invalid_asset_identity_rows"] += 1
             continue
         asset_id = str(asset_id).strip()
         symbol = str(symbol).strip().upper()
@@ -153,7 +182,7 @@ def screen_spot_universe(
             continue
         if str(market.get("status", "")).upper() != "TRADING":
             continue
-        if market.get("isSpotTradingAllowed") is False:
+        if market.get("isSpotTradingAllowed") is not True:
             continue
         market_symbol = symbol.strip().upper()
         if market_symbol in market_by_symbol or market_symbol in duplicate_markets:
@@ -240,8 +269,11 @@ def screen_spot_universe(
                 "quote_volume_24h": quote_volume,
                 "price_change_24h_pct": change,
                 "market_cap_usd": market_cap,
-                "market_cap_source": "CoinLore Top 10,000 aggregated snapshot" if market_cap is not None else None,
-                "market_cap_source_timestamp": asset.get("market_cap_source_timestamp") or asset.get("source_timestamp"),
+                "market_cap_source": asset.get("market_cap_source") or asset.get("market_data_source"),
+                "market_cap_source_timestamp": (
+                    asset.get("market_cap_source_timestamp")
+                    or asset.get("market_data_source_timestamp")
+                ),
                 "asset_identity_received_at": (
                     asset.get("identity_received_at") or asset.get("received_at") or asset.get("source_timestamp")
                 ),
