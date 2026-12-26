@@ -120,3 +120,8 @@ When the request omits `request_weight_budget`, the API derives a bounded budget
 ## Production storage warning
 
 The scanner stores durable job metadata and checkpoints in the configured storage backend. Render Free local filesystem storage is ephemeral and may be lost on restart, spin-down or redeploy. For production job history and restart recovery, configure and validate a durable PostgreSQL backend. A passing application test suite does not prove production database configuration or recovery.
+
+
+## Corrupt scan-job database recovery
+
+At startup, a SQLite `DatabaseError` causes the scan-job database and any WAL/SHM sidecars to be moved to a timestamped `.corrupt-...` quarantine filename. A fresh empty database is created so the web application can boot, but scan-job operations and Binance research remain disabled with HTTP 503 until owner review. The quarantined file is preserved; no automatic attempt is made to repair or discard its contents.
