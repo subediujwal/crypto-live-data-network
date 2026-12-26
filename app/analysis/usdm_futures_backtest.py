@@ -629,6 +629,7 @@ def run_usdm_futures_backtest(
         slippage_bps_per_side=slippage_bps_per_side, risk_per_trade=risk_per_trade,
         max_leverage=max_leverage, stop_atr_multiple=stop_atr_multiple,
         target_r_multiple=target_r_multiple, max_hold_bars=max_hold_bars,
+        funding_events=normalized_funding_events,
     )
     in_sample_metrics = _metrics(train_result, initial_equity)
     out_of_sample_metrics = _metrics(test_result, initial_equity)
