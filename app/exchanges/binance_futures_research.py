@@ -6,6 +6,8 @@ availability/freshness metadata; the combined payload is never live-verified.
 """
 from __future__ import annotations
 
+from app.provider_data_use import guarded_transport
+
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 import json
@@ -53,7 +55,7 @@ class BinanceFuturesResearchAdapter:
     }
 
     def __init__(self, http_get=None, timeout_seconds: float = 8.0):
-        self._http_get = http_get or self._default_http_get
+        self._http_get = guarded_transport("binance_futures", http_get or self._default_http_get, BinanceFuturesResearchError)
         self.timeout_seconds = timeout_seconds
         self._request_lock = threading.Lock()
         self._cooldown_until = 0.0
