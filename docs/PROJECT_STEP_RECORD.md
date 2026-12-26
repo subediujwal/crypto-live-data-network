@@ -1487,3 +1487,12 @@ Known gaps:
 - The next exact-head Actions run showed backend tests passing but two frontend failures. One test asserted obsolete literal sort expressions despite the null-safe `changeOf` helper; the other exposed that the homepage's market-leaders container was never populated.
 - Updated the frontend regression to assert the current null-safe sort expressions and restored rendering of the five highest-ranked provider-backed market leaders using the same escaped asset markup.
 - This PR now includes a small homepage behavior fix as well as test maintenance. It remains draft until the new exact-head Actions run passes. No deployment or merge performed.
+
+
+## 2026-12-26 — Optional per-client request budgets (Claude, branch only, stacked on PR #147)
+
+- Files: `app/request_budget.py`, `tests/test_client_budget.py`, `.env.example`.
+- Behaviour: with `CLIENT_IP_HEADER` set, one client gets at most half of each public budget. Default is off, so current behaviour is unchanged.
+- NOT VERIFIED: which header Render delivers to this service. Third-party observations say `cf-connecting-ip` is edge-set; check on the live service before enabling.
+- Limitations: two clients can still fill a shared budget; users behind one address share a cap; state is process-local.
+- Not merged, not deployed.
