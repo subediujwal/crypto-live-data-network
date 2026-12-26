@@ -15,6 +15,8 @@ from urllib.parse import parse_qs, urlparse
 
 from app.scan_jobs import (
     ActiveScanExists,
+    MAX_CHECKPOINT_BYTES,
+    MAX_PAYLOAD_BYTES,
     ScanJobStore,
     _json_bytes,
     _restore_futures_checkpoint,
@@ -109,7 +111,8 @@ class PostgresScanJobStore(ScanJobStore):
             import psycopg
         except ImportError as exc:
             raise RuntimeError("PostgreSQL storage requires the optional 'postgres' dependency.") from exc
-        self._connections.acquire()
+        if not self._connections.acquire(timeout=5):
+            raise RuntimeError("PostgreSQL scan-job connection capacity is temporarily exhausted.")
         try:
             connection = psycopg.connect(
                 self.database_url,
@@ -137,11 +140,11 @@ class PostgresScanJobStore(ScanJobStore):
                 raise RuntimeError("PostgreSQL scan-job admission lock is missing; refusing to start.")
 
     def create_or_get(self, payload: dict, request_key: str | None = None) -> tuple[dict, bool]:
-        payload_json = _json_bytes(payload, 32_768)
+        payload_json = _json_bytes(payload, MAX_PAYLOAD_BYTES)
         now = utc_now()
         scan_id = str(uuid.uuid4())
         initial = {"schema_version": 1, "current_stage": "queued", "updated_at": now}
-        checkpoint_json = _json_bytes(initial, 16_777_216)
+        checkpoint_json = _json_bytes(initial, MAX_CHECKPOINT_BYTES)
         progress_json = _json_bytes({"stage": "queued", "completed": 0, "total": 1}, 4096)
         with self._lock, self._connect() as db:
             db.execute("BEGIN")
