@@ -41,7 +41,7 @@ function open(id,symbol,name,push=true){
  $("cd-body").innerHTML='<div class="cd-note">Loading coin research. Provider sections may be partial or unavailable.</div>';
  if(push&&location.hash!=="#coin/"+id)history.pushState({coin:id},"","#coin/"+id);$("cd-close").focus();load(id,n);
 }
-function close(update=true){const d=$("coin-detail-drawer");if(!d||d.inert)return;d.classList.remove("open");$("coin-detail-overlay").classList.remove("open");d.inert=true;d.setAttribute("aria-hidden","true");state.request++;state.id=null;if(update&&location.hash.startsWith("#coin/"))history.back();}
+function close(update=true){const d=$("coin-detail-drawer");if(!d||d.inert)return;d.classList.remove("open");$("coin-detail-overlay").classList.remove("open");d.inert=true;d.setAttribute("aria-hidden","true");state.request++;state.id=null;if(update&&location.hash.startsWith("#coin/"))history.replaceState(history.state,"",location.pathname+location.search);}
 async function get(url){const r=await fetch(url,{cache:"no-store",headers:{Accept:"application/json"}});const b=await r.json().catch(()=>null);if(!r.ok)throw new Error(typeof b?.detail==="string"?b.detail:b?.detail?.error||b?.detail?.message||"HTTP "+r.status);return b;}
 async function load(id,n){
  try{
@@ -70,7 +70,7 @@ function renderSection(p,key,title){
 function renderSignal(){
  if(!state.signal)return '<div class="cd-note">No verified Binance USDT pair mapping is enabled for this asset. No trading pair is guessed.</div>';
  const s=state.signal,sig=String(s.signal||"HOLD").toUpperCase(),eligible=s.signal_eligible===true,label=!eligible?"WATCHLIST":(sig==="BUY"||sig==="SELL"?sig+" SETUP":sig);
- const reasons=[...(Array.isArray(s.reasons)?s.reasons:[]),...(Array.isArray(s.limitations)?s.limitations:[])];
+ const reasons=[...(Array.isArray(s.reasons)?s.reasons:[]),...(Array.isArray(s.limitations)?s.limitations:[]),...(Array.isArray(s.data_quality?.reasons)?s.data_quality.reasons:[])];
  return '<div class="cd-card"><b>'+esc(label)+'</b><p class="cd-meta">'+esc(state.symbol+"USDT")+' · research_status: '+esc(s.research_status||"not supplied")+'</p><p>'+(!eligible?"signal_eligible is false. This is not an actionable BUY/SELL signal.":"Conditional research only; no order is placed.")+'</p><ul class="cd-list">'+reasons.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul><p class="cd-meta">Evidence score is not a probability of profit.</p></div>';
 }
 function render(){
