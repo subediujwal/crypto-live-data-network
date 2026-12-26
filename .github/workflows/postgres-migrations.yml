@@ -80,12 +80,13 @@ jobs:
                   "scan_jobs",
                   "scan_job_candle_sections",
                   "scan_job_admission_lock",
+                  "provider_cooldowns",
                   "scan_job_migrations",
               } <= tables
               version = db.execute(
                   "SELECT version FROM scan_job_migrations"
               ).fetchone()[0]
-              assert version == 1
+              assert version == 2
               lock = db.execute(
                   "SELECT lock_name FROM scan_job_admission_lock"
               ).fetchone()[0]
