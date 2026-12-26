@@ -17,6 +17,9 @@ from urllib.request import Request, urlopen
 
 from app.provider_data_use import guarded_transport
 
+from app.provider_data_use import ProviderDataUseError, require_provider_clearance
+
+
 class CoinPaprikaDataError(RuntimeError):
     def __init__(self, message: str, *, status_code: int | None = None):
         super().__init__(message)
@@ -76,6 +79,10 @@ class CoinPaprikaAdapter:
             return None
 
     def get_top_market_cap(self, *, limit: int = 100) -> dict:
+        try:
+            require_provider_clearance("coinpaprika")
+        except ProviderDataUseError as exc:
+            raise CoinPaprikaDataError(str(exc), status_code=451) from exc
         if not isinstance(limit, int) or isinstance(limit, bool) or not 10 <= limit <= 100:
             raise ValueError("limit must be between 10 and 100")
         now = time.monotonic()
