@@ -37,9 +37,12 @@ def _finite(value: Any) -> float | None:
 def _normalize_funding_events(events: Iterable[dict] | None, symbol: str) -> tuple[list[dict], str]:
     if events is None:
         return [], "not_supplied"
+    raw_events = list(events)
+    if not raw_events:
+        return [], "empty_unverified"
     normalized = []
     previous_time = None
-    for index, event in enumerate(list(events)):
+    for index, event in enumerate(raw_events):
         if not isinstance(event, dict):
             raise ValueError(f"funding event {index} must be an object")
         event_symbol = str(event.get("symbol", symbol)).strip().upper()
@@ -721,7 +724,7 @@ def run_usdm_futures_backtest(
             "target_r_multiple": target_r_multiple,
             "max_hold_bars": max_hold_bars,
             "same_bar_stop_target_order": "stop_first",
-            "funding_costs_modelled": funding_data_status != "not_supplied",
+            "funding_costs_modelled": bool(normalized_funding_events),
             "funding_data_status": funding_data_status,
             "position_sizing_risk_basis": "planned_stop_price_including_exit_slippage_and_entry_exit_fees; stop-gap loss can exceed budget",
             "liquidation_modelled": False,
