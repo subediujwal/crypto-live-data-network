@@ -1557,3 +1557,5 @@ Known gaps:
 - No Render environment variables or secrets were changed. Do not enable hosted output without written Binance clearance.
 
 - Updated the homepage attribution note to state the CC BY-NC-SA 4.0 attribution, non-commercial and share-alike conditions explicitly, and added a frontend assertion.
+
+- Preserved the explicit homepage statement that Spot data is never substituted while clarifying Binance derivative-work licensing.
