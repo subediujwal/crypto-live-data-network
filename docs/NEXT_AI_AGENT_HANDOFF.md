@@ -1413,7 +1413,7 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 
 ## Current handoff — 26 December 2026
 
-The active integration branch is `feat/whole-market-scanner-main-integration-20261226`, targeting PR #155. It is based on current main and preserves the merged PR #145 coin-detail/Coin-vs-Bitcoin work. PR #143 is the older conflicting draft and is superseded.
+PR #155 was merged into main at `bdacb0103db71be2f15f9b0dcfaf1eeb2bd9afd2`. It preserves the merged PR #145 coin-detail/Coin-vs-Bitcoin work. PR #143 was closed as superseded.
 
 The scanner now discovers Binance Spot USDT pairs directly from exchangeInfo + ticker metadata, without calling CoinLore in the scanner job path. It analyzes 15m/1h/4h/1d completed candles, aligns BTC-relative-strength samples by exact close timestamp, uses the configured seven-factor score, and processes up to 1,000 pairs per job in 500-pair batches. Coverage distinguishes discovered, selected, attempted, complete-candle, failed and unscanned pairs. Binance 403/418/429/451 opens a circuit breaker.
 
