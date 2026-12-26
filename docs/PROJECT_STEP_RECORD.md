@@ -1487,3 +1487,14 @@ Known gaps:
 - The next exact-head Actions run showed backend tests passing but two frontend failures. One test asserted obsolete literal sort expressions despite the null-safe `changeOf` helper; the other exposed that the homepage's market-leaders container was never populated.
 - Updated the frontend regression to assert the current null-safe sort expressions and restored rendering of the five highest-ranked provider-backed market leaders using the same escaped asset markup.
 - This PR now includes a small homepage behavior fix as well as test maintenance. It remains draft until the new exact-head Actions run passes. No deployment or merge performed.
+
+
+## 2026-12-26 — Coin detail drawer and verification continuation
+
+- Continued from PR #145 branch `feat/coin-detail-drawer-20261226`; draft PR remains open and targets main.
+- Implemented/fixed source-aware coin detail drawer, CoinPaprika-to-CoinLore identity resolution, conditional-signal fail-closed display, docs and CI coverage for the new JavaScript file.
+- Exact identity review found that an exact ticker could still be accepted when the provider name did not match. Hardened resolution to require exact name and ticker when name is supplied; ambiguous or absent matches are rejected. Added focused Node regression tests.
+- Prior exact-head CI (commit `1b1d3897dfde402280049c1b036c0f548e636a62`) completed successfully twice: 286 backend tests passed with one Starlette/httpx deprecation warning; 28 frontend regression tests passed; app.js and coin-detail.js syntax checks passed.
+- Follow-up hardening/test head: `6a0464cf6d077e282e64da9bee65835a5eac904d`; CI pending at time of this note. Do not mark latest head green until its workflow completes.
+- No merge, production deploy, paid resource, secret change, automated trading or order execution.
+- Remaining: verify latest CI; browser/iPhone runtime checks; live endpoint freshness and response-shape verification; licensing clearance; then continue unchecked items in website completion checklist.
