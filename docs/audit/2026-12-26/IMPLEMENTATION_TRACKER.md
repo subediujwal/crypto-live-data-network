@@ -27,6 +27,8 @@ This tracker records code changes made after the independent audit. CI status re
 
 | M2 — worker thread can die on SQLite errors | [#196](https://github.com/subediujwal/crypto-live-data-network/pull/196) | CI pending | Recovery/claim/heartbeat store errors are logged and retried with bounded backoff; persistent DB corruption is separate. |
 
+| M1 — corrupt scan DB can prevent app startup | [#197](https://github.com/subediujwal/crypto-live-data-network/pull/197) | CI pending | Quarantines corrupt SQLite/WAL/SHM files, creates a fresh DB so the app can boot, and leaves scanner/research routes disabled with 503 pending owner review. |
+
 ## Archive and branch housekeeping
 
 - [#176](https://github.com/subediujwal/crypto-live-data-network/pull/176) contains the full independent audit, index and three reproduction scripts. It remains an unmerged documentation PR.
