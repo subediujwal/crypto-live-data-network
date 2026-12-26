@@ -134,11 +134,15 @@ A resumable job design can use Postgres as the queue and checkpoint store while 
 
 ## Test and release status
 
-- Parent PR #132 is still a draft; this hardening branch is based on its then-current head `c2ae6ad09729c26ba25ed03778bece16181e9d52`.
-- New regression tests have been authored in `tests/test_universe_scanner.py`, `tests/test_coinlore_adapter.py`, `tests/test_app_features.py` and `tests/test_universe_technical.py` (12 technical-ranking scenarios covering complete, missing, incomplete, stale, mixed-venue, gap, OHLC, duplicate, insufficient-history, liquidity and conflicting-evidence cases).
-- GitHub Actions jobs observed during this work have failed before a runner was allocated (`runner_id=0`, empty runner name, `steps=[]`) or remained queued. There is no executed pytest result from those runs. **Tests are not verified as passing.**
-- No provider live scan was performed; provider gates were not enabled.
-- No merge or deployment was performed. No paid services, secrets, exchange accounts, order endpoints or automated trading have been added.
+- Latest exact-head GitHub Actions run: **51874465581**, commit `4176a2a475d727d47374e813e971563650d167f6`, conclusion **success**.
+- Backend pytest: **330 passed, 1 warning** (Starlette's existing httpx/TestClient deprecation warning).
+- Frontend market-data regressions: **28 passed, 0 failed**.
+- Frontend JavaScript syntax check (`node --check app/web/app.js`): **passed**.
+- The CI run exposed a pre-existing homepage gap: market-leader row markup was built but not assigned to `#home-market-leaders`. The feature branch now renders the top ten returned assets and updates the regression assertion to verify the safer finite-value mover sort; the regression suite passes.
+- New regression tests are in `tests/test_universe_scanner.py`, `tests/test_coinlore_adapter.py`, `tests/test_app_features.py` and `tests/test_universe_technical.py`. They use synthetic fixtures; they do not validate actual provider coverage.
+- No live provider scan was performed. Binance scanner flags remain disabled; no live discovery or 10k scan count is available.
+- PR #134 remains **open and draft**, base `feat/market-universe-screening`, head `feat/market-universe-hardening-v2`. GitHub reports the branch clean/mergeable relative to its parent. PR #133 is superseded and remains open/draft; its description directs reviewers to #134.
+- No merge, production deployment, database provisioning, Render environment change, payment, secret handling, exchange account, order endpoint or automated trading action was performed.
 
 ## Release decision
 
