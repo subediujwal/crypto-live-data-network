@@ -1498,3 +1498,12 @@ Known gaps:
 - Follow-up hardening/test head: `6a0464cf6d077e282e64da9bee65835a5eac904d`; CI pending at time of this note. Do not mark latest head green until its workflow completes.
 - No merge, production deploy, paid resource, secret change, automated trading or order execution.
 - Remaining: verify latest CI; browser/iPhone runtime checks; live endpoint freshness and response-shape verification; licensing clearance; then continue unchecked items in website completion checklist.
+
+
+## 2026-12-26 — PR #145 exact-head CI verification
+
+- Exact PR head `868988e35aceb654be657a0cda63d8433e38d8fc` passed both GitHub Actions runs `51893974617` and `51893970550`.
+- Each run: app.js syntax OK; coin-detail.js syntax OK; backend `pytest -q`: 286 passed, 1 Starlette/httpx deprecation warning; frontend Node regressions: 30 passed, 0 failed.
+- The new identity tests now prove exact name+ticker matching, mismatched-name rejection, ambiguous ticker-only rejection, and unique exact ticker use only if provider name is absent.
+- Render service inspection confirms the deployed service remains on main with auto-deploy disabled; no deployment was initiated. Recent error and 5xx log queries returned empty. HTTP request/latency metrics were empty. Web retrieval of live health and market endpoints was inaccessible; live correctness remains unverified.
+- PR #145 remains draft/open and requires browser/iPhone testing, live endpoint verification, licensing review and owner approval before merge/deploy.
