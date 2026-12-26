@@ -21,7 +21,7 @@ class FuturesScanBudgetExceeded(RuntimeError):
 
 
 class BinanceFuturesCandleScanner:
-    # Binance USD-M public endpoint weights (conservative documented costs).
+    # Binance USD-M public endpoint weights from the official request-weight tables.
     SERVER_TIME_WEIGHT = 1
     EXCHANGE_INFO_WEIGHT = 1
     ALL_TICKERS_WEIGHT = 40
@@ -35,13 +35,13 @@ class BinanceFuturesCandleScanner:
                  max_ticker_age_ms: int = 90_000):
         if isinstance(request_weight_budget, bool) or not isinstance(request_weight_budget, int):
             raise ValueError("request_weight_budget must be an integer.")
-        minimum_budget = self.SERVER_TIME_WEIGHT + self.EXCHANGE_INFO_WEIGHT + self.ALL_TICKERS_WEIGHT + self._kline_weight(candle_limit + 1)
-        if request_weight_budget < minimum_budget:
-            raise ValueError(f"request_weight_budget must be at least {minimum_budget} for discovery plus one kline request.")
         if isinstance(max_pairs, bool) or not isinstance(max_pairs, int) or not 1 <= max_pairs <= self.MAX_PAIRS:
             raise ValueError(f"max_pairs must be between 1 and {self.MAX_PAIRS}.")
         if isinstance(candle_limit, bool) or not isinstance(candle_limit, int) or not 30 <= candle_limit <= 499:
             raise ValueError("candle_limit must be between 30 and 499 so one extra row can be requested for an in-progress candle.")
+        minimum_budget = self.SERVER_TIME_WEIGHT + self.EXCHANGE_INFO_WEIGHT + self.ALL_TICKERS_WEIGHT + self._kline_weight(candle_limit + 1)
+        if request_weight_budget < minimum_budget:
+            raise ValueError(f"request_weight_budget must be at least {minimum_budget} for discovery plus one kline request.")
         if isinstance(max_ticker_age_ms, bool) or not isinstance(max_ticker_age_ms, int) or max_ticker_age_ms < 0:
             raise ValueError("max_ticker_age_ms must be a non-negative integer.")
         self.adapter = adapter
