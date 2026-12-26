@@ -52,3 +52,15 @@ The configured Render service is `crypto-live-data-network-api` (`srv-dcme15bl55
 - Additional Tests run: https://github.com/subediujwal/crypto-live-data-network/actions/runs/52019638991
 - PostgreSQL migration run: https://github.com/subediujwal/crypto-live-data-network/actions/runs/52019644817
 - Render service: https://dashboard.render.com/web/srv-dcme15bl550s738dak50
+
+
+## Follow-up handoff verification — exact head aaaf46f (2026-12-27)
+
+A read-only exact-head review followed the additional technical handoff findings. PR #249 head `aaaf46f6589d2c8f5063c9e814ae529bb026b938` remains open, draft, unmerged, and mergeable.
+
+- Tests workflow [52025064348](https://github.com/subediujwal/crypto-live-data-network/actions/runs/52025064348): success — 722 backend tests passed, 6 skipped, 5 warnings; 55 frontend market-data tests passed; JavaScript syntax and coin-comparison regressions passed.
+- PostgreSQL migration workflow [52025064391](https://github.com/subediujwal/crypto-live-data-network/actions/runs/52025064391): success — migrations 1 and 2 applied; 48 storage/migration/outage/concurrency tests passed; schema, constraints and idempotent rerun passed.
+
+The follow-up fixes include failed-login-only accounting with atomic concurrency control, explicit shared-proxy rate-limit limitation, a durable-cooldown signal that stops the browser auto-loop on Render Free's unconfirmed ephemeral SQLite storage, strict exchange-time candle finality regressions, and a local-development-only HTTP cookie exception while production cookies remain Secure.
+
+The release boundary is unchanged: PR #249 is not deployed. Render Free's ephemeral filesystem does not provide guaranteed SQLite cooldown persistence; provider clearance flags must remain false until written permission is documented; owner-session secret presence/strength must be verified in Render (including linked environment groups) without sharing values; browser/mobile production acceptance and an explicit owner-approved rollout remain outstanding. No Render setting, secret, provider flag, merge, or deployment was changed.
