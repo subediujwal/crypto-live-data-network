@@ -5,6 +5,8 @@ CoinGecko observations and must not be represented as exchange-specific trades.
 """
 from __future__ import annotations
 
+from app.provider_data_use import guarded_transport
+
 from datetime import datetime, timezone
 import os
 import threading
@@ -25,7 +27,7 @@ class CoinGeckoAdapter:
     source = "CoinGecko Demo API (aggregated market data)"
 
     def __init__(self, http_get=None, api_key: str | None = None, timeout_seconds: float = 12.0):
-        self._http_get = http_get or self._default_http_get
+        self._http_get = guarded_transport("coingecko", http_get or self._default_http_get, CoinGeckoDataError)
         self._api_key = api_key if api_key is not None else os.getenv("COINGECKO_DEMO_API_KEY", "")
         self.timeout_seconds = timeout_seconds
         self._lock = threading.Lock()
