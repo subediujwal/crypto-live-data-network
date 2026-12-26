@@ -1,0 +1,83 @@
+from fastapi.testclient import TestClient
+
+from app import main
+from app.scan_jobs import ScanJobStore
+
+
+class FakeWorker:
+    def __init__(self):
+        self.notifications = 0
+
+    def start(self):
+        pass
+
+    def notify(self):
+        self.notifications += 1
+
+    def stop(self, timeout=2.0):
+        pass
+
+
+def test_private_scanner_job_api_is_idempotent_and_reports_progress(monkeypatch, tmp_path):
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setenv("APP_ACCESS_USERNAME", "owner")
+    monkeypatch.setenv("APP_ACCESS_PASSWORD", "a-strong-test-password")
+    monkeypatch.setenv("BINANCE_DATA_ACCESS_ENABLED", "true")
+    monkeypatch.setenv("UNIVERSE_SCAN_BINANCE_ENABLED", "true")
+
+    store = ScanJobStore(str(tmp_path / "api-jobs.sqlite3"))
+    worker = FakeWorker()
+    monkeypatch.setattr(main, "_ensure_scan_job_worker", lambda: (store, worker))
+
+    with TestClient(main.app) as client:
+        first = client.post(
+            "/api/v1/scanner/scan?universe_limit=250",
+            headers={"Idempotency-Key": "test-request-1"},
+            auth=("owner", "a-strong-test-password"),
+        )
+        assert first.status_code == 202
+        body = first.json()
+        assert body["created"] is True
+        assert body["state"] == "queued"
+        assert worker.notifications == 1
+
+        repeated = client.post(
+            "/api/v1/scanner/scan?universe_limit=250",
+            headers={"Idempotency-Key": "test-request-1"},
+            auth=("owner", "a-strong-test-password"),
+        )
+        assert repeated.status_code == 202
+        assert repeated.json()["created"] is False
+        assert repeated.json()["scan_id"] == body["scan_id"]
+        assert worker.notifications == 1
+
+        latest = client.get(
+            "/api/v1/scanner/latest",
+            auth=("owner", "a-strong-test-password"),
+        )
+        assert latest.status_code == 200
+        assert latest.json()["scan_id"] == body["scan_id"]
+
+        status = client.get(
+            body["status_url"],
+            auth=("owner", "a-strong-test-password"),
+        )
+        assert status.status_code == 200
+        assert status.json()["state"] == "queued"
+        assert "checkpoint" not in status.json()
+
+
+def test_scanner_job_api_fails_closed_when_provider_flags_are_disabled(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setenv("APP_ACCESS_USERNAME", "owner")
+    monkeypatch.setenv("APP_ACCESS_PASSWORD", "a-strong-test-password")
+    monkeypatch.setenv("BINANCE_DATA_ACCESS_ENABLED", "false")
+    monkeypatch.setenv("UNIVERSE_SCAN_BINANCE_ENABLED", "false")
+
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/api/v1/scanner/scan",
+            auth=("owner", "a-strong-test-password"),
+        )
+    assert response.status_code == 503
+    assert response.json()["detail"]["live_scan_performed"] is False
