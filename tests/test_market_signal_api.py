@@ -274,3 +274,23 @@ def test_signal_api_contract_includes_boolean_signal_eligibility(monkeypatch):
     assert report["signal_eligible"] is False
     assert report["signal"] == "WATCHLIST"
     assert report["reason"]
+
+
+@pytest.mark.parametrize("status_code", [429, 502, 503, 504])
+def test_signal_api_normalizes_provider_transport_failure_to_unavailable(monkeypatch, status_code):
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+
+    def fail_provider(*args, **kwargs):
+        raise main.HTTPException(
+            status_code=status_code,
+            detail={"error": "required market-data provider request failed", "results": []},
+        )
+
+    monkeypatch.setattr(main, "get_multi_timeframe_analysis", fail_provider)
+    response = client.get("/api/v1/analysis/signal/BTCUSDT")
+    assert response.status_code == 200
+    report = response.json()
+    assert report["status"] == "unavailable"
+    assert report["signal"] == "UNAVAILABLE"
+    assert report["signal_eligible"] is False
+    assert report["reason"]
