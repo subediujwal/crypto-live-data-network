@@ -52,6 +52,7 @@ def rows(trend="up"):
 
 def run(data=None, **kwargs):
     kwargs.setdefault("quote_volume_24h", 10_000_000)
+    kwargs.setdefault("benchmark_timeframes", rows())
     kwargs.setdefault("generated_at", NOW.isoformat())
     return analyze_universe_candidate(
         "BTCUSDT",
@@ -169,7 +170,7 @@ def test_invalid_or_below_threshold_quote_volume_returns_hold():
 
     invalid = analyze_universe_candidate(
         "BTCUSDT", rows(), quote_volume_24h="not-a-number",
-        generated_at=NOW.isoformat(),
+        benchmark_timeframes=rows(), generated_at=NOW.isoformat(),
     )
     assert invalid["signal"] == "HOLD"
     assert any("positive finite venue-specific" in reason for reason in invalid["hold_reasons"])
