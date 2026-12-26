@@ -190,3 +190,15 @@ The current Crypto Live Data Network website is developed from this repository, 
 - The current website may be inspected read-only for diagnosis and post-release smoke tests. Never edit its deployed instance directly; make changes in this repository and deploy only through the authorized process.
 - Do not inspect, edit, deploy, or otherwise work in `subediujwal/New-research` unless the owner explicitly reverses this restriction.
 - If a requested change appears to require modifying the old website, stop and document the blocker in this repository rather than making that change.
+
+
+## Private durable scanner jobs
+
+The scanner also exposes a queued job interface for long-running research:
+- `POST /api/v1/scanner/scan` — queues one scan and returns HTTP 202 with a `scan_id`.
+- `GET /api/v1/scanner/latest` — reads the latest job status.
+- `GET /api/v1/scanner/scans/{scan_id}` — reads one job's status.
+
+These routes require private application mode, and job creation additionally requires the existing Binance provider flags to be explicitly enabled. Both flags remain disabled by default. Supply an `Idempotency-Key` header to make retries return the original job. A second distinct active job is rejected with HTTP 409.
+
+The worker uses a local SQLite file selected by `SCAN_JOB_DB_PATH` (default `data/scan_jobs.sqlite3`). **Production persistence is not ready until this path is configured on an authorized persistent disk.** Render's default filesystem is ephemeral. The worker is single-process/single-instance only. An interrupted scan is retried from the beginning; candidate-batch resume is not yet implemented. See [durable scan-job design and operational limits](docs/SCAN_JOB_MODEL.md).
