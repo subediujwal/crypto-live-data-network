@@ -1655,3 +1655,9 @@ Known gaps:
 - BTC itself is represented as 0.0 pp vs its own benchmark. Missing BTC data or a misaligned timeframe is explicitly unavailable; it is never filled with zero.
 - Displayed relative strength in Futures scan cards and timeframe rows. It is informational only and does not alter BUY/SELL thresholds.
 - Added aligned/misaligned/missing-benchmark tests and frontend null-state checks. Latest PR and push CI passed at `587cec3718212cbc80048549f86d68ccf6c37ee0`.
+
+
+## 2026-12-26 — Futures detail technical indicators
+- Extended the owner-gated detail API to return the same validated-candle EMA20/EMA50, RSI14, MACD histogram, ATR, breakout, market structure and support/resistance analysis used by the scanner.
+- Added EMA20/EMA50 chart overlays and RSI/EMA/MACD metric cards to the dedicated Futures detail page. All values are derived from the selected completed candle window; no additional exchange requests are required.
+- Added API response and frontend chart/indicator regression coverage. CI passed on branch head `c4d07e0f4ae15e96f3400535cd62d4c9761f3ad1`, including explicit syntax checking of `futures-detail.js`.
