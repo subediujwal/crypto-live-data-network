@@ -68,6 +68,25 @@ def test_private_scanner_job_api_is_idempotent_and_reports_progress(monkeypatch,
         assert status.json()["state"] == "queued"
         assert "checkpoint" not in status.json()
 
+        pending_result = client.get(
+            f"/api/v1/scanner/scans/{body['scan_id']}/result",
+            auth=("owner", "a-strong-test-password"),
+        )
+        assert pending_result.status_code == 409
+
+        store.claim_next()
+        assert store.finish(body["scan_id"], {
+            "status": "completed",
+            "decision": {"signal": "HOLD", "execution_enabled": False},
+        })
+        completed_result = client.get(
+            f"/api/v1/scanner/scans/{body['scan_id']}/result",
+            auth=("owner", "a-strong-test-password"),
+        )
+        assert completed_result.status_code == 200
+        assert completed_result.headers["cache-control"] == "no-store"
+        assert completed_result.json()["decision"]["signal"] == "HOLD"
+
 
 def test_scanner_job_api_fails_closed_when_provider_flags_are_disabled(monkeypatch, tmp_path):
     monkeypatch.setenv("APP_ACCESS_MODE", "private")
