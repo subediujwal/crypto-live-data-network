@@ -71,10 +71,17 @@ class AccessControlMiddleware:
         password_ok = hmac.compare_digest(password.encode("utf-8"), expected_password.encode("utf-8"))
         return bool(username_ok & password_ok)
 
+    def _client_identifier(self, scope) -> str:
+        client = scope.get("client")
+        return str(client[0]) if isinstance(client, (tuple, list)) and client else "unknown"
+
+    def _clear_failed_attempts(self, scope) -> None:
+        with self._failed_auth_lock:
+            self._failed_auth_attempts.pop(self._client_identifier(scope), None)
+
     def _record_failed_attempt(self, scope) -> int | None:
         """Return Retry-After once an IP exceeds the failed-login window."""
-        client = scope.get("client")
-        identifier = str(client[0]) if isinstance(client, (tuple, list)) and client else "unknown"
+        identifier = self._client_identifier(scope)
         now = time.monotonic()
         with self._failed_auth_lock:
             # Bound memory by removing expired and empty client buckets.
@@ -83,6 +90,8 @@ class AccessControlMiddleware:
                     attempts.popleft()
                 if not attempts:
                     self._failed_auth_attempts.pop(key, None)
+            if identifier not in self._failed_auth_attempts and len(self._failed_auth_attempts) >= 4096:
+                self._failed_auth_attempts.pop(next(iter(self._failed_auth_attempts)), None)
             attempts = self._failed_auth_attempts.setdefault(identifier, deque())
             while attempts and now - attempts[0] >= _FAILED_AUTH_WINDOW_SECONDS:
                 attempts.popleft()
@@ -94,7 +103,8 @@ class AccessControlMiddleware:
 
     async def __call__(self, scope, receive, send):
         if scope.get("type") != "http":
-            await self.app(scope, receive, send)
+            self._clear_failed_attempts(scope)
+        await self.app(scope, receive, send)
             return
 
         if scope.get("path") == _HEALTH_PATH and scope.get("method") == "GET":
