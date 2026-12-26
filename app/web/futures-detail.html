@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1019">
+<meta name="description" content="Private, source-aware Binance USD-M Futures market research.">
+<title>Futures Market Research · Crypto Live Data Network</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1019;--panel:#111b29;--line:#29384d;--muted:#9aa9bd;--text:#edf3fb;--blue:#9db4ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,-apple-system,sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px max(18px,calc((100vw - 1180px)/2));border-bottom:1px solid var(--line);background:#0d1420}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}.brand{color:var(--text);font-weight:800;letter-spacing:.04em}.brand small{display:block;color:var(--muted);font-size:9px;letter-spacing:.2em}
+main{max-width:1180px;margin:0 auto;padding:24px 18px 56px}.eyebrow{color:#8da8ff;font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;margin:0 0 8px}
+h1{font-size:clamp(25px,4vw,38px);margin:0;letter-spacing:-.04em}.sub{color:var(--muted);line-height:1.6;max-width:760px}
+.headline{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap}.market-label{padding:7px 10px;border:1px solid var(--line);border-radius:8px;color:#c5d2e5;font-size:11px}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:22px 0}.metric{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:13px;min-width:0}.metric span{display:block;color:var(--muted);font-size:10px}.metric b{display:block;margin-top:7px;font-size:17px;overflow-wrap:anywhere}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin:14px 0}.panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.panel h2{font-size:15px;margin:0}
+.controls{display:flex;gap:7px;flex-wrap:wrap}.controls button{background:#17253a;border:1px solid #3a4d69;color:var(--text);border-radius:7px;padding:8px 12px;cursor:pointer}.controls button[aria-pressed=true]{background:#243b65;border-color:#7797e8}
+#futures-chart{display:block;width:100%;height:390px;margin-top:12px;background:#0c1420;border:1px solid #26354a;border-radius:8px}
+.status{padding:12px;background:#172334;border:1px solid var(--line);border-radius:8px;color:#d4deeb;line-height:1.6;overflow-wrap:anywhere}.meta{color:var(--muted);font-size:11px;line-height:1.7;overflow-wrap:anywhere}
+.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;font-size:11px;min-width:520px}th,td{text-align:right;padding:8px;border-bottom:1px solid #ffffff14;white-space:nowrap}th:first-child,td:first-child{text-align:left}
+.warning{border-color:#765b2d;color:#f1d59a}
+@media(max-width:700px){main{padding:18px 12px 40px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#futures-chart{height:290px}.panel{padding:12px}header{padding:13px 12px}}
+</style>
+</head>
+<body>
+<header><a class="brand" href="/">CRYPTO LIVE DATA NETWORK<small>RESEARCH INFRASTRUCTURE</small></a><a href="/">← Dashboard</a></header>
+<main>
+<section class="headline">
+ <div><p class="eyebrow">BINANCE USD-M FUTURES · USDT PERPETUAL</p><h1 id="futures-title">Loading market…</h1><p class="sub">A separate Futures research view. These candles are never substituted with Binance Spot, Coinbase Spot or aggregated CoinLore prices.</p></div>
+ <span class="market-label">READ-ONLY · NO ORDER EXECUTION</span>
+</section>
+<section class="metrics">
+ <div class="metric"><span>Last completed candle close</span><b id="futures-close">—</b></div>
+ <div class="metric"><span>24h quote volume</span><b id="futures-volume">—</b></div>
+ <div class="metric"><span>Data age</span><b id="futures-age">—</b></div>
+ <div class="metric"><span>Completed candles</span><b id="futures-count">—</b></div>
+</section>
+<section class="panel">
+ <div class="panel-head"><h2>Completed OHLCV candles</h2><div class="controls" role="group" aria-label="Chart timeframe">
+  <button type="button" data-interval="15m" aria-pressed="false">15m</button>
+  <button type="button" data-interval="1h" aria-pressed="true">1h</button>
+  <button type="button" data-interval="4h" aria-pressed="false">4h</button>
+ </div></div>
+ <canvas id="futures-chart" aria-label="Binance USD-M Futures candlestick chart"></canvas>
+ <p id="futures-chart-status" class="status" role="status">Waiting for the owner-authenticated Futures data endpoint.</p>
+ <p id="futures-provenance" class="meta">Source timestamps, service receipt time and data age will appear after a validated response.</p>
+</section>
+<section class="panel"><h2>Recent candle values</h2><div class="table-wrap"><table><thead><tr><th>Open time (UTC)</th><th>Open</th><th>High</th><th>Low</th><th>Close</th><th>Volume</th></tr></thead><tbody id="futures-candle-rows"><tr><td colspan="6">No verified candles loaded.</td></tr></tbody></table></div></section>
+<p class="meta">A candle close is not a latest-trade event. This page does not provide executable entry/stop/target prices, account data, positions or order controls. Binance-hosted data remains disabled until the data-use permission gate is resolved.</p>
+</main>
+<script src="/static/futures-detail.js?v=futures-detail-20261226" defer></script>
+</body></html>
