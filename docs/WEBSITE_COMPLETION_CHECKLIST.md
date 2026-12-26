@@ -1,4 +1,15 @@
 
+## Expanded provider licensing review — 2026-12-26
+
+- [x] Coinbase terms reviewed: personal/research use; third-party redistribution of raw and derived data needs prior written consent.
+- [x] CoinPaprika Free reviewed: personal use only; redistribution reserved for Enterprise.
+- [x] CoinLore API product statement and general terms compared; apparent conflict on redistribution and automated use documented.
+- [ ] Obtain provider clarification for private cloud-hosted API + ChatGPT processing, or redesign data flow to remain owner-local.
+- [ ] Keep provider data-use gates disabled until exact permitted use is clear.
+
+---
+
+
 ## Storage durability correction — 2026-12-26
 
 - [x] Remove misleading recommendation to use an unspecified durable PostgreSQL database on Render Free.
