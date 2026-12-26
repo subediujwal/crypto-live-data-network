@@ -90,12 +90,14 @@ def test_pipeline_composes_quality_indicators_and_buy_sell_wait_rules(monkeypatc
     report = pipeline.build_usdm_futures_signal_report(_scan_report())
     assert report["status"] == "complete"
     assert report["live_verified"] is False
-    assert report["coverage"]["signals_buy"] == 1
-    assert report["coverage"]["signals_wait"] == 1
+    assert report["coverage"]["signals_buy"] == 2
+    assert report["coverage"]["signals_wait"] == 0
     by_symbol = {row["symbol"]: row for row in report["results"]}
     assert by_symbol["ETHUSDT"]["signal"] == "BUY"
-    assert by_symbol["BTCUSDT"]["signal"] == "WAIT"
-    assert by_symbol["ETHUSDT"]["ruleset_version"] == "usdm-mtf-candidate-v1"
+    assert by_symbol["BTCUSDT"]["signal"] == "BUY"
+    assert by_symbol["BTCUSDT"]["signal_status"] == "candidate"
+    assert by_symbol["BTCUSDT"]["benchmark_comparison"]["is_self_comparison"] is True
+    assert by_symbol["ETHUSDT"]["ruleset_version"] == "usdm-mtf-candidate-v2"
     assert "data" not in by_symbol["ETHUSDT"]["timeframes"]["15m"]
 
 

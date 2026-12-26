@@ -74,3 +74,26 @@ def test_malformed_nested_indicator_fails_closed():
     r=evaluate_futures_research_signal(data)
     assert r["status"]=="unavailable"
     assert "15m_required_indicator_missing" in r["reasons"]
+
+
+def test_btc_benchmark_can_receive_directional_candidate_without_self_outperformance():
+    for direction, expected in (("long", "BUY"), ("short", "SELL")):
+        data = setup(direction)
+        for timeframe in ("1h", "4h"):
+            data[timeframe]["indicators"]["btc_relative_strength"]["relative_return_pct_points"] = 0.0
+        result = evaluate_futures_research_signal(data, symbol="BTCUSDT", benchmark_symbol="BTCUSDT")
+        assert result["signal"] == expected
+        assert result["signal_eligible"] is True
+        assert result["benchmark_comparison"]["is_self_comparison"] is True
+        assert result["benchmark_comparison"]["relative_strength_filter_applied"] is False
+        assert "benchmark_self_comparison_skipped" in result["reasons"]
+
+
+def test_altcoin_still_requires_positive_or_negative_btc_relative_strength():
+    data = setup("long")
+    for timeframe in ("1h", "4h"):
+        data[timeframe]["indicators"]["btc_relative_strength"]["relative_return_pct_points"] = 0.0
+    result = evaluate_futures_research_signal(data, symbol="ETHUSDT", benchmark_symbol="BTCUSDT")
+    assert result["signal"] == "WAIT"
+    assert result["benchmark_comparison"]["is_self_comparison"] is False
+    assert result["benchmark_comparison"]["relative_strength_filter_applied"] is True

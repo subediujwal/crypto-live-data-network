@@ -150,7 +150,9 @@ def build_usdm_futures_signal_report(
                 },
             }
 
-        signal = evaluate_futures_research_signal(timeframes)
+        signal = evaluate_futures_research_signal(
+            timeframes, symbol=symbol, benchmark_symbol=normalized_benchmark
+        )
         results.append({
             "symbol": symbol,
             "liquidity_rank": row.get("liquidity_rank"),
@@ -161,6 +163,7 @@ def build_usdm_futures_signal_report(
             "ruleset_version": signal.get("ruleset_version"),
             "reasons": signal.get("reasons", []),
             "evidence": signal.get("evidence"),
+            "benchmark_comparison": signal.get("benchmark_comparison"),
             "timeframes": timeframes,
             "trading_enabled": False,
             "orders_created": False,
