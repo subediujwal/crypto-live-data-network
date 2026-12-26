@@ -611,7 +611,7 @@ def get_coin_bitcoin_comparison(
         except HTTPException:
             raise
         except (CoinLoreDataError, ExchangeDataError) as exc:
-            status = 429 if getattr(exc, "status_code", None) == 429 else 503
+            status = _provider_data_error_status(exc)
             raise HTTPException(status_code=status, detail={
                 "error": str(exc), "data_status": "unavailable",
                 "source": "coinlore_or_binance",
@@ -787,7 +787,7 @@ def get_global_coin_directory(
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except CoinLoreDataError as exc:
-        status = 429 if exc.status_code == 429 else 503
+        status = _provider_data_error_status(exc)
         headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
         raise HTTPException(status_code=status, detail={
             "source": "coinlore", "error": str(exc),
@@ -1600,7 +1600,7 @@ def scan_market_universe(
     try:
         catalogue = coinlore_adapter.get_asset_catalogue()
     except CoinLoreDataError as exc:
-        status = 429 if exc.status_code == 429 else 503
+        status = _provider_data_error_status(exc)
         headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
         raise HTTPException(status_code=status, detail={
             "status": "asset_catalogue_unavailable",
