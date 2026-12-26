@@ -100,6 +100,7 @@ class ProviderDataUseMiddleware:
 
     ROUTE_PROVIDERS = (
         ("/api/v1/research/binance-futures/", ("binance_futures",)),
+        ("/api/v1/scanner/futures/", ("binance_futures",)),
         ("/api/v1/market/bybit/", ("bybit",)),
         ("/api/v1/candles/bybit/", ("bybit",)),
         ("/api/v1/market/kraken/", ("kraken",)),
@@ -116,6 +117,13 @@ class ProviderDataUseMiddleware:
         ("/assistant/market/", ("binance", "bybit")),
         ("/api/v1/coin-comparison/", ("coinlore", "coinpaprika", "binance")),
         ("/api/v1/coin-research/", ("coinlore",)),
+        ("/api/v1/coins/top-market-cap-10000/refresh", ("coinlore",)),
+        ("/api/v1/research/hourly/", ("binance", "bybit")),
+        ("/api/v1/research/universe/", ("binance",)),
+        ("/api/v1/scanner/scan", ("binance",)),
+        ("/api/v1/scanner/latest", ("binance",)),
+        ("/api/v1/scanner/scans/", ("binance",)),
+        ("/api/v1/scanner/backtest/", ("binance",)),
         ("/api/v1/coins/top-market-cap", ("coinpaprika", "coinlore")),
         ("/api/v1/coins/resolve", ("coinlore", "coingecko")),
         ("/api/v1/coins", ("coinlore", "coingecko")),
