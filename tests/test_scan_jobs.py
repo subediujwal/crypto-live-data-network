@@ -210,3 +210,90 @@ def test_worker_heartbeat_does_not_overwrite_detailed_scanner_progress(tmp_path)
     )
     assert store.heartbeat(job["scan_id"])
     assert store.get(job["scan_id"])["progress"] == expected
+
+
+def test_completed_futures_signals_and_raw_candles_expire_on_read(tmp_path):
+    store = ScanJobStore(str(tmp_path / "futures-expiry.sqlite3"))
+    job, _ = store.create_or_get({"scanner_type": "binance_usdm_futures"})
+    store.claim_next()
+
+    steps = {"15m": 900_000, "1h": 3_600_000, "4h": 14_400_000}
+    checked_at = int(time.time() * 1000)
+    close_times = {interval: checked_at - 2 * step - 2_000 for interval, step in steps.items()}
+    valid_until = min(close_times[interval] + 2 * steps[interval] for interval in steps)
+    candles = {
+        interval: {
+            "status": "available",
+            "data": [{"close_time_ms": close_times[interval]}],
+            "freshness": {"status": "fresh"},
+        }
+        for interval in steps
+    }
+    timeframes = {
+        interval: {
+            "close_time_ms": close_times[interval],
+            "quality_report": {"status": "valid", "reasons": []},
+            "freshness": {"status": "fresh", "age_ms": 1_000},
+        }
+        for interval in steps
+    }
+    report = {
+        "scanner_type": "binance_usdm_futures",
+        "status": "complete",
+        "scan_status": "complete",
+        "signal_status": "complete",
+        "generated_at": "2026-12-26T00:00:00+00:00",
+        "scan": {"results": [{"symbol": "BTCUSDT", "candles": candles}]},
+        "signals": {
+            "status": "complete",
+            "ruleset_version": "usdm-mtf-candidate-v2",
+            "coverage": {"signals_buy": 1, "signals_sell": 0, "signals_wait": 0, "unavailable": 0},
+            "results": [{
+                "symbol": "BTCUSDT",
+                "signal": "BUY",
+                "signal_status": "candidate",
+                "signal_eligible": True,
+                "valid_until_ms": valid_until,
+                "reasons": ["test_candidate"],
+                "timeframes": timeframes,
+            }],
+        },
+    }
+    assert store.finish(job["scan_id"], report)
+
+    expired = store.get_result(job["scan_id"], now_ms=valid_until + 1)
+    row = expired["signals"]["results"][0]
+    assert row["signal"] == "WAIT"
+    assert row["signal_status"] == "unavailable"
+    assert row["signal_eligible"] is False
+    assert "research_result_expired" in row["reasons"]
+    assert expired["freshness"]["status"] == "expired"
+    assert all(section["status"] == "stale" for section in expired["scan"]["results"][0]["candles"].values())
+
+    summary = store.get(job["scan_id"], now_ms=valid_until + 1)["result_summary"]
+    assert summary["candidate_count"] == 0
+    assert summary["buy_count"] == 0
+    assert summary["unavailable_count"] == 1
+    assert store.latest(now_ms=valid_until + 1)["result_summary"] == summary
+
+
+def test_legacy_futures_candidate_without_expiry_is_unavailable_on_read(tmp_path):
+    store = ScanJobStore(str(tmp_path / "legacy-futures-expiry.sqlite3"))
+    job, _ = store.create_or_get({"scanner_type": "binance_usdm_futures"})
+    store.claim_next()
+    report = {
+        "scanner_type": "binance_usdm_futures",
+        "signals": {
+            "coverage": {"signals_buy": 1, "signals_sell": 0, "signals_wait": 0, "unavailable": 0},
+            "results": [{
+                "symbol": "ETHUSDT", "signal": "BUY", "signal_status": "candidate",
+                "signal_eligible": True, "reasons": [], "timeframes": {},
+            }],
+        },
+    }
+    assert store.finish(job["scan_id"], report)
+    expired = store.get_result(job["scan_id"])
+    row = expired["signals"]["results"][0]
+    assert row["signal"] == "WAIT"
+    assert row["signal_status"] == "unavailable"
+    assert "research_result_expiry_missing" in row["reasons"]

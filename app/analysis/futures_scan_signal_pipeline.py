@@ -7,10 +7,11 @@ It does not fetch data, create orders, or claim public redistribution permission
 from __future__ import annotations
 
 from typing import Any
+from datetime import datetime, timezone
 
-from app.analysis.futures_candle_quality import validate_futures_candle_section
+from app.analysis.futures_candle_quality import INTERVAL_MS, validate_futures_candle_section
 from app.analysis.futures_quant_indicators import compute_futures_indicators
-from app.analysis.futures_signal_eligibility import evaluate_futures_research_signal
+from app.analysis.futures_signal_eligibility import RULESET_VERSION, evaluate_futures_research_signal
 
 INTERVALS = ("15m", "1h", "4h")
 DEFAULT_MIN_CANDLES = 35
@@ -51,6 +52,7 @@ def build_usdm_futures_signal_report(
     *,
     benchmark_symbol: str = "BTCUSDT",
     min_candles: int = DEFAULT_MIN_CANDLES,
+    now_ms: int | None = None,
 ) -> dict:
     """Build research-only BUY/SELL/WAIT results from a completed candle scan.
 
@@ -59,6 +61,10 @@ def build_usdm_futures_signal_report(
     """
     if isinstance(min_candles, bool) or not isinstance(min_candles, int) or not 35 <= min_candles <= 499:
         raise ValueError("min_candles must be an integer from 35 through 499")
+    if now_ms is None:
+        now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
+    if isinstance(now_ms, bool) or not isinstance(now_ms, int) or now_ms <= 0:
+        raise ValueError("now_ms must be a positive integer")
     normalized_benchmark = str(benchmark_symbol or "").strip().upper()
     if not normalized_benchmark:
         raise ValueError("benchmark_symbol is required")
@@ -96,7 +102,7 @@ def build_usdm_futures_signal_report(
             benchmark_quality[interval] = {"status": "unavailable", "reasons": ["benchmark_section_missing"]}
             benchmark_candles[interval] = None
             continue
-        quality = validate_futures_candle_section(section, interval, min_candles=min_candles)
+        quality = validate_futures_candle_section(section, interval, min_candles=min_candles, now_ms=now_ms)
         benchmark_quality[interval] = quality
         benchmark_candles[interval] = section.get("data") if quality.get("status") == "valid" else None
 
@@ -121,7 +127,7 @@ def build_usdm_futures_signal_report(
                 }
                 continue
 
-            quality = validate_futures_candle_section(section, interval, min_candles=min_candles)
+            quality = validate_futures_candle_section(section, interval, min_candles=min_candles, now_ms=now_ms)
             if quality.get("status") == "valid":
                 timeframe_coverage[interval]["valid"] += 1
             else:
@@ -153,8 +159,17 @@ def build_usdm_futures_signal_report(
         signal = evaluate_futures_research_signal(
             timeframes, symbol=symbol, benchmark_symbol=normalized_benchmark
         )
+        expiry_candidates = [
+            timeframe["close_time_ms"] + INTERVAL_MS[interval] * 2
+            for interval, timeframe in timeframes.items()
+            if isinstance(timeframe, dict)
+            and isinstance(timeframe.get("close_time_ms"), int)
+            and not isinstance(timeframe.get("close_time_ms"), bool)
+        ]
+        valid_until_ms = min(expiry_candidates) if len(expiry_candidates) == len(INTERVALS) else None
         results.append({
             "symbol": symbol,
+            "valid_until_ms": valid_until_ms,
             "liquidity_rank": row.get("liquidity_rank"),
             "quote_volume_24h": row.get("quote_volume_24h"),
             "signal": signal.get("signal", "WAIT"),
@@ -193,11 +208,12 @@ def build_usdm_futures_signal_report(
         "contract_type": "USD-M perpetual",
         "source": scan_report.get("source"),
         "generated_at": scan_report.get("generated_at"),
+        "freshness_checked_at_ms": now_ms,
         "status": pipeline_status,
         "live_verified": False,
         "trading_enabled": False,
         "orders_created": False,
-        "ruleset_version": "usdm-mtf-candidate-v1",
+        "ruleset_version": RULESET_VERSION,
         "benchmark": {
             "symbol": normalized_benchmark,
             "timeframes": benchmark_quality,
