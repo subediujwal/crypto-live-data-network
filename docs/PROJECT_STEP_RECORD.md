@@ -1596,3 +1596,35 @@ Known gaps:
 - Merged PR: https://github.com/subediujwal/crypto-live-data-network/pull/155 (merge commit `bdacb0103db71be2f15f9b0dcfaf1eeb2bd9afd2`)
 - Previous draft PR #143 is superseded by PR #155 and must not be merged.
 - No live whole-market scan or production deployment has been verified.
+
+
+## 2026-12-26 — PR #169 private Futures scan dashboard and chart integration
+
+- Added a manual dashboard flow for the owner-gated USD-M Futures async scanner: bounded scan settings, start request, status polling only after user action, persisted checkpoint progress, completed-result fetch, and separate BUY / SELL / WAIT / unavailable labels.
+- Integrated the internal Binance USD-M candlestick workspace into the same branch. Selecting a scan result opens the selected contract in a new tab using the existing `?futures=SYMBOL` deep link. The chart renders only the Futures candle section when its API status is explicitly `available`; source URL, source timestamp, age and valid/returned counts remain visible. Failed requests clear the prior chart.
+- Extended frontend regression coverage for manual job initiation, bounded polling, checkpoint progress, non-invented pending states, available-only chart rendering and separate-tab contract links. Added CI syntax checking for `app/web/futures-scan-jobs.js`.
+- Exact PR #169 head `27d3171aaa9b5b6a25f004c9c374a27ff353055b` passed Actions run [51916881591](https://github.com/subediujwal/crypto-live-data-network/actions/runs/51916881591) and pull-request run [51916886732](https://github.com/subediujwal/crypto-live-data-network/actions/runs/51916886732): 553 backend tests passed (5 warnings), 53 coin-comparison regressions passed (5 warnings), 46 frontend regressions passed (0 failed), and all three JavaScript syntax checks passed.
+- Dependency audit: PRs #156, #157, #159, #161–#166 and #168 were confirmed open, unmerged, mergeable and backed by successful exact-head CI; the chain remains deliberately stacked from main through PR #169. PR #167 was closed as superseded because its chart changes are now included in PR #169. PR #169 remains draft/open.
+- No scanner run or Binance provider request was made. `APP_ACCESS_MODE=private`, `BINANCE_USDM_FUTURES_SCAN_ENABLED` and `BINANCE_USDM_FUTURES_DATA_USE_CLEARED` still require owner-controlled production configuration; written Binance hosted-data clearance remains outstanding. CI fixtures do not prove live data availability, data-use permission or signal profitability.
+- Known operational limitation remains: the SQLite job store is single-process and Render Free filesystem restarts/ephemeral storage can lose state. No paid resources or persistent volume were provisioned.
+- Remaining before release: test authenticated browser/iPhone behavior; verify the owner-private route and async job lifecycle in a permitted environment; resolve written data-use clearance; then perform a permitted live scan with source/freshness/coverage verification. Merge and production deployment remain blocked pending explicit owner approval.
+
+
+## 2026-12-26 — Private Futures scan HTTP integration test
+
+- Added `tests/test_futures_scanner_job_integration.py` to exercise the actual FastAPI HTTP middleware/routes, SQLite `ScanJobStore`, and `ScanJobWorker` using a deterministic mocked scanner runner. The test never calls Binance.
+- Verified unauthenticated and wrong-password POSTs return 401 without creating a job; authenticated submission returns 202; the running endpoint exposes the persisted 7/10 checkpoint; premature result access returns 409; the completed status and full result are retrievable with no-store headers; and the result remains explicitly non-live and non-trading.
+- Added a separate authenticated HTTP test proving the data-use gate returns 503 with `live_scan_performed=false` before worker startup.
+- The first CI attempt exposed a test callback assertion that incorrectly expected the worker's checkpoint callback to return a boolean, and shared scanner request-budget state leaking into the neighboring Spot job test. Fixed the test to treat the callback as a void function and isolate/restore the in-memory budget around these tests. Production rate-limit rules were not changed.
+- Exact PR #169 head `6fea1b3905138ac2728615d9a31773049ed3b3db` passed GitHub Actions run [51918230048](https://github.com/subediujwal/crypto-live-data-network/actions/runs/51918230048): **555 backend tests passed (5 warnings)**, **53 coin-comparison tests passed (5 warnings)**, **46 frontend tests passed (0 failed)**, and JavaScript syntax checks passed.
+- Read-only Render audit: the service remains on the `main` branch, Free plan, one instance, with automatic deploy disabled. Its latest live deploy still uses commit `f9eb57f43e5d62c8aa366a3bb8bc91fb812983d1`, not PR #169. The service-level environment-key listing returned no keys; linked environment-group keys are not included by that listing, so effective runtime secrets/flags were not inferred. No Render configuration, secret, or deployment was changed.
+- Remaining: authenticated browser/iPhone validation after a permitted private deployment; confirm effective private-mode credentials and both Futures gates without exposing their values; written Binance data-use/hosting clearance; and permitted live-provider verification. The hosted scanner remains gated and unverified. Merge/deploy remain blocked pending owner authorization.
+
+
+## 2026-12-26 — Private dashboard and Futures chart entry-path security
+
+- Added an HTTP integration regression for the real private dashboard entry route `/?futures=BTCUSDT` and same-origin `/static/futures-scan-jobs.js` asset.
+- Verified both return 401 with no-store headers without owner credentials; valid Basic credentials can load the dashboard and job script; the job script uses same-origin fetch credentials and does not write credentials to localStorage/sessionStorage. The process-health endpoint remains the only intentionally unauthenticated application endpoint.
+- Exact head `e82738e52e7eefe4e4c0b4cc1a934724dba17e87` passed both push run [51919315070](https://github.com/subediujwal/crypto-live-data-network/actions/runs/51919315070) and PR run [51919319220](https://github.com/subediujwal/crypto-live-data-network/actions/runs/51919319220): **556 backend tests passed (5 warnings)**, **53 coin-comparison tests passed (5 warnings)**, **46 frontend tests passed (0 failed)**, and JavaScript syntax checks passed.
+- This verifies server-side HTTP auth boundaries and static asset delivery in the test client, not a real iOS Safari interactive credential prompt or a deployed Render configuration. No live provider request was made; no production setting or deployment was changed.
+- Remaining release blockers are unchanged: private browser/iPhone validation after an explicitly permitted private deployment, confirm effective owner-controlled flags without exposing secrets, written Binance hosted-data clearance, and permitted live-provider freshness/coverage verification.
