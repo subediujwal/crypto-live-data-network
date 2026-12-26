@@ -676,3 +676,13 @@ class ScanJobWorker:
             finally:
                 heartbeat_stop.set()
                 heartbeat_thread.join(timeout=1.0)
+
+def create_scan_job_store():
+    """Build the explicitly configured scan-job backend; never silently fall back."""
+    backend = os.getenv("SCAN_JOB_STORAGE", "sqlite").strip().lower()
+    if backend == "sqlite":
+        return ScanJobStore()
+    if backend == "postgres":
+        from app.postgres_scan_jobs import PostgresScanJobStore
+        return PostgresScanJobStore()
+    raise RuntimeError("SCAN_JOB_STORAGE must be either 'sqlite' or 'postgres'.")
