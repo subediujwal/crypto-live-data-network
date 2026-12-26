@@ -114,3 +114,11 @@ Build a reliable, secure cryptocurrency market-data and research workspace for C
 - The project repository is public; private memory storage remains blocked until a separate private repository is created by the owner. No secrets, paid resources, merge or deployment were created.
 
 Private memory visibility reminder: GitHub reports the project repository as public (private=false); the existing memory branch inherits public visibility and has no encrypted snapshot. Runtime guard blocks it. Separate owner-created private repository required; no credentials or memory data exist.
+
+
+## Final exact-head CI checkpoint — 2026-12-26
+
+- Latest documented scanner feature head: 74e4fe252f7d6265074b6f79d98927f711c5a99d.
+- Actions runs 51896087946 and 51896083086 both passed: 361 backend tests passed, 5 non-blocking deprecation warnings; 28 frontend tests passed, 0 failed; app.js syntax check passed.
+- The latest tested head includes the coverage contract, unique-asset deduplication, scan completion timestamps, fresh candle-refetch completeness, SQLite job-ID propagation, no-store middleware and the documentation updates.
+- No real provider-backed 10,000-asset scan was run; provider flags remain disabled. SQLite durability still requires an authorized persistent volume. Private AI memory remains blocked until a separate private repo exists.
