@@ -27,7 +27,8 @@ class CoinPaprikaAdapter:
     cache_seconds = 300
 
     def __init__(self, http_get=None, timeout_seconds: float = 12.0):
-        self._http_get = http_get or self._default_http_get
+from app.provider_data_use import guarded_transport
+        self._http_get = guarded_transport("coinpaprika", http_get or self._default_http_get, CoinPaprikaDataError)
         self.timeout_seconds = timeout_seconds
         self._lock = threading.Lock()
         self._cache: tuple[float, dict] | None = None
