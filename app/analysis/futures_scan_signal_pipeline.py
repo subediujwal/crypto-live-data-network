@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 
 from app.analysis.futures_candle_quality import INTERVAL_MS, validate_futures_candle_section
 from app.analysis.futures_quant_indicators import compute_futures_indicators
-from app.analysis.futures_signal_eligibility import evaluate_futures_research_signal
+from app.analysis.futures_signal_eligibility import RULESET_VERSION, evaluate_futures_research_signal
 
 INTERVALS = ("15m", "1h", "4h")
 DEFAULT_MIN_CANDLES = 35
@@ -208,11 +208,12 @@ def build_usdm_futures_signal_report(
         "contract_type": "USD-M perpetual",
         "source": scan_report.get("source"),
         "generated_at": scan_report.get("generated_at"),
+        "freshness_checked_at_ms": now_ms,
         "status": pipeline_status,
         "live_verified": False,
         "trading_enabled": False,
         "orders_created": False,
-        "ruleset_version": "usdm-mtf-candidate-v1",
+        "ruleset_version": RULESET_VERSION,
         "benchmark": {
             "symbol": normalized_benchmark,
             "timeframes": benchmark_quality,
