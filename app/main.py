@@ -2366,6 +2366,41 @@ def create_scanner_job(
     }
     store, worker = _ensure_scan_job_worker()
     try:
+        cooldown = store.get_provider_cooldown("binance")
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail={
+            "status": "provider_cooldown_state_unavailable",
+            "provider": "binance_spot",
+            "message": "Binance cooldown state could not be checked. Scanner startup is paused to avoid violating an exchange restriction.",
+            "live_scan_performed": False,
+        }) from exc
+    if cooldown:
+        try:
+            cooldown_until_ms = int(cooldown["cooldown_until_ms"])
+            remaining_seconds = max(
+                1,
+                (cooldown_until_ms - int(time.time() * 1000) + 999) // 1000,
+            )
+        except (KeyError, TypeError, ValueError):
+            raise HTTPException(status_code=503, detail={
+                "status": "provider_cooldown_state_invalid",
+                "provider": "binance_spot",
+                "message": "The saved Binance cooldown state is invalid. Scanner startup is paused.",
+                "live_scan_performed": False,
+            })
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "status": "provider_cooldown_active",
+                "provider": "binance_spot",
+                "message": "Binance Spot is temporarily restricted. No scan was queued or started.",
+                "upstream_status": cooldown.get("status_code"),
+                "retry_after_seconds": remaining_seconds,
+                "live_scan_performed": False,
+            },
+            headers={"Retry-After": str(remaining_seconds)},
+        )
+    try:
         job, created = store.create_or_get(
             payload, request_key=_namespaced_scanner_request_key("spot", request_key)
         )

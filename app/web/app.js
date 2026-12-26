@@ -1249,8 +1249,14 @@ async function loadLatestScannerJob(){
    }else if(["queued","running"].includes(job.state)){
     pollScannerJob(job.scan_id);
    }else{
-    scannerSetStatus(String(job.state||"unknown").toUpperCase());
-    scannerMessage(job.error||"Latest scanner job is not active.");
+    const previousError=String(job.error||"");
+    if(job.state==="failed"&&previousError.includes("Binance requests paused by the shared rate-limit cooldown")){
+     scannerSetStatus("BINANCE COOLDOWN");
+     scannerMessage("The previous scan stopped before market analysis because Binance temporarily restricted the service IP. No valid scan coverage was produced. Wait for the exchange cooldown to expire before starting a new scan.");
+    }else{
+     scannerSetStatus(String(job.state||"unknown").toUpperCase());
+     scannerMessage(job.error||"Latest scanner job is not active.");
+    }
    }
   }else{
    scannerSetStatus("NO SCAN YET");
@@ -1292,8 +1298,14 @@ async function startWholeMarketScan(){
    pollScannerJob(scannerActiveJobId);
   }else if(error.status===429){
    const retryAfter=Math.max(1,Number(error.retryAfterSeconds||0));
-   scannerSetStatus("RATE LIMITED");
-   scannerMessage("The scanner start limit was reached. Retry in "+retryAfter+" seconds. No scan coverage is claimed.");
+   if(error.detail?.status==="provider_cooldown_active"){
+    const minutes=Math.max(1,Math.ceil(retryAfter/60));
+    scannerSetStatus("BINANCE COOLING DOWN");
+    scannerMessage("Binance Spot is temporarily restricted (HTTP "+(error.detail.upstream_status||"418")+"). No scan was queued or started. Check again in about "+minutes+" minutes; do not keep retrying while the cooldown is active.");
+   }else{
+    scannerSetStatus("RATE LIMITED");
+    scannerMessage("The scanner start limit was reached. Retry in "+retryAfter+" seconds. No scan coverage is claimed.");
+   }
   }else{
    scannerSetStatus(error.status===404?"PRIVATE MODE REQUIRED":error.status===503?"PROVIDER ACCESS DISABLED":"REQUEST FAILED");
    scannerMessage(error.message+" No scan coverage is claimed.");
