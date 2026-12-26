@@ -37,11 +37,16 @@ class GlobalRequestBudgetRule:
 DEFAULT_GLOBAL_REQUEST_BUDGETS = (
     GlobalRequestBudgetRule("coin-research", "/api/v1/coin-research/", 6, 60),
     GlobalRequestBudgetRule("futures-research", "/api/v1/research/binance-futures/", 12, 60),
-    # Both global-universe POST routes trigger catalogue, exchange and candle I/O.
-    # Share a strict owner-only process budget to bound repeated synchronous scans.
+    # Catalogue screening is bounded separately from deep candle analysis.
+    # The catalogue cache makes a modest per-minute allowance practical while
+    # the expensive multi-timeframe analysis remains more tightly constrained.
     GlobalRequestBudgetRule(
-        "market-universe-scan", "/api/v1/research/universe/", 2, 300,
-        methods=("POST",), private_only=True,
+        "market-universe-scan", "/api/v1/research/universe/scan", 10, 60,
+        methods=("POST",), exact=True, private_only=True,
+    ),
+    GlobalRequestBudgetRule(
+        "market-universe-analysis", "/api/v1/research/universe/analyze", 2, 300,
+        methods=("POST",), exact=True, private_only=True,
     ),
     GlobalRequestBudgetRule("market-signal", "/api/v1/analysis/signal/", 6, 60),
     GlobalRequestBudgetRule("analysis-candles", "/api/v1/analysis/binance/", 30, 60),
