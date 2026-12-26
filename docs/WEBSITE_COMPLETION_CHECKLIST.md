@@ -803,3 +803,12 @@ Implementation branch is draft work only; the live site is unchanged.
 - [ ] Owner creates a separate private repository for encrypted memory storage.
 - [ ] After owner-provided repository exists, configure the environment variable through the approved secure interface only after code review and explicit deployment approval.
 - [ ] Re-run full tests and verify encrypted round-trip, auth, conflict, no-store and failure paths against the separate private backend.
+
+
+## 2026-12-26 — Private memory code verification
+
+- [x] Reconcile private memory feature branch with current main; compare shows zero commits behind.
+- [x] Exact-head CI on merge commit fbed65db1cfd6b02eff9e50d9147e336c734b922: 307 backend tests passed (1 warning), 30 frontend tests passed, app.js syntax check passed.
+- [ ] Re-run CI after latest documentation-only updates and record final head.
+- [ ] Owner creates a separate private repository; current project repo remains public and memory store fails closed.
+- [ ] Perform real encrypted storage round-trip only after owner-approved secrets and deployment, without exposing credentials.
