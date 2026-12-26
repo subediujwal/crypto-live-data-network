@@ -22,6 +22,9 @@ from urllib.request import Request, urlopen
 
 from app.provider_data_use import guarded_transport
 
+from app.provider_data_use import ProviderDataUseError, require_provider_clearance
+
+
 class BinanceFuturesResearchError(RuntimeError):
     def __init__(self, message: str, *, status_code: int | None = None,
                  retry_after: str | None = None):
@@ -454,6 +457,10 @@ class BinanceFuturesResearchAdapter:
             return lock
 
     def get_research(self, symbol: str, interval: str = "1h", limit: int = 100) -> dict:
+        try:
+            require_provider_clearance("binance_futures")
+        except ProviderDataUseError as exc:
+            raise BinanceFuturesResearchError(str(exc), status_code=451) from exc
         normalized = self._validate_symbol(symbol)
         if interval not in self.intervals_ms:
             raise ValueError("interval must be one of 15m, 1h, 4h, 6h, or 1d")
