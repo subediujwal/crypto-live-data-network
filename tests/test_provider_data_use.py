@@ -304,3 +304,21 @@ def test_uncleared_binance_cannot_return_cached_server_time_or_universe_snapshot
     assert server_time_error.value.status_code == 451
     assert snapshot_error.value.status_code == 451
     assert calls == []
+
+
+def test_scanner_result_clearance_is_specific_to_the_actual_scan_venue(monkeypatch):
+    from fastapi import HTTPException
+    from app.main import _require_scanner_job_result_clearance
+
+    monkeypatch.setenv("BINANCE_SPOT_DATA_USE_CLEARED", "true")
+    monkeypatch.setenv("BINANCE_USDM_FUTURES_DATA_USE_CLEARED", "false")
+
+    # Spot result access must not depend on Futures clearance.
+    _require_scanner_job_result_clearance({"scanner_type": "binance_spot"})
+
+    # Futures results remain independently default-deny.
+    with pytest.raises(HTTPException) as error:
+        _require_scanner_job_result_clearance({"scanner_type": "binance_usdm_futures"})
+    assert error.value.status_code == 451
+    assert error.value.detail["providers"] == ["binance_futures"]
+    assert error.value.detail["upstream_request_made"] is False
