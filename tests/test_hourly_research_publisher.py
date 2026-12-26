@@ -378,9 +378,10 @@ def test_verified_bybit_trade_can_complete_same_venue_scan():
     assert snapshot["scan_counts"]["symbols_with_verified_recent_trade"] == 5
 
 
-def test_run_preserves_previous_success_timestamps_when_all_symbols_fail(tmp_path, monkeypatch):
+def test_run_recovers_newest_success_timestamps_from_history_when_all_symbols_fail(tmp_path, monkeypatch):
     previous_partial = "2026-12-25T15:00:00+00:00"
     previous_complete = "2026-12-25T14:00:00+00:00"
+    newer_history_complete = "2026-12-25T18:00:00+00:00"
     previous_successful_report = {
         "status": "completed",
         "generated_at": previous_complete,
@@ -420,17 +421,19 @@ def test_run_preserves_previous_success_timestamps_when_all_symbols_fail(tmp_pat
 
     assert snapshot["status"] == "unavailable"
     assert snapshot["last_attempted_at"] == snapshot["generated_at"]
-    assert snapshot["last_successful_scan_at"] == previous_partial
-    assert snapshot["last_complete_scan_at"] == previous_complete
-    assert snapshot["last_successful_fresh_scan_at"] == previous_complete
+    # The completed history record is newer than latest.json and last-good.json.
+    # Recover the newest verified timestamps, independent of history list ordering.
+    assert snapshot["last_successful_scan_at"] == newer_history_complete
+    assert snapshot["last_complete_scan_at"] == newer_history_complete
+    assert snapshot["last_successful_fresh_scan_at"] == newer_history_complete
     assert snapshot["scan_counts"]["symbols_requested"] == 5
     assert snapshot["scan_counts"]["symbols_scanned_successfully"] == 0
     assert snapshot["scan_counts"]["symbols_failed"] == 5
     assert json.loads(last_good_path.read_text(encoding="utf-8")) == previous_successful_report
     latest = json.loads((tmp_path / "latest.json").read_text(encoding="utf-8"))
     assert latest["status"] == "unavailable"
-    assert latest["last_successful_scan_at"] == previous_partial
-    assert latest["last_complete_scan_at"] == previous_complete
+    assert latest["last_successful_scan_at"] == newer_history_complete
+    assert latest["last_complete_scan_at"] == newer_history_complete
 
 
 def test_publisher_rejects_fallback_flag_that_disagrees_with_actual_venue(monkeypatch):
