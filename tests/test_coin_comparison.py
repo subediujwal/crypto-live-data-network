@@ -506,11 +506,17 @@ def test_coin_research_accepts_exact_coinpaprika_slug(monkeypatch):
 
     seen = []
     monkeypatch.setattr(main.coinlore_adapter, "get_coin_research", lambda asset_id: (
-        seen.append(asset_id) or {"coin_id": asset_id, "sections": {}}
+        seen.append(asset_id) or {
+            "schema_version": "1.0", "asset_id": asset_id, "source": "CoinLore",
+            "source_url": "https://www.coinlore.com/", "requested_at": NOW.isoformat(),
+            "received_at": NOW.isoformat(), "data_status": "complete",
+            "live_verified": False, "available_sections": [],
+            "unavailable_sections": [], "sections": {}, "limitations": [],
+        }
     ))
     response = TestClient(main.app).get("/api/v1/coin-research/btc-bitcoin")
     assert response.status_code == 200
-    assert response.json()["coin_id"] == "90"
+    assert response.json()["asset_id"] == "90"
     assert seen == ["90"]
 
 
