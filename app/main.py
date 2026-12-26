@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from app.analysis.indicators import analyze_candles
 from app.analysis.analyst import TIMEFRAMES, build_analyst_report
 from app.analysis.market_signal import build_market_signal_report
-from app.analysis.universe_scanner import screen_spot_universe, select_asset_universe
+from app.analysis.universe_scanner import asset_provider_rank, screen_spot_universe, select_asset_universe
 from app.cache import TTLCache
 from app.security import AccessControlMiddleware
 from app.request_budget import GlobalRequestBudgetMiddleware
@@ -1287,10 +1287,7 @@ def scan_market_universe(
     selected_assets = select_asset_universe(raw_assets, limit=universe_limit)
     selected_asset_count = len(selected_assets)
     ranked_selected_count = sum(
-        1 for asset in selected_assets
-        if isinstance(asset.get("provider_rank"), int)
-        and not isinstance(asset.get("provider_rank"), bool)
-        and asset.get("provider_rank") > 0
+        1 for asset in selected_assets if asset_provider_rank(asset) is not None
     )
     assets = [
         {**asset, "identity_received_at": catalogue_received_at}
