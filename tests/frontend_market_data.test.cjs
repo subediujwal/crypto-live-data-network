@@ -279,6 +279,69 @@ test("coin directory opens profiles in a new tab and profiles render daily OHLCV
 });
 
 
+
+test("coin drawer only requests a signal for the exact verified CoinLore ID, symbol and canonical name", async () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  const start = drawer.indexOf("const verifiedSignalAssets");
+  const end = drawer.indexOf("\nasync function load(id,n)", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const requests = [];
+  const resolver = vm.runInNewContext(drawer.slice(start, end) + "; resolveVerifiedSignalPair", {
+    URLSearchParams,
+    get: async url => {
+      requests.push(url);
+      return { coins: [{ id: "48543", symbol: "SOL", name: "Solana" }] };
+    },
+  });
+  assert.equal(await resolver("48543", { id: 48543, symbol: "SOL", name: "Solana" }), "SOLUSDT");
+  requests.length = 0;
+  assert.equal(await resolver("48543", { id: 48543, symbol: "SOL", name: "Solana" }, "sol-solana"), "SOLUSDT");
+  assert.equal(await resolver("48543", { id: 48543, symbol: "SOL", name: "Solana" }, "sol-not-solana"), null);
+  assert.equal(requests.length, 1);
+  requests.length = 0;
+  assert.equal(await resolver("999999", { id: 999999, symbol: "SOL", name: "Unrelated Token" }), null);
+  assert.equal(requests.length, 0, "unrelated same-ticker asset must not trigger a signal lookup");
+  assert.equal(await resolver("999999", { id: 48543, symbol: "SOL", name: "Solana" }), null);
+  assert.equal(await resolver("48543", { id: 48543, symbol: "SOL", name: "Unrelated Token" }), null);
+});
+
+test("coin drawer rejects truncated CoinLore symbol search results while preserving canonical identity", async () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  const start = drawer.indexOf("const verifiedSignalAssets");
+  const end = drawer.indexOf("\nasync function load(id,n)", start);
+  const ambiguous = vm.runInNewContext(drawer.slice(start, end) + "; resolveVerifiedSignalPair", {
+    URLSearchParams,
+    get: async () => ({ coins: [
+      { id: "48543", symbol: "SOL", name: "Solana" },
+      { id: "999999", symbol: "SOL", name: "Other SOL Token" },
+    ] }),
+  });
+  assert.equal(await ambiguous("48543", { id: "48543", symbol: "SOL", name: "Solana" }), "SOLUSDT", "canonical ID/name/symbol stays valid when another asset shares the ticker");
+  const fullPage = vm.runInNewContext(drawer.slice(start, end) + "; resolveVerifiedSignalPair", {
+    URLSearchParams,
+    get: async () => ({ coins: Array.from({length:20}, (_,i)=>({id:String(i),symbol:"SOL",name:"Solana"})) }),
+  });
+  assert.equal(await fullPage("48543", { id: "48543", symbol: "SOL", name: "Solana" }), null);
+});
+
+test("coin drawer distinguishes signal request failure from a genuine HOLD report", () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  assert.match(drawer, /state\.signal=\{unavailable:true,reason:"provider_request_failed",error:e\?\.message\|\|"Signal research request failed\."\}/);
+  assert.ok(drawer.includes("<b>Signal unavailable</b>"));
+  assert.match(drawer, /"UNAVAILABLE"/);
+  assert.match(drawer, /typeof s\.reason==="string"/);
+  assert.match(drawer, /No HOLD, BUY or SELL conclusion is inferred from a failed request/);
+  assert.doesNotMatch(drawer, /state\.signal=\{signal:"HOLD",signal_eligible:false,research_status:"unavailable"/);
+});
+
+test("coin drawer leaves links and modified clicks to native browser navigation", () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  assert.match(drawer, /if\(e\.button!==0\|\|e\.metaKey\|\|e\.ctrlKey\|\|e\.shiftKey\|\|e\.altKey\)return/);
+  assert.ok(drawer.includes("if(e.target.closest(\"a[href],button,input,select,textarea,[contenteditable='true']\"))return;"));
+  assert.ok(drawer.includes("if(e.target.closest?.(\"a[href],button,input,select,textarea,[contenteditable='true']\"))return;"));
+});
+
 test("coin profile selections from directory and global search open a separate tab", () => {
   assert.match(source, /function openAssetResearchInNewTab/);
   assert.match(source, /window\.open\(href,"_blank","noopener,noreferrer"\)/);
@@ -463,4 +526,23 @@ test("coin drawer allows a unique exact symbol only when provider name is absent
     get: async () => ({ coins: [{ id: "303", symbol: "XYZ", name: "Example Token" }] }),
   });
   assert.equal(await resolver({ id: "paprika-xyz", symbol: "XYZ", name: "" }), "303");
+});
+
+
+
+test("coin drawer requires backend signal_eligible true before showing conditional BUY or SELL", () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  assert.match(drawer, /s\.signal_eligible===true&&\(sig==="BUY"\|\|sig==="SELL"\)/);
+});
+
+
+test("CoinPaprika Solana slug resolves to the mapped CoinLore ID before pair eligibility", async () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  const start = drawer.indexOf("async function resolveCoinLoreId(");
+  const end = drawer.indexOf("async function openFromRow", start);
+  const resolver = vm.runInNewContext("(" + drawer.slice(start, end) + ")", {
+    URLSearchParams,
+    get: async () => ({ coins: [{ id: "48543", symbol: "SOL", name: "Solana" }] }),
+  });
+  assert.equal(await resolver({ id: "sol-solana", symbol: "SOL", name: "Solana" }), "48543");
 });

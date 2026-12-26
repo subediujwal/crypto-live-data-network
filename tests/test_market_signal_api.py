@@ -178,7 +178,7 @@ def test_signal_candle_bundle_stops_at_aggregate_deadline(monkeypatch):
     assert 0 < calls[0][1] <= 0.02
 
 
-def test_signal_route_fails_closed_without_bypassing_binance_http_451(monkeypatch):
+def test_signal_route_reports_unavailable_without_bypassing_binance_http_451(monkeypatch):
     def restricted_server_time(timeout_seconds=None):
         raise main.ExchangeDataError("Binance access restricted by HTTP 451", status_code=451)
 
@@ -191,7 +191,9 @@ def test_signal_route_fails_closed_without_bypassing_binance_http_451(monkeypatc
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", should_not_fetch)
 
     report = main.get_public_market_signal("RESTRICT451USDT")
-    assert report["signal"] == "HOLD"
+    assert report["status"] == "unavailable"
+    assert report["signal"] == "UNAVAILABLE"
+    assert report["signal_eligible"] is False
     assert report["data_quality"]["restricted_provider"] is True
     assert report["data_quality"]["server_time_error"]["upstream_status"] == 451
     assert all(row["restricted_provider"] is True for row in report["timeframes"])
@@ -219,7 +221,9 @@ def test_signal_route_does_not_fallback_after_binance_access_or_rate_restriction
     monkeypatch.setattr(main.binance_adapter, "get_recent_trade", should_not_fallback)
 
     report = main.get_public_market_signal(f"RESTRICTKLINE{status_code}USDT")
-    assert report["signal"] == "HOLD"
+    assert report["status"] == "unavailable"
+    assert report["signal"] == "UNAVAILABLE"
+    assert report["signal_eligible"] is False
     assert report["data_quality"]["restricted_provider"] is True
     assert calls == ["1h"]
     assert all(row["upstream_status"] == status_code for row in report["timeframes"])
@@ -230,7 +234,7 @@ def test_signal_handler_returns_hold_for_malformed_candle_source_timestamp(monke
     market["timeframes"][1]["source_timestamp"] = "not-an-iso-timestamp"
     monkeypatch.setattr(main, "get_multi_timeframe_analysis", lambda *args, **kwargs: market)
     report = main.get_public_market_signal("BTCUSDT")
-    assert report["signal"] == "HOLD"
+    assert report["signal"] == "WATCHLIST"
     assert report["timeframes"][1]["data_status"] == "unavailable"
     assert report["scenarios"] == {"bullish": None, "bearish": None}
 
@@ -243,6 +247,48 @@ def test_signal_handler_returns_hold_for_stale_recent_trade(monkeypatch):
     market["market_observation"]["live_verified"] = False
     monkeypatch.setattr(main, "get_multi_timeframe_analysis", lambda *args, **kwargs: market)
     report = main.get_public_market_signal("BTCUSDT")
-    assert report["signal"] == "HOLD"
+    assert report["signal"] == "WATCHLIST"
     assert report["current_market"]["price"] is None
     assert report["current_market"]["live_verified"] is False
+
+
+
+def test_signal_api_contract_includes_boolean_signal_eligibility(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setattr(main, "get_multi_timeframe_analysis",
+                        lambda *args, **kwargs: _market_report())
+    response = client.get("/api/v1/analysis/signal/BTCUSDT")
+    assert response.status_code == 200
+    report = response.json()
+    assert isinstance(report["signal_eligible"], bool)
+    assert report["signal_eligible"] is True
+    assert report["signal"] in ("BUY", "SELL")
+
+    incomplete = _market_report()
+    incomplete["timeframes"] = incomplete["timeframes"][:2]
+    monkeypatch.setattr(main, "get_multi_timeframe_analysis",
+                        lambda *args, **kwargs: incomplete)
+    response = client.get("/api/v1/analysis/signal/BTCUSDT")
+    assert response.status_code == 200
+    report = response.json()
+    assert report["signal_eligible"] is False
+    assert report["signal"] == "WATCHLIST"
+    assert report["reason"]
+
+
+@pytest.mark.parametrize("status_code", [429, 502, 503, 504])
+def test_signal_api_normalizes_provider_transport_failure_to_unavailable(monkeypatch, status_code):
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+
+    def fail_provider(*args, **kwargs):
+        raise main.HTTPException(
+            status_code=status_code,
+            detail={"error": "required market-data provider request failed", "results": []},
+        )
+
+    monkeypatch.setattr(main, "get_multi_timeframe_analysis", fail_provider)
+    report = main.get_public_market_signal("BTCUSDT")
+    assert report["status"] == "unavailable"
+    assert report["signal"] == "UNAVAILABLE"
+    assert report["signal_eligible"] is False
+    assert report["reason"]

@@ -1,7 +1,7 @@
 (function () {
 "use strict";
 const allowedSignals = new Set(["BTCUSDT","ETHUSDT","BNBUSDT","XRPUSDT","SOLUSDT"]);
-const state = { id: null, symbol: "", name: "", profile: null, signal: null, request: 0 };
+const state = { id: null, symbol: "", name: "", profile: null, signal: null, providerId: null, request: 0 };
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt = v => v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? "—" : Number(v).toLocaleString("en-US",{maximumFractionDigits:4});
@@ -40,7 +40,7 @@ async function resolveCoinLoreId({id,symbol,name}){
 }
 async function openFromRow(row){
  const details=rowDetails(row);
- if(/^\d{1,20}$/.test(details.id)){open(details.id,details.symbol,details.name);return;}
+ if(/^\d{1,20}$/.test(details.id)){open(details.id,details.symbol,details.name,true,details.id);return;}
  const request=++state.request;
  state.id="resolving";state.symbol=details.symbol;state.name=details.name;state.profile=null;state.signal=null;
  const drawer=$("coin-detail-drawer"),overlay=$("coin-detail-overlay");
@@ -52,7 +52,7 @@ async function openFromRow(row){
  try{
   const id=await resolveCoinLoreId(details);
   if(request!==state.request)return;
-  open(id,details.symbol,details.name);
+  open(id,details.symbol,details.name,true,details.id);
  }catch(error){
   if(request!==state.request)return;
   $("cd-body").innerHTML='<div class="cd-note cd-warning">'+esc(error.message)+'</div><p class="cd-meta">The profile was not opened because provider IDs must match exactly. Try the Global Coin Search catalogue, which uses numeric CoinLore IDs.</p>';
@@ -60,18 +60,22 @@ async function openFromRow(row){
  }
 }
 function onClick(e){
+ // Preserve native navigation and modified/new-tab clicks on links inside asset rows.
+ if(e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+ if(e.target.closest("a[href],button,input,select,textarea,[contenteditable='true']"))return;
  const row=e.target.closest("[data-coin-id],[data-home-asset],[data-asset-id]");if(!row)return;
  e.preventDefault();e.stopImmediatePropagation();openFromRow(row);
 }
 function onKey(e){
+ if(e.target.closest?.("a[href],button,input,select,textarea,[contenteditable='true']"))return;
  if(state.id===null&&(e.key==="Enter"||e.key===" ")){const row=e.target.closest?.("[data-coin-id],[data-home-asset],[data-asset-id]");if(row){e.preventDefault();e.stopImmediatePropagation();openFromRow(row);return;}}
  const d=$("coin-detail-drawer");if(!d||d.inert)return;
  if(e.key==="Escape"){e.preventDefault();close();return;}
  if(e.key==="Tab"){const a=[...d.querySelectorAll('a[href],button:not([disabled])')];if(!a.length)return;const first=a[0],last=a[a.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
 }
 function onHistory(){if(location.hash.startsWith("#coin/")){const id=location.hash.slice(6);if(/^\d{1,20}$/.test(id)&&id!==state.id)open(id,"","",false);}else if(state.id)close(false);}
-function open(id,symbol,name,push=true){
- state.id=id;state.symbol=symbol;state.name=name;state.profile=null;state.signal=null;const n=++state.request;
+function open(id,symbol,name,push=true,providerId=id){
+ state.id=id;state.symbol=symbol;state.name=name;state.profile=null;state.signal=null;state.providerId=String(providerId||id);const n=++state.request;
  $("coin-detail-drawer").inert=false;$("coin-detail-drawer").setAttribute("aria-hidden","false");$("coin-detail-drawer").classList.add("open");$("coin-detail-overlay").classList.add("open");
  $("cd-title").textContent=name||symbol||"Coin details";$("cd-subtitle").textContent="CoinLore asset "+id+" · aggregated, not live-verified";
  $("cd-body").innerHTML='<div class="cd-note">Loading coin research. Provider sections may be partial or unavailable.</div>';
@@ -79,12 +83,53 @@ function open(id,symbol,name,push=true){
 }
 function close(update=true){const d=$("coin-detail-drawer");if(!d||d.inert)return;d.classList.remove("open");$("coin-detail-overlay").classList.remove("open");d.inert=true;d.setAttribute("aria-hidden","true");state.request++;state.id=null;if(update&&location.hash.startsWith("#coin/"))history.replaceState(history.state,"",location.pathname+location.search);}
 async function get(url){const r=await fetch(url,{cache:"no-store",headers:{Accept:"application/json"}});const b=await r.json().catch(()=>null);if(!r.ok)throw new Error(typeof b?.detail==="string"?b.detail:b?.detail?.error||b?.detail?.message||"HTTP "+r.status);return b;}
+// Auditable cross-provider allowlist. The numeric CoinLore ID, CoinPaprika slug,
+// canonical CoinLore name/symbol and Binance Spot USDT pair must all agree.
+const verifiedSignalAssets = Object.freeze({
+ "90":Object.freeze({coinpaprikaId:"btc-bitcoin",name:"Bitcoin",symbol:"BTC",pair:"BTCUSDT"}),
+ "80":Object.freeze({coinpaprikaId:"eth-ethereum",name:"Ethereum",symbol:"ETH",pair:"ETHUSDT"}),
+ "2710":Object.freeze({coinpaprikaId:"bnb-binance-coin",name:"Binance Coin",symbol:"BNB",pair:"BNBUSDT"}),
+ "58":Object.freeze({coinpaprikaId:"xrp-xrp",name:"XRP",symbol:"XRP",pair:"XRPUSDT"}),
+ "48543":Object.freeze({coinpaprikaId:"sol-solana",name:"Solana",symbol:"SOL",pair:"SOLUSDT"})
+});
+async function resolveVerifiedSignalPair(id, quote, providerId=id){
+ const assetId=String(id||"");
+ const mapping=verifiedSignalAssets[assetId];
+ const symbol=String(quote?.symbol||"").trim().toUpperCase();
+ const name=String(quote?.name||"").trim();
+ const sourceId=String(providerId||"");
+ // Numeric CoinLore IDs and CoinPaprika slugs must resolve to the same row.
+ if(!mapping||String(quote?.id??"")!==assetId||symbol!==mapping.symbol||name.toLowerCase()!==mapping.name.toLowerCase())return null;
+ if(sourceId!==assetId&&sourceId!==mapping.coinpaprikaId)return null;
+ const params=new URLSearchParams({search:symbol,page:"1",limit:"20"});
+ const result=await get("/api/v1/coins?"+params.toString());
+ const rows=Array.isArray(result?.coins)?result.coins:[];
+ // CoinLore search is capped at 20. A full page is not a complete uniqueness proof.
+ if(rows.length===0||rows.length>=20)return null;
+ const sameSymbol=rows.filter(item=>String(item?.symbol||"").trim().toUpperCase()===symbol);
+ const exact=sameSymbol.filter(item=>String(item?.id||"")===assetId&&String(item?.name||"").trim().toLowerCase()===mapping.name.toLowerCase());
+ if(exact.length!==1)return null;
+ return mapping.pair;
+}
 async function load(id,n){
  try{
   state.profile=await get("/api/v1/coin-research/"+encodeURIComponent(id));if(n!==state.request)return;
   const quote=obj(getSection(state.profile,"quote")?.data),profileData=obj(getSection(state.profile,"profile")?.data);
   state.symbol=String(pick(quote,["symbol"])||pick(profileData,["symbol"])||state.symbol||"").toUpperCase();
-  const pair=state.symbol+"USDT";if(allowedSignals.has(pair)){try{state.signal=await get("/api/v1/analysis/signal/"+pair);}catch(e){state.signal={signal:"HOLD",signal_eligible:false,research_status:"unavailable",limitations:[e.message]};}}
+  state.name=String(pick(quote,["name"])||pick(profileData,["name"])||state.name||"");
+  let pair=null;
+  try{pair=await resolveVerifiedSignalPair(id,quote,state.providerId);}
+  catch(e){state.signal={unavailable:true,reason:"asset_resolution_failed",error:"Could not verify this asset's provider identity: "+(e?.message||"directory lookup failed")};}
+  if(n!==state.request)return;
+  if(!state.signal?.unavailable){
+   if(pair&&allowedSignals.has(pair)){
+    try{
+     const report=await get("/api/v1/analysis/signal/"+pair);
+     if(String(report?.symbol||"").toUpperCase()!==pair)throw new Error("The signal API returned a different or unverified market symbol.");
+     state.signal=report;
+    }catch(e){state.signal={unavailable:true,reason:"provider_request_failed",error:e?.message||"Signal research request failed."};}
+   }else state.signal={unavailable:true,reason:"asset_resolution_failed",error:"No verified CoinLore ID ↔ CoinPaprika slug ↔ Binance USDT pair mapping exists for this asset."};
+  }
   if(n===state.request)render();
  }catch(e){if(n==state.request)$("cd-body").innerHTML='<div class="cd-note cd-error">Coin profile unavailable: '+esc(e.message)+'</div>';}
 }
@@ -104,9 +149,12 @@ function renderSection(p,key,title){
  return '<div class="cd-card"><b>'+esc(title)+'</b><table class="cd-table"><tbody>'+entries.map(([k,v])=>'<tr><th>'+esc(k.replace(/_/g," "))+'</th><td>'+esc(v===null||v===undefined?"—":typeof v==="object"?JSON.stringify(v):v)+'</td></tr>').join("")+'</tbody></table><p class="cd-meta">Source '+esc(time(s.source_timestamp))+' · received '+esc(time(s.received_at))+' · '+esc(s.cache_status||"cache unknown")+(s.cache_age_seconds!==undefined?" "+fmt(s.cache_age_seconds)+"s":"")+'</p></div>';
 }
 function renderSignal(){
- if(!state.signal)return '<div class="cd-note">No verified Binance USDT pair mapping is enabled for this asset. No trading pair is guessed.</div>';
- const s=state.signal,sig=String(s.signal||"HOLD").toUpperCase(),scenario=s.scenarios&&typeof s.scenarios==="object"&&s.scenarios[s.signal_direction],conditional=Boolean((sig==="BUY"||sig==="SELL")&&s.research_status==="conditional_scenario"&&scenario&&s.current_market?.live_verified===true&&s.execution_enabled===false),label=conditional?"CONDITIONAL "+sig+" SCENARIO":(sig==="HOLD"?"HOLD / WATCHLIST":"WATCHLIST");
- const reasons=[...(Array.isArray(s.reasons)?s.reasons:[]),...(Array.isArray(s.limitations)?s.limitations:[]),...(Array.isArray(s.data_quality?.reasons)?s.data_quality.reasons:[])];
+ if(!state.signal||state.signal.unsupported)return '<div class="cd-note">No verified Binance USDT pair mapping is enabled for this exact CoinLore asset identity. No ticker-only pair is guessed.</div>';
+ if(state.signal.unavailable)return '<div class="cd-note cd-warning"><b>Signal unavailable</b><p>'+esc(state.signal.error||"The signal request failed.")+'</p><p>Reason: '+esc(state.signal.reason||"provider_request_failed")+'</p><p>No HOLD, BUY or SELL conclusion is inferred from a failed request.</p></div>';
+ const s=state.signal;
+ if(!["BUY","SELL","HOLD","WATCHLIST","UNAVAILABLE"].includes(String(s.signal||"").toUpperCase()))return '<div class="cd-note cd-warning"><b>Signal unavailable</b><p>The signal response did not contain a recognized research state.</p></div>';
+ const sig=String(s.signal).toUpperCase(),scenario=s.scenarios&&typeof s.scenarios==="object"&&s.scenarios[s.signal_direction],conditional=Boolean(s.signal_eligible===true&&(sig==="BUY"||sig==="SELL")&&s.research_status==="conditional_scenario"&&scenario&&s.current_market?.live_verified===true&&s.execution_enabled===false),label=conditional?"CONDITIONAL "+sig+" SCENARIO":(sig==="UNAVAILABLE"?"UNAVAILABLE":(sig==="HOLD"?"HOLD / WATCHLIST":"WATCHLIST"));
+ const reasons=[...(typeof s.reason==="string"&&s.reason?[s.reason]:[]),...(Array.isArray(s.reasons)?s.reasons:[]),...(Array.isArray(s.limitations)?s.limitations:[]),...(Array.isArray(s.data_quality?.reasons)?s.data_quality.reasons:[])];
  const current=s.current_market||{};
  const tfs=Array.isArray(s.timeframes)?s.timeframes:[];
  const tfRows=tfs.map(tf=>{const a=tf.analysis||{},unavailable=tf.data_status==="unavailable";return '<tr><th>'+esc(tf.timeframe||"—")+'</th><td>'+esc(unavailable?"UNAVAILABLE":tf.data_status||"unknown")+'</td><td>'+esc(fmt(a.ema_20??a.ema20))+'</td><td>'+esc(fmt(a.ema_50??a.ema50))+'</td><td>'+esc(fmt(a.ema_200??a.ema200))+'</td><td>'+esc(fmt(a.rsi_14??a.rsi14))+'</td><td>'+esc(fmt(a.macd_histogram))+'</td><td>'+esc(fmt(a.atr_14??a.atr14))+'</td></tr>'+(unavailable&&tf.error?'<tr><td colspan="8">'+esc(tf.error)+'</td></tr>':"");}).join("");
