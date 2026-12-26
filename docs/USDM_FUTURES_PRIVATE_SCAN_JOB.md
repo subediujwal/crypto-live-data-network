@@ -99,3 +99,8 @@ At startup, a SQLite `DatabaseError` causes the scan-job database and any WAL/SH
 ## Render Free storage limitation
 
 The SQLite scan-job database is local, not a managed durable database. On Render Free the filesystem is ephemeral and may be lost on restart, spin-down or redeploy. A job can resume only while the local database file survives. No persistent disk is configured; the UI displays this limitation.
+
+
+## Default request-weight budget
+
+If a Futures scan request omits `request_weight_budget`, the API derives it from the requested universe: `42 + 6 × max_pairs`, capped at 1,000. This preserves the 342-unit default for 50 pairs and supplies 642 for 100 pairs. An explicitly supplied lower budget is respected and may produce a partial scan.
