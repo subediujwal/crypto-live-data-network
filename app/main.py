@@ -25,7 +25,7 @@ from app.analysis.universe_pipeline import analyze_liquidity_shortlist
 from app.analysis.scan_coverage import build_scan_coverage
 from app.analysis.scanner_backtest import run_walk_forward_backtest
 from app.cache import TTLCache
-from app.security import AccessControlMiddleware
+from app.security import AccessControlMiddleware, scanner_owner_session_active
 from app.scanner_auth import (
     ScannerAuthConfigurationError,
     create_scanner_session,
@@ -65,6 +65,15 @@ BINANCE_USDM_FUTURES_DATA_USE_CLEARED = os.getenv("BINANCE_USDM_FUTURES_DATA_USE
 
 def _futures_job_results_enabled() -> bool:
     return BINANCE_USDM_FUTURES_SCAN_ENABLED and BINANCE_USDM_FUTURES_DATA_USE_CLEARED
+
+
+def _require_scanner_owner_route(*, status_code: int = 404, detail="Not found.") -> None:
+    """Keep direct route invocation safe while HTTP requests use middleware auth."""
+    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() == "private":
+        return
+    if scanner_owner_session_active():
+        return
+    raise HTTPException(status_code=status_code, detail=detail)
 
 
 def _namespaced_scanner_request_key(scanner_type: str, request_key: str | None) -> str | None:
@@ -491,6 +500,7 @@ def get_binance_futures_research(
     """Fetch a cached, read-only USD-M Futures market research snapshot on demand."""
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
+    _require_scanner_owner_route(status_code=404)
     if not _futures_job_results_enabled():
         raise HTTPException(status_code=503, detail={
             "status": "provider_access_disabled",
@@ -1495,6 +1505,13 @@ def _load_analyst_trade(exchange: str, symbol: str, quote_currency: str, adapter
 @app.get("/api/v1/analysis/analyst/{symbol}", tags=["analysis"])
 def get_five_timeframe_analyst_report(symbol: str) -> dict:
     """Return a bounded, private-only five-timeframe research report; never place orders."""
+    _require_scanner_owner_route(
+        status_code=403,
+        detail={
+            "error": "analyst_api_requires_private_mode",
+            "message": "The five-timeframe analyst API requires owner authentication.",
+        },
+    )
     normalized = symbol.strip().upper()
     if not re.fullmatch(r"[A-Z0-9]{3,30}", normalized):
         raise HTTPException(status_code=422, detail="Use a valid venue-pair symbol such as BTCUSDT.")
@@ -2570,6 +2587,7 @@ def create_usdm_futures_scanner_job(
     benchmark_symbol: str = Query(default="BTCUSDT", min_length=6, max_length=20),
 ):
     """Queue an owner-only USD-M Futures scan; data-use clearance is mandatory."""
+    _require_scanner_owner_route(status_code=404)
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
     if not BINANCE_USDM_FUTURES_SCAN_ENABLED or not BINANCE_USDM_FUTURES_DATA_USE_CLEARED:
@@ -2654,6 +2672,7 @@ def get_scanner_backtest(
     limit: int = Query(default=500, ge=250, le=500),
 ):
     """Run a bounded long-only walk-forward baseline using Binance Spot history."""
+    _require_scanner_owner_route(status_code=404)
     if not BINANCE_DATA_ACCESS_ENABLED or not UNIVERSE_SCAN_BINANCE_ENABLED:
         raise HTTPException(status_code=503, detail="Binance backtesting is disabled until provider-use permission is resolved.")
     normalized_symbol = str(symbol or "").strip().upper()
@@ -2724,6 +2743,7 @@ def backtest_futures_scan_result(
     folds: int = Query(default=3, ge=2, le=5),
 ):
     """Run research-only point-in-time backtesting on candles from a completed private Futures scan."""
+    _require_scanner_owner_route(status_code=404)
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
     if not _futures_job_results_enabled():
