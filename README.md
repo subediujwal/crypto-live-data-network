@@ -137,6 +137,10 @@ The private analyst API response preserves per-timeframe source URLs, latest com
 See [Website Completion Master Checklist](docs/WEBSITE_COMPLETION_CHECKLIST.md) for the authoritative step-by-step implementation, verification, research-quality, historical-validation and release plan. This file is updated as work progresses and should be read before each future website task.
 
 
+## Coin detail drawer
+
+See [Coin detail drawer](docs/COIN_DETAIL_DRAWER.md) for the source-aware asset detail view, identity handling, existing API reuse, signal eligibility guardrails and known limits.
+
 ## Market Research & Signals
 
 The Top 10,000 ranked browser directory and dependent Top Gainers/Top Losers pages have been removed. Global Coin Search remains the primary way to find assets and open individual research profiles. The server-side Top 10,000 snapshot API/cache are retained but are no longer loaded by the browser.
