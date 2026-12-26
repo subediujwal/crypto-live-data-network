@@ -216,7 +216,7 @@ class AccessControlMiddleware:
             if len(session_secret) < 32 or len(owner_password) < 16:
                 path = scope.get("path", "")
                 if path.startswith("/api/v1/analysis/analyst/"):
-                    await self._respond(send, 403, b'{"detail":{"error":"analyst_api_requires_private_mode","message":"The five-timeframe analyst API requires owner authentication."}}')
+                    await self._respond(send, 503, _OWNER_AUTH_CONFIG_ERROR)
                 elif path.startswith("/api/v1/research/hourly/"):
                     await self._respond(send, 403, _OWNER_AUTH_CONFIG_ERROR)
                 else:
