@@ -35,12 +35,12 @@ def test_relative_volume_excludes_current_candle():
     assert r["relative_volume"]["value"]==300/129.5
 def test_btc_relative_strength_uses_aligned_returns():
     a=series([100.+i for i in range(45)]); b=series([100.+i*.5 for i in range(45)])
-    r=compute_futures_indicators(a,quality(),btc_candles=b,relative_lookback=20)
+    r=compute_futures_indicators(a,quality(),btc_candles=b,btc_quality_report=quality(),relative_lookback=20)
     assert r["btc_relative_strength"]["status"]=="available"
     assert r["btc_relative_strength"]["relative_return_pct_points"]>0
 def test_btc_relative_strength_rejects_misaligned_timestamps():
     a=series([100.+i for i in range(45)]); b=series([100.+i for i in range(45)],start=1_800_000_000_001)
-    r=compute_futures_indicators(a,quality(),btc_candles=b)
+    r=compute_futures_indicators(a,quality(),btc_candles=b,btc_quality_report=quality())
     assert r["btc_relative_strength"]["status"]=="unaligned"
 def test_zero_volume_baseline_returns_null():
     rows=series([100.+i for i in range(40)])
@@ -52,3 +52,8 @@ def test_nonfinite_close_rejected():
 def test_boolean_lookback_rejected():
     with pytest.raises(ValueError):
         compute_futures_indicators(series([100.+i for i in range(40)]),quality(),relative_lookback=True)
+
+def test_btc_relative_strength_requires_its_own_quality_report():
+    a=series([100.+i for i in range(45)]); b=series([100.+i for i in range(45)])
+    r=compute_futures_indicators(a,quality(),btc_candles=b)
+    assert r["btc_relative_strength"]["status"]=="rejected_quality"
