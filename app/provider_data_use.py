@@ -12,6 +12,7 @@ PROVIDER_DATA_USE_FLAGS = {
     "kraken": "KRAKEN_DATA_USE_CLEARED",
     "coinpaprika": "COINPAPRIKA_DATA_USE_CLEARED",
     "coinlore": "COINLORE_DATA_USE_CLEARED",
+    "coingecko": "COINGECKO_DATA_USE_CLEARED",
 }
 
 
@@ -49,4 +50,5 @@ def provider_data_use_gate_status(provider: str) -> dict:
         "required_environment_variable": flag,
         "default": "false",
         "http_status_when_blocked": 451,
+        "clearance_basis": "owner_attestation_only_not_verified_by_application",
     }
