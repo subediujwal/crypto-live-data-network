@@ -2321,7 +2321,9 @@ def _ensure_scan_job_worker():
                     logger.exception("Unable to quarantine/recreate corrupt scan-job database; scanner remains disabled.")
                     _scan_job_store = None
                     return None, None
-        binance_futures_research_adapter.configure_cooldown_store(_scan_job_store)
+        configure_cooldown_store = getattr(binance_futures_research_adapter, "configure_cooldown_store", None)
+        if callable(configure_cooldown_store):
+            configure_cooldown_store(_scan_job_store)
         if _scan_job_worker is None:
             _scan_job_worker = ScanJobWorker(
                 _scan_job_store,
