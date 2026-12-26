@@ -673,7 +673,7 @@ def get_multi_timeframe_analysis(
                 },
             })
 
-        for interval in ("1h", "4h", "1d"):
+        for interval in ("15m", "1h", "4h", "1d"):
             primary_error = None
             if restricted_error is not None:
                 append_restricted_row(interval, restricted_error)
@@ -1432,7 +1432,7 @@ def _analyze_market_universe_impl(
     job_checkpoint: dict | None = None,
     checkpoint_callback=None,
 ) -> dict:
-    """Run global identity discovery, venue liquidity screening and bounded 1h/4h/1d analysis.
+    """Run global identity discovery, venue liquidity screening and bounded 15m/1h/4h/1d analysis.
 
     The existing private-mode and provider-permission gates are inherited from
     scan_market_universe. This endpoint never creates BUY/SELL signals.
@@ -1662,7 +1662,7 @@ def _analyze_market_universe_impl(
         )
         final_report["fresh_candle_refetch"] = True
         final_report["fresh_candle_refetch_complete"] = (
-            len(final_timeframes) == 3
+            len(final_timeframes) == 4
             and all(
                 row.get("exchange") == "binance"
                 and row.get("symbol") == symbol
@@ -1782,7 +1782,7 @@ def _analyze_market_universe_impl(
             "access": "private_mode_only",
             "provider_access_default": "disabled",
             "max_deep_candidates": 10,
-            "timeframes": ["1h", "4h", "1d"],
+            "timeframes": ["15m", "1h", "4h", "1d"],
             "candles_requested_per_timeframe": 201,
             "completed_candles_required_per_timeframe": 200,
             "max_workers": 2,
