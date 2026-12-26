@@ -566,6 +566,28 @@ def restart_top_10000_market_cap_refresh() -> dict:
     return status
 
 
+@app.get("/api/v1/coins/resolve", tags=["global asset directory"])
+def resolve_coin_directory_identity(
+    symbol: str = Query(..., min_length=1, max_length=32),
+    name: str = Query(..., min_length=1, max_length=160),
+) -> dict:
+    """Resolve a provider row through the complete CoinLore ID/name/symbol catalogue."""
+    try:
+        return coinlore_adapter.resolve_directory_identity(symbol=symbol, name=name)
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail={
+            "status": "unavailable", "reason": "asset_resolution_failed",
+            "error": str(exc),
+        }) from exc
+    except CoinLoreDataError as exc:
+        status = 429 if exc.status_code == 429 else 503
+        headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
+        raise HTTPException(status_code=status, detail={
+            "source": "coinlore", "status": "unavailable", "error": str(exc),
+            "upstream_status": exc.status_code, "retry_after": exc.retry_after,
+        }, headers=headers) from exc
+
+
 @app.get("/api/v1/coins", tags=["global asset directory"])
 def get_global_coin_directory(
     search: str = Query(default="", max_length=100),
