@@ -491,7 +491,7 @@ def get_coin_bitcoin_comparison(
                         "status": "unavailable", "reason": "bitcoin_identity_unavailable",
                         "error": "The canonical Bitcoin CoinLore identity could not be verified.",
                     })
-            server_time_ms = binance_adapter.get_server_time_ms()
+            server_time_ms = binance_adapter.get_server_time_ms(force_refresh=True)
             if isinstance(server_time_ms, bool) or not isinstance(server_time_ms, int) or server_time_ms <= 0:
                 raise ExchangeDataError("Binance server time is unavailable or invalid.")
             server_time = datetime.fromtimestamp(server_time_ms / 1000, timezone.utc)
@@ -1828,7 +1828,7 @@ def _analyze_market_universe_impl(
                 ))
                 continue
             try:
-                server_time_ms = binance_adapter.get_server_time_ms(force_refresh=True)
+                server_time_ms = binance_adapter.get_server_time_ms()
             except ExchangeDataError as exc:
                 if exc.status_code in (403, 418, 429, 451):
                     provider_halt_details.update({"status": exc.status_code, "reason": str(exc), "retry_after": exc.retry_after})
