@@ -29,4 +29,6 @@ Port the tested research-summary integrity work from the older reliability branc
 
 - Unit tests cover candle timestamp parsing, continuity, OHLCV integrity, incomplete/future candles, explicit provider gating, and no-fallback behavior for restriction/rate-limit statuses.
 - Existing app-feature tests use exchange-time-aligned completed candle fixtures and a mocked exchange server clock.
-- Run the complete backend, frontend, and migration workflows before merge. No production verification is claimed.
+- GitHub Actions backend, frontend market-data, JavaScript syntax, and coin-comparison suites passed on commit d5a1b14698bcf06ac3371371f9d5188414c288ac (run 51984738802).
+- PostgreSQL migrations, outage/concurrency tests, schema checks, and idempotent rerun passed on the same commit (run 51984738845).
+- No production verification is claimed.
