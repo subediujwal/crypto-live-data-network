@@ -1891,6 +1891,7 @@ def _analyze_market_universe_impl(
         "pairs_selected_for_candles": deep_accounting.get("selected_for_deep_analysis", 0),
         "pairs_attempted": pair_attempted,
         "pairs_with_complete_candles": complete_pair_candles,
+        "pairs_without_complete_candles": max(0, pair_attempted - complete_pair_candles),
         "pairs_failed": deep_accounting.get("deep_analyses_failed", 0),
         "pairs_not_scanned": max(0, pair_total - pair_attempted) if isinstance(pair_total, int) else None,
         "attempted_pct": round(pair_attempted / pair_total * 100, 2) if isinstance(pair_total, int) and pair_total > 0 else None,
