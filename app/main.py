@@ -382,9 +382,11 @@ def get_coin_research(coin_id: str) -> dict:
 @app.get("/api/v1/coin-comparison/{coin_id}/bitcoin", tags=["coin comparison"])
 def get_coin_bitcoin_comparison(
     coin_id: str,
+    response: Response,
     interval: str = Query(default="1h", pattern="^(5m|15m|1h|4h|1d|7d|30d)$"),
 ) -> dict:
     """Compare a supported, uniquely identified asset with BTC using matched Binance Spot candles."""
+    response.headers["Cache-Control"] = "public, max-age=5"
     if not re.fullmatch(r"\d{1,20}", coin_id):
         raise HTTPException(status_code=422, detail="Asset ID must be a numeric CoinLore provider ID.")
     candle_interval = "1d" if interval in ("7d", "30d") else interval
