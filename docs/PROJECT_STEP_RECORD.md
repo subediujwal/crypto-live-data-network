@@ -1638,3 +1638,12 @@ Known gaps:
 - Clarified in docs that live public REST/WebSocket data is governed by Binance API Market Data Terms, not the separate historical Vision archive terms; do not assume archive-specific processor permissions apply to REST.
 - Exact-head commit `6e9af559bf1ce30dff34861f230a68ba442d4af4`: push run `51911696650` and PR run `51911690972` passed; 474 backend tests, 53 coin-comparison regressions, frontend syntax and frontend market-data regression steps passed.
 - Hosted scanner remains disabled pending written clarification; no real provider scan or deployment.
+
+
+## 2026-12-26 — Dedicated Binance USD-M Futures detail view
+- Added a standalone `/futures/{symbol}` page, separate from the Spot/CoinLore detail drawer and existing Coinbase/Spot chart.
+- Added a read-only detail candle API for 15m/1h/4h. It reuses the Futures scanner's server-time, eligible perpetual identity, ticker freshness, OHLCV, completed-candle, gap and age validation.
+- Detail requests serialize with the scanner lock, use the existing Futures adapter cooldown, require the same two disabled-by-default permission flags and owner Basic authentication, return no-store responses, and are limited to six requests per minute.
+- Futures scan cards now offer both the internal detail page and the official Binance Futures chart link.
+- Added API, route, timeframe, response-validation and request-budget tests. Latest CI results are pending; mocked tests do not establish real provider availability.
+- No secrets, Render settings, production deployment, provider flags, Spot/Futures cross-fallbacks or trading endpoints were changed.
