@@ -577,6 +577,7 @@ test("CoinPaprika provider slug resolves through the complete CoinLore identity 
   const requests = [];
   const resolver = vm.runInNewContext("(" + drawer.slice(start, end) + ")", {
     URLSearchParams,
+    verifiedSignalAssets: { "48543": { coinpaprikaId: "sol-solana", name: "Solana", symbol: "SOL", pair: "SOLUSDT" } },
     get: async url => {
       requests.push(url);
       return { id: "48543", symbol: "SOL", name: "Solana", match_count: 1, identity_match: "exact_name_symbol_in_complete_catalogue" };
@@ -609,6 +610,7 @@ test("CoinLore identity resolver refuses incomplete or mismatched catalogue resu
   const end = drawer.indexOf("\nasync function openFromRow", start);
   const resolver = vm.runInNewContext("(" + drawer.slice(start, end) + ")", {
     URLSearchParams,
+    verifiedSignalAssets: { "48543": { coinpaprikaId: "sol-solana", name: "Solana", symbol: "SOL", pair: "SOLUSDT" } },
     get: async () => ({ id: "48543", symbol: "SOL", name: "Different Asset", match_count: 1, identity_match: "exact_name_symbol_in_complete_catalogue" }),
   });
   await assert.rejects(
