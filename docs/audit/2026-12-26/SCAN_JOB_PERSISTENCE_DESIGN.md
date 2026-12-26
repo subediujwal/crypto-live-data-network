@@ -1,0 +1,107 @@
+# Scan-job persistence design
+
+Date: 26 December 2026
+
+Status: proposed engineering design; no database provider selected or connected.
+
+## 1. Current state and failure mode
+
+`app.scan_jobs.ScanJobStore` is currently a synchronous SQLite implementation. It opens one local file (default `data/scan_jobs.sqlite3`), enables WAL and foreign keys, uses SQLite placeholders and `BEGIN IMMEDIATE`, and stores job metadata/checkpoints plus normalized candle sections in two related tables. The store is documented as single-process/single-instance only.
+
+This is acceptable for local development and deterministic unit tests. It is not a durable production contract on a Render Free web service: its local filesystem is ephemeral, and a restart, redeploy or spin-down can discard queued jobs, checkpoints, completed reports and normalized candle sections. A PostgreSQL URL cannot safely be substituted into the existing implementation because transaction, locking, row-factory, placeholder and connection-lifecycle semantics differ.
+
+## 2. Goals
+
+- Preserve the current `ScanJobStore` behavioral contract for create/idempotency, one-active-job admission, claim, heartbeat, checkpoint, finish/fail, stale recovery, result reads and bounded retention.
+- Keep SQLite as the default local/test backend.
+- Add PostgreSQL as an explicitly configured durable backend without silently falling back to SQLite.
+- Preserve normalized candle-section storage and foreign-key cascade cleanup.
+- Make concurrent web workers safe: no duplicate claim, no more than one active scan across instances, and atomic idempotency.
+- Fail closed on storage connection, migration, schema-version or transaction errors. Never report a job as durably queued if its insert did not commit.
+- Keep credentials out of source control, logs, API responses and audit artifacts.
+- Require no live exchange calls or trading in storage tests.
+
+## 3. Non-goals
+
+- Choosing or provisioning a database vendor/account.
+- Adding a paid service or changing Render plans.
+- Automatically migrating production SQLite files (the current Render filesystem is not durable and there is no supported production dataset to migrate).
+- Enabling Binance access, changing provider-use flags, merging feature PRs or deploying.
+- Claiming exactly-once execution of an external scanner. A worker may repeat work after a crash; job state transitions and checkpoint writes must be safe and idempotent.
+
+## 4. Proposed architecture
+
+Introduce a small storage configuration/factory boundary while retaining the public store methods:
+
+- `SCAN_JOB_STORAGE=sqlite` selects the local SQLite implementation. This remains the default only for development and tests.
+- `SCAN_JOB_STORAGE=postgres` selects a PostgreSQL implementation.
+- `DATABASE_URL` is required when PostgreSQL is selected. Parse and validate it without printing it. Require TLS for remote connections; allow local test URLs only in test configuration.
+- Unknown storage modes, missing PostgreSQL credentials, unsupported schema versions and failed migrations are startup errors. There is no automatic fallback from PostgreSQL to SQLite.
+- Keep the synchronous interface initially because the current FastAPI routes and worker are synchronous. Use a bounded connection pool or bounded connection-per-operation strategy; do not create an unbounded connection per request.
+- Keep serialization limits, retention policy and freshness expiry behavior in shared application logic rather than duplicating them across engines.
+
+The first implementation should use a PostgreSQL driver with dictionary-style rows and parameterized queries. A compatibility wrapper is acceptable only if it has explicit tests for transaction boundaries and SQL translation; prefer engine-specific repository methods where SQLite and PostgreSQL semantics differ.
+
+## 5. PostgreSQL concurrency contract
+
+SQLite's `BEGIN IMMEDIATE` currently serializes writers. PostgreSQL must implement equivalent business guarantees explicitly:
+
+1. **One active job globally:** create a singleton admission/lock row (or a transaction-scoped advisory lock with a documented stable key). Acquire it before checking for an existing active job and inserting a new job. Keep the active-state check and insert in one transaction. Add a database-level invariant where practical so application bugs cannot create multiple active jobs.
+2. **Idempotency:** retain a unique constraint on `request_key`. Handle a unique-key race by reading and returning the existing row after rollback/retry; never create a second job for the same key.
+3. **Claiming:** claim a queued job in one transaction using `SELECT ... FOR UPDATE SKIP LOCKED`, ordered by creation time, then transition it to running before commit. Two worker processes must not claim the same job.
+4. **Heartbeat/checkpoint/finish/fail:** use parameterized updates and state predicates. A terminal job cannot be revived by a late heartbeat or checkpoint.
+5. **Candle sections:** preserve primary key `(scan_id, symbol, interval)`, foreign key cascade, and atomic checkpoint-plus-section writes.
+6. **Retention:** delete old terminal jobs in a bounded transaction; rely on verified cascade behavior to remove candle rows. Never prune queued/running jobs.
+7. **Isolation/retry:** document transaction isolation and bounded retry behavior for serialization/deadlock errors. Do not retry arbitrary application or validation failures.
+
+## 6. Schema and migration plan
+
+- Preserve logical schema versioning but move to explicit ordered migrations with a migration ledger (version, applied timestamp, checksum).
+- Create the job table, indexes, candle-section table and foreign keys in a transaction where the PostgreSQL DDL permits.
+- Add a singleton active-job admission record if selected by implementation.
+- Migration execution must be serialized (PostgreSQL advisory migration lock or equivalent).
+- Startup verifies the latest migration version and fails on unknown newer versions.
+- Do not silently reinterpret existing SQLite files as PostgreSQL. Local SQLite remains independently migratable.
+- If an operator later needs to move a real dataset, provide an explicit offline export/import command with row counts, checksum verification, foreign-key validation and a rollback plan. This is not part of initial provider activation.
+
+## 7. Test matrix and release gates
+
+### Unit tests (run for every backend)
+
+- Existing scan-job behavior suite passes unchanged or with only backend-neutral fixture changes.
+- Idempotency under repeated requests and concurrent inserts.
+- Only one active job under concurrent admission attempts.
+- Two workers cannot claim one queued job twice.
+- Checkpoint and normalized candle rows commit atomically; injected failure rolls both back.
+- Restart recovery preserves checkpoints and rehydrates empty compact checkpoints.
+- Finish/fail/heartbeat state predicates prevent terminal-state mutation.
+- Retention deletes terminal jobs and cascades candle rows, never active jobs.
+- Connection failure, migration failure and unsupported schema fail closed.
+- No secret values appear in exception messages or logs.
+
+### PostgreSQL integration tests
+
+Run against a real ephemeral PostgreSQL service in CI (not SQLite emulation). Include at least two independent store instances and concurrent threads/processes to verify cross-instance locking and claim behavior. Test supported PostgreSQL major versions explicitly.
+
+### Operational verification before production
+
+- Confirm selected database plan, region, backups/PITR, connection limits, egress, maintenance and restore process.
+- Configure secret `DATABASE_URL` through Render's environment settings; never commit it.
+- Verify TLS, connection pooling limits, migration logs (without credentials), readiness behavior and backup restore.
+- Restart/redeploy the API and prove queued/running/completed jobs and candle sections remain available.
+- Prove database outage returns a bounded 503/error without silently creating a local SQLite database.
+- Keep scanner provider flags disabled until separate written market-data hosting rights are resolved.
+
+## 8. Rollout sequence
+
+1. Implement the configuration/factory and backend-neutral store contract on a dedicated branch.
+2. Add PostgreSQL schema/migrations and adapter while preserving SQLite tests.
+3. Add PostgreSQL integration CI with real concurrent workers.
+4. Review failure semantics, connection bounds, migration rollback and secret redaction.
+5. Select a provider only after the owner approves its cost, region, retention and backup trade-offs.
+6. Configure credentials manually in the hosting dashboard; verify persistence and restore.
+7. Only then consider merging the scanner feature stack and enabling private scanner routes. Keep Binance provider flags off until data-use permission is independently cleared.
+
+## 9. Current decision
+
+No provider has been selected. No database, account, credential, paid plan, Render setting or production resource has been created or changed. Until PostgreSQL support is implemented and verified, the existing SQLite store must be treated as local/single-instance storage, not production-durable storage.
