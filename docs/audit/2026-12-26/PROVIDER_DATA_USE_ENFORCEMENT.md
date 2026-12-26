@@ -45,3 +45,8 @@ Initial test attempts exposed two genuine integration issues:
 - No live provider request was made to verify these flags.
 - Provider terms must still be reviewed for personal cloud use and third-party ChatGPT/OpenAI processing.
 - No merge or production deployment was performed.
+
+
+## Latest exact-head verification update
+
+Added cached Binance Spot universe and Futures research denial tests. Exact code head `be6b21cd92efb3360132bfd787506a92a19ab5be`: 679 backend passed, 6 skipped, 5 warnings; 53 coin-comparison; 47 frontend; JS syntax passed. PostgreSQL migrations/outage/concurrency workflow passed on prior code head; no schema code changed in this test-only follow-up.
