@@ -16,3 +16,11 @@ Date: 26 December 2026.
 - **474 backend tests passed**, **53 coin-comparison regression tests passed**, frontend JavaScript syntax checks passed, and frontend market-data regressions passed.
 
 Mocked tests do not establish Binance availability or production freshness. Written clarification for the hosted private REST-data processing arrangement and a real provider-backed scan remain separate release gates.
+
+
+## Dedicated Futures detail and BTC-relative-strength verification
+- Latest validated implementation: `c4d07e0f4ae15e96f3400535cd62d4c9761f3ad1`.
+- PR CI and push CI both passed. The workflow now syntax-checks `app.js`, `coin-detail.js` and `futures-detail.js`.
+- Backend coverage includes owner-authenticated candle detail, symbol/timeframe validation, completed OHLCV validation, repository technical-analysis fields, exact BTC candle-window alignment, missing/misaligned benchmark states and request budgets.
+- Frontend coverage includes the separate Futures page, 15m/1h/4h selector, no Spot fallback, EMA overlays and explicit unavailable relative-strength states.
+- Tests use mocked provider responses. No live Binance REST scan was run, no provider permission was inferred, and no Render deployment was performed.
