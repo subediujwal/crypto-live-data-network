@@ -16,7 +16,7 @@ Both candle dictionaries must contain `15m`, `1h`, and `4h` lists. Each row must
 
 The validator rejects malformed OHLC, misaligned interval boundaries, duplicate/out-of-order bars and gaps. A single incomplete final candle is excluded; an incomplete interior candle invalidates the series. Symbol and BTC benchmark timestamps must align exactly for each interval. No sorting, gap filling, or fabricated candles are performed.
 
-At least 35 closed bars per timeframe are required for indicator initialization. Because the 4h signal requires 35 completed 4h bars, a useful 15m backtest normally needs at least about 560 aligned 15m bars before the first possible signal.
+At least 35 closed bars per timeframe are required for indicator initialization. Each interval is capped at 5,000 bars to bound the point-in-time recomputation cost; larger inputs return `history_limit_exceeded` rather than silently truncating. Because the 4h signal requires 35 completed 4h bars, a useful 15m backtest normally needs at least about 560 aligned 15m bars before the first possible signal.
 
 ## Point-in-time and execution rules
 
