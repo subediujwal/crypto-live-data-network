@@ -24,7 +24,7 @@ This tracker records code changes made after the independent audit. CI status re
 
 - [#176](https://github.com/subediujwal/crypto-live-data-network/pull/176) contains the full independent audit, index and three reproduction scripts. It remains an unmerged documentation PR.
 - [#184](https://github.com/subediujwal/crypto-live-data-network/pull/184) was closed as superseded by #185 after branch filters prevented its test workflow from running.
-- [#186](https://github.com/subediujwal/crypto-live-data-network/pull/186) is a separate checkpoint-rehydration fix based on #185; it is not part of #188's head and must be included or explicitly superseded before the combined release stack is considered complete.
+- [#186](https://github.com/subediujwal/crypto-live-data-network/pull/186) is the checkpoint-rehydration fix based on #185. PR #188 now targets #186's branch, so #186 is a required prerequisite and should be merged first.
 - The repair PRs are intentionally stacked to keep fixes reviewable and avoid importing the full dashboard branch in one step.
 
 ## Verification boundaries
