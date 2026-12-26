@@ -37,9 +37,9 @@ Branch: `feat/usdm-futures-continuous-scan-20261226`, based on PR #235's SQLite-
 
 ## Verification
 
-Exact code head before documentation-only commits: `037854594a1a55290b93401d276e9cf4896034b9`.
+Exact latest code head before documentation-only sync: `80054471c01b1ba57505741be4113e77e557d396`.
 
-- Actions Tests run `51963905141`: PASS — 663 backend passed, 6 skipped, 5 warnings; 53 coin-comparison passed, 5 warnings; 46 frontend tests passed; JS syntax passed.
+- Actions Tests run `51964246803`: PASS — 663 backend passed, 6 skipped, 5 warnings; 53 coin-comparison passed, 5 warnings; 46 frontend tests passed; JS syntax passed.
 - PostgreSQL migration run `51963895259`: PASS on code commit `4917f8717a26f2869d185ca904dbbc3ab4af2faf`; no schema changes were made in this feature.
 
 ## Safety and blockers
@@ -47,3 +47,10 @@ Exact code head before documentation-only commits: `037854594a1a55290b93401d276e
 No merge/deploy, provider flag change, live Binance request, paid resource, secret or order execution. Futures flags remain disabled by default. Provider-use/hosting clearance remains unresolved. The branch is stacked on PR #235 and must not be merged before that prerequisite is approved. Current Render Free local filesystem remains ephemeral, so durable scan history is a separate release blocker.
 
 The repository is intentionally public per owner instruction. The inspected `.env.example` contains only a placeholder; `.gitignore` excludes `.env` and SQLite runtime files. The GitHub secret-scanning alerts endpoint was not available through the connected GitHub tool, so platform secret-scanning status is unverified.
+
+
+## Final loop constraints
+
+- Stop-before-queue race is covered: if Stop is pressed while cooldown lookup is in flight, no new scan job is submitted.
+- The loop is browser-session-only; closing/reloading the tab ends it. It is not a background scheduler.
+- Render Free local SQLite is ephemeral and can lose persisted cooldown/job history on restart or spin-down. Durable storage remains a release blocker for restart-safe continuous operation.
