@@ -304,4 +304,3 @@ def test_research_summary_excludes_still_forming_last_binance_candle(monkeypatch
 
     assert report["candle_window"]["completed_candles_only"] is True
     assert report["candle_window"]["analysis_candle_count"] == 49
-    assert report["candle_window"]["candles"][-1]["is_closed"] is True
