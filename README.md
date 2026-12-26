@@ -203,3 +203,18 @@ The scanner also exposes a queued job interface for long-running research:
 These routes require private application mode, and job creation additionally requires the existing Binance provider flags to be explicitly enabled. Both flags remain disabled by default. Supply an `Idempotency-Key` header to make retries return the original job. A second distinct active job is rejected with HTTP 409.
 
 The worker uses a local SQLite file selected by `SCAN_JOB_DB_PATH` (default `data/scan_jobs.sqlite3`). **Production persistence is not ready until this path is configured on an authorized persistent disk.** Render's default filesystem is ephemeral. The worker is single-process/single-instance only. Completed deep-analysis candidates are checkpointed and restored after a restart only if the SQLite file survives that restart (for example, on an owner-authorized persistent volume); on Render's default ephemeral filesystem, job history can be lost. Unfinished candidates are retried and final fresh-trade verification runs again. The worker remains single-process/single-instance. See [durable scan-job design and operational limits](docs/SCAN_JOB_MODEL.md).
+
+
+## Whole-market scanner development status — 2026-12-26
+
+The scanner work is still an engineering release candidate, not a completed or production-enabled whole-market scan.
+
+- The bounded scanner now supports completed 15m, 1h, 4h and 1d candles for its deep-analysis shortlist.
+- BTC-relative-strength calculations use exact matching completed-candle close timestamps and reject incomplete or misaligned samples.
+- The directional research ranking uses configurable factor weights: trend 20, momentum 15, BTC relative strength 20, volume 15, market structure 15, volatility 10 and data quality 5. These are heuristic ranking points, not probabilities.
+- The current deep-analysis cap remains 10 candidates. The scanner does not yet retrieve and analyze candle data for every eligible Binance Spot USDT pair.
+- The integrated market scanner dashboard and historical walk-forward backtesting remain outstanding.
+- Provider access flags remain disabled pending written permission for hosted use. No live market-wide scan is claimed.
+- SQLite job state on Render Free's ephemeral filesystem is not durable across service restarts.
+
+Do not interpret global catalogue discovery, ticker liquidity screening, or shortlist analysis as full-market candle coverage. Consult `docs/SCAN_COVERAGE_CONTRACT.md` and `docs/PRODUCTION_SCANNER_VERIFICATION.md` for measured coverage and release gates.
