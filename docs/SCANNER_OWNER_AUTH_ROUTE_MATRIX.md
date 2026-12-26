@@ -1,9 +1,9 @@
 # Scanner owner-auth route integration matrix
 
-Branch: `feat/scanner-owner-auth-route-integration`  
-Base checkpoint: `design/public-dashboard-owner-scanner-auth` at `b0b7138f88b8690ead6965830f2e446ad241a269`.
+Branch: `feat/integrated-owner-auth-provider-candle-20261226`  
+Base checkpoint: current `main` at `109a3bee1a2bb65d5be63f56acc4e94d8b6a1c40`.
 
-This matrix reflects the integrated implementation in `app/security.py` and `app/main.py` on PR #245. It records route classification and remaining verification work; production activation is still pending owner-approved Render configuration.
+This matrix reflects the consolidated implementation in draft PR #249. It records route classification and remaining verification work; production activation is still pending owner-approved Render configuration.
 
 ## Required authorization classes
 
@@ -46,18 +46,18 @@ This matrix reflects the integrated implementation in `app/security.py` and `app
 - [x] Remove the old direct `APP_ACCESS_MODE=private` route gates after central session middleware was added. The middleware denies anonymous access before route execution.
 - [x] Classify scanner paths, operations budgets, analyst, Futures research, universe scan, and forced hourly refresh in one central policy. Scanner path prefix is owner-only by default.
 - [x] Keep provider-use flags, exchange cooldowns, request budgets, idempotency, and no-trading rules independent of owner login; existing provider-gate and scanner regressions remain in the test suite.
-- [ ] Expand route-by-route tests to cover every listed endpoint with anonymous, valid, expired/tampered, configuration, and provider-clearance cases. Current middleware tests cover the main route families, login/logout cookie lifecycle, CSRF, and one provider-clearance separation case.
+- [x] Add anonymous-denial middleware coverage for every listed privileged route pattern in `tests/test_scanner_owner_middleware.py`; separate tests cover valid/expired/tampered sessions, CSRF, login/logout, missing configuration, and provider-clearance separation. These are layered tests, not a full live-Render authorization test for every endpoint.
 - [x] Add browser sign-in prompt, same-origin cookie requests, session reuse for polling, sign-out control, and a configuration-status check that avoids prompting when owner auth is not configured. Browser expiry/re-login behavior still needs an end-to-end test.
-- [x] Backend, frontend market-data, JavaScript syntax, coin-comparison, PostgreSQL migration, outage/concurrency, schema, and idempotent-rerun workflows passed on latest verified commit `9d7cbc3879ab2393b2f574e99808cc097f20b10d` (Tests run `51983543546`; migration run `51983543498`).
+- [x] Backend, frontend market-data, JavaScript syntax, coin-comparison, PostgreSQL migration, outage/concurrency, schema, and idempotent-rerun workflows passed on the consolidated PR #249 code/test checkpoint `c014b1845c5dd26ce06c92e91671427c64ec8cd4` (Tests run `51988363912`; migration run `51988251164` on the immediately preceding migration-code commit). The new full route-matrix anonymous-denial regression is pending exact-head CI on commit `7fc490d0b7c194021a38fcbdc51e6a5dc9777f52`.
 - [ ] Add Render secrets only with explicit owner approval; do not change Render configuration or deploy during this implementation branch.
 
 ## Current implementation checkpoint
 
-This branch now connects the signed token primitives to AccessControlMiddleware and adds the three authentication endpoints. Owner-only classification covers all scanner API paths except the authentication endpoints, plus request-budget diagnostics, analyst reports, Binance Futures research, both universe-scan entry points, explicit Top 10,000 refresh, and forced hourly report regeneration. Direct route-level APP_ACCESS_MODE private checks were removed only after the central middleware gate was added. Internal worker helpers retain provider-use checks and are not exposed as HTTP routes.
+This consolidated PR #249 branch connects the signed token primitives to AccessControlMiddleware and adds the three authentication endpoints. Owner-only classification covers all scanner API paths except the authentication endpoints, plus request-budget diagnostics, analyst reports, Binance Futures research, both universe-scan entry points, explicit Top 10,000 refresh, and forced hourly report regeneration. Direct route-level APP_ACCESS_MODE private checks were removed only after the central middleware gate was added. Internal worker helpers retain provider-use checks and are not exposed as HTTP routes.
 
 The browser prompts once when the scanner section is opened, relies on the HttpOnly cookie for subsequent reads and polling, adds the required same-origin header for mutations, and offers sign-out. Protected reads and writes detect an expired session and prompt for re-authentication once; the password is not persisted in browser storage. If owner secrets are missing, the session-status endpoint returns HTTP 503 with a clear setup message and the browser does not prompt for a password. The session expires after 30 minutes.
 
-The new middleware test module exercises anonymous denial, valid session access, expiry, CSRF rejection and acceptance, public dashboard access, forced hourly refresh protection, and missing-secret fail-closed behavior. These tests have not been locally executed, but GitHub Actions completed the full backend, frontend market-data, JavaScript syntax, and coin-comparison suites successfully on latest code/test commit 9d7cbc3879ab2393b2f574e99808cc097f20b10d (run 51983543546). The PostgreSQL migration, outage, concurrency, schema, and idempotent-rerun workflow also completed successfully on the same commit (run 51983543498).
+The middleware test module exercises anonymous denial across every documented privileged route pattern, valid session access, expiry, CSRF rejection and acceptance, public dashboard access, forced hourly refresh protection, and missing-secret fail-closed behavior. These tests have not been locally executed, but GitHub Actions completed the full backend, frontend market-data, JavaScript syntax, and coin-comparison suites successfully on latest code/test commit 9d7cbc3879ab2393b2f574e99808cc097f20b10d (run 51983543546). The PostgreSQL migration, outage, concurrency, schema, and idempotent-rerun workflow also completed successfully on the same commit (run 51983543498).
 
 ## Remaining gaps before release
 
