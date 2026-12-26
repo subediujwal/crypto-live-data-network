@@ -2862,14 +2862,24 @@ def get_scanner_provider_cooldown(response: Response):
             "status": "provider_cooldown_state_unavailable",
             "message": "The saved Binance cooldown could not be checked.",
         }) from exc
+    cooldown_durable = (
+        os.getenv("SCAN_JOB_STORAGE", "sqlite").strip().lower() == "postgres"
+        or os.getenv("SCANNER_COOLDOWN_DURABILITY_CONFIRMED", "false").strip().lower() == "true"
+    )
     if not cooldown:
-        return {"active": False, "retry_after_seconds": 0, "provider": "binance_spot"}
+        return {
+            "active": False,
+            "retry_after_seconds": 0,
+            "provider": "binance_spot",
+            "cooldown_durable": cooldown_durable,
+        }
     remaining = max(0, (int(cooldown["cooldown_until_ms"]) - int(time.time() * 1000) + 999) // 1000)
     return {
         "active": remaining > 0,
         "retry_after_seconds": remaining,
         "upstream_status": cooldown.get("status_code"),
         "provider": "binance_spot",
+        "cooldown_durable": cooldown_durable,
     }
 
 
