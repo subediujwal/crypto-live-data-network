@@ -37,7 +37,7 @@ The report includes input quality/alignment, signal observation counts, in-sampl
 
 ## Explicit limitations
 
-- Funding payments are omitted and may materially change perpetual-futures performance. Funding remains excluded until a complete, provenance-verifiable historical settlement series is available.
+- Optional historical funding events are applied to positions using funding timestamp, rate and mark price. The supplied event stream's completeness and provenance are not verified, so results must still disclose that limitation.
 - Liquidation, maintenance margin, partial fills, market impact, insurance fund, exchange outages and execution latency are not modeled.
 - Drawdown is measured at trade-close equity points, not intrabar mark-to-market equity.
 - Historical universe survivorship/delisting bias is not controlled by this single-symbol input.
@@ -53,4 +53,15 @@ Tests use deterministic synthetic fixtures solely to verify arithmetic, validati
 - This is a fixed-rules chronological train/OOS evaluation, **not** a rolling walk-forward refit. The period table is descriptive only.
 - OOS execution is continuous across reporting periods. Only the train-to-OOS boundary is a separate simulation boundary; any open in-sample trade is closed at the last training candle and explicitly labelled `segment_end_exit`.
 - Planned position size budgets price loss at the stop plus planned exit slippage and entry/exit fees. A real adverse gap through the stop can still produce a larger loss.
-- All input candles are caller-supplied; no funding event stream is accepted by this first canonical version. Results therefore remain incomplete for perpetual futures economics until complete verified historical funding data is incorporated.
+- All input candles and optional funding events are caller-supplied. Funding is included when supplied, but missing/incomplete settlement events remain a material source of uncertainty.
+
+
+## Optional funding-event input
+
+`run_usdm_futures_backtest(..., funding_events=[...])` accepts a time-ordered list of events with `symbol`, `funding_time_ms`, `funding_rate` and `mark_price` (Binance-style camelCase aliases are also accepted). Events must match the tested symbol and have strictly increasing timestamps.
+
+- Positive funding rates are a cash outflow for longs and a cash inflow for shorts; negative rates reverse the direction.
+- A settlement strictly after entry and through a time-based exit is applied.
+- A settlement during the exit candle of an intrabar stop/target is omitted and counted as ambiguous because OHLC cannot establish whether the position was open at the settlement instant.
+- Funding at the exact entry timestamp is not charged.
+- Reports include funding paid/received, cashflow, events applied/omitted and `provided_completeness_unverified` provenance status. No source completeness is assumed.
