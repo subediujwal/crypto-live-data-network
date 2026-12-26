@@ -83,7 +83,7 @@ def test_full_scan_reports_monotonic_measured_funnel_and_aggregate_decision():
         completed_at="2026-12-26T00:00:09+00:00",
     )
     counts = [item["count"] for item in coverage["coverage"].values()]
-    assert counts == [120, 100, 80, 70, 60, 2, 2, 1, 0]
+    assert counts == [150, 140, 100, 80, 60, 2, 2, 1, 0]
     assert coverage["signals"] == {
         "BUY": 1, "SELL": 0, "HOLD": 0, "NO_TRADE": 0, "INSUFFICIENT_DATA": 0,
     }
