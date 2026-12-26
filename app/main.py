@@ -38,6 +38,12 @@ from app.scan_jobs import ActiveScanExists, ScanJobWorker, create_scan_job_store
 from app.analysis.futures_scan_job import run_usdm_futures_scan_job
 from app.analysis.usdm_futures_backtest import run_usdm_futures_backtest
 
+app = FastAPI(
+    title="Crypto Live Data Network API",
+    description="Source-aware cryptocurrency market data, technical analysis, and AI-friendly JSON APIs. Venue identity and timestamp semantics are preserved.",
+    version="0.5.0",
+)
+
 @app.middleware("http")
 async def provider_data_use_response_gate(request: Request, call_next):
     """Block provider-backed routes, including cache hits, without data-use clearance."""
@@ -84,12 +90,6 @@ async def provider_data_use_response_gate(request: Request, call_next):
         response.headers["Pragma"] = "no-cache"
     return response
 
-
-app = FastAPI(
-    title="Crypto Live Data Network API",
-    description="Source-aware cryptocurrency market data, technical analysis, and AI-friendly JSON APIs. Venue identity and timestamp semantics are preserved.",
-    version="0.5.0",
-)
 binance_adapter = BinanceSpotAdapter()
 binance_futures_research_adapter = BinanceFuturesResearchAdapter()
 coinbase_adapter = CoinbaseAdapter()
