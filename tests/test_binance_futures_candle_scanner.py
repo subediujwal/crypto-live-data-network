@@ -329,3 +329,37 @@ def test_resume_rejects_old_ticker_snapshot_before_requesting_more_candles():
     assert report["universe"]["coverage"]["resume_ticker_freshness"]["selected_stale"] == 1
     assert report["results"][0]["candles"]["1h"]["status"] == "not_requested_ticker_unavailable"
     assert [path for path, _ in resume_adapter.calls] == ["/fapi/v1/time"]
+
+
+
+def test_official_kline_weight_bands_and_top_50_default_budget():
+    weight = BinanceFuturesCandleScanner._kline_weight
+    assert weight(99) == 1
+    assert weight(100) == 2
+    assert weight(499) == 2
+    assert weight(500) == 5
+    assert weight(1000) == 5
+    assert weight(1001) == 10
+    assert BinanceFuturesCandleScanner.DEFAULT_REQUEST_WEIGHT_BUDGET == 342
+    assert 42 + 50 * 3 * 2 == BinanceFuturesCandleScanner.DEFAULT_REQUEST_WEIGHT_BUDGET
+
+
+def test_default_100_candle_scan_charges_two_weight_per_kline_request():
+    adapter = FakeFuturesAdapter([market()], [ticker()], kline_rows=kline(count=100))
+    result = BinanceFuturesCandleScanner(
+        adapter, request_weight_budget=48, max_pairs=1, candle_limit=100
+    ).scan()
+    assert result["status"] == "complete"
+    assert result["request_budget"]["weight_used"] == 48
+    assert result["request_budget"]["weight_per_kline_request"] == 2
+    assert [params["limit"] for path, params in adapter.calls if path == "/fapi/v1/klines"] == [101, 101, 101]
+
+
+def test_budget_minimum_accounts_for_kline_weight_band():
+    adapter = FakeFuturesAdapter([], [])
+    try:
+        BinanceFuturesCandleScanner(adapter, request_weight_budget=43, candle_limit=100)
+    except ValueError as exc:
+        assert "at least 44" in str(exc)
+    else:
+        raise AssertionError("default 100-candle requests require discovery plus two kline weight")
