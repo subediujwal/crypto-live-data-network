@@ -246,14 +246,25 @@ class CoinLoreAdapter:
             cached = self._directory_assets_cache
             if cached and now - cached[0] < 86400:
                 age = now - cached[0]
+                cache_metadata = (
+                    cached[3]
+                    if len(cached) > 3 and isinstance(cached[3], dict)
+                    else {
+                        "catalogue_raw_count": len(cached[1]),
+                        "invalid_rows": None,
+                        "duplicate_ids": None,
+                        "count_metadata_complete": False,
+                    }
+                )
                 return {
                     "source": "CoinLore global asset catalogue",
                     "source_url": f"{self.base_url}/assets/",
                     "received_at": cached[2],
-                    "catalogue_raw_count": len(cached[1]),
+                    "catalogue_raw_count": cache_metadata.get("catalogue_raw_count"),
                     "catalogue_count": len(cached[1]),
-                    "invalid_rows": 0,
-                    "duplicate_ids": 0,
+                    "invalid_rows": cache_metadata.get("invalid_rows"),
+                    "duplicate_ids": cache_metadata.get("duplicate_ids"),
+                    "count_metadata_complete": cache_metadata.get("count_metadata_complete", True),
                     "assets": [dict(item) for item in cached[1]],
                     "cache_status": "cached",
                     "cache_age_seconds": round(age, 2),
@@ -303,7 +314,13 @@ class CoinLoreAdapter:
             if not assets:
                 raise CoinLoreDataError("CoinLore asset catalogue contained no valid asset identities.")
             received_at = datetime.now(timezone.utc).isoformat()
-            self._directory_assets_cache = (time.monotonic(), assets, received_at)
+            cache_metadata = {
+                "catalogue_raw_count": len(rows),
+                "invalid_rows": invalid_rows,
+                "duplicate_ids": duplicate_ids,
+                "count_metadata_complete": True,
+            }
+            self._directory_assets_cache = (time.monotonic(), assets, received_at, cache_metadata)
             return {
                 "source": "CoinLore global asset catalogue",
                 "source_url": url,
@@ -312,6 +329,7 @@ class CoinLoreAdapter:
                 "catalogue_count": len(assets),
                 "invalid_rows": invalid_rows,
                 "duplicate_ids": duplicate_ids,
+                "count_metadata_complete": True,
                 "assets": [dict(item) for item in assets],
                 "cache_status": "fresh",
                 "cache_age_seconds": 0,
@@ -454,16 +472,21 @@ class CoinLoreAdapter:
                     raise CoinLoreDataError("CoinLore asset directory returned an invalid result list.")
                 assets = []
                 seen = set()
+                invalid_rows = 0
+                duplicate_ids = 0
                 for item in rows:
                     if not isinstance(item, dict):
+                        invalid_rows += 1
                         continue
                     coin_id, name, symbol = item.get("id"), item.get("name"), item.get("symbol")
                     if isinstance(coin_id, int) and not isinstance(coin_id, bool):
                         coin_id = str(coin_id)
                     if not all(isinstance(value, str) and value.strip()
                                for value in (coin_id, name, symbol)):
+                        invalid_rows += 1
                         continue
                     if coin_id in seen:
+                        duplicate_ids += 1
                         continue
                     seen.add(coin_id)
                     provider_rank = item.get("rank")
@@ -477,7 +500,13 @@ class CoinLoreAdapter:
                 if not assets:
                     raise CoinLoreDataError("CoinLore asset directory contained no valid assets.")
                 catalogue_received_at = datetime.now(timezone.utc).isoformat()
-                self._directory_assets_cache = (time.monotonic(), assets, catalogue_received_at)
+                cache_metadata = {
+                    "catalogue_raw_count": len(rows),
+                    "invalid_rows": invalid_rows,
+                    "duplicate_ids": duplicate_ids,
+                    "count_metadata_complete": True,
+                }
+                self._directory_assets_cache = (time.monotonic(), assets, catalogue_received_at, cache_metadata)
                 catalogue_cache_status = "fresh"
                 catalogue_cache_age = 0
 
