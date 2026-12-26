@@ -55,3 +55,9 @@ Do not set production flags or change Render settings without explicit owner app
 - CI on code head `dffd61c84c3be329e2ad25a1662009bb33b8728e`: 678 backend passed, 6 skipped, 5 warnings; 53 coin-comparison regressions passed; 47 frontend tests passed; JS syntax passed. PostgreSQL migration/outage/concurrency workflow passed.
 
 No production environment variable, provider flag, secret, deployment, or live exchange request was changed/performed.
+
+
+## Latest verification update
+
+- Cached Binance Spot universe and USD-M Futures research payloads are now explicitly covered by default-deny tests, in addition to CoinPaprika, CoinLore and CoinGecko caches.
+- Exact code head `be6b21cd92efb3360132bfd787506a92a19ab5be`: 679 backend passed, 6 skipped, 5 warnings; 53 coin-comparison; 47 frontend; JS syntax passed.
