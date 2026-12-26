@@ -11,6 +11,9 @@ from app.analysis.indicators import rsi
 
 HORIZON_SECONDS = {"1h": 3600, "24h": 86400, "7d": 604800, "30d": 2592000}
 INTERVAL_SECONDS = {"5m": 300, "15m": 900, "1h": 3600, "4h": 14400, "1d": 86400}
+MAX_RECEIPT_AGE_SECONDS = 60
+MAX_RECEIPT_SKEW_SECONDS = 60
+MAX_CLOSE_TIME_SKEW_MS = 1000
 
 
 def _timestamp(value: Any) -> datetime | None:
@@ -25,7 +28,7 @@ def _timestamp(value: Any) -> datetime | None:
         return None
 
 
-def _closed_rows(market: dict) -> dict[str, dict]:
+def _closed_rows(market: dict, interval_seconds: int) -> dict[str, dict]:
     rows = market.get("candles")
     if not isinstance(rows, list):
         return {}
@@ -33,20 +36,47 @@ def _closed_rows(market: dict) -> dict[str, dict]:
     for candle in rows:
         if not isinstance(candle, dict) or candle.get("is_closed") is not True:
             continue
-        stamp = _timestamp(candle.get("open_time"))
+        opened = _timestamp(candle.get("open_time"))
+        closed = _timestamp(candle.get("close_time"))
         try:
             close = float(candle.get("close"))
             volume = float(candle.get("quote_volume", candle.get("volume")))
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             continue
-        if stamp is None or not (isfinite(close) and isfinite(volume) and close > 0 and volume >= 0):
+        if (
+            opened is None or closed is None
+            or closed <= opened
+            or abs((closed - opened).total_seconds() - interval_seconds) > 2
+            or not (isfinite(close) and isfinite(volume) and close > 0 and volume >= 0)
+        ):
             continue
-        key = stamp.isoformat()
+        key = opened.isoformat()
         if key in output:
             raise ValueError("Duplicate candle timestamp; comparison is withheld.")
-        output[key] = {"time": key, "close": close, "volume": volume,
-                       "close_time": candle.get("close_time")}
+        output[key] = {
+            "time": key, "close": close, "volume": volume,
+            "open_time": opened, "close_time": closed,
+        }
     return output
+
+
+def _latest_contiguous_run(rows: list[dict], interval_seconds: int) -> list[dict]:
+    """Keep only the latest run of candles spaced exactly one interval apart."""
+    latest_run: list[dict] = []
+    for row in rows:
+        stamp = _timestamp(row.get("time"))
+        if stamp is None:
+            continue
+        if not latest_run:
+            latest_run = [row]
+            continue
+        previous = _timestamp(latest_run[-1].get("time"))
+        delta = (stamp - previous).total_seconds() if previous else None
+        if delta is not None and abs(delta - interval_seconds) <= 0.01:
+            latest_run.append(row)
+        else:
+            latest_run = [row]
+    return latest_run
 
 
 def _pearson(left: list[float], right: list[float]) -> float | None:
@@ -60,8 +90,11 @@ def _pearson(left: list[float], right: list[float]) -> float | None:
 
 
 def bounded_score(value: float) -> float:
-    """Clamp a numeric evidence score to the documented 0–100 range."""
-    return round(max(0.0, min(100.0, float(value))), 1)
+    """Clamp a finite numeric evidence score to the documented 0–100 range."""
+    parsed = float(value)
+    if not isfinite(parsed):
+        raise ValueError("Score must be finite.")
+    return round(max(0.0, min(100.0, parsed)), 1)
 
 
 def _return(series: list[dict], bars: int) -> float | None:
@@ -71,10 +104,15 @@ def _return(series: list[dict], bars: int) -> float | None:
     return end / start - 1 if start > 0 else None
 
 
+def _receipt_age(now: datetime, market: dict) -> float | None:
+    received = _timestamp(market.get("received_at"))
+    return (now - received).total_seconds() if received else None
+
+
 def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
                           score_horizon: str | None = None,
                           now: datetime | None = None) -> dict:
-    """Build comparison only from identical candle-open timestamps and venue."""
+    """Build comparison from contiguous, synchronized, recently received candles."""
     if interval not in INTERVAL_SECONDS:
         raise ValueError("Unsupported candle interval.")
     if score_horizon is not None and score_horizon not in HORIZON_SECONDS:
@@ -83,26 +121,70 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
         raise ValueError("Coin and BTC observations must come from the same exchange.")
     if coin_market.get("timeframe") != interval or btc_market.get("timeframe") != interval:
         raise ValueError("Coin and BTC candle intervals do not match.")
-    coin_rows, btc_rows = _closed_rows(coin_market), _closed_rows(btc_market)
+    current = now or datetime.now(timezone.utc)
+    if current.tzinfo is None:
+        raise ValueError("Comparison reference time must be timezone-aware.")
+    current = current.astimezone(timezone.utc)
+    interval_seconds = INTERVAL_SECONDS[interval]
+    coin_rows = _closed_rows(coin_market, interval_seconds)
+    btc_rows = _closed_rows(btc_market, interval_seconds)
     common = sorted(set(coin_rows).intersection(btc_rows))
     if len(common) < 2:
-        return {"status": "insufficient_data", "interval": interval,
-                "observations": [], "limitations": ["Fewer than two synchronized completed candles are available."]}
-    rows = [{"time": key, "coin_price": coin_rows[key]["close"],
-             "btc_price": btc_rows[key]["close"],
-             "coin_volume": coin_rows[key]["volume"],
-             "btc_volume": btc_rows[key]["volume"],
-             "ratio": coin_rows[key]["close"] / btc_rows[key]["close"]}
-            for key in common]
-    interval_seconds = INTERVAL_SECONDS[interval]
-    current = now or datetime.now(timezone.utc)
-    latest = _timestamp(coin_rows[common[-1]].get("close_time"))
-    max_age = max(interval_seconds * 3, 36 * 3600 if interval == "1d" else interval_seconds * 3)
-    age = (current.astimezone(timezone.utc) - latest).total_seconds() if latest else None
-    fresh = age is not None and -interval_seconds <= age <= max_age
+        return {
+            "status": "insufficient_data", "interval": interval,
+            "observations": [], "matched_observation_count": 0,
+            "synchronized_observation_count": len(common),
+            "limitations": ["Fewer than two synchronized completed candles are available."],
+        }
+
+    synchronized_rows = [
+        {
+            "time": key,
+            "coin_price": coin_rows[key]["close"],
+            "btc_price": btc_rows[key]["close"],
+            "coin_volume": coin_rows[key]["volume"],
+            "btc_volume": btc_rows[key]["volume"],
+            "ratio": coin_rows[key]["close"] / btc_rows[key]["close"],
+        }
+        for key in common
+    ]
+    rows = _latest_contiguous_run(synchronized_rows, interval_seconds)
+    discarded = len(synchronized_rows) - len(rows)
+    coin_latest_close = coin_rows[common[-1]]["close_time"]
+    btc_latest_close = btc_rows[common[-1]]["close_time"]
+    coin_age = (current - coin_latest_close).total_seconds()
+    btc_age = (current - btc_latest_close).total_seconds()
+    max_age = 36 * 3600 if interval == "1d" else interval_seconds * 3
+    coin_receipt_age = _receipt_age(current, coin_market)
+    btc_receipt_age = _receipt_age(current, btc_market)
+    receipt_skew = abs(coin_receipt_age - btc_receipt_age) if (
+        coin_receipt_age is not None and btc_receipt_age is not None
+    ) else None
+    close_skew_ms = abs((coin_latest_close - btc_latest_close).total_seconds() * 1000)
+    close_fresh = (
+        -interval_seconds <= coin_age <= max_age
+        and -interval_seconds <= btc_age <= max_age
+        and close_skew_ms <= MAX_CLOSE_TIME_SKEW_MS
+    )
+    receipt_fresh = (
+        coin_receipt_age is not None and btc_receipt_age is not None
+        and -5 <= coin_receipt_age <= MAX_RECEIPT_AGE_SECONDS
+        and -5 <= btc_receipt_age <= MAX_RECEIPT_AGE_SECONDS
+        and receipt_skew is not None and receipt_skew <= MAX_RECEIPT_SKEW_SECONDS
+    )
+    fresh = close_fresh and receipt_fresh
     limitations = []
-    if not fresh:
-        limitations.append("Latest completed candle is stale or its close timestamp is unavailable; decision output is withheld.")
+    if discarded:
+        limitations.append(
+            f"{discarded} non-contiguous synchronized candle observations were excluded; only the latest continuous run is analyzed."
+        )
+    if not close_fresh:
+        limitations.append("Coin and BTC latest candle close times are stale or do not match within one second; decision output is withheld.")
+    if not receipt_fresh:
+        limitations.append("Coin and BTC source receipt timestamps are missing, stale, future-dated or too far apart; decision output is withheld.")
+    if len(rows) < 2:
+        limitations.append("Fewer than two consecutive synchronized candles remain after gap filtering.")
+
     coin_returns, btc_returns = [], []
     for previous, current_row in zip(rows, rows[1:]):
         coin_returns.append(log(current_row["coin_price"] / previous["coin_price"]))
@@ -112,13 +194,16 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
     horizons = {}
     for label, seconds in HORIZON_SECONDS.items():
         bars = round(seconds / interval_seconds)
-        cr, br = (_return([{"close": row["coin_price"]} for row in rows], bars),
-                  _return([{"close": row["btc_price"]} for row in rows], bars)) if bars >= 1 else (None, None)
+        cr, br = (
+            _return([{"close": row["coin_price"]} for row in rows], bars),
+            _return([{"close": row["btc_price"]} for row in rows], bars),
+        ) if bars >= 1 else (None, None)
         relative = ((1 + cr) / (1 + br) - 1) if cr is not None and br is not None and br > -1 else None
-        horizons[label] = {"coin_return": cr, "bitcoin_return": br,
-                           "relative_return": relative,
-                           "observations_required": bars + 1,
-                           "status": "available" if relative is not None else "insufficient_history"}
+        horizons[label] = {
+            "coin_return": cr, "bitcoin_return": br, "relative_return": relative,
+            "observations_required": bars + 1,
+            "status": "available" if relative is not None else "insufficient_history",
+        }
         window_coin = coin_returns[-bars:] if bars >= 1 else []
         window_btc = btc_returns[-bars:] if bars >= 1 else []
         horizon_corr = _pearson(window_coin, window_btc) if len(window_coin) >= bars else None
@@ -128,14 +213,17 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
         }
     if not fresh:
         for item in horizons.values():
-            item.update({"coin_return": None, "bitcoin_return": None,
-                         "relative_return": None, "status": "stale"})
+            item.update({"coin_return": None, "bitcoin_return": None, "relative_return": None, "status": "stale"})
         for item in correlation_by_horizon.values():
             item.update({"value": None, "status": "stale"})
         correlation = None
 
-    coin_trend = "bullish" if rows[-1]["coin_price"] > sum(r["coin_price"] for r in rows[-min(20,len(rows)):]) / min(20,len(rows)) else "bearish"
-    btc_trend = "bullish" if rows[-1]["btc_price"] > sum(r["btc_price"] for r in rows[-min(20,len(rows)):]) / min(20,len(rows)) else "bearish"
+    trend_window = rows[-min(20, len(rows)):] if rows else []
+    if trend_window:
+        coin_trend = "bullish" if rows[-1]["coin_price"] > sum(r["coin_price"] for r in trend_window) / len(trend_window) else "bearish"
+        btc_trend = "bullish" if rows[-1]["btc_price"] > sum(r["btc_price"] for r in trend_window) / len(trend_window) else "bearish"
+    else:
+        coin_trend = btc_trend = "insufficient_data"
     selected_horizon = score_horizon or ("24h" if interval == "1d" else "1h" if interval in ("5m", "15m", "1h") else "7d")
     selected_relative = horizons[selected_horizon]["relative_return"]
     coin_vol = pstdev(coin_returns) if fresh and len(coin_returns) > 1 else None
@@ -197,15 +285,15 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
         correlation_interpretation = "Low correlation; coin has shown more independent movement."
     else:
         correlation_interpretation = "Moderate positive correlation with BTC."
-    if not fresh:
-        market_behaviour = "Insufficient data to classify market behaviour"
-    elif correlation is not None and correlation <= -0.3:
+    if not fresh or correlation is None or selected_relative is None:
+        market_behaviour = "Insufficient synchronized data to classify market behaviour"
+    elif correlation <= -0.3:
         market_behaviour = "Moving inversely to BTC"
-    elif correlation is not None and abs(correlation) < 0.3:
+    elif abs(correlation) < 0.3:
         market_behaviour = "Moving independently from BTC"
-    elif coin_trend == "bullish" and btc_trend == "bullish" and selected_relative is not None and selected_relative > 0:
+    elif coin_trend == "bullish" and btc_trend == "bullish" and selected_relative > 0:
         market_behaviour = "Outperforming BTC in an uptrend"
-    elif coin_trend == "bullish" and btc_trend == "bullish" and selected_relative is not None and selected_relative < 0:
+    elif coin_trend == "bullish" and btc_trend == "bullish" and selected_relative < 0:
         market_behaviour = "Underperforming BTC in an uptrend"
     elif coin_trend == "bullish" and btc_trend == "bearish":
         market_behaviour = "Holding strength during BTC weakness"
@@ -214,14 +302,23 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
     else:
         market_behaviour = "Moving broadly with BTC"
     return {
-        "status": "available" if fresh else "stale",
+        "status": "available" if fresh and len(rows) >= 2 else "stale" if not fresh else "insufficient_data",
         "interval": interval, "score_horizon": selected_horizon, "exchange": coin_market.get("exchange"),
         "source": coin_market.get("source"), "source_url": coin_market.get("source_url"),
-        "source_timestamps": {"coin": coin_rows[common[-1]].get("close_time"),
-                              "bitcoin": btc_rows[common[-1]].get("close_time")},
+        "sources": {
+            "coin": {"source": coin_market.get("source"), "source_url": coin_market.get("source_url")},
+            "bitcoin": {"source": btc_market.get("source"), "source_url": btc_market.get("source_url")},
+        },
+        "source_timestamps": {"coin": coin_latest_close.isoformat(), "bitcoin": btc_latest_close.isoformat()},
         "received_at": {"coin": coin_market.get("received_at"), "bitcoin": btc_market.get("received_at")},
-        "freshness": {"age_seconds": age, "max_age_seconds": max_age, "fresh": fresh},
+        "freshness": {
+            "age_seconds": coin_age, "bitcoin_age_seconds": btc_age, "max_age_seconds": max_age,
+            "coin_receipt_age_seconds": coin_receipt_age, "bitcoin_receipt_age_seconds": btc_receipt_age,
+            "receipt_skew_seconds": receipt_skew, "close_time_skew_ms": close_skew_ms, "fresh": fresh,
+        },
         "observations": rows, "matched_observation_count": len(rows),
+        "synchronized_observation_count": len(synchronized_rows),
+        "discarded_noncontiguous_observation_count": discarded,
         "relative_returns": horizons, "correlation": {"value": correlation,
             "sample_size": len(coin_returns), "status": "stale" if not fresh else "available" if correlation is not None else "insufficient_sample"},
         "correlation_by_horizon": correlation_by_horizon,
@@ -233,7 +330,8 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
         "volatility": {"coin_pct_per_candle": coin_vol * 100 if coin_vol is not None else None,
                        "bitcoin_pct_per_candle": btc_vol * 100 if btc_vol is not None else None},
         "limitations": limitations + [
-            "Only completed Binance Spot candles with identical open timestamps are compared.",
+            "Only completed Binance Spot candles with identical open timestamps and continuous intervals are compared.",
+            "Both source receipt times and latest coin/BTC candle close times must be fresh and synchronized.",
             "USD/USDT aggregated quote metrics are not substituted for synchronized exchange candles.",
             "No automated trading or order execution is available.",
         ],
