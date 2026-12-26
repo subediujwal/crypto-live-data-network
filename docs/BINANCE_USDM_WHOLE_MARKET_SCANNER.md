@@ -104,3 +104,8 @@ Request-weight source: Binance USDⓈ-M Futures REST API documentation, `GET /fa
 ## Release gates
 
 Private owner mode and both `BINANCE_USDM_FUTURES_SCAN_ENABLED` and `BINANCE_USDM_FUTURES_DATA_USE_CLEARED` must be enabled only after written provider-use/hosting clearance. The current Render Free local filesystem is ephemeral; durable scan history requires a durable database. Neither gate is enabled and no live provider request is claimed by the feature branch.
+
+
+## Continuous loop limitations
+
+The repeat loop is started explicitly by the owner from the Futures dashboard and runs only while that browser tab remains open. It is not a server-side scheduler; closing/reloading the tab stops future repeats. The loop waits persisted provider cooldown plus 60 seconds, but Render Free local SQLite is ephemeral and can lose cooldown/history on restart or spin-down. Do not treat cooldown persistence across restarts as guaranteed until a durable storage backend is verified.
