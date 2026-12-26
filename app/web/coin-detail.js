@@ -119,7 +119,7 @@ async function load(id,n){
   state.name=String(pick(quote,["name"])||pick(profileData,["name"])||state.name||"");
   let pair=null;
   try{pair=await resolveVerifiedSignalPair(id,quote,state.providerId);}
-  catch(e){state.signal={unavailable:true,error:"Could not verify this asset's provider identity: "+(e?.message||"directory lookup failed")};}
+  catch(e){state.signal={unavailable:true,reason:"asset_resolution_failed",error:"Could not verify this asset's provider identity: "+(e?.message||"directory lookup failed")};}
   if(n!==state.request)return;
   if(!state.signal?.unavailable){
    if(pair&&allowedSignals.has(pair)){
@@ -127,8 +127,8 @@ async function load(id,n){
      const report=await get("/api/v1/analysis/signal/"+pair);
      if(String(report?.symbol||"").toUpperCase()!==pair)throw new Error("The signal API returned a different or unverified market symbol.");
      state.signal=report;
-    }catch(e){state.signal={unavailable:true,error:e?.message||"Signal research request failed."};}
-   }else state.signal={unsupported:true};
+    }catch(e){state.signal={unavailable:true,reason:"provider_request_failed",error:e?.message||"Signal research request failed."};}
+   }else state.signal={unavailable:true,reason:"asset_resolution_failed",error:"No verified CoinLore ID ↔ CoinPaprika slug ↔ Binance USDT pair mapping exists for this asset."};
   }
   if(n===state.request)render();
  }catch(e){if(n==state.request)$("cd-body").innerHTML='<div class="cd-note cd-error">Coin profile unavailable: '+esc(e.message)+'</div>';}
@@ -150,7 +150,7 @@ function renderSection(p,key,title){
 }
 function renderSignal(){
  if(!state.signal||state.signal.unsupported)return '<div class="cd-note">No verified Binance USDT pair mapping is enabled for this exact CoinLore asset identity. No ticker-only pair is guessed.</div>';
- if(state.signal.unavailable)return '<div class="cd-note cd-warning"><b>Signal unavailable</b><p>'+esc(state.signal.error||"The signal request failed.")+'</p><p>No HOLD, BUY or SELL conclusion is inferred from a failed request.</p></div>';
+ if(state.signal.unavailable)return '<div class="cd-note cd-warning"><b>Signal unavailable</b><p>'+esc(state.signal.error||"The signal request failed.")+'</p><p>Reason: '+esc(state.signal.reason||"provider_request_failed")+'</p><p>No HOLD, BUY or SELL conclusion is inferred from a failed request.</p></div>';
  const s=state.signal;
  if(!["BUY","SELL","HOLD","WATCHLIST"].includes(String(s.signal||"").toUpperCase()))return '<div class="cd-note cd-warning"><b>Signal unavailable</b><p>The signal response did not contain a recognized research state.</p></div>';
  const sig=String(s.signal).toUpperCase(),scenario=s.scenarios&&typeof s.scenarios==="object"&&s.scenarios[s.signal_direction],conditional=Boolean(s.signal_eligible===true&&(sig==="BUY"||sig==="SELL")&&s.research_status==="conditional_scenario"&&scenario&&s.current_market?.live_verified===true&&s.execution_enabled===false),label=conditional?"CONDITIONAL "+sig+" SCENARIO":(sig==="HOLD"?"HOLD / WATCHLIST":"WATCHLIST");
