@@ -91,6 +91,6 @@ Branch head a76b1e5f5b41ea6a09b44b1f65c8959a719f73c2 passed Tests runs 519653250
 
 - Rebased encrypted private-memory workspace is in draft PR #237, branch `feat/private-ai-memory-workspace-rebased-20261226`, stacked on current scanner PRs #235/#236.
 - Code: encrypted GitHub snapshot, owner-only API/UI, no-store, quotas, explicit separate private repo guard, CORS PATCH/DELETE + mutation header. Preserves current 5 failed auth attempts/60s.
-- Prior exact code head `327a26066475fa193f0ad2448854811798498b32`: 688 backend passed, 6 skipped, 5 warnings; 53 coin-comparison; 47 frontend; JS syntax; PostgreSQL migration passed. Latest Render Free readiness changes have been synchronized and require exact-head re-test.
+- Prior exact code head `327a26066475fa193f0ad2448854811798498b32`: 688 backend passed, 6 skipped, 5 warnings; 53 coin-comparison; 47 frontend; JS syntax; PostgreSQL migration passed. Latest Render Free readiness changes have been synchronized; rerun exact-head CI before treating as complete.
 - No secrets or real private repo configured. Do not enable `APP_ACCESS_MODE=private` without explicit owner deployment approval because it locks the whole app.
 
