@@ -29,6 +29,10 @@ from app.exchanges.bybit import BybitAdapter
 from app.exchanges.kraken import KrakenAdapter
 from app.exchanges.coinpaprika import CoinPaprikaAdapter, CoinPaprikaDataError
 from app.exchanges.coinlore import CoinLoreAdapter, CoinLoreDataError
+from app.response_models import (
+    HealthResponse, DataQualityResponse, MarketSignalResponse,
+    CoinResearchResponse, CoinComparisonResponse,
+)
 
 app = FastAPI(
     title="Crypto Live Data Network API",
@@ -117,7 +121,7 @@ def _upstream_http_error(exc: ExchangeDataError, source: str) -> HTTPException:
     )
 
 
-@app.get("/api/v1/health", tags=["system"])
+@app.get("/api/v1/health", tags=["system"], response_model=HealthResponse)
 def health() -> dict:
     """Application process health; does not certify upstream market-data freshness."""
     return {
@@ -290,7 +294,7 @@ def get_binance_futures_research(
         }, headers=headers) from exc
 
 
-@app.get("/api/v1/data-quality", tags=["data"])
+@app.get("/api/v1/data-quality", tags=["data"], response_model=DataQualityResponse)
 def data_quality() -> dict:
     return {
         "status": "configured_not_checked", "live_verified": False, "sources_configured": 7,
@@ -365,7 +369,7 @@ def get_top_market_cap_coins() -> dict:
             }) from fallback_exc
 
 
-@app.get("/api/v1/coin-research/{coin_id}", tags=["coin research"])
+@app.get("/api/v1/coin-research/{coin_id}", tags=["coin research"], response_model=CoinResearchResponse)
 def get_coin_research(coin_id: str) -> dict:
     """Return CoinLore research for a numeric ID or an exact supported CoinPaprika slug."""
     requested_identifier = str(coin_id or "").strip()
@@ -389,7 +393,7 @@ def get_coin_research(coin_id: str) -> dict:
         }) from exc
 
 
-@app.get("/api/v1/coin-comparison/{coin_id}/bitcoin", tags=["coin comparison"])
+@app.get("/api/v1/coin-comparison/{coin_id}/bitcoin", tags=["coin comparison"], response_model=CoinComparisonResponse)
 def get_coin_bitcoin_comparison(
     coin_id: str,
     response: Response,
@@ -929,7 +933,7 @@ def get_multi_timeframe_analysis(
     }
 
 
-@app.get("/api/v1/analysis/signal/{symbol}", tags=["analysis"])
+@app.get("/api/v1/analysis/signal/{symbol}", tags=["analysis"], response_model=MarketSignalResponse)
 def get_public_market_signal(symbol: str) -> dict:
     """Return bounded three-timeframe conditional research; never place orders."""
     normalized = symbol.strip().upper()
