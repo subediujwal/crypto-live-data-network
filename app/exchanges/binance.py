@@ -39,14 +39,23 @@ class BinanceSpotAdapter:
     }
 
     def __init__(self, http_get: Callable[[str, float], bytes] | None = None,
-                 timeout_seconds: float = 5.0):
+                 timeout_seconds: float = 5.0,
+                 min_request_interval_seconds: float = 0.15):
+        if (
+            isinstance(min_request_interval_seconds, bool)
+            or not isinstance(min_request_interval_seconds, (int, float))
+            or min_request_interval_seconds < 0
+        ):
+            raise ValueError("min_request_interval_seconds must be a non-negative number")
         self._http_get = http_get or self._default_http_get
         self.timeout_seconds = timeout_seconds
+        self.min_request_interval_seconds = float(min_request_interval_seconds)
         # One shared gate for every Binance endpoint on this adapter instance.
         # The lock prevents parallel requests from racing past a newly set cooldown.
         self._request_lock = threading.Lock()
         self._cooldown_until = 0.0
         self._cooldown_status = 429
+        self._last_request_at = None
         self._server_time_cache_lock = threading.Lock()
         self._server_time_cache_ms = None
         self._server_time_cache_at = 0.0
@@ -105,6 +114,12 @@ class BinanceSpotAdapter:
                     status_code=self._cooldown_status,
                     retry_after=retry_after,
                 )
+            if self._last_request_at is not None and self.min_request_interval_seconds:
+                elapsed = now - self._last_request_at
+                wait_seconds = self.min_request_interval_seconds - elapsed
+                if wait_seconds > 0:
+                    time.sleep(wait_seconds)
+            self._last_request_at = time.monotonic()
             try:
                 raw = self._http_get(url, self.timeout_seconds if timeout_seconds is None else timeout_seconds)
             except ExchangeDataError as exc:
