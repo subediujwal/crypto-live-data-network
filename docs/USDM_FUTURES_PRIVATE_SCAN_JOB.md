@@ -65,3 +65,8 @@ CI tests exercise routing, gates, payload bounds, job dispatch and offline scann
 - At most 25 terminal scan-job records are retained; active jobs are never pruned.
 - Schema v1 databases are migrated to v2 by adding the normalized candle-section table. Existing completed v1 reports remain readable in their original format.
 
+
+
+## Failed-login rate limiting
+
+Private-mode Basic authentication allows five failed attempts per client IP in a rolling 60-second window. Further failed attempts receive HTTP 429 with `Retry-After`; valid credentials remain usable and clear the failed-attempt bucket. The limiter is process-local and resets on service restart/redeploy, so it is a mitigation rather than a durable distributed rate limiter.
