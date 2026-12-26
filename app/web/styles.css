@@ -653,3 +653,35 @@ body[data-view] .signal-scenario.unavailable{border-color:#4b5563}
  .scanner-controls label,.scanner-controls input,.scanner-controls button{width:100%;min-width:0}
  .scanner-results-wrap{margin-inline:-14px}
 }
+
+
+/* Owner-gated USD-M Futures whole-market scan dashboard. */
+.futures-scan-controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:0 0 13px}
+.futures-scan-controls label{display:grid;gap:6px;color:var(--muted);font:700 9px system-ui;letter-spacing:.45px;text-transform:uppercase}
+.futures-scan-controls select{min-width:210px;padding:10px 12px;border:1px solid var(--line);border-radius:7px;background:var(--panel);color:var(--text);font:12px system-ui}
+.futures-scan-budget{display:grid;gap:4px;min-width:185px;padding:9px 12px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
+.futures-scan-budget span,.futures-scan-summary span{color:var(--muted);font:700 8px system-ui;letter-spacing:.5px}
+.futures-scan-budget b{font:700 16px system-ui;color:var(--text)}
+.futures-scan-budget small{font:9px system-ui;color:var(--muted)}
+.futures-scan-summary{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:12px 0}
+.futures-scan-summary>div{display:grid;gap:6px;min-width:0;padding:11px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
+.futures-scan-summary b{font:700 17px system-ui;color:var(--text);overflow-wrap:anywhere}
+.futures-scan-results-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:15px 0 9px}
+.futures-scan-results-heading b{font:700 12px system-ui;color:var(--text)}
+.futures-scan-results-heading small{font:10px system-ui;color:var(--muted)}
+.futures-scan-candidate-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.futures-scan-candidate{min-width:0;padding:13px 14px;border:1px solid var(--line);border-left:3px solid var(--muted);border-radius:8px;background:var(--panel)}
+.futures-scan-candidate.buy{border-left-color:var(--green)}
+.futures-scan-candidate.sell{border-left-color:var(--red)}
+.futures-scan-candidate-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.futures-scan-candidate-head>b{font:750 14px system-ui;color:var(--text)}
+.futures-scan-signal{padding:4px 7px;border:1px solid var(--line);border-radius:4px;font:750 9px system-ui}
+.futures-scan-signal.buy{color:var(--green)}
+.futures-scan-signal.sell{color:var(--red)}
+.futures-scan-candidate-meta,.futures-scan-timeframes{margin-top:7px;color:var(--muted);font:9px/1.5 ui-monospace,monospace;overflow-wrap:anywhere}
+.futures-scan-candidate p{margin:9px 0 0;color:var(--text);font-size:10px;line-height:1.55;overflow-wrap:anywhere}
+.futures-scan-wait-list{display:grid;gap:6px;margin-top:10px}
+.futures-scan-wait-list>div{display:flex;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);font-size:10px}
+.futures-scan-wait-list>div span{color:var(--muted);text-align:right}
+@media(max-width:760px){.futures-scan-summary{grid-template-columns:repeat(3,minmax(0,1fr))}.futures-scan-candidate-grid{grid-template-columns:1fr}}
+@media(max-width:480px){.futures-scan-controls{align-items:stretch}.futures-scan-controls label,.futures-scan-budget{width:100%}.futures-scan-controls select{width:100%}.futures-scan-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.futures-scan-results-heading{align-items:flex-start;flex-direction:column}.futures-scan-wait-list>div{flex-direction:column}.futures-scan-wait-list>div span{text-align:left}}
