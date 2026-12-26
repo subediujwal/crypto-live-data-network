@@ -450,13 +450,15 @@ def test_historical_gap_is_measured_but_only_latest_run_drives_horizons():
 
 
 def test_invalid_timestamp_on_one_leg_is_excluded_and_gap_remains_visible():
-    values = [100 + i + (i % 7) for i in range(40)]
+    """An invalid BTC timestamp removes that observation from both synchronized legs."""
+    values = [100 + i + (i % 7) for i in range(30)]
     coin = market("ETHUSDT", values)
     btc = market("BTCUSDT", [v * 2 for v in values])
-    btc["candles"][20]["open_time"] = "not-a-date"
+    btc["candles"][15]["open_time"] = "not-a-date"
     result = build_coin_comparison(coin, btc, interval="1h", now=NOW)
-    assert result["data_quality"]["synchronized_samples"] == 39
-    assert result["data_quality"]["observed_max_gap_seconds"] >= 7200
+    assert result["data_quality"]["synchronized_samples"] == 29
+    # The omitted hourly row leaves a two-hour adjacent timestamp gap.
+    assert result["data_quality"]["observed_max_gap_seconds"] == pytest.approx(7200)
     assert all(row["time"] != "not-a-date" for row in result["observations"])
 
 
