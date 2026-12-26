@@ -24,6 +24,7 @@ from app.security import AccessControlMiddleware
 from app.request_budget import GlobalRequestBudgetMiddleware
 from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
 from app.exchanges.binance_futures_research import BinanceFuturesResearchAdapter, BinanceFuturesResearchError
+from app.analysis.binance_futures_scanner import BinanceFuturesSignalScanner
 from app.exchanges.coinbase import CoinbaseAdapter
 from app.exchanges.bybit import BybitAdapter
 from app.exchanges.kraken import KrakenAdapter
@@ -37,6 +38,7 @@ app = FastAPI(
 )
 binance_adapter = BinanceSpotAdapter()
 binance_futures_research_adapter = BinanceFuturesResearchAdapter()
+binance_futures_signal_scanner = BinanceFuturesSignalScanner(binance_futures_research_adapter)
 coinbase_adapter = CoinbaseAdapter()
 bybit_adapter = BybitAdapter()
 kraken_adapter = KrakenAdapter()

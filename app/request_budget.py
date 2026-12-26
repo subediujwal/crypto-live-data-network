@@ -37,6 +37,8 @@ class GlobalRequestBudgetRule:
 DEFAULT_GLOBAL_REQUEST_BUDGETS = (
     GlobalRequestBudgetRule("coin-research", "/api/v1/coin-research/", 6, 60),
     GlobalRequestBudgetRule("futures-research", "/api/v1/research/binance-futures/", 12, 60),
+    # A scan may trigger up to 300 kline requests; share a strict low-frequency budget.
+    GlobalRequestBudgetRule("futures-signal-scan", "/api/v1/signals/binance-futures/scan", 2, 300, exact=True),
     GlobalRequestBudgetRule("market-signal", "/api/v1/analysis/signal/", 6, 60),
     GlobalRequestBudgetRule("coin-comparison", "/api/v1/coin-comparison/", 12, 60),
     GlobalRequestBudgetRule("analysis-candles", "/api/v1/analysis/binance/", 30, 60),
