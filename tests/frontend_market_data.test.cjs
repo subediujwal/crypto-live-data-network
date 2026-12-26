@@ -457,7 +457,7 @@ test("homepage treats missing 24h changes as unavailable and excludes them from 
 
 test("homepage renders ranked leaders and excludes missing 24h changes from movers", () => {
   const boardStart = source.indexOf("function renderHomeMarketBoard(data){");
-  const boardEnd = source.indexOf("\\nasync function loadTopCoins", boardStart);
+  const boardEnd = source.indexOf("\nasync function loadTopCoins", boardStart);
   assert.notEqual(boardStart, -1);
   assert.notEqual(boardEnd, -1);
   const boardSource = source.slice(boardStart, boardEnd);
