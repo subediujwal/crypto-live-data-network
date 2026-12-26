@@ -145,3 +145,8 @@ def test_failed_basic_auth_attempts_are_rate_limited_per_client_ip(monkeypatch):
     # Correct credentials remain usable even while that IP has failed attempts.
     valid_status, _ = _run_auth_middleware(middleware, _basic()["Authorization"], "203.0.113.10")
     assert valid_status == 204
+
+    # A successful login resets the failed-attempt bucket for that client.
+    for _ in range(5):
+        status, _ = _run_auth_middleware(middleware, wrong["Authorization"], "203.0.113.10")
+        assert status == 401
