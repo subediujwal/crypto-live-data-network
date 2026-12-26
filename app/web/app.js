@@ -967,7 +967,7 @@ function openResource(id){
  if(id==="futures-research"){$("futures-research-status").textContent="Ready. Press Load Futures research to request a fresh snapshot; no data is fetched automatically.";}
  if(id==="futures-market-scanner"){$("futures-scan-job-status").textContent="On-demand only. Requires private owner mode and explicit data-use clearance; no scan is started automatically.";updateFuturesScanBudget();}
  if(id==="market-signals")$("market-signal-status").textContent="Ready. Enter a Binance Spot pair and request a source-verified three-timeframe report.";
- if(id==="market-scanner")loadLatestScannerJob();
+ if(id==="market-scanner"){refreshScannerCooldown();loadLatestScannerJob();}
  if(id==="markets")loadGlobalCoins();
  if(id==="top-coins")loadTopCoins();
  if(id==="overview"){loadHealth();loadPrices();}
@@ -1168,12 +1168,78 @@ async function scannerRequest(path,options={}){
   const error=new Error(message);
   error.status=response.status;
   error.detail=detail;
-  error.retryAfterSeconds=Number(body.retry_after_seconds||response.headers.get("Retry-After")||0);
+  error.retryAfterSeconds=Number(detail?.retry_after_seconds||body.retry_after_seconds||response.headers.get("Retry-After")||0);
   throw error;
  }
  return body;
 }
 function scannerMessage(message){const node=$("scanner-job-message");if(node)node.textContent=message;}
+let scannerCooldownTimer=null;
+let scannerCooldownUntil=0;
+let scannerAutoLoopEnabled=false;
+let scannerAutoLoopTimer=null;
+let scannerAutoLoopNextAt=0;
+const SCANNER_AUTO_LOOP_BUFFER_SECONDS=60;
+function setScannerAutoLoopEnabled(enabled){
+ scannerAutoLoopEnabled=Boolean(enabled);
+ const stopButton=$("scanner-stop");if(stopButton)stopButton.hidden=!scannerAutoLoopEnabled;
+ if(scannerAutoLoopEnabled)setScannerStartVisible(false);
+}
+function clearScannerAutoLoopTimer(){if(scannerAutoLoopTimer){clearTimeout(scannerAutoLoopTimer);scannerAutoLoopTimer=null;}scannerAutoLoopNextAt=0;}
+function stopScannerAutoLoop(message){
+ clearScannerAutoLoopTimer();setScannerAutoLoopEnabled(false);
+ if(!scannerActiveJobId)setScannerStartVisible(true);
+ if(message)scannerMessage(message);
+}
+function scheduleNextScannerCycle(cooldownSeconds=0,upstreamStatus=null){
+ if(!scannerAutoLoopEnabled)return;
+ clearScannerAutoLoopTimer();
+ const providerWait=Math.max(0,Number(cooldownSeconds)||0);
+ const totalWait=providerWait+SCANNER_AUTO_LOOP_BUFFER_SECONDS;
+ scannerAutoLoopNextAt=Date.now()+totalWait*1000;setScannerStartVisible(false);
+ const tick=()=>{
+  if(!scannerAutoLoopEnabled){clearScannerAutoLoopTimer();return;}
+  const remaining=Math.max(0,Math.ceil((scannerAutoLoopNextAt-Date.now())/1000));
+  if(remaining<=0){
+   clearScannerAutoLoopTimer();scannerSetStatus("AUTO SCAN STARTING");
+   scannerMessage("The provider cooldown plus the extra 60-second safety buffer has elapsed. Starting the next scan.");
+   startWholeMarketScan({automatic:true});return;
+  }
+  const minutes=Math.floor(remaining/60),secs=remaining%60;
+  const wait=minutes?minutes+"m "+String(secs).padStart(2,"0")+"s":secs+"s";
+  scannerSetStatus(providerWait>0?"COOLDOWN + SAFETY WAIT":"NEXT SCAN IN 1 MINUTE");
+  scannerMessage("Automatic scanning is enabled. Next scan in "+wait+
+   (providerWait>0?" (Binance cooldown "+providerWait+"s + 60s safety buffer).":" (60s interval).")+
+   (upstreamStatus?" Last provider restriction: HTTP "+upstreamStatus+".":""));
+  scannerAutoLoopTimer=setTimeout(tick,1000);
+ };
+ tick();
+}
+function setScannerStartVisible(visible){const button=$("scanner-run");if(button)button.hidden=!visible;}
+function stopScannerCooldownTimer(){if(scannerCooldownTimer){clearTimeout(scannerCooldownTimer);scannerCooldownTimer=null;}scannerCooldownUntil=0;}
+function beginScannerCooldown(seconds,upstreamStatus){
+ const duration=Math.max(0,Number(seconds)||0);stopScannerCooldownTimer();
+ if(duration<=0){setScannerStartVisible(true);return;}
+ scannerCooldownUntil=Date.now()+duration*1000;setScannerStartVisible(false);scannerSetStatus("BINANCE COOLING DOWN");
+ const tick=()=>{
+  const remaining=Math.max(0,Math.ceil((scannerCooldownUntil-Date.now())/1000));
+  if(remaining<=0){stopScannerCooldownTimer();setScannerStartVisible(true);scannerSetStatus("READY TO SCAN");scannerMessage("Binance cooldown has expired. You can start one new scan.");return;}
+  const minutes=Math.floor(remaining/60),secs=remaining%60;
+  const wait=minutes?minutes+"m "+String(secs).padStart(2,"0")+"s":secs+"s";
+  scannerMessage("Start button hidden to prevent repeat requests. Binance Spot cooldown"+(upstreamStatus?" (HTTP "+upstreamStatus+")":"")+" · available again in "+wait+".");
+  scannerCooldownTimer=setTimeout(tick,1000);
+ };
+ tick();
+}
+async function refreshScannerCooldown(){
+ try{
+  const state=await get("/api/v1/scanner/cooldown");
+  if(state.active&&!scannerAutoLoopEnabled)beginScannerCooldown(state.retry_after_seconds,state.upstream_status);
+  else if(!state.active&&!scannerAutoLoopEnabled){stopScannerCooldownTimer();setScannerStartVisible(true);}
+  return state;
+ }catch(error){if(error.status===404||error.status===401||error.status===403)setScannerStartVisible(true);return null;}
+}
+
 function scannerSetStatus(value){const node=$("scanner-job-status");if(node)node.textContent=value;}
 function scannerNumber(value){return value!==null&&value!==undefined&&Number.isFinite(Number(value))?Number(value).toLocaleString("en-US"):"—";}
 function renderScannerReport(report){
@@ -1223,6 +1289,11 @@ async function pollScannerJob(scanId){
     scannerSetStatus(String(job.state).toUpperCase());
     scannerMessage(job.error||"The scanner job did not complete. No successful full-market scan is claimed.");
    }
+   const cooldown=await refreshScannerCooldown();
+   if(scannerAutoLoopEnabled){
+    if(cooldown)scheduleNextScannerCycle(cooldown.active?cooldown.retry_after_seconds:0,cooldown.upstream_status);
+    else stopScannerAutoLoop("Automatic scanning paused because saved provider cooldown could not be verified. Restart it after access is restored.");
+   }
    return;
   }
   scannerPollTimer=setTimeout(()=>pollScannerJob(scanId),3000);
@@ -1246,6 +1317,9 @@ async function loadLatestScannerJob(){
    if(job.state==="completed"){
     const report=await get("/api/v1/scanner/scans/"+encodeURIComponent(job.scan_id)+"/result",{timeoutMs:90000});
     renderScannerReport(report);
+    scannerActiveJobId=null;
+    const cooldown=await refreshScannerCooldown();
+    if(scannerAutoLoopEnabled){if(cooldown)scheduleNextScannerCycle(cooldown.active?cooldown.retry_after_seconds:0,cooldown.upstream_status);else stopScannerAutoLoop("Automatic scanning paused because provider cooldown could not be verified.");}
    }else if(["queued","running"].includes(job.state)){
     pollScannerJob(job.scan_id);
    }else{
@@ -1257,23 +1331,28 @@ async function loadLatestScannerJob(){
      scannerSetStatus(String(job.state||"unknown").toUpperCase());
      scannerMessage(job.error||"Latest scanner job is not active.");
     }
+    scannerActiveJobId=null;
+    const cooldown=await refreshScannerCooldown();
+    if(scannerAutoLoopEnabled){if(cooldown)scheduleNextScannerCycle(cooldown.active?cooldown.retry_after_seconds:0,cooldown.upstream_status);else stopScannerAutoLoop("Automatic scanning paused because provider cooldown could not be verified.");}
    }
   }else{
    scannerSetStatus("NO SCAN YET");
    scannerMessage("No saved scanner job is available. Start a scan only after owner access and provider permission are enabled.");
+   if(scannerAutoLoopEnabled){const cooldown=await refreshScannerCooldown();if(cooldown)scheduleNextScannerCycle(cooldown.active?cooldown.retry_after_seconds:0,cooldown.upstream_status);else stopScannerAutoLoop("Automatic scanning paused because provider cooldown could not be verified.");}
   }
  }catch(error){
   scannerSetStatus(error.status===404?"PRIVATE MODE REQUIRED":"SCANNER UNAVAILABLE");
   scannerMessage(error.message+" Scanner endpoints remain private and provider-permission gated.");
  }
 }
-async function startWholeMarketScan(){
+async function startWholeMarketScan(options={}){
  if(scannerRequestBusy||scannerActiveJobId)return;
  const button=$("scanner-run");
  const minVolume=Number($("scanner-min-volume")?.value||1_000_000);
  if(!Number.isFinite(minVolume)||minVolume<=0){scannerMessage("Enter a positive quote-volume threshold.");return;}
+ if(!options.automatic)setScannerAutoLoopEnabled(true);
  scannerRequestBusy=true;
- if(button){button.disabled=true;button.textContent="Starting scan…";}
+ if(button){button.disabled=true;button.textContent="Starting scan…";button.hidden=true;}
  scannerSetStatus("REQUESTING SCAN");
  scannerMessage("Submitting a private scan request. No provider call is made until the API accepts the job.");
  try{
@@ -1289,7 +1368,7 @@ async function startWholeMarketScan(){
   });
   scannerActiveJobId=job.scan_id;
   scannerSetStatus(String(job.state||"queued").toUpperCase());
-  scannerMessage("Scan accepted. Pair discovery and candle analysis will run in bounded batches.");
+  scannerMessage("One scan has been accepted. The Start button stays hidden until this job finishes.");
   pollScannerJob(job.scan_id);
  }catch(error){
   if(error.status===409&&error.detail?.active_scan?.scan_id){
@@ -1298,24 +1377,35 @@ async function startWholeMarketScan(){
    pollScannerJob(scannerActiveJobId);
   }else if(error.status===429){
    const retryAfter=Math.max(1,Number(error.retryAfterSeconds||0));
-   if(error.detail?.status==="provider_cooldown_active"){
-    const minutes=Math.max(1,Math.ceil(retryAfter/60));
-    scannerSetStatus("BINANCE COOLING DOWN");
-    scannerMessage("Binance Spot is temporarily restricted (HTTP "+(error.detail.upstream_status||"418")+"). No scan was queued or started. Check again in about "+minutes+" minutes; do not keep retrying while the cooldown is active.");
+   if(scannerAutoLoopEnabled){
+    scheduleNextScannerCycle(retryAfter,error.detail?.upstream_status||null);
+    scannerMessage("No scan was queued. Automatic mode will retry only after the provider cooldown plus 60 extra seconds.");
+   }else if(error.detail?.status==="provider_cooldown_active"){
+    beginScannerCooldown(retryAfter,error.detail.upstream_status||418);
+    scannerMessage("No scan was queued. The Start button will return after the cooldown.");
    }else{
+    beginScannerCooldown(retryAfter,null);
     scannerSetStatus("RATE LIMITED");
-    scannerMessage("The scanner start limit was reached. Retry in "+retryAfter+" seconds. No scan coverage is claimed.");
+    scannerMessage("The scan start limit was reached. The Start button will return after the cooldown. No scan coverage is claimed.");
    }
   }else{
    scannerSetStatus(error.status===404?"PRIVATE MODE REQUIRED":error.status===503?"PROVIDER ACCESS DISABLED":"REQUEST FAILED");
    scannerMessage(error.message+" No scan coverage is claimed.");
+   if(scannerAutoLoopEnabled){
+    if([401,403,404,503].includes(error.status))stopScannerAutoLoop("Automatic scanning paused because access or provider availability is not ready. Fix the issue before starting again.");
+    else scheduleNextScannerCycle(0,null);
+   }
   }
  }finally{
   scannerRequestBusy=false;
   if(button){button.disabled=false;button.textContent="Start whole-market scan ↗";}
+  if(scannerActiveJobId||scannerAutoLoopEnabled){setScannerStartVisible(false);}
+  else if(!scannerCooldownTimer){setScannerStartVisible(true);}
  }
 }
 if($("scanner-run"))$("scanner-run").addEventListener("click",startWholeMarketScan);
+if($("scanner-stop"))$("scanner-stop").addEventListener("click",()=>{stopScannerAutoLoop("Automatic scanning stopped. The current scan, if any, will finish, but no further scan will start.");refreshScannerCooldown();});
+if(scannerAutoLoopEnabled){setScannerAutoLoopEnabled(true);}
 
 
 let scannerBacktestBusy=false;

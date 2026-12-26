@@ -2331,6 +2331,32 @@ def stop_durable_scan_worker():
         _scan_job_worker.stop()
 
 
+@app.get("/api/v1/scanner/cooldown", tags=["market universe"])
+def get_scanner_provider_cooldown(response: Response):
+    """Expose the saved Spot provider cooldown so the UI can hide the start action."""
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
+        raise HTTPException(status_code=404, detail="Not found.")
+    store, _ = _ensure_scan_job_worker()
+    try:
+        cooldown = store.get_provider_cooldown("binance")
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail={
+            "status": "provider_cooldown_state_unavailable",
+            "message": "The saved Binance cooldown could not be checked.",
+        }) from exc
+    if not cooldown:
+        return {"active": False, "retry_after_seconds": 0, "provider": "binance_spot"}
+    remaining = max(0, (int(cooldown["cooldown_until_ms"]) - int(time.time() * 1000) + 999) // 1000)
+    return {
+        "active": remaining > 0,
+        "retry_after_seconds": remaining,
+        "upstream_status": cooldown.get("status_code"),
+        "provider": "binance_spot",
+    }
+
+
 @app.post("/api/v1/scanner/scan", tags=["market universe"], status_code=202)
 def create_scanner_job(
     request: Request,
