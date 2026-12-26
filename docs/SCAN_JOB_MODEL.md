@@ -1,6 +1,6 @@
 # SQLite-backed scanner jobs
 
-Status: **implemented in draft PR #143; SQLite job API, worker, checkpoints, idempotency and no-store response middleware are present. Exact-head CI is pending after the latest coverage-contract additions.**
+Status: **implemented in draft PR #143; SQLite job API, worker, checkpoints, idempotency and no-store response middleware are present. The reconciled branch has passed exact-head CI; latest coverage-contract changes are being re-tested.**
 
 The synchronous endpoints remain unchanged:
 - `POST /api/v1/research/universe/scan`
