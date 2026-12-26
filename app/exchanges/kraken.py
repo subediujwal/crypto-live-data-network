@@ -1,7 +1,7 @@
 """Kraken public Spot market-data adapter (no credentials required)."""
 from __future__ import annotations
 
-from app.provider_data_use import guarded_transport
+from app.provider_data_use import guarded_transport, require_provider_clearance
 
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
@@ -35,6 +35,7 @@ class KrakenAdapter:
             raise ExchangeDataError("Unable to reach Kraken public market-data host.") from exc
 
     def get_ticker(self, pair: str) -> dict:
+        require_provider_clearance("kraken", ExchangeDataError)
         normalized = pair.strip().upper()
         if not normalized.isalnum() or not 5 <= len(normalized) <= 30:
             raise ValueError("Use a Kraken pair such as XBTUSD or ETHUSD.")
