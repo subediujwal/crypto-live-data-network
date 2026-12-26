@@ -2377,11 +2377,6 @@ def create_scanner_job(
             "message": "Scanner provider access is disabled pending owner permission review.",
             "live_scan_performed": False,
         })
-    effective_request_weight_budget = (
-        request_weight_budget
-        if request_weight_budget is not None
-        else min(1_000, max(44, 42 + (6 * max_pairs)))
-    )
     request_key = request.headers.get("Idempotency-Key")
     if request_key is not None:
         request_key = request_key.strip()
@@ -2450,6 +2445,11 @@ def create_usdm_futures_scanner_job(
             ),
             "live_scan_performed": False,
         })
+    effective_request_weight_budget = (
+        request_weight_budget
+        if request_weight_budget is not None
+        else min(1_000, max(44, 42 + (6 * max_pairs)))
+    )
     _require_scanner_post_csrf(request)
     normalized_benchmark = benchmark_symbol.strip().upper()
     if not re.fullmatch(r"[A-Z0-9]{2,12}USDT", normalized_benchmark):
