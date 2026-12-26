@@ -366,7 +366,7 @@ def test_multi_timeframe_analysis_keeps_each_timeframe_separate(monkeypatch):
     response=client.get("/api/v1/analysis/multi-timeframe/BTCUSDT?limit=60")
     assert response.status_code == 200
     body=response.json()
-    assert [item["timeframe"] for item in body["timeframes"]] == ["1h","4h","1d"]
+    assert [item["timeframe"] for item in body["timeframes"]] == ["1h","4h","6h"]
     assert all(item["live_verified"] is False for item in body["timeframes"])
     assert all("analysis" in item for item in body["timeframes"])
     assert body["market_observation"]["live_verified"] is True
