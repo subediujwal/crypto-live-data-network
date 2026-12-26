@@ -1,0 +1,155 @@
+import pytest
+
+from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
+from app.provider_data_use import (
+    PROVIDER_CLEARANCE_ENV,
+    is_provider_cleared,
+    provider_clearance_report,
+)
+
+
+def test_every_provider_defaults_to_not_cleared(monkeypatch):
+    for env_name in PROVIDER_CLEARANCE_ENV.values():
+        monkeypatch.delenv(env_name, raising=False)
+    report = provider_clearance_report()
+    assert set(report) == set(PROVIDER_CLEARANCE_ENV)
+    assert all(item["cleared"] is False for item in report.values())
+    assert all(item["state"] == "not_cleared" for item in report.values())
+
+
+def test_uncleared_provider_never_calls_transport(monkeypatch):
+    monkeypatch.setenv("BINANCE_SPOT_DATA_USE_CLEARED", "false")
+    calls = []
+
+    def fake_transport(url, timeout):
+        calls.append(url)
+        return b'{"symbol":"BTCUSDT","price":"100"}'
+
+    adapter = BinanceSpotAdapter(http_get=fake_transport)
+    with pytest.raises(ExchangeDataError) as error:
+        adapter.get_price("BTCUSDT")
+
+    assert error.value.status_code == 451
+    assert calls == []
+
+
+def test_explicitly_cleared_provider_can_use_fake_transport(monkeypatch):
+    monkeypatch.setenv("BINANCE_SPOT_DATA_USE_CLEARED", "true")
+    adapter = BinanceSpotAdapter(
+        http_get=lambda url, timeout: b'{"symbol":"BTCUSDT","price":"100"}'
+    )
+    assert adapter.get_price("BTCUSDT")["price"] == "100"
+
+
+def test_connectivity_and_data_use_are_independent(monkeypatch):
+    monkeypatch.setenv("BINANCE_DATA_ACCESS_ENABLED", "true")
+    monkeypatch.setenv("BINANCE_SPOT_DATA_USE_CLEARED", "false")
+    assert is_provider_cleared("binance") is False
+    assert __import__("os").getenv("BINANCE_DATA_ACCESS_ENABLED") == "true"
+
+
+def test_api_cache_routes_are_blocked_when_provider_not_cleared(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    monkeypatch.setenv("COINLORE_DATA_USE_CLEARED", "false")
+    with TestClient(app) as client:
+        response = client.get("/api/v1/coins/top-market-cap-10000/status")
+    assert response.status_code == 451
+    assert response.json()["data_status"] == "blocked_by_policy"
+    assert response.json()["upstream_request_made"] is False
+
+
+def test_data_quality_discloses_enforced_clearance_state(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    monkeypatch.setenv("BYBIT_DATA_USE_CLEARED", "false")
+    with TestClient(app) as client:
+        response = client.get("/api/v1/data-quality")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["data_use_gate_enforced"] is True
+    assert payload["provider_data_use"]["bybit"]["state"] == "not_cleared"
+
+
+def test_coinlore_mcp_blocks_both_network_and_cached_research(monkeypatch):
+    import time
+    from app.exchanges.coinlore_mcp import CoinLoreMCPAdapter, CoinLoreMCPError
+
+    monkeypatch.setenv("COINLORE_DATA_USE_CLEARED", "false")
+    calls = []
+    adapter = CoinLoreMCPAdapter(
+        http_post=lambda *args: calls.append(args)
+    )
+    adapter._cache["1"] = (time.monotonic(), {"status": "available", "data": {"price": 1}})
+    with pytest.raises(CoinLoreMCPError) as error:
+        adapter.get_research("1")
+    assert error.value.status_code == 451
+    assert calls == []
+
+
+def test_combined_research_requires_identity_and_exchange_clearance(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    monkeypatch.setenv("BINANCE_SPOT_DATA_USE_CLEARED", "true")
+    monkeypatch.setenv("COINLORE_DATA_USE_CLEARED", "false")
+    with TestClient(app) as client:
+        response = client.get("/api/v1/coin-comparison/80/bitcoin?interval=1h")
+    assert response.status_code == 451
+    assert response.json()["data_status"] == "blocked_by_policy"
+    assert response.json()["providers"] == ["coinlore", "binance"]
+
+
+def test_data_quality_does_not_mislabel_coinlore_price_points_as_ohlcv(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    monkeypatch.setenv("COINLORE_DATA_USE_CLEARED", "false")
+    with TestClient(app) as client:
+        response = client.get("/api/v1/data-quality")
+    assert response.status_code == 200
+    source = next(item for item in response.json()["sources"] if item.get("provider") == "coinlore")
+    assert source["data_shape"]["daily_ohlcv"] is True
+    assert source["data_shape"]["intraday_ohlcv"] is False
+    assert source["data_shape"]["intraday_observations_are_ohlc"] is False
+    assert "not OHLCV candles" in " ".join(source["limitations"])
+    assert response.json()["provider_data_use"]["coinlore"]["state"] == "not_cleared"
+
+def test_shared_summary_cache_requires_clearance_for_every_possible_venue(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    monkeypatch.setenv("BINANCE_SPOT_DATA_USE_CLEARED", "true")
+    monkeypatch.setenv("BYBIT_DATA_USE_CLEARED", "false")
+    with TestClient(app) as client:
+        response = client.get("/api/v1/research/summary/BTCUSDT?interval=1h")
+    assert response.status_code == 451
+    assert response.json()["providers"] == ["binance", "bybit"]
+    assert response.json()["upstream_request_made"] is False
+
+
+def test_futures_research_requires_futures_clearance_not_spot_clearance(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    monkeypatch.setenv("BINANCE_SPOT_DATA_USE_CLEARED", "true")
+    monkeypatch.setenv("BINANCE_USDM_FUTURES_DATA_USE_CLEARED", "false")
+    with TestClient(app) as client:
+        response = client.get("/api/v1/research/binance-futures/BTCUSDT?interval=1h")
+    assert response.status_code == 451
+    assert response.json()["providers"] == ["binance_futures"]
+
+
+def test_top_market_cap_cache_requires_both_possible_aggregators(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    monkeypatch.setenv("COINPAPRIKA_DATA_USE_CLEARED", "true")
+    monkeypatch.setenv("COINLORE_DATA_USE_CLEARED", "false")
+    with TestClient(app) as client:
+        response = client.get("/api/v1/coins/top-market-cap")
+    assert response.status_code == 451
+    assert response.json()["providers"] == ["coinpaprika", "coinlore"]
+
