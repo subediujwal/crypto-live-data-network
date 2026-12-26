@@ -1,3 +1,14 @@
+# Private AI memory continuation — rebased branch
+
+- Fresh branch: `feat/private-ai-memory-workspace-rebased-20261226`, created from current scanner stack. This avoids stale PR #116's 133-ahead/260-behind base.
+- Ported encrypted GitHub store, API/router, no-store middleware, owner UI/JS/CSS, private-only request budgets and storage/API/frontend tests.
+- Security fixes beyond PR #116: preserve main's 5 failed auth attempts/60s (not 8); require explicit `AI_MEMORY_GITHUB_REPOSITORY`; reject `subediujwal/crypto-live-data-network` as the memory target; CORS now allows PATCH/DELETE and `X-CLDN-Memory-Request` for the configured dashboard origin, with preflight test.
+- Exact-head CI is pending; do not mark tests passed until it finishes. No secrets, private repo, memory write, Render env change, merge or deployment.
+- Owner prerequisite remains: create/approve a separate private GitHub repository; then configure fine-grained token + Fernet key in hosting dashboard only after review and explicit deployment approval. Do not paste secrets into chat.
+- Current auth throttle is process-local, 5 failed attempts/60s. Private mode protects the entire app. Provider data-use gates remain disabled.
+
+---
+
 ## Render Free durability (official docs checked)
 
 - https://render.com/docs/free confirms Free web-service filesystems are ephemeral and local SQLite is lost on restart/redeploy/spin-down; Free web services cannot attach persistent disks.
