@@ -70,6 +70,6 @@ def test_analyze_liquidity_shortlist_rejects_unsafe_limits():
     import pytest
 
     with pytest.raises(ValueError):
-        universe_pipeline.analyze_liquidity_shortlist([], fetch, max_candidates=11)
+        universe_pipeline.analyze_liquidity_shortlist([], fetch, max_candidates=501)
     with pytest.raises(ValueError):
         universe_pipeline.analyze_liquidity_shortlist([], fetch, max_workers=3)
