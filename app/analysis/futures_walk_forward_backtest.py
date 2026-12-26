@@ -58,7 +58,11 @@ def _validate_candles(candles: list[dict]) -> list[str]:
             continue
         opened = candle.get("open_time_ms")
         closed = candle.get("close_time_ms")
-        values = [_finite(candle.get(key)) for key in ("open", "high", "low", "close")]
+        raw_values = [candle.get(key) for key in ("open", "high", "low", "close")]
+        if any(isinstance(value, bool) or not isinstance(value, (int, float)) for value in raw_values):
+            errors.append(f"candle_{index}_ohlc_must_be_numeric")
+            continue
+        values = [_finite(value) for value in raw_values]
         if (isinstance(opened, bool) or not isinstance(opened, int)
                 or isinstance(closed, bool) or not isinstance(closed, int)
                 or any(value is None or value <= 0 for value in values)):
@@ -253,8 +257,13 @@ def run_usdm_futures_walk_forward_backtest(
                 "data_quality": {"completed_15m_candles": len(rows), "required_minimum": 100}}
 
     split = max(50, min(len(rows) - 2, int(len(rows) * (1 - out_of_sample_fraction))))
+    initial_equity = _finite(initial_equity)
     fee_bps = _finite(fee_bps_per_side)
     slip_bps = _finite(slippage_bps_per_side)
+    risk_per_trade = _finite(risk_per_trade)
+    stop_atr_multiple = _finite(stop_atr_multiple)
+    target_r_multiple = _finite(target_r_multiple)
+    out_of_sample_fraction = _finite(out_of_sample_fraction)
     train = _simulate(rows, 0, split, initial_equity, fee_bps, slip_bps,
                       risk_per_trade, stop_atr_multiple, target_r_multiple, max_hold_bars)
     # OOS equity starts at the original capital: in-sample results do not compound into test.
