@@ -13,12 +13,14 @@ def _scan():
             "received_at": "2026-12-26T00:00:01+00:00",
         },
         "venue_snapshot": {"received_at": "2026-12-26T00:00:02+00:00"},
-        "counts": {
-            "asset_symbols_with_spot_pair": 80,
-            "valid_trading_assets": 70,
-            "eligible_assets": 60,
+        "binance_pair_universe": {
+            "market_rows_received": 150,
+            "valid_market_rows": 140,
+            "active_spot_quote_markets": 100,
+            "eligible_pairs_discovered": 80,
+            "pairs_returned": 60,
+            "discovery_status": "complete",
         },
-        "thresholds": {"min_quote_volume": 1_000_000, "min_market_cap_usd": None},
     }
 
 
@@ -54,9 +56,9 @@ def test_first_pass_reports_only_measured_stages_and_nulls_unmeasured_stages():
     coverage = build_scan_coverage(_scan(), requested_limit=10_000, min_quote_volume=1_000_000)
     stages = coverage["coverage"]
     assert [stages[f"{i}_{name}"]["count"] for i, name in enumerate((
-        "discovered_global", "verified_identity", "mapped_to_exchange_market",
-        "valid_trading_pair", "liquidity_passed",
-    ), start=1)] == [120, 100, 80, 70, 60]
+        "discovered_market_rows", "valid_market_rows", "active_spot_quote_markets",
+        "eligible_pairs_discovered", "pairs_included_in_scan",
+    ), start=1)] == [150, 140, 100, 80, 60]
     for key in ("6_complete_candles", "7_successfully_analyzed",
                 "8_passed_final_verification", "9_eligible_research_setups"):
         assert stages[key]["count"] is None
@@ -103,7 +105,7 @@ def test_eligible_research_setup_requires_actual_eligibility_gate():
 
 def test_non_monotonic_stage_counts_fail_closed():
     scan = _scan()
-    scan["counts"]["valid_trading_assets"] = 85
+    scan["binance_pair_universe"]["valid_market_rows"] = 105
     import pytest
     with pytest.raises(ValueError, match="not monotonic"):
         build_scan_coverage(scan)
@@ -111,6 +113,6 @@ def test_non_monotonic_stage_counts_fail_closed():
 
 def test_boolean_and_invalid_stage_counts_are_unknown_not_zero():
     scan = _scan()
-    scan["asset_universe"]["raw_asset_row_count"] = True
+    scan["binance_pair_universe"]["market_rows_received"] = True
     coverage = build_scan_coverage(scan)
     assert coverage["coverage"]["1_discovered_global"]["count"] is None
