@@ -53,6 +53,13 @@ The API returns venue-specific records. Planned sources or features are not repr
 - Coinbase candle responses contain OHLCV, open_time, calculated close_time and service received_at. They remain live_verified=false because candle bucket times are not latest-trade event timestamps. The latest chart window refreshes every 30 seconds while visible; refresh requests do not overlap and outdated responses are discarded/queued.
 - Technical analysis remains on Binance Spot and is not silently switched by the chart source. Binance failures must remain visible as degraded analysis, not be substituted with Coinbase data without a separate source label.
 
+## Coin vs Bitcoin comparison
+- `GET /api/v1/coin-comparison/{coin_id}/bitcoin?interval=1h` accepts only the exact supported CoinLore numeric IDs or CoinPaprika slugs in `docs/COIN_IDENTITY_MAPPING.md`. The API verifies exact CoinLore ID/name/symbol identity and uses the explicit Binance Spot USDT pair; it never guesses a pair from a ticker.
+- Coin and BTC candles both come from Binance Spot, use one exchange server-time reference, completed candles and exact UTC open-time synchronization. Historical gaps split the series; only the latest contiguous run drives calculations, and the complete synchronized series retains gap diagnostics.
+- Relative-return status is independent of Pearson status. Relative return requires a complete horizon window; Pearson needs at least 20 paired returns. Statuses include `unavailable_for_interval`, `insufficient_history`, and `insufficient_sample`. A 1h horizon is unavailable on 4h/1d candles; 7d daily returns can be available with seven observations while 7d correlation is still insufficient-sample.
+- 7d and 30d requested horizons use completed daily candles rather than native 7d/30d venue candles. The endpoint includes source/receipt timestamps, freshness, continuous-run counts, observed gaps, horizon sample counts, Wilder RSI, volatility and a 0–100 evidence-weight score that is not a probability of profit.
+- No unsupported asset mapping, stale comparison score, exchange fallback, order endpoint, or automated trading is permitted. Provider identity failures fail closed; provider failures return unavailable.
+
 ## Analysis
 `GET /api/v1/analysis/binance/{symbol}?interval=1h&limit=100` returns indicators and methodology for the exact candle window used. It is descriptive, not predictive or a trading recommendation.
 
