@@ -86,11 +86,9 @@ class PostgresScanJobStore(ScanJobStore):
         if parsed.hostname in local_hosts and os.getenv("APP_ENV") != "test":
             raise RuntimeError("Local PostgreSQL URLs are allowed only with APP_ENV=test.")
         if parsed.hostname not in local_hosts:
-            query = parsed.query.lower()
             ssl_modes = parse_qs(parsed.query).get("sslmode", [])
             if not ssl_modes or ssl_modes[-1].lower() not in {"require", "verify-ca", "verify-full"}:
                 raise RuntimeError("Remote PostgreSQL connections must explicitly require TLS (sslmode=require or stronger).")
-                raise RuntimeError("Remote PostgreSQL connections must explicitly require TLS (sslmode=require).")
         self._lock = threading.RLock()
         self._connections = threading.BoundedSemaphore(5)
         self.database_path = None
