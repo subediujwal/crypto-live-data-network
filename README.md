@@ -80,7 +80,7 @@ The existing Render Web Service is on the Free plan. Free-tier sleep behavior, q
 
 ## Binance cooldown and scanner auto-loop
 
-Binance Retry-After is parsed as seconds or an HTTP date and provider cooldown state is persisted in the scan-job store across service restarts. If Binance omits Retry-After, the adapter uses conservative defaults: 120 seconds for HTTP 418, 60 seconds for 429, and 300 seconds for 403/451. While cooldown is active, further Binance requests are suppressed.
+Binance Retry-After is parsed as seconds or an HTTP date and provider cooldown state is written to the configured scan-job store. This can survive an application-process restart only while the SQLite database file itself survives. Render's default Free filesystem is ephemeral, so cooldown state is not guaranteed to survive an instance restart, spin-down, or redeploy; durable cross-instance protection requires an owner-approved persistent store, which is not configured. If an attached store cannot be read, Binance access fails closed with HTTP 503. If Binance omits Retry-After, the adapter uses conservative defaults: 120 seconds for HTTP 418, 60 seconds for 429, and 300 seconds for 403/451. While a recorded cooldown is active, further Binance requests are suppressed.
 
 The scanner's opt-in automatic loop waits for the provider cooldown to expire plus an additional 60-second safety buffer. It exposes a Stop control and pauses if cooldown state cannot be verified. These controls reduce repeated requests; they do not guarantee that Binance will unblock a Render IP or make a live scan available.
 
