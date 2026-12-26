@@ -635,6 +635,9 @@ test("USD-M Futures dashboard has one manually initiated top-50/top-100 scanner 
   assert.match(source, /Date\.now\(\)-startedAt>20\*60\*1000/);
   assert.match(source, /signal_status==="candidate"/);
   assert.match(source, /signal_status==="wait"/);
+  assert.match(source, /const waitsList=rows\.filter\(row=>row\.signal_status==="wait"\)/);
+  assert.match(source, /const unavailableList=rows\.filter\(row=>row\.signal_status==="unavailable"\)/);
+  assert.match(source, /futures-scan-unavailable-list/);
   assert.match(source, /unavailable/);
   assert.match(source, /No candidate is fabricated/);
   assert.doesNotMatch(source, /setInterval\s*\(/, "polling must be bounded and tied to a manually started scan");
