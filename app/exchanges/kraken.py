@@ -1,6 +1,8 @@
 """Kraken public Spot market-data adapter (no credentials required)."""
 from __future__ import annotations
 
+from app.provider_data_use import guarded_transport
+
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 import json
@@ -17,7 +19,7 @@ class KrakenAdapter:
     base_url = "https://api.kraken.com/0/public"
 
     def __init__(self, http_get=None, timeout_seconds: float = 6.0):
-        self._http_get = http_get or self._default_http_get
+        self._http_get = guarded_transport("kraken", http_get or self._default_http_get, ExchangeDataError)
         self.timeout_seconds = timeout_seconds
 
     @staticmethod
