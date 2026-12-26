@@ -134,7 +134,7 @@ A resumable job design can use Postgres as the queue and checkpoint store while 
 
 ## Test and release status
 
-- Latest exact-head GitHub Actions run: **51874465581**, commit `4176a2a475d727d47374e813e971563650d167f6`, conclusion **success**.
+- Latest exact-head GitHub Actions run: **51874600810**, commit `4176a2a475d727d47374e813e971563650d167f6`, conclusion **success**.
 - Backend pytest: **330 passed, 1 warning** (Starlette's existing httpx/TestClient deprecation warning).
 - Frontend market-data regressions: **28 passed, 0 failed**.
 - Frontend JavaScript syntax check (`node --check app/web/app.js`): **passed**.
