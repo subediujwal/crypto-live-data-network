@@ -125,6 +125,8 @@ def test_worker_periodically_recovers_job_that_becomes_stale_after_startup(tmp_p
     store = ScanJobStore(str(tmp_path / "late-recovery.sqlite3"))
     job, _ = store.create_or_get({"universe_limit": 25})
     store.claim_next()  # Simulate a worker that died just before this process starts.
+    with store._connect() as db:
+        db.execute("UPDATE scan_jobs SET heartbeat_at_unix=? WHERE scan_id=?", (time.time() - 0.5, job["scan_id"]))
     completed = threading.Event()
 
     def runner(payload, checkpoint, save_checkpoint):
@@ -135,7 +137,7 @@ def test_worker_periodically_recovers_job_that_becomes_stale_after_startup(tmp_p
         store,
         runner,
         recovery_interval_seconds=0.01,
-        stale_after_seconds=0,
+        stale_after_seconds=1,
     )
     worker.start()
     try:
