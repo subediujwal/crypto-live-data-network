@@ -1,3 +1,18 @@
+## 2026-12-26 — Futures scanner consolidation and continuous loop
+
+- [x] Confirm current main already includes the private USD-M Futures scanner job, signal pipeline, dashboard, new-tab Futures chart links, backtester and request-weight budget.
+- [x] Close duplicate/obsolete Futures PRs #160, #170, #171, #172, #175 and #199 with evidence-based reasons.
+- [x] Add persisted Futures cooldown read endpoint, gated by private mode and both Futures flags, with no upstream request.
+- [x] Add one-click continuous Futures scan loop with explicit Stop and persisted cooldown + 60-second safety buffer.
+- [x] Fail closed if cooldown/storage/provider gate cannot be verified; do not auto-start on page load.
+- [x] Correct same-origin CSRF handling while retaining the allowlist for cross-origin dashboard requests.
+- [x] Exact code-head Actions Tests run 51963905141 passed: 663 backend, 6 skipped, 5 warnings; 53 coin-comparison; 46 frontend; JavaScript syntax passed.
+- [x] PostgreSQL migration run 51963895259 passed; no schema changes in this feature.
+- [ ] Open draft PR stacked on #235 and obtain owner review; do not merge or deploy without explicit approval.
+- [ ] Live Futures scanning remains disabled until written data-use/hosting clearance and explicit owner flag enablement; no live provider request has been made.
+
+---
+
 ## 2026-12-26 — SQLite recovery final verification
 
 - [x] Reconciled the repair branch directly on latest main and preserved PR #234 one-tap scanner changes.
