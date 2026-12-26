@@ -1,0 +1,411 @@
+"""Bounded, evidence-gated Binance USD-M Futures whole-market scanner.
+
+Only public exchange metadata, 24h tickers and completed klines are used.
+No account endpoints, order endpoints, provider rotation or trade execution.
+"""
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from copy import deepcopy
+from datetime import datetime, timezone
+import math
+import threading
+import time
+from urllib.parse import urlencode
+
+from app.analysis.indicators import analyze_candles
+
+TIMEFRAMES = ("15m", "1h", "4h")
+INTERVAL_MS = {"15m": 900_000, "1h": 3_600_000, "4h": 14_400_000}
+DEFAULT_LIMIT = 50
+MAX_LIMIT = 100
+CANDLE_LIMIT = 200
+MAX_WORKERS = 3
+CACHE_TTL_SECONDS = 60
+MAX_SCAN_SECONDS = 90
+RESTRICTED_STATUSES = {403, 418, 429, 451}
+
+
+def _number(value):
+    if value is None or isinstance(value, bool):
+        return None
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return parsed if math.isfinite(parsed) else None
+
+
+def _iso(ms):
+    try:
+        return datetime.fromtimestamp(int(ms) / 1000, timezone.utc).isoformat()
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
+
+
+def _utc_now():
+    return datetime.now(timezone.utc)
+
+
+class BinanceFuturesSignalScanner:
+    """Synchronous scanner with bounded concurrency and a process-local cache."""
+
+    def __init__(self, adapter, *, clock=None, max_workers=MAX_WORKERS):
+        if not 1 <= int(max_workers) <= MAX_WORKERS:
+            raise ValueError(f"max_workers must be between 1 and {MAX_WORKERS}")
+        self.adapter = adapter
+        self.clock = clock or _utc_now
+        self.max_workers = int(max_workers)
+        self._lock = threading.Lock()
+        self._cache = None
+        self._cached_at = 0.0
+        self._cooldown_status = None
+        self._cooldown_until = 0.0
+
+    def _get(self, path, params=None):
+        if self._cooldown_until > time.monotonic():
+            remaining = max(1, math.ceil(self._cooldown_until - time.monotonic()))
+            raise RuntimeError(f"Binance Futures scan paused after HTTP {self._cooldown_status}; retry in {remaining}s.")
+        try:
+            payload, url = self.adapter._get_json(path, params)
+            return payload, url
+        except Exception as exc:
+            status = getattr(exc, "status_code", None)
+            if status in RESTRICTED_STATUSES:
+                retry = _number(getattr(exc, "retry_after", None)) or (300 if status in (403, 451) else 60)
+                self._cooldown_until = time.monotonic() + min(86400, max(1, retry))
+                self._cooldown_status = status
+            raise
+
+    @staticmethod
+    def _discover(markets, tickers, *, server_time_ms=None):
+        if not isinstance(markets, dict) or not isinstance(markets.get("symbols"), list):
+            raise ValueError("Binance exchangeInfo response is malformed.")
+        if not isinstance(tickers, list):
+            raise ValueError("Binance 24h ticker response is malformed.")
+        market_rows = {}
+        duplicates = set()
+        for row in markets["symbols"]:
+            if not isinstance(row, dict):
+                continue
+            symbol = row.get("symbol")
+            if not isinstance(symbol, str) or not symbol.strip():
+                continue
+            symbol = symbol.strip().upper()
+            if row.get("contractType") != "PERPETUAL" or row.get("quoteAsset") != "USDT" or row.get("status") != "TRADING":
+                continue
+            if symbol in market_rows or symbol in duplicates:
+                market_rows.pop(symbol, None)
+                duplicates.add(symbol)
+                continue
+            market_rows[symbol] = row
+        ticker_rows = {}
+        duplicate_tickers = set()
+        for row in tickers:
+            if not isinstance(row, dict):
+                continue
+            symbol = row.get("symbol")
+            volume = _number(row.get("quoteVolume"))
+            if not isinstance(symbol, str) or volume is None or volume < 0:
+                continue
+            symbol = symbol.strip().upper()
+            if symbol in duplicate_tickers:
+                continue
+            if symbol in ticker_rows:
+                ticker_rows.pop(symbol, None)
+                duplicate_tickers.add(symbol)
+                continue
+            if server_time_ms is not None:
+                close_time = row.get("closeTime")
+                if isinstance(close_time, bool) or not isinstance(close_time, (int, float)):
+                    continue
+                age = server_time_ms - int(close_time)
+                if age < -5_000 or age > 120_000:
+                    continue
+            ticker_rows[symbol] = {**row, "_quote_volume": volume}
+        eligible = []
+        for symbol, market in market_rows.items():
+            ticker = ticker_rows.get(symbol)
+            if ticker is None or symbol in duplicate_tickers:
+                continue
+            price = _number(ticker.get("lastPrice"))
+            if price is None or price <= 0:
+                continue
+            eligible.append({
+                "symbol": symbol,
+                "base_asset": market.get("baseAsset"),
+                "quote_asset": "USDT",
+                "quote_volume_24h": ticker["_quote_volume"],
+                "last_price": price,
+                "ticker_close_time": ticker.get("closeTime"),
+            })
+        eligible.sort(key=lambda item: (-item["quote_volume_24h"], item["symbol"]))
+        return eligible, len(duplicates), len(duplicate_tickers)
+
+    @staticmethod
+    def _validate_candles(rows, *, symbol, timeframe, server_time_ms, received_at):
+        interval = INTERVAL_MS[timeframe]
+        if not isinstance(rows, list):
+            raise ValueError("Kline response must be a list.")
+        candles = []
+        seen = set()
+        for row in rows:
+            if not isinstance(row, list) or len(row) < 12:
+                raise ValueError("Malformed kline row.")
+            try:
+                opened, closed = int(row[0]), int(row[6])
+            except (TypeError, ValueError, OverflowError):
+                raise ValueError("Invalid kline timestamps.")
+            if opened in seen:
+                raise ValueError("Duplicate candle timestamp.")
+            seen.add(opened)
+            if opened % interval != 0 or closed != opened + interval - 1:
+                raise ValueError("Candle interval boundaries are misaligned.")
+            if closed >= server_time_ms:
+                continue
+            values = [_number(row[i]) for i in (1, 2, 3, 4, 5)]
+            if any(value is None for value in values):
+                raise ValueError("Candle contains malformed OHLCV.")
+            op, high, low, close, volume = values
+            if min(op, high, low, close) <= 0 or volume < 0 or high < max(op, close, low) or low > min(op, close, high):
+                raise ValueError("Candle OHLCV integrity check failed.")
+            candles.append({
+                "open": op, "high": high, "low": low, "close": close,
+                "volume": volume, "open_time_ms": opened, "close_time_ms": closed,
+                "open_time": _iso(opened), "close_time": _iso(closed), "is_closed": True,
+            })
+        candles.sort(key=lambda item: item["open_time_ms"])
+        if len(candles) < CANDLE_LIMIT:
+            raise ValueError(f"Insufficient completed history: {len(candles)}/{CANDLE_LIMIT} candles.")
+        for previous, current in zip(candles, candles[1:]):
+            if current["open_time_ms"] - previous["open_time_ms"] != interval:
+                raise ValueError("Candle sequence contains a gap or overlap.")
+        age_ms = int(received_at.timestamp() * 1000) - candles[-1]["close_time_ms"]
+        if age_ms < -5000 or age_ms > interval * 2:
+            raise ValueError(f"Latest completed candle is stale or future-dated ({age_ms} ms).")
+        return candles, age_ms
+
+    @staticmethod
+    def _timeframe_analysis(candles):
+        metrics = analyze_candles(candles)
+        closes = [item["close"] for item in candles]
+        volumes = [item["volume"] for item in candles]
+        prior = volumes[-21:-1]
+        avg_volume = sum(prior) / len(prior) if prior else 0
+        relative_volume = volumes[-1] / avg_volume if avg_volume > 0 else None
+        ema20, ema50 = metrics["ema_20"], metrics["ema_50"]
+        bullish = closes[-1] > ema20 > ema50
+        bearish = closes[-1] < ema20 < ema50
+        macd_bull = metrics["macd_histogram"] > 0
+        macd_bear = metrics["macd_histogram"] < 0
+        rsi = metrics["rsi_14"]
+        direction = "bullish" if bullish and macd_bull and 50 <= rsi < 75 else "bearish" if bearish and macd_bear and 25 < rsi <= 50 else "neutral"
+        return {
+            "direction": direction, "close": closes[-1], "rsi_14": rsi,
+            "macd": metrics["macd"], "macd_signal": metrics["macd_signal"],
+            "macd_histogram": metrics["macd_histogram"],
+            "ema_20": ema20, "ema_50": ema50,
+            "relative_volume": relative_volume,
+            "atr_14": metrics["atr_14"], "breakout": metrics["breakout"],
+            "market_structure": metrics["market_structure"],
+            "source_timestamp": _iso(candles[-1]["close_time_ms"]),
+            "candle_count": len(candles),
+        }
+
+    @staticmethod
+    def _signal(timeframes):
+        directions = [timeframes.get(frame, {}).get("analysis", {}).get("direction") for frame in TIMEFRAMES]
+        valid = all(direction in {"bullish", "bearish", "neutral"} for direction in directions)
+        components = {}
+        if not valid:
+            return {"direction": "INSUFFICIENT_DATA", "score": None, "components": {}, "reason": "One or more required timeframes failed validation."}
+        bullish_count, bearish_count = directions.count("bullish"), directions.count("bearish")
+        for direction in ("bullish", "bearish"):
+            trend = directions.count(direction) / 3 * 40
+            momentum = sum(
+                1 for frame in TIMEFRAMES
+                if timeframes[frame]["analysis"]["direction"] == direction
+            ) / 3 * 30
+            volume = sum(
+                min(1.0, (timeframes[frame]["analysis"].get("relative_volume") or 0) / 1.5)
+                for frame in TIMEFRAMES
+            ) / 3 * 20
+            components[direction] = round(trend + momentum + volume, 2)
+        chosen = "bullish" if bullish_count == 3 else "bearish" if bearish_count == 3 else None
+        chosen_score = components.get(chosen, 0) if chosen else 0
+        volume_ok = all(
+            (timeframes[frame]["analysis"].get("relative_volume") or 0) >= 0.8
+            for frame in TIMEFRAMES
+        )
+        if chosen and chosen_score >= 75 and volume_ok:
+            return {
+                "direction": "BUY" if chosen == "bullish" else "SELL",
+                "score": chosen_score, "components": components,
+                "reason": "All three completed timeframes agree, momentum is aligned, and relative volume clears the minimum.",
+            }
+        return {
+            "direction": "WAIT", "score": max(components.values()) if components else 0,
+            "components": components,
+            "reason": "Required 15m/1h/4h alignment and volume conditions are not all satisfied.",
+        }
+
+    def _scan_one(self, candidate, server_time_ms):
+        symbol = candidate["symbol"]
+        timeframes = {}
+        for timeframe in TIMEFRAMES:
+            try:
+                payload, url = self._get("/fapi/v1/klines", {
+                    "symbol": symbol, "interval": timeframe, "limit": CANDLE_LIMIT,
+                })
+                received = self.clock()
+                candles, age_ms = self._validate_candles(
+                    payload, symbol=symbol, timeframe=timeframe,
+                    server_time_ms=server_time_ms, received_at=received,
+                )
+                analysis = self._timeframe_analysis(candles)
+                timeframes[timeframe] = {
+                    "status": "complete", "source": self.adapter.source,
+                    "source_url": url, "received_at": received.isoformat(),
+                    "source_timestamp": analysis["source_timestamp"],
+                    "data_age_ms": age_ms, "analysis": analysis,
+                }
+            except Exception as exc:
+                status = getattr(exc, "status_code", None)
+                timeframes[timeframe] = {
+                    "status": "unavailable", "error": str(exc),
+                    "upstream_status": status,
+                }
+                if status in RESTRICTED_STATUSES:
+                    raise
+        signal = self._signal(timeframes)
+        return {
+            **candidate, "exchange": "Binance", "market_type": "USD-M Futures USDT perpetual",
+            "timeframes": timeframes, "signal": signal["direction"],
+            "evidence_score": signal["score"], "score_components": signal["components"],
+            "signal_reason": signal["reason"],
+        }
+
+    def scan(self, limit=DEFAULT_LIMIT, *, force=False):
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAX_LIMIT:
+            raise ValueError(f"limit must be between 1 and {MAX_LIMIT}")
+        with self._lock:
+            now_mono = time.monotonic()
+            if not force and self._cache is not None and now_mono - self._cached_at < CACHE_TTL_SECONDS:
+                cached = deepcopy(self._cache)
+                cached["cache_status"] = "cached"
+                cached["cache_age_seconds"] = round(now_mono - self._cached_at, 2)
+                return cached
+            started = self.clock()
+            scan_id = started.strftime("%Y%m%dT%H%M%S%fZ")
+            try:
+                server, _ = self._get("/fapi/v1/time")
+                server_time_ms = int(server["serverTime"])
+                server_received = self.clock()
+                if abs(int(server_received.timestamp() * 1000) - server_time_ms) > 30_000:
+                    raise ValueError("Binance server-time sample is stale or outside allowed clock skew.")
+                market_info, _ = self._get("/fapi/v1/exchangeInfo")
+                tickers, ticker_url = self._get("/fapi/v1/ticker/24hr")
+                eligible, duplicate_markets, duplicate_tickers = self._discover(market_info, tickers, server_time_ms=server_time_ms)
+            except Exception as exc:
+                finished = self.clock()
+                status = getattr(exc, "status_code", None)
+                result = {
+                    "schema_version": "1.0", "scan_id": scan_id,
+                    "status": "unavailable", "started_at": started.isoformat(),
+                    "completed_at": finished.isoformat(), "source": self.adapter.source,
+                    "requested_symbol_count": limit, "eligible_symbol_count": 0,
+                    "scanned_symbol_count": 0, "failed_symbol_count": 0,
+                    "coverage_pct": 0.0, "results": [],
+                    "provider_restriction": {"active": status in RESTRICTED_STATUSES, "http_status": status},
+                    "error": str(exc), "cache_status": "not_cached",
+                }
+                return result
+
+            selected = eligible[:limit]
+            results, failures = [], []
+            restricted = None
+            # Only three concurrent kline requests are ever in flight. Each symbol
+            # is analysed only after all required intervals have been retrieved.
+            for offset in range(0, len(selected), 1):
+                if restricted:
+                    break
+                if time.monotonic() - now_mono >= MAX_SCAN_SECONDS:
+                    failures.append({"error": "Scan time budget exhausted; remaining symbols were not requested."})
+                    break
+                candidate = selected[offset]
+                try:
+                    with ThreadPoolExecutor(max_workers=self.max_workers) as pool:
+                        futures = {
+                            pool.submit(self._fetch_one_timeframe, candidate["symbol"], frame, server_time_ms): frame
+                            for frame in TIMEFRAMES
+                        }
+                        tf_rows = {}
+                        for future in as_completed(futures):
+                            frame = futures[future]
+                            try:
+                                tf_rows[frame] = future.result()
+                            except Exception as exc:
+                                status = getattr(exc, "status_code", None)
+                                tf_rows[frame] = {"status": "unavailable", "error": str(exc), "upstream_status": status}
+                                if status in RESTRICTED_STATUSES:
+                                    restricted = {"active": True, "http_status": status, "message": "Scanning stopped; Binance restriction is honored without provider rotation."}
+                    if restricted:
+                        row = self._assemble_from_timeframes(candidate, tf_rows)
+                        results.append(row)
+                        break
+                    results.append(self._assemble_from_timeframes(candidate, tf_rows))
+                except Exception as exc:
+                    failures.append({"symbol": candidate["symbol"], "error": str(exc)})
+            scanned = sum(1 for item in results if all(
+                item["timeframes"].get(frame, {}).get("status") == "complete" for frame in TIMEFRAMES
+            ))
+            failed = max(0, len(selected) - scanned)
+            finished = self.clock()
+            requested = len(selected)
+            status = "completed" if scanned == requested and not restricted and not failures else "partial" if scanned > 0 else "unavailable"
+            result = {
+                "schema_version": "1.0", "scan_id": scan_id, "status": status,
+                "started_at": started.isoformat(), "completed_at": finished.isoformat(),
+                "source": self.adapter.source, "exchange": "Binance",
+                "market_type": "USD-M Futures USDT perpetual",
+                "requested_symbol_count": limit, "eligible_symbol_count": len(eligible),
+                "selected_symbol_count": len(selected), "scanned_symbol_count": scanned, "attempted_symbol_count": len(results),
+                "failed_symbol_count": failed, "coverage_pct": round(scanned / requested * 100, 2) if requested else 0,
+                "signal_counts": {key: sum(1 for item in results if item["signal"] == key) for key in ("BUY", "SELL", "WAIT", "INSUFFICIENT_DATA", "UNAVAILABLE")},
+                "results": sorted(results, key=lambda item: (item["signal"] not in ("BUY", "SELL"), -(item.get("evidence_score") or 0), -item["quote_volume_24h"])),
+                "errors": failures, "provider_restriction": restricted or {"active": False, "http_status": None},
+                "cache_status": "fresh", "cache_age_seconds": 0,
+                "limitations": [
+                    "This is a synchronous, bounded, process-local scan; Render Free restarts clear its cache and cooldown.",
+                    "The request uses Binance USD-M Futures public endpoints only; it never rotates providers to bypass restrictions.",
+                    "Scores are heuristic evidence rankings, not probabilities of profit.",
+                    "Funding/open-interest enrichment and conditional trade levels are intentionally omitted from the first-pass scanner.",
+                    "A complete scan means every selected market returned validated candles on all three required timeframes; BUY/SELL additionally requires full directional alignment.",
+                ],
+            }
+            self._cache, self._cached_at = deepcopy(result), time.monotonic()
+            return result
+
+    def _fetch_one_timeframe(self, symbol, timeframe, server_time_ms):
+        payload, url = self._get("/fapi/v1/klines", {"symbol": symbol, "interval": timeframe, "limit": CANDLE_LIMIT})
+        received = self.clock()
+        candles, age_ms = self._validate_candles(payload, symbol=symbol, timeframe=timeframe, server_time_ms=server_time_ms, received_at=received)
+        analysis = self._timeframe_analysis(candles)
+        return {
+            "status": "complete", "source": self.adapter.source, "source_url": url,
+            "received_at": received.isoformat(), "source_timestamp": analysis["source_timestamp"],
+            "data_age_ms": age_ms, "analysis": analysis,
+        }
+
+    def _assemble_from_timeframes(self, candidate, rows):
+        timeframes = {
+            frame: rows.get(frame, {"status": "unavailable", "error": "No timeframe result."})
+            for frame in TIMEFRAMES
+        }
+        signal = self._signal(timeframes)
+        return {
+            **candidate, "exchange": "Binance", "market_type": "USD-M Futures USDT perpetual",
+            "timeframes": timeframes, "signal": signal["direction"],
+            "evidence_score": signal["score"], "score_components": signal["components"],
+            "signal_reason": signal["reason"],
+        }

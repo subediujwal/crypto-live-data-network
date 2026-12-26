@@ -908,3 +908,50 @@ async function loadChart(){
 }
 const coinMatch=window.location.pathname.match(/^\/coin\/([A-Z0-9]{5,20})$/i);if(coinMatch){document.body.dataset.view="chart";$("chart-symbol").value=coinMatch[1].toUpperCase();}function updateCoinPageLink(){const symbol=$("chart-symbol").value.trim().toUpperCase();$("coin-page-link").href="/coin/"+encodeURIComponent(symbol);}updateCoinPageLink();$("chart-symbol").addEventListener("input",updateCoinPageLink);$("chart-interval").addEventListener("change",loadChart);$("symbol-apply").addEventListener("click",()=>{loadChart();loadAnalysis();});$("chart-symbol").addEventListener("keydown",event=>{if(event.key==="Enter"){loadChart();loadAnalysis();}});window.addEventListener("resize",()=>{if(document.body.dataset.view==="chart"&&$("chart-interval"))loadChart();});if(coinMatch&&document.body.dataset.view==="chart")loadChart();if(coinMatch&&document.body.dataset.view==="analysis")loadAnalysis();
 if(!document.body.dataset.view){loadHealth();loadPrices();loadTopCoins();}
+
+/* User-triggered USD-M Futures scanner; intentionally not auto-started on page load. */
+let futuresScanReport=null;
+function futuresAgeLabel(ms){
+ const value=Number(ms);
+ return Number.isFinite(value)&&value>=0?(value<60000?Math.round(value/1000)+"s":Math.round(value/60000)+"m"):"age unavailable";
+}
+function renderFuturesScan(){
+ const report=futuresScanReport;
+ if(!report)return;
+ $("futures-scan-eligible").textContent=String(report.eligible_symbol_count??"—");
+ $("futures-scan-scanned").textContent=String(report.scanned_symbol_count??0)+" / "+String(report.selected_symbol_count??report.requested_symbol_count??"—");
+ $("futures-scan-coverage").textContent=(Number(report.coverage_pct)||0).toFixed(1)+"%";
+ const counts=report.signal_counts||{};
+ $("futures-scan-counts").textContent=[counts.BUY||0,counts.SELL||0,counts.WAIT||0].join(" / ");
+ const restriction=report.provider_restriction?.active?" · Binance restriction HTTP "+safe(report.provider_restriction.http_status)+"; requests stopped.":"";
+ $("futures-scan-status").textContent=String(report.status||"unknown").toUpperCase()+" · "+safe(report.started_at||"start unavailable")+" → "+safe(report.completed_at||"completion unavailable")+" · "+safe(report.cache_status||"cache unknown")+restriction;
+ const filter=$("futures-scan-filter").value,sort=$("futures-scan-sort").value;
+ let rows=Array.isArray(report.results)?report.results.slice():[];
+ if(filter!=="ALL")rows=rows.filter(row=>row.signal===filter);
+ if(sort==="volume")rows.sort((a,b)=>(Number(b.quote_volume_24h)||0)-(Number(a.quote_volume_24h)||0));
+ if(sort==="score")rows.sort((a,b)=>(Number(b.evidence_score)||0)-(Number(a.evidence_score)||0));
+ if(!rows.length){$("futures-scan-results").innerHTML='<p class="home-empty">No results match this filter. Check coverage and provider status above.</p>';return;}
+ $("futures-scan-results").innerHTML=rows.map(row=>{
+  const timeframe=frame=>{const item=row.timeframes?.[frame];const a=item?.analysis||{};return '<div><b>'+frame+'</b><span>'+safe(a.direction||item?.status||"unavailable")+'</span><small>RSI '+(Number.isFinite(Number(a.rsi_14))?Number(a.rsi_14).toFixed(1):"—")+' · MACD '+(Number.isFinite(Number(a.macd_histogram))?Number(a.macd_histogram).toPrecision(4):"—")+' · RV '+(Number.isFinite(Number(a.relative_volume))?Number(a.relative_volume).toFixed(2)+"x":"—")+'</small><small>Age '+futuresAgeLabel(item?.data_age_ms)+'</small></div>';};
+  const signal=String(row.signal||"INSUFFICIENT_DATA");
+  const price=Number.isFinite(Number(row.last_price))?fmt(row.last_price,"USDT"):"—";
+  const volume=Number.isFinite(Number(row.quote_volume_24h))?new Intl.NumberFormat("en-US",{notation:"compact",maximumFractionDigits:2}).format(row.quote_volume_24h)+" USDT":"—";
+  return '<article class="futures-signal-card"><div class="futures-signal-head"><div><b>'+safe(row.symbol)+'</b><small>Binance USD-M Futures · '+safe(row.market_type||"USDT perpetual")+'</small></div><span class="futures-signal-state '+signal.toLowerCase()+'">'+safe(signal)+'</span></div><div class="futures-signal-price"><strong>'+price+'</strong><span>24h quote volume '+volume+'</span><span>Evidence score '+(Number.isFinite(Number(row.evidence_score))?Number(row.evidence_score).toFixed(1):"—")+'</span></div><div class="futures-signal-timeframes">'+timeframe("15m")+timeframe("1h")+timeframe("4h")+'</div><p>'+safe(row.signal_reason||"No signal explanation returned.")+'</p></article>';
+ }).join("");
+}
+async function runFuturesSignalScan(){
+ const button=$("futures-scan-run");if(!button||button.disabled)return;
+ button.disabled=true;button.textContent="Scanning…";
+ $("futures-scan-status").textContent="Requesting exchange metadata and completed candles. No estimated progress percentage is displayed.";
+ $("futures-scan-results").innerHTML='<p class="home-empty">Scanning the selected Futures universe. Results will appear when the bounded request completes.</p>';
+ try{
+  futuresScanReport=await get("/api/v1/signals/binance-futures/scan?limit=50",{timeoutMs:100000});
+  renderFuturesScan();
+ }catch(error){
+  $("futures-scan-status").textContent="Scan unavailable: "+error.message;
+  $("futures-scan-results").innerHTML='<p class="home-empty">No verified results are available. Check the provider restriction and retry-after information before requesting another scan.</p>';
+ }finally{button.disabled=false;button.textContent="Refresh Futures scan";}
+}
+if($("futures-scan-run"))$("futures-scan-run").addEventListener("click",runFuturesSignalScan);
+if($("futures-scan-filter"))$("futures-scan-filter").addEventListener("change",renderFuturesScan);
+if($("futures-scan-sort"))$("futures-scan-sort").addEventListener("change",renderFuturesScan);
