@@ -1,30 +1,31 @@
 """Shared test-only provider clearance.
 
 Legacy adapter tests intentionally exercise fake transports. Their clearance is
-explicitly enabled here; policy-specific tests override the flags to false.
-Production defaults remain fail-closed.
+explicitly enabled before test-module imports; policy-specific tests override
+the flags to false. Production defaults remain fail-closed.
 """
 import os
 
-import pytest
+_PROVIDER_FLAGS = (
+    "BINANCE_SPOT_DATA_USE_CLEARED",
+    "BINANCE_USDM_FUTURES_DATA_USE_CLEARED",
+    "COINBASE_DATA_USE_CLEARED",
+    "BYBIT_DATA_USE_CLEARED",
+    "KRAKEN_DATA_USE_CLEARED",
+    "COINPAPRIKA_DATA_USE_CLEARED",
+    "COINLORE_DATA_USE_CLEARED",
+)
+_PREVIOUS = {}
 
 
-@pytest.fixture(scope="session", autouse=True)
-def enable_fake_provider_data_use_for_legacy_tests():
-    names = (
-        "BINANCE_SPOT_DATA_USE_CLEARED",
-        "BINANCE_USDM_FUTURES_DATA_USE_CLEARED",
-        "COINBASE_DATA_USE_CLEARED",
-        "BYBIT_DATA_USE_CLEARED",
-        "KRAKEN_DATA_USE_CLEARED",
-        "COINPAPRIKA_DATA_USE_CLEARED",
-        "COINLORE_DATA_USE_CLEARED",
-    )
-    previous = {name: os.environ.get(name) for name in names}
-    for name in names:
+def pytest_configure(config):
+    for name in _PROVIDER_FLAGS:
+        _PREVIOUS[name] = os.environ.get(name)
         os.environ[name] = "true"
-    yield
-    for name, value in previous.items():
+
+
+def pytest_unconfigure(config):
+    for name, value in _PREVIOUS.items():
         if value is None:
             os.environ.pop(name, None)
         else:
