@@ -1,12 +1,12 @@
 # SQLite-backed scanner jobs
 
-Status: **implemented in draft PR #143; SQLite job API, worker, checkpoints, idempotency and no-store response middleware are present. Exact-head CI on 74e4fe252f7d6265074b6f79d98927f711c5a99d passed twice: 361 backend tests, 28 frontend tests and app.js syntax validation.**
+Status: **integrated on current main in PR #155. Direct Binance Spot pair discovery, 15m/1h/4h/1d candle analysis, BTC-relative strength, bounded 500-pair batches, per-candidate checkpoints, provider circuit breaker and scanner dashboard are implemented. Exact-head CI for the latest main-integrated commit is pending; the pre-integration scanner branch passed 373 backend and 28 frontend tests.**
 
 The synchronous endpoints remain unchanged:
 - `POST /api/v1/research/universe/scan`
 - `POST /api/v1/research/universe/analyze`
 
-The new private job API wraps the bounded deep-analysis endpoint:
+The new private job API wraps the Binance-native scanner pipeline. It discovers pairs from Binance exchangeInfo + 24h tickers and does not call CoinLore in the scanner job path:
 - `POST /api/v1/scanner/scan` — enqueue a job; returns HTTP 202.
 - `GET /api/v1/scanner/latest` — latest safe progress projection.
 - `GET /api/v1/scanner/scans/{scan_id}` — status for one UUID.
@@ -35,11 +35,11 @@ Terminal states are immutable because updates require `state='running'`. One act
 
 ## Recovery and honest limitation
 
-The worker refreshes its heartbeat every 10 seconds. On startup and periodically while idle (every five seconds), jobs with a heartbeat older than 60 seconds are checked transactionally. Periodic checks matter when a process restarts before the last heartbeat has aged past the stale threshold. A valid version-1 checkpoint can be requeued at most twice; malformed/unknown-version checkpoints and exhausted retries fail closed as `interrupted_no_resume`.
+The worker refreshes its heartbeat every 10 seconds. On startup and periodically while idle (every five seconds), jobs with a heartbeat older than 60 seconds are checked transactionally. A valid version-1 checkpoint can be requeued at most twice; malformed/unknown-version checkpoints and exhausted retries fail closed as `interrupted_no_resume`.
 
-**Important current limitation:** the existing scanner is a monolithic synchronous analysis function. The current worker checkpoints the analysis stage and final result, but it does not yet persist completed candidate batches or resume at a candidate offset. An interrupted scan resumes from saved deep-analysis candidate results; in-flight candidates and final verification are retried. This is bounded restart retry, not full partial-progress recovery. The API progress projection currently reports coarse stage status, not measured nine-stage funnel counts.
+**Current bounded-scan behavior:** the scanner processes up to 1,000 eligible pairs per job in sequential batches of at most 500 pairs with two workers. Each completed candidate is checkpointed; after a restart, saved candidate results are reused and unfinished candidates are retried. In-flight candidates and final verification are repeated. A universe larger than 1,000 pairs is explicitly partial; multi-job aggregation is not implemented. The API progress projection reports coarse job-stage progress, while the completed report contains the measured nine-stage Binance-native coverage funnel.
 
-No full scan result is exposed by the status API. Completed results are stored inside the bounded checkpoint; the public projection exposes only status, decision summary and candidate count. Checkpoints are capped at 1 MiB and request payloads at 32 KiB.
+No full scan result is exposed by the status API. Completed results are stored inside the bounded checkpoint; the public projection exposes only status, decision summary and candidate count. Checkpoints are capped at 16 MiB and request payloads at 32 KiB.
 
 ## Operational behavior
 
@@ -84,7 +84,17 @@ Completed job results now include the measured nine-stage funnel in `coverage_co
 
 ## Final exact-head CI checkpoint — 2026-12-26
 
-- Latest documented scanner feature head: 74e4fe252f7d6265074b6f79d98927f711c5a99d.
+- Latest pre-main-integration scanner feature head: 74e4fe252f7d6265074b6f79d98927f711c5a99d. The active main-integrated work is PR #155.
 - Actions runs 51896087946 and 51896083086 both passed: 361 backend tests passed, 5 non-blocking deprecation warnings; 28 frontend tests passed, 0 failed; app.js syntax check passed.
 - The latest tested head includes the coverage contract, unique-asset deduplication, scan completion timestamps, fresh candle-refetch completeness, SQLite job-ID propagation, no-store middleware and the documentation updates.
-- No real provider-backed 10,000-asset scan was run; provider flags remain disabled. SQLite durability still requires an authorized persistent volume. Private AI memory remains blocked until a separate private repo exists.
+- No real provider-backed whole-market pair scan was run; provider flags remain disabled. A job is capped at 1,000 pairs and larger universes are reported partial. SQLite durability still requires an authorized persistent volume. Private AI memory remains blocked until a separate private repo exists.
+
+## 2026-12-26 — current PR #155 scanner design
+
+- The scanner job path uses `scan_binance_pair_universe`, which calls Binance Spot exchangeInfo + 24h tickers directly. It does not depend on CoinLore identity catalogues or market-cap snapshots.
+- The pair denominator is measured from Binance metadata: raw rows, structurally valid rows, active Spot quote markets, unique eligible pairs, and pairs returned within the 10,000 discovery cap.
+- A job analyzes up to 1,000 pairs in sequential 500-pair chunks. The 16 MiB checkpoint cap bounds serialized candidate results. Render Free's default filesystem remains ephemeral, so this is not restart-durable in production without an owner-authorized persistent path.
+- Binance HTTP 403/418/429/451 opens a scan-local circuit breaker. The scanner makes no further upstream requests or final trade checks after the restriction response and reports incomplete candle coverage.
+- The responsive scanner dashboard is integrated, but it requires private application mode and explicit provider flags. Both Binance flags remain disabled.
+- The latest main-integrated PR is [#155](https://github.com/subediujwal/crypto-live-data-network/pull/155). PR #143 is superseded and must not be merged.
+- Historical walk-forward backtesting, multi-job aggregation beyond 1,000 pairs, live provider verification, and production deployment remain outstanding.
