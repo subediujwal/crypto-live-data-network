@@ -3,7 +3,7 @@
 **Repository:** `subediujwal/crypto-live-data-network`  
 **Base:** `main` at `f68c0899146cceadf22e15695b90d58fb5ed0d92`  
 **Working branch:** `feat/market-universe-screening`  
-**Scope:** First-pass universe-screening core only. No production changes.
+**Scope:** Full-catalogue first-pass spot-universe screening. No production changes.
 
 ## Executive result
 
@@ -11,7 +11,7 @@
 
 The repository already contains:
 - A CoinLore Top 10,000 market-cap snapshot collector (100 pages of 100 records).
-- A global CoinLore asset catalogue/search endpoint.
+- A lightweight CoinLore global asset identity catalogue/search endpoint.
 - Per-asset research profiles.
 - Separate venue-specific market-data adapters and multi-timeframe technical-analysis logic.
 
@@ -21,27 +21,27 @@ The missing feature is a safe, auditable bridge from the broad asset catalogue t
 
 ### `app/analysis/universe_scanner.py`
 Adds a deterministic, network-free screening function that accepts:
-1. Aggregated asset records with stable provider IDs, unique symbols, market cap and source timestamps.
+1. Global asset identity records with stable provider IDs and symbols; market-cap enrichment is optional.
 2. One venue's spot market metadata.
 3. One venue's 24-hour ticker snapshot and its collection timestamp.
 
 It then:
 - Requires a fresh, timezone-aware venue snapshot timestamp.
-- Requires fresh, timezone-aware per-asset source timestamps.
+- Requires fresh, timezone-aware asset-identity receipt timestamps and a fresh venue ticker snapshot.
 - Matches only unique base-asset symbols to an explicitly confirmed `TRADING` spot pair and the requested quote asset.
 - Excludes ambiguous asset symbols, duplicate IDs, duplicate market/ticker symbols and known stablecoin base assets.
-- Rejects missing/non-finite/non-positive market caps, ticker prices and quote volumes.
-- Applies configurable market-cap and quote-volume thresholds.
+- Rejects invalid/non-positive ticker prices and quote volumes. Market capitalization is optional unless the caller explicitly supplies a market-cap threshold.
+- Applies configurable quote-volume and optional market-cap thresholds.
 - Ranks eligible pairs by venue-specific quote volume, then market cap, with deterministic tie-breaking.
 - Reports requested, valid, duplicate, ambiguous, stale, excluded, eligible and returned counts.
 - Labels output `aggregated_screen_only`, `live_verified=false`, and `technical_analysis_status=not_run`.
 
 It deliberately does not calculate technical indicators or issue BUY/SELL/HOLD decisions.
 
-### `app/exchanges/binance.py` and `app/main.py`
-Adds a cached 30-second, two-request Binance Spot snapshot (`exchangeInfo` plus `ticker/24hr`) and `POST /api/v1/research/universe/scan`. The API requires `APP_ACCESS_MODE=private`, valid owner Basic authentication through the existing middleware, and both `BINANCE_DATA_ACCESS_ENABLED=true` and `UNIVERSE_SCAN_BINANCE_ENABLED=true`, and an already-complete fresh cached CoinLore Top 10,000 snapshot. It never starts the 100-page CoinLore refresh itself. Binance 403/418/429/451 errors are preserved and no alternate venue is attempted. The result remains first-pass screening only.
+### `app/exchanges/coinlore.py`, `app/exchanges/binance.py` and `app/main.py`
+Adds a full lightweight CoinLore `/assets/` identity catalogue reader with a 24-hour cache and no quote requests, a cached 30-second, two-request Binance Spot snapshot (`exchangeInfo` plus `ticker/24hr`), and `POST /api/v1/research/universe/scan`. The API requires `APP_ACCESS_MODE=private`, valid owner Basic authentication through the existing middleware, and both `BINANCE_DATA_ACCESS_ENABLED=true` and `UNIVERSE_SCAN_BINANCE_ENABLED=true`. It reports the actual count returned by `/assets/` (which may exceed 10,000), matches only active spot pairs, and does not run the slower 100-page Top 10,000 quote refresh. Market cap is optional; assets outside the Top 10,000 enrichment can still qualify by venue liquidity. Binance 403/418/429/451 errors are preserved and no alternate venue is attempted. The result remains first-pass screening only.
 
-### `tests/test_universe_scanner.py`, `tests/test_binance_adapter.py`, and `tests/test_app_features.py`
+### `tests/test_universe_scanner.py`, `tests/test_coinlore_adapter.py`, `tests/test_binance_adapter.py`, and `tests/test_app_features.py`
 Adds deterministic fixture coverage for:
 - Liquidity ranking and exact counts.
 - Ambiguous symbols and duplicate asset IDs.
@@ -55,7 +55,7 @@ Adds deterministic fixture coverage for:
 
 1. **No live scan yet.** The private route and both catalogue/snapshot adapters are wired, but the Binance route is disabled by default and no provider call or live scan has been made.
 2. **Provider permission gate.** The new route requires both `BINANCE_DATA_ACCESS_ENABLED=true` and `UNIVERSE_SCAN_BINANCE_ENABLED=true` (both default false) plus private app mode. PR #121 and the provider audit record that Binance Spot/Futures, Bybit and Coinbase access should remain disabled pending written terms clarification for the hosted ChatGPT-assisted use. This branch does not enable the flag or make provider calls.
-3. **Catalogue scope.** The route now reads the full CoinLore `/assets/` identity catalogue rather than limiting discovery to the Top 10,000 ticker snapshot. The exact number of discovered and valid identities must be measured from the actual response; the provider documentation describes more than 15,000 assets, but this has not been verified live in this session.
+3. **Catalogue scope.** The route reads the full CoinLore `/assets/` identity catalogue rather than limiting discovery to the Top 10,000 ticker snapshot. The exact number of discovered and valid identities must be measured from the actual response; the provider documentation describes more than 15,000 assets, but this has not been verified live in this session.
 4. **Venue coverage.** A first integration should discover active spot markets from one permitted venue, preserve venue identity, and never infer a tradable pair from a ticker symbol alone. Multi-venue support should follow only after each source is cleared and tested.
 5. **Deep verification.** The shortlist must be passed to a bounded second stage that retrieves completed 1h, 4h and 6h candles from one venue, validates continuity/freshness, and uses a fresh same-venue trade before any conditional scenario is considered.
 6. **Runtime verification.** GitHub Actions runner allocation has recently failed before job steps. The new tests are authored but are not claimed as executed or passed.
@@ -63,8 +63,8 @@ Adds deterministic fixture coverage for:
 ## Proposed staged delivery
 
 - **Stage 1 — implemented on this branch:** Pure deterministic screening and exact accounting.
-- **Stage 2 — implemented on this branch:** Add a provider-gated, owner-only read-only API route and a 30-second cached two-request Binance Spot snapshot collector. It uses the existing cached Top 10,000 snapshot only; it does not trigger the 100-page refresh implicitly and returns a clear not-ready response when the snapshot is absent.
-- **Stage 3:** Confirm written provider permission and enable one venue only after explicit owner configuration. Fetch exchange market metadata and 24h tickers with bounded requests, cache and exact source timestamps.
+- **Stage 2 — implemented on this branch:** Add a cached full CoinLore `/assets/` identity catalogue reader, a provider-gated owner-only API route, and a 30-second cached two-request Binance Spot snapshot collector. It does not trigger the 100-page Top 10,000 quote refresh.
+- **Stage 3:** Confirm written provider permission and enable one venue only after explicit owner configuration. The Binance bulk snapshot collector is implemented but remains disabled until this gate is resolved.
 - **Stage 4:** Deep-analyse only the strongest bounded shortlist (for example, 10–20), with 1h/4h/6h same-venue completed candles and fresh event-time trade checks.
 - **Stage 5:** Publish an audit report containing discovered, identity-valid, pair-matched, stale, filtered, failed, eligible, deeply analysed and final-shortlist counts. Never label partial scans complete.
 
