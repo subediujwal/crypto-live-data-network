@@ -113,23 +113,23 @@ test("top-100 section loads paginated aggregated market-cap rankings and labels 
 test("hourly research dashboard reads the persisted public latest and history artifacts", () => {
   assert.ok(source.includes('const HOURLY_RESEARCH_URL="https://raw.githubusercontent.com/subediujwal/crypto-live-data-network/main/docs/research/latest.json";'));
   assert.ok(source.includes('const HOURLY_HISTORY_URL="https://raw.githubusercontent.com/subediujwal/crypto-live-data-network/main/docs/research/history.json";'));
-  assert.match(source, /loadHourlyResearch\(\)/);
-  assert.match(source, /if\(id==="hourly-research"\)loadHourlyResearch\(\);/);
-  assert.match(source, /research-refresh.*loadHourlyResearch\(true\)/);
-  assert.match(source, /recent_trade_live_verified===true/);
-  assert.match(source, /Candle data is historical/);
-  assert.match(html, /id="hourly-research"/);
-  assert.match(html, /id="research-generated-at"/);
-  assert.match(html, /id="research-next-at"/);
-  assert.match(html, /Manual only · no automatic schedule/);
-  assert.match(html, /id="research-results"/);
-  assert.match(html, /MANUAL WORKFLOW/);
+  assert.ok(source.includes("loadHourlyResearch()"));
+  assert.ok(source.includes('if(id==="hourly-research")loadHourlyResearch();'));
+  assert.ok(source.includes("loadHourlyResearch(true)"));
+  assert.ok(source.includes("recent_trade_live_verified===true"));
+  assert.ok(source.includes("Candle data is historical"));
+  assert.ok(html.includes('id="hourly-research"'));
+  assert.ok(html.includes('id="research-generated-at"'));
+  assert.ok(html.includes('id="research-next-at"'));
+  assert.ok(html.includes("Manual only · no automatic schedule"));
+  assert.ok(html.includes('id="research-results"'));
+  assert.ok(html.includes("MANUAL WORKFLOW"));
   assert.ok(cssForTest.includes(".research-grid"));
 });
 
 test("a saved HTTP 503 report renders as last attempt failed with timestamp and reason", () => {
   const renderStart = source.indexOf("function renderHourlyResearch(report){");
-  const renderEnd = source.indexOf("\nasync function loadHourlyResearch", renderStart);
+  const renderEnd = source.indexOf(String.fromCharCode(10) + "async function loadHourlyResearch", renderStart);
   assert.notEqual(renderStart, -1);
   assert.notEqual(renderEnd, -1);
   const renderSource = source.slice(renderStart, renderEnd);
@@ -153,13 +153,13 @@ test("a saved HTTP 503 report renders as last attempt failed with timestamp and 
     errors: [{ symbol: "BTCUSDT", error: "HTTPError: HTTP Error 503: Service Unavailable" }],
     limitations: [],
   });
-  assert.match(elements.get("research-status").textContent, /LAST ATTEMPT FAILED/);
-  assert.match(elements.get("research-status").textContent, /HTTP 503/);
-  assert.match(elements.get("research-message").textContent, /Last attempt failed/);
-  assert.match(elements.get("research-message").textContent, /Service Unavailable/);
-  assert.match(elements.get("research-generated-at").textContent, /last attempt/);
+  assert.ok(elements.get("research-status").textContent.includes("LAST ATTEMPT FAILED"));
+  assert.ok(elements.get("research-status").textContent.includes("HTTP 503"));
+  assert.ok(elements.get("research-message").textContent.includes("Last attempt failed"));
+  assert.ok(elements.get("research-message").textContent.includes("Service Unavailable"));
+  assert.ok(elements.get("research-generated-at").textContent.includes("last attempt"));
   assert.equal(elements.get("research-next-at").textContent, "Manual only · no automatic schedule");
-  assert.match(elements.get("research-provenance").textContent, /Attempt started/);
+  assert.ok(elements.get("research-provenance").textContent.includes("Attempt started"));
 });
 test("production startup guards the optional refresh button and chart defaults to Coinbase", () => {
   assert.match(source, /if\(\$\("research-refresh"\)\)\$\("research-refresh"\)\.addEventListener\("click",\(\)=>loadHourlyResearch\(true\)\)/);
@@ -415,7 +415,7 @@ test("homepage does not hardcode market prices or claim global market cap", () =
 
 test("homepage CoinPaprika slugs resolve to numeric CoinLore research IDs before opening profiles", () => {
   assert.match(source, /async function openHomeAssetResearch\(row\)/);
-  assert.match(source, /if\(\/\^\d\{1,20\}\$\/\.test\(providerId\)\)/);
+  assert.match(source, /if\(\/\^\\d\{1,20\}\$\/\.test\(providerId\)\)/);
   assert.match(source, /new URLSearchParams\(\{search:ticker,page:"1",limit:"20"\}\)/);
   assert.match(source, /String\(c\.symbol\|\|""\)\.toUpperCase\(\)===ticker/);
   assert.match(source, /tab\.location\.replace\("\/asset\/"\+encodeURIComponent\(exact\.id\)/);
