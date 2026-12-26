@@ -8,7 +8,7 @@ import app.main as main
 
 
 def _request(headers=None):
-    return SimpleNamespace(headers=headers or {})
+    return SimpleNamespace(headers={"X-Requested-With": "XMLHttpRequest", **(headers or {})})
 
 
 def _call_route(request=None, response=None, **overrides):
