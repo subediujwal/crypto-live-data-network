@@ -63,7 +63,8 @@ def test_backtest_runs_exact_buy_rules_and_reports_oos_costs(monkeypatch):
     assert result["out_of_sample"]["fees_paid"] > 0
     assert result["out_of_sample"]["slippage_estimated"] > 0
     assert result["out_of_sample_trades"][0]["direction"] == "BUY"
-    assert result["out_of_sample_trades"][0]["entry_index"] == result["out_of_sample_trades"][0]["signal_time_ms"] * 0 + result["out_of_sample_trades"][0]["entry_index"]
+    first_trade = result["out_of_sample_trades"][0]
+    assert first_trade["entry_time_ms"] == first_trade["signal_time_ms"] + 1
     assert result["trading_enabled"] is False
     assert result["orders_created"] is False
 
@@ -95,7 +96,7 @@ def test_stale_higher_timeframe_snapshot_is_rejected():
 def test_same_bar_stop_and_target_assumes_stop_first(monkeypatch):
     rows = _candles()
     # A bar that crosses both levels is resolved against the position.
-    rows[74]["low"] = 90.0
+    rows[73]["low"] = 90.0
     result = backtest.run_usdm_futures_walk_forward_backtest(rows, symbol="BTCUSDT")
     assert result["out_of_sample_trades"]
     first = result["out_of_sample_trades"][0]
