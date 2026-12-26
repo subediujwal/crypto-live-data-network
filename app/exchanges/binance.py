@@ -123,15 +123,20 @@ class BinanceSpotAdapter:
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ExchangeDataError("Binance returned malformed JSON.") from exc
 
-    def get_server_time_ms(self, timeout_seconds: float | None = None) -> int:
-        """Return Binance server time in milliseconds, cached briefly to bound requests."""
+    def get_server_time_ms(
+        self, timeout_seconds: float | None = None, *, force_refresh: bool = False
+    ) -> int:
+        """Return Binance server time; optionally bypass the short cache for validation."""
+        if not isinstance(force_refresh, bool):
+            raise ValueError("force_refresh must be a boolean.")
         if timeout_seconds is not None and (
             isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, (int, float)) or timeout_seconds <= 0
         ):
             raise ValueError("timeout_seconds must be positive when provided.")
         with self._server_time_cache_lock:
             now = time.monotonic()
-            if self._server_time_cache_ms is not None and now - self._server_time_cache_at < 5:
+            if (not force_refresh and self._server_time_cache_ms is not None
+                    and now - self._server_time_cache_at < 5):
                 return self._server_time_cache_ms
             url = f"{self.base_url}/api/v3/time"
             payload = self._get_json(url, timeout_seconds=timeout_seconds)
