@@ -560,13 +560,33 @@ test("coin drawer requires backend signal_eligible true before showing condition
 });
 
 
-test("CoinPaprika Solana slug resolves to the mapped CoinLore ID before pair eligibility", async () => {
+test("CoinPaprika provider slug resolves through the complete CoinLore identity catalogue", async () => {
   const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
   const start = drawer.indexOf("async function resolveCoinLoreId(");
-  const end = drawer.indexOf("async function openFromRow", start);
+  const end = drawer.indexOf("\nasync function openFromRow", start);
+  const requests = [];
   const resolver = vm.runInNewContext("(" + drawer.slice(start, end) + ")", {
     URLSearchParams,
-    get: async () => ({ coins: [{ id: "48543", symbol: "SOL", name: "Solana" }] }),
+    get: async url => {
+      requests.push(url);
+      return { id: "48543", symbol: "SOL", name: "Solana", match_count: 1, identity_match: "exact_name_symbol_in_complete_catalogue" };
+    },
   });
   assert.equal(await resolver({ id: "sol-solana", symbol: "SOL", name: "Solana" }), "48543");
+  assert.deepEqual(requests, ["/api/v1/coins/resolve?symbol=SOL&name=Solana"]);
 });
+
+test("CoinLore identity resolver refuses incomplete or mismatched catalogue results", async () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  const start = drawer.indexOf("async function resolveCoinLoreId(");
+  const end = drawer.indexOf("\nasync function openFromRow", start);
+  const resolver = vm.runInNewContext("(" + drawer.slice(start, end) + ")", {
+    URLSearchParams,
+    get: async () => ({ id: "48543", symbol: "SOL", name: "Different Asset", match_count: 1, identity_match: "exact_name_symbol_in_complete_catalogue" }),
+  });
+  await assert.rejects(
+    resolver({ id: "sol-solana", symbol: "SOL", name: "Solana" }),
+    /complete CoinLore catalogue did not confirm one exact name-and-symbol identity/
+  );
+});
+
