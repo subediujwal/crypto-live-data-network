@@ -1618,3 +1618,11 @@ Known gaps:
 - The encrypted memory store checks repository metadata and fails closed when private is not exactly true. This guard is retained; no private data has been written to the public branch.
 - The previous documentation claiming the repository was private was inaccurate/stale and has been corrected in README, private-memory setup, architecture, access-control, memory, handoff and checklist documents.
 - A separate owner-created private GitHub repository is required for persistent encrypted memory. No repository was created, no visibility setting changed, and no token/key/password or memory data was configured.
+
+
+## 2026-12-26 — PR #116 exact-head CI pass
+
+- Reconciled the private AI memory feature branch with current main using merge commit fbed65db1cfd6b02eff9e50d9147e336c734b922; branch comparison reports zero commits behind.
+- GitHub Actions runs 51894699798 and 51894695379 both passed: 307 backend tests passed (1 existing deprecation warning), 30 frontend tests passed, and app.js syntax check passed.
+- Private-memory implementation and tests are CI-verified on that exact pre-doc-update head. Final documentation commit needs its own CI run.
+- The project repo is public, storage branch inherits public visibility, and encrypted snapshot file is absent. The runtime privacy guard correctly refuses the repository. Separate private repo required; no secret or memory data configured.
