@@ -586,6 +586,23 @@ test("CoinPaprika provider slug resolves through the complete CoinLore identity 
   assert.deepEqual(requests, ["/api/v1/coins/resolve?symbol=SOL&name=Solana"]);
 });
 
+test("supported CoinPaprika slug cannot be paired with a different name or symbol", async () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  const start = drawer.indexOf("async function resolveCoinLoreId(");
+  const end = drawer.indexOf("\nasync function openFromRow", start);
+  let requests = 0;
+  const resolver = vm.runInNewContext("(" + drawer.slice(start, end) + ")", {
+    URLSearchParams,
+    verifiedSignalAssets: { "48543": { coinpaprikaId: "sol-solana", name: "Solana", symbol: "SOL", pair: "SOLUSDT" } },
+    get: async () => { requests++; return { id: "48543", symbol: "SOL", name: "Solana", match_count: 1, identity_match: "exact_name_symbol_in_complete_catalogue" }; },
+  });
+  await assert.rejects(
+    resolver({ id: "sol-solana", symbol: "OTHER", name: "Other Asset" }),
+    /provider slug does not match the mapped asset/
+  );
+  assert.equal(requests, 0);
+});
+
 test("CoinLore identity resolver refuses incomplete or mismatched catalogue results", async () => {
   const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
   const start = drawer.indexOf("async function resolveCoinLoreId(");
