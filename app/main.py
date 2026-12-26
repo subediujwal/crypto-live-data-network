@@ -457,6 +457,7 @@ def get_binance_futures_candles(
             "source_timestamp": candles[-1]["close_time"],
             "data_age_ms": age_ms,
             "candle_count": len(candles),
+            "analysis": scanner._timeframe_analysis(candles),
             "candles": candles,
             "limitations": [
                 "Only completed, contiguous, validated Binance USD-M Futures candles are returned.",
