@@ -32,10 +32,9 @@ async function resolveCoinLoreId({id,symbol,name}){
  const result=await get("/api/v1/coins?"+query.toString());
  const rows=Array.isArray(result.coins)?result.coins:[];
  const exactSymbol=rows.filter(coin=>String(coin.symbol||"").toUpperCase()===symbol);
- const exactName=exactSymbol.filter(coin=>String(coin.name||"").trim().toLowerCase()===name.toLowerCase());
- const matches=exactName.length?exactName:exactSymbol;
- if(matches.length!==1||!/^\d{1,20}$/.test(String(matches[0]?.id||""))){
-  throw new Error(matches.length>1?"Multiple CoinLore assets share this ticker; no profile was guessed.":"No exact CoinLore asset match was found; the profile was not guessed.");
+ const matches=name?exactSymbol.filter(coin=>String(coin.name||"").trim().toLowerCase()===name.toLowerCase()):exactSymbol;
+ if(matches.length!==1||!/^[0-9]{1,20}$/.test(String(matches[0]?.id||""))){
+  throw new Error(matches.length>1?"Multiple CoinLore assets match this identity; no profile was guessed.":name?"No exact CoinLore name-and-symbol match was found; the profile was not guessed.":"No unique exact CoinLore symbol match was found; the profile was not guessed.");
  }
  return String(matches[0].id);
 }
