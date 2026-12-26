@@ -601,7 +601,7 @@ class ActiveScanExists(RuntimeError):
 
 
 class ScanJobWorker:
-    """One background worker thread; no cross-process coordination is provided."""
+    """One worker thread per process; the configured store coordinates claims across instances when supported."""
 
     def __init__(
         self,
