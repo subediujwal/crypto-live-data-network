@@ -1747,3 +1747,15 @@ Known gaps:
 - No Render environment values/secrets, provider flags, deploys, repository visibility, or production data requests were changed. PR #249 remains open/unmerged; no live scanner or provider-data success is claimed.
 - Next release gates: review/merge PR #249 only after exact-head checks; owner configures scanner secrets in Render; provider-use permission must be documented and explicitly enabled separately; then obtain explicit deployment approval and run an authenticated read-only smoke test. Render Free's ephemeral filesystem means SQLite cooldown state is not guaranteed across instance restart/redeploy.
 - Overall engineering progress estimate remains **80% implementation**; production scanner readiness is blocked by the confirmed auth-mode mismatch until PR #249 is integrated, owner secrets are configured, and permitted provider access is available.
+
+## 2026-12-27 — PR #249 follow-up fixes from independent audit
+
+- Verified and corrected four reported issues: Spot scan results incorrectly gated on both Spot and Futures clearance; public-mode scan POST budgets were skipped; automatic scanning retried after HTTP 451 provider-policy denial; and concurrent login attempts could pass a check-before-record rate limiter.
+- Result retrieval now checks clearance for the saved job's actual scanner type. Spot requires Spot clearance only; USD-M Futures requires Futures clearance only; unknown scanner types fail closed. HTTP 451 remains default-deny and reports that no upstream request was made.
+- Scanner POST request budgets now apply in both public-dashboard and private Basic-auth modes while owner-session authorization remains separate. Spot/Futures budgets remain independent.
+- Automatic scan now stops on HTTP 451 and uses the shared error presentation rather than labeling every 404 as private-mode-required.
+- Login attempts are atomically reserved under the process lock before password verification. This closes the in-process concurrent-check race; the limiter remains process-local and needs proxy/multi-instance validation.
+- Added tests for Spot-only result retrieval, venue-specific clearance, public-mode request budgets, actual frontend error handling, and concurrent login throttling.
+- Follow-up problem report: `docs/PROBLEM_REPORT_PR249_FOLLOWUP_AUDIT_2026-12-27.md`.
+- Exact-head GitHub Actions verification is pending; no local full-suite run is claimed. No merge, deployment, Render configuration, secret, provider flag, or live provider scan was changed.
+- Overall engineering estimate remains **80% implementation** until exact-head CI, browser acceptance, production owner configuration, written provider clearance, and read-only live smoke test are complete.
