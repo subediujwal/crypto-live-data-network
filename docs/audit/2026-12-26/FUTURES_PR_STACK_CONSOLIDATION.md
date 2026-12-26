@@ -54,3 +54,10 @@ The repository is intentionally public per owner instruction. The inspected `.en
 - Stop-before-queue race is covered: if Stop is pressed while cooldown lookup is in flight, no new scan job is submitted.
 - The loop is browser-session-only; closing/reloading the tab ends it. It is not a background scheduler.
 - Render Free local SQLite is ephemeral and can lose persisted cooldown/job history on restart or spin-down. Durable storage remains a release blocker for restart-safe continuous operation.
+
+
+## PR #236 disposition — 2026-12-26
+
+- Draft PR #236 is open and confirmed mergeable against its base branch: https://github.com/subediujwal/crypto-live-data-network/pull/236.
+- PR #236 is intentionally stacked on draft PR #235; it must not be retargeted/merged to main until #235 is owner-approved and merged. A dependency comment was added to PR #235.
+- Neither PR is merged. No production deploy or provider enablement occurred.
