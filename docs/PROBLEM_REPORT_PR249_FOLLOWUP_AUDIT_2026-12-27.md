@@ -1,0 +1,65 @@
+# PR #249 follow-up audit and corrective work
+
+Date: 2026-12-27  
+Repository: `subediujwal/crypto-live-data-network`  
+Branch: `feat/integrated-owner-auth-provider-candle-20261226`  
+Pull request: #249 (open, draft; not merged)
+
+## Scope
+
+This follow-up evaluates the additional findings supplied from the Claude audit record. The external artifact itself was not used as a source of code; each finding below was checked against the PR branch.
+
+## Findings and changes
+
+### 1. Spot scan result retrieval incorrectly required Futures clearance
+
+**Confirmed.** The provider response middleware required both `binance` and `binance_futures` for `GET /api/v1/scanner/latest` and `GET /api/v1/scanner/scans/{scan_id}/result`. This meant a Spot job could be created under Spot clearance and then fail when the result was fetched.
+
+**Changed.** Removed the combined provider requirement from these two generic result routes. The handler now inspects the saved job's `scanner_type` and checks only its corresponding clearance: Spot uses `binance`; USD-M Futures uses `binance_futures`. Unknown scanner types fail closed with HTTP 503. Missing venue clearance returns HTTP 451 and states that no upstream request was made.
+
+**Tests added.** A TestClient integration test covers latest-job and result retrieval with Spot clearance enabled and Futures clearance disabled. A focused helper test verifies Futures remains independently blocked.
+
+### 2. Scan request budgets were disabled in public dashboard mode
+
+**Confirmed.** `GlobalRequestBudgetMiddleware._rule_for` skipped every rule marked `private_only` whenever `APP_ACCESS_MODE=public`. The durable Spot and Futures scanner POST budgets, as well as the market-universe scan/analyze POST budgets, had that flag. This created a gap exactly in the intended public-dashboard + owner-session configuration.
+
+**Changed.** Removed `private_only` from those four POST budget rules. The owner-session middleware still authenticates protected requests; the budget now applies independently of the dashboard access mode. Current limits remain Spot durable scan 5/300 seconds, Futures durable scan 2/300 seconds, universe scan 10/60 seconds, and universe analyze 2/300 seconds. The budgets are process-local and shared across visitors on one instance.
+
+**Tests updated.** Assertions now require these budgets to match in both public and private modes, including separate Spot and Futures buckets.
+
+### 3. Automatic scan loop retried after provider policy denial
+
+**Confirmed.** The scanner start handler stopped its loop for 401/403/404/503, but not HTTP 451. A provider data-use denial could therefore lead to another automatic attempt after the generic one-minute delay.
+
+**Changed.** HTTP 451 now stops the automatic loop. The start handler also uses the shared scanner error presenter instead of mapping every 404 to “PRIVATE MODE REQUIRED”; it displays the corresponding explanatory message and makes no scan-coverage claim.
+
+**Tests added.** Frontend regression test verifies the actual start handler uses the shared presenter, no longer hardcodes the old private-mode label, and stops on 451.
+
+### 4. Concurrent owner-login guesses could pass the rate-limit check
+
+**Confirmed.** The old implementation checked the failed-attempt bucket under a lock but recorded a failed password only after verification. Concurrent requests could all pass the check before any failure was recorded.
+
+**Changed.** Login attempts are now reserved atomically inside the rate-limit lock before password verification. This closes the same-process concurrent-check race. The bucket is named for attempts rather than failures and successful login no longer clears concurrent reservations.
+
+**Test added.** A 24-thread regression test verifies exactly five attempts can reserve a slot in the 60-second window and all additional simultaneous attempts are throttled.
+
+**Remaining limitation.** This limiter is still in-memory and process-local. It resets on process restart and is not shared across multiple app instances. The request identity currently uses the ASGI client address; its behavior behind Render's proxy still needs deployment-level verification. This change is not a distributed brute-force defense.
+
+## Verification status
+
+- GitHub Actions backend/frontend test workflow and PostgreSQL migration workflow were triggered by the follow-up commits. Exact-head completion must be checked before merge.
+- The separate Claude cut-down run reported 122 tests failing, with FastAPI unavailable and only 52 frontend tests executed. That run is not a full repository test result and does not establish 122 product defects.
+- No local test run is claimed in this report.
+- No production API smoke test was performed as part of this follow-up.
+- The PR remains draft and unmerged.
+
+## Release blockers that remain
+
+1. Do not merge until exact-head backend/frontend and PostgreSQL migration workflows pass and the route/auth/provider policy receives final review.
+2. Owner must configure strong `SCANNER_OWNER_PASSWORD` and `SCANNER_SESSION_SECRET` in Render through the approved secret-management path. No secrets were created or changed here.
+3. Provider data-use clearance and provider enablement remain independent and default-deny. No provider flags were enabled.
+4. Perform an owner-authenticated, read-only Spot scanner smoke test only after the owner secrets and written provider permission are in place.
+5. Verify Render Free storage behavior; local SQLite state and cooldowns may be lost on restart/spin-down.
+6. Browser/mobile expiry, logout, and owner re-login acceptance testing remains outstanding.
+
+No merge, production deployment, Render configuration change, secret change, provider permission change, or live provider scan was performed.
