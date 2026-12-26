@@ -12,7 +12,7 @@ from urllib.request import Request, urlopen
 from app.exchanges.binance import ExchangeDataError
 
 
-from app.provider_data_use import guarded_transport
+from app.provider_data_use import guarded_transport, require_provider_clearance
 
 class CoinbaseAdapter:
     exchange = "coinbase"
@@ -71,6 +71,7 @@ class CoinbaseAdapter:
 
     def get_recent_trade(self, product_id: str, max_age_seconds: int = 30) -> dict:
         """Fetch recent public market trades and verify the newest exchange event."""
+        require_provider_clearance("coinbase", ExchangeDataError)
         product = self._product_id(product_id)
         if not isinstance(max_age_seconds, int) or isinstance(max_age_seconds, bool) or not 1 <= max_age_seconds <= 300:
             raise ValueError("max_age_seconds must be between 1 and 300")
@@ -118,6 +119,7 @@ class CoinbaseAdapter:
         }
 
     def get_candles(self, product_id: str, granularity: str, start: int, end: int) -> dict:
+        require_provider_clearance("coinbase", ExchangeDataError)
         product = self._product_id(product_id)
         if granularity not in self.granularities:
             raise ValueError("Unsupported Coinbase granularity.")
