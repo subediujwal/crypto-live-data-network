@@ -110,7 +110,7 @@ No code, secret, provider flag, Render setting, deployment, merge, or PR draft s
 
 ## Follow-up review of technical handoff (2026-12-27)
 
-- **P1/P7 — fixed in this branch:** owner login throttling now checks without reserving an attempt, records only incorrect passwords, and clears the bucket after successful authentication. Regression coverage requires six correct-password logins in one window to succeed. Awaiting exact-head CI.
+- **P1/P7 — fixed in this branch:** owner login throttling now checks without reserving an attempt, records only incorrect passwords, and clears the bucket after successful authentication. Regression coverage requires six correct-password logins in one window to succeed and serializes concurrent failed attempts. Exact-head CI passed on `aaaf46f6589d2c8f5063c9e814ae529bb026b938` (Tests `52025064348`; PostgreSQL migrations `52025064391`).
 - **P2 — documented limitation, not silently “fixed”:** both login and legacy Basic-auth throttles use the ASGI client address. Behind Render's reverse proxy this may be a shared proxy address. Arbitrary forwarded headers remain untrusted; do not claim per-visitor rate limiting. A trusted proxy chain and distributed limiter remain follow-up work.
 - **P3 — auto-loop safety improved:** the cooldown API reports whether persistence is confirmed durable. SQLite is not treated as durable by default; PostgreSQL is, or an owner may explicitly confirm that the SQLite path is on persistent storage. The browser stops automatic rescanning when durability is not confirmed. This does not make the Render Free filesystem durable.
 - **P4 — current research-summary call site enforces exchange-time finality:** after continuity validation, it compares every candle's `is_closed` value with the source server-time boundary (Binance close must be strictly before server time; Bybit's exclusive boundary may equal server time), then checks latest completed-candle age. Added parameterized regressions proving Binance candles with close time equal to, or 1 ms after, server time are excluded from the 1h analysis window. The only `continuity_error` call in the audited main API path is this validator; no Futures call site uses this helper. The separate technical scanner also requires exchange completion metadata. A broader repo-wide static search remains a final audit item.
@@ -118,3 +118,12 @@ No code, secret, provider flag, Render setting, deployment, merge, or PR draft s
 - **P6 — documented/deferred low priority:** cookie path remains `/api/v1/` because privileged routes span multiple API families; this is broader than scanner-only paths but HttpOnly and SameSite=Strict remain enabled.
 
 No production settings, secrets, provider flags, merge state, or deployment were changed.
+
+
+## Exact-head CI confirmation — 2026-12-27
+
+- PR head `aaaf46f6589d2c8f5063c9e814ae529bb026b938`.
+- Tests run `52025064348`: success — 722 passed, 6 skipped, 5 warnings; frontend market-data suite 55 passed, 0 failed; JavaScript syntax and coin-comparison regressions passed.
+- PostgreSQL migration run `52025064391`: success — migrations applied, 48 storage/migration/concurrency tests passed, schema/constraints and idempotent rerun passed.
+- This verifies code and migration tests only. No live-provider or production scanner verification is claimed.
+- PR #249 remains draft and unmerged. No production settings, secrets, provider flags, or deployment were changed.
