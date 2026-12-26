@@ -84,6 +84,8 @@ def screen_spot_universe(
     if minimum_volume is None or minimum_cap is None:
         raise ValueError("minimum volume and market cap thresholds must be positive finite numbers")
 
+    if now is not None and (not isinstance(now, datetime) or now.utcoffset() is None):
+        raise ValueError("now must be a timezone-aware datetime")
     now_utc = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     snapshot_time = _utc(snapshot_received_at)
     excluded = {str(item).strip().upper() for item in excluded_symbols if str(item).strip()}
@@ -103,6 +105,7 @@ def screen_spot_universe(
         "missing_or_invalid_market_cap": 0,
         "below_market_cap_threshold": 0,
         "missing_or_invalid_quote_volume": 0,
+        "missing_or_invalid_last_price": 0,
         "below_quote_volume_threshold": 0,
         "eligible_pairs": 0,
         "returned_candidates": 0,
@@ -137,6 +140,7 @@ def screen_spot_universe(
             counts["stablecoins_excluded"] += len(by_symbol[symbol])
 
     market_by_symbol: dict[str, dict] = {}
+    duplicate_markets: set[str] = set()
     for market in markets or []:
         if not isinstance(market, dict):
             continue
@@ -152,8 +156,9 @@ def screen_spot_universe(
         if market.get("isSpotTradingAllowed") is False:
             continue
         market_symbol = symbol.strip().upper()
-        if market_symbol in market_by_symbol:
+        if market_symbol in market_by_symbol or market_symbol in duplicate_markets:
             market_by_symbol.pop(market_symbol, None)
+            duplicate_markets.add(market_symbol)
             continue
         market_by_symbol[market_symbol] = market
     counts["tradable_spot_markets"] = len(market_by_symbol)
@@ -218,7 +223,7 @@ def screen_spot_universe(
 
             last_price = _positive(ticker.get("lastPrice"))
             if last_price is None:
-                counts["missing_or_invalid_quote_volume"] += 1
+                counts["missing_or_invalid_last_price"] += 1
                 continue
             change = _number(ticker.get("priceChangePercent"))
             candidates.append({
