@@ -64,6 +64,7 @@ def _enable_private_futures_research(monkeypatch):
     monkeypatch.setenv("APP_ACCESS_MODE", "private")
     monkeypatch.setattr(main_module, "BINANCE_USDM_FUTURES_SCAN_ENABLED", True)
     monkeypatch.setattr(main_module, "BINANCE_USDM_FUTURES_DATA_USE_CLEARED", True)
+    monkeypatch.setattr(main_module, "_futures_job_results_enabled", lambda: True)
 
 
 def test_binance_futures_research_route_is_read_only_and_on_demand(monkeypatch):
