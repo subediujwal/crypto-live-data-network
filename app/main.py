@@ -423,12 +423,19 @@ def get_coin_bitcoin_comparison(
             btc_id = str(btc_matches[0]["id"])
             if not re.fullmatch(r"\d{1,20}", btc_id):
                 raise HTTPException(status_code=503, detail="Bitcoin provider ID is not a verified numeric asset ID.")
-            server_time_ms = binance_adapter.get_server_time_ms()
+            server_time_ms = binance_adapter.get_server_time_ms(force_refresh=True)
+            if isinstance(server_time_ms, bool) or not isinstance(server_time_ms, int) or server_time_ms <= 0:
+                raise ExchangeDataError("Binance server time is unavailable or invalid.")
+            server_time = datetime.fromtimestamp(server_time_ms / 1000, timezone.utc)
             coin_pair = symbol + "USDT"
             coin_market = binance_adapter.get_klines(coin_pair, candle_interval, candle_limit, server_time_ms=server_time_ms)
             btc_market = coin_market if symbol == "BTC" else binance_adapter.get_klines("BTCUSDT", candle_interval, candle_limit, server_time_ms=server_time_ms)
-            result = build_coin_comparison(coin_market, btc_market, interval=candle_interval,
-                                           score_horizon=interval if interval in ("7d", "30d") else None)
+            result = build_coin_comparison(
+                coin_market, btc_market, interval=candle_interval,
+                score_horizon=interval if interval in ("7d", "30d") else None,
+                now=server_time,
+            )
+            result["server_time_timestamp"] = server_time.isoformat()
             result.update({
                 "coin": {"id": coin_id, "name": name, "symbol": symbol, "pair": coin_pair},
                 "bitcoin": {"id": btc_id, "name": "Bitcoin", "symbol": "BTC", "pair": "BTCUSDT"},
