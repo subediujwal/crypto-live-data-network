@@ -63,3 +63,11 @@ Branch head a76b1e5f5b41ea6a09b44b1f65c8959a719f73c2 passed Tests runs 519653250
 
 ---
 
+# Futures server-side cooldown enforcement — latest
+
+- Found/fixed a backend gap in PR #236: POST /api/v1/scanner/futures/scan now reads persisted `binance_futures` cooldown before creating a job. Active cooldown -> HTTP 429 + Retry-After, no queued job; malformed/unavailable state -> HTTP 503 fail-closed.
+- Added tests for active 418 cooldown, malformed cooldown state, storage failure and updated CSRF route double.
+- Exact head `469f25523aea5bef18c3d515b534829cd5250607`: Tests run 51968336906 passed (666 backend, 6 skipped, 5 warnings; 53 coin-comparison; 47 frontend; JS syntax); Futures integration 51968336883 passed (57 focused + full backend); PostgreSQL migration 51968336904 passed. No live exchange request or deploy.
+
+---
+
