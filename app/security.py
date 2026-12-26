@@ -13,6 +13,7 @@ import os
 import math
 import time
 from collections import deque
+from contextvars import ContextVar
 from threading import Lock
 from urllib.parse import parse_qs
 
@@ -26,6 +27,12 @@ _ACCESS_CONFIG_ERROR = b'{"detail":"Private access mode is misconfigured; config
 _AUTH_RATE_LIMITED = b'{"detail":"Too many failed authentication attempts. Retry later."}'
 _MAX_FAILED_AUTH_ATTEMPTS = 5
 _FAILED_AUTH_WINDOW_SECONDS = 60.0
+_OWNER_SESSION_ACTIVE = ContextVar("scanner_owner_session_active", default=False)
+
+
+def scanner_owner_session_active() -> bool:
+    """Return whether the current request passed an owner-auth middleware gate."""
+    return bool(_OWNER_SESSION_ACTIVE.get())
 _SCANNER_SESSION_COOKIE = "cldn_scanner_session"
 _OWNER_AUTH_REQUIRED = b'{"detail":{"error":"scanner_owner_auth_required","message":"Sign in to use owner-only scanner and operations features."}}'
 _OWNER_AUTH_CONFIG_ERROR = b'{"detail":{"error":"scanner_owner_auth_not_configured","message":"Owner scanner access is disabled until SCANNER_OWNER_PASSWORD and SCANNER_SESSION_SECRET are configured."}}'
@@ -175,11 +182,43 @@ class AccessControlMiddleware:
             await self.app(scope, receive, send)
             return
 
+        mode = os.getenv("APP_ACCESS_MODE", "public").strip().lower()
+        if mode == "private":
+            # Preserve the established site-wide Basic-auth mode for existing
+            # deployments and tests. A valid Basic credential is the owner gate.
+            username = os.getenv("APP_ACCESS_USERNAME", "owner")
+            password = os.getenv("APP_ACCESS_PASSWORD", "")
+            if not username or ":" in username or len(password) < 16:
+                await self._respond(send, 503, _ACCESS_CONFIG_ERROR)
+                return
+            if not self._authorized(scope, username, password):
+                retry_after = self._record_failed_attempt(scope)
+                if retry_after is not None:
+                    await self._respond(send, 429, _AUTH_RATE_LIMITED, retry_after=retry_after)
+                else:
+                    await self._respond(send, 401, _AUTH_REQUIRED, challenge=True)
+                return
+            self._clear_failed_attempts(scope)
+            owner_token = _OWNER_SESSION_ACTIVE.set(True)
+            try:
+                await self.app(scope, receive, send)
+            finally:
+                _OWNER_SESSION_ACTIVE.reset(owner_token)
+            return
+
+        if mode != "public":
+            await self._respond(send, 503, _ACCESS_CONFIG_ERROR)
+            return
+
         if _owner_only_request(scope):
             session_secret = os.getenv("SCANNER_SESSION_SECRET", "")
             owner_password = os.getenv("SCANNER_OWNER_PASSWORD", "")
             if len(session_secret) < 32 or len(owner_password) < 16:
-                await self._respond(send, 503, _OWNER_AUTH_CONFIG_ERROR)
+                path = scope.get("path", "")
+                status = 403 if path.startswith("/api/v1/analysis/analyst/") or (
+                    path.startswith("/api/v1/research/hourly/") and scope.get("method") == "GET"
+                ) else 404
+                await self._respond(send, status, _OWNER_AUTH_CONFIG_ERROR)
                 return
             if not verify_scanner_session(_owner_cookie(scope), secret=session_secret):
                 await self._respond(send, 401, _OWNER_AUTH_REQUIRED)
@@ -187,27 +226,13 @@ class AccessControlMiddleware:
             if scope.get("method", "GET").upper() in {"POST", "PUT", "PATCH", "DELETE"} and not _same_origin_mutation(scope):
                 await self._respond(send, 403, b'{"detail":"Same-origin owner action verification failed."}')
                 return
-
-        mode = os.getenv("APP_ACCESS_MODE", "public").strip().lower()
-        if mode == "public":
-            await self.app(scope, receive, send)
-            return
-        if mode != "private":
-            await self._respond(send, 503, _ACCESS_CONFIG_ERROR)
+            owner_token = _OWNER_SESSION_ACTIVE.set(True)
+            try:
+                await self.app(scope, receive, send)
+            finally:
+                _OWNER_SESSION_ACTIVE.reset(owner_token)
             return
 
-        username = os.getenv("APP_ACCESS_USERNAME", "owner")
-        password = os.getenv("APP_ACCESS_PASSWORD", "")
-        if not username or ":" in username or len(password) < 16:
-            await self._respond(send, 503, _ACCESS_CONFIG_ERROR)
-            return
-        if not self._authorized(scope, username, password):
-            retry_after = self._record_failed_attempt(scope)
-            if retry_after is not None:
-                await self._respond(send, 429, _AUTH_RATE_LIMITED, retry_after=retry_after)
-            else:
-                await self._respond(send, 401, _AUTH_REQUIRED, challenge=True)
-            return
-
+        await self.app(scope, receive, send)
         self._clear_failed_attempts(scope)
         await self.app(scope, receive, send)
