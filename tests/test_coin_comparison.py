@@ -253,6 +253,7 @@ def test_frontend_exposes_comparison_charts_and_unavailable_states():
     assert "Coin/BTC ratio" in source
     assert "state.comparisonError" in source
     assert "INSUFFICIENT DATA" in source
+    assert "details in the coin comparison drawer" in Path("app/web/app.js").read_text()
 
 
 def test_daily_candles_do_not_mislabel_one_day_return_as_one_hour():
