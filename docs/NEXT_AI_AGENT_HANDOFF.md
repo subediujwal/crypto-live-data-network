@@ -1,3 +1,13 @@
+# Current continuation handoff — 2026-12-26
+
+- PR #143 scanner/job branch is reconciled with current main. Exact tested head: 94023d8c5ee5af7fd475594507468427b3957ecb. Both Actions runs 51895919891 and 51895914209 passed (361 backend, 28 frontend, app.js syntax; 5 deprecation warnings).
+- Scanner branch adds measured nine-stage coverage, unique-asset candidate deduplication, complete fresh candle-refetch status and scanner path no-store middleware. No live scan has been run; Binance/provider access flags remain disabled.
+- SQLite job API is single-instance and only durable if SCAN_JOB_DB_PATH points to an authorized persistent volume. Render Free filesystem is ephemeral; no paid disk was created.
+- PR #116 memory API/UI is separately CI-verified, but private storage is blocked because this project repository is public. Owner must create a separate private repository before memory credentials/storage can be configured.
+- No production merge/deploy, provider flag change, secret/key creation or paid resource creation.
+
+---
+
 # Next AI Agent Handoff — Crypto Live Data Network
 
 **Current status — 2026-12-25 (verified from GitHub main)**
