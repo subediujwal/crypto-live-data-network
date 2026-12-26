@@ -30,6 +30,8 @@ def analyze_liquidity_shortlist(
     max_candidates: int = 5,
     max_workers: int = 2,
     min_quote_volume: float = 1_000_000.0,
+    completed_results: list[dict] | None = None,
+    progress_callback: Callable[[list[dict], list[dict]], None] | None = None,
 ) -> dict:
     """Run strict multi-timeframe technical screening on the most liquid pairs.
 
@@ -105,6 +107,8 @@ def analyze_liquidity_shortlist(
         analyze_one,
         max_candidates=max_candidates,
         max_workers=max_workers,
+        completed_results=completed_results,
+        progress_callback=progress_callback,
     )
     def technical_sort_key(row: dict) -> tuple:
         score = _positive_finite(row.get("ranking_score"))
