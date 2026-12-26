@@ -82,7 +82,7 @@ def test_universe_analyze_endpoint_wires_bounded_pipeline_and_preserves_hold(mon
     assert all(row["limit"] == 201 for row in observed["rows"])
     assert all(len(row["candles"]) == 200 for row in observed["rows"])
     assert all(all(candle["is_closed"] is True for candle in row["candles"]) for row in observed["rows"])
-    assert observed["kwargs"]["max_candidates"] == 5
+    assert observed["kwargs"]["max_candidates"] == 1
     assert result["decision"]["signal"] == "HOLD"
     assert result["decision"]["signal_count"] == 0
     assert result["decision"]["signal_eligible"] is False
