@@ -667,6 +667,7 @@ def get_top_market_cap_coins() -> dict:
             raise HTTPException(status_code=451, detail={
                 "source": "coinpaprika",
                 "error": str(exc),
+                **_provider_data_error_metadata(exc),
                 "data_status": "unavailable",
                 "message": "Provider data-use clearance is not enabled; no fallback provider was queried.",
             }) from exc
