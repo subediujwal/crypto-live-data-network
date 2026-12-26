@@ -112,9 +112,9 @@ async function load(id,n){
     const signal=await get("/api/v1/analysis/signal/"+pair);
     state.signal=signal?.symbol===pair&&signal?.exchange==="binance"&&signal?.product_type==="spot"
      ?signal
-     :{signal:"UNAVAILABLE",signal_eligible:false,research_status:"unavailable",limitations:["Signal response did not confirm the exact Binance Spot pair."]};
-   }catch(e){state.signal={signal:"UNAVAILABLE",signal_eligible:false,research_status:"unavailable",limitations:[e.message]};}
-  }else state.signal={signal:"UNAVAILABLE",signal_eligible:false,research_status:"unavailable",limitations:["No exact CoinLore ID, symbol and canonical-name match is available for a supported Binance Spot pair."]};
+     :{unavailable:true,error:"Signal response did not confirm the exact Binance Spot pair."};
+   }catch(e){state.signal={unavailable:true,error:e.message};}
+  }else state.signal={unsupported:true};
   if(n===state.request){render();loadComparison(id,n);}
  }catch(e){if(n==state.request)$("cd-body").innerHTML='<div class="cd-note cd-error">Coin profile unavailable: '+esc(e.message)+'</div>';}
 }
@@ -134,8 +134,11 @@ function renderSection(p,key,title){
  return '<div class="cd-card"><b>'+esc(title)+'</b><table class="cd-table"><tbody>'+entries.map(([k,v])=>'<tr><th>'+esc(k.replace(/_/g," "))+'</th><td>'+esc(v===null||v===undefined?"—":typeof v==="object"?JSON.stringify(v):v)+'</td></tr>').join("")+'</tbody></table><p class="cd-meta">Source '+esc(time(s.source_timestamp))+' · received '+esc(time(s.received_at))+' · '+esc(s.cache_status||"cache unknown")+(s.cache_age_seconds!==undefined?" "+fmt(s.cache_age_seconds)+"s":"")+'</p></div>';
 }
 function renderSignal(){
- if(!state.signal)return '<div class="cd-note">No verified Binance USDT pair mapping is enabled for this asset. No trading pair is guessed.</div>';
- const s=state.signal,sig=String(s.signal||"HOLD").toUpperCase(),scenario=s.scenarios&&typeof s.scenarios==="object"&&s.scenarios[s.signal_direction],conditional=Boolean((sig==="BUY"||sig==="SELL")&&s.research_status==="conditional_scenario"&&scenario&&s.current_market?.live_verified===true&&s.execution_enabled===false),label=conditional?"CONDITIONAL "+sig+" SCENARIO":(sig==="HOLD"?"HOLD / WATCHLIST":"WATCHLIST");
+ if(!state.signal||state.signal.unsupported)return '<div class="cd-note">No verified Binance USDT pair mapping is enabled for this exact CoinLore asset identity. No ticker-only pair is guessed.</div>';
+ if(state.signal.unavailable)return '<div class="cd-note cd-warning"><b>Signal unavailable</b><p>'+esc(state.signal.error||"The signal request failed.")+'</p><p>No HOLD, BUY or SELL conclusion is inferred from a failed request.</p></div>';
+ const s=state.signal;
+ if(!["BUY","SELL","HOLD"].includes(String(s.signal||"").toUpperCase()))return '<div class="cd-note cd-warning"><b>Signal unavailable</b><p>The signal response did not contain a recognized research state.</p></div>';
+ const sig=String(s.signal).toUpperCase(),scenario=s.scenarios&&typeof s.scenarios==="object"&&s.scenarios[s.signal_direction],conditional=Boolean((sig==="BUY"||sig==="SELL")&&s.research_status==="conditional_scenario"&&scenario&&s.current_market?.live_verified===true&&s.execution_enabled===false),label=conditional?"CONDITIONAL "+sig+" SCENARIO":(sig==="HOLD"?"HOLD / WATCHLIST":"WATCHLIST");
  const reasons=[...(Array.isArray(s.reasons)?s.reasons:[]),...(Array.isArray(s.limitations)?s.limitations:[]),...(Array.isArray(s.data_quality?.reasons)?s.data_quality.reasons:[])];
  const current=s.current_market||{};
  const tfs=Array.isArray(s.timeframes)?s.timeframes:[];
@@ -148,26 +151,7 @@ function renderSignal(){
  (scenarios?'<div class="cd-section"><h4>Conditional levels · inactive until trigger</h4>'+scenarios+'</div>':"")+
  (reasons.length?'<div class="cd-card"><b>Data quality and limitations</b><ul class="cd-list">'+reasons.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></div>':"");
 }
-async function loadComparison(id,n){
- const request=++state.comparisonRequest;
- state.comparison=null;state.comparisonError=null;
- try{
-  const data=await get("/api/v1/coin-comparison/"+encodeURIComponent(id)+"/bitcoin?interval="+encodeURIComponent(state.comparisonInterval));
-  if(n!==state.request||request!==state.comparisonRequest)return;
-  state.comparison=data;render();
- }catch(error){
-  if(n!==state.request||request!==state.comparisonRequest)return;
-  state.comparisonError=error;render();
- }
-}
-function comparisonLine(values,label){
- if(!Array.isArray(values)||values.length<2)return '<div class="cd-note cd-warning">'+esc(label)+': insufficient synchronized history.</div>';
- const base=values[0];if(!(base>0))return '<div class="cd-note cd-warning">'+esc(label)+': invalid baseline.</div>';
- const points=values.map((v,i)=>({x:12+i*656/(values.length-1),y:165-(v/base*100-100+30)*2}));
- const min=Math.min(...points.map(p=>p.y)),max=Math.max(...points.map(p=>p.y)),span=max-min||1;
- const path=points.map((p,i)=>(i?"L":"M")+p.x.toFixed(1)+","+((p.y-min)/span*130+20).toFixed(1)).join(" ");
- return '<svg class="cd-chart" viewBox="0 0 680 180" role="img" aria-label="'+esc(label)+'; normalized to 100 at first matched candle"><path d="'+path+'" fill="none" stroke="#38bdf8" stroke-width="2"/><text x="12" y="14" fill="currentColor" font-size="10">'+esc(label)+' · baseline 100</text></svg>';
-}
+
 function renderComparison(){
  const intervals=["5m","15m","1h","4h","1d","7d","30d"];
  const buttons=intervals.map(x=>'<button type="button" data-cd-timeframe="'+x+'" aria-pressed="'+(state.comparisonInterval===x)+'" class="cd-close" style="margin:2px;'+(state.comparisonInterval===x?'border-color:#38bdf8':'')+'">'+x+'</button>').join("");
