@@ -1553,9 +1553,12 @@ def _analyze_market_universe_impl(
                 "total": max_deep_candidates,
             })
 
+        # Fetch one shared BTC benchmark bundle for exact timestamp-aligned comparisons.
+        benchmark_timeframes = fetch_timeframes("BTCUSDT", store_bundle=False)
         deep = analyze_liquidity_shortlist(
             candidates,
             fetch_timeframes,
+            benchmark_timeframes=benchmark_timeframes,
             max_candidates=max_deep_candidates,
             max_workers=2,
             min_quote_volume=min_quote_volume,
