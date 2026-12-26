@@ -2,6 +2,7 @@ from copy import deepcopy
 from datetime import datetime, timezone
 import time
 
+import app.analysis.binance_futures_candle_scanner as scanner_module
 from app.analysis.binance_futures_candle_scanner import BinanceFuturesCandleScanner
 from app.exchanges.binance_futures_research import BinanceFuturesResearchAdapter
 
@@ -376,3 +377,25 @@ def test_completed_checkpoint_keeps_one_final_report_copy_only():
     assert state["final_report"] == report
     assert state["results_by_symbol"] == {}
     assert state["universe_full"] is None
+
+
+
+def test_ticker_freshness_is_rechecked_during_sequential_scan(monkeypatch):
+    ticks = iter([0.0, 0.0, 100.0])
+    monkeypatch.setattr(scanner_module.time, "monotonic", lambda: next(ticks))
+    markets = [market("BTCUSDT", "BTC"), market("ETHUSDT", "ETH")]
+    tickers = [ticker("BTCUSDT"), ticker("ETHUSDT")]
+    adapter = FakeFuturesAdapter(markets, tickers, kline_rows=kline())
+    report = BinanceFuturesCandleScanner(
+        adapter, request_weight_budget=45, max_pairs=2, candle_limit=30,
+        max_ticker_age_ms=90_000,
+    ).scan()
+
+    assert report["status"] == "partial"
+    freshness = report["universe"]["coverage"]["ticker_freshness_during_scan"]
+    assert freshness["selected_fresh"] == 1
+    assert freshness["selected_stale"] == 1
+    eth = next(row for row in report["results"] if row["symbol"] == "ETHUSDT")
+    assert eth["ticker_status"] == "stale"
+    assert all(section["status"] == "not_requested_ticker_unavailable" for section in eth["candles"].values())
+    assert [params["symbol"] for path, params in adapter.calls if path == "/fapi/v1/klines"] == ["BTCUSDT"] * 3
