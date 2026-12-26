@@ -1,3 +1,11 @@
+# Latest handoff — PR #236 open
+
+- Draft PR #235 (SQLite corruption recovery) is open, mergeable and not merged.
+- Draft PR #236 (one-click continuous USD-M Futures scanner) is open, mergeable against base branch `fix/sqlite-corruption-recovery-20261226`, and stacked on #235: https://github.com/subediujwal/crypto-live-data-network/pull/236.
+- Merge/review #235 first only with explicit owner approval. Retarget #236 to main only after #235 is merged. No deployment/provider enablement is authorized by these PRs.
+
+---
+
 # Final Futures loop verification — 2026-12-26
 
 - Feature branch latest code head before documentation-only sync: `80054471c01b1ba57505741be4113e77e557d396`.
