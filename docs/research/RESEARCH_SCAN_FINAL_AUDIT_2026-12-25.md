@@ -1,0 +1,99 @@
+# Crypto Live Data Network — Final Research Scan Audit
+Date: 2026-12-25
+Scope: `subediujwal/crypto-live-data-network` only
+
+## Executive status
+
+**Production research scanning is degraded, not fixed.** The owner performed live Render UI checks and observed Binance HTTP 418 for all five configured symbols on 1h, 4h, and 1d. The live UI returned zero completed candles and suppressed alternate-provider fallback. This report records those as owner-supplied production observations; this PR's authoring environment did not independently retrieve the raw Render JSON endpoints.
+
+A code change is now prepared on draft PR #121 to treat Binance HTTP 418 as a Binance-only IP-ban condition: stop Binance network requests for the ban window and query Bybit Spot independently, with its own candle validation and same-venue recent-trade verification. This is a provider failover, not a proxy, IP rotation, or retry against Binance. HTTP 403/429/451 remain fail-closed. The branch is not deployed.
+
+## Owner-supplied production observations
+
+Audit performed by the owner on 25 December 2026, local time UTC+05:45, through the Render root UI and `/openapi.json`.
+
+| Symbol | Binance 1h/4h/1d | Completed candles | Fallback | Source | Validation |
+|---|---|---:|---|---|---|
+| BTCUSDT | HTTP 418 | 0 | Suppressed | None | Fail |
+| ETHUSDT | HTTP 418 | 0 | Suppressed | None | Fail |
+| BNBUSDT | HTTP 418 | 0 | Suppressed | None | Fail |
+| XRPUSDT | HTTP 418 | 0 | Suppressed | None | Fail |
+| SOLUSDT | HTTP 418 | 0 | Suppressed | None | Fail |
+
+The owner also observed fresh Coinbase BTC and ETH spot observations (2/2, event age approximately one second at observation time) and 100 CoinPaprika assets loaded. Those feeds do not establish valid OHLCV coverage for all five requested symbols. Bybit's direct Render market/candle routes were not independently tested in the owner audit. Therefore Bybit production availability remains unknown.
+
+## Root cause and safe interpretation
+
+The production UI's explicit Binance 418 is stronger evidence than the earlier historical publisher 503 report. HTTP 418 indicates Binance has imposed an IP-level ban/rate restriction. The Render egress IP is the relevant source identity; rotating IPs, disguising traffic, or retrying before Retry-After would violate the provider restriction and is prohibited.
+
+The old production route failed closed on 418 and did not attempt Bybit. That protected Binance's restriction but unnecessarily made the entire research result unavailable even if a different exchange could independently supply the same market. A separately attributed Bybit Spot request is an independent source, not a method to access Binance through another route. The code must never describe Bybit observations as Binance data or combine Binance candles with Bybit trades.
+
+## PR #121 changes prepared
+
+The following changes are on branch `fix/research-scan-reliability` and draft PR #121:
+
+- Preserve upstream response status/body and Retry-After diagnostics.
+- Binance shared cooldown for HTTP 418/429 and explicit access restrictions; no Binance network retry while the cooldown is active.
+- Independently attributed Bybit Spot candle failover after Binance 418 in the 1h research-summary route.
+- Independently attributed Bybit Spot candle failover after Binance 418 in the multi-timeframe route.
+- Same-venue trade observation required for Bybit candles; no cross-venue mixing.
+- Binance 403/429/451 remain fail-closed. A 429 is retried by the hourly publisher only when the complete Retry-After wait fits the bounded retry budget; 418 is not retried.
+- Existing candle timestamp, continuity, OHLCV, coverage and freshness validation remains mandatory for Bybit fallback.
+- Added regression tests for research-summary 418-to-Bybit failover and multi-timeframe 418-to-Bybit failover, including same-venue trade provenance.
+- Updated README and research diagnostic to describe the distinction between provider-specific ban handling and independent source failover.
+
+**Important:** these are code and test additions, not executed verification. The PR remains draft until the test suite runs successfully.
+
+## Scheduling
+
+- `main` workflow `.github/workflows/hourly-research.yml` is still manual-only (`workflow_dispatch`); hourly scheduling is not active on production main.
+- PR #121 branch workflow includes cron `17 * * * *` plus manual dispatch and a concurrency guard.
+- GitHub Actions jobs for the PR continue to fail before runner assignment. Latest inspected run: 51814798177; job 160187906219; `runner_id=0`, no runner name, zero steps. This is consistent with a pre-assignment rejection, but the precise account/repository reason is not available from the job payload inspected here.
+- Do not enable paid usage to resolve the runner issue. Owner should inspect the top-level run annotation and account Actions billing/budget settings, then contact GitHub Support if no free-plan setting explains the rejection.
+
+## Deployment evidence
+
+Render service: `crypto-live-data-network-api` (`srv-dcme15bl550s738dak50`), Free plan, Singapore, configured branch `main`, auto-deploy disabled.
+
+Latest Render deploy inspected: `dep-dcn6puks728c73dd8d2g`, live, commit `f36c456d9daba2ee373a981953fba6f6c0f85a5e`. Current GitHub `main` is `282f053f0bda7e2165098d3f7e3a5e411cd3bb6a`, three documentation-only commits ahead of that deployed commit. No code changes from PR #121 have been deployed. No production deployment was initiated.
+
+## Test and verification ledger
+
+| Check | Result |
+|---|---|
+| Owner live UI Binance checks | 0/5 fresh; all 5 returned HTTP 418 across 1h/4h/1d |
+| Owner live Coinbase BTC/ETH spot checks | 2/2 live-verified at observation time |
+| Owner live Bybit check | Not performed / unknown |
+| OpenAPI schema | Owner reports v0.5.0, 26 routes |
+| Repository code edits | Added on draft PR #121 |
+| Automated tests | Added, not executed successfully |
+| Latest PR Actions run | Failed before runner allocation; 0 steps |
+| Hourly cron on main | Not active |
+| Hourly cron on PR branch | Configured, not verified by a successful scheduled run |
+| Production deploy of PR changes | Not performed; explicit approval required |
+
+## Required next actions
+
+1. Owner checks GitHub Actions run annotation and free-plan billing/budget status; do not enable paid spending.
+2. Obtain a successful test run on the exact PR #121 head. Run the full backend/frontend suite, not just the new regression tests.
+3. Verify Bybit Spot independently from Render for BTCUSDT, ETHUSDT, BNBUSDT, XRPUSDT and SOLUSDT, including 1h/4h/1d candle windows and recent trades. Record exact HTTP status, response timestamps, candle counts, validation, and source provenance.
+4. Re-check the five-symbol hourly research endpoint. Required completion is 5/5 fresh, validated symbols, with source and fallback counts explicit. If Bybit is unavailable or fails validation, report partial/unavailable; do not fabricate success.
+5. Verify the hourly workflow on a successful scheduled run after it is merged to main.
+6. Only after CI and live evidence are satisfactory, request explicit production deployment approval. Then deploy and independently verify the deployed commit and live report.
+7. Keep Issue #120 and PR #121 open until the above evidence exists.
+
+## Completion checklist
+
+- [x] Owner supplied direct production evidence of Binance HTTP 418 affecting all five symbols.
+- [x] Root cause interpretation recorded; Binance IP-ban restrictions will be respected.
+- [x] Independent Bybit failover implementation prepared for HTTP 418 on the PR branch.
+- [x] Same-venue trade provenance retained in the fallback path.
+- [x] Regression tests added for both research-summary and multi-timeframe paths.
+- [ ] Full automated test suite passes on exact PR head.
+- [ ] Bybit production availability independently verified for all five symbols.
+- [ ] Five-symbol scan produces fresh validated results.
+- [ ] Hourly workflow runs successfully on schedule.
+- [ ] PR merged after review and verification.
+- [ ] Production deployment explicitly approved, completed, and verified.
+
+**Final status: NOT DONE.** The branch now has a proposed independent-provider recovery path, but test execution, Bybit live verification, hourly automation, merge, and production deployment remain outstanding.
