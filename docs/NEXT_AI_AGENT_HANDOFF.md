@@ -74,3 +74,11 @@ Branch head a76b1e5f5b41ea6a09b44b1f65c8959a719f73c2 passed Tests runs 519653250
 
 ---
 
+
+## Private memory CI result
+
+- Branch `feat/private-ai-memory-workspace-rebased-20261226`, exact verified head `d0ca4a0b809924ced7c1a3938a3fc6dde05ec7f0`.
+- Tests run `51967608610`: 53 coin-comparison tests passed; 685 backend tests passed, 6 skipped, 5 warnings; frontend 47 passed; JavaScript syntax passed.
+- PostgreSQL migration run `51967608608`: passed migrations, SQLite/PostgreSQL outage/concurrency tests, schema constraints and idempotent rerun.
+- First CI attempt failed because cryptography was missing from project dependencies; fixed in `pyproject.toml` and verified on exact new head.
+- CI uses a fake GitHub transport; real private-repository persistence remains unverified. Owner must create/approve a separate private repository and configure secrets in Render only after explicit deployment approval.
