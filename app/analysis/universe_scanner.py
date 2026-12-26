@@ -129,8 +129,14 @@ def screen_spot_universe(
         asset_id = row.get("id")
         name = row.get("name")
         symbol = row.get("symbol")
-        if not all(isinstance(value, (str, int)) and not isinstance(value, bool) and str(value).strip()
-                   for value in (asset_id, name, symbol)):
+        valid_id = (
+            isinstance(asset_id, (str, int))
+            and not isinstance(asset_id, bool)
+            and str(asset_id).strip()
+        )
+        valid_name = isinstance(name, str) and bool(name.strip())
+        valid_symbol = isinstance(symbol, str) and bool(symbol.strip())
+        if not (valid_id and valid_name and valid_symbol):
             counts["invalid_asset_rows"] += 1
             continue
         asset_id = str(asset_id).strip()
