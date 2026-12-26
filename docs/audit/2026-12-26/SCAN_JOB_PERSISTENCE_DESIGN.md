@@ -58,7 +58,7 @@ SQLite's `BEGIN IMMEDIATE` currently serializes writers. PostgreSQL must impleme
 
 - Preserve logical schema versioning but move to explicit ordered migrations with a migration ledger (version, applied timestamp, checksum).
 - Create the job table, indexes, candle-section table and foreign keys in a transaction where the PostgreSQL DDL permits.
-- Add a singleton active-job admission record if selected by implementation.
+- Use the singleton active-job admission row defined in migrations/postgres/001_scan_job_storage.sql; lock it with SELECT ... FOR UPDATE before active-job check and insert.
 - Migration execution must be serialized (PostgreSQL advisory migration lock or equivalent).
 - Startup verifies the latest migration version and fails on unknown newer versions.
 - Do not silently reinterpret existing SQLite files as PostgreSQL. Local SQLite remains independently migratable.
@@ -127,3 +127,9 @@ The existing tests also reach into the private SQLite connection to mutate rows 
 ### Implementation boundary chosen
 
 Do not convert the existing class in-place by globally rewriting SQL. First separate the store's behavioral contract from engine-specific connection, transaction, schema and query operations. Keep the SQLite implementation behavior stable; implement PostgreSQL with its own transaction-safe operations. Only then switch construction through an explicit configuration factory. This prevents a partial PostgreSQL mode from accidentally starting with SQLite semantics or creating a local database after a connection failure.
+
+## 11. Initial PostgreSQL schema artifact
+
+A first baseline DDL artifact now exists at `migrations/postgres/001_scan_job_storage.sql`. It defines the job and normalized candle tables, state and resume-count constraints, lookup indexes, cascading candle cleanup, a version/checksum migration ledger, and the singleton admission-lock row. The admission-lock row is the selected serialization mechanism for create-or-get; the application must lock it inside the same transaction as the active-job check and insert.
+
+This SQL has been reviewed against the current SQLite logical schema but has **not** yet been executed against PostgreSQL. It is not production-ready until a migration runner verifies checksums, serializes migration application, handles rollback, and real PostgreSQL CI validates schema creation, concurrency, and cascade behavior.
