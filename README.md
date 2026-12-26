@@ -164,8 +164,8 @@ Consumers must not display a `BUY`/`SELL` direction as an eligible setup unless 
 
 ### Scanner reliability and release contracts
 
-- [Durable scan job model](docs/SCAN_JOB_MODEL.md) — design proposal; SQLite restart recovery and idempotency require an explicit owner decision and are not implemented.
-- [Nine-stage scan coverage contract](docs/SCAN_COVERAGE_CONTRACT.md) — measured funnel definitions, provenance requirements, and monotonicity rules. The current API does not yet emit the complete nine-stage object.
+- [SQLite-backed scanner job model](docs/SCAN_JOB_MODEL.md) — draft PR #143 adds the private job API, worker, checkpoints and idempotency; true restart durability requires an authorized persistent volume.
+- [Nine-stage scan coverage contract](docs/SCAN_COVERAGE_CONTRACT.md) — emitted by first-pass scan (stages 1–5 measured; later stages null) and full analyze/job results (all nine measured); includes provenance, monotonicity and aggregate-decision denominator.
 - [Production scanner verification checklist](docs/PRODUCTION_SCANNER_VERIFICATION.md) — a release checklist, not evidence that production verification has been performed.
 
 
@@ -192,7 +192,7 @@ The current Crypto Live Data Network website is developed from this repository, 
 - If a requested change appears to require modifying the old website, stop and document the blocker in this repository rather than making that change.
 
 
-## Private durable scanner jobs
+## Private scanner jobs (SQLite; persistent disk required for durability)
 
 The scanner also exposes a queued job interface for long-running research:
 - `POST /api/v1/scanner/scan` — queues one scan and returns HTTP 202 with a `scan_id`.
