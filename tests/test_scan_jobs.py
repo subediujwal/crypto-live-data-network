@@ -407,7 +407,7 @@ def test_terminal_scan_job_retention_is_bounded(tmp_path):
     assert store.get(created_ids[-1]) is not None
 
 
-def test_schema_v1_migrates_to_normalized_candle_storage_v2(tmp_path):
+def test_schema_v1_migrates_to_normalized_candle_storage_v3(tmp_path):
     path = str(tmp_path / "schema-migration.sqlite3")
     store = ScanJobStore(path)
     with store._connect() as db:
@@ -420,9 +420,41 @@ def test_schema_v1_migrates_to_normalized_candle_storage_v2(tmp_path):
                 "SELECT name FROM sqlite_master WHERE type='table'"
             ).fetchall()
         }
-    assert version == 2
+    assert version == 3
     assert "scan_job_candle_sections" in tables
+    assert "provider_cooldowns" in tables
 
+
+def test_provider_cooldown_survives_store_recreation_and_expires(tmp_path):
+    path = str(tmp_path / "provider-cooldown.sqlite3")
+    now_ms = int(time.time() * 1000)
+    first = ScanJobStore(path)
+    first.set_provider_cooldown(
+        "Binance_USDM_Futures",
+        now_ms + 60_000,
+        418,
+        "Binance HTTP 418 rate limit",
+    )
+
+    restarted = ScanJobStore(path)
+    active = restarted.get_provider_cooldown("BINANCE_USDM_FUTURES", now_ms=now_ms)
+    assert active is not None
+    assert active["status_code"] == 418
+    assert active["cooldown_until_ms"] == now_ms + 60_000
+    assert active["reason"] == "Binance HTTP 418 rate limit"
+
+    assert restarted.get_provider_cooldown("binance_usdm_futures", now_ms=now_ms + 60_001) is None
+    assert restarted.get_provider_cooldown("binance_usdm_futures", now_ms=now_ms + 60_002) is None
+
+
+def test_provider_cooldown_updates_do_not_shorten_an_active_ban(tmp_path):
+    store = ScanJobStore(str(tmp_path / "provider-cooldown-max.sqlite3"))
+    now_ms = int(time.time() * 1000)
+    store.set_provider_cooldown("binance_usdm_futures", now_ms + 120_000, 418, "long ban")
+    store.set_provider_cooldown("binance_usdm_futures", now_ms + 30_000, 429, "short retry")
+    active = store.get_provider_cooldown("binance_usdm_futures", now_ms=now_ms)
+    assert active["cooldown_until_ms"] == now_ms + 120_000
+    assert active["status_code"] == 429
 
 def test_empty_compact_futures_checkpoint_still_rehydrates_normalized_candles(tmp_path):
     path = str(tmp_path / "empty-compact-checkpoint.sqlite3")
@@ -445,7 +477,6 @@ def test_empty_compact_futures_checkpoint_still_rehydrates_normalized_candles(tm
         },
     }
     assert store.checkpoint(job["scan_id"], delta)
-
     # The scanner emits this compact marker at its completed checkpoint.
     assert store.checkpoint(job["scan_id"], {
         "schema_version": 1,
@@ -455,7 +486,6 @@ def test_empty_compact_futures_checkpoint_still_rehydrates_normalized_candles(tm
             "results_by_symbol": {},
         },
     })
-
     with store._connect() as db:
         db.execute("UPDATE scan_jobs SET state='queued' WHERE scan_id=?", (job["scan_id"],))
     resumed = store.claim_next()
