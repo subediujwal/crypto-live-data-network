@@ -1756,3 +1756,11 @@ The stale recovery PR was found to be based eight commits behind current main, s
 - PostgreSQL migration workflow run `51967608608` passed migrations, SQLite/PostgreSQL outage/concurrency checks, schema constraints and idempotent rerun.
 - First CI run found missing cryptography dependency; corrected pyproject.toml and reran. This confirms the dependency is installed by the actual workflow.
 - No real GitHub private repository round-trip, secrets, Render changes, merge or deployment. Separate private repository remains an owner prerequisite.
+
+
+## Base-stack update — Futures server-side cooldown enforcement (2026-12-26)
+
+- The base scanner stack now independently checks persisted `binance_futures` cooldown in POST /api/v1/scanner/futures/scan before job creation. Active cooldown returns 429 + Retry-After with no job; malformed/unavailable state returns 503 fail-closed. Direct API callers cannot bypass the browser guard.
+- Base branch exact head `469f25523aea5bef18c3d515b534829cd5250607`: Tests run `51968336906` passed (666 backend, 6 skipped, 5 warnings; 53 coin-comparison; 47 frontend; JS syntax); Futures integration `51968336883` passed (57 focused plus full backend); PostgreSQL migrations `51968336904` passed.
+- The same code and scanner test updates were ported to this memory branch. Exact code head `327a26066475fa193f0ad2448854811798498b32` passed Tests run `51968391673` (688 backend, 6 skipped, 5 warnings; 53 coin-comparison; 47 frontend; JS syntax) and PostgreSQL migration run `51968391653` passed.
+- No live exchange request or production deployment. Provider-use clearance and Render Free durable storage remain blockers.
