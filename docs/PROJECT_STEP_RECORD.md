@@ -1703,3 +1703,12 @@ The stale recovery PR was found to be based eight commits behind current main, s
 - Futures backtest/scanner API integration run `51964547391`: PASS — 54 focused tests passed and the complete 663-test backend suite passed.
 - PostgreSQL scan-job migration run `51964547501`: PASS — migrations, SQLite/PostgreSQL outage/concurrency checks, schema constraints and idempotent rerun all passed.
 - No code changes after `641cbecc...` are planned in this session; this sync is documentation-only. No merge/deploy/provider enablement/live exchange request occurred.
+
+
+## Render production configuration audit — 2026-12-26
+
+- Backend Render web service is on the Free plan, branch `main`, auto-deploy off, and currently live on commit `bebb6355be0e75ca32a111a3af92e9c910934be9` (PR #234 one-tap Binance Spot scanner). PR #235 and PR #236 are not deployed.
+- Direct service-level environment variable names include APP_ACCESS_MODE, APP_ACCESS_USERNAME, APP_ACCESS_PASSWORD, BINANCE_DATA_ACCESS_ENABLED and UNIVERSE_SCAN_BINANCE_ENABLED. Values were not read. The service-level listing did not show SCAN_JOB_STORAGE, BINANCE_USDM_FUTURES_SCAN_ENABLED, BINANCE_USDM_FUTURES_DATA_USE_CLEARED or AI_MEMORY_* keys; linked environment-group variables are not included in this listing, so their presence/values remain unverified.
+- With no verified durable storage selection, the code defaults scan-job persistence to local SQLite. Render Free local filesystem is ephemeral; restart/spin-down can lose scan jobs and provider cooldown state. Do not claim restart-safe persistence.
+- The separate Render static dashboard service is configured to deploy branch `website` from the excluded repository `subediujwal/New-research`, with auto-deploy on. Its source was not inspected or modified. This is a deployment-source mismatch with the authoritative repository; do not change it or deploy it without explicit owner approval.
+- No Render environment values were read or changed; no deployment was triggered. The production API service's current main deployment is the only verified live backend release.
