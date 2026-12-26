@@ -44,3 +44,13 @@ The result includes the raw Futures candle scan and derived quality-gated signal
 ## Verification boundary
 
 CI tests exercise routing, gates, payload bounds, job dispatch and offline scanner logic. They do not verify live Binance access, data-use permission, production behavior or profitability. Keep this route disabled until written clearance and explicit production approval.
+
+
+## Result expiry and stale-data handling
+
+- Signal construction validates every candle section against the current UTC time, not merely the candle section's stored receipt time.
+- Each symbol result includes `valid_until_ms`, the earliest expiry across its required 15m, 1h and 4h candle windows (latest close plus two intervals).
+- Completed Futures results are re-evaluated on every result/status/latest read. Expired rows are downgraded to `WAIT` / `unavailable`, eligibility is cleared, and expired raw candle sections are labelled `stale`.
+- Legacy completed Futures results without an explicit expiry are fail-closed as unavailable rather than retaining old BUY/SELL labels.
+- Resumed jobs may reuse checkpointed candles for computation, but the signal pipeline revalidates them against current time. A stale checkpoint cannot remain an eligible BUY/SELL result.
+- Read-time expiry is computed on a copy; it does not rewrite historical database records. The returned response carries the freshness check time and expired-symbol list.
