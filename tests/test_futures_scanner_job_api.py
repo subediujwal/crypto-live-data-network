@@ -326,3 +326,19 @@ def test_futures_cooldown_route_fails_closed_when_store_is_unavailable(monkeypat
     with pytest.raises(HTTPException) as error:
         main.get_usdm_futures_provider_cooldown(Response())
     assert error.value.status_code == 503
+
+
+def test_scanner_post_csrf_accepts_same_origin_and_rejects_unlisted_cross_origin():
+    same_origin = SimpleNamespace(
+        headers={"X-Requested-With": "XMLHttpRequest", "Origin": "https://api.example"},
+        url=SimpleNamespace(scheme="https", netloc="api.example"),
+    )
+    main._require_scanner_post_csrf(same_origin)
+
+    cross_origin = SimpleNamespace(
+        headers={"X-Requested-With": "XMLHttpRequest", "Origin": "https://evil.example"},
+        url=SimpleNamespace(scheme="https", netloc="api.example"),
+    )
+    with pytest.raises(HTTPException) as error:
+        main._require_scanner_post_csrf(cross_origin)
+    assert error.value.status_code == 403
