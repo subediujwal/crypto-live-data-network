@@ -75,3 +75,14 @@ No provider requests were made. No environment values or provider flags were cha
 - No provider reviewed so far grants a clearly unambiguous blanket right for a cloud-hosted API to relay raw market data and derived research to ChatGPT or other third parties under a free personal tier.
 - A defensible architecture should be single-owner/private, avoid public endpoints for raw provider data, avoid third-party distribution, preserve required attribution, obey request budgets and retention/cache rules, and keep provider-specific flags disabled until the exact processing path is confirmed. This is a conservative engineering control, not a legal conclusion.
 - No provider requests or environment changes were made in this terms review.
+
+
+## Application-level enforcement visibility
+
+The feature branch now makes data-use clearance a separate first-class API field rather than inferring permission from connectivity:
+- Root data_use_status=not_cleared and data_use_message state that cloud hosting/relaying and ChatGPT/third-party processing have not been verified.
+- Per-provider values: Binance Spot/Futures, Coinbase and Bybit not_cleared; CoinPaprika personal_use_only_no_redistribution; CoinLore clarification_required; Kraken not_reviewed.
+- Homepage platform status card displays both the data-use message and provider connectivity note.
+- This is disclosure, not an enforcement bypass. Provider-specific request flags remain separately gated; no provider flags were enabled.
+
+Verification on exact branch head a1bf4df97344da02e97d6b25d226d8039c7438e7: Actions Tests 51969452732 passed (669 backend tests, 6 skipped; 53 coin-comparison; frontend regression and JS syntax steps); Futures integration 51969452676 passed (57 focused tests plus full backend); PostgreSQL migration 51969452686 passed (51 checks). No live provider requests or deployment.
