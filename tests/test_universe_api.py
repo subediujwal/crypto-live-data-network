@@ -22,6 +22,14 @@ def test_universe_analyze_endpoint_wires_bounded_pipeline_and_preserves_hold(mon
         "asset_universe": {"source": "CoinLore", "raw_asset_row_count": 100, "discovered_asset_count": 90, "selected_asset_count": 10_000, "received_at": "2026-12-26T00:00:01+00:00"},
         "venue_snapshot": {"received_at": "2026-12-26T00:00:02+00:00", "data_status": "aggregated_screen_only"},
         "counts": {"asset_symbols_with_spot_pair": 80, "valid_trading_assets": 70, "eligible_assets": 60, "returned_candidates": 1},
+        "binance_pair_universe": {
+            "market_rows_received": 100,
+            "valid_market_rows": 90,
+            "active_spot_quote_markets": 80,
+            "eligible_pairs_discovered": 70,
+            "pairs_returned": 60,
+            "discovery_status": "complete",
+        },
         "candidates": [candidate],
         "quote_asset": "USDT",
         "thresholds": {"min_quote_volume": 1_000_000},
@@ -78,7 +86,7 @@ def test_universe_analyze_endpoint_wires_bounded_pipeline_and_preserves_hold(mon
     assert result["decision"]["signal"] == "HOLD"
     assert result["decision"]["signal_count"] == 0
     assert result["decision"]["signal_eligible"] is False
-    assert [result["coverage_contract"]["coverage"][f"{i}_{name}"]["count"] for i, name in enumerate(("discovered_global","verified_identity","mapped_to_exchange_market","valid_trading_pair","liquidity_passed"), start=1)] == [100,90,80,70,60]
+    assert [result["coverage_contract"]["coverage"][f"{i}_{name}"]["count"] for i, name in enumerate(("discovered_market_rows","valid_market_rows","active_spot_quote_markets","eligible_pairs_discovered","pairs_included_in_scan"), start=1)] == [100,90,80,70,60]
     assert result["coverage_contract"]["coverage"]["6_complete_candles"]["count"] == 0
     assert result["coverage_contract"]["coverage"]["9_eligible_research_setups"]["count"] == 0
 
