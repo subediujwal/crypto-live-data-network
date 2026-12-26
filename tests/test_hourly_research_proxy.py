@@ -1,5 +1,6 @@
 from fastapi import HTTPException
 import base64
+import threading
 from fastapi.testclient import TestClient
 
 from app import main
@@ -35,7 +36,7 @@ def _private_headers(monkeypatch):
 
 
 def _reset_cache(monkeypatch):
-    monkeypatch.setattr(main, "_hourly_research_cache", {"cached_at": 0.0, "report": None})
+    monkeypatch.setattr(main, "_hourly_research_job", main._new_hourly_research_job())
     monkeypatch.setattr(main, "_hourly_research_history", [])
     monkeypatch.setattr(main, "_hourly_force_refresh_last_started_at", {})
 
@@ -183,3 +184,50 @@ def test_hourly_force_refresh_is_denied_in_public_mode(monkeypatch):
     response = client.get("/api/v1/research/hourly/latest?force=true")
     assert response.status_code == 403
     assert calls == []
+
+
+def test_slow_generation_returns_retryable_503_and_leaves_health_responsive(monkeypatch):
+    _reset_cache(monkeypatch)
+    release = threading.Event()
+
+    def slow_summary(symbol, interval, limit):
+        release.wait(5)
+        return _summary(symbol)
+
+    monkeypatch.setattr(main, "get_research_summary", slow_summary)
+    monkeypatch.setattr(main, "HOURLY_RESEARCH_WAIT_SECONDS", 0.1)
+    try:
+        response = client.get("/api/v1/research/hourly/latest")
+        assert response.status_code == 503
+        assert response.headers["retry-after"] == "15"
+        assert client.get("/api/v1/health").status_code == 200
+        assert client.get("/api/v1/research/hourly/history").status_code == 200
+    finally:
+        running = main._hourly_research_job.start()
+        release.set()
+        running.wait(5)
+    assert client.get("/api/v1/research/hourly/latest").status_code == 200
+
+
+def test_expired_report_is_served_stale_without_live_claims(monkeypatch):
+    _reset_cache(monkeypatch)
+    now = [0.0]
+    release = threading.Event()
+
+    def generate():
+        if now[0]:
+            release.wait(5)
+        return {"cache_ttl_seconds": 60, "reports": [{"data_quality": {"recent_trade_live_verified": True}}]}
+
+    job = main.BackgroundReport(generate, clock=lambda: now[0])
+    monkeypatch.setattr(main, "_hourly_research_job", job)
+    job.start().wait(5)
+    now[0] = 61.0
+    try:
+        body = client.get("/api/v1/research/hourly/latest").json()
+        assert body["cache_status"] == "stale"
+        assert body["reports"][0]["data_quality"]["recent_trade_live_verified"] is False
+    finally:
+        running = job.start()
+        release.set()
+        running.wait(5)

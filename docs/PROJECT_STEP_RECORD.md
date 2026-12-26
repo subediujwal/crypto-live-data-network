@@ -1487,3 +1487,17 @@ Known gaps:
 - The next exact-head Actions run showed backend tests passing but two frontend failures. One test asserted obsolete literal sort expressions despite the null-safe `changeOf` helper; the other exposed that the homepage's market-leaders container was never populated.
 - Updated the frontend regression to assert the current null-safe sort expressions and restored rendering of the five highest-ranked provider-backed market leaders using the same escaped asset markup.
 - This PR now includes a small homepage behavior fix as well as test maintenance. It remains draft until the new exact-head Actions run passes. No deployment or merge performed.
+
+
+## 2026-12-26 — Hourly research moved to background execution (Claude, branch only)
+
+- Files: `app/background_job.py`, `app/main.py`, `tests/test_background_job.py`, `tests/test_hourly_research_proxy.py`, `docs/reviews/2026-12-26-claude-background-research.md`.
+- Local: `python -m pytest -q tests/test_background_job.py` — 3 passed. API tests NOT RUN locally (FastAPI unavailable); see the branch's GitHub Actions run.
+- Not merged, not deployed, live site not verified. Limitations and next steps are in the review document.
+
+
+## 2026-12-26 — Watchdog for stuck hourly research runs (Claude, PR #150)
+
+- Files: `app/background_job.py`, `app/main.py`, `tests/test_background_job.py`, `tests/test_hourly_research_proxy.py`, review document.
+- A run older than 10 minutes is abandoned and replaced; at most 2 abandoned threads.
+- Limitation: a hang holding a shared lock can also hang the replacement. Not load tested, not merged, not deployed.
