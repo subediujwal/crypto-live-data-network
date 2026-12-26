@@ -1,0 +1,35 @@
+# Independent audit implementation tracker
+
+**Audit snapshot:** 26 December 2026  
+**Tracking updated:** 26 December 2026  
+**Repository:** `subediujwal/crypto-live-data-network`
+
+This tracker records code changes made after the independent audit. CI status refers to GitHub Actions on the listed branch heads, not live production verification.
+
+## Finding status
+
+| Audit finding | Repair PR | Current status | Evidence / limitation |
+|---|---:|---|---|
+| C1 — research screens hidden | [#177](https://github.com/subediujwal/crypto-live-data-network/pull/177) | CI passed | Restores Futures Research and Whole-Market Scanner visibility selectors; regression test added. |
+| C2 — sequential scans lose ticker-ranked markets | [#178](https://github.com/subediujwal/crypto-live-data-network/pull/178) | CI passed | Ticker freshness is snapshotted once at ranking; 100-second simulated scan regression test added. |
+| H1 — candle boundary drops two bars | [#179](https://github.com/subediujwal/crypto-live-data-network/pull/179) | CI passed | Requests `candle_limit + 2`; deterministic boundary-crossing fixture retains the full requested closed history. |
+| H2 — BTC compared with itself | [#180](https://github.com/subediujwal/crypto-live-data-network/pull/180), [#181](https://github.com/subediujwal/crypto-live-data-network/pull/181) | CI passed | Shared evaluator skips only the mathematically zero self-relative-strength filter; canonical backtest receives symbol identity. Ruleset v2. |
+| H3 — stored Futures results never expire | [#182](https://github.com/subediujwal/crypto-live-data-network/pull/182) | CI passed | Current-time candle validation, per-symbol `valid_until_ms`, read-time expiry and legacy fail-closed behavior. |
+| H4 — Futures deep links target a hidden section | [#183](https://github.com/subediujwal/crypto-live-data-network/pull/183) | CI passed | Activates the Futures Research view before scrolling/loading. |
+| H5 — repeated full checkpoint serialization | [#185](https://github.com/subediujwal/crypto-live-data-network/pull/185) | CI passed | Normalized per-symbol/interval candle rows, interval deltas, restart rehydration, schema v2 migration and 25 terminal-job retention. |
+| H6 — inconsistent backtest engines / stop gaps / funding | [#188](https://github.com/subediujwal/crypto-live-data-network/pull/188) | CI running after latest fixes | Canonical USD-M engine accepts funding events; legacy Futures engine marked deprecated and gap-aware. Final CI result still required. |
+| Spot stop-gap defect | [#187](https://github.com/subediujwal/crypto-live-data-network/pull/187) | CI passed | Spot long stop fills at the worse opening price on a gap through the stop. |
+
+## Archive and branch housekeeping
+
+- [#176](https://github.com/subediujwal/crypto-live-data-network/pull/176) contains the full independent audit, index and three reproduction scripts. It remains an unmerged documentation PR.
+- [#184](https://github.com/subediujwal/crypto-live-data-network/pull/184) was closed as superseded by #185 after branch filters prevented its test workflow from running.
+- The repair PRs are intentionally stacked to keep fixes reviewable and avoid importing the full dashboard branch in one step.
+
+## Verification boundaries
+
+- The CI tests use deterministic fixtures and simulated exchange responses. A passing CI run does not establish live Binance provider reliability.
+- No live Render website verification, real Binance scan, full historical-market backtest, or production deployment is claimed here.
+- The repository's default `main` branch has not been changed by these unmerged PRs.
+- No order execution or automatic trading has been introduced.
+- Do not merge/deploy the stack until PR dependencies are reconciled against current `main`, all exact-head CI checks pass, and the required data-use clearance and live verification are complete.
