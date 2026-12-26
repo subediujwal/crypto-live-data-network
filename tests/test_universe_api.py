@@ -34,7 +34,7 @@ def test_universe_analyze_endpoint_wires_bounded_pipeline_and_preserves_hold(mon
         "quote_asset": "USDT",
         "thresholds": {"min_quote_volume": 1_000_000},
     }
-    monkeypatch.setattr(main, "scan_market_universe", lambda **kwargs: scan)
+    monkeypatch.setattr(main, "scan_binance_pair_universe", lambda **kwargs: scan)
 
     class FakeBinance:
         def get_server_time_ms(self, *, force_refresh=False):
