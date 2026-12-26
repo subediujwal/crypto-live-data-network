@@ -1575,3 +1575,24 @@ Known gaps:
 - Actions runs 51896087946 and 51896083086 both passed: 361 backend tests passed, 5 non-blocking deprecation warnings; 28 frontend tests passed, 0 failed; app.js syntax check passed.
 - The latest tested head includes the coverage contract, unique-asset deduplication, scan completion timestamps, fresh candle-refetch completeness, SQLite job-ID propagation, no-store middleware and the documentation updates.
 - No real provider-backed 10,000-asset scan was run; provider flags remain disabled. SQLite durability still requires an authorized persistent volume. Private AI memory remains blocked until a separate private repo exists.
+
+
+## 2026-12-26 — PR #155 main integration and whole-market scanner
+
+- [x] Rebased scanner work onto the latest main containing merged PR #145; preserve coin-detail and Coin-vs-Bitcoin functionality.
+- [x] Add Binance-native exchangeInfo + 24h ticker pair discovery independent of CoinLore catalogue APIs.
+- [x] Exclude inactive/non-Spot/non-USDT markets, stablecoin bases, identifiable leveraged tokens, malformed symbols and duplicate markets.
+- [x] Preserve missing-ticker pairs in the denominator with explicit unavailable metadata.
+- [x] Analyze completed 15m, 1h, 4h and 1d candles; add exact timestamp-aligned BTC-relative strength and seven-factor 100-point scoring.
+- [x] Process up to 1,000 pairs per job in sequential 500-pair batches with two workers and per-candidate checkpoints.
+- [x] Add measured Binance-native coverage funnel and provider circuit breaker for HTTP 403/418/429/451.
+- [x] Add mobile-responsive private scanner dashboard and active-job-only polling.
+- [ ] Complete exact-head CI on PR #155 after the latest Binance-native discovery changes.
+- [ ] Resolve provider terms and decide whether the hosted scanner is owner-private or publicly accessible.
+- [ ] Perform a permitted live scan and verify actual eligible pair count and complete candle coverage.
+- [ ] Complete historical walk-forward backtesting.
+- [ ] Resolve Render Free SQLite restart durability; no paid infrastructure is authorized.
+- [ ] Merge and deploy only after required checks, access-model decision and provider-use clearance.
+- Current PR: https://github.com/subediujwal/crypto-live-data-network/pull/155
+- Previous draft PR #143 is superseded by PR #155 and must not be merged.
+- No live whole-market scan or production deployment has been verified.
