@@ -3,7 +3,7 @@ import math
 
 import pytest
 
-from app.analysis.coin_comparison import build_coin_comparison
+from app.analysis.coin_comparison import build_coin_comparison, bounded_score
 
 
 NOW = datetime(2026, 12, 26, 4, 0, tzinfo=timezone.utc)
@@ -148,6 +148,87 @@ def test_score_is_always_bounded_when_returned(score):
     value = result["relative_strength"]["score"]
     if value is not None:
         assert 0 <= value <= 100
+
+
+@pytest.mark.parametrize(("value", "expected"), [(-10, 0), (0, 0), (50, 50), (100, 100), (120, 100)])
+def test_score_clamp_boundaries(value, expected):
+    assert bounded_score(value) == expected
+
+
+def test_api_response_schema_and_unique_identity(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    main._COIN_COMPARISON_CACHE.clear()
+    def research(asset_id):
+        symbol, name = ("ETH", "Ethereum") if asset_id == "1027" else ("BTC", "Bitcoin")
+        return {"sections": {"quote": {"data": {"symbol": symbol, "name": name}}}}
+    def directory(*, search, page, limit):
+        if search.upper() == "ETH":
+            return {"coins": [{"id": "1027", "symbol": "ETH", "name": "Ethereum"}]}
+        return {"coins": [{"id": "90", "symbol": "BTC", "name": "Bitcoin"}]}
+    def candles(pair, interval, limit, *, server_time_ms):
+        return market(pair, [100+i if pair == "ETHUSDT" else 200+i for i in range(30)], interval=interval)
+    monkeypatch.setattr(main.coinlore_adapter, "get_coin_research", research)
+    monkeypatch.setattr(main.coinlore_adapter, "get_directory", directory)
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: 1)
+    monkeypatch.setattr(main.binance_adapter, "get_klines", candles)
+    response = TestClient(main.app).get("/api/v1/coin-comparison/1027/bitcoin?interval=1h")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["coin"] == {"id": "1027", "name": "Ethereum", "symbol": "ETH", "pair": "ETHUSDT"}
+    assert body["bitcoin"]["pair"] == "BTCUSDT"
+    assert body["interval"] == "1h"
+    assert body["relative_strength"]["label"] == "Evidence weight, not probability of profit."
+    assert isinstance(body["observations"], list)
+    assert "source_timestamps" in body and "freshness" in body and "methodology" in body
+
+
+def test_duplicate_ticker_identity_is_rejected_by_api(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    main._COIN_COMPARISON_CACHE.clear()
+    monkeypatch.setattr(main.coinlore_adapter, "get_coin_research", lambda _id: {
+        "sections": {"quote": {"data": {"symbol": "ETH", "name": "Ethereum"}}}
+    })
+    monkeypatch.setattr(main.coinlore_adapter, "get_directory", lambda **kwargs: {
+        "coins": [{"id": "1027", "symbol": "ETH", "name": "Ethereum"},
+                  {"id": "9999", "symbol": "ETH", "name": "Wrapped Ethereum"}]
+    } if kwargs["search"] == "ETH" else {"coins": [{"id": "90", "symbol": "BTC", "name": "Bitcoin"}]})
+    response = TestClient(main.app).get("/api/v1/coin-comparison/1027/bitcoin")
+    assert response.status_code == 409
+    assert response.json()["detail"]["data_status"] == "ambiguous_identity"
+
+
+def test_provider_failure_is_unavailable_not_fabricated(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+
+    main._COIN_COMPARISON_CACHE.clear()
+    monkeypatch.setattr(main.coinlore_adapter, "get_coin_research", lambda _id: {
+        "sections": {"quote": {"data": {"symbol": "ETH", "name": "Ethereum"}}}
+    })
+    monkeypatch.setattr(main.coinlore_adapter, "get_directory", lambda **kwargs: {
+        "coins": [{"id": "1027", "symbol": "ETH", "name": "Ethereum"}] if kwargs["search"] == "ETH"
+        else [{"id": "90", "symbol": "BTC", "name": "Bitcoin"}]
+    })
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: 1)
+    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda *a, **k: (_ for _ in ()).throw(main.ExchangeDataError("provider down", status_code=503)))
+    response = TestClient(main.app).get("/api/v1/coin-comparison/1027/bitcoin")
+    assert response.status_code == 503
+    assert response.json()["detail"]["data_status"] == "unavailable"
+
+
+def test_frontend_exposes_comparison_charts_and_unavailable_states():
+    from pathlib import Path
+    source = Path("app/web/coin-detail.js").read_text()
+    assert "data-cd-timeframe" in source
+    assert "Coin vs Bitcoin" in source
+    assert "Normalized relative performance" in source
+    assert "Coin/BTC ratio" in source
+    assert "state.comparisonError" in source
+    assert "INSUFFICIENT DATA" in source
 
 
 def test_unsupported_interval_rejected():
