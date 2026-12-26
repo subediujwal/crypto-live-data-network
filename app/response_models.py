@@ -1,0 +1,102 @@
+"""Explicit public API response contracts for stable OpenAPI schemas."""
+from typing import Any
+
+from pydantic import BaseModel
+
+
+class HealthMarketData(BaseModel):
+    status: str
+    message: str
+    live_verified: bool
+
+
+class HealthResponse(BaseModel):
+    status: str
+    service: str
+    environment: str
+    timestamp: str
+    market_data: HealthMarketData
+
+
+class DataQualitySource(BaseModel):
+    exchange: str | None = None
+    provider: str | None = None
+    status: str
+    live_verified: bool
+    available_data: list[str]
+    limitations: list[str]
+
+
+class DataQualityResponse(BaseModel):
+    status: str
+    live_verified: bool
+    sources_configured: int
+    sources: list[DataQualitySource]
+    message: str
+    checked_at: str
+
+
+class MarketSignalResponse(BaseModel):
+    schema_version: str
+    report_type: str
+    symbol: str
+    exchange: str
+    product_type: str
+    generated_at: str
+    research_status: str
+    signal: str
+    signal_direction: str | None = None
+    signal_eligible: bool
+    current_market: dict[str, Any]
+    timeframes: list[dict[str, Any]]
+    evidence: dict[str, Any]
+    scenarios: dict[str, Any]
+    data_quality: dict[str, Any]
+    is_trading_signal: bool
+    execution_enabled: bool
+    limitations: list[str]
+
+    class Config:
+        extra = "forbid"
+
+
+class CoinResearchResponse(BaseModel):
+    schema_version: str
+    asset_id: str
+    source: str
+    source_url: str
+    requested_at: str
+    received_at: str
+    data_status: str
+    live_verified: bool
+    available_sections: list[str]
+    unavailable_sections: list[str]
+    sections: dict[str, dict[str, Any]]
+    limitations: list[str]
+
+    class Config:
+        extra = "forbid"
+
+
+class CoinComparisonResponse(BaseModel):
+    """Typed core fields; additional analysis metrics remain forward-compatible."""
+    status: str
+    interval: str
+    score_horizon: str | None = None
+    exchange: str | None = None
+    observations: list[dict[str, Any]]
+    matched_observation_count: int
+    synchronized_observation_count: int
+    data_quality: dict[str, Any]
+    relative_returns: dict[str, Any]
+    correlation: dict[str, Any]
+    correlation_by_horizon: dict[str, Any]
+    relative_strength: dict[str, Any]
+    coin: dict[str, Any]
+    bitcoin: dict[str, Any]
+    identity_mapping_verified: bool
+    requested_identifier: str
+    limitations: list[str]
+
+    class Config:
+        extra = "allow"
