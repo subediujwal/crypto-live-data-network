@@ -1706,3 +1706,18 @@ Official terms: https://bin.bnbstatic.com/static/cms/cg08ou2ak0tn7mcplvfg/file/3
 - Latest exact-head PR #121 jobs `160270967759` (run `51840832783`) and `160270977283` (run `51840835530`) both show `runner_id=0`, empty runner name, zero steps and no log URL. No checkout, package installation, Node syntax check, pytest or frontend tests executed.
 - Required owner-side no-cost check: GitHub **Settings → Billing and plans** for payment status and Actions included usage/spending cap, plus repository **Settings → Actions → General** for enablement. Do not increase spending, change payment method, purchase runner minutes or create paid capacity without separate owner instruction.
 - No local repository clone/runtime was available from this session; full test suite still BLOCKED / NOT VERIFIED. An authorized local runtime can run `python -m pip install -e ".[dev]"`, `node --check app/web/app.js`, `pytest -q`, and `node --test tests/frontend_market_data.test.cjs` at no additional runner cost.
+
+## 2026-12-26 latest handoff — current authoritative branch state
+
+- Continue only in `subediujwal/crypto-live-data-network`, branch `fix/research-scan-reliability` (parent PR #121). Do not switch to the stale child PR #129 branch or separate provider-policy PR #240; their relevant changes have been ported into this branch.
+- Latest verified code head before documentation-only updates: `7057f46421923e9e79745610bf43170fc52cebbe`. GitHub Actions run `51976239389`, job `160702131788`: 394 backend tests passed, 29 frontend tests passed, JS syntax passed.
+- Subsequent changes are documentation-only: provider rights matrix clarification and audit/handoff records. Latest documentation head: `756781881902a1069543d9c634d9dfce03d339c2`; a workflow run for the preceding docs head was in progress at handoff.
+- The provider policy is now implemented in code: default-deny flags for Binance Spot, Binance USD-M Futures, Coinbase, Bybit, Kraken, CoinPaprika, CoinLore and CoinGecko Demo; guarded HTTP transports; CoinLore MCP cache/network guard; route middleware blocks provider-backed cache responses and requires clearance for every possible source in multi-provider responses.
+- Production provider flags remain false. Do not enable them merely to make the dashboard work. The public ChatGPT-facing data relay still needs written provider permission; Bybit is not approved from the reported Singapore Render region.
+- Binance 418 cooldown is still process-local; no approved durable shared store is confirmed under Free-only constraints. Do not claim restart persistence or use paid infrastructure.
+- Binance Spot HTTP 418 remains a live-data blocker. The research-summary route is fail-closed after explicit restrictions; the multi-timeframe route can request independently attributed Bybit candles after 418 only when Bybit is enabled, but that source remains disabled pending jurisdiction and data-use clearance.
+- 6h is included in the current research-summary and multi-timeframe contract; current multi-timeframe set is 1h/4h/6h.
+- No merge or production deployment has occurred. PR #121 is still draft and GitHub currently reports it non-mergeable/dirty; inspect/reconcile before any merge. Do not merge PR #129 or PR #240 separately.
+- No fresh production scan has been verified. Before declaring trading readiness, obtain provider rights, approve an eligible source, deploy only with explicit owner approval, then verify fresh complete same-venue candles and recent trades on the live service.
+- The older notes above saying GitHub Actions had no runner and no tests ran are historical; Actions later resumed and the successful run above supersedes them.
+
