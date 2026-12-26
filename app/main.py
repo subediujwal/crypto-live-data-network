@@ -497,6 +497,8 @@ def data_quality() -> dict:
             "universe_scan_binance_enabled": UNIVERSE_SCAN_BINANCE_ENABLED,
             "note": "Local access switches are not provider permission or upstream connectivity checks.",
         },
+        "data_use_gate_enforced": True,
+        "provider_data_use": provider_clearance_report(),
         "sources": [
             {"exchange": "binance", "access_enabled": BINANCE_DATA_ACCESS_ENABLED, "status": "configured_not_checked", "live_verified": False,
              "available_data": ["ticker_price", "recent_trade", "rolling_24h_statistics", "ohlcv_klines"],
