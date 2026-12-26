@@ -911,7 +911,7 @@ def test_universe_scan_endpoint_requires_global_asset_catalogue(monkeypatch):
     assert response.json()["detail"]["live_scan_performed"] is False
 
 
-def test_universe_scan_endpoint_screens_ten_thousand_cached_assets(monkeypatch):
+def test_universe_scan_endpoint_screens_fifteen_thousand_catalogue_assets(monkeypatch):
     from datetime import datetime, timezone
 
     auth = _configure_private_api(monkeypatch)
