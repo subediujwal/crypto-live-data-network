@@ -1387,6 +1387,8 @@ def analyze_market_universe(
     candidates = scan.get("candidates") if isinstance(scan, dict) else []
     if not isinstance(candidates, list):
         candidates = []
+    candle_bundles: dict[str, list[dict]] = {}
+    candle_bundles_lock = threading.Lock()
 
     def unavailable_row(symbol: str, interval: str, message: str) -> dict:
         return {
@@ -1407,7 +1409,10 @@ def analyze_market_universe(
             server_time_ms = binance_adapter.get_server_time_ms()
         except ExchangeDataError as exc:
             message = f"Binance exchange server time unavailable: {exc}"
-            return [unavailable_row(symbol, interval, message) for interval in ("1h", "4h", "1d")]
+            rows = [unavailable_row(symbol, interval, message) for interval in ("1h", "4h", "1d")]
+            with candle_bundles_lock:
+                candle_bundles[symbol] = rows
+            return rows
 
         rows = []
         for interval in ("1h", "4h", "1d"):
@@ -1428,6 +1433,8 @@ def analyze_market_universe(
                 rows.append(candle_row)
             except ExchangeDataError as exc:
                 rows.append(unavailable_row(symbol, interval, f"Binance {interval} candles unavailable: {exc}"))
+        with candle_bundles_lock:
+            candle_bundles[symbol] = rows
         return rows
 
     try:
@@ -1440,6 +1447,139 @@ def analyze_market_universe(
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    # Final verification is deliberately restricted to the three highest
+    # technical-ranked candidates and requires a fresh same-venue trade event.
+    final_candidates = deep.get("results", [])[:3]
+    for candidate in final_candidates:
+        symbol = str(candidate.get("symbol") or "").strip().upper()
+        technical = candidate.get("technical_analysis") or {}
+        bias = technical.get("directional_research_bias")
+        if technical.get("status") != "ranked" or bias not in ("bullish", "bearish"):
+            candidate["final_verification"] = {
+                "symbol": symbol,
+                "signal": "HOLD",
+                "research_status": "not_eligible_for_final_trade_check",
+                "is_trading_signal": False,
+                "execution_enabled": False,
+                "data_quality": {
+                    "reasons": technical.get("hold_reasons") or [
+                        "Technical screening did not establish a validated directional bias."
+                    ]
+                },
+            }
+            continue
+
+        with candle_bundles_lock:
+            timeframe_rows = candle_bundles.get(symbol, [])
+        final_timeframes = []
+        for interval in ("1h", "4h", "1d"):
+            source_row = next(
+                (row for row in timeframe_rows
+                 if isinstance(row, dict) and row.get("timeframe") == interval),
+                None,
+            )
+            candles = source_row.get("candles") if isinstance(source_row, dict) else None
+            analysis = None
+            if isinstance(candles, list):
+                try:
+                    analysis = analyze_candles(candles)
+                except (KeyError, TypeError, ValueError, OverflowError):
+                    analysis = None
+            final_timeframes.append({
+                "timeframe": interval,
+                "exchange": source_row.get("exchange") if isinstance(source_row, dict) else None,
+                "symbol": source_row.get("symbol") if isinstance(source_row, dict) else symbol,
+                "source": source_row.get("source") if isinstance(source_row, dict) else None,
+                "source_url": source_row.get("source_url") if isinstance(source_row, dict) else None,
+                "source_timestamp": (
+                    candles[-1].get("close_time")
+                    if isinstance(candles, list) and candles and isinstance(candles[-1], dict)
+                    else None
+                ),
+                "received_at": source_row.get("received_at") if isinstance(source_row, dict) else None,
+                "completion_time_reference": (
+                    source_row.get("completion_time_reference") if isinstance(source_row, dict) else None
+                ),
+                "completion_time_timestamp": (
+                    source_row.get("completion_time_timestamp") if isinstance(source_row, dict) else None
+                ),
+                "completed_candles_only": (
+                    analysis.get("completed_candles_only") is True if isinstance(analysis, dict) else False
+                ),
+                "analysis": analysis,
+                "error": source_row.get("error") if isinstance(source_row, dict) else "Timeframe observation missing.",
+            })
+
+        trade_observation = None
+        trade_error = None
+        try:
+            trade_observation = binance_adapter.get_recent_trade(symbol, max_age_seconds=30)
+        except ExchangeDataError as exc:
+            trade_error = {
+                "exchange": "binance",
+                "error": str(exc),
+                "upstream_status": exc.status_code,
+                "retry_after": exc.retry_after,
+            }
+        market_report = {
+            "exchange": "binance",
+            "fallback_used": False,
+            "symbol": symbol,
+            "market_observation": trade_observation,
+            "market_observation_error": trade_error,
+            "timeframes": final_timeframes,
+        }
+        candidate["final_verification"] = build_market_signal_report(
+            symbol, market_report, generated_at=datetime.now(timezone.utc).isoformat()
+        )
+
+    directional_candidates = [
+        candidate for candidate in final_candidates
+        if (candidate.get("final_verification") or {}).get("signal") in ("BUY", "SELL")
+    ]
+    directional_sides = {
+        candidate["final_verification"]["signal"] for candidate in directional_candidates
+    }
+    if len(directional_sides) == 1:
+        selected_signal = next(iter(directional_sides))
+        selected_candidate = max(
+            directional_candidates,
+            key=lambda candidate: (
+                ((candidate.get("final_verification") or {}).get("evidence") or {})
+                .get("bullish" if selected_signal == "BUY" else "bearish", {})
+                .get("score", 0)
+            ),
+        )
+        decision = {
+            "signal": selected_signal,
+            "symbol": selected_candidate.get("symbol"),
+            "signal_count": len(directional_candidates),
+            "reason": "The same conditional direction passed final same-venue candle and fresh-trade verification.",
+            "conditional": True,
+            "execution_enabled": False,
+            "is_trading_signal": False,
+        }
+    elif len(directional_sides) > 1:
+        decision = {
+            "signal": "HOLD",
+            "symbol": None,
+            "signal_count": len(directional_candidates),
+            "reason": "Top candidates produced conflicting conditional directions; no single decision is selected.",
+            "conditional": False,
+            "execution_enabled": False,
+            "is_trading_signal": False,
+        }
+    else:
+        decision = {
+            "signal": "HOLD",
+            "symbol": None,
+            "signal_count": 0,
+            "reason": "No candidate passed all final same-venue candle, trend, momentum, structure and fresh-trade checks.",
+            "conditional": False,
+            "execution_enabled": False,
+            "is_trading_signal": False,
+        }
 
     return {
         "schema_version": "1.0",
@@ -1456,11 +1596,13 @@ def analyze_market_universe(
             "thresholds": scan.get("thresholds"),
         },
         "deep_analysis": deep,
-        "decision": {
-            "signal": "HOLD",
-            "signal_count": 0,
-            "signal_eligible": False,
-            "reason": "This endpoint performs technical screening only. A separate fresh same-venue trade verification and final signal-engine pass are required.",
+        "decision": decision,
+        "final_verification": {
+            "candidate_limit": 3,
+            "verified_candidates": len(final_candidates),
+            "signal_count": len(directional_candidates),
+            "same_venue_recent_trade_required": True,
+            "trade_max_age_seconds": 30,
             "execution_enabled": False,
         },
         "api_contract": {
@@ -1473,6 +1615,8 @@ def analyze_market_universe(
             "completed_candles_required_per_timeframe": 200,
             "max_workers": 2,
             "persistent": False,
+            "final_verification_candidates": 3,
+            "fresh_same_venue_trade_required": True,
             "execution_enabled": False,
         },
     }
