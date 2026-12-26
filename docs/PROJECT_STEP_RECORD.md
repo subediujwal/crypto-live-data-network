@@ -1764,3 +1764,12 @@ The stale recovery PR was found to be based eight commits behind current main, s
 - Homepage status card now displays the data-use warning together with source/connectivity state.
 - Intermediate malformed escaped newline caused CI failures; corrected in source. Final exact head a1bf4df97344da02e97d6b25d226d8039c7438e7 passed: 669 backend (6 skipped), 53 coin-comparison, 57 focused Futures + full backend, 51 PostgreSQL migration/outage/concurrency/schema/idempotency tests; frontend and JS syntax steps passed.
 - No live provider calls, env changes, merges or deploys.
+
+
+## Provider data-use status is disclosure-only — enforcement gap (2026-12-26)
+
+- Static route audit confirms `GET /api/v1/data-quality` reports provider-use status for transparency, but that field does not currently block provider requests or prevent cached provider data from being served.
+- Direct adapter calls remain reachable for CoinLore (directory/profile/refresh), CoinPaprika Top 100, Bybit ticker, Kraken ticker, Coinbase trade/candles and Binance Spot price/candles. Binance feature flags are not a complete legal/data-use gate. Futures scan creation is the only path in this reviewed stack with an explicit separate `BINANCE_USDM_FUTURES_DATA_USE_CLEARED` check.
+- Therefore do not interpret `data_use_status=not_cleared` as meaning the corresponding provider is technically disabled. It is a disclosure state only. The code may attempt an upstream request when a user invokes the relevant route; no live requests were made in this audit.
+- Opened follow-up issue #239 to add fail-closed per-provider data-use enforcement at adapter/request boundaries and API/cache serving boundaries, with default-deny flags, tests and an explicit exception path only after documented permission. Connectivity flags and data-use clearance must remain distinct.
+- Until #239 is implemented and provider scope is clarified, keep this app private, do not expose provider data endpoints publicly, and do not claim cloud/ChatGPT redistribution is cleared.
