@@ -10,6 +10,8 @@ import time
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from app.provider_data_use import require_provider_clearance
+
 
 class CoinLoreMCPError(RuntimeError):
     def __init__(self, message: str, *, status_code: int | None = None, retry_after: str | None = None):
@@ -198,6 +200,7 @@ class CoinLoreMCPAdapter:
         }
 
     def get_research(self, coin_id: str) -> dict:
+        require_provider_clearance("coinlore", CoinLoreMCPError)
         if not isinstance(coin_id, str) or not coin_id.isdigit() or len(coin_id) > 20:
             return {
                 "status": "unavailable",
