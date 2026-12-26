@@ -1,5 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
+import pytest
+
 from app import main
 
 
@@ -78,7 +80,8 @@ def test_universe_analyze_endpoint_wires_bounded_pipeline_and_preserves_hold(mon
 
 
 
-def test_universe_analyze_endpoint_requires_fresh_trade_for_conditional_decision(monkeypatch):
+@pytest.mark.parametrize(("engine_signal", "expected_signal"), [("BUY", "BUY"), ("SELL", "HOLD")])
+def test_universe_analyze_endpoint_requires_fresh_trade_for_conditional_decision(monkeypatch, engine_signal, expected_signal):
     candidate = {
         "symbol": "BTCUSDT",
         "asset_id": "90",
@@ -149,8 +152,8 @@ def test_universe_analyze_endpoint_requires_fresh_trade_for_conditional_decision
         assert len(market_report["timeframes"]) == 3
         return {
             "symbol": symbol,
-            "signal": "BUY",
-            "evidence": {"bullish": {"score": 92}},
+            "signal": engine_signal,
+            "evidence": {"bullish": {"score": 92}, "bearish": {"score": 90}},
             "is_trading_signal": False,
             "execution_enabled": False,
         }
@@ -185,8 +188,14 @@ def test_universe_analyze_endpoint_requires_fresh_trade_for_conditional_decision
 
     assert adapter.trade_calls == 1
     assert len(signal_reports) == 1
-    assert result["decision"]["signal"] == "BUY"
-    assert result["decision"]["symbol"] == "BTCUSDT"
-    assert result["decision"]["conditional"] is True
+    assert result["decision"]["signal"] == expected_signal
     assert result["decision"]["execution_enabled"] is False
-    assert result["final_verification"]["signal_count"] == 1
+    assert result["decision"]["signal_eligible"] is False
+    if expected_signal == "BUY":
+        assert result["decision"]["symbol"] == "BTCUSDT"
+        assert result["decision"]["conditional"] is True
+        assert result["final_verification"]["signal_count"] == 1
+    else:
+        assert result["decision"]["symbol"] is None
+        assert result["decision"]["signal_count"] == 0
+        assert "conflicts" in result["deep_analysis"]["results"][0]["final_verification"]["data_quality"]["reasons"][-1]
