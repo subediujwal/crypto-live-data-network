@@ -252,3 +252,73 @@ def test_reports_invalid_ambiguous_matched_and_unmatched_asset_counts():
     assert result["counts"]["asset_symbols_with_spot_pair"] == 1
     assert result["counts"]["asset_symbols_without_spot_pair"] == 1
     assert result["candidates"][0]["symbol"] == "BTCUSDT"
+
+
+def test_universe_selector_caps_at_10000_and_uses_provider_rank_order():
+    from app.analysis.universe_scanner import select_asset_universe
+
+    rows = [
+        {"id": str(index), "provider_rank": index}
+        for index in range(10_001, 0, -1)
+    ]
+    selected = select_asset_universe(rows)
+
+    assert len(selected) == 10_000
+    assert selected[0]["id"] == "1"
+    assert selected[-1]["id"] == "10000"
+    assert len(rows) == 10_001
+
+
+def test_universe_selector_stably_orders_ties_and_unranked_assets():
+    from app.analysis.universe_scanner import select_asset_universe
+
+    rows = [
+        {"id": "z", "provider_rank": 5},
+        {"id": "b", "provider_rank": None},
+        {"id": "a", "provider_rank": 5},
+        {"id": "c", "provider_rank": None},
+        {"id": "earlier", "provider_rank": 2},
+    ]
+    assert [row["id"] for row in select_asset_universe(rows)] == [
+        "earlier", "a", "z", "b", "c"
+    ]
+
+
+def test_universe_selector_rejects_invalid_caps():
+    from app.analysis.universe_scanner import select_asset_universe
+
+    for value in (0, -1, 10_001, True, 1.5):
+        with pytest.raises(ValueError, match="limit"):
+            select_asset_universe([], limit=value)
+
+
+def test_market_with_missing_spot_permission_is_excluded():
+    unconfirmed = market("BTCUSDT", "BTC")
+    unconfirmed.pop("isSpotTradingAllowed")
+    result = run(markets=[unconfirmed], tickers=[ticker("BTCUSDT")])
+
+    assert result["counts"]["tradable_spot_markets"] == 0
+    assert result["candidates"] == []
+
+
+def test_market_cap_source_is_not_assumed_from_the_asset_catalogue():
+    row = asset("1", "Bitcoin", "BTC")
+    row["market_cap_source"] = None
+    row["market_cap_source_timestamp"] = None
+    result = run(assets=[row])
+
+    assert result["candidates"][0]["market_cap_source"] is None
+    assert result["candidates"][0]["market_cap_source_timestamp"] is None
+
+
+def test_selector_falls_back_to_valid_secondary_rank_when_primary_rank_is_malformed():
+    from app.analysis.universe_scanner import select_asset_universe
+
+    rows = [
+        {"id": "later", "provider_rank": "invalid", "market_cap_rank": 8},
+        {"id": "first", "provider_rank": 3, "market_cap_rank": 9},
+        {"id": "unranked", "provider_rank": "bad", "market_cap_rank": None},
+    ]
+    assert [row["id"] for row in select_asset_universe(rows)] == [
+        "first", "later", "unranked"
+    ]
