@@ -20,6 +20,7 @@ def enable_mocked_binance_provider_for_unit_tests(monkeypatch):
         "KRAKEN_DATA_USE_CLEARED",
         "COINPAPRIKA_DATA_USE_CLEARED",
         "COINLORE_DATA_USE_CLEARED",
+        "COINGECKO_DATA_USE_CLEARED",
     ):
         monkeypatch.setenv(name, "true")
 
