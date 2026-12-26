@@ -1749,9 +1749,18 @@ The stale recovery PR was found to be based eight commits behind current main, s
 - Initial test attempt exposed an incomplete CSRF test double missing `get_provider_cooldown`; fixed the fixture and reran successfully. No production deployment or live Binance request.
 
 
+## 2026-12-26 — storage durability UI/API correction
+
+- Updated scanner UI warnings: Render Free has no permanent durable database; local SQLite scan history/cooldowns/checkpoints can disappear on restart, spin-down or redeploy. Removed misleading suggestion that a durable free PostgreSQL option is available.
+- Extended /api/v1/ready with storage_backend, persistence, durability and non-secret durability_warning. SQLite is host-dependent local filesystem; external DB durability remains unverified until backup/retention review.
+- Added readiness metadata tests for SQLite and external DB, plus UI warning regression tests.
+- Exact code-head CI succeeded: Tests run 51969028990; Futures integration 51969028933; PostgreSQL migrations 51969028904. Duplicate push Tests 51969027081 and migration run 51969027100 also succeeded.
+- Closed duplicate stale PR #225 in favor of canonical recovery PR #235. No merge or production deploy.
+
+
 ## Private AI memory workspace — PR #237 (2026-12-26)
 
 - Fresh branch `feat/private-ai-memory-workspace-rebased-20261226` carries encrypted GitHub snapshot storage, owner-only CRUD/search/status API, no-store middleware, private-only budgets, website UI and tests.
 - Hardened config to require explicit separate `AI_MEMORY_GITHUB_REPOSITORY`; public project repo name is rejected. Preserved 5 failed-auth attempts/60s. Added CORS PATCH/DELETE + mutation header support.
-- Exact code head `327a26066475fa193f0ad2448854811798498b32`: Tests run 51968391673 passed (688 backend, 6 skipped, 5 warnings; 53 coin-comparison; 47 frontend; JS syntax); PostgreSQL migration run 51968391653 passed.
+- Prior exact code head `327a26066475fa193f0ad2448854811798498b32`: 688 backend passed, 6 skipped, 5 warnings; 53 coin-comparison; 47 frontend; JS syntax; PostgreSQL migration passed. Re-testing after latest base synchronization.
 - No private repo, credentials, real GitHub write, Render change, merge or deploy. Owner setup and explicit deployment approval remain required.
