@@ -10,7 +10,8 @@ from app.exchanges.binance import ExchangeDataError
 
 def _market(exchange, symbol, server_time, count=50):
     interval = timedelta(hours=1)
-    start = server_time - interval * count
+    candle_boundary = server_time.replace(minute=0, second=0, microsecond=0)
+    start = candle_boundary - interval * count
     candles = []
     for index in range(count):
         opened = start + interval * index
