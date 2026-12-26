@@ -323,4 +323,4 @@ Feature branch head a76b1e5f5b41ea6a09b44b1f65c8959a719f73c2 passed all four Git
 - Homepage platform status displays both the data-use warning and provider/connectivity message. This is a warning, not a substitute for access control; provider gates remain separately controlled.
 - An intermediate commit briefly failed CI because an escaped newline was written literally into Python source. It was fixed immediately; final exact head a1bf4df97344da02e97d6b25d226d8039c7438e7 passed all required workflows.
 - Exact-head Actions: Tests run 51969452732 passed (669 backend tests, 6 skipped; 53 coin-comparison regressions; frontend regression step and JS syntax passed); Futures integration 51969452676 passed (57 focused tests + 669 backend); PostgreSQL migrations 51969452686 passed (51 migration/outage/concurrency/schema/idempotency tests).
-- No provider API calls, provider flag changes, production deployment or merge occurred.
+- No provider API calls or provider flag changes were made. Current deployed flag values were not read or verified. No production deployment or merge occurred.
