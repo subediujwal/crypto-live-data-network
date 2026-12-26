@@ -769,7 +769,7 @@ test("stopping continuous scanner clears its pending automatic restart", () => {
 
 test("continuous scanner refuses automatic restart without confirmed durable cooldown storage", () => {
   const loopStart = source.indexOf("let scannerCooldownTimer=null;");
-  const loopEnd = source.indexOf("\\nfunction setScannerStartVisible", loopStart);
+  const loopEnd = source.indexOf("\nfunction setScannerStartVisible", loopStart);
   const controllerSource = source.slice(loopStart, loopEnd);
   const timers = new Map();
   const context = {
