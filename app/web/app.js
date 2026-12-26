@@ -37,7 +37,7 @@ function renderHourlyResearch(report){
  const ageMs=validDate?Date.now()-generated.getTime():Infinity;
  const attemptTime=report.started_at||report.generated_at;
  const errors=Array.isArray(report.errors)?report.errors:[];
- const httpStatuses=[...new Set(errors.map(error=>String(error.error||"").match(/HTTP Error (\\d{3})/)?.[1]).filter(Boolean))];
+ const httpStatuses=[...new Set(errors.map(error=>String(error.error||"").match(/HTTP Error (\d{3})/)?.[1]).filter(Boolean))];
  const httpStatusLabel=httpStatuses.length?"HTTP "+httpStatuses.join(", HTTP "):errors.length?"HTTP status not recorded":"No HTTP errors recorded";
  $("research-generated-at").textContent=researchDate(attemptTime)+" (last attempt · local time)";
  $("research-next-at").textContent="Manual only · no automatic schedule";
