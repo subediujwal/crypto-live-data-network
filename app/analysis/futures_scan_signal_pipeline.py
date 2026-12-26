@@ -127,7 +127,7 @@ def build_usdm_futures_signal_report(
                 }
                 continue
 
-            quality = validate_futures_candle_section(section, interval, min_candles=min_candles)
+            quality = validate_futures_candle_section(section, interval, min_candles=min_candles, now_ms=now_ms)
             if quality.get("status") == "valid":
                 timeframe_coverage[interval]["valid"] += 1
             else:
