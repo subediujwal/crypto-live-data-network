@@ -499,36 +499,78 @@ test("homepage treats missing 24h changes as unavailable and excludes them from 
 });
 
 
-test("coin drawer resolves exact name plus ticker and rejects a ticker-only false identity", async () => {
+test("coin drawer signal pairs require exact mapped CoinLore ID, provider slug, name and symbol", async () => {
   const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
-  const start = drawer.indexOf("async function resolveCoinLoreId(");
-  const end = drawer.indexOf("async function openFromRow", start);
+  const start = drawer.indexOf("const verifiedSignalAssets");
+  const end = drawer.indexOf("\nasync function load(id,n)", start);
   assert.notEqual(start, -1);
   assert.notEqual(end, -1);
-  const resolver = vm.runInNewContext("(" + drawer.slice(start, end) + ")", {
-    URLSearchParams,
-    get: async () => ({ coins: [
-      { id: "101", symbol: "ABC", name: "Alpha Blockchain" },
-      { id: "202", symbol: "ABC", name: "Another Blockchain" },
-    ] }),
-  });
-  assert.equal(await resolver({ id: "paprika-abc", symbol: "ABC", name: "Another Blockchain" }), "202");
-  await assert.rejects(resolver({ id: "paprika-abc", symbol: "ABC", name: "Unrelated Asset" }), /exact CoinLore name-and-symbol match/);
-  await assert.rejects(resolver({ id: "paprika-abc", symbol: "ABC", name: "" }), /Multiple CoinLore assets match this identity/);
+  const resolver = vm.runInNewContext(drawer.slice(start, end) + "\nresolveVerifiedSignalPair", {});
+  assert.equal(await resolver("48543", { id: "48543", symbol: "SOL", name: "Solana" }), "SOLUSDT");
+  assert.equal(await resolver("48543", { id: "48543", symbol: "SOL", name: "Solana" }, "sol-solana"), "SOLUSDT");
+  assert.equal(await resolver("48543", { id: "48543", symbol: "SOL", name: "Solana" }, "sol-not-solana"), null);
+  assert.equal(await resolver("999999", { id: "999999", symbol: "SOL", name: "Solana" }), null);
+  assert.equal(await resolver("48543", { id: "999999", symbol: "SOL", name: "Solana" }), null);
+  assert.equal(await resolver("48543", { id: "48543", symbol: "SOL", name: "Unrelated Token" }), null);
 });
 
-test("coin drawer allows a unique exact symbol only when provider name is absent", async () => {
+test("coin drawer signal identity does not depend on capped ticker search", async () => {
   const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
-  const start = drawer.indexOf("async function resolveCoinLoreId(");
-  const end = drawer.indexOf("async function openFromRow", start);
-  const resolver = vm.runInNewContext("(" + drawer.slice(start, end) + ")", {
-    URLSearchParams,
-    get: async () => ({ coins: [{ id: "303", symbol: "XYZ", name: "Example Token" }] }),
+  const start = drawer.indexOf("const verifiedSignalAssets");
+  const end = drawer.indexOf("\nasync function load(id,n)", start);
+  const requests = [];
+  const resolver = vm.runInNewContext(drawer.slice(start, end) + "\nresolveVerifiedSignalPair", {
+    get: async url => { requests.push(url); return { coins: [] }; }
   });
-  assert.equal(await resolver({ id: "paprika-xyz", symbol: "XYZ", name: "" }), "303");
+  assert.equal(await resolver("80", { id: "80", symbol: "ETH", name: "Ethereum" }), "ETHUSDT");
+  assert.deepEqual(requests, []);
 });
 
+test("coin drawer comparison loader fetches selected timeframe and validates exact API identity", async () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  const start = drawer.indexOf("async function loadComparison(");
+  const end = drawer.indexOf("\nfunction comparisonLine(", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const state = { comparisonRequest: 0, comparisonInterval: "7d", request: 12, comparison: null, comparisonError: null };
+  const requests = [];
+  const payload = { identity_mapping_verified: true, coin: { id: "80", pair: "ETHUSDT" }, bitcoin: { pair: "BTCUSDT" }, status: "available", observations: [] };
+  const loader = vm.runInNewContext(drawer.slice(start, end) + "\nloadComparison", {
+    state,
+    verifiedSignalAssets: { "80": { pair: "ETHUSDT" } },
+    get: async url => { requests.push(url); return payload; },
+    render: () => {}
+  });
+  await loader("80", 12);
+  assert.deepEqual(requests, ["/api/v1/coin-comparison/80/bitcoin?interval=7d"]);
+  assert.equal(state.comparison, payload);
+  assert.equal(state.comparisonError, null);
+});
 
+test("coin drawer comparison loader rejects a mismatched response pair", async () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  const start = drawer.indexOf("async function loadComparison(");
+  const end = drawer.indexOf("\nfunction comparisonLine(", start);
+  const state = { comparisonRequest: 0, comparisonInterval: "1h", request: 3, comparison: null, comparisonError: null };
+  const loader = vm.runInNewContext(drawer.slice(start, end) + "\nloadComparison", {
+    state,
+    verifiedSignalAssets: { "80": { pair: "ETHUSDT" } },
+    get: async () => ({ identity_mapping_verified: true, coin: { id: "80", pair: "BNBUSDT" }, bitcoin: { pair: "BTCUSDT" } }),
+    render: () => {}
+  });
+  await loader("80", 3);
+  assert.equal(state.comparison, null);
+  assert.match(state.comparisonError.message, /did not confirm the exact supported asset/);
+});
+
+test("coin drawer timeframe controls invoke the comparison loader", () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  assert.match(drawer, /data-cd-timeframe/);
+  assert.match(drawer, /state\.comparisonInterval=interval/);
+  assert.match(drawer, /loadComparison\(state\.id,state\.request\)/);
+  assert.match(drawer, /function comparisonLine\(values,label\)/);
+  assert.doesNotMatch(drawer, /HOLD \/ INSUFFICIENT DATA/);
+});
 
 test("coin drawer requires backend signal_eligible true before showing conditional BUY or SELL", () => {
   const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
