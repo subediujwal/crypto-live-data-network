@@ -1587,7 +1587,7 @@ Known gaps:
 - [x] Process up to 1,000 pairs per job in sequential 500-pair batches with two workers and per-candidate checkpoints.
 - [x] Add measured Binance-native coverage funnel and provider circuit breaker for HTTP 403/418/429/451.
 - [x] Add mobile-responsive private scanner dashboard and active-job-only polling.
-- [x] Exact-head CI passed on PR #155 commit ba581e430852cdea5959d88f604a287753f48631: 441 backend tests, 28 frontend tests, coin-comparison regression and JavaScript syntax checks.
+- [x] Exact-head CI passed on PR #155 commit ba5ac30be8d15c0603297f5e04c3209f477918c8: 441 backend tests, 28 frontend tests, coin-comparison regression and JavaScript syntax checks.
 - [ ] Resolve provider terms and decide whether the hosted scanner is owner-private or publicly accessible.
 - [ ] Perform a permitted live scan and verify actual eligible pair count and complete candle coverage.
 - [ ] Complete historical walk-forward backtesting.
