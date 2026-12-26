@@ -1,3 +1,17 @@
+## 2026-12-26 — SQLite recovery final verification
+
+- [x] Reconciled the repair branch directly on latest main and preserved PR #234 one-tap scanner changes.
+- [x] Restrict quarantine to confirmed SQLite corruption / NOTADB errors; preserve valid databases on generic I/O errors.
+- [x] Quarantine database and WAL/SHM evidence; fail storage-backed operations closed pending owner review.
+- [x] Separate healthy read-only storage access from worker-required job creation.
+- [x] Guard direct Spot backtest, USD-M Futures research and scanner cooldown status before provider requests.
+- [x] Exact-head Actions Tests run 51962536654 passed: 657 backend passed, 6 skipped, 5 warnings; 53 coin-comparison tests passed; JavaScript syntax and frontend market-data regressions passed.
+- [x] PostgreSQL migration workflow run 51962438739 passed on code commit 6634519 (later commits were documentation-only).
+- [x] Opened draft PR #235; stale PRs #197 and #226 closed as superseded.
+- [ ] Owner review/explicit approval before merge; no production deployment authorized by this work session.
+
+---
+
 ## 2026-12-26 — SQLite corruption recovery continuation
 
 - [x] Rebase/reconcile by creating a focused branch from latest main (`bebb6355be0e75ca32a111a3af92e9c910934be9`); do not use the stale PR #226 branch based on `57a9756...`.
