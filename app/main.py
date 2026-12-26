@@ -33,10 +33,7 @@ from app.exchanges.kraken import KrakenAdapter
 from app.exchanges.coinpaprika import CoinPaprikaAdapter, CoinPaprikaDataError
 from app.exchanges.coinlore import CoinLoreAdapter, CoinLoreDataError
 from app.scan_jobs import ActiveScanExists, ScanJobStore, ScanJobWorker
-from app.analysis.futures_scan_job import (
-    FuturesScanJobDisabled,
-    run_usdm_futures_scan_job,
-)
+from app.analysis.futures_scan_job import run_usdm_futures_scan_job
 
 app = FastAPI(
     title="Crypto Live Data Network API",
