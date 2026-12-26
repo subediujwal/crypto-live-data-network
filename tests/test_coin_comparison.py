@@ -184,15 +184,11 @@ def test_api_response_schema_and_unique_identity(monkeypatch):
     main._COIN_COMPARISON_CACHE.clear()
     def research(asset_id):
         symbol, name = ("ETH", "Ethereum") if asset_id == "1027" else ("BTC", "Bitcoin")
-        return {"sections": {"quote": {"data": {"symbol": symbol, "name": name}}}}
-    def directory(*, search, page, limit):
-        if search.upper() == "ETH":
-            return {"coins": [{"id": "1027", "symbol": "ETH", "name": "Ethereum"}]}
-        return {"coins": [{"id": "90", "symbol": "BTC", "name": "Bitcoin"}]}
+        return {"sections": {"quote": {"data": {"id": asset_id, "symbol": symbol, "name": name}}}}
     def candles(pair, interval, limit, *, server_time_ms):
         return market(pair, [100+i if pair == "ETHUSDT" else 200+i for i in range(30)], interval=interval)
     monkeypatch.setattr(main.coinlore_adapter, "get_coin_research", research)
-    monkeypatch.setattr(main.coinlore_adapter, "get_directory", directory)
+    monkeypatch.setattr(main.coinlore_adapter, "get_directory", lambda **kwargs: (_ for _ in ()).throw(AssertionError("text search must not be used for identity verification")))
     monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda **kwargs: int(NOW.timestamp() * 1000))
     monkeypatch.setattr(main.binance_adapter, "get_klines", candles)
     response = TestClient(main.app).get("/api/v1/coin-comparison/1027/bitcoin?interval=1h")
@@ -210,24 +206,20 @@ def test_api_response_schema_and_unique_identity(monkeypatch):
     assert body["rsi"]["coin"] is not None and body["rsi"]["bitcoin"] is not None
 
 
-def test_duplicate_ticker_identity_is_rejected_by_api(monkeypatch):
+def test_coin_profile_identity_must_match_requested_numeric_id(monkeypatch):
     from fastapi.testclient import TestClient
     from app import main
 
     main._COIN_COMPARISON_CACHE.clear()
     monkeypatch.setattr(main.coinlore_adapter, "get_coin_research", lambda asset_id: {
         "sections": {"quote": {"data": (
-            {"symbol": "ETH", "name": "Ethereum"} if asset_id == "1027"
-            else {"symbol": "BTC", "name": "Bitcoin"}
+            {"id": "9999", "symbol": "ETH", "name": "Ethereum"} if asset_id == "1027"
+            else {"id": "90", "symbol": "BTC", "name": "Bitcoin"}
         )}}
     })
-    monkeypatch.setattr(main.coinlore_adapter, "get_directory", lambda **kwargs: {
-        "coins": [{"id": "1027", "symbol": "ETH", "name": "Ethereum"},
-                  {"id": "9999", "symbol": "ETH", "name": "Wrapped Ethereum"}]
-    } if kwargs["search"] == "ETH" else {"coins": [{"id": "90", "symbol": "BTC", "name": "Bitcoin"}]})
     response = TestClient(main.app).get("/api/v1/coin-comparison/1027/bitcoin")
     assert response.status_code == 409
-    assert response.json()["detail"]["data_status"] == "ambiguous_identity"
+    assert response.json()["detail"]["data_status"] == "identity_mismatch"
 
 
 def test_provider_failure_is_unavailable_not_fabricated(monkeypatch):
@@ -236,15 +228,13 @@ def test_provider_failure_is_unavailable_not_fabricated(monkeypatch):
 
     main._COIN_COMPARISON_CACHE.clear()
     monkeypatch.setattr(main.coinlore_adapter, "get_coin_research", lambda asset_id: {
-        "sections": {"quote": {"data": (
-            {"symbol": "ETH", "name": "Ethereum"} if asset_id == "1027"
-            else {"symbol": "BTC", "name": "Bitcoin"}
-        )}}
+        "sections": {"quote": {"data": {
+            "id": asset_id,
+            "symbol": "ETH" if asset_id == "1027" else "BTC",
+            "name": "Ethereum" if asset_id == "1027" else "Bitcoin",
+        }}}
     })
-    monkeypatch.setattr(main.coinlore_adapter, "get_directory", lambda **kwargs: {
-        "coins": [{"id": "1027", "symbol": "ETH", "name": "Ethereum"}] if kwargs["search"] == "ETH"
-        else [{"id": "90", "symbol": "BTC", "name": "Bitcoin"}]
-    })
+    monkeypatch.setattr(main.coinlore_adapter, "get_directory", lambda **kwargs: (_ for _ in ()).throw(AssertionError("text search must not be used for identity verification")))
     monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda **kwargs: int(NOW.timestamp() * 1000))
     monkeypatch.setattr(main.binance_adapter, "get_klines", lambda *a, **k: (_ for _ in ()).throw(main.ExchangeDataError("provider down", status_code=503)))
     response = TestClient(main.app).get("/api/v1/coin-comparison/1027/bitcoin")
