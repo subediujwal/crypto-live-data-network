@@ -67,9 +67,9 @@ The owner-session implementation is now wired into the application on PR #245 (`
 
 ### Verification
 
-- GitHub Actions backend suite and frontend market-data regressions passed on commit `934cebdfd3911fa723d8f6f2d420296d4f2efbaf` (run `51983121362`). JavaScript syntax and coin-comparison regressions also passed in that run.
-- The PostgreSQL scan-job migration workflow for the same commit was still running at the time of this update; do not call the full CI matrix green until it completes.
-- An earlier run caught a test setup error in the new missing-secret regression test. The test now uses an HTTPS TestClient, and the corrected backend/frontend run passed.
+- GitHub Actions backend suite, frontend market-data regressions, JavaScript syntax, and coin-comparison regressions passed on latest verified commit `9d7cbc3879ab2393b2f574e99808cc097f20b10d` (run `51983543546`).
+- PostgreSQL scan-job migrations, outage/concurrency tests, schema constraints, and idempotent rerun passed on the same commit (run `51983543498`).
+- Regression coverage now includes missing/weak owner-secret configuration, same-origin login enforcement, bounded failed-password throttling, and owner-session lifecycle. Protected POST actions also re-authenticate after session expiry.
 - No Render environment variables, secrets, provider flags, or production settings have been changed. No production deployment has been made.
 
 ### Remaining release blockers
