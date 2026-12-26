@@ -112,7 +112,7 @@ def _validate_candles(candles: list[dict]) -> list[str]:
     return errors
 
 
-def _point_in_time_signal(candle: dict) -> dict:
+def _point_in_time_signal(candle: dict, symbol: str | None = None) -> dict:
     decision_time = candle["close_time_ms"]
     timeframes = candle.get("timeframes")
     if not isinstance(timeframes, dict):
@@ -133,13 +133,13 @@ def _point_in_time_signal(candle: dict) -> dict:
             return {"signal": "WAIT", "status": "unavailable", "reasons": ["15m_snapshot_not_current"]}
         if age < 0 or age >= HTF_MAX_AGE_MS[timeframe]:
             return {"signal": "WAIT", "status": "unavailable", "reasons": [f"{timeframe}_snapshot_stale"]}
-    return evaluate_futures_research_signal(timeframes)
+    return evaluate_futures_research_signal(timeframes, symbol=symbol, benchmark_symbol="BTCUSDT")
 
 
 def _simulate(candles: list[dict], start: int, end: int, initial_equity: float,
               fee_bps: float, slippage_bps: float, risk_per_trade: float,
               stop_atr_multiple: float, target_r_multiple: float,
-              max_hold_bars: int, funding_events: list[dict]) -> dict:
+              max_hold_bars: int, funding_events: list[dict], symbol: str) -> dict:
     equity = initial_equity
     peak = equity
     max_drawdown = 0.0
@@ -151,7 +151,7 @@ def _simulate(candles: list[dict], start: int, end: int, initial_equity: float,
 
     while index < end - 1:
         candle = candles[index]
-        signal = _point_in_time_signal(candle)
+        signal = _point_in_time_signal(candle, symbol=symbol)
         direction = signal.get("signal")
         if direction not in ("BUY", "SELL") or signal.get("signal_eligible") is not True:
             index += 1
