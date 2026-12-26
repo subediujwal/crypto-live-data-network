@@ -261,7 +261,12 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
         else:
             window_coin = coin_returns[-bars:]
             window_btc = btc_returns[-bars:]
-            horizon_corr = _pearson(window_coin, window_btc)
+            # Require the complete requested horizon, then enforce Pearson's
+            # independent minimum of 20 paired returns inside _pearson().
+            if len(window_coin) < bars or len(window_btc) < bars:
+                horizon_corr = None
+            else:
+                horizon_corr = _pearson(window_coin, window_btc)
             corr_status = "available" if horizon_corr is not None else "insufficient_sample"
         correlation_by_horizon[label] = {
             "value": horizon_corr, "sample_size": min(len(window_coin), len(window_btc)),
