@@ -25,6 +25,31 @@ def _finite(value: Any) -> float | None:
     return number if math.isfinite(number) else None
 
 
+def _normalize_funding_events(events: Iterable[dict] | None, symbol: str) -> tuple[list[dict], str]:
+    if events is None:
+        return [], "not_supplied"
+    normalized = []
+    previous_time = None
+    for index, event in enumerate(list(events)):
+        if not isinstance(event, dict):
+            raise ValueError(f"funding event {index} must be an object")
+        event_symbol = str(event.get("symbol", symbol)).strip().upper()
+        if event_symbol != symbol:
+            raise ValueError(f"funding event {index} symbol does not match backtest symbol")
+        stamp = event.get("funding_time_ms", event.get("fundingTime"))
+        if isinstance(stamp, bool) or not isinstance(stamp, int) or stamp <= 0:
+            raise ValueError(f"funding event {index} has an invalid funding timestamp")
+        rate = _finite(event.get("funding_rate", event.get("fundingRate")))
+        mark = _finite(event.get("mark_price", event.get("markPrice")))
+        if rate is None or mark is None or mark <= 0:
+            raise ValueError(f"funding event {index} requires a finite rate and positive mark price")
+        if previous_time is not None and stamp <= previous_time:
+            raise ValueError("funding events must be strictly increasing with no duplicate timestamps")
+        normalized.append({"funding_time_ms": stamp, "funding_rate": rate, "mark_price": mark})
+        previous_time = stamp
+    return normalized, "provided_completeness_unverified"
+
+
 def _metrics(trades: list[dict], initial_equity: float, final_equity: float,
              max_drawdown_pct: float) -> dict:
     wins = [trade for trade in trades if trade["net_pnl"] > 0]
@@ -40,6 +65,9 @@ def _metrics(trades: list[dict], initial_equity: float, final_equity: float,
         "max_drawdown_pct": round(max_drawdown_pct, 6),
         "fees_paid": round(sum(t["fees_paid"] for t in trades), 8),
         "slippage_estimated": round(sum(t["slippage_estimated"] for t in trades), 8),
+        "funding_cashflow": round(sum(t["funding_cashflow"] for t in trades), 8),
+        "funding_paid": round(sum(t["funding_paid"] for t in trades), 8),
+        "funding_received": round(sum(t["funding_received"] for t in trades), 8),
         "gross_profit": round(gross_profit, 8),
         "gross_loss": round(gross_loss, 8),
         "initial_equity": round(initial_equity, 8),
@@ -106,7 +134,7 @@ def _point_in_time_signal(candle: dict) -> dict:
 def _simulate(candles: list[dict], start: int, end: int, initial_equity: float,
               fee_bps: float, slippage_bps: float, risk_per_trade: float,
               stop_atr_multiple: float, target_r_multiple: float,
-              max_hold_bars: int) -> dict:
+              max_hold_bars: int, funding_events: list[dict]) -> dict:
     equity = initial_equity
     peak = equity
     max_drawdown = 0.0
@@ -176,11 +204,22 @@ def _simulate(candles: list[dict], start: int, end: int, initial_equity: float,
                 break
 
         exit_price = raw_exit * (1 - slip_rate if direction == "BUY" else 1 + slip_rate)
+        exit_time_ms = candles[exit_index]["close_time_ms"]
+        entry_time_ms = entry_bar["open_time_ms"]
+        direction_sign = 1 if direction == "BUY" else -1
+        applied_funding = [
+            event for event in funding_events
+            if entry_time_ms < event["funding_time_ms"] <= exit_time_ms
+        ]
+        funding_cashflow = sum(
+            -direction_sign * quantity * event["mark_price"] * event["funding_rate"]
+            for event in applied_funding
+        )
         exit_notional = quantity * exit_price
         exit_fee = exit_notional * fee_rate
         gross_pnl = quantity * (exit_price - entry_price) * (1 if direction == "BUY" else -1)
         fees = entry_fee + exit_fee
-        net_pnl = gross_pnl - fees
+        net_pnl = gross_pnl - fees + funding_cashflow
         slippage_estimated = quantity * (raw_entry * slip_rate + raw_exit * slip_rate)
         equity_before = equity
         equity = max(0.0, equity + net_pnl)
@@ -192,7 +231,7 @@ def _simulate(candles: list[dict], start: int, end: int, initial_equity: float,
             "ruleset_version": signal.get("ruleset_version"),
             "signal_time_ms": candle["close_time_ms"],
             "entry_time_ms": entry_bar["open_time_ms"],
-            "exit_time_ms": candles[exit_index]["close_time_ms"],
+            "exit_time_ms": exit_time_ms,
             "entry_index": entry_index,
             "exit_index": exit_index,
             "entry_price": round(entry_price, 10),
@@ -205,6 +244,10 @@ def _simulate(candles: list[dict], start: int, end: int, initial_equity: float,
             "gross_pnl": round(gross_pnl, 8),
             "fees_paid": round(fees, 8),
             "slippage_estimated": round(slippage_estimated, 8),
+            "funding_events_applied": len(applied_funding),
+            "funding_cashflow": round(funding_cashflow, 8),
+            "funding_paid": round(max(0.0, -funding_cashflow), 8),
+            "funding_received": round(max(0.0, funding_cashflow), 8),
             "net_pnl": round(net_pnl, 8),
             "equity_before": round(equity_before, 8),
             "equity_after": round(equity, 8),
@@ -226,6 +269,7 @@ def run_usdm_futures_walk_forward_backtest(
     target_r_multiple: float = 2.0,
     max_hold_bars: int = 24,
     out_of_sample_fraction: float = 0.4,
+    funding_events: Iterable[dict] | None = None,
 ) -> dict:
     """Backtest the exact #162 rules on closed 15m candles and point-in-time HTF snapshots.
 
@@ -260,6 +304,12 @@ def run_usdm_futures_walk_forward_backtest(
         return {"status": "insufficient_history", "symbol": normalized_symbol,
                 "data_quality": {"completed_15m_candles": len(rows), "required_minimum": 100}}
 
+    try:
+        normalized_funding, funding_status = _normalize_funding_events(funding_events, normalized_symbol)
+    except ValueError as exc:
+        return {"status": "invalid_data", "symbol": normalized_symbol,
+                "data_quality": {"errors": [str(exc)]}}
+
     split = max(50, min(len(rows) - 2, int(len(rows) * (1 - out_of_sample_fraction))))
     initial_equity = _finite(initial_equity)
     fee_bps = _finite(fee_bps_per_side)
@@ -269,10 +319,10 @@ def run_usdm_futures_walk_forward_backtest(
     target_r_multiple = _finite(target_r_multiple)
     out_of_sample_fraction = _finite(out_of_sample_fraction)
     train = _simulate(rows, 0, split, initial_equity, fee_bps, slip_bps,
-                      risk_per_trade, stop_atr_multiple, target_r_multiple, max_hold_bars)
+                      risk_per_trade, stop_atr_multiple, target_r_multiple, max_hold_bars, normalized_funding)
     # OOS equity starts at the original capital: in-sample results do not compound into test.
     test = _simulate(rows, split, len(rows), initial_equity, fee_bps, slip_bps,
-                     risk_per_trade, stop_atr_multiple, target_r_multiple, max_hold_bars)
+                     risk_per_trade, stop_atr_multiple, target_r_multiple, max_hold_bars, normalized_funding)
     return {
         "status": "completed",
         "symbol": normalized_symbol,
@@ -286,6 +336,8 @@ def run_usdm_futures_walk_forward_backtest(
             "out_of_sample_start_index": split,
             "strictly_increasing_contiguous_15m_candles": True,
             "signals_require_timestamped_closed_quality_valid_snapshots": True,
+            "funding_events_supplied": len(normalized_funding),
+            "funding_data_status": funding_status,
         },
         "assumptions": {
             "signal_decision": "at completed candle close",
@@ -294,7 +346,11 @@ def run_usdm_futures_walk_forward_backtest(
             "slippage": "configured adverse slippage on both sides of each fill",
             "same_bar_stop_and_target": "stop loss assumed first",
             "position_sizing": "risk budget divided by stop distance, capped at 1x equity notional",
-            "funding": "not modeled; results are incomplete without historical funding",
+            "funding": (
+                "supplied historical funding settlements applied using event mark prices; event completeness is not independently verified"
+                if funding_status == "provided_completeness_unverified"
+                else "not supplied; funding excluded and results are incomplete without historical funding"
+            ),
             "liquidation": "not modeled; 1x notional cap is used to avoid leverage assumptions",
             "fills": "full fills assumed; spread, market impact and partial fills not modeled",
             "parameter_fitting": "none; provisional #162 rules and exit parameters are fixed",
@@ -316,7 +372,11 @@ def run_usdm_futures_walk_forward_backtest(
         "limitations": [
             "This is a research backtest, not evidence of future profitability or a probability forecast.",
             "Historical point-in-time snapshots must be supplied; this module does not download or invent market data.",
-            "Historical funding payments are omitted and can materially change Futures results.",
+            (
+                "Funding events were supplied and applied, but their historical completeness and source accuracy are not independently verified."
+                if funding_status == "provided_completeness_unverified"
+                else "Historical funding payments were not supplied and are omitted; this can materially change Futures results."
+            ),
             "Exchange spread, market impact, partial fills, outages and liquidation mechanics are not modeled.",
             "The provisional #162 rules and ATR exit assumptions require independent validation and robustness checks.",
             "The OOS segment is a single chronological holdout, not proof against all forms of data snooping.",
