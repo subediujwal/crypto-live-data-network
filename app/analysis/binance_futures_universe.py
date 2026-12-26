@@ -85,6 +85,7 @@ def discover_usdm_perpetual_pairs(
         "stablecoin_base": 0,
     }
     eligible: dict[str, dict] = {}
+    seen_symbols: set[str] = set()
     for market in exchange_info["symbols"]:
         if not isinstance(market, dict):
             rejection_counts["invalid_market"] += 1
@@ -115,10 +116,11 @@ def discover_usdm_perpetual_pairs(
         if base in excluded:
             rejection_counts["stablecoin_base"] += 1
             continue
-        if symbol in eligible:
+        if symbol in seen_symbols:
             rejection_counts["duplicate_market"] += 1
             eligible.pop(symbol, None)
             continue
+        seen_symbols.add(symbol)
         eligible[symbol] = {
             "symbol": symbol,
             "base_asset": base,
@@ -132,6 +134,7 @@ def discover_usdm_perpetual_pairs(
     missing_ticker_count = 0
     stale_ticker_count = 0
     invalid_ticker_count = 0
+    below_volume_count = 0
     for symbol, market in eligible.items():
         rows = ticker_groups.get(symbol, [])
         ticker = rows[0] if len(rows) == 1 else None
@@ -151,7 +154,7 @@ def discover_usdm_perpetual_pairs(
                     raise ValueError
             except (TypeError, ValueError, OverflowError):
                 ticker_close_time = None
-            if ticker_close_time is None or raw_volume is None or raw_volume < min_volume:
+            if ticker_close_time is None or raw_volume is None:
                 ticker_status = "invalid"
                 invalid_ticker_count += 1
             else:
@@ -159,6 +162,9 @@ def discover_usdm_perpetual_pairs(
                 if ticker_age_ms < -max_clock_skew_ms or ticker_age_ms > max_ticker_age_ms:
                     ticker_status = "stale"
                     stale_ticker_count += 1
+                elif raw_volume < min_volume:
+                    ticker_status = "below_volume_threshold"
+                    below_volume_count += 1
                 else:
                     ticker_status = "fresh"
                     quote_volume = raw_volume
@@ -207,6 +213,7 @@ def discover_usdm_perpetual_pairs(
             "missing_tickers": missing_ticker_count,
             "stale_tickers": stale_ticker_count,
             "invalid_or_duplicate_tickers": invalid_ticker_count,
+            "below_volume_threshold": below_volume_count,
             "rejected_markets": sum(rejection_counts.values()),
         },
         "rejection_counts": rejection_counts,
