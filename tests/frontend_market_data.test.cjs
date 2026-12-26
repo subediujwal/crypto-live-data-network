@@ -430,7 +430,7 @@ test("homepage CoinPaprika rows resolve by exact name and symbol against a consi
   assert.match(source, /String\(c\.symbol\|\|""\)\.trim\(\)\.toUpperCase\(\)===symbol/);
   assert.match(source, /String\(c\.name\|\|""\)\.trim\(\)\.toLowerCase\(\)===name\.toLowerCase\(\)/);
   assert.match(source, /tab\.location\.replace\("\/asset\/"\+encodeURIComponent\(exact\.id\)/);
-  assert.match(source, /No matching CoinLore research profile was found/);
+  assert.match(source, /No exact CoinLore name-and-symbol match was found/);
   assert.match(source, /tab\.close\(\)/);
 });
 
