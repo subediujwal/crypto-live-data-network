@@ -6,6 +6,7 @@ from urllib.parse import urlparse, parse_qs
 
 import pytest
 
+from app.scan_jobs import ScanJobStore
 from app.exchanges.binance_futures_research import (
     BinanceFuturesResearchAdapter,
     BinanceFuturesResearchError,
@@ -347,3 +348,80 @@ def test_futures_error_section_keeps_exact_query_in_source_url():
     assert section["status"] == "unavailable"
     assert section["source_url"].endswith("/fapi/v1/premiumIndex?symbol=BTCUSDT")
     assert section["error"]["upstream_status"] == 503
+
+
+def test_provider_418_cooldown_is_persisted_and_reloaded_by_new_adapter(tmp_path):
+    store = ScanJobStore(str(tmp_path / "provider-cooldown.sqlite3"))
+    calls = []
+
+    def blocked_http(url, timeout):
+        calls.append(url)
+        raise BinanceFuturesResearchError("Binance HTTP 418", status_code=418)
+
+    first = BinanceFuturesResearchAdapter(http_get=blocked_http)
+    first.configure_cooldown_store(store)
+    with pytest.raises(BinanceFuturesResearchError) as blocked:
+        first._get_json("/fapi/v1/time")
+    assert blocked.value.status_code == 418
+    assert len(calls) == 1
+
+    persisted = store.get_provider_cooldown("binance_futures")
+    assert persisted is not None
+    assert persisted["status_code"] == 418
+    assert persisted["cooldown_until_ms"] > int(time.time() * 1000)
+
+    restarted_calls = []
+
+    def should_not_call_exchange(url, timeout):
+        restarted_calls.append(url)
+        return b'{"serverTime": 1234567890000}'
+
+    restarted = BinanceFuturesResearchAdapter(http_get=should_not_call_exchange)
+    restarted.configure_cooldown_store(ScanJobStore(str(tmp_path / "provider-cooldown.sqlite3")))
+    with pytest.raises(BinanceFuturesResearchError) as paused:
+        restarted._get_json("/fapi/v1/time")
+
+    assert paused.value.status_code == 418
+    assert int(paused.value.retry_after) >= 1
+    assert restarted_calls == []
+
+
+def test_expired_persisted_provider_cooldown_is_cleared_before_request(tmp_path):
+    store = ScanJobStore(str(tmp_path / "expired-provider-cooldown.sqlite3"))
+    store.set_provider_cooldown(
+        "binance_futures",
+        int(time.time() * 1000) - 1,
+        418,
+        "expired ban",
+    )
+    calls = []
+
+    def http_get(url, timeout):
+        calls.append(url)
+        return b'{"serverTime": 1234567890000}'
+
+    adapter = BinanceFuturesResearchAdapter(http_get=http_get)
+    adapter.configure_cooldown_store(store)
+    payload, _ = adapter._get_json("/fapi/v1/time")
+
+    assert payload["serverTime"] == 1234567890000
+    assert len(calls) == 1
+    assert store.get_provider_cooldown("binance_futures") is None
+
+
+def test_provider_cooldown_store_failure_fails_closed():
+    class BrokenCooldownStore:
+        def get_provider_cooldown(self, provider):
+            raise RuntimeError("database unavailable")
+
+    calls = []
+    adapter = BinanceFuturesResearchAdapter(
+        http_get=lambda url, timeout: calls.append(url) or b'{"ok": true}'
+    )
+    adapter.configure_cooldown_store(BrokenCooldownStore())
+
+    with pytest.raises(BinanceFuturesResearchError) as error:
+        adapter._get_json("/fapi/v1/time")
+
+    assert error.value.status_code == 503
+    assert calls == []
