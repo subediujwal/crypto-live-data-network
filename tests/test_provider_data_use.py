@@ -87,3 +87,16 @@ def test_coinlore_mcp_blocks_both_network_and_cached_research(monkeypatch):
         adapter.get_research("1")
     assert error.value.status_code == 451
     assert calls == []
+
+
+def test_combined_research_requires_identity_and_exchange_clearance(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    monkeypatch.setenv("BINANCE_SPOT_DATA_USE_CLEARED", "true")
+    monkeypatch.setenv("COINLORE_DATA_USE_CLEARED", "false")
+    with TestClient(app) as client:
+        response = client.get("/api/v1/coin-comparison/80/bitcoin?interval=1h")
+    assert response.status_code == 451
+    assert response.json()["data_status"] == "blocked_by_policy"
+    assert response.json()["providers"] == ["coinlore", "binance"]
