@@ -1532,9 +1532,22 @@ def analyze_market_universe(
             "market_observation_error": trade_error,
             "timeframes": final_timeframes,
         }
-        candidate["final_verification"] = build_market_signal_report(
+        final_report = build_market_signal_report(
             symbol, market_report, generated_at=datetime.now(timezone.utc).isoformat()
         )
+        expected_direction = "BUY" if bias == "bullish" else "SELL"
+        if final_report.get("signal") in ("BUY", "SELL") and final_report.get("signal") != expected_direction:
+            final_report = dict(final_report)
+            final_report["signal"] = "HOLD"
+            final_report["signal_direction"] = None
+            final_report["research_status"] = "no_opportunity"
+            final_report["scenarios"] = {"bullish": None, "bearish": None}
+            data_quality = dict(final_report.get("data_quality") or {})
+            reasons = list(data_quality.get("reasons") or [])
+            reasons.append("Final signal direction conflicts with the independent technical shortlist bias.")
+            data_quality["reasons"] = reasons
+            final_report["data_quality"] = data_quality
+        candidate["final_verification"] = final_report
 
     directional_candidates = [
         candidate for candidate in final_candidates
