@@ -1,6 +1,6 @@
 # Scan coverage accounting contract
 
-Status: **reporting contract/template; not yet emitted by the scanner API**.
+Status: **DEFERRED — reporting contract/template only; not emitted by the scanner API in PR #142**.
 
 The scanner must report counts as measured funnel stages, not marketing claims. A discovered identity is not necessarily a verified exchange market, a liquid pair, an analyzed asset, or a final-verified research setup.
 
