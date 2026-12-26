@@ -51,12 +51,12 @@ def rows(trend="up"):
 
 
 def run(data=None, **kwargs):
+    kwargs.setdefault("quote_volume_24h", 10_000_000)
+    kwargs.setdefault("generated_at", NOW.isoformat())
     return analyze_universe_candidate(
         "BTCUSDT",
         rows() if data is None else data,
         asset={"id": "bitcoin-id", "name": "Bitcoin", "symbol": "BTC"},
-        quote_volume_24h=10_000_000,
-        generated_at=NOW.isoformat(),
         **kwargs,
     )
 
