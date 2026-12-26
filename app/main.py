@@ -19,6 +19,9 @@ from app.analysis.analyst import TIMEFRAMES, build_analyst_report
 from app.analysis.market_signal import build_market_signal_report
 from app.analysis.coin_comparison import build_coin_comparison
 from app.analysis.coin_identity import resolve_coin_identity
+from app.analysis.universe_scanner import asset_provider_rank, discover_binance_spot_usdt_pairs, screen_spot_universe, select_asset_universe
+from app.analysis.universe_pipeline import analyze_liquidity_shortlist
+from app.analysis.scan_coverage import build_scan_coverage
 from app.cache import TTLCache
 from app.security import AccessControlMiddleware
 from app.request_budget import GlobalRequestBudgetMiddleware
@@ -29,6 +32,7 @@ from app.exchanges.bybit import BybitAdapter
 from app.exchanges.kraken import KrakenAdapter
 from app.exchanges.coinpaprika import CoinPaprikaAdapter, CoinPaprikaDataError
 from app.exchanges.coinlore import CoinLoreAdapter, CoinLoreDataError
+from app.scan_jobs import ActiveScanExists, ScanJobStore, ScanJobWorker
 
 app = FastAPI(
     title="Crypto Live Data Network API",
@@ -43,6 +47,8 @@ kraken_adapter = KrakenAdapter()
 coinpaprika_adapter = CoinPaprikaAdapter()
 coinlore_adapter = CoinLoreAdapter()
 _COIN_COMPARISON_CACHE = TTLCache(ttl_seconds=15, max_entries=128)
+BINANCE_DATA_ACCESS_ENABLED = os.getenv("BINANCE_DATA_ACCESS_ENABLED", "false").strip().lower() == "true"
+UNIVERSE_SCAN_BINANCE_ENABLED = os.getenv("UNIVERSE_SCAN_BINANCE_ENABLED", "false").strip().lower() == "true"
 _ANALYST_FETCH_EXECUTOR = ThreadPoolExecutor(max_workers=24)
 ANALYST_CANDLE_LIMIT = 250
 ANALYST_MAX_TRADE_AGE_SECONDS = 30
@@ -67,6 +73,41 @@ app.add_middleware(
     allow_credentials=False,
     max_age=600,
 )
+
+class ScannerNoStoreMiddleware:
+    """Prevent private scanner job state and errors from being cached."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        path = scope.get("path", "")
+        if scope.get("type") != "http" or not (
+            path == "/api/v1/scanner" or path.startswith("/api/v1/scanner/")
+        ):
+            await self.app(scope, receive, send)
+            return
+
+        async def send_no_store(message):
+            if message.get("type") == "http.response.start":
+                headers = [
+                    (name, value)
+                    for name, value in message.get("headers", [])
+                    if name.lower() not in (b"cache-control", b"pragma")
+                ]
+                headers.extend([
+                    (b"cache-control", b"no-store"),
+                    (b"pragma", b"no-cache"),
+                ])
+                message = {**message, "headers": headers}
+            await send(message)
+
+        await self.app(scope, receive, send_no_store)
+
+
+# Register after CORS so the scanner privacy headers also cover CORS, auth,
+# request-budget, validation and handled storage errors.
+app.add_middleware(ScannerNoStoreMiddleware)
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
 def _find_request_budget_middleware(app_instance):
@@ -1379,3 +1420,862 @@ def get_request_budget_metrics(request: Request):
         content=middleware.snapshot(),
         headers={"Cache-Control": "no-store"},
     )
+
+
+@app.post("/api/v1/research/universe/scan", tags=["market universe"])
+def scan_market_universe(
+    quote_asset: str = Query(default="USDT", min_length=2, max_length=10),
+    min_quote_volume: float = Query(default=1_000_000, gt=0, le=1_000_000_000_000),
+    min_market_cap_usd: float | None = Query(default=None, gt=0, le=1_000_000_000_000_000),
+    max_candidates: int = Query(default=100, ge=1, le=500),
+    universe_limit: int = Query(default=10_000, ge=1, le=10_000),
+) -> dict:
+    """Screen a provider-rank-ordered slice of at most 10,000 CoinLore identities.
+
+    This endpoint is owner-only and provider-disabled by default. It fetches the
+    lightweight global identity catalogue once per 24h cache window and never
+    triggers the expensive 100-page Top 10,000 refresh.
+    """
+    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
+        raise HTTPException(status_code=404, detail="Not found.")
+    if not BINANCE_DATA_ACCESS_ENABLED or not UNIVERSE_SCAN_BINANCE_ENABLED:
+        raise HTTPException(status_code=503, detail={
+            "status": "provider_access_disabled",
+            "provider": "binance_spot",
+            "message": (
+                "Universe screening against Binance is disabled until the owner "
+                "has resolved provider permission and explicitly enables "
+                "BINANCE_DATA_ACCESS_ENABLED and UNIVERSE_SCAN_BINANCE_ENABLED."
+            ),
+            "live_scan_performed": False,
+        })
+
+    scan_started_at = datetime.now(timezone.utc).isoformat()
+    try:
+        catalogue = coinlore_adapter.get_asset_catalogue()
+    except CoinLoreDataError as exc:
+        status = 429 if exc.status_code == 429 else 503
+        headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
+        raise HTTPException(status_code=status, detail={
+            "status": "asset_catalogue_unavailable",
+            "provider": "coinlore",
+            "error": str(exc),
+            "upstream_status": exc.status_code,
+            "retry_after": exc.retry_after,
+            "live_scan_performed": False,
+        }, headers=headers) from exc
+
+    raw_assets = catalogue.get("assets")
+    if (
+        not isinstance(raw_assets, list)
+        or not raw_assets
+        or catalogue.get("catalogue_count") != len(raw_assets)
+    ):
+        raise HTTPException(status_code=503, detail={
+            "status": "asset_catalogue_incomplete",
+            "message": "CoinLore did not return a validated non-empty global asset identity catalogue.",
+            "discovered_asset_count": len(raw_assets) if isinstance(raw_assets, list) else 0,
+            "live_scan_performed": False,
+        })
+    raw_count = catalogue.get("catalogue_raw_count")
+    invalid_rows = catalogue.get("invalid_rows")
+    duplicate_ids = catalogue.get("duplicate_ids")
+    count_values = (raw_count, invalid_rows, duplicate_ids)
+    count_metadata_complete = all(
+        isinstance(value, int) and not isinstance(value, bool) and value >= 0
+        for value in count_values
+    ) and raw_count == len(raw_assets) + invalid_rows + duplicate_ids
+    if not count_metadata_complete:
+        raise HTTPException(status_code=503, detail={
+            "status": "catalogue_count_accounting_invalid",
+            "message": (
+                "CoinLore raw rows must reconcile exactly to unique identities, "
+                "invalid rows and duplicate provider IDs. No venue request was made."
+            ),
+            "live_scan_performed": False,
+        })
+
+    catalogue_received_at = catalogue.get("received_at")
+    discovered_asset_count = len(raw_assets)
+    selected_assets = select_asset_universe(raw_assets, limit=universe_limit)
+    selected_asset_count = len(selected_assets)
+    ranked_selected_count = sum(
+        1 for asset in selected_assets if asset_provider_rank(asset) is not None
+    )
+    assets = [
+        {**asset, "identity_received_at": catalogue_received_at}
+        for asset in selected_assets
+    ]
+
+    try:
+        venue_snapshot = binance_adapter.get_spot_universe_snapshot()
+        report = screen_spot_universe(
+            assets,
+            venue_snapshot.get("markets", []),
+            venue_snapshot.get("tickers", []),
+            venue="binance",
+            quote_asset=quote_asset,
+            min_quote_volume=min_quote_volume,
+            min_market_cap_usd=min_market_cap_usd,
+            max_candidates=max_candidates,
+            snapshot_received_at=venue_snapshot.get("received_at"),
+        )
+        pair_universe = discover_binance_spot_usdt_pairs(
+            venue_snapshot.get("markets", []),
+            venue_snapshot.get("tickers", []),
+            quote_asset=quote_asset,
+            max_pairs=10_000,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ExchangeDataError as exc:
+        status = exc.status_code if exc.status_code in (403, 418, 429, 451) else 503
+        headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
+        raise HTTPException(status_code=status, detail={
+            "status": "venue_snapshot_unavailable",
+            "provider": "binance_spot",
+            "error": str(exc),
+            "upstream_status": exc.status_code,
+            "retry_after": exc.retry_after,
+            "live_scan_performed": False,
+        }, headers=headers) from exc
+
+    report["asset_universe"] = {
+        "source": catalogue.get("source"),
+        "source_url": catalogue.get("source_url"),
+        "discovered_asset_count": catalogue.get("catalogue_count"),
+        "raw_asset_row_count": catalogue.get("catalogue_raw_count"),
+        "invalid_identity_rows": catalogue.get("invalid_rows"),
+        "duplicate_provider_ids": duplicate_ids,
+        "count_metadata_complete": count_metadata_complete,
+        "selected_asset_count": selected_asset_count,
+        "screened_asset_count": report["counts"]["assets_requested"],
+        "universe_limit": universe_limit,
+        "truncated_asset_count": max(0, discovered_asset_count - selected_asset_count),
+        "ranked_selected_count": ranked_selected_count,
+        "unranked_selected_count": selected_asset_count - ranked_selected_count,
+        "received_at": catalogue_received_at,
+        "cache_status": catalogue.get("cache_status"),
+        "cache_age_seconds": catalogue.get("cache_age_seconds"),
+        "data_status": catalogue.get("data_status"),
+    }
+    report["scan_started_at"] = scan_started_at
+    report["binance_pair_universe"] = pair_universe
+    report["venue_snapshot"] = {
+        "source": venue_snapshot.get("source"),
+        "market_source_url": venue_snapshot.get("market_source_url"),
+        "ticker_source_url": venue_snapshot.get("ticker_source_url"),
+        "received_at": venue_snapshot.get("received_at"),
+        "cache_status": venue_snapshot.get("cache_status"),
+        "cache_age_seconds": venue_snapshot.get("cache_age_seconds"),
+        "request_count": venue_snapshot.get("request_count"),
+        "data_status": venue_snapshot.get("data_status"),
+    }
+    report["scan_completed_at"] = datetime.now(timezone.utc).isoformat()
+    report["coverage_contract"] = build_scan_coverage(
+        report, requested_limit=universe_limit, min_quote_volume=min_quote_volume,
+        min_market_cap_usd=min_market_cap_usd,
+    )
+    report["api_contract"] = {
+        "endpoint": "/api/v1/research/universe/scan",
+        "access": "private_mode_only",
+        "provider_access_default": "disabled",
+        "asset_universe": "full_coinlore_global_identity_catalogue_ranked_and_capped_at_10000",
+        "venue_pair_universe": "direct_binance_exchange_info_trading_spot_quote_asset_pairs",
+        "eligible_venue_pair_count": pair_universe["eligible_pairs_discovered"],
+        "maximum_universe_size": 10_000,
+        "venue": "binance_spot",
+        "execution_enabled": False,
+        "deep_technical_analysis": "not_run",
+    }
+    return report
+
+
+def _select_ranked_directional_candidates(results, limit: int = 3) -> list[dict]:
+    """Reserve final-verification slots for validated directional research candidates."""
+    if not isinstance(results, list):
+        return []
+    eligible = [
+        candidate for candidate in results
+        if isinstance(candidate, dict)
+        and (candidate.get("technical_analysis") or {}).get("status") == "ranked"
+        and (candidate.get("technical_analysis") or {}).get("directional_research_bias")
+        in ("bullish", "bearish")
+    ]
+    return eligible[:limit]
+
+
+def _analyze_market_universe_impl(
+    quote_asset: str,
+    min_quote_volume: float,
+    min_market_cap_usd: float | None,
+    max_deep_candidates: int,
+    universe_limit: int,
+    *,
+    job_checkpoint: dict | None = None,
+    checkpoint_callback=None,
+) -> dict:
+    """Run global identity discovery, venue liquidity screening and bounded 15m/1h/4h/1d analysis.
+
+    The existing private-mode and provider-permission gates are inherited from
+    scan_market_universe. This endpoint never creates BUY/SELL signals.
+    """
+    saved_checkpoint = job_checkpoint if isinstance(job_checkpoint, dict) else {}
+    if job_checkpoint is not None:
+        if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
+            raise HTTPException(status_code=404, detail="Not found.")
+        if not BINANCE_DATA_ACCESS_ENABLED or not UNIVERSE_SCAN_BINANCE_ENABLED:
+            raise HTTPException(status_code=503, detail={
+                "status": "provider_access_disabled",
+                "message": "Scanner provider access was disabled before this queued job could run or resume.",
+                "live_scan_performed": False,
+            })
+    saved_scan = saved_checkpoint.get("scan_snapshot")
+    if isinstance(saved_scan, dict) and isinstance(saved_scan.get("candidates"), list):
+        scan = saved_scan
+    else:
+        scan = scan_market_universe(
+            quote_asset=quote_asset,
+            min_quote_volume=min_quote_volume,
+            min_market_cap_usd=min_market_cap_usd,
+            max_candidates=100,
+            universe_limit=universe_limit,
+        )
+        if checkpoint_callback is not None:
+            checkpoint_callback({
+                "schema_version": 1,
+                "current_stage": "deep_analysis",
+                "scan_id": saved_checkpoint.get("scan_id"),
+                "scan_snapshot": scan,
+                "completed_results": [],
+            }, {"stage": "deep_analysis", "completed": 0, "total": max_deep_candidates})
+    pair_universe = scan.get("binance_pair_universe") if isinstance(scan, dict) else None
+    pair_rows = pair_universe.get("pairs") if isinstance(pair_universe, dict) else None
+    if isinstance(pair_rows, list):
+        candidates = [
+            {
+                **pair,
+                "asset_id": pair.get("base_asset"),
+                "name": pair.get("base_asset"),
+                "venue": "binance",
+                "liquidity_rank": index,
+                "ticker_snapshot_received_at": (scan.get("venue_snapshot") or {}).get("received_at"),
+            }
+            for index, pair in enumerate(pair_rows, start=1)
+            if isinstance(pair, dict)
+        ]
+    else:
+        candidates = scan.get("candidates") if isinstance(scan, dict) else []
+    if not isinstance(candidates, list):
+        candidates = []
+    candle_bundles: dict[str, list[dict]] = {}
+    candle_bundles_lock = threading.Lock()
+    provider_halted = threading.Event()
+    provider_halt_details = {"status": None, "reason": None, "retry_after": None}
+
+    def unavailable_row(symbol: str, interval: str, message: str) -> dict:
+        return {
+            "exchange": "binance",
+            "symbol": symbol,
+            "timeframe": interval,
+            "received_at": datetime.now(timezone.utc).isoformat(),
+            "completion_time_reference": "unavailable",
+            "completion_time_timestamp": None,
+            "candles": [],
+            "data_status": "unavailable",
+            "live_verified": False,
+            "error": message,
+        }
+
+    def fetch_timeframes(symbol: str, *, store_bundle: bool = True) -> list[dict]:
+        """Fetch completed 15m/1h/4h/1d candles with a fresh server-time reference per interval."""
+        rows = []
+        for interval in ("15m", "1h", "4h", "1d"):
+            if provider_halted.is_set():
+                rows.append(unavailable_row(
+                    symbol, interval,
+                    "Binance provider circuit breaker is open; no further upstream requests were sent."
+                ))
+                continue
+            try:
+                server_time_ms = binance_adapter.get_server_time_ms(force_refresh=True)
+            except ExchangeDataError as exc:
+                if exc.status_code in (403, 418, 429, 451):
+                    provider_halt_details.update({"status": exc.status_code, "reason": str(exc), "retry_after": exc.retry_after})
+                    provider_halted.set()
+                rows.append(unavailable_row(
+                    symbol, interval, f"Binance exchange server time unavailable: {exc}"
+                ))
+                continue
+            try:
+                candle_payload = binance_adapter.get_klines(
+                    symbol, interval, limit=201, server_time_ms=server_time_ms
+                )
+                if not isinstance(candle_payload, dict):
+                    rows.append(unavailable_row(
+                        symbol, interval, "Binance returned no usable candle payload."
+                    ))
+                    continue
+                candle_row = dict(candle_payload)
+                candles = candle_row.get("candles") or []
+                if not isinstance(candles, list):
+                    rows.append(unavailable_row(
+                        symbol, interval, "Binance returned no valid candle list."
+                    ))
+                    continue
+                # Copy the mapping before replacing its candle list: adapters may
+                # return a cached/shared dictionary that must remain immutable.
+                candle_row["candles"] = [
+                    candle for candle in candles
+                    if isinstance(candle, dict) and candle.get("is_closed") is True
+                ][-200:]
+                rows.append(candle_row)
+            except ExchangeDataError as exc:
+                if exc.status_code in (403, 418, 429, 451):
+                    provider_halt_details.update({"status": exc.status_code, "reason": str(exc), "retry_after": exc.retry_after})
+                    provider_halted.set()
+                rows.append(unavailable_row(
+                    symbol, interval, f"Binance {interval} candles unavailable: {exc}"
+                ))
+        if store_bundle:
+            with candle_bundles_lock:
+                candle_bundles[symbol] = rows
+        return rows
+
+    def refetch_verification_timeframes(symbol: str) -> list[dict]:
+        """Independently refetch candles immediately before final verification."""
+        return fetch_timeframes(symbol, store_bundle=False)
+
+    try:
+        saved_results = saved_checkpoint.get("completed_results")
+        if not isinstance(saved_results, list):
+            saved_results = []
+
+        selected_candidates = candidates[:max_deep_candidates]
+        selected_symbols = {str(row.get("symbol") or "").strip().upper() for row in selected_candidates if isinstance(row, dict)}
+        all_results_by_symbol = {
+            str(row.get("symbol") or "").strip().upper(): row
+            for row in saved_results
+            if isinstance(row, dict) and str(row.get("symbol") or "").strip().upper() in selected_symbols
+        }
+        all_errors = []
+        aggregate_invalid = 0
+        aggregate_duplicates = 0
+        scan_started = datetime.now(timezone.utc).isoformat()
+        pending_symbols = selected_symbols - set(all_results_by_symbol)
+        benchmark_timeframes = fetch_timeframes("BTCUSDT", store_bundle=False) if pending_symbols else []
+        batch_size = 500
+        batch_count = (len(selected_candidates) + batch_size - 1) // batch_size
+        scan_id = saved_checkpoint.get("scan_id")
+
+        def persist_candidate_progress(partial_results, partial_errors):
+            if checkpoint_callback is None:
+                return
+            merged = dict(all_results_by_symbol)
+            for row in partial_results:
+                if isinstance(row, dict) and row.get("symbol"):
+                    merged[str(row["symbol"]).strip().upper()] = row
+            merged_errors = all_errors + list(partial_errors)
+            checkpoint_callback({
+                "schema_version": 1,
+                "current_stage": "deep_analysis",
+                "scan_id": scan_id,
+                "scan_snapshot": scan,
+                "completed_results": list(merged.values()),
+            }, {
+                "stage": "deep_analysis",
+                "completed": len(merged) + len(merged_errors),
+                "total": len(selected_candidates),
+            })
+
+        for offset in range(0, len(selected_candidates), batch_size):
+            chunk = selected_candidates[offset:offset + batch_size]
+            chunk_symbols = {str(row.get("symbol") or "").strip().upper() for row in chunk if isinstance(row, dict)}
+            chunk_completed = [row for symbol, row in all_results_by_symbol.items() if symbol in chunk_symbols]
+            chunk_result = analyze_liquidity_shortlist(
+                chunk,
+                fetch_timeframes,
+                benchmark_timeframes=benchmark_timeframes,
+                max_candidates=len(chunk),
+                max_workers=2,
+                min_quote_volume=min_quote_volume,
+                completed_results=chunk_completed,
+                progress_callback=persist_candidate_progress if checkpoint_callback is not None else None,
+            )
+            if scan_id is None:
+                scan_id = chunk_result.get("scan_id")
+            aggregate_invalid += chunk_result.get("accounting", {}).get("invalid_candidates", 0)
+            aggregate_duplicates += chunk_result.get("accounting", {}).get("duplicate_symbols", 0)
+            for row in chunk_result.get("results", []):
+                if isinstance(row, dict) and row.get("symbol"):
+                    all_results_by_symbol[str(row["symbol"]).strip().upper()] = row
+            all_errors.extend(chunk_result.get("errors", []))
+            persist_candidate_progress(list(all_results_by_symbol.values()), [])
+
+        deep_results = sorted(
+            all_results_by_symbol.values(),
+            key=lambda row: (
+                row.get("ranking_score") is None,
+                -(float(row.get("ranking_score") or 0.0)),
+                str(row.get("symbol") or ""),
+            ),
+        )
+        truncated_candidates = max(0, len(candidates) - len(selected_candidates))
+        deep_status = "completed" if not all_errors and not truncated_candidates and len(deep_results) == len(selected_candidates) else "partial" if deep_results else "failed"
+        deep = {
+            "schema_version": "1.0",
+            "report_type": "universe_technical_screen",
+            "scan_id": scan_id,
+            "status": deep_status,
+            "started_at": scan_started,
+            "finished_at": datetime.now(timezone.utc).isoformat(),
+            "accounting": {
+                "candidates_received": len(candidates),
+                "invalid_candidates": aggregate_invalid,
+                "duplicate_symbols": aggregate_duplicates,
+                "unique_ranked_candidates": len(candidates) - aggregate_invalid - aggregate_duplicates,
+                "selected_for_deep_analysis": len(selected_candidates),
+                "truncated_candidates": truncated_candidates,
+                "deep_analyses_succeeded": len(deep_results),
+                "deep_analyses_failed": len(all_errors),
+                "signal_count": 0,
+            },
+            "execution": {"bounded": True, "max_workers": 2, "batch_size": batch_size, "batch_count": batch_count},
+            "results": deep_results,
+            "errors": sorted(all_errors, key=lambda row: str(row.get("symbol") or "")),
+            "limitations": [
+                "All eligible Binance Spot pairs are processed in sequential bounded batches, up to the configured max_deep_candidates cap.",
+                "A scan is partial when the universe exceeds the cap, provider requests fail, or required completed candles are unavailable.",
+                "No orders are created or submitted.",
+            ],
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    if checkpoint_callback is not None:
+        checkpoint_callback({
+            "schema_version": 1,
+            "current_stage": "final_verification",
+            "scan_id": saved_checkpoint.get("scan_id"),
+            "scan_snapshot": scan,
+            "completed_results": deep.get("results", []),
+        }, {"stage": "final_verification", "completed": 0, "total": 3})
+
+    # Final verification is deliberately restricted to the three highest
+    # technical-ranked candidates and requires a fresh same-venue trade event.
+    final_candidates = _select_ranked_directional_candidates(deep.get("results", []), limit=3)
+    final_checked_count = 0
+    for candidate in final_candidates:
+        symbol = str(candidate.get("symbol") or "").strip().upper()
+        technical = candidate.get("technical_analysis") or {}
+        bias = technical.get("directional_research_bias")
+        if technical.get("status") != "ranked" or bias not in ("bullish", "bearish"):
+            candidate["final_verification"] = {
+                "symbol": symbol,
+                "signal": "HOLD",
+                "research_status": "not_eligible_for_final_trade_check",
+                "is_trading_signal": False,
+                "execution_enabled": False,
+                "data_quality": {
+                    "reasons": technical.get("hold_reasons") or [
+                        "Technical screening did not establish a validated directional bias."
+                    ]
+                },
+            }
+            continue
+
+        final_checked_count += 1
+        timeframe_rows = refetch_verification_timeframes(symbol)
+        final_timeframes = []
+        for interval in ("15m", "1h", "4h", "1d"):
+            source_row = next(
+                (row for row in timeframe_rows
+                 if isinstance(row, dict) and row.get("timeframe") == interval),
+                None,
+            )
+            candles = source_row.get("candles") if isinstance(source_row, dict) else None
+            analysis = None
+            if isinstance(candles, list):
+                try:
+                    analysis = analyze_candles(candles)
+                except (KeyError, TypeError, ValueError, OverflowError, ZeroDivisionError):
+                    analysis = None
+            final_timeframes.append({
+                "timeframe": interval,
+                "exchange": source_row.get("exchange") if isinstance(source_row, dict) else None,
+                "symbol": source_row.get("symbol") if isinstance(source_row, dict) else symbol,
+                "source": source_row.get("source") if isinstance(source_row, dict) else None,
+                "source_url": source_row.get("source_url") if isinstance(source_row, dict) else None,
+                "source_timestamp": (
+                    candles[-1].get("close_time")
+                    if isinstance(candles, list) and candles and isinstance(candles[-1], dict)
+                    else None
+                ),
+                "received_at": source_row.get("received_at") if isinstance(source_row, dict) else None,
+                "completion_time_reference": (
+                    source_row.get("completion_time_reference") if isinstance(source_row, dict) else None
+                ),
+                "completion_time_timestamp": (
+                    source_row.get("completion_time_timestamp") if isinstance(source_row, dict) else None
+                ),
+                "completed_candles_only": (
+                    analysis.get("completed_candles_only") is True if isinstance(analysis, dict) else False
+                ),
+                "analysis": analysis,
+                "error": source_row.get("error") if isinstance(source_row, dict) else "Timeframe observation missing.",
+            })
+
+        trade_observation = None
+        trade_error = None
+        if provider_halted.is_set():
+            trade_error = {
+                "exchange": "binance",
+                "error": "Provider circuit breaker is open; final trade verification was skipped.",
+                "upstream_status": provider_halt_details.get("status"),
+                "retry_after": provider_halt_details.get("retry_after"),
+            }
+        else:
+            try:
+                trade_observation = binance_adapter.get_recent_trade(symbol, max_age_seconds=30)
+            except ExchangeDataError as exc:
+                if exc.status_code in (403, 418, 429, 451):
+                    provider_halt_details.update({"status": exc.status_code, "reason": str(exc), "retry_after": exc.retry_after})
+                    provider_halted.set()
+                trade_error = {
+                    "exchange": "binance",
+                    "error": str(exc),
+                    "upstream_status": exc.status_code,
+                    "retry_after": exc.retry_after,
+                }
+        market_report = {
+            "exchange": "binance",
+            "fallback_used": False,
+            "symbol": symbol,
+            "market_observation": trade_observation,
+            "market_observation_error": trade_error,
+            "timeframes": final_timeframes,
+        }
+        final_report = build_market_signal_report(
+            symbol, market_report, generated_at=datetime.now(timezone.utc).isoformat()
+        )
+        final_report["fresh_candle_refetch"] = True
+        final_report["fresh_candle_refetch_complete"] = (
+            len(final_timeframes) == 4
+            and all(
+                row.get("exchange") == "binance"
+                and row.get("symbol") == symbol
+                and row.get("completed_candles_only") is True
+                and isinstance(row.get("analysis"), dict)
+                and isinstance(row["analysis"].get("sample_size"), int)
+                and row["analysis"]["sample_size"] >= 200
+                and isinstance(row.get("received_at"), str)
+                and isinstance(row.get("completion_time_timestamp"), str)
+                for row in final_timeframes
+            )
+        )
+        if trade_error is not None:
+            final_report["market_observation_error"] = trade_error
+        expected_direction = "BUY" if bias == "bullish" else "SELL"
+        if final_report.get("signal") in ("BUY", "SELL") and final_report.get("signal") != expected_direction:
+            final_report = dict(final_report)
+            final_report["signal"] = "HOLD"
+            final_report["signal_direction"] = None
+            final_report["research_status"] = "no_opportunity"
+            final_report["scenarios"] = {"bullish": None, "bearish": None}
+            data_quality = dict(final_report.get("data_quality") or {})
+            reasons = list(data_quality.get("reasons") or [])
+            reasons.append("Final signal direction conflicts with the independent technical shortlist bias.")
+            data_quality["reasons"] = reasons
+            final_report["data_quality"] = data_quality
+        candidate["final_verification"] = final_report
+
+    directional_candidates = [
+        candidate for candidate in final_candidates
+        if (candidate.get("final_verification") or {}).get("signal") in ("BUY", "SELL")
+    ]
+    directional_sides = {
+        candidate["final_verification"]["signal"] for candidate in directional_candidates
+    }
+    if len(directional_sides) == 1:
+        selected_signal = next(iter(directional_sides))
+        selected_candidate = max(
+            directional_candidates,
+            key=lambda candidate: (
+                ((candidate.get("final_verification") or {}).get("evidence") or {})
+                .get("bullish" if selected_signal == "BUY" else "bearish", {})
+                .get("score", 0)
+            ),
+        )
+        decision = {
+            "signal": selected_signal,
+            "symbol": selected_candidate.get("symbol"),
+            "signal_count": len(directional_candidates),
+            "reason": "The same conditional direction passed final same-venue candle and fresh-trade verification.",
+            "conditional": True,
+            "execution_enabled": False,
+            "is_trading_signal": False,
+            "signal_eligible": False,
+        }
+    elif len(directional_sides) > 1:
+        decision = {
+            "signal": "HOLD",
+            "symbol": None,
+            "signal_count": len(directional_candidates),
+            "reason": "Top candidates produced conflicting conditional directions; no single decision is selected.",
+            "conditional": False,
+            "execution_enabled": False,
+            "is_trading_signal": False,
+            "signal_eligible": False,
+        }
+    else:
+        decision = {
+            "signal": "HOLD",
+            "symbol": None,
+            "signal_count": 0,
+            "reason": "No candidate passed all final same-venue candle, trend, momentum, structure and fresh-trade checks.",
+            "conditional": False,
+            "execution_enabled": False,
+            "is_trading_signal": False,
+            "signal_eligible": False,
+        }
+
+    completed_at = datetime.now(timezone.utc).isoformat()
+    coverage = build_scan_coverage(
+        scan,
+        deep=deep,
+        decision=decision,
+        requested_limit=universe_limit,
+        min_quote_volume=min_quote_volume,
+        min_market_cap_usd=min_market_cap_usd,
+        completed_at=completed_at,
+        job_id=saved_checkpoint.get("scan_id") if job_checkpoint is not None else None,
+    )
+    pair_total = pair_universe.get("eligible_pairs_discovered") if isinstance(pair_universe, dict) else None
+    deep_accounting = deep.get("accounting", {}) if isinstance(deep.get("accounting"), dict) else {}
+    pair_attempted = deep_accounting.get("deep_analyses_succeeded", 0) + deep_accounting.get("deep_analyses_failed", 0)
+    pair_results = deep.get("results", []) if isinstance(deep.get("results"), list) else []
+    complete_pair_candles = sum(
+        1 for row in pair_results
+        if isinstance(row, dict)
+        and isinstance((row.get("technical_analysis") or {}).get("timeframes"), dict)
+        and all(
+            ((row.get("technical_analysis") or {}).get("timeframes") or {}).get(tf, {}).get("status") == "validated"
+            for tf in ("15m", "1h", "4h", "1d")
+        )
+    )
+    pair_scan_coverage = {
+        "eligible_pairs_discovered": pair_total,
+        "pairs_selected_for_candles": deep_accounting.get("selected_for_deep_analysis", 0),
+        "pairs_attempted": pair_attempted,
+        "pairs_with_complete_candles": complete_pair_candles,
+        "pairs_without_complete_candles": max(0, pair_attempted - complete_pair_candles),
+        "pairs_failed": deep_accounting.get("deep_analyses_failed", 0),
+        "pairs_not_scanned": max(0, pair_total - pair_attempted) if isinstance(pair_total, int) else None,
+        "attempted_pct": round(pair_attempted / pair_total * 100, 2) if isinstance(pair_total, int) and pair_total > 0 else None,
+        "coverage_pct": round(complete_pair_candles / pair_total * 100, 2) if isinstance(pair_total, int) and pair_total > 0 else None,
+        "status": "complete" if isinstance(pair_total, int) and pair_attempted == pair_total and complete_pair_candles == pair_total and deep_accounting.get("deep_analyses_failed", 0) == 0 else "partial",
+        "provider_circuit_breaker": {
+            "halted": provider_halted.is_set(),
+            "upstream_status": provider_halt_details.get("status"),
+            "reason": provider_halt_details.get("reason"),
+            "retry_after": provider_halt_details.get("retry_after"),
+        },
+        "interpretation": "complete means every discovered eligible Binance Spot pair received validated 15m/1h/4h/1d candles; otherwise this scan is partial.",
+    }
+
+    return {
+        "schema_version": "1.0",
+        "report_type": "global_market_universe_analysis",
+        "pair_scan_coverage": pair_scan_coverage,
+        "coverage_contract": coverage,
+        "status": deep.get("status"),
+        "generated_at": deep.get("finished_at"),
+        "source_scan": {
+            "status": scan.get("status"),
+            "asset_universe": scan.get("asset_universe"),
+            "venue_snapshot": scan.get("venue_snapshot"),
+            "counts": scan.get("counts"),
+            "candidate_count": len(candidates),
+            "quote_asset": scan.get("quote_asset"),
+            "thresholds": scan.get("thresholds"),
+        },
+        "deep_analysis": deep,
+        "decision": decision,
+        "final_verification": {
+            "candidate_limit": 3,
+            "checked_candidates": final_checked_count,
+            "signal_count": len(directional_candidates),
+            "same_venue_recent_trade_required": True,
+            "trade_max_age_seconds": 30,
+            "execution_enabled": False,
+        },
+        "api_contract": {
+            "endpoint": "/api/v1/research/universe/analyze",
+            "access": "private_mode_only",
+            "provider_access_default": "disabled",
+            "max_deep_candidates": 10,
+            "timeframes": ["15m", "1h", "4h", "1d"],
+            "candles_requested_per_timeframe": 201,
+            "completed_candles_required_per_timeframe": 200,
+            "max_workers": 2,
+            "persistent": False,
+            "final_verification_candidates": 3,
+            "fresh_same_venue_trade_required": True,
+            "execution_enabled": False,
+        },
+    }
+
+
+
+
+
+
+@app.post("/api/v1/research/universe/analyze", tags=["market universe"])
+def analyze_market_universe(
+    quote_asset: str = Query(default="USDT", min_length=2, max_length=10),
+    min_quote_volume: float = Query(default=1_000_000, gt=0, le=1_000_000_000_000),
+    min_market_cap_usd: float | None = Query(default=None, gt=0, le=1_000_000_000_000_000),
+    max_deep_candidates: int = Query(default=1_000, ge=1, le=1_000),
+    universe_limit: int = Query(default=10_000, ge=1, le=10_000),
+) -> dict:
+    """Run the synchronous research endpoint; durable jobs use the same core pipeline."""
+    return _analyze_market_universe_impl(
+        quote_asset=quote_asset,
+        min_quote_volume=min_quote_volume,
+        min_market_cap_usd=min_market_cap_usd,
+        max_deep_candidates=max_deep_candidates,
+        universe_limit=universe_limit,
+    )
+
+# Durable scanner jobs are private and disabled whenever provider access is
+# disabled. SQLite is intentionally single-process/single-instance only.
+_scan_job_store = None
+_scan_job_worker = None
+_scan_job_lock = threading.Lock()
+
+
+def _ensure_scan_job_worker():
+    global _scan_job_store, _scan_job_worker
+    with _scan_job_lock:
+        if _scan_job_store is None:
+            _scan_job_store = ScanJobStore()
+        if _scan_job_worker is None:
+            _scan_job_worker = ScanJobWorker(
+                _scan_job_store,
+                lambda payload, checkpoint, save_checkpoint: _analyze_market_universe_impl(
+                    quote_asset=payload["quote_asset"],
+                    min_quote_volume=payload["min_quote_volume"],
+                    min_market_cap_usd=payload.get("min_market_cap_usd"),
+                    max_deep_candidates=payload["max_deep_candidates"],
+                    universe_limit=payload["universe_limit"],
+                    job_checkpoint=checkpoint,
+                    checkpoint_callback=save_checkpoint,
+                ),
+            )
+        _scan_job_worker.start()
+        return _scan_job_store, _scan_job_worker
+
+
+@app.on_event("startup")
+def start_durable_scan_worker():
+    """Recover stale single-instance jobs and start the local worker."""
+    _ensure_scan_job_worker()
+
+
+@app.on_event("shutdown")
+def stop_durable_scan_worker():
+    if _scan_job_worker is not None:
+        _scan_job_worker.stop()
+
+
+@app.post("/api/v1/scanner/scan", tags=["market universe"], status_code=202)
+def create_scanner_job(
+    request: Request,
+    response: Response,
+    quote_asset: str = Query(default="USDT", min_length=2, max_length=10),
+    min_quote_volume: float = Query(default=1_000_000, gt=0, le=1_000_000_000_000),
+    min_market_cap_usd: float | None = Query(default=None, gt=0, le=1_000_000_000_000_000),
+    max_deep_candidates: int = Query(default=1_000, ge=1, le=1_000),
+    universe_limit: int = Query(default=10_000, ge=1, le=10_000),
+):
+    """Queue one durable, private market-research scan; never submits orders."""
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
+        raise HTTPException(status_code=404, detail="Not found.")
+    if not BINANCE_DATA_ACCESS_ENABLED or not UNIVERSE_SCAN_BINANCE_ENABLED:
+        raise HTTPException(status_code=503, detail={
+            "status": "provider_access_disabled",
+            "message": "Scanner provider access is disabled pending owner permission review.",
+            "live_scan_performed": False,
+        })
+    request_key = request.headers.get("Idempotency-Key")
+    if request_key is not None:
+        request_key = request_key.strip()
+        if not request_key or len(request_key) > 128 or not re.fullmatch(r"[A-Za-z0-9._:-]+", request_key):
+            raise HTTPException(status_code=422, detail="Idempotency-Key must be 1-128 safe ASCII characters.")
+    payload = {
+        "quote_asset": quote_asset.upper(),
+        "min_quote_volume": min_quote_volume,
+        "min_market_cap_usd": min_market_cap_usd,
+        "max_deep_candidates": max_deep_candidates,
+        "universe_limit": universe_limit,
+    }
+    store, worker = _ensure_scan_job_worker()
+    try:
+        job, created = store.create_or_get(payload, request_key=request_key)
+    except ActiveScanExists as exc:
+        raise HTTPException(status_code=409, detail={
+            "error": "A scan is already queued or running.",
+            "active_scan": exc.active_job,
+        }) from exc
+    if created:
+        worker.notify()
+    return {**job, "created": created, "status_url": f"/api/v1/scanner/scans/{job['scan_id']}"}
+
+
+@app.get("/api/v1/scanner/latest", tags=["market universe"])
+def get_latest_scanner_job(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
+        raise HTTPException(status_code=404, detail="Not found.")
+    store, _ = _ensure_scan_job_worker()
+    job = store.latest()
+    return job or {"state": "not_started", "scan_id": None}
+
+
+@app.get("/api/v1/scanner/scans/{scan_id}", tags=["market universe"])
+def get_scanner_job(scan_id: str, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Pragma"] = "no-cache"
+    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
+        raise HTTPException(status_code=404, detail="Not found.")
+    if not re.fullmatch(r"[0-9a-fA-F-]{36}", scan_id):
+        raise HTTPException(status_code=422, detail="Invalid scan ID.")
+    store, _ = _ensure_scan_job_worker()
+    job = store.get(scan_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Scan job not found.")
+    return job
+
+
+
+@app.get("/api/v1/scanner/scans/{scan_id}/result", tags=["market universe"])
+def get_scanner_job_result(scan_id: str):
+    """Return the completed research report to the authenticated private owner."""
+    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
+        raise HTTPException(status_code=404, detail="Not found.")
+    if not re.fullmatch(r"[0-9a-fA-F-]{36}", scan_id):
+        raise HTTPException(status_code=422, detail="Invalid scan ID.")
+    store, _ = _ensure_scan_job_worker()
+    job = store.get(scan_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Scan job not found.")
+    result = store.get_result(scan_id)
+    if result is None:
+        raise HTTPException(status_code=409, detail={
+            "state": job["state"],
+            "message": "The scan report is available only after the job completes.",
+        })
+    return JSONResponse(content=result, headers={"Cache-Control": "no-store", "Pragma": "no-cache"})
