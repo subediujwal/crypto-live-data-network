@@ -29,7 +29,7 @@ def _complete_candidate(symbol, status="ranked"):
             "status": status,
             "timeframes": {
                 interval: {"status": "validated", "candle_count": 200}
-                for interval in ("1h", "4h", "1d")
+                for interval in ("15m", "1h", "4h", "1d")
             },
         },
     }
