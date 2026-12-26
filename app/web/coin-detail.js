@@ -16,7 +16,7 @@ function init(){
  const style=document.createElement("style");style.textContent=css;document.head.appendChild(style);
  const root=document.createElement("div");root.innerHTML='<div id="coin-detail-overlay"></div><aside id="coin-detail-drawer" role="dialog" aria-modal="true" aria-labelledby="cd-title" aria-hidden="true" inert><header class="cd-head"><div><h2 id="cd-title">Coin details</h2><small id="cd-subtitle">Aggregated provider research</small></div><button id="cd-close" class="cd-close" type="button">Close</button></header><a href="#" id="cd-back">← Back</a><div id="cd-body" aria-live="polite"></div></aside>';document.body.appendChild(root);
  $("coin-detail-overlay").addEventListener("click",close);$("cd-close").addEventListener("click",close);$("cd-back").addEventListener("click",e=>{e.preventDefault();close();});
- document.addEventListener("click",onClick,true);document.addEventListener("keydown",onKey);window.addEventListener("popstate",onHistory);window.addEventListener("hashchange",onHistory);
+ document.addEventListener("click",onClick,true);document.addEventListener("keydown",onKey,true);window.addEventListener("popstate",onHistory);window.addEventListener("hashchange",onHistory);
  if(location.hash.startsWith("#coin/")){const id=location.hash.slice(6);if(/^\d{1,20}$/.test(id))open(id,"","",false);}
 }
 function onClick(e){
