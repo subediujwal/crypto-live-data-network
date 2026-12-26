@@ -231,7 +231,7 @@ def test_spot_durable_scanner_job_budget_applies_in_public_mode(monkeypatch):
     monkeypatch.setenv("APP_ACCESS_MODE", "private")
     assert middleware._rule_for("/api/v1/scanner/scan", "POST") == rule
 
-def test_spot_and_futures_durable_scans_have_independent_private_budgets(monkeypatch):
+def test_spot_and_futures_durable_scans_have_independent_public_mode_budgets(monkeypatch):
     rules = {rule.path: rule for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS
              if rule.name in {"spot-durable-scanner-job", "futures-durable-scanner-job"}}
     assert set(rules) == {
@@ -248,6 +248,9 @@ def test_spot_and_futures_durable_scans_have_independent_private_budgets(monkeyp
                for rule in (spot, futures))
 
     middleware = GlobalRequestBudgetMiddleware(_app())
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    assert middleware._rule_for(spot.path, "POST") == spot
+    assert middleware._rule_for(futures.path, "POST") == futures
     monkeypatch.setenv("APP_ACCESS_MODE", "private")
     assert middleware._rule_for(spot.path, "POST") == spot
     assert middleware._rule_for(futures.path, "POST") == futures
