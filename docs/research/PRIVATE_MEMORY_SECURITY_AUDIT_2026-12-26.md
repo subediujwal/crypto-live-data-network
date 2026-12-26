@@ -72,3 +72,10 @@
 - The runtime _verify_private_repository() guard checks metadata before Contents access and requires private is True. This is a useful fail-closed control; do not weaken it.
 - Operational blocker: the existing project repository cannot be used as private memory storage. The owner must create a separate private repository and configure AI_MEMORY_GITHUB_REPOSITORY to it, after code/test review and explicit deployment approval.
 - No token, encryption key, password, memory entry, repository setting or deployment was created/changed.
+
+
+## Exact-head CI and branch reconciliation — 2026-12-26
+
+- Reconciled PR #116 branch with current main using merge commit fbed65db1cfd6b02eff9e50d9147e336c734b922. Branch compare reports zero commits behind main.
+- Exact-head Actions runs 51894699798 and 51894695379 both passed: 307 backend tests passed (1 existing Starlette/httpx deprecation warning), 30 frontend tests passed, and app.js syntax validation passed.
+- This is automated code/test evidence only. It does not validate a real GitHub encrypted storage round-trip, because no token or Fernet key has been configured. The current project repository is public and the runtime guard correctly blocks it.
