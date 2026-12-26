@@ -104,3 +104,12 @@ Branch head a76b1e5f5b41ea6a09b44b1f65c8959a719f73c2 passed Tests runs 519653250
 
 ---
 
+# Critical provider data-use enforcement gap
+
+- `GET /api/v1/data-quality` currently discloses data-use statuses but does not enforce them. Direct provider routes can still call CoinLore, CoinPaprika, Bybit, Kraken, Coinbase and Binance Spot adapters. Binance connectivity flags are not a universal legal/data-use gate. Only the Futures scan path in the reviewed stack has a separate `BINANCE_USDM_FUTURES_DATA_USE_CLEARED` gate.
+- Do not read `data_use_status=not_cleared` as proof the provider is disabled. This is a disclosure field, not a block. No live requests were made during the audit.
+- Follow-up issue #239: implement default-deny per-provider data-use enforcement at network and response/cache boundaries, separate from connectivity switches; test that no upstream call or provider payload is served when clearance is absent.
+- Until fixed and provider scope clarified, keep app private and do not claim cloud/ChatGPT data relay is cleared.
+
+---
+
