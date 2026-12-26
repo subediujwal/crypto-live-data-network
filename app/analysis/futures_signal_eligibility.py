@@ -21,7 +21,8 @@ def _num(value):
     return result if math.isfinite(result) else None
 
 def _value(indicators,key):
-    return _num(indicators.get(key,{}).get("value"))
+    section=indicators.get(key) if isinstance(indicators,dict) else None
+    return _num(section.get("value")) if isinstance(section,dict) else None
 
 def _snapshot(timeframes):
     result={}
@@ -30,9 +31,9 @@ def _snapshot(timeframes):
         result[tf]={
           "ema12":_value(ind,"ema_12"),"ema26":_value(ind,"ema_26"),
           "rsi14":_value(ind,"rsi_14"),
-          "macd_histogram":_value(ind.get("macd",{}),"histogram"),
+          "macd_histogram":_value(ind.get("macd"),"histogram"),
           "relative_volume":_value(ind,"relative_volume"),
-          "btc_relative_return_pct_points":_num(ind.get("btc_relative_strength",{}).get("relative_return_pct_points"))
+          "btc_relative_return_pct_points":_num(ind.get("btc_relative_strength",{}).get("relative_return_pct_points")) if isinstance(ind.get("btc_relative_strength"),dict) else None
         }
     return result
 
