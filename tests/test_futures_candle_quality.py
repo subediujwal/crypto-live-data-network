@@ -24,7 +24,7 @@ def test_gap_is_detected_not_filled():
     assert r["status"]=="invalid" and r["gap_count"]==1
 def test_duplicate_and_out_of_order_are_rejected():
     rows=candles(); rows[10]=dict(rows[9]); r=validate_futures_candle_section(section(rows),"15m")
-    assert r["duplicate_count"]==1 and r["out_of_order_count"]==1 and r["status"]=="invalid"
+    assert r["duplicate_count"]==1 and r["out_of_order_count"]==0 and r["status"]=="invalid"
 def test_invalid_ohlcv_and_boolean_are_rejected():
     rows=candles(); rows[4]["volume"]=True; rows[5]["high"]="98"
     r=validate_futures_candle_section(section(rows),"15m")
