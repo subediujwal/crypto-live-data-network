@@ -29,6 +29,8 @@ This tracker records code changes made after the independent audit. CI status re
 
 | M1 — corrupt scan DB can prevent app startup | [#197](https://github.com/subediujwal/crypto-live-data-network/pull/197) | CI pending | Quarantines corrupt SQLite/WAL/SHM files, creates a fresh DB so the app can boot, and leaves scanner/research routes disabled with 503 pending owner review. |
 
+| M4 — Render Free scan storage is ephemeral | [#198](https://github.com/subediujwal/crypto-live-data-network/pull/198) | CI pending | UI and docs state that local SQLite may be lost on restart/spin-down/redeploy; no persistent disk or cross-redeploy recovery is claimed. |
+
 ## Archive and branch housekeeping
 
 - [#176](https://github.com/subediujwal/crypto-live-data-network/pull/176) contains the full independent audit, index and three reproduction scripts. It remains an unmerged documentation PR.
