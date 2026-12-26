@@ -1651,3 +1651,8 @@ Known gaps:
 - No provider requests, environment changes, merge or deployment.
 
 - Extended the same navigation audit to all resource-menu views. It found the existing Spot `market-scanner` was also omitted from the single-view CSS allow-list; added its selector and a regression assertion. The API Docs menu item is a documentation action rather than an in-page section and is intentionally not included in this visibility list.
+
+
+## 2026-12-26 — SQLite scan-job corruption recovery continuation
+
+The stale recovery PR was found to be based eight commits behind current main, so a new branch was created from the latest main containing the one-tap continuous scanner. The new branch narrows quarantine to confirmed SQLite corruption/not-a-database errors, preserves database/WAL/SHM evidence, keeps storage-backed routes fail-closed, separates read-only storage from worker availability, and guards direct provider paths against missing persistent cooldown storage. Generic disk I/O errors are explicitly preserved without quarantine. Exact-head test run 51962442525 is pending at the time of this record; do not claim verification until the latest test and migration workflows complete. No production merge/deploy or provider enablement occurred.
