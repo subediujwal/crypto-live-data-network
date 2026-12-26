@@ -622,48 +622,47 @@ test("CoinLore identity resolver refuses incomplete or mismatched catalogue resu
 });
 
 
-test("Futures scan dashboard is manually initiated and uses the asynchronous job API", () => {
-  const html = fs.readFileSync(path.join(webDir, "index.html"), "utf8");
-  const source = fs.readFileSync(path.join(webDir, "futures-scan-jobs.js"), "utf8");
-  assert.match(html, /id="futures-scan-jobs"/);
-  assert.match(html, /id="futures-job-start"/);
-  assert.match(html, /futures-scan-jobs\.js/);
-  assert.match(source, /addEventListener\("click"/);
+test("USD-M Futures dashboard has one manually initiated top-50/top-100 scanner using the async job API", () => {
+  assert.equal((html.match(/id="futures-market-scanner"/g) || []).length, 1);
+  assert.match(html, /id="futures-scan-start"/);
+  assert.match(html, /id="futures-scan-pairs"/);
+  assert.doesNotMatch(html, /futures-scan-jobs\.js|id="futures-scan-jobs"|id="futures-job-start"/);
+  assert.match(source, /async function startFuturesScan\(\)/);
+  assert.match(source, /async function pollFuturesScanJob\(scanId,startedAt\)/);
   assert.match(source, /\/api\/v1\/scanner\/futures\/scan\?/);
   assert.match(source, /\/api\/v1\/scanner\/scans\//);
-  assert.match(source, /\/result/);
-  assert.match(source, /Date\.now\(\)\+8\*60\*1000/);
-  assert.match(source, /job\.progress/);
-  assert.match(source, /signal_status==="unavailable"/);
-  assert.match(source, /Open chart/);
-  assert.doesNotMatch(source, /setInterval\s*\(/, "polling must be bounded and tied to a manually started job");
+  assert.match(source, /credentials:"same-origin"/);
+  assert.match(source, /Date\.now\(\)-startedAt>20\*60\*1000/);
+  assert.match(source, /signal_status==="candidate"/);
+  assert.match(source, /signal_status==="wait"/);
+  assert.match(source, /const waitsList=rows\.filter\(row=>row\.signal_status==="wait"\)/);
+  assert.match(source, /const unavailableList=rows\.filter\(row=>row\.signal_status==="unavailable"\)/);
+  assert.match(source, /futures-scan-unavailable-list/);
+  assert.match(source, /unavailable/);
+  assert.match(source, /No candidate is fabricated/);
+  assert.doesNotMatch(source, /setInterval\s*\(/, "polling must be bounded and tied to a manually started scan");
 });
 
-test("Futures scan dashboard never invents progress or signals while a job is pending", () => {
-  const source = fs.readFileSync(path.join(webDir, "futures-scan-jobs.js"), "utf8");
-  assert.match(source, /Checkpoint not reported/);
-  assert.match(source, /No placeholder signals are displayed/);
-  assert.match(source, /No BUY\/SELL result has been assumed/);
-  assert.match(source, /Scanner\/provider gate is closed/);
-});
-
-test("USD-M Futures research chart uses only available validated Futures candles and supports contract deep links", () => {
-  assert.match(html, /id="futures-candlestick-chart"/);
+test("Futures scanner candidates and WAIT rows open the selected contract chart in a new tab", () => {
+  assert.match(source, /futures-scan-open-chart/);
+  assert.match(source, /target="_blank" rel="noopener noreferrer"/);
+  assert.match(source, /encodeURIComponent\(row\.symbol\)/);
   assert.match(html, /id="futures-detail-open"/);
   assert.match(source, /function renderFuturesCandles\(report\)/);
-  assert.match(source, /report\?\.sections\?\.candles/);
   assert.match(source, /section\.status!=="available"/);
-  assert.match(source, /new URLSearchParams\(location\.search\)/);
-  assert.match(source, /futuresDetailSymbol/);
-  assert.match(source, /futures-chart-freshness/);
   assert.ok(cssForTest.includes(".futures-chart-workspace"));
-  assert.ok(cssForTest.includes("#futures-candlestick-chart"));
+  assert.ok(cssForTest.includes(".futures-scan-controls"));
+  assert.ok(cssForTest.includes('body[data-view="futures-market-scanner"] #futures-market-scanner'));
+  assert.ok(cssForTest.includes('body[data-view="futures-research"] #futures-research'));
+  assert.ok(cssForTest.includes('body[data-view="market-scanner"] #market-scanner'));
 });
 
-test("Futures scan result opens the selected contract chart in a separate tab", () => {
-  const jobsSource = fs.readFileSync(path.join(webDir, "futures-scan-jobs.js"), "utf8");
-  assert.match(jobsSource, /target="_blank"/);
-  assert.ok(jobsSource.includes('"/?futures="+'));
-  assert.match(jobsSource, /Open chart/);
-  assert.doesNotMatch(jobsSource, /button\.dataset\.symbol/);
+test("Futures scan summary keeps BUY, SELL, WAIT, unavailable, candle coverage and request weight distinct", () => {
+  for (const label of ["BUY","SELL","WAIT","UNAVAILABLE","CANDLE COVERAGE","REQUEST WEIGHT"]) {
+    assert.ok(source.includes(">"+label+"<") || source.includes(label), "missing "+label);
+  }
+  assert.match(source, /signals_buy/);
+  assert.match(source, /signals_sell/);
+  assert.match(source, /signals_wait/);
+  assert.match(source, /coverage\.unavailable/);
 });
