@@ -1,0 +1,241 @@
+from copy import deepcopy
+
+import pytest
+
+import app.analysis.usdm_futures_backtest as backtest
+
+
+START_MS = 1_767_225_600_000
+
+
+def _candles(interval, count, *, incomplete_last=False, price_offset=0.0):
+    step = backtest.INTERVAL_MS[interval]
+    rows = []
+    for index in range(count):
+        open_ms = START_MS + index * step
+        close = 100.0 + price_offset + index * 0.01
+        rows.append({
+            "open_time_ms": open_ms,
+            "close_time_ms": open_ms + step - 1,
+            "open": close - 0.1,
+            "high": close + 1.0,
+            "low": close - 1.0,
+            "close": close,
+            "volume": 10.0 + (index % 7),
+            "is_closed": not (incomplete_last and index == count - 1),
+        })
+    return rows
+
+
+def _market_data():
+    symbol = {
+        "15m": _candles("15m", 640),
+        "1h": _candles("1h", 160),
+        "4h": _candles("4h", 40),
+    }
+    btc = {
+        "15m": _candles("15m", 640, price_offset=20.0),
+        "1h": _candles("1h", 160, price_offset=20.0),
+        "4h": _candles("4h", 40, price_offset=20.0),
+    }
+    return symbol, btc
+
+
+def test_historical_validator_requires_closed_contiguous_ohlcv():
+    rows = _candles("15m", 40, incomplete_last=True)
+    normalized, report = backtest.validate_historical_candles(rows, "15m")
+    assert report["status"] == "valid"
+    assert len(normalized) == 39
+    assert report["excluded_incomplete_final_bars"] == 1
+
+    gap = _candles("15m", 40)
+    gap.pop(10)
+    _, gap_report = backtest.validate_historical_candles(gap, "15m")
+    assert gap_report["status"] == "invalid_data"
+    assert "missing_or_misaligned_candle_interval" in gap_report["reasons"]
+
+    unclosed_middle = _candles("15m", 40)
+    unclosed_middle[10]["is_closed"] = False
+    _, middle_report = backtest.validate_historical_candles(unclosed_middle, "15m")
+    assert middle_report["status"] == "invalid_data"
+    assert "row_10_not_closed" in middle_report["reasons"]
+
+
+def test_backtest_rejects_benchmark_timestamp_mismatch_and_insufficient_history():
+    symbol, btc = _market_data()
+    btc["1h"] = _candles("1h", 160, price_offset=20.0)
+    btc["1h"][0]["open_time_ms"] += backtest.INTERVAL_MS["1h"]
+    btc["1h"][0]["close_time_ms"] += backtest.INTERVAL_MS["1h"]
+    mismatch = backtest.run_usdm_futures_backtest("ETHUSDT", symbol, btc)
+    assert mismatch["status"] == "invalid_data"
+    assert mismatch["data_quality"]["timestamp_alignment"]["1h"]["aligned"] is False
+
+    symbol, btc = _market_data()
+    symbol["4h"] = _candles("4h", 20)
+    btc["4h"] = _candles("4h", 20, price_offset=20.0)
+    short = backtest.run_usdm_futures_backtest("ETHUSDT", symbol, btc)
+    assert short["status"] == "insufficient_history"
+
+
+def test_long_backtest_enters_next_bar_and_applies_fees_and_slippage(monkeypatch):
+    symbol, btc = _market_data()
+    symbol["15m"][201]["high"] = 108.0
+    symbol["15m"][201]["low"] = 99.0
+
+    def signal_at(index, *args, **kwargs):
+        if index == 200:
+            return {"status": "candidate", "signal": "BUY", "atr_14": 2.0, "reasons": ["test_long"]}
+        return {"status": "wait", "signal": "WAIT", "atr_14": None, "reasons": []}
+
+    monkeypatch.setattr(backtest, "_point_in_time_signal", signal_at)
+    report = backtest.run_usdm_futures_backtest("ETHUSDT", symbol, btc)
+    assert report["status"] == "completed"
+    trade = report["trades"][0]
+    assert trade["side"] == "long"
+    assert trade["signal_index"] == 200
+    assert trade["entry_index"] == 201
+    assert trade["signal_time_ms"] == symbol["15m"][200]["close_time_ms"]
+    assert trade["entry_time_ms"] == symbol["15m"][201]["open_time_ms"]
+    assert trade["exit_reason"] == "target"
+    assert trade["fees_paid"] > 0
+    assert trade["slippage_estimated"] > 0
+    assert trade["net_pnl"] < trade["gross_pnl_after_slippage"]
+    assert report["execution_assumptions"]["funding_costs_modelled"] is False
+    assert report["performance_claim_allowed"] is False
+    assert report["strategy_validation_status"] == "insufficient_out_of_sample_trades"
+    assert report["out_of_sample"]["trade_count"] == 0
+    assert report["trading_enabled"] is False
+    assert report["orders_created"] is False
+
+
+def test_short_backtest_supports_short_pnl_and_stop_first_intrabar(monkeypatch):
+    symbol, btc = _market_data()
+    symbol["15m"][201]["high"] = 108.0
+    symbol["15m"][201]["low"] = 90.0
+
+    def signal_at(index, *args, **kwargs):
+        if index == 200:
+            return {"status": "candidate", "signal": "SELL", "atr_14": 2.0, "reasons": ["test_short"]}
+        return {"status": "wait", "signal": "WAIT", "atr_14": None, "reasons": []}
+
+    monkeypatch.setattr(backtest, "_point_in_time_signal", signal_at)
+    report = backtest.run_usdm_futures_backtest("ETHUSDT", symbol, btc)
+    trade = report["trades"][0]
+    assert trade["side"] == "short"
+    assert trade["signal"] == "SELL"
+    assert trade["exit_reason"] == "stop_loss"
+    assert trade["net_pnl"] < 0
+
+
+def test_backtest_rejects_stale_higher_timeframe_prefix(monkeypatch):
+    symbol, btc = _market_data()
+    symbol["4h"] = symbol["4h"][:-2]
+    btc["4h"] = btc["4h"][:-2]
+    close_times = {
+        interval: [row["close_time_ms"] for row in rows]
+        for interval, rows in symbol.items()
+    }
+    result = backtest._point_in_time_signal(
+        639,
+        symbol["15m"][-1]["close_time_ms"],
+        symbol,
+        btc,
+        close_times,
+        {interval: {} for interval in backtest.REQUIRED_TIMEFRAMES},
+    )
+    assert result["status"] == "unavailable"
+    assert result["reasons"] == ["4h_stale_as_of_signal_time"]
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"risk_per_trade": 0.06},
+        {"max_leverage": 2.1},
+        {"max_hold_bars": 0},
+        {"folds": 1},
+        {"fee_bps_per_side": -1},
+    ],
+)
+def test_backtest_rejects_unsafe_execution_parameters(kwargs):
+    symbol, btc = _market_data()
+    with pytest.raises(ValueError):
+        backtest.run_usdm_futures_backtest("ETHUSDT", symbol, btc, **kwargs)
+
+
+
+def test_point_in_time_signal_is_unchanged_by_future_candle_mutations():
+    symbol, btc = _market_data()
+    index = 600
+    as_of = symbol["15m"][index]["close_time_ms"]
+    close_times = {
+        interval: [row["close_time_ms"] for row in rows]
+        for interval, rows in symbol.items()
+    }
+    baseline = backtest._point_in_time_signal(
+        index, as_of, symbol, btc, close_times,
+        {interval: {} for interval in backtest.REQUIRED_TIMEFRAMES},
+    )
+
+    future_symbol = deepcopy(symbol)
+    future_btc = deepcopy(btc)
+    for interval in backtest.REQUIRED_TIMEFRAMES:
+        prefix_end = backtest.bisect_right(close_times[interval], as_of)
+        for rows in (future_symbol[interval], future_btc[interval]):
+            for row in rows[prefix_end:]:
+                row["open"] = 50_000.0
+                row["high"] = 60_000.0
+                row["low"] = 40_000.0
+                row["close"] = 55_000.0
+                row["volume"] = 1_000_000.0
+
+    mutated = backtest._point_in_time_signal(
+        index, as_of, future_symbol, future_btc, close_times,
+        {interval: {} for interval in backtest.REQUIRED_TIMEFRAMES},
+    )
+    assert mutated["signal"] == baseline["signal"]
+    assert mutated["status"] == baseline["status"]
+    assert mutated.get("evidence") == baseline.get("evidence")
+    assert mutated["atr_14"] == baseline["atr_14"]
+
+
+
+def test_short_target_trade_has_positive_short_side_pnl(monkeypatch):
+    symbol, btc = _market_data()
+    symbol["15m"][201]["high"] = 103.0
+    symbol["15m"][201]["low"] = 90.0
+
+    def signal_at(index, *args, **kwargs):
+        if index == 200:
+            return {"status": "candidate", "signal": "SELL", "atr_14": 2.0, "reasons": ["test_short_target"]}
+        return {"status": "wait", "signal": "WAIT", "atr_14": None, "reasons": []}
+
+    monkeypatch.setattr(backtest, "_point_in_time_signal", signal_at)
+    report = backtest.run_usdm_futures_backtest("ETHUSDT", symbol, btc)
+    trade = report["trades"][0]
+    assert trade["side"] == "short"
+    assert trade["exit_reason"] == "target"
+    assert trade["net_pnl"] > 0
+
+
+
+def test_full_backtest_runs_existing_indicators_and_eligibility_without_claiming_performance():
+    symbol, btc = _market_data()
+    report = backtest.run_usdm_futures_backtest("ETHUSDT", symbol, btc)
+    assert report["status"] == "completed"
+    assert report["signal_observations"]["observations"] == 640
+    assert report["strategy_ruleset_version"] == "usdm-mtf-candidate-v1"
+    assert report["execution_model_version"] == "usdm-mtf-candidate-v1-execution-v1"
+    assert report["performance_claim_allowed"] is False
+    assert report["live_verified"] is False
+    assert report["trading_enabled"] is False
+
+
+
+def test_backtest_bounds_history_length_to_control_compute_cost():
+    symbol, btc = _market_data()
+    symbol["15m"] = _candles("15m", backtest.MAX_HISTORICAL_BARS + 1)
+    btc["15m"] = _candles("15m", backtest.MAX_HISTORICAL_BARS + 1, price_offset=20.0)
+    report = backtest.run_usdm_futures_backtest("ETHUSDT", symbol, btc)
+    assert report["status"] == "history_limit_exceeded"
+    assert report["data_quality"]["symbol"]["15m"]["maximum_bars"] == backtest.MAX_HISTORICAL_BARS
