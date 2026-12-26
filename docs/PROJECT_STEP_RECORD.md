@@ -1686,3 +1686,10 @@ The stale recovery PR was found to be based eight commits behind current main, s
 - PostgreSQL migration workflow `51963895259`: PASS on code commit `4917f8717a26f2869d185ca904dbbc3ab4af2faf`. No database schema changes were introduced by later UI/test/documentation commits.
 - The Stop-before-queue race is fixed: if the owner stops while the cooldown check is in flight, the browser returns without submitting another job.
 - The continuous loop is browser-session-only: keep the tab open; reload/close ends the loop. It is not a background scheduler. Render Free local SQLite remains ephemeral, so a restart/spin-down can lose persisted cooldown and scan history; durable storage is still a release blocker.
+
+
+## PR #236 disposition — 2026-12-26
+
+- Draft PR #236 is open and confirmed mergeable against its base branch: https://github.com/subediujwal/crypto-live-data-network/pull/236.
+- PR #236 is intentionally stacked on draft PR #235; it must not be retargeted/merged to main until #235 is owner-approved and merged. A dependency comment was added to PR #235.
+- Neither PR is merged. No production deploy or provider enablement occurred.
