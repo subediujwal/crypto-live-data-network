@@ -89,3 +89,32 @@ def test_two_independent_workers_cannot_claim_one_job_twice(stores):
     assert len(successful) == 1
     assert successful[0]["scan_id"] == job["scan_id"]
     assert successful[0]["state"] == "running"
+
+
+def test_completed_futures_report_rehydrates_normalized_candles(stores):
+    first, _ = stores
+    job, created = first.create_or_get(
+        {"scanner_type": "binance_usdm_futures"},
+        "pg-integration-normalized-candles",
+    )
+    assert created is True
+    claimed = first.claim_next()
+    assert claimed is not None and claimed["scan_id"] == job["scan_id"]
+    report = {
+        "scanner_type": "binance_usdm_futures",
+        "status": "complete",
+        "scan": {
+            "results": [{
+                "symbol": "BTCUSDT",
+                "candles": {
+                    "1h": {
+                        "status": "complete",
+                        "data": [{"close": 50000, "close_time_ms": 1}],
+                    }
+                },
+            }]
+        },
+    }
+    assert first.finish(job["scan_id"], report) is True
+    result = first.get_result(job["scan_id"], now_ms=2)
+    assert result["scan"]["results"][0]["candles"]["1h"]["data"][0]["close"] == 50000
