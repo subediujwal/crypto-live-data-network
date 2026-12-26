@@ -111,3 +111,12 @@ The Binance USD-M Futures adapter persists HTTP 403/418/429/451 and 5xx cooldown
 ## Worker recovery behavior
 
 The local worker now catches transient SQLite/store failures during stale-job recovery, job claiming and heartbeat updates. Recovery/claim errors use bounded exponential backoff and are logged; the worker thread remains alive and retries. Persistent database corruption still requires operator recovery and is tracked separately.
+
+
+## Request-weight budget defaults
+
+When the request omits `request_weight_budget`, the API derives a bounded budget as `42 + 6 × max_pairs`. This yields 48 units for one pair, 342 for 50 pairs and 642 for 100 pairs. An explicitly supplied lower budget is preserved and may produce a partial scan; the API does not silently raise it.
+
+## Production storage warning
+
+The scanner stores durable job metadata and checkpoints in the configured storage backend. Render Free local filesystem storage is ephemeral and may be lost on restart, spin-down or redeploy. For production job history and restart recovery, configure and validate a durable PostgreSQL backend. A passing application test suite does not prove production database configuration or recovery.
