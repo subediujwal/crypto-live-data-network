@@ -151,6 +151,37 @@ def test_minimum_candle_parameter_is_validated():
     try:
         pipeline.build_usdm_futures_signal_report(_scan_report(), min_candles=20)
     except ValueError as exc:
-        assert ">= 35" in str(exc)
+        assert "35 through 499" in str(exc)
     else:
         raise AssertionError("min_candles below indicator warmup must be rejected")
+
+
+def test_top_level_status_is_unavailable_when_every_symbol_fails_quality(monkeypatch):
+    monkeypatch.setattr(pipeline, "compute_futures_indicators", _fake_indicators)
+    report = _scan_report()
+    for row in report["results"]:
+        for section in row["candles"].values():
+            section["freshness"]["status"] = "stale"
+    result = pipeline.build_usdm_futures_signal_report(report)
+    assert result["status"] == "unavailable"
+    assert result["coverage"]["usable_symbols"] == 0
+    assert result["coverage"]["unavailable"] == 2
+
+
+def test_top_level_status_is_partial_when_some_symbols_are_unavailable(monkeypatch):
+    monkeypatch.setattr(pipeline, "compute_futures_indicators", _fake_indicators)
+    report = _scan_report()
+    report["results"][1]["candles"]["1h"]["status"] = "partial"
+    result = pipeline.build_usdm_futures_signal_report(report)
+    assert result["status"] == "partial"
+    assert result["coverage"]["usable_symbols"] == 1
+    assert result["coverage"]["unavailable"] == 1
+
+
+def test_minimum_candle_parameter_cannot_exceed_scanner_limit():
+    try:
+        pipeline.build_usdm_futures_signal_report(_scan_report(), min_candles=500)
+    except ValueError as exc:
+        assert "35 through 499" in str(exc)
+    else:
+        raise AssertionError("min_candles above scanner cap must be rejected")
