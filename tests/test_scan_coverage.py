@@ -114,5 +114,9 @@ def test_non_monotonic_stage_counts_fail_closed():
 def test_boolean_and_invalid_stage_counts_are_unknown_not_zero():
     scan = _scan()
     scan["binance_pair_universe"]["market_rows_received"] = True
+    scan["binance_pair_universe"]["valid_market_rows"] = 90
+    scan["binance_pair_universe"]["active_spot_quote_markets"] = 80
+    scan["binance_pair_universe"]["eligible_pairs_discovered"] = 70
+    scan["binance_pair_universe"]["pairs_returned"] = 60
     coverage = build_scan_coverage(scan)
     assert coverage["coverage"]["1_discovered_market_rows"]["count"] is None
