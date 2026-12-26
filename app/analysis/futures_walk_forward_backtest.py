@@ -1,8 +1,8 @@
-"""Point-in-time, fee-aware walk-forward backtest for USD-M Futures candidates.
+"""DEPRECATED legacy USD-M Futures backtester.
 
-Consumes historical closed 15m execution candles with timestamped 15m/1h/4h
-quality+indicator snapshots. It uses the production research eligibility rules,
-never places orders, and makes no profitability claim.
+Use :mod:`app.analysis.usdm_futures_backtest` for new research. This legacy
+walk-forward implementation remains only for compatibility and regression
+testing; it is not the canonical engine and must not be used for new results.
 """
 from __future__ import annotations
 
@@ -10,6 +10,9 @@ import math
 from typing import Any, Iterable
 
 from app.analysis.futures_signal_eligibility import evaluate_futures_research_signal
+
+DEPRECATED = True
+CANONICAL_REPLACEMENT = "app.analysis.usdm_futures_backtest"
 
 INTERVAL_MS = 15 * 60 * 1000
 HTF_MAX_AGE_MS = {"15m": INTERVAL_MS, "1h": 60 * 60 * 1000, "4h": 4 * 60 * 60 * 1000}
@@ -109,7 +112,7 @@ def _validate_candles(candles: list[dict]) -> list[str]:
     return errors
 
 
-def _point_in_time_signal(candle: dict) -> dict:
+def _point_in_time_signal(candle: dict, symbol: str | None = None) -> dict:
     decision_time = candle["close_time_ms"]
     timeframes = candle.get("timeframes")
     if not isinstance(timeframes, dict):
@@ -130,13 +133,13 @@ def _point_in_time_signal(candle: dict) -> dict:
             return {"signal": "WAIT", "status": "unavailable", "reasons": ["15m_snapshot_not_current"]}
         if age < 0 or age >= HTF_MAX_AGE_MS[timeframe]:
             return {"signal": "WAIT", "status": "unavailable", "reasons": [f"{timeframe}_snapshot_stale"]}
-    return evaluate_futures_research_signal(timeframes)
+    return evaluate_futures_research_signal(timeframes, symbol=symbol, benchmark_symbol="BTCUSDT")
 
 
 def _simulate(candles: list[dict], start: int, end: int, initial_equity: float,
               fee_bps: float, slippage_bps: float, risk_per_trade: float,
               stop_atr_multiple: float, target_r_multiple: float,
-              max_hold_bars: int, funding_events: list[dict]) -> dict:
+              max_hold_bars: int, funding_events: list[dict], symbol: str) -> dict:
     equity = initial_equity
     peak = equity
     max_drawdown = 0.0
@@ -148,7 +151,7 @@ def _simulate(candles: list[dict], start: int, end: int, initial_equity: float,
 
     while index < end - 1:
         candle = candles[index]
-        signal = _point_in_time_signal(candle)
+        signal = _point_in_time_signal(candle, symbol=symbol)
         direction = signal.get("signal")
         if direction not in ("BUY", "SELL") or signal.get("signal_eligible") is not True:
             index += 1
@@ -195,7 +198,7 @@ def _simulate(candles: list[dict], start: int, end: int, initial_equity: float,
                 target_hit = future["low"] <= target_price
             # Conservative OHLC assumption: stop wins if both levels trade in one bar.
             if stop_hit:
-                raw_exit = stop_price
+                raw_exit = min(future["open"], stop_price) if direction == "BUY" else max(future["open"], stop_price)
                 exit_reason = "stop_loss"
                 exit_index = future_index
                 break
@@ -338,17 +341,17 @@ def run_usdm_futures_walk_forward_backtest(
     target_r_multiple = _finite(target_r_multiple)
     out_of_sample_fraction = _finite(out_of_sample_fraction)
     train = _simulate(rows, 0, split, initial_equity, fee_bps, slip_bps,
-                      risk_per_trade, stop_atr_multiple, target_r_multiple, max_hold_bars, normalized_funding)
+                      risk_per_trade, stop_atr_multiple, target_r_multiple, max_hold_bars, normalized_funding, normalized_symbol)
     # OOS equity starts at the original capital: in-sample results do not compound into test.
     test = _simulate(rows, split, len(rows), initial_equity, fee_bps, slip_bps,
-                     risk_per_trade, stop_atr_multiple, target_r_multiple, max_hold_bars, normalized_funding)
+                     risk_per_trade, stop_atr_multiple, target_r_multiple, max_hold_bars, normalized_funding, normalized_symbol)
     return {
         "status": "completed",
         "symbol": normalized_symbol,
         "market": "BINANCE_USDM_FUTURES",
         "interval": "15m_execution_with_15m_1h_4h_signal_snapshots",
         "methodology": "chronological_fixed_rules_holdout",
-        "ruleset_version": "usdm-mtf-candidate-v1",
+        "ruleset_version": "usdm-mtf-candidate-v2",
         "data_quality": {
             "completed_15m_candles": len(rows),
             "train_end_index_exclusive": split,
