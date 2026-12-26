@@ -49,6 +49,7 @@ class CoinLoreAdapter:
         self._cache: tuple[float, dict] | None = None
         self._directory_lock = threading.Lock()
         self._directory_assets_cache: tuple[float, list[dict], str] | None = None
+        self._directory_catalogue_stats: dict | None = None
         self._directory_price_cache: dict[str, tuple[float, dict]] = {}
         self._directory_search_cache: dict[str, tuple[float, dict]] = {}
         self._research_lock = threading.Lock()
@@ -246,14 +247,15 @@ class CoinLoreAdapter:
             cached = self._directory_assets_cache
             if cached and now - cached[0] < 86400:
                 age = now - cached[0]
+                stats = self._directory_catalogue_stats or {}
                 return {
                     "source": "CoinLore global asset catalogue",
                     "source_url": f"{self.base_url}/assets/",
                     "received_at": cached[2],
-                    "catalogue_raw_count": len(cached[1]),
+                    "catalogue_raw_count": stats.get("raw_count"),
                     "catalogue_count": len(cached[1]),
-                    "invalid_rows": 0,
-                    "duplicate_ids": 0,
+                    "invalid_rows": stats.get("invalid_rows"),
+                    "duplicate_ids": stats.get("duplicate_ids"),
                     "assets": [dict(item) for item in cached[1]],
                     "cache_status": "cached",
                     "cache_age_seconds": round(age, 2),
@@ -304,6 +306,11 @@ class CoinLoreAdapter:
                 raise CoinLoreDataError("CoinLore asset catalogue contained no valid asset identities.")
             received_at = datetime.now(timezone.utc).isoformat()
             self._directory_assets_cache = (time.monotonic(), assets, received_at)
+            self._directory_catalogue_stats = {
+                "raw_count": len(rows),
+                "invalid_rows": invalid_rows,
+                "duplicate_ids": duplicate_ids,
+            }
             return {
                 "source": "CoinLore global asset catalogue",
                 "source_url": url,
