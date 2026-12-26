@@ -6,6 +6,8 @@ every few minutes. Requests are deliberately sequential and cached locally.
 """
 from __future__ import annotations
 
+from app.provider_data_use import guarded_transport
+
 from collections import OrderedDict
 from datetime import datetime, timezone
 import json
@@ -38,7 +40,7 @@ class CoinLoreAdapter:
     max_cached_research_assets = 200
 
     def __init__(self, http_get=None, timeout_seconds: float = 15.0, sleeper=None, mcp_adapter=None):
-        self._http_get = http_get or self._default_http_get
+        self._http_get = guarded_transport("coinlore", http_get or self._default_http_get, CoinLoreDataError)
         self._mcp_research = mcp_adapter or CoinLoreMCPAdapter(sleeper=sleeper)
         self._sleep = sleeper or time.sleep
         self.timeout_seconds = timeout_seconds
