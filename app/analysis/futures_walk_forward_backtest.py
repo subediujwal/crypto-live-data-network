@@ -1,8 +1,8 @@
-"""Point-in-time, fee-aware walk-forward backtest for USD-M Futures candidates.
+"""DEPRECATED legacy USD-M Futures backtester.
 
-Consumes historical closed 15m execution candles with timestamped 15m/1h/4h
-quality+indicator snapshots. It uses the production research eligibility rules,
-never places orders, and makes no profitability claim.
+Use :mod:`app.analysis.usdm_futures_backtest` for new research. This legacy
+walk-forward implementation remains only for compatibility and regression
+testing; it is not the canonical engine and must not be used for new results.
 """
 from __future__ import annotations
 
@@ -10,6 +10,9 @@ import math
 from typing import Any, Iterable
 
 from app.analysis.futures_signal_eligibility import evaluate_futures_research_signal
+
+DEPRECATED = True
+CANONICAL_REPLACEMENT = "app.analysis.usdm_futures_backtest"
 
 INTERVAL_MS = 15 * 60 * 1000
 HTF_MAX_AGE_MS = {"15m": INTERVAL_MS, "1h": 60 * 60 * 1000, "4h": 4 * 60 * 60 * 1000}
@@ -195,7 +198,7 @@ def _simulate(candles: list[dict], start: int, end: int, initial_equity: float,
                 target_hit = future["low"] <= target_price
             # Conservative OHLC assumption: stop wins if both levels trade in one bar.
             if stop_hit:
-                raw_exit = stop_price
+                raw_exit = min(future["open"], stop_price) if direction == "BUY" else max(future["open"], stop_price)
                 exit_reason = "stop_loss"
                 exit_index = future_index
                 break
