@@ -157,6 +157,8 @@ def test_full_scan_uses_metadata_and_three_completed_timeframes_without_enrichme
     assert report["coverage_pct"] == 100
     assert report["results"][0]["symbol"] == "BTCUSDT"
     assert report["results"][0]["signal"] == "WAIT"
+    assert report["results"][0]["relative_strength_vs_btc"]["status"] == "available"
+    assert report["results"][0]["relative_strength_vs_btc"]["average_excess_return_pct"] == 0.0
     assert set(report["results"][0]["timeframes"]) == {"15m","1h","4h"}
     assert len(adapter.calls) == 6
     assert not any("/premiumIndex" in path or "/openInterest" in path for path, _ in adapter.calls)
