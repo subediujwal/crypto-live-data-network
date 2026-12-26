@@ -12,7 +12,7 @@ Build a source-aware cryptocurrency market-data, analytics, research, and decisi
 
 - GitHub repository: https://github.com/subediujwal/crypto-live-data-network
 - Default branch observed: `main`
-- Repository visibility observed by connected GitHub integration: private
+- Repository visibility: public (owner intentionally changed it on 2026-12-26; public visibility is intentional, but secret exposure must still be audited).
 - Production API/dashboard URL recorded in README: https://crypto-live-data-network-api.onrender.com
 - Render service is documented as Free plan; re-check current limits and service state before relying on them.
 
@@ -1666,3 +1666,14 @@ The stale recovery PR was found to be based eight commits behind current main, s
 - Draft PR #235 opened and confirmed mergeable against main: https://github.com/subediujwal/crypto-live-data-network/pull/235. It has not been merged.
 - Stale duplicate PRs #197 and #226 were closed with comments pointing to PR #235. No production merge/deploy, provider enablement, live exchange request, paid resource, credential or order execution occurred.
 - Next step is owner review of draft PR #235. Do not merge or deploy until explicit owner approval. Afterward, continue with provider-use rights, private AI memory private-repository prerequisite, live permitted data verification and remaining dashboard/device checks.
+
+
+## 2026-12-26 — Futures scanner stack consolidation and continuous loop
+
+- Audited current main against the open Futures PR stack. Main already contains the private USD-M Futures scan-job backend, checkpointable candle scanner, quality-gated signal pipeline, dashboard panel, new-tab Futures chart links, point-in-time backtester, and request-weight budgeting. Core scanner files on PR #199 are byte-identical to main; the default request-weight formula and pair-count tests are already present.
+- Closed superseded PRs #160, #170, #171, #172, #175 and #199 with rationale. #160's synchronous duplicate scanner was replaced by the existing durable job pipeline; #170's dashboard is already on main; #171/#175 are older backtester copies; #172 modifies a legacy offline module not used by the active API/dashboard backtest path; #199's core files and budget logic are already on main.
+- Found a remaining UX gap: the existing one-tap continuous loop applies to Binance Spot only. The Futures dashboard on main previously ran a single job per click. New feature branch `feat/usdm-futures-continuous-scan-20261226` is stacked on PR #235's SQLite recovery branch. It adds a user-started continuous Futures loop, explicit Stop control, persisted `binance_futures` cooldown read endpoint, and a 60-second buffer after cooldown expiry. It does not start on page load; it stops if cooldown/storage/provider gates cannot be verified.
+- Added `GET /api/v1/scanner/futures/cooldown`, private-only and gated by both Futures environment flags. It reads persisted cooldown state only and performs no exchange request. The UI checks this before queueing and after each completed job; active cooldown plus 60 seconds is waited out before the next job. A 429 response also respects Retry-After plus the safety buffer. A failed job, timeout, revoked gate or unreadable cooldown stops the loop.
+- Fixed same-origin CSRF validation: the scanner POST helper already sends `X-Requested-With: XMLHttpRequest`, but the server previously rejected same-origin Origin values unless they were also in the external CORS allowlist. The helper now accepts an exact request-origin match while still rejecting unlisted cross-origin and cross-site requests.
+- Exact code head before docs-only updates: `037854594a1a55290b93401d276e9cf4896034b9`. Actions Tests run `51963905141`: PASS — 663 backend passed, 6 skipped, 5 warnings; 53 coin-comparison passed, 5 warnings; 46 frontend tests passed; JavaScript syntax passed. PostgreSQL migration run `51963895259`: PASS on code commit `4917f8717a26f2869d185ca904dbbc3ab4af2faf`; no database schema changes were introduced by later UI/test/documentation commits.
+- New branch is not merged or deployed. It depends on PR #235 being reviewed/merged first. Provider flags remain disabled by default and no live Binance request was made. The repository is intentionally public per owner instruction; the inspected `.env.example` contains only a placeholder and `.gitignore` excludes `.env` and local SQLite state. GitHub secret-scanning alert status could not be queried through the connected GitHub tool, so a full platform secret-scan status is unverified.
