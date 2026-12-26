@@ -149,3 +149,20 @@ def test_readiness_does_not_claim_external_database_durability_is_verified(monke
     assert body["persistence"] == "external_database"
     assert body["durability"] == "not_verified"
     assert "backup policy" in body["durability_warning"]
+
+
+def test_data_quality_exposes_separate_provider_data_use_clearance(monkeypatch):
+    response = client.get("/api/v1/data-quality")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["live_verified"] is False
+    assert body["data_use_status"] == "not_cleared"
+    assert "ChatGPT/third-party processing" in body["data_use_message"]
+    by_provider = {
+        item.get("provider") or item.get("exchange"): item
+        for item in body["sources"]
+    }
+    assert by_provider["coinpaprika"]["data_use_status"] == "personal_use_only_no_redistribution"
+    assert by_provider["coinlore"]["data_use_status"] == "clarification_required"
+    assert by_provider["coinbase"]["data_use_status"] == "not_cleared"
+    assert by_provider["kraken"]["data_use_status"] == "not_reviewed"
