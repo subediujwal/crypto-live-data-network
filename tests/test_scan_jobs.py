@@ -422,3 +422,42 @@ def test_schema_v1_migrates_to_normalized_candle_storage_v2(tmp_path):
         }
     assert version == 2
     assert "scan_job_candle_sections" in tables
+
+
+def test_empty_compact_futures_checkpoint_still_rehydrates_normalized_candles(tmp_path):
+    path = str(tmp_path / "empty-compact-checkpoint.sqlite3")
+    store = ScanJobStore(path)
+    job, _ = store.create_or_get({"scanner_type": "binance_usdm_futures"})
+    store.claim_next()
+    candle = {"status": "available", "data": [{"close_time_ms": 900_000, "close": "100"}]}
+    delta = {
+        "schema_version": 1,
+        "current_stage": "futures_scan",
+        "futures_scan": {
+            "current_stage": "candle_collection",
+            "results_by_symbol_delta": {
+                "BTCUSDT": {
+                    "symbol": "BTCUSDT",
+                    "base_asset": "BTC",
+                    "candles": {"15m": candle},
+                }
+            },
+        },
+    }
+    assert store.checkpoint(job["scan_id"], delta)
+
+    # The scanner emits this compact marker at its completed checkpoint.
+    assert store.checkpoint(job["scan_id"], {
+        "schema_version": 1,
+        "current_stage": "futures_scan",
+        "futures_scan": {
+            "current_stage": "completed",
+            "results_by_symbol": {},
+        },
+    })
+
+    with store._connect() as db:
+        db.execute("UPDATE scan_jobs SET state='queued' WHERE scan_id=?", (job["scan_id"],))
+    resumed = store.claim_next()
+    restored = resumed["checkpoint"]["futures_scan"]["results_by_symbol"]
+    assert restored["BTCUSDT"]["candles"]["15m"] == candle
