@@ -21,7 +21,7 @@ The scanner must report counts as measured funnel stages, not marketing claims. 
     "3_mapped_to_exchange_market": {"count": null, "exchange": "binance_spot", "method": "exchange_info_trading_market", "measured_at": null},
     "4_valid_trading_pair": {"count": null, "quote_asset": "USDT", "filter": "TRADING_and_not_delisted", "measured_at": null},
     "5_liquidity_passed": {"count": null, "min_quote_volume_24h_usd": 1000000, "measured_at": null},
-    "6_complete_candles": {"count": null, "timeframes": ["1h", "4h", "1d"], "min_candles": 200, "measured_at": null},
+    "6_complete_candles": {"count": null, "timeframes": ["15m", "1h", "4h", "1d"], "min_candles": 200, "measured_at": null},
     "7_successfully_analyzed": {"count": null, "shortlist_cap": 10, "measured_at": null},
     "8_passed_final_verification": {"count": null, "fresh_refetch": true, "verification_exchange": "binance_spot", "measured_at": null},
     "9_eligible_research_setups": {"count": null, "eligibility_gate": "signal_eligible_true", "measured_at": null}
