@@ -376,25 +376,36 @@ class BinanceFuturesCandleScanner:
         pairs = universe.get("pairs", []) if isinstance(universe, dict) else []
         for market in pairs:
             symbol = market.get("symbol")
-            if symbol in results_by_symbol:
-                ordered_results.append(results_by_symbol[symbol])
-            else:
-                ordered_results.append({
-                    "symbol": symbol,
-                    "base_asset": market.get("base_asset"),
-                    "quote_asset": market.get("quote_asset"),
-                    "liquidity_rank": market.get("liquidity_rank"),
-                    "quote_volume_24h": market.get("quote_volume_24h"),
-                    "ticker_status": market.get("ticker_status"),
-                    "candles": {
-                        interval: {
-                            "status": "not_requested_provider_halted" if halt_details else "not_requested_budget_exhausted",
-                            "interval": interval, "data": None,
-                            "error": {"message": "Provider circuit breaker is open." if halt_details else "Request-weight budget exhausted."},
-                        }
-                        for interval in self.INTERVALS
-                    },
-                })
+            existing = results_by_symbol.get(symbol) if isinstance(results_by_symbol.get(symbol), dict) else {}
+            candles = dict(existing.get("candles")) if isinstance(existing.get("candles"), dict) else {}
+            for interval in self.INTERVALS:
+                if interval in candles:
+                    continue
+                if halt_details:
+                    skipped_status = "not_requested_provider_halted"
+                    message = "Provider circuit breaker is open; no further requests were sent."
+                elif budget_exhausted:
+                    skipped_status = "not_requested_budget_exhausted"
+                    message = "Scan-wide request-weight budget was exhausted."
+                elif market.get("ticker_status") != "fresh":
+                    skipped_status = "not_requested_ticker_unavailable"
+                    message = "A fresh 24-hour Futures ticker was unavailable."
+                else:
+                    skipped_status = "not_requested_interrupted"
+                    message = "The scan ended before this symbol/timeframe request was attempted."
+                candles[interval] = {
+                    "status": skipped_status, "interval": interval, "data": None,
+                    "error": {"message": message},
+                }
+            ordered_results.append({
+                "symbol": symbol,
+                "base_asset": market.get("base_asset"),
+                "quote_asset": market.get("quote_asset"),
+                "liquidity_rank": market.get("liquidity_rank"),
+                "quote_volume_24h": market.get("quote_volume_24h"),
+                "ticker_status": market.get("ticker_status"),
+                "candles": candles,
+            })
         requested = len(pairs) * len(self.INTERVALS)
         all_sections = [section for row in ordered_results for section in row["candles"].values()]
         completed = sum(section.get("status") == "available" for section in all_sections)
@@ -403,6 +414,7 @@ class BinanceFuturesCandleScanner:
         budget_skipped = sum(section.get("status") == "not_requested_budget_exhausted" for section in all_sections)
         ticker_skipped = sum(section.get("status") == "not_requested_ticker_unavailable" for section in all_sections)
         provider_skipped = sum(section.get("status") == "not_requested_provider_halted" for section in all_sections)
+        interrupted_skipped = sum(section.get("status") == "not_requested_interrupted" for section in all_sections)
         scan_status = (
             "complete" if requested and completed == requested and not universe["coverage"]["is_partial"]
             else "partial" if completed or partial
@@ -418,6 +430,7 @@ class BinanceFuturesCandleScanner:
             "budget_skipped_symbol_interval_pairs": budget_skipped,
             "ticker_unavailable_symbol_interval_pairs": ticker_skipped,
             "provider_halted_symbol_interval_pairs": provider_skipped,
+            "interrupted_symbol_interval_pairs": interrupted_skipped,
             "finality_reference": "binance_server_time",
             "provider_circuit_breaker": {
                 "halted": bool(halt_details),
