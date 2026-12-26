@@ -12,6 +12,16 @@ def enable_mocked_binance_provider_for_unit_tests(monkeypatch):
     from app import main
 
     monkeypatch.setattr(main, "BINANCE_DATA_ACCESS_ENABLED", True)
+    for name in (
+        "BINANCE_SPOT_DATA_USE_CLEARED",
+        "BINANCE_USDM_FUTURES_DATA_USE_CLEARED",
+        "COINBASE_DATA_USE_CLEARED",
+        "BYBIT_DATA_USE_CLEARED",
+        "KRAKEN_DATA_USE_CLEARED",
+        "COINPAPRIKA_DATA_USE_CLEARED",
+        "COINLORE_DATA_USE_CLEARED",
+    ):
+        monkeypatch.setenv(name, "true")
 
 @pytest.fixture(autouse=True)
 def reset_process_local_request_budgets():
