@@ -1,0 +1,90 @@
+(function () {
+"use strict";
+const allowedSignals = new Set(["BTCUSDT","ETHUSDT","BNBUSDT","XRPUSDT","SOLUSDT"]);
+const state = { id: null, symbol: "", name: "", profile: null, signal: null, request: 0 };
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmt = v => v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? "—" : Number(v).toLocaleString("en-US",{maximumFractionDigits:4});
+const usd = v => v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? "—" : new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",notation:"compact",maximumFractionDigits:3}).format(Number(v));
+const time = v => { if(!v)return "not supplied"; const d=new Date(v); return Number.isNaN(d.getTime())?"invalid timestamp":d.toLocaleString(); };
+const getSection = (p,k) => p?.sections?.[k]?.status === "available" ? p.sections[k] : null;
+const obj = v => Array.isArray(v) ? (v.find(x=>x&&typeof x==="object")||{}) : (v&&typeof v==="object"?v:{});
+const pick = (o,keys) => { for(const k of keys)if(o&&o[k]!==undefined&&o[k]!==null)return o[k];return null; };
+const css = "#coin-detail-overlay{position:fixed;inset:0;background:#0009;z-index:1090;opacity:0;pointer-events:none;transition:opacity .18s}#coin-detail-overlay.open{opacity:1;pointer-events:auto}#coin-detail-drawer{position:fixed;z-index:1091;inset:0 0 0 auto;width:min(740px,100vw);overflow:auto;background:var(--panel,#0b1118);color:var(--text,#e6edf3);border-left:1px solid var(--border,#334155);transform:translateX(102%);transition:transform .2s;padding:0 20px 36px}#coin-detail-drawer.open{transform:translateX(0)}.cd-head{position:sticky;top:0;background:var(--panel,#0b1118);z-index:2;padding:14px 0;border-bottom:1px solid #ffffff20;display:flex;justify-content:space-between;align-items:center}.cd-head h2{font-size:1.1rem;margin:0}.cd-head small,.cd-meta{display:block;font-size:.72rem;opacity:.7;margin-top:5px}.cd-close{background:transparent;color:inherit;border:1px solid #ffffff40;border-radius:8px;padding:8px 12px}.cd-section{margin:20px 0}.cd-section h3{font-size:.75rem;text-transform:uppercase;letter-spacing:.12em;opacity:.7}.cd-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px}.cd-metric,.cd-card,.cd-note{border:1px solid #ffffff20;border-radius:10px;padding:11px;margin:8px 0;overflow-wrap:anywhere}.cd-metric b{display:block}.cd-metric span{font-size:.7rem;opacity:.7}.cd-table{width:100%;border-collapse:collapse;font-size:.78rem}.cd-table td,.cd-table th{text-align:left;padding:6px;border-bottom:1px solid #ffffff18;vertical-align:top}.cd-list{font-size:.82rem;line-height:1.5;padding-left:20px}.cd-chart{width:100%;height:180px;background:#ffffff08;border:1px solid #ffffff20;border-radius:8px}.cd-error{border-color:#a44}.cd-warning{border-color:#98702b}@media(max-width:600px){#coin-detail-drawer{width:100vw;padding:0 14px 30px}}@media(prefers-reduced-motion:reduce){#coin-detail-drawer,#coin-detail-overlay{transition:none}}";
+function init(){
+ if($("coin-detail-drawer"))return;
+ const style=document.createElement("style");style.textContent=css;document.head.appendChild(style);
+ const root=document.createElement("div");root.innerHTML='<div id="coin-detail-overlay"></div><aside id="coin-detail-drawer" role="dialog" aria-modal="true" aria-labelledby="cd-title" aria-hidden="true" inert><header class="cd-head"><div><h2 id="cd-title">Coin details</h2><small id="cd-subtitle">Aggregated provider research</small></div><button id="cd-close" class="cd-close" type="button">Close</button></header><a href="#" id="cd-back">← Back</a><div id="cd-body" aria-live="polite"></div></aside>';document.body.appendChild(root);
+ $("coin-detail-overlay").addEventListener("click",close);$("cd-close").addEventListener("click",close);$("cd-back").addEventListener("click",e=>{e.preventDefault();close();});
+ document.addEventListener("click",onClick,true);document.addEventListener("keydown",onKey);window.addEventListener("popstate",onHistory);window.addEventListener("hashchange",onHistory);
+ if(location.hash.startsWith("#coin/")){const id=location.hash.slice(6);if(/^\d{1,20}$/.test(id))open(id,"","",false);}
+}
+function onClick(e){
+ const row=e.target.closest("[data-coin-id],[data-home-asset],[data-asset-id]");if(!row)return;
+ const id=row.dataset.coinId||row.dataset.homeAsset||row.dataset.assetId;if(!/^\d{1,20}$/.test(String(id||"")))return;
+ e.preventDefault();e.stopImmediatePropagation();
+ const symbol=(row.dataset.symbol||row.querySelector(".pair,.home-asset-name small")?.textContent||"").trim().split(/\s+/)[0].toUpperCase();
+ const name=(row.dataset.name||row.querySelector(".coin-name,.home-asset-name b")?.textContent||"").trim();
+ open(String(id),symbol,name);
+}
+function onKey(e){
+ const d=$("coin-detail-drawer");if(!d||d.inert)return;
+ if(e.key==="Escape"){e.preventDefault();close();return;}
+ if(e.key==="Tab"){const a=[...d.querySelectorAll('a[href],button:not([disabled])')];if(!a.length)return;const first=a[0],last=a[a.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
+}
+function onHistory(){if(location.hash.startsWith("#coin/")){const id=location.hash.slice(6);if(/^\d{1,20}$/.test(id)&&id!==state.id)open(id,"","",false);}else if(state.id)close(false);}
+function open(id,symbol,name,push=true){
+ state.id=id;state.symbol=symbol;state.name=name;state.profile=null;state.signal=null;const n=++state.request;
+ $("coin-detail-drawer").inert=false;$("coin-detail-drawer").setAttribute("aria-hidden","false");$("coin-detail-drawer").classList.add("open");$("coin-detail-overlay").classList.add("open");
+ $("cd-title").textContent=name||symbol||"Coin details";$("cd-subtitle").textContent="CoinLore asset "+id+" · aggregated, not live-verified";
+ $("cd-body").innerHTML='<div class="cd-note">Loading coin research. Provider sections may be partial or unavailable.</div>';
+ if(push&&location.hash!=="#coin/"+id)history.pushState({coin:id},"","#coin/"+id);$("cd-close").focus();load(id,n);
+}
+function close(update=true){const d=$("coin-detail-drawer");if(!d||d.inert)return;d.classList.remove("open");$("coin-detail-overlay").classList.remove("open");d.inert=true;d.setAttribute("aria-hidden","true");state.request++;state.id=null;if(update&&location.hash.startsWith("#coin/"))history.back();}
+async function get(url){const r=await fetch(url,{cache:"no-store",headers:{Accept:"application/json"}});const b=await r.json().catch(()=>null);if(!r.ok)throw new Error(typeof b?.detail==="string"?b.detail:b?.detail?.error||b?.detail?.message||"HTTP "+r.status);return b;}
+async function load(id,n){
+ try{
+  state.profile=await get("/api/v1/coin-research/"+encodeURIComponent(id));if(n!==state.request)return;
+  const pair=state.symbol+"USDT";if(allowedSignals.has(pair)){try{state.signal=await get("/api/v1/analysis/signal/"+pair);}catch(e){state.signal={signal:"HOLD",signal_eligible:false,research_status:"unavailable",limitations:[e.message]};}}
+  if(n===state.request)render();
+ }catch(e){if(n==state.request)$("cd-body").innerHTML='<div class="cd-note cd-error">Coin profile unavailable: '+esc(e.message)+'</div>';}
+}
+function metric(label,value,formatter=fmt){const missing=value===null||value===undefined||value==="";return '<div class="cd-metric"><b'+(missing?' title="Not available from the current source"':'')+'>'+(missing?"—":esc(formatter(value)))+'</b><span>'+esc(label)+'</span></div>';}
+function renderChart(section){
+ const rows=Array.isArray(section?.data)?section.data:[];
+ const candles=rows.map(r=>{if(!r||typeof r!=="object")return null;const raw=r.time??r.timestamp??r.date??r.open_time;const t=typeof raw==="number"||/^\d{9,13}$/.test(String(raw||""))?(Number(raw)<1e12?Number(raw)*1000:Number(raw)):Date.parse(raw);const o=Number(r.open),h=Number(r.high),l=Number(r.low),c=Number(r.close);if(!Number.isFinite(t)||![o,h,l,c].every(Number.isFinite)||o<=0||l<=0||h<Math.max(o,c,l)||l>Math.min(o,c,h))return null;return{t,o,h,l,c};}).filter(Boolean).sort((a,b)=>a.t-b.t).slice(-120);
+ if(section?.status!=="available"||candles.length<2)return '<div class="cd-note cd-warning">Daily candles unavailable: '+esc(section?.error||"Fewer than two valid OHLCV records.")+'</div>';
+ const max=Math.max(...candles.map(x=>x.h)),min=Math.min(...candles.map(x=>x.l)),span=max-min||1,w=680,h=180,p=8,step=(w-2*p)/candles.length;
+ const y=v=>p+(max-v)/span*(h-2*p);
+ const shapes=candles.map((c,i)=>{const x=p+i*step+step/2,color=c.c>=c.o?"#16a34a":"#dc2626";return '<line x1="'+x+'" y1="'+y(c.h)+'" x2="'+x+'" y2="'+y(c.l)+'" stroke="'+color+'"/><rect x="'+(x-step*.3)+'" y="'+Math.min(y(c.o),y(c.c))+'" width="'+Math.max(2,step*.6)+'" height="'+Math.max(1,Math.abs(y(c.o)-y(c.c)))+'" fill="'+color+'"/>';}).join("");
+ return '<svg class="cd-chart" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="CoinLore daily candlestick chart">'+shapes+'</svg><p class="cd-meta">'+candles.length+' daily candles · source '+esc(time(section.source_timestamp))+' · received '+esc(time(section.received_at))+' · aggregated USD, not live-verified.</p>';
+}
+function renderSection(p,key,title){
+ const s=p.sections?.[key];if(!s||s.status!=="available")return '<div class="cd-card"><b>'+esc(title)+'</b><p class="cd-meta">'+esc(s?.error||s?.reason||"Not available from current source.")+'</p></div>';
+ const data=s.data,entries=Array.isArray(data)?data.slice(0,8).map((v,i)=>[String(i+1),v]):data&&typeof data==="object"?Object.entries(data).slice(0,12):[["value",data]];
+ return '<div class="cd-card"><b>'+esc(title)+'</b><table class="cd-table"><tbody>'+entries.map(([k,v])=>'<tr><th>'+esc(k.replace(/_/g," "))+'</th><td>'+esc(v===null||v===undefined?"—":typeof v==="object"?JSON.stringify(v):v)+'</td></tr>').join("")+'</tbody></table><p class="cd-meta">Source '+esc(time(s.source_timestamp))+' · received '+esc(time(s.received_at))+' · '+esc(s.cache_status||"cache unknown")+(s.cache_age_seconds!==undefined?" "+fmt(s.cache_age_seconds)+"s":"")+'</p></div>';
+}
+function renderSignal(){
+ if(!state.signal)return '<div class="cd-note">No verified Binance USDT pair mapping is enabled for this asset. No trading pair is guessed.</div>';
+ const s=state.signal,sig=String(s.signal||"HOLD").toUpperCase(),eligible=s.signal_eligible===true,label=!eligible?"WATCHLIST":(sig==="BUY"||sig==="SELL"?sig+" SETUP":sig);
+ const reasons=[...(Array.isArray(s.reasons)?s.reasons:[]),...(Array.isArray(s.limitations)?s.limitations:[])];
+ return '<div class="cd-card"><b>'+esc(label)+'</b><p class="cd-meta">'+esc(state.symbol+"USDT")+' · research_status: '+esc(s.research_status||"not supplied")+'</p><p>'+(!eligible?"signal_eligible is false. This is not an actionable BUY/SELL signal.":"Conditional research only; no order is placed.")+'</p><ul class="cd-list">'+reasons.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul><p class="cd-meta">Evidence score is not a probability of profit.</p></div>';
+}
+function render(){
+ const p=state.profile||{},q=obj(getSection(p,"quote")?.data),pr=obj(getSection(p,"profile")?.data),sym=pick(q,["symbol"])||pick(pr,["symbol"])||state.symbol,name=pick(q,["name"])||pick(pr,["name"])||state.name;
+ $("cd-title").textContent=[name,sym?"("+sym+")":""].filter(Boolean).join(" ")||"Coin details";
+ $("cd-subtitle").textContent=(p.data_status||"unknown").toUpperCase()+" · CoinLore aggregated · received "+time(p.received_at)+" · live verification false";
+ const unavailable=Object.entries(p.sections||{}).filter(([,s])=>s?.status!=="available").map(([k,s])=>k+": "+(s?.error||s?.reason||s?.status||"unavailable"));
+ const limits=Array.isArray(p.limitations)?p.limitations:[];
+ $("cd-body").innerHTML=
+ '<section class="cd-section"><h3>Market metrics</h3><div class="cd-grid">'+metric("Price USD",pick(q,["price_usd","price"]),usd)+metric("Market cap USD",pick(q,["market_cap_usd","market_cap"]),usd)+metric("24h volume USD",pick(q,["volume_24h_usd","volume24"]),usd)+metric("24h change",pick(q,["percent_change_24h"]),v=>fmt(v)+"%")+metric("Provider rank",pick(q,["rank"]))+'</div><p class="cd-meta">CoinLore aggregated quote; no exchange-specific latest trade is claimed.</p></section>'+
+ '<section class="cd-section"><h3>Daily price chart</h3>'+renderChart(p.sections?.history)+'</section>'+
+ '<section class="cd-section"><h3>Conditional signal</h3>'+renderSignal()+'</section>'+
+ '<section class="cd-section"><h3>Technical snapshot</h3>'+renderSection(p,"technicals","CoinLore technical indicators")+'</section>'+
+ '<section class="cd-section"><h3>Markets and liquidity</h3>'+renderSection(p,"markets","Reported markets")+renderSection(p,"liquidity","Liquidity")+'</section>'+
+ '<section class="cd-section"><h3>Project and supplementary research</h3>'+renderSection(p,"profile","Project profile")+renderSection(p,"performance","Performance")+renderSection(p,"forecast","Forecast model output")+renderSection(p,"mcp_research","Supplementary research")+'</section>'+
+ '<section class="cd-section"><h3>Data availability</h3><div class="cd-note">'+esc(p.available_sections?.length||0)+' available of '+esc(Object.keys(p.sections||{}).length)+' sections. '+esc(unavailable.length?unavailable.join(" · "):"No unavailable sections reported.")+'</div></section>'+
+ '<section class="cd-section"><h3>Limitations and attribution</h3><ul class="cd-list">'+limits.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul><p class="cd-meta">Source: <a href="'+esc(p.source_url||"https://www.coinlore.com/")+'" target="_blank" rel="noopener noreferrer">CoinLore</a>. Aggregated market data is not an exchange-specific live trade. Forecasts and technical levels are not guarantees. No order is placed.</p></section>';
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
+})();
