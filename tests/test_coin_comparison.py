@@ -360,7 +360,7 @@ def test_gap_quality_is_measured_before_splitting_and_only_latest_run_is_used():
     assert result["relative_returns"]["24h"]["relative_return"] is None
     assert result["relative_returns"]["24h"]["status"] == "insufficient_history"
     assert result["correlation_by_horizon"]["24h"]["value"] is None
-    assert result["correlation_by_horizon"]["24h"]["status"] == "insufficient_sample"
+    assert result["correlation_by_horizon"]["24h"]["status"] == "insufficient_history"
 
 
 @pytest.mark.parametrize("interval", ["4h", "1d"])
