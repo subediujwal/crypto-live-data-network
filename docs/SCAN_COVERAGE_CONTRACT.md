@@ -16,11 +16,11 @@ The scanner must report counts as measured funnel stages, not marketing claims. 
   "provider": "binance_spot",
   "requested_limit": 10000,
   "coverage": {
-    "1_discovered_global": {"count": null, "source": "coinlore", "measured_at": null},
-    "2_verified_identity": {"count": null, "method": "validated_unique_provider_identity", "measured_at": null},
-    "3_mapped_to_exchange_market": {"count": null, "exchange": "binance_spot", "method": "exchange_info_trading_market", "measured_at": null},
-    "4_valid_trading_pair": {"count": null, "quote_asset": "USDT", "filter": "TRADING_and_not_delisted", "measured_at": null},
-    "5_liquidity_passed": {"count": null, "min_quote_volume_24h_usd": 1000000, "measured_at": null},
+    "1_discovered_market_rows": {"count": null, "source": "Binance Spot exchangeInfo", "measured_at": null},
+    "2_valid_market_rows": {"count": null, "method": "valid market symbol/base/quote metadata", "measured_at": null},
+    "3_active_spot_quote_markets": {"count": null, "quote_asset": "USDT", "method": "TRADING and Spot-enabled", "measured_at": null},
+    "4_eligible_pairs_discovered": {"count": null, "method": "unique pairs after stablecoin, leveraged-token and duplicate exclusions", "measured_at": null},
+    "5_pairs_included_in_scan": {"count": null, "max_pairs": 10000, "measured_at": null},
     "6_complete_candles": {"count": null, "timeframes": ["15m", "1h", "4h", "1d"], "min_candles": 200, "measured_at": null},
     "7_successfully_analyzed": {"count": null, "shortlist_cap": 500, "measured_at": null},
     "8_passed_final_verification": {"count": null, "fresh_refetch": true, "verification_exchange": "binance_spot", "measured_at": null},
@@ -39,10 +39,10 @@ Nulls above are intentionally unknown/unmeasured values, not zero. The live scan
 
 ## Implemented measurement semantics
 
-- Stage 1 is raw CoinLore catalogue rows; stage 2 is the validated unique identity count after invalid rows and duplicate IDs are reconciled.
-- Stage 3 counts unique non-ambiguous asset symbols with a matching Binance Spot TRADING market for the selected quote asset. Stage 4 counts unique fresh identities with a valid market and matching ticker.
-- Stage 5 counts unique assets passing positive last-price, quote-volume and optional market-cap thresholds. If multiple venue pairs map to one asset, the highest-liquidity pair is retained for downstream analysis; pair and unique-asset counts are separately retained.
-- Stage 6 requires all three timeframes to have at least 200 validated completed candles. Stage 7 requires a recorded technical result with validated data. Stage 8 requires a successful independent same-venue candle refetch, fresh trade, and valid conditional scenario. Stage 9 requires `signal_eligible is True`; the current scanner deliberately emits false, so eligible research setups remain zero.
+- Stage 1 is raw Binance exchangeInfo market rows; stage 2 is structurally valid market rows.
+- Stage 3 counts active TRADING Spot markets for the requested quote asset. Stage 4 counts unique eligible pairs after stablecoin, leveraged-token and duplicate-symbol exclusions.
+- Stage 5 counts pairs actually included in the bounded scan universe (maximum 10,000); it is not a candle-coverage count. Missing ticker rows remain in the pair denominator and are reported separately.
+- Stage 6 requires all four timeframes (15m, 1h, 4h, 1d) to have at least 200 validated completed candles. Stage 7 requires a recorded technical result with validated data. Stage 8 requires a successful independent same-venue candle refetch, fresh trade, and valid conditional scenario. Stage 9 requires `signal_eligible is True`; the current scanner deliberately emits false, so eligible research setups remain zero.
 - `signals` summarizes one aggregate decision across up to three final-verification candidates. `decision_denominator` and `decision_scope` make clear it is not a per-asset signal tally.
 - Request-weight and budget fields remain null until measured from provider response headers or a documented estimator.
 - First-pass scan responses set stages 6–9 to null; full analyze/job responses emit measured counts. Job results include the job ID when available, but local SQLite state is only durable on a configured persistent volume.
@@ -52,7 +52,7 @@ Nulls above are intentionally unknown/unmeasured values, not zero. The live scan
 1. Each stage count must be a non-negative integer; booleans are invalid.
 2. Counts must be monotonically non-increasing from stage 1 through stage 9.
 3. Every stage must carry a source, method, or explicit measurement definition and timestamp.
-4. Stage 1 means identities discovered from the named catalogue. It must never be described as coins monitored, screened, analyzed, or tradable.
+4. Stage 1 means raw market metadata rows received, not eligible pairs or scanned candles.
 5. Stage 6 counts unique assets for which all required timeframes have the minimum number of completed, valid candles. It is not a count of individual candles.
 6. Stage 7 counts unique assets for which the analysis pipeline completed with a recorded outcome. It must not be inferred from shortlist length.
 7. Stage 8 counts unique assets whose independent final verification completed successfully. A failed or unavailable refetch does not pass.
@@ -67,11 +67,11 @@ The implemented helper validates monotonicity at runtime and the tests use the f
 ```python
 def assert_coverage_funnel_is_monotonic(coverage):
     keys = [f"{index}_{name}" for index, name in enumerate((
-        "discovered_global",
-        "verified_identity",
-        "mapped_to_exchange_market",
-        "valid_trading_pair",
-        "liquidity_passed",
+        "discovered_market_rows",
+        "valid_market_rows",
+        "active_spot_quote_markets",
+        "eligible_pairs_discovered",
+        "pairs_included_in_scan",
         "complete_candles",
         "successfully_analyzed",
         "passed_final_verification",
