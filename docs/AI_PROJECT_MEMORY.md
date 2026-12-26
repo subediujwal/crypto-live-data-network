@@ -295,3 +295,11 @@ Feature branch head a76b1e5f5b41ea6a09b44b1f65c8959a719f73c2 passed all four Git
 - Hardened storage config: `AI_MEMORY_GITHUB_REPOSITORY` must be explicitly set to a separate owner-controlled repository; the project repository name is rejected even if configured. Runtime GitHub metadata check still requires `private=true`.
 - Added CORS support for the actual mutation methods PATCH/DELETE and the custom `X-CLDN-Memory-Request` header, plus preflight regression coverage. Added private-only read/search/write quotas and tests.
 - Code-only: no private repo, token, Fernet key, Render env changes, memory writes, merge or deployment. Exact-head CI pending. Real GitHub persistence remains blocked on owner-created private repo and explicit production approval.
+
+
+## Private memory exact-head CI result — 2026-12-26
+
+- Freshly rebased private-memory branch head `d0ca4a0b809924ced7c1a3938a3fc6dde05ec7f0` passed exact-head GitHub Actions Tests run `51967608610`: JavaScript syntax passed; coin-comparison regressions 53 passed; backend suite 685 passed, 6 skipped, 5 warnings; frontend suite 47 passed, 0 failed.
+- PostgreSQL scan-job migration workflow run `51967608608` passed on the same exact head, including migrations, SQLite/PostgreSQL outage/concurrency checks, schema constraints and idempotent rerun.
+- Initial test run `51967413538` exposed a missing `cryptography` dependency; added `cryptography>=42` to `pyproject.toml`, the actual `pip install -e .[dev]` path, then reran successfully.
+- This verifies code and mocked GitHub transport only. No separate private repo, token, Fernet key, real encrypted GitHub round-trip, Render configuration, merge or deployment exists.
