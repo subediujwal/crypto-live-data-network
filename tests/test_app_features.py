@@ -721,7 +721,16 @@ def test_top_10000_refresh_retry_cooldown_returns_429_and_retry_after(monkeypatc
         "start_background_refresh",
         lambda force=False: {"status": "cooldown", "retry_after_seconds": 75},
     )
-    response = client.post("/api/v1/coins/top-market-cap-10000/refresh", headers={"Authorization": authorization})
+    auth_client = TestClient(app, base_url="https://testserver")
+    response = auth_client.post(
+        "/api/v1/coins/top-market-cap-10000/refresh",
+        headers={
+            "Authorization": authorization,
+            "Origin": "https://testserver",
+            "X-Requested-With": "XMLHttpRequest",
+            "Sec-Fetch-Site": "same-origin",
+        },
+    )
     assert response.status_code == 429
     assert response.headers["retry-after"] == "75"
     assert response.json()["detail"]["status"] == "cooldown"
