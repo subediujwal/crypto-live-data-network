@@ -1740,27 +1740,18 @@ The stale recovery PR was found to be based eight commits behind current main, s
 - This confirms that the current Free backend cannot guarantee durable SQLite scan-job records or provider cooldowns across service restarts. No permanent zero-cost Render-managed datastore is available in the documented Free tiers. Do not describe scan jobs/cooldowns as restart-safe. No datastore was provisioned or paid for.
 
 
-## Private AI memory rebased implementation — 2026-12-26
+## USD-M Futures server-side cooldown enforcement — 2026-12-26
 
-- Rebuilt the stale PR #116 feature on a fresh branch `feat/private-ai-memory-workspace-rebased-20261226` based on the current scanner stack. Ported encrypted GitHub snapshot store, owner-only API, no-store middleware, frontend workspace, CSS, request budgets and tests. The old PR branch is not used as a merge base.
-- Preserved current main's stricter 5 failed Basic-auth attempts/60s; did not port PR #116's weaker 8/60s throttle.
-- Hardened storage config: `AI_MEMORY_GITHUB_REPOSITORY` must be explicitly set to a separate owner-controlled repository; the project repository name is rejected even if configured. Runtime GitHub metadata check still requires `private=true`.
-- Added CORS support for the actual mutation methods PATCH/DELETE and the custom `X-CLDN-Memory-Request` header, plus preflight regression coverage. Added private-only read/search/write quotas and tests.
-- Code-only: no private repo, token, Fernet key, Render env changes, memory writes, merge or deployment. Exact-head CI pending. Real GitHub persistence remains blocked on owner-created private repo and explicit production approval.
-
-
-## Private memory rebased branch — exact-head verification (2026-12-26)
-
-- Branch `feat/private-ai-memory-workspace-rebased-20261226`, verified head `d0ca4a0b809924ced7c1a3938a3fc6dde05ec7f0`.
-- Exact-head Tests run `51967608610`: 53 coin-comparison tests passed; 685 backend tests passed, 6 skipped, 5 warnings; 47 frontend tests passed; JavaScript syntax passed.
-- PostgreSQL migration workflow run `51967608608` passed migrations, SQLite/PostgreSQL outage/concurrency checks, schema constraints and idempotent rerun.
-- First CI run found missing cryptography dependency; corrected pyproject.toml and reran. This confirms the dependency is installed by the actual workflow.
-- No real GitHub private repository round-trip, secrets, Render changes, merge or deployment. Separate private repository remains an owner prerequisite.
+- Static review found the browser checked persisted Futures cooldown before queueing, but POST /api/v1/scanner/futures/scan did not independently check it. A direct API caller could bypass the browser guard and create a job while cooldown was active (the adapter still had its own upstream gate, but the job was needlessly queued).
+- Added a mandatory server-side `get_provider_cooldown("binance_futures")` check after storage/worker acquisition and before `create_or_get`. Active cooldown returns HTTP 429 with exact Retry-After and `live_scan_performed=false`; malformed/unavailable cooldown state returns 503 and fails closed. No scan is queued in either case.
+- Added regressions for active 418 cooldown, malformed cooldown state, storage read failure, and updated route test doubles. Existing browser loop remains advisory; server is now authoritative.
+- Exact branch head `469f25523aea5bef18c3d515b534829cd5250607`: Tests run `51968336906` passed (666 backend passed, 6 skipped, 5 warnings; 53 coin-comparison regressions passed; 47 frontend passed; JS syntax passed). Futures integration run `51968336883` passed (57 focused tests plus complete 666-test backend suite). PostgreSQL migrations run `51968336904` passed; duplicate push Tests run `51968332655` passed.
+- Initial test attempt exposed an incomplete CSRF test double missing `get_provider_cooldown`; fixed the fixture and reran successfully. No production deployment or live Binance request.
 
 
-## Base-stack update — Futures server-side cooldown enforcement (2026-12-26)
+## Private AI memory workspace — PR #237 (2026-12-26)
 
-- The base scanner stack now independently checks persisted `binance_futures` cooldown in POST /api/v1/scanner/futures/scan before job creation. Active cooldown returns 429 + Retry-After with no job; malformed/unavailable state returns 503 fail-closed. Direct API callers cannot bypass the browser guard.
-- Base branch exact head `469f25523aea5bef18c3d515b534829cd5250607`: Tests run `51968336906` passed (666 backend, 6 skipped, 5 warnings; 53 coin-comparison; 47 frontend; JS syntax); Futures integration `51968336883` passed (57 focused plus full backend); PostgreSQL migrations `51968336904` passed.
-- The same code and scanner test updates were ported to this memory branch. Exact code head `327a26066475fa193f0ad2448854811798498b32` passed Tests run `51968391673` (688 backend, 6 skipped, 5 warnings; 53 coin-comparison; 47 frontend; JS syntax) and PostgreSQL migration run `51968391653` passed.
-- No live exchange request or production deployment. Provider-use clearance and Render Free durable storage remain blockers.
+- Fresh branch `feat/private-ai-memory-workspace-rebased-20261226` carries encrypted GitHub snapshot storage, owner-only CRUD/search/status API, no-store middleware, private-only budgets, website UI and tests.
+- Hardened config to require explicit separate `AI_MEMORY_GITHUB_REPOSITORY`; public project repo name is rejected. Preserved 5 failed-auth attempts/60s. Added CORS PATCH/DELETE + mutation header support.
+- Exact code head `327a26066475fa193f0ad2448854811798498b32`: Tests run 51968391673 passed (688 backend, 6 skipped, 5 warnings; 53 coin-comparison; 47 frontend; JS syntax); PostgreSQL migration run 51968391653 passed.
+- No private repo, credentials, real GitHub write, Render change, merge or deploy. Owner setup and explicit deployment approval remain required.
