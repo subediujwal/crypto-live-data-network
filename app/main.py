@@ -463,7 +463,7 @@ def data_quality() -> dict:
             provider_data_use_gate_status(provider)
             for provider in (
                 "binance_spot", "binance_futures", "coinbase", "bybit",
-                "kraken", "coinpaprika", "coinlore",
+                "kraken", "coinpaprika", "coinlore", "coingecko",
             )
         ],
         "sources": [
