@@ -888,10 +888,12 @@ def test_analysis_caches_use_symbol_interval_and_limit_as_distinct_keys(monkeypa
     assert len(calls) == 3
 
 
-def test_request_budget_metrics_endpoint_is_hidden_in_public_mode(monkeypatch):
+def test_request_budget_metrics_endpoint_requires_owner_session_in_public_mode(monkeypatch):
     monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setenv("SCANNER_OWNER_PASSWORD", "owner-test-password-long")
+    monkeypatch.setenv("SCANNER_SESSION_SECRET", "test-session-secret-that-is-at-least-32-bytes")
     response = client.get("/api/v1/ops/request-budgets")
-    assert response.status_code == 404
+    assert response.status_code == 401
 
 
 def test_request_budget_metrics_endpoint_requires_private_auth(monkeypatch):
@@ -930,9 +932,11 @@ def _configure_private_api(monkeypatch):
 
 def test_universe_scan_endpoint_is_owner_only(monkeypatch):
     monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setenv("SCANNER_OWNER_PASSWORD", "owner-test-password-long")
+    monkeypatch.setenv("SCANNER_SESSION_SECRET", "test-session-secret-that-is-at-least-32-bytes")
     monkeypatch.setattr(main_module, "UNIVERSE_SCAN_BINANCE_ENABLED", True)
     response = client.post("/api/v1/research/universe/scan")
-    assert response.status_code == 404
+    assert response.status_code == 401
 
 
 def test_universe_scan_endpoint_is_provider_disabled_by_default(monkeypatch):
