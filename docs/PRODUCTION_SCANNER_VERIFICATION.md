@@ -57,3 +57,5 @@ Attach the evidence record to issue #139 only after a real deployment verificati
 
 
 Current implementation note: the scanner job discovers pairs directly from Binance exchangeInfo + 24h ticker metadata, processes up to 1,000 pairs per job in sequential 500-pair batches, and stops upstream requests after HTTP 403/418/429/451. No live scan has been executed; provider flags remain disabled and this checklist is still unexecuted.
+
+10. [ ] For a candidate with at least 250 completed candles, call `GET /api/v1/scanner/backtest/{symbol}?interval=1h&limit=500`; record in-sample and out-of-sample metrics, fees, slippage, drawdown, trade count, and the stated survivorship limitations. Do not describe the baseline as profitable without broader out-of-sample evidence.
