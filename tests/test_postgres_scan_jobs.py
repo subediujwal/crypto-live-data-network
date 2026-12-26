@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
@@ -153,3 +154,31 @@ def test_checkpoint_candles_survive_stale_worker_recovery(stores):
     assert resumed is not None and resumed["scan_id"] == job["scan_id"]
     restored = resumed["checkpoint"]["futures_scan"]["results_by_symbol"]
     assert restored["ETHUSDT"]["candles"]["1h"]["data"][0]["close"] == 3200
+
+
+def test_provider_cooldown_is_durable_across_postgres_store_instances(stores):
+    first, second = stores
+    provider = "pg-integration-binance-futures-cooldown"
+    now_ms = int(time.time() * 1000)
+    first.set_provider_cooldown(
+        provider,
+        now_ms + 60_000,
+        429,
+        "rate limited during integration test",
+    )
+
+    try:
+        # The second store is a separate PostgreSQL client, not shared process
+        # memory. A newly constructed store must read the same durable row.
+        from app.postgres_scan_jobs import PostgresScanJobStore
+
+        restarted = PostgresScanJobStore(DATABASE_URL)
+        active = second.get_provider_cooldown(provider, now_ms=now_ms)
+        assert active is not None
+        assert active["cooldown_until_ms"] == now_ms + 60_000
+        assert active["status_code"] == 429
+        assert restarted.get_provider_cooldown(provider, now_ms=now_ms)["reason"] == (
+            "rate limited during integration test"
+        )
+    finally:
+        first.clear_provider_cooldown(provider)

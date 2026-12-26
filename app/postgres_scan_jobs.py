@@ -133,7 +133,7 @@ class PostgresScanJobStore(ScanJobStore):
             row = db.execute(
                 "SELECT version FROM scan_job_migrations ORDER BY version DESC LIMIT 1"
             ).fetchone()
-            if row is None or row["version"] != 1:
+            if row is None or row["version"] != 2:
                 raise RuntimeError("Unsupported PostgreSQL scan-job schema version.")
             lock = db.execute("SELECT lock_name FROM scan_job_admission_lock WHERE lock_name='global'").fetchone()
             if lock is None:

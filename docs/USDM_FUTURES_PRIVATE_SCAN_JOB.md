@@ -99,3 +99,10 @@ CI tests exercise routing, gates, payload bounds, job dispatch and offline scann
 ## Failed-login rate limiting
 
 Private-mode Basic authentication allows five failed attempts per client IP in a rolling 60-second window. Further failed attempts receive HTTP 429 with `Retry-After`; valid credentials remain usable and clear the failed-attempt bucket. The limiter is process-local and resets on service restart/redeploy, so it is a mitigation rather than a durable distributed rate limiter.
+
+
+## Persisted provider cooldown
+
+The Binance USD-M Futures adapter persists HTTP 403/418/429/451 and 5xx cooldown deadlines in the scan-job SQLite database. A new adapter instance reloads the active deadline before any outbound request; if the cooldown store cannot be read or written, provider access fails closed. Cooldown timestamps are absolute UTC epoch milliseconds, not process-local monotonic timestamps.
+
+**Render Free limitation:** this state is only as durable as the local SQLite file. On a free service with ephemeral storage, a spin-down/redeploy or filesystem reset can still remove the database and its cooldown record. This change does not claim cross-redeploy durability and does not add paid storage.
