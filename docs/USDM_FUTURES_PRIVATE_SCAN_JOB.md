@@ -54,3 +54,13 @@ CI tests exercise routing, gates, payload bounds, job dispatch and offline scann
 - Legacy completed Futures results without an explicit expiry are fail-closed as unavailable rather than retaining old BUY/SELL labels.
 - Resumed jobs may reuse checkpointed candles for computation, but the signal pipeline revalidates them against current time. A stale checkpoint cannot remain an eligible BUY/SELL result.
 - Read-time expiry is computed on a copy; it does not rewrite historical database records. The returned response carries the freshness check time and expired-symbol list.
+
+
+## Checkpoint storage and retention
+
+- Futures candle sections are persisted as one SQLite row per scan, symbol and interval. Checkpoint JSON retains only scanner metadata and the small request-weight/progress state.
+- Requeued jobs rehydrate their in-memory `results_by_symbol` map from those normalized rows before the scanner resumes.
+- Completed Futures reports also store raw candle sections separately and reassemble them on result reads, keeping the JSON envelope below the checkpoint-size limit.
+- Identical candle sections are not rewritten on every weight reservation/checkpoint callback.
+- At most 25 terminal scan-job records are retained; active jobs are never pruned.
+- Schema v1 databases are migrated to v2 by adding the normalized candle-section table. Existing completed v1 reports remain readable in their original format.
