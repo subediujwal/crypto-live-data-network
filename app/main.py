@@ -87,6 +87,8 @@ class ScannerNoStoreMiddleware:
         path = scope.get("path", "")
         if scope.get("type") != "http" or not (
             path == "/api/v1/scanner" or path.startswith("/api/v1/scanner/")
+            or path.startswith("/api/v1/futures/")
+            or path == "/api/v1/signals/binance-futures/scan"
         ):
             await self.app(scope, receive, send)
             return
