@@ -661,3 +661,22 @@ test("Futures signal cards expose component scores, timeframe conflicts and char
   assert.match(source, /Matched-window relative strength/);
   assert.match(source, /relative\.average_excess_return_pct!==null/);
 });
+
+
+const futuresDetailHtml = fs.readFileSync(path.join(webDir, "futures-detail.html"), "utf8");
+const futuresDetailScript = fs.readFileSync(path.join(webDir, "futures-detail.js"), "utf8");
+
+test("internal Futures detail page is separate, timeframe-aware and rejects Spot fallback", () => {
+  assert.match(futuresDetailHtml, /BINANCE USD-M FUTURES/);
+  assert.match(futuresDetailHtml, /id="futures-chart"/);
+  assert.match(futuresDetailHtml, /data-interval="15m"/);
+  assert.match(futuresDetailHtml, /data-interval="1h"/);
+  assert.match(futuresDetailHtml, /data-interval="4h"/);
+  assert.match(futuresDetailHtml, /Last completed candle close/);
+  assert.match(futuresDetailScript, /\/api\/v1\/futures\//);
+  assert.match(futuresDetailScript, /No Spot or third-party fallback was used/);
+  assert.match(futuresDetailScript, /market_type/);
+  assert.match(futuresDetailScript, /source_timestamp/);
+  assert.match(futuresDetailScript, /received_at/);
+  assert.match(source, /Open internal Futures research/);
+});
