@@ -1469,16 +1469,67 @@ Known gaps:
 - Next verification: owner should open the production homepage once after this release. Check Render logs for HTTP 200 on the two fingerprinted static asset URLs; if they appear, the browser fetched the new CSS and JavaScript. Ask the owner whether the redesigned dark dashboard is now visible. Do not make another deployment unless evidence shows a remaining defect.
 
 
-## 2026-12-26 — CI stale homepage asset assertion diagnosis and fix (branch only)
+## 2026-12-26 — Scanner verification integrity fixes (draft branch)
 
-- Investigated GitHub Actions failure for PR #138 (run 51876761833, job 160386401356) using the workflow job log.
-- Exact result: 285 backend tests passed and one failed. The failure was `tests/test_homepage_cache_busting.py::test_homepage_static_assets_are_versioned_to_bypass_stale_browser_cache`.
-- Root cause: the test hard-coded obsolete fingerprint query strings (`60017fdc7fbdd293` and `113d338b550fe325`), while the current `app/web/index.html` correctly uses the newer shared token `dark-global-20261225` for both assets. This was a stale test expectation, not evidence of a homepage runtime regression.
-- Created branch `fix/ci-stale-homepage-asset-test-20261226` from main and changed the regression to assert that stylesheet and JavaScript URLs both carry non-empty version query parameters, without pinning implementation-specific token values.
-- The same fix is expected to clear the inherited failure on documentation-only PR #138 and main-based PR #137 once the branch is integrated; this is NOT YET VERIFIED.
-- Tests run in this session: no local pytest execution. GitHub Actions must verify the branch head and then main after any authorized merge.
-- No production code, secrets, paid resources, deployment configuration, or production service was changed. No merge or deployment performed.
-- Next: run exact-head CI on this branch, inspect results, then separately address scanner correctness findings F1, F2, F3, and F7 on the integrated scanner branch. Keep F4 as a research/backtest task.
+- Started from PR #136 head `263103c5e433a4adb3b2aa6b09a16d19bb4e5e88`; no changes were made to `main`.
+- F1: final verification now independently refetches all three completed candle timeframes instead of reusing the deep-analysis bundle. The final report marks `fresh_candle_refetch=true`; unavailable intervals remain explicitly unavailable.
+- F2: final-verification slots are selected only from ranked candidates with a bullish or bearish directional research bias. Neutral and unranked rows cannot consume one of the three slots.
+- F3: each interval obtains an exchange-time reference with an explicit cache bypass. The Binance adapter's normal five-second server-time cache remains the default for other callers.
+- F7: adapter-returned payload mappings are copied before replacing their candle list; the source payload is not modified.
+- Added regression coverage in `tests/test_universe_api.py` for fresh verification refetch, per-interval fresh server-time references, payload immutability, and neutral-slot exclusion.
+- Request-cost note: this change adds three candle requests and three fresh server-time requests per final-verified candidate, and changes the initial analysis pass to obtain a fresh server-time reference per interval. Integrated the private-only process budget from PR #137: both universe POST routes share a maximum of 2 requests per 300 seconds. This bounds repeated full scans; exact upstream request weights and live behavior still require CI and owner-authorized validation. Do not enable provider flags pending provider-use clearance.
+- Tests have not yet run on this branch. GitHub Actions must validate the exact head; inspect failures before further changes.
+- F4 momentum voting and F5 ranking-quality scoring remain unchanged. No provider access was enabled, no production deployment occurred, and no merge was performed.
+
+
+## 2026-12-26 — Scanner CI recovery and provider-access review
+
+- Reproduced the exact-head CI failure on PR #142: three universe-scan endpoint tests returned HTTP 429 because the scan and deep-analysis POST routes shared a process-wide allowance of only two requests per five minutes.
+- Corrected the request budgets in `app/request_budget.py`: private universe screening is limited to 10 POST requests per minute; private deep analysis remains limited to two POST requests per five minutes. The rules now match their exact route paths and are tested independently.
+- Added regression assertions for the separated budgets in `tests/test_request_budget.py`.
+- Exact updated head `240c935bc98ea74065d95281065d04a1ce4f4c44` passed GitHub Actions run `51880528660`: frontend syntax, full backend pytest suite, and frontend market-data regressions all passed.
+- PR #142 is now a consolidated draft against `main` so CI validates the complete scanner stack. It remains unmerged and undeployed.
+- Render inspection: the API service `crypto-live-data-network-api` is not suspended and its current live deployment is still on `main` (commit `f36c456d9daba2ee373a981953fba6f6c0f85a5e`). Health-check requests returned HTTP 200 in Render logs. Render auto-deploy is disabled. The scanner branch is therefore not running in production.
+- Provider review:
+  - CoinLore's v2 API documentation describes a keyless API covering 15,000+ assets and says it is free with attribution. Its API FAQ says commercial use is allowed with a visible CoinLore attribution and recommends steady polling around one request per second. Its published history coverage is up to 365 days of daily OHLCV and only the most recent 24 hours of 30-minute/hourly prices; this is not sufficient by itself for the scanner's 200-candle 1h/4h/1d verification requirement. References: https://api.coinlore.com/api/v2/docs/ and https://dev.coinlore.com/cryptocurrency-data-api
+  - Binance's API Market Data Terms, version 1.0 dated 4 December 2026, apply to datasets obtained from documented API endpoints. They specify CC BY-NC-SA 4.0, require attribution/share-alike for redistributed derivatives, prohibit commercial use without a separate licence, and prohibit hosting or exploiting derivative real-time/historical feeds. Do not enable Binance data for a public-facing feed until the project's precise non-commercial display/derivative use is reviewed and approved. Reference: https://bin.bnbstatic.com/static/cms/cg08ou2ak0tn7mcplvfg/file/357e770240217327e18cb0709bffb5012253c00efaa7b52eb96add4d2fdb99c9.pdf
+  - CoinPaprika's current Free plan is explicitly personal-use only; showing data to customers requires an Enterprise redistribution agreement. Exclude it from the public-facing product unless the licence changes. References: https://coinpaprika.com/api/pricing and https://coinpaprika.com/api/licensing
+  - Bybit's API terms prohibit repackaging/reselling Service Data and commercially exploiting APIs; do not treat its public market endpoints as permission to redistribute market data. Reference: https://www.bybitglobal.com/common-static/compliance/legal/BYBIT/df1923006718fbba8ba70d7d762b9866.pdf
+  - Kraken documents unauthenticated public OHLC endpoints with up to 720 completed candles, making it a technically promising candidate for 1h/4h/1d candle depth. Its applicable redistribution/display rights still need a separate terms review before public production use. Reference: https://docs.kraken.com/exchange/guides/general/historical-data
+- Both provider flags `BINANCE_DATA_ACCESS_ENABLED` and `UNIVERSE_SCAN_BINANCE_ENABLED` default to false in code. Keep them disabled until source rights and the live provider path are approved.
+- No live 10,000-asset scan, verified production scanner result, merge, deployment, or automated trading is claimed.
+- Next steps: complete a Kraken terms review; confirm CoinLore attribution and rate-safe catalogue pagination; run exact-head tests after any further code changes; obtain explicit owner authorization before merging/deploying; then perform a bounded, read-only smoke scan and report discovered, exchange-matched, liquid, candle-valid, analyzed, and final-verified counts separately.
+
+
+## 2026-12-26 — DeepSeek final deliverables incorporated as repository contracts
+
+- Added `docs/SCAN_JOB_MODEL.md`: SQLite-backed durable scan-job design, state transitions, bounded checkpoints, restart recovery, heartbeat, idempotency, proposed status endpoints, and required tests. This remains a design-only proposal pending the owner's explicit build/defer decision; no queue, schema migration, or worker was implemented.
+- Added `docs/SCAN_COVERAGE_CONTRACT.md`: nine-stage funnel schema, definitions, provenance requirements, monotonicity invariant, signal-count reconciliation rules, and a regression-test pattern. It explicitly labels placeholder values as unmeasured; the current API does not yet emit all nine measured stages, so no coverage counts are invented.
+- Added `docs/PRODUCTION_SCANNER_VERIFICATION.md`: pre-deploy gates, ordered post-deploy verification, hard stops, evidence capture, and issue #139 handoff rules. This is a checklist only; no production scan or deployment verification was performed.
+- Updated README with scanner reliability/release-contract links and clarified F8 decision semantics against the actual implementation: top-level `decision.signal` is conditional research direction; top-level `signal_eligible` is currently false for every aggregate decision; candidate-level final verification is not a published eligible setup; execution remains disabled. The suggested `research_status="verified_setup"` contract was not adopted because the current API does not implement that status or allow eligible setups.
+- PR #142 remains draft, unmerged, and undeployed. These documentation-only changes do not change the prior exact-head test result (343 backend tests passed; frontend syntax and market-data regressions passed on code/test commit `240c935bc98ea74065d95281065d04a1ce4f4c44`). The new documentation head has not had a new Actions run yet.
+- Remaining owner decision: choose whether to implement durable SQLite scan jobs in this release or explicitly defer them and accept/document loss of in-flight synchronous scans on restart.
+
+
+## 2026-12-26 — SQLite-backed scanner job implementation (draft)
+
+- Owner approved building the durable scan-job system. Created a separate branch, `feat/durable-scan-jobs-20261226`, stacked on the scanner verification branch; PR #142 remains untouched.
+- Repository inspection found no existing SQLite database or persistence layer. Added a dedicated standard-library SQLite store in `app/scan_jobs.py`; no Redis, Celery, paid service, exchange credentials, or order execution was added.
+- Added private endpoints: `POST /api/v1/scanner/scan` (HTTP 202), `GET /api/v1/scanner/latest`, and `GET /api/v1/scanner/scans/{scan_id}`. Job creation is gated by private mode and both existing Binance provider flags. Provider flags remain disabled by default.
+- Added unique idempotency keys, one-active-job protection, a bounded versioned checkpoint, heartbeat updates every 10 seconds, stale-job recovery after 60 seconds, a two-retry cap, and terminal-state updates guarded by `state='running'`.
+- Added a private-only POST request budget for job creation (two requests per five minutes, allowing one idempotent retry), plus store, worker, API and request-budget tests.
+- Important implementation limitation: current `analyze_market_universe` is a monolithic synchronous function. The worker checkpoints stage start and final result but cannot resume completed candidate batches; after a stale interruption it retries the full scan from the beginning. Do not describe this as mid-batch checkpoint resume.
+- Render durability is not yet established. Default Render filesystems are ephemeral; the owner must configure `SCAN_JOB_DB_PATH` on an already-authorized persistent disk and verify it. No disk was created/attached, no paid resources were added, and no deployment was performed.
+- Worker design assumes one process and one Render instance. Multiple instances are unsupported because no cross-process lease exists.
+- Tests have been authored but not yet run in this environment. Exact-head GitHub Actions is required before considering this PR review-ready. No merge, provider enablement, live scan, or deployment has occurred.
+
+
+- Follow-up hardening: refactored the shared analysis core so durable jobs checkpoint the discovered candidate snapshot and each completed deep-analysis candidate. Restart recovery now restores completed candidates and skips them; unfinished candidates are reprocessed, and final same-venue trade verification is rerun to guarantee fresh observations. Added regression tests for candidate-level resume and checkpoint preservation. This supersedes the earlier statement that every interrupted scan restarts from discovery.
+
+- Additional recovery fix: startup-only stale detection could leave a just-interrupted job stuck if its last heartbeat was still younger than 60 seconds at startup. The worker now periodically checks stale jobs while idle, so the job is requeued once its heartbeat actually crosses the stale threshold. Added a regression test for this delayed-staleness case.
+
+- Added `GET /api/v1/scanner/scans/{scan_id}/result` for authenticated retrieval of the bounded completed report; queued/running jobs return HTTP 409 and responses are marked no-store.
+- Exact code/test head `6439286230fe843820b2d6e91523b8513e79ef59` passed GitHub Actions run #4408: **354 backend tests passed, 5 warnings**; frontend JavaScript syntax and market-data regression checks passed. Subsequent branch commits were documentation-only. The PR remains draft, unmerged and undeployed.
 
 
 ## 2026-12-26 — Homepage CI regressions corrected (PR #140 branch)
@@ -1507,3 +1558,41 @@ Known gaps:
 - The new identity tests now prove exact name+ticker matching, mismatched-name rejection, ambiguous ticker-only rejection, and unique exact ticker use only if provider name is absent.
 - Render service inspection confirms the deployed service remains on main with auto-deploy disabled; no deployment was initiated. Recent error and 5xx log queries returned empty. HTTP request/latency metrics were empty. Web retrieval of live health and market endpoints was inaccessible; live correctness remains unverified.
 - PR #145 remains draft/open and requires browser/iPhone testing, live endpoint verification, licensing review and owner approval before merge/deploy.
+
+
+## 2026-12-26 exact-head scanner verification
+
+- PR #143 branch was reconciled with current main using merge commit 61d15659b5cbfae79ba71d07e4695287a994cf2e; current feature head before this documentation update is 94023d8c5ee5af7fd475594507468427b3957ecb.
+- Both exact-head Actions runs 51895919891 and 51895914209 passed: 361 backend tests passed (5 deprecation warnings), 28 frontend regressions passed (0 failed), and app.js syntax validation passed.
+- The scanner now emits measured nine-stage coverage, deduplicates candidates by asset identity, records complete final candle-refetch status, and applies no-store to all /api/v1/scanner responses.
+- No live provider scan has been run; provider flags remain disabled. SQLite job state is not durable on Render Free's ephemeral filesystem without an owner-authorized persistent volume.
+- The project repository is public; private memory storage remains blocked until a separate private repository is created by the owner. No secrets, paid resources, merge or deployment were created.
+
+
+## Final exact-head CI checkpoint — 2026-12-26
+
+- Latest documented scanner feature head: 74e4fe252f7d6265074b6f79d98927f711c5a99d.
+- Actions runs 51896087946 and 51896083086 both passed: 361 backend tests passed, 5 non-blocking deprecation warnings; 28 frontend tests passed, 0 failed; app.js syntax check passed.
+- The latest tested head includes the coverage contract, unique-asset deduplication, scan completion timestamps, fresh candle-refetch completeness, SQLite job-ID propagation, no-store middleware and the documentation updates.
+- No real provider-backed 10,000-asset scan was run; provider flags remain disabled. SQLite durability still requires an authorized persistent volume. Private AI memory remains blocked until a separate private repo exists.
+
+
+## 2026-12-26 — PR #155 main integration and whole-market scanner
+
+- [x] Rebased scanner work onto the latest main containing merged PR #145; preserve coin-detail and Coin-vs-Bitcoin functionality.
+- [x] Add Binance-native exchangeInfo + 24h ticker pair discovery independent of CoinLore catalogue APIs.
+- [x] Exclude inactive/non-Spot/non-USDT markets, stablecoin bases, identifiable leveraged tokens, malformed symbols and duplicate markets.
+- [x] Preserve missing-ticker pairs in the denominator with explicit unavailable metadata.
+- [x] Analyze completed 15m, 1h, 4h and 1d candles; add exact timestamp-aligned BTC-relative strength and seven-factor 100-point scoring.
+- [x] Process up to 1,000 pairs per job in sequential 500-pair batches with two workers and per-candidate checkpoints.
+- [x] Add measured Binance-native coverage funnel and provider circuit breaker for HTTP 403/418/429/451.
+- [x] Add mobile-responsive private scanner dashboard and active-job-only polling.
+- [x] Exact-head CI passed on PR #155 commit ba5ac30be8d15c0603297f5e04c3209f477918c8: 441 backend tests, 28 frontend tests, coin-comparison regression and JavaScript syntax checks.
+- [ ] Resolve provider terms and decide whether the hosted scanner is owner-private or publicly accessible.
+- [ ] Perform a permitted live scan and verify actual eligible pair count and complete candle coverage.
+- [ ] Complete historical walk-forward backtesting.
+- [ ] Resolve Render Free SQLite restart durability; no paid infrastructure is authorized.
+- [ ] Merge and deploy only after required checks, access-model decision and provider-use clearance.
+- Current PR: https://github.com/subediujwal/crypto-live-data-network/pull/155
+- Previous draft PR #143 is superseded by PR #155 and must not be merged.
+- No live whole-market scan or production deployment has been verified.

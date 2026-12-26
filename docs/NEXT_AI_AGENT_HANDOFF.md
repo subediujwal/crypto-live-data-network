@@ -1,3 +1,13 @@
+# Current continuation handoff — 2026-12-26
+
+- PR #143 scanner/job branch is reconciled with current main. Latest tested head: 74e4fe252f7d6265074b6f79d98927f711c5a99d. Both Actions runs 51896087946 and 51896083086 passed (361 backend, 28 frontend, app.js syntax; 5 deprecation warnings).
+- Scanner branch adds measured nine-stage coverage, unique-asset candidate deduplication, complete fresh candle-refetch status and scanner path no-store middleware. No live scan has been run; Binance/provider access flags remain disabled.
+- SQLite job API is single-instance and only durable if SCAN_JOB_DB_PATH points to an authorized persistent volume. Render Free filesystem is ephemeral; no paid disk was created.
+- PR #116 memory API/UI is separately CI-verified, but private storage is blocked because this project repository is public. Owner must create a separate private repository before memory credentials/storage can be configured.
+- No production merge/deploy, provider flag change, secret/key creation or paid resource creation.
+
+---
+
 # Next AI Agent Handoff — Crypto Live Data Network
 
 **Current checkpoint — 2026-12-26**
@@ -1391,3 +1401,22 @@ Next: inspect the exact diff; run JavaScript syntax, frontend regression, full p
 - Render auto-deploy remains disabled; no additional resources or paid services were created.
 - Remaining verification caveats: GitHub Actions runner provisioning prevented automated tests from running; browser/device rendering and actual client asset fetches are not independently confirmed because the available web retrieval client cannot access the Render host. Ask the owner to open the website and hard-refresh, then use request logs to confirm fingerprinted CSS/JS requests if needed.
 - Do not claim CI tests passed. Eight static source checks passed before merge; these are not a substitute for test execution.
+
+
+## Final exact-head CI checkpoint — 2026-12-26
+
+- Latest documented scanner feature head: 74e4fe252f7d6265074b6f79d98927f711c5a99d.
+- Actions runs 51896087946 and 51896083086 both passed: 361 backend tests passed, 5 non-blocking deprecation warnings; 28 frontend tests passed, 0 failed; app.js syntax check passed.
+- The latest tested head includes the coverage contract, unique-asset deduplication, scan completion timestamps, fresh candle-refetch completeness, SQLite job-ID propagation, no-store middleware and the documentation updates.
+- No real provider-backed 10,000-asset scan was run; provider flags remain disabled. SQLite durability still requires an authorized persistent volume. Private AI memory remains blocked until a separate private repo exists.
+
+
+## Current handoff — 26 December 2026
+
+The active integration branch is `feat/whole-market-scanner-main-integration-20261226`, targeting PR #155. It is based on current main and preserves the merged PR #145 coin-detail/Coin-vs-Bitcoin work. PR #143 is the older conflicting draft and is superseded.
+
+The scanner now discovers Binance Spot USDT pairs directly from exchangeInfo + ticker metadata, without calling CoinLore in the scanner job path. It analyzes 15m/1h/4h/1d completed candles, aligns BTC-relative-strength samples by exact close timestamp, uses the configured seven-factor score, and processes up to 1,000 pairs per job in 500-pair batches. Coverage distinguishes discovered, selected, attempted, complete-candle, failed and unscanned pairs. Binance 403/418/429/451 opens a circuit breaker.
+
+The integrated dashboard submits private jobs and polls only while active. The API remains private-mode and provider-flag gated. Both Binance scanner flags remain disabled. Do not enable them or deploy a public scanner until the owner confirms the exposure model and provider-use rights. The current website is public; changing it to owner-private requires explicit owner approval.
+
+Exact-head CI passed on commit ba5ac30be8d15c0603297f5e04c3209f477918c8 (run 51909191248): 441 backend tests, 28 frontend tests, coin-comparison regressions and JavaScript syntax check. After it passes, inspect the mergeability and full diff, then decide whether to merge. Do not merge PR #143. Do not claim a live scan or deployment. Render Free uses ephemeral storage, so SQLite job history/checkpoints can be lost on restart. Historical walk-forward backtesting and multi-job aggregation beyond 1,000 pairs remain incomplete.

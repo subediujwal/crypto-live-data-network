@@ -691,3 +691,43 @@ Implementation branch is draft work only; the live site is unchanged.
 - A prior CI issue was caused by test assertions expecting the old text-search resolver and old error strings; tests were updated to validate exact ID/name/symbol identity and complete-catalogue snapshot consistency rather than weakening production identity checks.
 - The current Render service remains on main, auto-deploy off, with no environment variables and no new deployment. Runtime/browser verification remains outstanding.
 - Public exposure remains blocked pending provider redistribution rights. The existing Basic Auth private-access option is available for an owner-only personal research deployment, but do not silently switch the currently public site to private. Obtain explicit owner choice and required password handling before changing access mode.
+
+## 2026-12-26 — Scanner coverage and privacy hardening
+
+- [x] Emit first-pass measured stages 1–5 and null for unmeasured stages 6–9.
+- [x] Emit full nine-stage coverage for analyze/job reports with monotonicity enforcement and explicit aggregate decision denominator.
+- [x] Deduplicate multiple venue pairs by asset identity, retaining highest-liquidity pair for downstream analysis.
+- [x] Verify final same-venue candle refetch completeness separately from refetch attempt.
+- [x] Apply no-store/no-cache to all private scanner job API paths and test successful and handled error responses.
+- [x] Exact-head CI 94023d8c5ee5af7fd475594507468427b3957ecb: 361 backend tests passed (5 warnings), 28 frontend tests passed, app.js syntax passed.
+- [ ] Run a real provider-backed 10,000-asset scan after owner grants written provider-use permission; no live scan has been performed.
+- [ ] Configure authorized persistent storage if scan-job history must survive Render Free restarts.
+
+
+## Final exact-head CI checkpoint — 2026-12-26
+
+- Latest documented scanner feature head: 74e4fe252f7d6265074b6f79d98927f711c5a99d.
+- Actions runs 51896087946 and 51896083086 both passed: 361 backend tests passed, 5 non-blocking deprecation warnings; 28 frontend tests passed, 0 failed; app.js syntax check passed.
+- The latest tested head includes the coverage contract, unique-asset deduplication, scan completion timestamps, fresh candle-refetch completeness, SQLite job-ID propagation, no-store middleware and the documentation updates.
+- No real provider-backed 10,000-asset scan was run; provider flags remain disabled. SQLite durability still requires an authorized persistent volume. Private AI memory remains blocked until a separate private repo exists.
+
+
+## 2026-12-26 — PR #155 main integration and whole-market scanner
+
+- [x] Rebased scanner work onto the latest main containing merged PR #145; preserve coin-detail and Coin-vs-Bitcoin functionality.
+- [x] Add Binance-native exchangeInfo + 24h ticker pair discovery independent of CoinLore catalogue APIs.
+- [x] Exclude inactive/non-Spot/non-USDT markets, stablecoin bases, identifiable leveraged tokens, malformed symbols and duplicate markets.
+- [x] Preserve missing-ticker pairs in the denominator with explicit unavailable metadata.
+- [x] Analyze completed 15m, 1h, 4h and 1d candles; add exact timestamp-aligned BTC-relative strength and seven-factor 100-point scoring.
+- [x] Process up to 1,000 pairs per job in sequential 500-pair batches with two workers and per-candidate checkpoints.
+- [x] Add measured Binance-native coverage funnel and provider circuit breaker for HTTP 403/418/429/451.
+- [x] Add mobile-responsive private scanner dashboard and active-job-only polling.
+- [x] Exact-head CI passed on PR #155 commit ba5ac30be8d15c0603297f5e04c3209f477918c8: 441 backend tests, 28 frontend tests, coin-comparison regression and JavaScript syntax checks.
+- [ ] Resolve provider terms and decide whether the hosted scanner is owner-private or publicly accessible.
+- [ ] Perform a permitted live scan and verify actual eligible pair count and complete candle coverage.
+- [ ] Complete historical walk-forward backtesting.
+- [ ] Resolve Render Free SQLite restart durability; no paid infrastructure is authorized.
+- [ ] Merge and deploy only after required checks, access-model decision and provider-use clearance.
+- Current PR: https://github.com/subediujwal/crypto-live-data-network/pull/155
+- Previous draft PR #143 is superseded by PR #155 and must not be merged.
+- No live whole-market scan or production deployment has been verified.

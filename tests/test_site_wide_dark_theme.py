@@ -27,4 +27,4 @@ def test_dark_theme_covers_controls_and_content_surfaces():
 
 
 def test_dark_stylesheet_has_a_new_cache_busting_version():
-    assert "/static/styles.css?v=dark-global-20261225" in HTML
+    assert "/static/styles.css?v=whole-market-scanner-20261226" in HTML
