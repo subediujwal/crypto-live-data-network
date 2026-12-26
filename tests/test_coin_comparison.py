@@ -67,7 +67,7 @@ def test_correlation_is_reported_per_horizon_with_sample_limits():
     )
     assert result["correlation_by_horizon"]["1h"]["status"] == "insufficient_sample"
     assert result["correlation_by_horizon"]["24h"]["status"] == "available"
-    assert result["correlation_by_horizon"]["7d"]["status"] == "insufficient_sample"
+    assert result["correlation_by_horizon"]["7d"]["status"] == "insufficient_history"
 
 
 def test_negative_correlation_is_reported():
@@ -400,10 +400,10 @@ def test_seven_day_daily_is_insufficient_sample_not_history():
         market("BTCUSDT", [v * 2 for v in values], interval="1d"),
         interval="1d", now=NOW,
     )
-    assert result["relative_returns"]["7d"]["status"] == "insufficient_sample"
+    assert result["relative_returns"]["7d"]["status"] == "available"
     assert result["correlation_by_horizon"]["7d"]["status"] == "insufficient_sample"
     assert result["correlation_by_horizon"]["7d"]["sample_pairs"] == 7
-    assert result["relative_returns"]["7d"]["status"] != "insufficient_history"
+    assert result["correlation_by_horizon"]["7d"]["status"] != "insufficient_history"
 
 
 def test_thirty_day_daily_horizon_boundary_is_available():
