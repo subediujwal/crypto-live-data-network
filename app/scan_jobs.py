@@ -257,6 +257,7 @@ class ScanJobStore:
         }
         if include_payload:
             output["payload"] = _decode(row["payload_json"], {})
+            output["checkpoint"] = checkpoint
         return output
 
 
@@ -311,10 +312,14 @@ class ScanJobWorker:
             heartbeat_thread = threading.Thread(target=heartbeat_loop, daemon=True)
             heartbeat_thread.start()
             try:
-                self.store.checkpoint(scan_id, {
-                    "schema_version": 1, "current_stage": "analysis_started",
-                }, {"stage":"analysis","completed":0,"total":1})
-                report = self.runner(job.get("payload") or {})
+                checkpoint = job.get("checkpoint") or {"schema_version": 1, "current_stage": "queued"}
+                if checkpoint.get("current_stage") == "queued":
+                    checkpoint = {"schema_version": 1, "current_stage": "scan_discovery"}
+                    self.store.checkpoint(scan_id, checkpoint, {"stage":"scan_discovery","completed":0,"total":1})
+                def save_checkpoint(updated, progress):
+                    if not self.store.checkpoint(scan_id, updated, progress):
+                        raise RuntimeError("Scan job stopped accepting checkpoints.")
+                report = self.runner(job.get("payload") or {}, checkpoint, save_checkpoint)
                 if not isinstance(report, dict):
                     raise ValueError("Scanner returned an invalid report.")
                 if not self.store.finish(scan_id, report):
