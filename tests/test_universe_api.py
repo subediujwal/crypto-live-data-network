@@ -28,7 +28,7 @@ def test_universe_analyze_endpoint_wires_bounded_pipeline_and_preserves_hold(mon
     monkeypatch.setattr(main, "scan_market_universe", lambda **kwargs: scan)
 
     class FakeBinance:
-        def get_server_time_ms(self):
+        def get_server_time_ms(self, *, force_refresh=False):
             return int(datetime.now(timezone.utc).timestamp() * 1000)
 
         def get_klines(self, symbol, interval, limit, *, server_time_ms):
@@ -101,27 +101,42 @@ def test_universe_analyze_endpoint_requires_fresh_trade_for_conditional_decision
     class FakeBinance:
         trade_calls = 0
 
-        def get_server_time_ms(self):
-            return int(datetime.now(timezone.utc).timestamp() * 1000)
+        def __init__(self):
+            self.server_time_calls = []
+            self.klines_calls = []
+            self.shared_payloads = {}
+
+        def get_server_time_ms(self, *, force_refresh=False):
+            value = int(datetime.now(timezone.utc).timestamp() * 1000) + len(self.server_time_calls)
+            self.server_time_calls.append((value, force_refresh))
+            return value
 
         def get_klines(self, symbol, interval, limit, *, server_time_ms):
             now = datetime.now(timezone.utc)
-            received = now.isoformat()
+            self.klines_calls.append(interval)
+            received = (now - timedelta(seconds=90)).isoformat() if self.klines_calls.count(interval) == 1 else now.isoformat()
             close_time = (now - timedelta(seconds=1)).isoformat()
-            return {
-                "exchange": "binance",
-                "symbol": symbol,
-                "timeframe": interval,
-                "source": "Binance Spot",
-                "source_url": "https://api.binance.com/api/v3/klines",
-                "received_at": received,
-                "completion_time_reference": "exchange_server_time",
-                "completion_time_timestamp": datetime.fromtimestamp(server_time_ms / 1000, timezone.utc).isoformat(),
-                "candles": [
-                    {"is_closed": True, "close_time": close_time}
-                    for _ in range(200)
-                ] + [{"is_closed": False, "close_time": now.isoformat()}],
-            }
+            payload = self.shared_payloads.get(interval)
+            if payload is None:
+                payload = {
+                    "exchange": "binance",
+                    "symbol": symbol,
+                    "timeframe": interval,
+                    "source": "Binance Spot",
+                    "source_url": "https://api.binance.com/api/v3/klines",
+                    "received_at": received,
+                    "completion_time_reference": "exchange_server_time",
+                    "completion_time_timestamp": datetime.fromtimestamp(server_time_ms / 1000, timezone.utc).isoformat(),
+                    "candles": [
+                        {"is_closed": True, "close_time": close_time}
+                        for _ in range(200)
+                    ] + [{"is_closed": False, "close_time": now.isoformat()}],
+                }
+                self.shared_payloads[interval] = payload
+            else:
+                payload["received_at"] = received
+                payload["completion_time_timestamp"] = datetime.fromtimestamp(server_time_ms / 1000, timezone.utc).isoformat()
+            return payload
 
         def get_recent_trade(self, symbol, max_age_seconds=30):
             self.trade_calls += 1
@@ -191,6 +206,16 @@ def test_universe_analyze_endpoint_requires_fresh_trade_for_conditional_decision
 
     assert adapter.trade_calls == 1
     assert len(signal_reports) == 1
+    assert adapter.klines_calls == ["1h", "4h", "1d", "1h", "4h", "1d"]
+    assert len(adapter.server_time_calls) == 6
+    assert all(force_refresh is True for _, force_refresh in adapter.server_time_calls)
+    assert len({value for value, _ in adapter.server_time_calls}) == 6
+    assert result["deep_analysis"]["results"][0]["final_verification"]["fresh_candle_refetch"] is True
+    assert all(
+        (datetime.now(timezone.utc) - datetime.fromisoformat(row["received_at"])).total_seconds() < 30
+        for row in signal_reports[0]["timeframes"]
+    )
+    assert all(len(payload["candles"]) == 201 for payload in adapter.shared_payloads.values())
     assert result["decision"]["signal"] == expected_signal
     assert result["decision"]["execution_enabled"] is False
     assert result["decision"]["signal_eligible"] is False
