@@ -7,6 +7,7 @@ It never falls back to Spot or calls per-symbol heavyweight research.
 """
 from __future__ import annotations
 
+from copy import deepcopy
 from datetime import datetime, timezone
 import threading
 from typing import Iterable
@@ -49,7 +50,7 @@ class BinanceFuturesCandleScanner:
         self._weight_used = 0
         self._budget_lock = threading.Lock()
 
-    def _get_json(self, path: str, params: dict | None, weight: int):
+    def _get_json(self, path: str, params: dict | None, weight: int, *, on_reserved=None):
         with self._budget_lock:
             if self._weight_used + weight > self.request_weight_budget:
                 raise FuturesScanBudgetExceeded(
@@ -58,6 +59,11 @@ class BinanceFuturesCandleScanner:
                     f"budget={self.request_weight_budget}."
                 )
             self._weight_used += weight
+            reserved = self._weight_used
+        # Persist reserved weight before network I/O so a process restart cannot
+        # silently reset the scan-wide budget and repeat an unrecorded request.
+        if on_reserved is not None:
+            on_reserved(reserved)
         return self.adapter._get_json(path, params)
 
     @staticmethod
@@ -71,12 +77,20 @@ class BinanceFuturesCandleScanner:
             },
         }
 
-    def _fetch_candles(self, symbol: str, interval: str, server_time_ms: int) -> dict:
+    @staticmethod
+    def _is_provider_halt(exc: Exception) -> bool:
+        status = getattr(exc, "status_code", None)
+        return status in (403, 418, 429, 451) or (
+            isinstance(status, int) and 500 <= status < 600
+        )
+
+    def _fetch_candles(self, symbol: str, interval: str, server_time_ms: int, *, on_reserved=None) -> dict:
         try:
             payload, url = self._get_json(
                 "/fapi/v1/klines",
                 {"symbol": symbol, "interval": interval, "limit": self.candle_limit + 1},
                 self.KLINE_WEIGHT,
+                on_reserved=on_reserved,
             )
             received_at = datetime.now(timezone.utc).isoformat()
             section = self.adapter._closed_candles(
@@ -113,19 +127,78 @@ class BinanceFuturesCandleScanner:
             })
             return result
 
-    def scan(self) -> dict:
-        """Discover the eligible market and collect bounded completed candles.
+    def scan(self, *, checkpoint: dict | None = None, checkpoint_callback=None) -> dict:
+        """Run or resume a bounded scan with durable symbol/timeframe checkpoints.
 
-        This first integration intentionally uses one worker. It ensures the
-        adapter's shared 418/429 cooldown and scan-wide weight budget cannot
-        be raced by concurrent market requests.
+        Reserved request weight is checkpointed before every outbound request.
+        Completed intervals are never fetched again after a worker restart.
+        Provider blocks (403/418/429/451/5xx) are persisted and never retried
+        automatically by a recovered job.
         """
-        self._weight_used = 0
-        generated_at = datetime.now(timezone.utc).isoformat()
-        sections = {}
+        saved = checkpoint.get("futures_scan") if isinstance(checkpoint, dict) else None
+        state = deepcopy(saved) if isinstance(saved, dict) else {}
+        if isinstance(state.get("final_report"), dict):
+            return deepcopy(state["final_report"])
+
+        self._weight_used = max(0, int(state.get("weight_used", 0) or 0))
+        generated_at = state.get("generated_at") or datetime.now(timezone.utc).isoformat()
+        sections = state.get("sections") if isinstance(state.get("sections"), dict) else {}
+        universe = state.get("universe_full") if isinstance(state.get("universe_full"), dict) else None
+        results_by_symbol = state.get("results_by_symbol") if isinstance(state.get("results_by_symbol"), dict) else {}
+        provider_halted = state.get("provider_halted") is True
+        halt_details = state.get("provider_halt_details") if isinstance(state.get("provider_halt_details"), dict) else {}
+        budget_exhausted = state.get("budget_exhausted") is True
+        current_stage = state.get("current_stage", "scan_discovery")
+
+        def persist(stage: str, *, completed: int | None = None, total: int | None = None):
+            state.update({
+                "generated_at": generated_at,
+                "weight_used": self._weight_used,
+                "sections": sections,
+                "universe_full": universe,
+                "results_by_symbol": results_by_symbol,
+                "provider_halted": provider_halted,
+                "provider_halt_details": halt_details,
+                "budget_exhausted": budget_exhausted,
+                "current_stage": stage,
+            })
+            if checkpoint_callback is not None:
+                done = completed if completed is not None else len(results_by_symbol)
+                count = total if total is not None else (len(universe.get("pairs", [])) if isinstance(universe, dict) else 1)
+                checkpoint_callback(
+                    {"schema_version": 1, "current_stage": "futures_scan", "futures_scan": deepcopy(state)},
+                    {"stage": stage, "completed": done, "total": max(1, count)},
+                )
+
+        def reserve_weight(value: int):
+            state["weight_used"] = value
+            persist(current_stage)
+
+        def stop_for_provider(exc: Exception):
+            nonlocal provider_halted, halt_details
+            if self._is_provider_halt(exc):
+                provider_halted = True
+                halt_details = {
+                    "status": getattr(exc, "status_code", None),
+                    "reason": str(exc),
+                    "retry_after": getattr(exc, "retry_after", None),
+                }
+
+        # A previous provider block is terminal for this job. Do not probe the
+        # exchange again after restart because the adapter's cooldown is process-local.
+        if provider_halted:
+            return self._finalize(
+                generated_at, sections, universe, results_by_symbol,
+                halt_details=halt_details, budget_exhausted=budget_exhausted,
+                state=state, persist=persist,
+            )
+
+        # Server time is refreshed on every worker invocation. It is the only
+        # permitted finality reference for new candle requests.
         try:
+            current_stage = "server_time"
             server_payload, server_url = self._get_json(
-                "/fapi/v1/time", None, self.SERVER_TIME_WEIGHT
+                "/fapi/v1/time", None, self.SERVER_TIME_WEIGHT, on_reserved=reserve_weight
             )
             if not isinstance(server_payload, dict):
                 raise BinanceFuturesResearchError("Invalid Binance server-time response.")
@@ -142,81 +215,144 @@ class BinanceFuturesCandleScanner:
                 "server_time_ms": server_time_ms,
                 "age_ms_at_receipt": server_age_ms,
             }
+            persist("scan_discovery")
         except (BinanceFuturesResearchError, FuturesScanBudgetExceeded) as exc:
+            stop_for_provider(exc)
             sections["server_time"] = self._error_status(exc)
-            return self._result(
-                generated_at, sections, None, None,
-                status="unavailable", error="Fresh Binance server time is required to prove candle finality.",
+            if isinstance(exc, FuturesScanBudgetExceeded):
+                budget_exhausted = True
+            persist("scan_discovery")
+            return self._finalize(
+                generated_at, sections, universe, results_by_symbol,
+                halt_details=halt_details, budget_exhausted=budget_exhausted,
+                state=state, persist=persist,
+                error="Fresh Binance server time is required to prove candle finality.",
             )
 
-        try:
-            exchange_info, exchange_url = self._get_json(
-                "/fapi/v1/exchangeInfo", None, self.EXCHANGE_INFO_WEIGHT
-            )
-            if not isinstance(exchange_info, dict) or not isinstance(exchange_info.get("symbols"), list):
-                raise BinanceFuturesResearchError("Invalid Binance Futures exchangeInfo response.")
-            sections["exchange_info"] = {
-                "status": "available", "source": self.adapter.source,
-                "source_url": exchange_url, "market_rows": len(exchange_info["symbols"]),
-            }
-        except (BinanceFuturesResearchError, FuturesScanBudgetExceeded) as exc:
-            sections["exchange_info"] = self._error_status(exc)
-            return self._result(
-                generated_at, sections, None, None,
-                status="unavailable", error="Futures contract discovery failed; no market scan was attempted.",
-            )
+        # Reuse the original ranked universe on resume, but never trust its old
+        # ticker freshness beyond the configured age window.
+        if universe is None:
+            try:
+                current_stage = "exchange_info"
+                exchange_info, exchange_url = self._get_json(
+                    "/fapi/v1/exchangeInfo", None, self.EXCHANGE_INFO_WEIGHT, on_reserved=reserve_weight
+                )
+                if not isinstance(exchange_info, dict) or not isinstance(exchange_info.get("symbols"), list):
+                    raise BinanceFuturesResearchError("Invalid Binance Futures exchangeInfo response.")
+                sections["exchange_info"] = {
+                    "status": "available", "source": self.adapter.source,
+                    "source_url": exchange_url, "market_rows": len(exchange_info["symbols"]),
+                }
+                persist("scan_discovery")
 
-        try:
-            tickers, ticker_url = self._get_json(
-                "/fapi/v1/ticker/24hr", None, self.ALL_TICKERS_WEIGHT
-            )
-            if not isinstance(tickers, list):
-                raise BinanceFuturesResearchError("Invalid Binance Futures 24-hour ticker response.")
-            sections["tickers_24h"] = {
-                "status": "available", "source": self.adapter.source,
-                "source_url": ticker_url, "ticker_rows": len(tickers),
-            }
-        except (BinanceFuturesResearchError, FuturesScanBudgetExceeded) as exc:
-            sections["tickers_24h"] = self._error_status(exc)
-            return self._result(
-                generated_at, sections, None, None,
-                status="unavailable", error="Futures ticker retrieval failed; no liquidity-ranked scan was attempted.",
-            )
+                current_stage = "tickers_24h"
+                tickers, ticker_url = self._get_json(
+                    "/fapi/v1/ticker/24hr", None, self.ALL_TICKERS_WEIGHT, on_reserved=reserve_weight
+                )
+                if not isinstance(tickers, list):
+                    raise BinanceFuturesResearchError("Invalid Binance Futures 24-hour ticker response.")
+                sections["tickers_24h"] = {
+                    "status": "available", "source": self.adapter.source,
+                    "source_url": ticker_url, "ticker_rows": len(tickers),
+                }
+                universe = discover_usdm_perpetual_pairs(
+                    exchange_info, tickers, server_time_ms=server_time_ms,
+                    max_pairs=self.max_pairs, max_ticker_age_ms=self.max_ticker_age_ms,
+                )
+                sections["universe"] = {
+                    "status": universe["status"], "counts": universe["counts"],
+                    "coverage": universe["coverage"], "rejection_counts": universe["rejection_counts"],
+                }
+                persist("candle_collection", completed=0, total=len(universe["pairs"]))
+            except (BinanceFuturesResearchError, FuturesScanBudgetExceeded, TypeError, ValueError) as exc:
+                stop_for_provider(exc)
+                sections[current_stage] = self._error_status(exc)
+                if isinstance(exc, FuturesScanBudgetExceeded):
+                    budget_exhausted = True
+                persist("scan_discovery")
+                return self._finalize(
+                    generated_at, sections, universe, results_by_symbol,
+                    halt_details=halt_details, budget_exhausted=budget_exhausted,
+                    state=state, persist=persist,
+                    error="Futures discovery failed; no unvalidated market scan was attempted.",
+                )
+        else:
+            # Re-evaluate the original ticker timestamps against fresh server time.
+            for market in universe.get("pairs", []):
+                stamp = market.get("ticker_close_time_ms")
+                age = server_time_ms - stamp if isinstance(stamp, int) else None
+                market["ticker_age_ms"] = age
+                if age is None or age < -5_000 or age > self.max_ticker_age_ms:
+                    market["ticker_status"] = "stale"
 
-        try:
-            universe = discover_usdm_perpetual_pairs(
-                exchange_info, tickers, server_time_ms=server_time_ms,
-                max_pairs=self.max_pairs,
-                max_ticker_age_ms=self.max_ticker_age_ms,
-            )
-        except (TypeError, ValueError) as exc:
-            sections["universe"] = self._error_status(exc)
-            return self._result(
-                generated_at, sections, None, None,
-                status="unavailable", error="Futures universe validation failed.",
-            )
-        sections["universe"] = {
-            "status": universe["status"],
-            "counts": universe["counts"],
-            "coverage": universe["coverage"],
-            "rejection_counts": universe["rejection_counts"],
-        }
-
-        results = []
-        for market in universe["pairs"]:
+        results = results_by_symbol
+        pairs = universe.get("pairs", []) if isinstance(universe, dict) else []
+        total_pairs = len(pairs)
+        for market_index, market in enumerate(pairs):
             symbol = market["symbol"]
-            interval_results = {}
+            existing = results.get(symbol) if isinstance(results.get(symbol), dict) else {}
+            interval_results = existing.get("candles") if isinstance(existing.get("candles"), dict) else {}
+            interval_results = dict(interval_results)
             for interval in self.INTERVALS:
-                if market["ticker_status"] != "fresh":
+                if interval in interval_results:
+                    continue
+                if provider_halted:
                     interval_results[interval] = {
-                        "status": "not_requested_ticker_unavailable",
-                        "interval": interval,
+                        "status": "not_requested_provider_halted", "interval": interval,
+                        "data": None, "error": {"message": "Provider circuit breaker is open; no further requests were sent."},
+                    }
+                elif budget_exhausted:
+                    interval_results[interval] = {
+                        "status": "not_requested_budget_exhausted", "interval": interval,
+                        "data": None, "error": {"message": "Scan-wide request-weight budget was exhausted."},
+                    }
+                elif market.get("ticker_status") != "fresh":
+                    interval_results[interval] = {
+                        "status": "not_requested_ticker_unavailable", "interval": interval,
                         "data": None,
-                        "error": {"message": "A fresh 24-hour Futures ticker is required before requesting candles for liquidity ranking."},
+                        "error": {"message": "A fresh 24-hour Futures ticker is required before candle collection."},
                     }
                 else:
-                    interval_results[interval] = self._fetch_candles(symbol, interval, server_time_ms)
-            results.append({
+                    current_stage = f"candles_{symbol}_{interval}"
+                    try:
+                        interval_results[interval] = self._fetch_candles(
+                            symbol, interval, server_time_ms, on_reserved=reserve_weight
+                        )
+                    except Exception as exc:
+                        # The adapter's expected upstream errors are handled in
+                        # _fetch_candles; this guard preserves the job checkpoint.
+                        interval_results[interval] = {
+                            "status": "unavailable", "interval": interval, "data": None,
+                            "error": {"message": str(exc), "upstream_status": getattr(exc, "status_code", None)},
+                        }
+                        stop_for_provider(exc)
+                    section = interval_results[interval]
+                    error = section.get("error") if isinstance(section, dict) else None
+                    upstream_status = error.get("upstream_status") if isinstance(error, dict) else None
+                    if upstream_status in (403, 418, 429, 451) or (
+                        isinstance(upstream_status, int) and 500 <= upstream_status < 600
+                    ):
+                        provider_halted = True
+                        halt_details = {
+                            "status": upstream_status,
+                            "reason": error.get("message"),
+                            "retry_after": error.get("retry_after"),
+                        }
+                    if section.get("status") == "not_requested_budget_exhausted":
+                        budget_exhausted = True
+
+                results[symbol] = {
+                    "symbol": symbol,
+                    "base_asset": market["base_asset"],
+                    "quote_asset": market["quote_asset"],
+                    "liquidity_rank": market["liquidity_rank"],
+                    "quote_volume_24h": market["quote_volume_24h"],
+                    "ticker_status": market["ticker_status"],
+                    "candles": interval_results,
+                }
+                persist("candle_collection", completed=market_index, total=total_pairs)
+
+            results[symbol] = {
                 "symbol": symbol,
                 "base_asset": market["base_asset"],
                 "quote_asset": market["quote_asset"],
@@ -224,32 +360,52 @@ class BinanceFuturesCandleScanner:
                 "quote_volume_24h": market["quote_volume_24h"],
                 "ticker_status": market["ticker_status"],
                 "candles": interval_results,
-            })
+            }
+            persist("candle_collection", completed=market_index + 1, total=total_pairs)
 
-        requested = len(results) * len(self.INTERVALS)
-        completed = sum(
-            section.get("status") == "available"
-            for row in results for section in row["candles"].values()
+        return self._finalize(
+            generated_at, sections, universe, results,
+            halt_details=halt_details, budget_exhausted=budget_exhausted,
+            state=state, persist=persist,
         )
-        partial = sum(
-            section.get("status") == "partial"
-            for row in results for section in row["candles"].values()
-        )
-        unavailable = sum(
-            section.get("status") == "unavailable"
-            for row in results for section in row["candles"].values()
-        )
-        budget_skipped = sum(
-            section.get("status") == "not_requested_budget_exhausted"
-            for row in results for section in row["candles"].values()
-        )
-        ticker_skipped = sum(
-            section.get("status") == "not_requested_ticker_unavailable"
-            for row in results for section in row["candles"].values()
-        )
+
+    def _finalize(self, generated_at, sections, universe, results_by_symbol, *,
+                  halt_details, budget_exhausted, state, persist, error=None):
+        ordered_results = []
+        pairs = universe.get("pairs", []) if isinstance(universe, dict) else []
+        for market in pairs:
+            symbol = market.get("symbol")
+            if symbol in results_by_symbol:
+                ordered_results.append(results_by_symbol[symbol])
+            else:
+                ordered_results.append({
+                    "symbol": symbol,
+                    "base_asset": market.get("base_asset"),
+                    "quote_asset": market.get("quote_asset"),
+                    "liquidity_rank": market.get("liquidity_rank"),
+                    "quote_volume_24h": market.get("quote_volume_24h"),
+                    "ticker_status": market.get("ticker_status"),
+                    "candles": {
+                        interval: {
+                            "status": "not_requested_provider_halted" if halt_details else "not_requested_budget_exhausted",
+                            "interval": interval, "data": None,
+                            "error": {"message": "Provider circuit breaker is open." if halt_details else "Request-weight budget exhausted."},
+                        }
+                        for interval in self.INTERVALS
+                    },
+                })
+        requested = len(pairs) * len(self.INTERVALS)
+        all_sections = [section for row in ordered_results for section in row["candles"].values()]
+        completed = sum(section.get("status") == "available" for section in all_sections)
+        partial = sum(section.get("status") == "partial" for section in all_sections)
+        unavailable = sum(section.get("status") == "unavailable" for section in all_sections)
+        budget_skipped = sum(section.get("status") == "not_requested_budget_exhausted" for section in all_sections)
+        ticker_skipped = sum(section.get("status") == "not_requested_ticker_unavailable" for section in all_sections)
+        provider_skipped = sum(section.get("status") == "not_requested_provider_halted" for section in all_sections)
         scan_status = (
-            "complete" if completed == requested and not universe["coverage"]["is_partial"]
-            else "partial" if completed or partial else "unavailable"
+            "complete" if requested and completed == requested and not universe["coverage"]["is_partial"]
+            else "partial" if completed or partial
+            else "unavailable"
         )
         sections["candles"] = {
             "status": scan_status,
@@ -260,12 +416,23 @@ class BinanceFuturesCandleScanner:
             "unavailable_symbol_interval_pairs": unavailable,
             "budget_skipped_symbol_interval_pairs": budget_skipped,
             "ticker_unavailable_symbol_interval_pairs": ticker_skipped,
+            "provider_halted_symbol_interval_pairs": provider_skipped,
             "finality_reference": "binance_server_time",
+            "provider_circuit_breaker": {
+                "halted": bool(halt_details),
+                "upstream_status": halt_details.get("status"),
+                "reason": halt_details.get("reason"),
+                "retry_after": halt_details.get("retry_after"),
+            },
         }
-        return self._result(
-            generated_at, sections, universe, results, status=scan_status,
-            error=None if completed else "No completed candle sets were collected.",
+        report = self._result(
+            generated_at, sections, universe, ordered_results,
+            status=scan_status,
+            error=error or (None if completed else "No completed candle sets were collected."),
         )
+        state["final_report"] = deepcopy(report)
+        persist("completed", completed=len(ordered_results), total=max(1, len(ordered_results)))
+        return report
 
     def _result(self, generated_at: str, sections: dict, universe, results,
                 *, status: str, error: str | None) -> dict:
