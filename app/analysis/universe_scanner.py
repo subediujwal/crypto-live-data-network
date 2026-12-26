@@ -66,8 +66,9 @@ def screen_spot_universe(
     Asset identity is matched by a unique base-asset symbol only after duplicate
     symbols have been removed from the catalogue. Exchange market metadata must
     independently confirm a TRADING spot pair against the requested quote asset.
-    A fresh collection timestamp and a fresh per-asset source timestamp are
-    mandatory. The output is a screening result, not a technical signal.
+    The venue snapshot and asset-identity receipt timestamp must both be fresh.
+    Market cap is optional unless a minimum-cap threshold is requested. The
+    output is a screening result, not a technical signal.
     """
     if not isinstance(venue, str) or not venue.strip():
         raise ValueError("venue is required")
@@ -95,8 +96,15 @@ def screen_spot_universe(
     counts = {
         "assets_requested": 0,
         "assets_with_valid_identity": 0,
+        "invalid_asset_rows": 0,
         "duplicate_asset_ids": 0,
         "ambiguous_asset_symbols": 0,
+        "ambiguous_asset_rows": 0,
+        "asset_symbols_with_spot_pair": 0,
+        "asset_symbols_without_spot_pair": 0,
+        "invalid_market_rows": 0,
+        "duplicate_market_symbols": 0,
+        "invalid_ticker_rows": 0,
         "stablecoins_excluded": 0,
         "stale_or_untimestamped_assets": 0,
         "tradable_spot_markets": 0,
@@ -123,6 +131,7 @@ def screen_spot_universe(
         symbol = row.get("symbol")
         if not all(isinstance(value, (str, int)) and not isinstance(value, bool) and str(value).strip()
                    for value in (asset_id, name, symbol)):
+            counts["invalid_asset_rows"] += 1
             continue
         asset_id = str(asset_id).strip()
         symbol = str(symbol).strip().upper()
@@ -135,6 +144,7 @@ def screen_spot_universe(
 
     ambiguous = {symbol for symbol, rows in by_symbol.items() if len(rows) != 1}
     counts["ambiguous_asset_symbols"] = len(ambiguous)
+    counts["ambiguous_asset_rows"] = sum(len(by_symbol[symbol]) for symbol in ambiguous)
     for symbol in excluded:
         if symbol in by_symbol:
             counts["stablecoins_excluded"] += len(by_symbol[symbol])
@@ -148,6 +158,7 @@ def screen_spot_universe(
         base = market.get("baseAsset")
         quote_market = market.get("quoteAsset")
         if not all(isinstance(value, str) and value.strip() for value in (symbol, base, quote_market)):
+            counts["invalid_market_rows"] += 1
             continue
         if quote_market.strip().upper() != quote:
             continue
@@ -161,12 +172,21 @@ def screen_spot_universe(
             duplicate_markets.add(market_symbol)
             continue
         market_by_symbol[market_symbol] = market
+    counts["duplicate_market_symbols"] = len(duplicate_markets)
     counts["tradable_spot_markets"] = len(market_by_symbol)
+    matched_bases = {
+        str(market.get("baseAsset", "")).strip().upper()
+        for market in market_by_symbol.values()
+    }
+    eligible_asset_symbols = set(by_symbol) - ambiguous - excluded
+    counts["asset_symbols_with_spot_pair"] = len(eligible_asset_symbols & matched_bases)
+    counts["asset_symbols_without_spot_pair"] = len(eligible_asset_symbols - matched_bases)
 
     ticker_rows: dict[str, dict] = {}
     duplicate_tickers: set[str] = set()
     for ticker in tickers or []:
         if not isinstance(ticker, dict) or not isinstance(ticker.get("symbol"), str):
+            counts["invalid_ticker_rows"] += 1
             continue
         symbol = ticker["symbol"].strip().upper()
         if not symbol:
