@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+
 from app import main
 
 
@@ -25,9 +27,12 @@ def test_universe_analyze_endpoint_wires_bounded_pipeline_and_preserves_hold(mon
 
     class FakeBinance:
         def get_server_time_ms(self):
-            return 1_798_000_000_000
+            return int(datetime.now(timezone.utc).timestamp() * 1000)
 
         def get_klines(self, symbol, interval, limit, *, server_time_ms):
+            now = datetime.now(timezone.utc)
+            received = now.isoformat()
+            close_time = (now - timedelta(seconds=1)).isoformat()
             return {
                 "exchange": "binance",
                 "symbol": symbol,
@@ -103,23 +108,24 @@ def test_universe_analyze_endpoint_requires_fresh_trade_for_conditional_decision
                 "timeframe": interval,
                 "source": "Binance Spot",
                 "source_url": "https://api.binance.com/api/v3/klines",
-                "received_at": "2026-12-26T00:00:00+00:00",
+                "received_at": received,
                 "completion_time_reference": "exchange_server_time",
-                "completion_time_timestamp": "2026-12-26T00:00:00+00:00",
+                "completion_time_timestamp": datetime.fromtimestamp(server_time_ms / 1000, timezone.utc).isoformat(),
                 "candles": [
-                    {"is_closed": True, "close_time": "2026-12-25T23:59:59+00:00"}
+                    {"is_closed": True, "close_time": close_time}
                     for _ in range(200)
-                ] + [{"is_closed": False, "close_time": "2026-12-26T01:00:00+00:00"}],
+                ] + [{"is_closed": False, "close_time": now.isoformat()}],
             }
 
         def get_recent_trade(self, symbol, max_age_seconds=30):
             self.trade_calls += 1
+            now = datetime.now(timezone.utc).isoformat()
             return {
                 "exchange": "binance",
                 "symbol": symbol,
                 "price": "90000",
-                "source_timestamp": "2026-12-26T00:00:00+00:00",
-                "received_at": "2026-12-26T00:00:00+00:00",
+                "source_timestamp": now,
+                "received_at": now,
                 "data_status": "verified_recent_trade",
                 "live_verified": True,
                 "source": "Binance Spot",
