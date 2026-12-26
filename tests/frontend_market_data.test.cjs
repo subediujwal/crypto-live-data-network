@@ -282,12 +282,12 @@ test("coin directory opens profiles in a new tab and profiles render daily OHLCV
 
 test("coin drawer only requests a signal for the exact verified CoinLore ID, symbol and canonical name", async () => {
   const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
-  const start = drawer.indexOf("async function resolveVerifiedSignalPair(");
+  const start = drawer.indexOf("const verifiedSignalAssetNames");
   const end = drawer.indexOf("\nasync function load(id,n)", start);
   assert.notEqual(start, -1);
   assert.notEqual(end, -1);
   const requests = [];
-  const resolver = vm.runInNewContext("(" + drawer.slice(start, end) + ")", {
+  const resolver = vm.runInNewContext(drawer.slice(start, end) + "; resolveVerifiedSignalPair", {
     URLSearchParams,
     get: async url => {
       requests.push(url);
@@ -305,9 +305,9 @@ test("coin drawer only requests a signal for the exact verified CoinLore ID, sym
 
 test("coin drawer refuses incomplete or ambiguous CoinLore symbol search results for signals", async () => {
   const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
-  const start = drawer.indexOf("async function resolveVerifiedSignalPair(");
+  const start = drawer.indexOf("const verifiedSignalAssetNames");
   const end = drawer.indexOf("\nasync function load(id,n)", start);
-  const ambiguous = vm.runInNewContext("(" + drawer.slice(start, end) + ")", {
+  const ambiguous = vm.runInNewContext(drawer.slice(start, end) + "; resolveVerifiedSignalPair", {
     URLSearchParams,
     get: async () => ({ coins: [
       { id: "48543", symbol: "SOL", name: "Solana" },
@@ -315,7 +315,7 @@ test("coin drawer refuses incomplete or ambiguous CoinLore symbol search results
     ] }),
   });
   assert.equal(await ambiguous("48543", { id: "48543", symbol: "SOL", name: "Solana" }), "SOLUSDT", "canonical ID/name/symbol stays valid when another asset shares the ticker");
-  const fullPage = vm.runInNewContext("(" + drawer.slice(start, end) + ")", {
+  const fullPage = vm.runInNewContext(drawer.slice(start, end) + "; resolveVerifiedSignalPair", {
     URLSearchParams,
     get: async () => ({ coins: Array.from({length:20}, (_,i)=>({id:String(i),symbol:"SOL",name:"Solana"})) }),
   });
@@ -500,7 +500,7 @@ test("coin drawer resolves exact name plus ticker and rejects a ticker-only fals
   const end = drawer.indexOf("async function openFromRow", start);
   assert.notEqual(start, -1);
   assert.notEqual(end, -1);
-  const resolver = vm.runInNewContext("(" + drawer.slice(start, end) + ")", {
+  const resolver = vm.runInNewContext(drawer.slice(start, end) + "; resolveVerifiedSignalPair", {
     URLSearchParams,
     get: async () => ({ coins: [
       { id: "101", symbol: "ABC", name: "Alpha Blockchain" },
@@ -516,7 +516,7 @@ test("coin drawer allows a unique exact symbol only when provider name is absent
   const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
   const start = drawer.indexOf("async function resolveCoinLoreId(");
   const end = drawer.indexOf("async function openFromRow", start);
-  const resolver = vm.runInNewContext("(" + drawer.slice(start, end) + ")", {
+  const resolver = vm.runInNewContext(drawer.slice(start, end) + "; resolveVerifiedSignalPair", {
     URLSearchParams,
     get: async () => ({ coins: [{ id: "303", symbol: "XYZ", name: "Example Token" }] }),
   });
