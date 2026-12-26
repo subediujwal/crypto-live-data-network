@@ -1,6 +1,6 @@
-# Durable scan jobs
+# SQLite-backed scanner jobs
 
-Status: **implemented in PR draft; local code and CI verification pending**.
+Status: **implemented in draft PR; exact-head CI for the latest no-store hardening is pending**.
 
 The synchronous endpoints remain unchanged:
 - `POST /api/v1/research/universe/scan`
@@ -20,7 +20,7 @@ The implementation uses Python's standard-library `sqlite3`; it adds no Redis, C
 
 **Render persistence gate:** the default Render filesystem is ephemeral. Before relying on job records across a deploy or instance replacement, the owner must configure `SCAN_JOB_DB_PATH` to a path on an already-authorized persistent disk and verify that path in the running service. No disk was created or attached by this change. Without persistent storage, SQLite records can be lost when the Render instance is replaced. Do not claim production durability until this is resolved.
 
-The worker is deliberately single-process and single-instance. Do not scale this service to multiple instances with this design: SQLite does not provide the cross-instance lease required to prevent duplicate workers.
+The worker is deliberately in-process and intended for one Render instance. Do not scale this service to multiple instances with this design: SQLite does not provide a cross-instance lease or shared worker coordination. The SQLite file is not encrypted at rest by this application.
 
 ## Data model
 
@@ -61,3 +61,8 @@ Before merge/deploy:
 6. Run a bounded read-only smoke test after explicit deployment authorization.
 
 No production deployment, provider enablement, or automated trading is authorized by this implementation.
+
+
+## Private response caching
+
+All /api/v1/scanner/* responses are wrapped by a path-scoped middleware that overwrites Cache-Control and Pragma with no-store/no-cache. This includes successful status/result responses and handled authentication, hidden-route, validation, CORS and request-budget responses. Unhandled server-level 500 behavior is not claimed because the framework's outer server-error middleware can generate the response outside this path wrapper. The route-level tests verify no-store for successful job responses and auth/public-mode errors.
