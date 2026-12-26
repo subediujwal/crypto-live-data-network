@@ -63,9 +63,9 @@ class CoinResearchResponse(BaseModel):
     schema_version: str
     asset_id: str
     source: str
-    source_url: str
-    requested_at: str
-    received_at: str
+    source_url: str | None = None
+    requested_at: str | None = None
+    received_at: str | None = None
     data_status: str
     live_verified: bool
     available_sections: list[str]
