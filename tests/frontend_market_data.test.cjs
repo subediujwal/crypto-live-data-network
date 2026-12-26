@@ -560,6 +560,16 @@ test("coin drawer requires backend signal_eligible true before showing condition
 });
 
 
+test("Top 100, homepage leaders and global directory rows are intercepted by the drawer before legacy navigation", () => {
+  const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
+  assert.match(drawer, /document\.addEventListener\("click",onClick,true\)/);
+  assert.match(drawer, /e\.target\.closest\("\[data-coin-id\],\[data-home-asset\],\[data-asset-id\]"\)/);
+  assert.match(drawer, /e\.stopImmediatePropagation\(\);openFromRow\(row\)/);
+  assert.match(drawer, /const id=await resolveCoinLoreId\(details\)/);
+  assert.match(source, /data-coin-id=/);
+  assert.match(source, /data-home-asset=/);
+});
+
 test("CoinPaprika provider slug resolves through the complete CoinLore identity catalogue", async () => {
   const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
   const start = drawer.indexOf("async function resolveCoinLoreId(");
