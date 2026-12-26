@@ -1,0 +1,218 @@
+from types import SimpleNamespace
+
+import pytest
+from fastapi import HTTPException
+from starlette.responses import Response
+
+import app.main as main
+
+
+def _request(headers=None):
+    return SimpleNamespace(headers=headers or {})
+
+
+def _call_route(request=None, response=None, **overrides):
+    values = {
+        "max_pairs": 50,
+        "candle_limit": 100,
+        "request_weight_budget": 342,
+        "benchmark_symbol": "BTCUSDT",
+    }
+    values.update(overrides)
+    return main.create_usdm_futures_scanner_job(
+        request or _request(),
+        response or Response(),
+        **values,
+    )
+
+
+def test_futures_scan_route_is_hidden_in_public_mode(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_SCAN_ENABLED", True)
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_DATA_USE_CLEARED", True)
+    monkeypatch.setattr(main, "_ensure_scan_job_worker", lambda: (_ for _ in ()).throw(AssertionError("must not start worker")))
+    with pytest.raises(HTTPException) as error:
+        _call_route()
+    assert error.value.status_code == 404
+
+
+def test_futures_scan_route_stays_disabled_without_both_explicit_gates(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_SCAN_ENABLED", True)
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_DATA_USE_CLEARED", False)
+    monkeypatch.setattr(main, "_ensure_scan_job_worker", lambda: (_ for _ in ()).throw(AssertionError("must not start worker")))
+    with pytest.raises(HTTPException) as error:
+        _call_route()
+    assert error.value.status_code == 503
+    assert error.value.detail["live_scan_performed"] is False
+
+
+def test_futures_scan_route_queues_private_job_with_bounded_payload(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_SCAN_ENABLED", True)
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_DATA_USE_CLEARED", True)
+
+    class Store:
+        def __init__(self):
+            self.payload = None
+            self.request_key = None
+
+        def create_or_get(self, payload, request_key=None):
+            self.payload = payload
+            self.request_key = request_key
+            return {"scan_id": "12345678-1234-1234-1234-123456789abc", "state": "queued"}, True
+
+    class Worker:
+        notified = False
+
+        def notify(self):
+            self.notified = True
+
+    store, worker = Store(), Worker()
+    monkeypatch.setattr(main, "_ensure_scan_job_worker", lambda: (store, worker))
+    response = Response()
+    result = _call_route(
+        request=_request({"Idempotency-Key": "futures-scan-001"}),
+        response=response,
+        max_pairs=100,
+        candle_limit=100,
+        request_weight_budget=642,
+        benchmark_symbol="btcusdt",
+    )
+
+    assert result["created"] is True
+    assert result["status_url"] == "/api/v1/scanner/scans/12345678-1234-1234-1234-123456789abc"
+    assert store.payload == {
+        "scanner_type": "binance_usdm_futures",
+        "max_pairs": 100,
+        "candle_limit": 100,
+        "request_weight_budget": 642,
+        "benchmark_symbol": "BTCUSDT",
+    }
+    assert store.request_key == "binance_usdm_futures:futures-scan-001"
+    assert worker.notified is True
+    assert response.headers["Cache-Control"] == "no-store"
+
+
+@pytest.mark.parametrize("benchmark", ["BTCUSD", "BTCUSDT;DROP", "BTCUSDT/ETHUSDT"])
+def test_futures_scan_route_rejects_invalid_benchmark_symbol(monkeypatch, benchmark):
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_SCAN_ENABLED", True)
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_DATA_USE_CLEARED", True)
+    monkeypatch.setattr(main, "_ensure_scan_job_worker", lambda: (_ for _ in ()).throw(AssertionError("must not start worker")))
+    with pytest.raises(HTTPException) as error:
+        _call_route(benchmark_symbol=benchmark)
+    assert error.value.status_code == 422
+
+
+def test_durable_worker_dispatches_futures_payload_to_private_runner(monkeypatch):
+    captured = {}
+    expected = {"scanner_type": "binance_usdm_futures", "status": "partial"}
+
+    def fake_runner(payload, checkpoint, save_checkpoint, *, adapter):
+        captured.update(payload=payload, checkpoint=checkpoint, callback=save_checkpoint, adapter=adapter)
+        return expected
+
+    monkeypatch.setattr(main, "run_usdm_futures_scan_job", fake_runner)
+    payload = {"scanner_type": "binance_usdm_futures", "max_pairs": 50}
+    checkpoint = {"schema_version": 1}
+    callback = lambda *_: None
+    result = main._run_durable_scan_job(payload, checkpoint, callback)
+    assert result is expected
+    assert captured == {
+        "payload": payload,
+        "checkpoint": checkpoint,
+        "callback": callback,
+        "adapter": main.binance_futures_research_adapter,
+    }
+
+
+def test_durable_worker_preserves_existing_spot_job_dispatch(monkeypatch):
+    expected = {"status": "complete"}
+    captured = {}
+
+    def fake_spot(**kwargs):
+        captured.update(kwargs)
+        return expected
+
+    monkeypatch.setattr(main, "_analyze_market_universe_impl", fake_spot)
+    payload = {
+        "quote_asset": "USDT",
+        "min_quote_volume": 1_000_000,
+        "max_deep_candidates": 100,
+        "universe_limit": 500,
+    }
+    checkpoint = {"schema_version": 1}
+    callback = lambda *_: None
+    result = main._run_durable_scan_job(payload, checkpoint, callback)
+    assert result is expected
+    assert captured["quote_asset"] == "USDT"
+    assert captured["job_checkpoint"] is checkpoint
+    assert captured["checkpoint_callback"] is callback
+
+
+
+def test_futures_job_status_and_result_are_hidden_when_data_use_gate_is_revoked(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_SCAN_ENABLED", False)
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_DATA_USE_CLEARED", False)
+
+    class Store:
+        def latest(self):
+            return {"scan_id": "12345678-1234-1234-1234-123456789abc", "scanner_type": "binance_usdm_futures"}
+
+        def get(self, scan_id):
+            return {"scan_id": scan_id, "scanner_type": "binance_usdm_futures"}
+
+        def get_result(self, scan_id):
+            raise AssertionError("result must not be read after data-use gate is revoked")
+
+    monkeypatch.setattr(main, "_ensure_scan_job_worker", lambda: (Store(), object()))
+    with pytest.raises(HTTPException) as latest_error:
+        main.get_latest_scanner_job(Response())
+    assert latest_error.value.status_code == 404
+
+    with pytest.raises(HTTPException) as status_error:
+        main.get_scanner_job("12345678-1234-1234-1234-123456789abc", Response())
+    assert status_error.value.status_code == 404
+
+    with pytest.raises(HTTPException) as result_error:
+        main.get_scanner_job_result("12345678-1234-1234-1234-123456789abc")
+    assert result_error.value.status_code == 404
+
+
+def test_spot_job_status_remains_available_when_futures_gate_is_off(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_SCAN_ENABLED", False)
+    monkeypatch.setattr(main, "BINANCE_USDM_FUTURES_DATA_USE_CLEARED", False)
+
+    class Store:
+        def latest(self):
+            return {"scan_id": "12345678-1234-1234-1234-123456789abc", "scanner_type": "spot"}
+
+    monkeypatch.setattr(main, "_ensure_scan_job_worker", lambda: (Store(), object()))
+    result = main.get_latest_scanner_job(Response())
+    assert result["scanner_type"] == "spot"
+
+
+
+def test_cors_allows_private_futures_job_headers_only_for_existing_dashboard_origins():
+    cors = next(item for item in main.app.user_middleware if item.cls.__name__ == "CORSMiddleware")
+    assert "POST" in cors.kwargs["allow_methods"]
+    assert "Authorization" in cors.kwargs["allow_headers"]
+    assert "Idempotency-Key" in cors.kwargs["allow_headers"]
+    assert set(cors.kwargs["allow_origins"]) == {
+        "https://new-research-market-dashboard.onrender.com",
+        "http://localhost:5173",
+    }
+
+
+def test_scanner_idempotency_keys_are_scoped_by_scanner_type():
+    spot = main._namespaced_scanner_request_key("spot", "same-key")
+    futures = main._namespaced_scanner_request_key("binance_usdm_futures", "same-key")
+    assert spot == "spot:same-key"
+    assert futures == "binance_usdm_futures:same-key"
+    assert spot != futures
+    assert main._namespaced_scanner_request_key("spot", None) is None
+    with pytest.raises(ValueError):
+        main._namespaced_scanner_request_key("unknown", "same-key")

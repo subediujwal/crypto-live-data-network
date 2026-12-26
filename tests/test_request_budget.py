@@ -230,3 +230,22 @@ def test_durable_scanner_job_budget_is_private_post_only_and_allows_one_retry(mo
     assert middleware._rule_for("/api/v1/scanner/scan", "POST") is None
     monkeypatch.setenv("APP_ACCESS_MODE", "private")
     assert middleware._rule_for("/api/v1/scanner/scan", "POST") == rule
+
+
+
+def test_spot_and_futures_durable_scans_share_the_same_private_budget(monkeypatch):
+    rules = [rule for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS if rule.name == "durable-scanner-job"]
+    assert {rule.path for rule in rules} == {
+        "/api/v1/scanner/scan",
+        "/api/v1/scanner/futures/scan",
+    }
+    assert all(rule.limit == 2 and rule.window_seconds == 300 for rule in rules)
+    assert all(rule.methods == ("POST",) and rule.exact and rule.private_only for rule in rules)
+
+    middleware = GlobalRequestBudgetMiddleware(_app())
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    spot = next(rule for rule in rules if rule.path == "/api/v1/scanner/scan")
+    futures = next(rule for rule in rules if rule.path == "/api/v1/scanner/futures/scan")
+    assert middleware._consume(spot)[0] is True
+    assert middleware._consume(futures)[0] is True
+    assert middleware._consume(futures)[0] is False

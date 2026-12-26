@@ -1,0 +1,46 @@
+# Private USD-M Futures scan job API
+
+## Status
+
+Draft API/job integration only. The endpoint is disabled by default. No deployment or Render environment changes are included.
+
+## Mandatory gates
+
+The route requires all of:
+- `APP_ACCESS_MODE=private` (the existing HTTP Basic owner-auth middleware protects requests).
+- `BINANCE_USDM_FUTURES_SCAN_ENABLED=true`.
+- `BINANCE_USDM_FUTURES_DATA_USE_CLEARED=true`.
+
+Both Futures-specific flags default to false. The data-use flag is an explicit owner-controlled release gate and must not be enabled until written Binance clearance covers the intended private hosting, display and AI-processing use. Unit tests do not grant or imply provider permission.
+
+## On-demand route
+
+`POST /api/v1/scanner/futures/scan`
+
+Query parameters:
+- `max_pairs`: default 50, range 1–100.
+- `candle_limit`: default 100, range 35–100. One extra candle is requested for finality checks.
+- `request_weight_budget`: default 342, range 44–1000. The default covers 42 discovery weight plus 50 symbols × 3 intervals × 2 weight.
+- `benchmark_symbol`: default `BTCUSDT`; must be a USDT perpetual symbol.
+
+The request accepts an optional `Idempotency-Key`. It queues a job and returns HTTP 202 with a status URL. It does not perform the scan in the request thread.
+
+Existing private job endpoints are reused. Futures job status and result access is also hidden when either Futures-specific gate is disabled or revoked:
+- `GET /api/v1/scanner/scans/{scan_id}`
+- `GET /api/v1/scanner/scans/{scan_id}/result`
+- `GET /api/v1/scanner/latest`
+
+The result includes the raw Futures candle scan and derived quality-gated signals. Job status summaries expose BUY, SELL, WAIT and unavailable counts.
+
+## Operational controls
+
+- The Futures job uses the existing single-process/single-instance SQLite worker and shares its one-active-job rule with Spot scanner jobs.
+- Spot and Futures job-start endpoints share a process-local limit of two starts per five minutes.
+- Responses are no-store. The route is hidden with 404 in public mode and returns 503 when either feature/data-use gate is off.
+- No periodic scheduler, background refresh, alternate-provider fallback, Spot fallback, account endpoint, order placement or leverage is introduced.
+- The worker rechecks environment gates before provider access. Scanner checkpoints preserve request weight and prevent automatic retries after a persisted provider block.
+- The existing SQLite store is not a distributed queue. Render Free restarts and ephemeral storage remain operational limitations.
+
+## Verification boundary
+
+CI tests exercise routing, gates, payload bounds, job dispatch and offline scanner logic. They do not verify live Binance access, data-use permission, production behavior or profitability. Keep this route disabled until written clearance and explicit production approval.

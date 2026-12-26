@@ -147,13 +147,13 @@ class ScanJobStore:
             return self._public(claimed, include_payload=True)
 
     def heartbeat(self, scan_id: str, stage: str = "analysis"):
+        """Refresh worker liveness without overwriting scanner-reported progress."""
         now = utc_now()
-        progress = _json_bytes({"stage": stage, "completed": 0, "total": 1}, 4096)
         with self._lock, self._connect() as db:
             return db.execute("""
-                UPDATE scan_jobs SET heartbeat_at_unix=?, updated_at=?, progress_json=?
+                UPDATE scan_jobs SET heartbeat_at_unix=?, updated_at=?
                 WHERE scan_id=? AND state='running'
-            """, (time.time(), now, progress, scan_id)).rowcount == 1
+            """, (time.time(), now, scan_id)).rowcount == 1
 
     def checkpoint(self, scan_id: str, checkpoint: dict, progress: dict | None = None):
         if not isinstance(checkpoint, dict) or checkpoint.get("schema_version") != 1:
@@ -253,14 +253,35 @@ class ScanJobStore:
         result = checkpoint.get("result") if isinstance(checkpoint, dict) else None
         result_summary = None
         if isinstance(result, dict):
-            result_summary = {
-                "status": result.get("status"),
-                "generated_at": result.get("generated_at"),
-                "decision": result.get("decision"),
-                "candidate_count": (result.get("source_scan") or {}).get("candidate_count"),
-            }
+            signals = result.get("signals") if isinstance(result.get("signals"), dict) else None
+            signal_coverage = signals.get("coverage") if isinstance(signals, dict) and isinstance(signals.get("coverage"), dict) else {}
+            if signals is not None:
+                buy_count = int(signal_coverage.get("signals_buy", 0) or 0)
+                sell_count = int(signal_coverage.get("signals_sell", 0) or 0)
+                result_summary = {
+                    "status": result.get("status"),
+                    "generated_at": result.get("generated_at"),
+                    "decision": signals.get("ruleset_version"),
+                    "candidate_count": buy_count + sell_count,
+                    "buy_count": buy_count,
+                    "sell_count": sell_count,
+                    "wait_count": int(signal_coverage.get("signals_wait", 0) or 0),
+                    "unavailable_count": int(signal_coverage.get("unavailable", 0) or 0),
+                    "scan_status": result.get("scan_status"),
+                    "signal_status": result.get("signal_status"),
+                }
+            else:
+                result_summary = {
+                    "status": result.get("status"),
+                    "generated_at": result.get("generated_at"),
+                    "decision": result.get("decision"),
+                    "candidate_count": (result.get("source_scan") or {}).get("candidate_count"),
+                }
+        payload = _decode(row["payload_json"], {})
         output = {
-            "scan_id": row["scan_id"], "state": row["state"],
+            "scan_id": row["scan_id"],
+            "scanner_type": payload.get("scanner_type", "spot") if isinstance(payload, dict) else "spot",
+            "state": row["state"],
             "created_at": row["created_at"], "updated_at": row["updated_at"],
             "started_at": row["started_at"], "completed_at": row["completed_at"],
             "resume_count": row["resume_count"], "progress": _decode(row["progress_json"], {}),
