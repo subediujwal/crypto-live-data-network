@@ -32,14 +32,9 @@ function renderResults(report){
   const evidence=Array.isArray(item.reasons)?item.reasons.join("; "):"";
   const volume=item.quote_volume_24h;
   const volumeText=volume===null||volume===undefined?"—":Number.isFinite(Number(volume))?new Intl.NumberFormat("en-US",{notation:"compact",maximumFractionDigits:2}).format(Number(volume)):"—";
-  return '<tr><td class="pair">'+esc(symbol)+'</td><td><b>'+esc(label)+'</b></td><td>'+esc(item.signal_status||"unknown")+'</td><td>'+esc(volumeText)+'</td><td>'+esc(evidence||"No reason details returned")+'</td><td><button type="button" class="outline futures-job-inspect" data-symbol="'+esc(symbol)+'">Inspect contract</button></td></tr>';
+  return '<tr><td class="pair">'+esc(symbol)+'</td><td><b>'+esc(label)+'</b></td><td>'+esc(item.signal_status||"unknown")+'</td><td>'+esc(volumeText)+'</td><td>'+esc(evidence||"No reason details returned")+'</td><td><a class="outline futures-job-inspect" href="'+esc("/?futures="+encodeURIComponent(symbol)+"#futures-research")+'" target="_blank" rel="noopener noreferrer">Open chart ↗</a></td></tr>';
  }).join("");
- rowsNode.querySelectorAll(".futures-job-inspect").forEach(button=>button.addEventListener("click",()=>{
-  const symbol=button.dataset.symbol;
-  const field=byId("futures-symbol"),load=byId("futures-run");
-  if(field)field.value=symbol;
-  if(load){load.click();byId("futures-research")?.scrollIntoView({behavior:"smooth",block:"start"});}
- }));
+
 }
 async function requestJson(url,options){
  const response=await fetch(url,{cache:"no-store",credentials:"same-origin",...(options||{}),headers:{Accept:"application/json",...(options&&options.headers||{})}});
