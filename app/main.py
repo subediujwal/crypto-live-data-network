@@ -1576,8 +1576,6 @@ def get_five_timeframe_analyst_report(symbol: str) -> dict:
 @app.get("/api/v1/ops/request-budgets", tags=["operations"])
 def get_request_budget_metrics(request: Request):
     """Expose process-local budget counters only when the service is in private mode."""
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
     middleware = _find_request_budget_middleware(request.app)
     if middleware is None:
         raise HTTPException(status_code=503, detail="Request budget metrics are unavailable.")
@@ -1601,8 +1599,6 @@ def scan_market_universe(
     lightweight global identity catalogue once per 24h cache window and never
     triggers the expensive 100-page Top 10,000 refresh.
     """
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
     if not BINANCE_DATA_ACCESS_ENABLED or not UNIVERSE_SCAN_BINANCE_ENABLED:
         raise HTTPException(status_code=503, detail={
             "status": "provider_access_disabled",
@@ -1772,8 +1768,6 @@ def _select_ranked_directional_candidates(results, limit: int = 3) -> list[dict]
 
 def scan_binance_pair_universe(*, quote_asset: str = "USDT", universe_limit: int = 10_000) -> dict:
     """Discover active Binance Spot quote pairs without third-party coin catalogues."""
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
     if not BINANCE_DATA_ACCESS_ENABLED or not UNIVERSE_SCAN_BINANCE_ENABLED:
         raise HTTPException(status_code=503, detail={
             "status": "provider_access_disabled",
@@ -2439,8 +2433,6 @@ def get_scanner_provider_cooldown(response: Response):
     """Expose the saved Spot provider cooldown so the UI can hide the start action."""
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
     store, _ = _ensure_scan_job_worker()
     try:
         cooldown = store.get_provider_cooldown("binance")
@@ -2473,8 +2465,6 @@ def create_scanner_job(
     """Queue one durable, private market-research scan; never submits orders."""
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
     if not BINANCE_DATA_ACCESS_ENABLED or not UNIVERSE_SCAN_BINANCE_ENABLED:
         raise HTTPException(status_code=503, detail={
             "status": "provider_access_disabled",
@@ -2554,9 +2544,7 @@ def _require_scanner_post_csrf(request: Request) -> None:
     """Require a non-simple owner action header and an allowlisted browser Origin."""
     if request.headers.get("X-Requested-With") != "XMLHttpRequest":
         raise HTTPException(status_code=403, detail="A same-origin scanner action header is required.")
-    origin = request.headers.get("Origin")
-    if origin and origin.rstrip("/") not in ALLOWED_CORS_ORIGINS:
-        raise HTTPException(status_code=403, detail="Cross-origin scanner requests are not allowed.")
+    # AccessControlMiddleware enforces exact same-origin and Fetch Metadata checks.
     if request.headers.get("Sec-Fetch-Site", "").lower() == "cross-site":
         raise HTTPException(status_code=403, detail="Cross-site scanner requests are not allowed.")
 
@@ -2573,8 +2561,6 @@ def create_usdm_futures_scanner_job(
     """Queue an owner-only USD-M Futures scan; data-use clearance is mandatory."""
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
     if not BINANCE_USDM_FUTURES_SCAN_ENABLED or not BINANCE_USDM_FUTURES_DATA_USE_CLEARED:
         raise HTTPException(status_code=503, detail={
             "status": "provider_access_disabled",
@@ -2627,8 +2613,6 @@ def create_usdm_futures_scanner_job(
 def get_latest_scanner_job(response: Response):
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
     store, _ = _ensure_scan_job_worker()
     job = store.latest()
     if job and job.get("scanner_type") == "binance_usdm_futures" and not _futures_job_results_enabled():
@@ -2640,8 +2624,6 @@ def get_latest_scanner_job(response: Response):
 def get_scanner_job(scan_id: str, response: Response):
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
     if not re.fullmatch(r"[0-9a-fA-F-]{36}", scan_id):
         raise HTTPException(status_code=422, detail="Invalid scan ID.")
     store, _ = _ensure_scan_job_worker()
@@ -2661,8 +2643,6 @@ def get_scanner_backtest(
     limit: int = Query(default=500, ge=250, le=500),
 ):
     """Run a bounded long-only walk-forward baseline using Binance Spot history."""
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
     if not BINANCE_DATA_ACCESS_ENABLED or not UNIVERSE_SCAN_BINANCE_ENABLED:
         raise HTTPException(status_code=503, detail="Binance backtesting is disabled until provider-use permission is resolved.")
     normalized_symbol = str(symbol or "").strip().upper()
@@ -2704,8 +2684,6 @@ def get_scanner_backtest(
 @app.get("/api/v1/scanner/scans/{scan_id}/result", tags=["market universe"])
 def get_scanner_job_result(scan_id: str):
     """Return the completed research report to the authenticated private owner."""
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
     if not re.fullmatch(r"[0-9a-fA-F-]{36}", scan_id):
         raise HTTPException(status_code=422, detail="Invalid scan ID.")
     store, _ = _ensure_scan_job_worker()
@@ -2737,8 +2715,6 @@ def backtest_futures_scan_result(
     """Run research-only point-in-time backtesting on candles from a completed private Futures scan."""
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
-    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
-        raise HTTPException(status_code=404, detail="Not found.")
     if not _futures_job_results_enabled():
         raise HTTPException(status_code=404, detail="Not found.")
     if not re.fullmatch(r"[0-9a-fA-F-]{36}", scan_id):
