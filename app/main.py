@@ -32,7 +32,7 @@ from app.exchanges.bybit import BybitAdapter
 from app.exchanges.kraken import KrakenAdapter
 from app.exchanges.coinpaprika import CoinPaprikaAdapter, CoinPaprikaDataError
 from app.exchanges.coinlore import CoinLoreAdapter, CoinLoreDataError
-from app.scan_jobs import ActiveScanExists, ScanJobStore, ScanJobWorker
+from app.scan_jobs import ActiveScanExists, ScanJobWorker, create_scan_job_store
 from app.analysis.futures_scan_job import run_usdm_futures_scan_job
 
 app = FastAPI(
@@ -2264,7 +2264,7 @@ def _ensure_scan_job_worker():
     global _scan_job_store, _scan_job_worker
     with _scan_job_lock:
         if _scan_job_store is None:
-            _scan_job_store = ScanJobStore()
+            _scan_job_store = create_scan_job_store()
         if _scan_job_worker is None:
             _scan_job_worker = ScanJobWorker(
                 _scan_job_store,
