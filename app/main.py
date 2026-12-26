@@ -1,6 +1,8 @@
 """Versioned API and responsive web application."""
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
+from copy import deepcopy
 from datetime import datetime, timezone
+import asyncio
 from pathlib import Path
 import html
 import json
@@ -17,6 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from app.analysis.indicators import analyze_candles
 from app.analysis.analyst import TIMEFRAMES, build_analyst_report
 from app.analysis.market_signal import build_market_signal_report
+from app.background_job import BackgroundReport
 from app.cache import TTLCache
 from app.security import AccessControlMiddleware
 from app.request_budget import GlobalRequestBudgetMiddleware
@@ -114,7 +117,7 @@ def _upstream_http_error(exc: ExchangeDataError, source: str) -> HTTPException:
 
 
 @app.get("/api/v1/health", tags=["system"])
-def health() -> dict:
+async def health() -> dict:
     """Application process health; does not certify upstream market-data freshness."""
     return {
         "status": "ok", "service": "crypto-live-data-network-api",
@@ -131,7 +134,7 @@ def health() -> dict:
 HOURLY_RESEARCH_SYMBOLS = ("BTCUSDT", "ETHUSDT", "BNBUSDT", "XRPUSDT", "SOLUSDT")
 HOURLY_RESEARCH_CANDLES = 100
 _hourly_research_lock = threading.Lock()
-_hourly_research_cache: dict = {"cached_at": 0.0, "report": None}
+HOURLY_RESEARCH_WAIT_SECONDS = 25.0
 _hourly_research_history: list[dict] = []
 _hourly_force_refresh_cooldown_seconds = 300
 _hourly_force_refresh_last_started_at: dict[str, float] = {}
@@ -208,9 +211,38 @@ def _generate_hourly_research_snapshot() -> dict:
     }
 
 
+def _record_hourly_report(report: dict) -> None:
+    with _hourly_research_lock:
+        _hourly_research_history.append(_hourly_research_history_entry(report))
+        del _hourly_research_history[:-24]
+
+
+def _new_hourly_research_job() -> BackgroundReport:
+    return BackgroundReport(
+        lambda: _generate_hourly_research_snapshot(), on_publish=_record_hourly_report
+    )
+
+
+_hourly_research_job = _new_hourly_research_job()
+
+
+def _stale_hourly_report(report: dict, age: float) -> dict:
+    """Label an expired report and withdraw its live-trade claims."""
+    stale = deepcopy(report)
+    for item in stale.get("reports", []):
+        if "data_quality" in item:
+            item["data_quality"]["recent_trade_live_verified"] = False
+    return {**stale, "cache_status": "stale", "cache_age_seconds": round(age, 2)}
+
+
 @app.get("/api/v1/research/hourly/{report_name}", tags=["AI research"])
-def get_hourly_research_report(report_name: str, force: bool = Query(default=False)) -> dict:
-    """Return an on-demand cached report; forced regeneration is limited to one per five minutes."""
+async def get_hourly_research_report(report_name: str, force: bool = Query(default=False)) -> dict:
+    """Return the cached report; generation runs in the background, never on a request worker.
+
+    An expired report under two hours old is returned at once, labelled stale,
+    while a refresh runs. With no usable report the request waits without
+    occupying a worker, then returns 503 with Retry-After.
+    """
     if report_name not in {"latest", "history"}:
         raise HTTPException(status_code=404, detail="Unknown research report.")
     if report_name == "history":
@@ -225,44 +257,52 @@ def get_hourly_research_report(report_name: str, force: bool = Query(default=Fal
     if force and os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
         raise HTTPException(status_code=403, detail="Forced report regeneration requires private application access.")
 
-    with _hourly_research_lock:
+    job = _hourly_research_job
+    cached, age, expired = job.peek()
+    if not force and cached is not None and not expired:
+        return {**cached, "cache_status": "cached", "cache_age_seconds": round(age, 2)}
+
+    if force:
         now = time.monotonic()
-        cached_report = _hourly_research_cache.get("report")
-        cached_at = _hourly_research_cache.get("cached_at", 0.0)
-        if cached_report is not None:
-            age = max(0.0, now - cached_at)
-            ttl = int(cached_report.get("cache_ttl_seconds", 3600))
-            if age < ttl and not force:
-                return {
-                    **cached_report, "cache_status": "cached",
-                    "cache_age_seconds": round(age, 2),
-                }
+        last_forced_at = _hourly_force_refresh_last_started_at.get(report_name)
+        if last_forced_at is not None:
+            remaining = _hourly_force_refresh_cooldown_seconds - (now - last_forced_at)
+            if remaining > 0:
+                retry_after = max(1, int(remaining + 0.999))
+                raise HTTPException(
+                    status_code=429,
+                    detail={
+                        "error": "Forced hourly research refresh is cooling down.",
+                        "retry_after_seconds": retry_after,
+                        "cooldown_seconds": _hourly_force_refresh_cooldown_seconds,
+                    },
+                    headers={"Retry-After": str(retry_after)},
+                )
+        _hourly_force_refresh_last_started_at[report_name] = now
 
-        if force:
-            last_forced_at = _hourly_force_refresh_last_started_at.get(report_name)
-            if last_forced_at is not None:
-                remaining = _hourly_force_refresh_cooldown_seconds - (now - last_forced_at)
-                if remaining > 0:
-                    retry_after = max(1, int(remaining + 0.999))
-                    raise HTTPException(
-                        status_code=429,
-                        detail={
-                            "error": "Forced hourly research refresh is cooling down.",
-                            "retry_after_seconds": retry_after,
-                            "cooldown_seconds": _hourly_force_refresh_cooldown_seconds,
-                        },
-                        headers={"Retry-After": str(retry_after)},
-                    )
-            _hourly_force_refresh_last_started_at[report_name] = now
+    done = job.start()
+    usable_stale = cached is not None and age < job.max_stale_seconds
+    if done is not None and (force or not usable_stale):
+        deadline = time.monotonic() + HOURLY_RESEARCH_WAIT_SECONDS
+        while not done.is_set() and time.monotonic() < deadline:
+            await asyncio.sleep(0.05)
 
-        report = _generate_hourly_research_snapshot()
-        _hourly_research_cache["report"] = report
-        _hourly_research_cache["cached_at"] = time.monotonic()
-        _hourly_research_history.append(_hourly_research_history_entry(report))
-        del _hourly_research_history[:-24]
-        return {**report, "cache_status": "fresh", "cache_age_seconds": 0}
-
-
+    previous = cached
+    cached, age, expired = job.peek()
+    if cached is not None and not expired:
+        status = "fresh" if cached is not previous else "cached"
+        return {**cached, "cache_status": status, "cache_age_seconds": round(age, 2)}
+    if cached is not None and age < job.max_stale_seconds:
+        return _stale_hourly_report(cached, age)
+    raise HTTPException(
+        status_code=503,
+        detail={
+            "error": "Hourly research is not ready yet. Retry shortly.",
+            "retry_after_seconds": 15,
+            "data_status": "unavailable",
+        },
+        headers={"Retry-After": "15"},
+    )
 
 
 @app.get("/api/v1/research/binance-futures/{symbol}", tags=["AI research"])
