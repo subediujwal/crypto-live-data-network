@@ -160,3 +160,13 @@ Private memory visibility reminder: GitHub reports the project repository as pub
 - Initial PR #226 CI exposed 8 failures; follow-up fixes reduced these to 3, then 1. The final issue showed SQLite can recreate WAL/SHM files for the newly created database at the original filenames, so tests now assert quarantine evidence exists without assuming the original filenames remain absent. A further regression protects valid database files from generic disk-I/O errors.
 - Current feature head: `241c0c0146ffbb97f4aa8f5be5ece51597cffc42`. Exact-head Actions run `51962442525` (Tests) is queued/pending; migration and earlier code-head checks are also in progress/queued. Do not mark this work passed until the latest exact-head test and migration results are complete.
 - No production merge/deploy, provider enablement, live exchange request, paid resource, credential, or order execution was performed. Provider data-use clearance remains unresolved; no live scanner run is verified. Private AI memory remains blocked until the owner creates a separate private GitHub repository; do not weaken its visibility guard.
+
+
+## 2026-12-26 — SQLite recovery final verification and PR #235
+
+- Reconciled feature branch: `fix/sqlite-corruption-recovery-20261226`, based on latest main `bebb6355be0e75ca32a111a3af92e9c910934be9`; final verified head before these documentation-only updates: `9a9bf32fa4a87382bf726b2c4e62f8fb9126e743`.
+- Exact-head GitHub Actions Tests run `51962536654`: PASS. Backend suite: 657 passed, 6 skipped, 5 warnings. Coin-comparison regressions: 53 passed, 5 warnings. JavaScript syntax checks and frontend market-data regression step passed.
+- PostgreSQL scan-job migrations workflow run `51962438739`: PASS on code commit `663451952a2a28b10206512b78775afc71bf9a34`; subsequent commits through `9a9bf32...` were documentation-only.
+- Draft PR #235 opened and confirmed mergeable against main: https://github.com/subediujwal/crypto-live-data-network/pull/235. It has not been merged.
+- Stale duplicate PRs #197 and #226 were closed with comments pointing to PR #235. No production merge/deploy, provider enablement, live exchange request, paid resource, credential or order execution occurred.
+- Next step is owner review of draft PR #235. Do not merge or deploy until explicit owner approval. Afterward, continue with provider-use rights, private AI memory private-repository prerequisite, live permitted data verification and remaining dashboard/device checks.
