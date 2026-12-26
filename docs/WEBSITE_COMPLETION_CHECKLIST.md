@@ -1,3 +1,14 @@
+## Provider-use rights review — 2026-12-26
+
+- [x] Review current Binance API Market Data Terms; record CC BY-NC-SA, derived-data, hosting/redistribution, attribution and rate-limit constraints.
+- [x] Separately review Binance Vision Dataset Terms; do not assume they govern every API endpoint.
+- [x] Review Bybit API Terms; record restriction on repackaging/reselling Service Data.
+- [ ] Obtain provider confirmation/legal review for private personal cloud-hosted API + ChatGPT processing, or redesign so raw provider data is not hosted/redistributed.
+- [ ] Keep Binance Spot, Binance USD-M Futures and Bybit data-use gates disabled until rights are confirmed.
+- [ ] Add provider-specific attribution/license metadata and enforcement after permitted use is established.
+
+---
+
 
 ## MCP authentication design
 
