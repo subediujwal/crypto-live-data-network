@@ -238,3 +238,8 @@ Private memory visibility reminder: GitHub reports the project repository as pub
 - APP_ACCESS_MODE=private protects the entire dashboard/API, not only the memory workspace, and needs explicit production approval. No settings/secrets were changed.
 - PR #116 supplies REST API + website UI, not a verified ChatGPT-facing MCP server or GPT Action. coinlore_mcp.py is an outbound client to CoinLore's MCP server with 900-second cache, not the ChatGPT integration and not suitable as scalping live data.
 - Owner action needed: create/approve a separate private GitHub repository before configuring private memory persistence. Never paste token or Fernet key into chat or commit them.
+
+
+## Latest exact-head CI confirmation — 2026-12-26
+
+Feature branch head a76b1e5f5b41ea6a09b44b1f65c8959a719f73c2 passed all four GitHub Actions runs: Tests 51965325066 and 51965322664; Futures backtest API integration 51965325077; PostgreSQL scan-job migrations 51965325093. Evidence: 663 backend passed, 6 skipped, 5 warnings; 53 coin-comparison passed, 5 warnings; 46 frontend tests passed; JavaScript syntax passed; 54 focused Futures integration tests passed plus full backend suite; PostgreSQL migrations, SQLite/PostgreSQL outage and concurrency checks, schema constraints and idempotent rerun passed. The duplicate workflow run was triggered by documentation commits and also passed. No production deployment, merge, provider flag change or live exchange request occurred.
