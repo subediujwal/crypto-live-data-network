@@ -399,3 +399,38 @@ def test_ticker_freshness_is_rechecked_during_sequential_scan(monkeypatch):
     assert eth["ticker_status"] == "stale"
     assert all(section["status"] == "not_requested_ticker_unavailable" for section in eth["candles"].values())
     assert [params["symbol"] for path, params in adapter.calls if path == "/fapi/v1/klines"] == ["BTCUSDT"] * 3
+
+
+
+def test_resume_finalizes_all_completed_intervals_without_extra_server_time_request():
+    class SimulatedCrash(RuntimeError):
+        pass
+
+    saved = {}
+    first = FakeFuturesAdapter([market()], [ticker()], kline_rows=kline())
+
+    def crash_after_all_intervals(checkpoint, progress):
+        saved["checkpoint"] = deepcopy(checkpoint)
+        row = checkpoint["futures_scan"]["results_by_symbol"].get("BTCUSDT")
+        if row and set(row.get("candles", {})) == {"15m", "1h", "4h"}:
+            raise SimulatedCrash("restart after last interval checkpoint")
+
+    try:
+        BinanceFuturesCandleScanner(
+            first, request_weight_budget=45, max_pairs=1, candle_limit=30
+        ).scan(checkpoint_callback=crash_after_all_intervals)
+    except SimulatedCrash:
+        pass
+    else:
+        raise AssertionError("expected simulated restart after last interval")
+
+    class NeverCallAdapter(FakeFuturesAdapter):
+        def _get_json(self, path, params=None):
+            raise AssertionError("completed scan must finalize without provider requests")
+
+    resumed = BinanceFuturesCandleScanner(
+        NeverCallAdapter([market()], [ticker()], kline_rows=kline()),
+        request_weight_budget=45, max_pairs=1, candle_limit=30,
+    ).scan(checkpoint=saved["checkpoint"])
+    assert resumed["status"] == "complete"
+    assert resumed["request_budget"]["weight_used"] == 45
