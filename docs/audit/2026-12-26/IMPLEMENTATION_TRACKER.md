@@ -19,6 +19,11 @@ This tracker records code changes made after the independent audit. CI status re
 | H5 — repeated full checkpoint serialization | [#185](https://github.com/subediujwal/crypto-live-data-network/pull/185) | CI passed | Normalized per-symbol/interval candle rows, interval deltas, restart rehydration, schema v2 migration and 25 terminal-job retention. |
 | H6 — inconsistent backtest engines / stop gaps / funding | [#188](https://github.com/subediujwal/crypto-live-data-network/pull/188) | Exact-head CI passed | Canonical USD-M engine accepts optional funding events; legacy Futures engine is deprecated and gap-aware. Exact code-head workflow run 5527 on `c022103fc90493b1733b084b5af5d44fc4e84a4f`: 593 backend tests passed, 45 frontend regressions passed, 53 coin-comparison regressions passed; 5 Python warnings. A later docs-only tracker commit did not change code. Funding-event completeness remains unverified. |
 | Spot stop-gap defect | [#187](https://github.com/subediujwal/crypto-live-data-network/pull/187) | CI passed | Spot long stop fills at the worse opening price on a gap through the stop. |
+| S1 — repository public visibility | Owner decision | Intentional | Owner confirmed the repository was made public intentionally; no privacy rollback requested. Continue checking for exposed secrets. |
+| S2 — unguarded Futures research GET | [#189](https://github.com/subediujwal/crypto-live-data-network/pull/189) | CI passed | Requires private mode and both Futures scan/data-use clearance flags; no-store response. |
+| S3 — CSRF on Futures scan POST | [#193](https://github.com/subediujwal/crypto-live-data-network/pull/193) | CI passed | Requires custom X-Requested-With header and allowlisted Origin; CORS allows the required preflight header. |
+| S4 — failed logins not rate-limited | [#194](https://github.com/subediujwal/crypto-live-data-network/pull/194) | Fresh CI pending | Five failed Basic-auth attempts per IP per 60 seconds, then 429/Retry-After; successful auth clears the bucket. |
+| S5 — CORS documentation mismatch | [#193](https://github.com/subediujwal/crypto-live-data-network/pull/193) | CI passed | Documents allowlisted POST origins, X-Requested-With preflight and credentials disabled. |
 
 ## Archive and branch housekeeping
 
