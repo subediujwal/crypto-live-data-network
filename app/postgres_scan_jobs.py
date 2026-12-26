@@ -11,7 +11,7 @@ import re
 import threading
 import time
 import uuid
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from app.scan_jobs import (
     ActiveScanExists,
@@ -87,7 +87,9 @@ class PostgresScanJobStore(ScanJobStore):
             raise RuntimeError("Local PostgreSQL URLs are allowed only with APP_ENV=test.")
         if parsed.hostname not in local_hosts:
             query = parsed.query.lower()
-            if "sslmode=" not in query and "sslmode" not in self.database_url.lower():
+            ssl_modes = parse_qs(parsed.query).get("sslmode", [])
+            if not ssl_modes or ssl_modes[-1].lower() not in {"require", "verify-ca", "verify-full"}:
+                raise RuntimeError("Remote PostgreSQL connections must explicitly require TLS (sslmode=require or stronger).")
                 raise RuntimeError("Remote PostgreSQL connections must explicitly require TLS (sslmode=require).")
         self._lock = threading.RLock()
         self._connections = threading.BoundedSemaphore(5)
@@ -122,6 +124,9 @@ class PostgresScanJobStore(ScanJobStore):
             ).fetchone()
             if row is None or row["version"] != 1:
                 raise RuntimeError("Unsupported PostgreSQL scan-job schema version.")
+            lock = db.execute("SELECT lock_name FROM scan_job_admission_lock WHERE lock_name='global'").fetchone()
+            if lock is None:
+                raise RuntimeError("PostgreSQL scan-job admission lock is missing; refusing to start.")
 
     def create_or_get(self, payload: dict, request_key: str | None = None) -> tuple[dict, bool]:
         payload_json = _json_bytes(payload, 32_768)
