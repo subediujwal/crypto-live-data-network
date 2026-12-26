@@ -198,6 +198,7 @@ The scanner also exposes a queued job interface for long-running research:
 - `POST /api/v1/scanner/scan` — queues one scan and returns HTTP 202 with a `scan_id`.
 - `GET /api/v1/scanner/latest` — reads the latest job status.
 - `GET /api/v1/scanner/scans/{scan_id}` — reads one job's status.
+- `GET /api/v1/scanner/scans/{scan_id}/result` — retrieves the full report after completion (HTTP 409 while running).
 
 These routes require private application mode, and job creation additionally requires the existing Binance provider flags to be explicitly enabled. Both flags remain disabled by default. Supply an `Idempotency-Key` header to make retries return the original job. A second distinct active job is rejected with HTTP 409.
 
