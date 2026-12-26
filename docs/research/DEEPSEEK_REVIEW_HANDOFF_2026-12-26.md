@@ -2,39 +2,38 @@
 
 Repository: subediujwal/crypto-live-data-network
 
+## Active review target
+
+- Consolidated draft PR #142: https://github.com/subediujwal/crypto-live-data-network/pull/142
+- PR #142 consolidates the scanner implementation previously developed across PRs #132–#136 and adds independent final-candle verification, private request budgets, and the associated tests/docs.
+- PRs #134 and #135 are historical component branches, not the active review target. Review PR #142 as a whole; do not ask reviewers to approve or merge the superseded component PRs independently.
+
 ## Review scope
 
-Please independently review these dependent draft pull requests:
-
-- PR #134: https://github.com/subediujwal/crypto-live-data-network/pull/134
-- PR #135: https://github.com/subediujwal/crypto-live-data-network/pull/135
-
-PR #134 adds a provider-gated global asset-universe shortlist and a pure 1h/4h/1d technical-ranking helper. PR #135 adds bounded orchestration for deep analysis of a ranked shortlist. PR #135 is based on PR #134 and must not be merged independently into main before its parent.
-
-## Questions to answer
-
-1. Does asset selection preserve exact discovered/selected/invalid/duplicate accounting and avoid duplicate-symbol market mapping?
-2. Does the technical helper validate exchange identity, receipt age, exchange-server-time completion, candle continuity, finality and OHLCV consistency correctly?
-3. Are score components mathematically bounded, deterministic and clearly labelled as heuristic rather than probability?
-4. Does the batch helper enforce the 20-candidate and 4-worker caps, preserve deterministic output order, and isolate callback errors without losing accounting?
-5. Identify race conditions, resource leaks, unbounded waits, duplicate requests or unsafe retries.
-6. Identify any mismatch between tests and actual runtime/provider payload schemas.
-7. Propose the smallest safe next step to wire shortlist -> candle retrieval -> technical ranking without enabling restricted providers or generating unsupported signals.
+Please independently review the code and tests in PR #142 at its current head. Focus on:
+1. Exact global-identity discovery, provider-rank selection, identity validation, duplicate-ID and ambiguous-symbol accounting.
+2. Venue-native Spot market validation, permission metadata, ticker freshness, quote-volume filters, and stablecoin exclusions.
+3. Strict 1h/4h/1d candle validation: exchange identity, receipt age, exchange-server-time completion, continuity, finality, and OHLCV consistency.
+4. Bounded orchestration, deterministic ordering, isolated callback errors, and request-budget enforcement.
+5. Independent final candle refetch, per-interval server-time refresh, immutable adapter payload handling, and directional-only final-verification slots.
+6. Runtime/provider payload schema mismatches, races, resource leaks, unbounded waits, duplicate requests, and unsafe retries.
+7. Whether tests exercise the failure modes rather than merely asserting source text or happy-path fixtures.
 
 ## Required review format
 
-For each finding provide:
-- Severity: critical/high/medium/low
-- Exact file and function
-- Reproduction or failing test
-- Why it matters
-- Minimal fix
+For each finding provide severity, exact file/function, reproducible evidence or failing test, impact, and minimal fix. Distinguish code-reviewed findings from unverified assumptions.
 
-Do not claim a live 10,000-asset scan. Do not enable Binance provider flags, add paid services, alter secrets, merge, deploy, or add order execution. All BUY/SELL publication must remain disabled until fresh same-venue event-time trade verification and the existing signal engine are explicitly integrated.
+## Explicitly outside this PR's acceptance scope
 
-## Current known limitations
+PR #142 is the scanner-verification implementation slice, not full Phase 4 acceptance. The following remain separate deliverables:
+- F5: bounded data-quality scoring module and integration.
+- F4: backtest harness, no-lookahead test, hashed fixture manifest, and walk-forward baseline report.
+- Rebase and exact-head CI evidence for PRs #137 and #138.
+- Measured nine-stage scanner coverage emitted by the API.
+- Production verification, live provider scan, and any measured 10,000-asset coverage.
 
-- No live provider scan or measured 10,000-asset coverage has been established.
-- PR #135's tests are authored but have not yet run on its exact head.
-- The batch helper is an in-process primitive, not a persistent queue or resumable worker.
-- Durable storage, scan history, dashboard progress and final signal verification remain outstanding.
+The nine-stage coverage API is explicitly deferred; the documentation contract is not runtime evidence. Durable scan jobs remain subject to the owner's D3 decision.
+
+## Safety and release gates
+
+Do not claim a live 10,000-asset scan. Do not enable Binance provider flags, add paid services, alter secrets, merge, deploy, or add order execution. Provider-use permission and release scope remain owner decisions. All BUY/SELL research output remains non-executable and publication eligibility remains false.
