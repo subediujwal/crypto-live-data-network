@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from app.scan_jobs import ActiveScanExists, ScanJobStore, ScanJobWorker
+from app.scan_jobs import ActiveScanExists, MAX_RETAINED_SCAN_JOBS, ScanJobStore, ScanJobWorker
 
 
 def test_idempotency_returns_same_job_and_only_one_active_job(tmp_path):
@@ -297,3 +297,126 @@ def test_legacy_futures_candidate_without_expiry_is_unavailable_on_read(tmp_path
     assert row["signal"] == "WAIT"
     assert row["signal_status"] == "unavailable"
     assert "research_result_expiry_missing" in row["reasons"]
+
+
+def test_futures_checkpoint_normalizes_candle_sections_and_rehydrates_after_restart(tmp_path):
+    path = str(tmp_path / "normalized-checkpoints.sqlite3")
+    store = ScanJobStore(path)
+    job, _ = store.create_or_get({"scanner_type": "binance_usdm_futures"})
+    store.claim_next()
+    candle_15m = {"status": "available", "data": [{"close_time_ms": 900_000, "close": "100"}]}
+    candle_1h = {"status": "available", "data": [{"close_time_ms": 3_600_000, "close": "101"}]}
+    checkpoint = {
+        "schema_version": 1,
+        "current_stage": "futures_scan",
+        "futures_scan": {
+            "current_stage": "candle_collection",
+            "universe_full": {"pairs": [{"symbol": "BTCUSDT"}]},
+            "results_by_symbol": {
+                "BTCUSDT": {
+                    "symbol": "BTCUSDT",
+                    "base_asset": "BTC",
+                    "quote_asset": "USDT",
+                    "liquidity_rank": 1,
+                    "candles": {"15m": candle_15m, "1h": candle_1h},
+                }
+            },
+        },
+    }
+    assert store.checkpoint(job["scan_id"], checkpoint)
+
+    with store._connect() as db:
+        raw = db.execute("SELECT checkpoint_json FROM scan_jobs WHERE scan_id=?", (job["scan_id"],)).fetchone()
+        rows = db.execute(
+            "SELECT symbol, interval FROM scan_job_candle_sections WHERE scan_id=? ORDER BY interval",
+            (job["scan_id"],),
+        ).fetchall()
+        assert "results_by_symbol" not in json.loads(raw["checkpoint_json"])["futures_scan"]
+        assert {(row["symbol"], row["interval"]) for row in rows} == {
+            ("BTCUSDT", "15m"), ("BTCUSDT", "1h"),
+        }
+        db.execute("UPDATE scan_jobs SET state='queued' WHERE scan_id=?", (job["scan_id"],))
+
+    resumed = store.claim_next()
+    restored = resumed["checkpoint"]["futures_scan"]["results_by_symbol"]["BTCUSDT"]
+    assert restored["candles"]["15m"] == candle_15m
+    assert restored["candles"]["1h"] == candle_1h
+    assert restored["liquidity_rank"] == 1
+
+
+def test_completed_futures_report_stores_candles_normalized_and_restores_them_on_read(tmp_path):
+    store = ScanJobStore(str(tmp_path / "normalized-result.sqlite3"))
+    job, _ = store.create_or_get({"scanner_type": "binance_usdm_futures"})
+    store.claim_next()
+    candle = {"status": "available", "data": [{"close_time_ms": 900_000, "close": "100"}]}
+    report = {
+        "scanner_type": "binance_usdm_futures",
+        "status": "complete",
+        "scan": {
+            "results": [{
+                "symbol": "BTCUSDT",
+                "base_asset": "BTC",
+                "candles": {"15m": candle},
+            }]
+        },
+        "signals": {
+            "status": "complete",
+            "ruleset_version": "usdm-mtf-candidate-v2",
+            "coverage": {"signals_buy": 0, "signals_sell": 0, "signals_wait": 1, "unavailable": 0},
+            "results": [{
+                "symbol": "BTCUSDT",
+                "signal": "WAIT",
+                "signal_status": "wait",
+                "signal_eligible": False,
+                "valid_until_ms": int(time.time() * 1000) + 60 * 60 * 1000,
+                "timeframes": {},
+            }],
+        },
+    }
+    assert store.finish(job["scan_id"], report)
+    with store._connect() as db:
+        raw = db.execute("SELECT checkpoint_json FROM scan_jobs WHERE scan_id=?", (job["scan_id"],)).fetchone()
+        stored = json.loads(raw["checkpoint_json"])
+        assert "candles" not in stored["result"]["scan"]["results"][0]
+        assert len(raw["checkpoint_json"]) < 10_000
+        assert db.execute(
+            "SELECT COUNT(*) FROM scan_job_candle_sections WHERE scan_id=?", (job["scan_id"],)
+        ).fetchone()[0] == 1
+
+    restored = store.get_result(job["scan_id"])
+    assert restored["scan"]["results"][0]["candles"]["15m"] == candle
+
+
+def test_terminal_scan_job_retention_is_bounded(tmp_path):
+    store = ScanJobStore(str(tmp_path / "retention.sqlite3"))
+    created_ids = []
+    for index in range(MAX_RETAINED_SCAN_JOBS + 3):
+        job, created = store.create_or_get({"sequence": index})
+        assert created
+        created_ids.append(job["scan_id"])
+        store.claim_next()
+        assert store.finish(job["scan_id"], {"status": "completed", "decision": {"signal": "WAIT"}})
+        time.sleep(0.002)
+
+    with store._connect() as db:
+        count = db.execute("SELECT COUNT(*) FROM scan_jobs").fetchone()[0]
+    assert count == MAX_RETAINED_SCAN_JOBS
+    assert store.get(created_ids[0]) is None
+    assert store.get(created_ids[-1]) is not None
+
+
+def test_schema_v1_migrates_to_normalized_candle_storage_v2(tmp_path):
+    path = str(tmp_path / "schema-migration.sqlite3")
+    store = ScanJobStore(path)
+    with store._connect() as db:
+        db.execute("UPDATE scan_job_schema SET version=1")
+    migrated = ScanJobStore(path)
+    with migrated._connect() as db:
+        version = db.execute("SELECT version FROM scan_job_schema LIMIT 1").fetchone()["version"]
+        tables = {
+            row["name"] for row in db.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            ).fetchall()
+        }
+    assert version == 2
+    assert "scan_job_candle_sections" in tables
