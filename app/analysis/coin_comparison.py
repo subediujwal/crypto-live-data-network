@@ -144,7 +144,10 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
         relative_component = max(0, min(100, 50 + selected_relative * 500))
         trend_component = (100 if coin_trend == "bullish" else 0) if coin_trend != btc_trend else 50
         consistency = sum(1 if a > b else 0.5 if a == b else 0 for a,b in zip(coin_returns,btc_returns)) / len(coin_returns) * 100
-        volume_component = max(0, min(100, 50 + ((rows[-1]["coin_volume"] / max(rows[-1]["btc_volume"],1e-12))-1)*10))
+        volume_window = rows[-min(20, len(rows)):]
+        coin_relative_volume = rows[-1]["coin_volume"] / max(sum(x["coin_volume"] for x in volume_window) / len(volume_window), 1e-12)
+        btc_relative_volume = rows[-1]["btc_volume"] / max(sum(x["btc_volume"] for x in volume_window) / len(volume_window), 1e-12)
+        volume_component = max(0, min(100, 50 + (coin_relative_volume - btc_relative_volume) * 20))
         correlation_component = 50
         volatility_component = 50 if coin_vol is None or btc_vol is None else max(0, min(50, 50 - abs(coin_vol-btc_vol)*1000))
         score = bounded_score(.30*relative_component + .15*trend_component +
@@ -155,7 +158,7 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
             f"Trend direction: coin {coin_trend}; BTC {btc_trend}.",
             f"Coin beat BTC in {consistency:.1f}% of synchronized candle intervals.",
             f"Return correlation: {correlation:.3f}.",
-            "Relative volume uses same-venue quote-volume candle observations.",
+            "Relative volume compares each asset quote-volume candle with its own 20-candle average; coin relative-volume factor %.2f vs BTC %.2f." % (coin_relative_volume, btc_relative_volume),
         ]
     else:
         limitations.append("Relative-strength score requires fresh data, at least 20 synchronized returns and a supported return horizon.")
