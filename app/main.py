@@ -2468,10 +2468,16 @@ def get_usdm_futures_provider_cooldown(response: Response):
             "retry_after_seconds": 0,
             "provider": "binance_usdm_futures",
         }
-    remaining = max(
-        0,
-        (int(cooldown["cooldown_until_ms"]) - int(time.time() * 1000) + 999) // 1000,
-    )
+    try:
+        remaining = max(
+            0,
+            (int(cooldown["cooldown_until_ms"]) - int(time.time() * 1000) + 999) // 1000,
+        )
+    except (KeyError, TypeError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail={
+            "status": "provider_cooldown_state_unavailable",
+            "message": "The saved Binance USD-M Futures cooldown is malformed; automatic scanning is paused.",
+        }) from exc
     return {
         "active": remaining > 0,
         "retry_after_seconds": remaining,
