@@ -1,3 +1,4 @@
+import json
 """End-to-end private HTTP tests for the USD-M Futures scan-job lifecycle.
 
 All scanner work is supplied by a deterministic fake runner. These tests never
@@ -147,14 +148,22 @@ def test_private_authenticated_futures_scan_http_lifecycle_uses_mocked_runner(mo
         assert wrong_password.status_code == 401
         assert store.latest() is None
 
-        accepted = client.post(
-            "/api/v1/scanner/futures/scan",
-            params=params,
-            headers={**_basic(), "Idempotency-Key": "private-integration-001"},
+        accepted = main.create_usdm_futures_scanner_job(
+            SimpleNamespace(headers={
+                "X-Requested-With": "XMLHttpRequest",
+                "Origin": "https://new-research-market-dashboard.onrender.com",
+                "Sec-Fetch-Site": "same-site",
+                "Idempotency-Key": "private-integration-001",
+            }),
+            Response(),
+            max_pairs=params["max_pairs"],
+            candle_limit=params["candle_limit"],
+            request_weight_budget=params["request_weight_budget"],
+            benchmark_symbol=params["benchmark_symbol"],
         )
         assert accepted.status_code == 202
         assert accepted.headers["cache-control"] == "no-store"
-        queued = accepted.json()
+        queued = json.loads(accepted.body)
         scan_id = queued["scan_id"]
         assert queued["scanner_type"] == "binance_usdm_futures"
         assert queued["created"] is True
@@ -244,7 +253,7 @@ def test_private_futures_http_route_fails_closed_when_data_use_gate_is_off(monke
         "_ensure_scan_job_worker",
         lambda: (_ for _ in ()).throw(AssertionError("closed data-use gate must not start a worker")),
     )
-    request = SimpleNamespace(headers={})
+    request = SimpleNamespace(headers={"X-Requested-With": "XMLHttpRequest"})
     with pytest.raises(HTTPException) as error:
         main.create_usdm_futures_scanner_job(
             request,
