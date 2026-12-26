@@ -48,6 +48,16 @@ def _positive(value: Any) -> float | None:
 MAX_UNIVERSE_ASSETS = 10_000
 
 
+def asset_provider_rank(asset: dict) -> int | None:
+    """Return a valid provider rank, falling back to the market-cap rank."""
+    if not isinstance(asset, dict):
+        return None
+    rank = asset.get("provider_rank")
+    if isinstance(rank, bool) or not isinstance(rank, int) or rank < 1:
+        rank = asset.get("market_cap_rank")
+    return rank if isinstance(rank, int) and not isinstance(rank, bool) and rank > 0 else None
+
+
 def select_asset_universe(assets: Iterable[dict], *, limit: int = MAX_UNIVERSE_ASSETS) -> list[dict]:
     """Select a deterministic provider-rank-ordered slice of at most 10,000 assets."""
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAX_UNIVERSE_ASSETS:
@@ -55,10 +65,8 @@ def select_asset_universe(assets: Iterable[dict], *, limit: int = MAX_UNIVERSE_A
     rows = [row for row in (assets or []) if isinstance(row, dict)]
 
     def rank_key(row: dict) -> tuple:
-        rank = row.get("provider_rank")
-        if isinstance(rank, bool) or not isinstance(rank, int) or rank < 1:
-            rank = row.get("market_cap_rank")
-        if isinstance(rank, bool) or not isinstance(rank, int) or rank < 1:
+        rank = asset_provider_rank(row)
+        if rank is None:
             return (1, 0, str(row.get("id", "")))
         return (0, rank, str(row.get("id", "")))
 
