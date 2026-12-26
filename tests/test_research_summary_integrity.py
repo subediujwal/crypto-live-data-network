@@ -10,7 +10,8 @@ from app.exchanges.binance import ExchangeDataError
 
 def _market(exchange, symbol, server_time, count=50):
     interval = timedelta(hours=1)
-    start = server_time - interval * count
+    candle_boundary = server_time.replace(minute=0, second=0, microsecond=0)
+    start = candle_boundary - interval * count
     candles = []
     for index in range(count):
         opened = start + interval * index
@@ -58,7 +59,7 @@ def _reset_research_cache():
 
 
 def test_candle_validators_reject_gaps_and_invalid_ohlcv():
-    server_time = datetime(2026, 12, 25, 12, 0, tzinfo=timezone.utc)
+    server_time = datetime.now(timezone.utc)
     candles = _market("binance", "BTCUSDT", server_time)["candles"]
     assert continuity_error(
         candles, 3_600_000, require_close_time=True, close_time_inclusive=True,
@@ -201,6 +202,7 @@ def test_research_summary_rejects_future_dated_binance_candles(monkeypatch):
         candle["close_time"] = (
             datetime.fromisoformat(candle["close_time"]) + timedelta(hours=2)
         ).isoformat()
+        candle["is_closed"] = datetime.fromisoformat(candle["close_time"]) < server_time
     valid_fallback = _market("bybit", "BNBUSDT", server_time, 50)
     monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: server_ms)
     monkeypatch.setattr(main.binance_adapter, "get_klines", lambda *a, **k: future_primary)
