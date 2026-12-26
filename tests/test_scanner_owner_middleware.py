@@ -156,6 +156,8 @@ def test_scanner_auth_session_endpoint_is_public_to_check_status(monkeypatch):
 
 
 def test_login_session_cookie_and_logout_lifecycle(monkeypatch):
+    with main._SCANNER_LOGIN_LOCK:
+        main._SCANNER_LOGIN_ATTEMPTS.clear()
     monkeypatch.setenv("APP_ACCESS_MODE", "public")
     monkeypatch.setenv("SCANNER_SESSION_SECRET", SESSION_SECRET)
     monkeypatch.setenv("SCANNER_OWNER_PASSWORD", OWNER_PASSWORD)
@@ -227,7 +229,7 @@ def test_login_rejects_cross_origin_and_rate_limits_failed_passwords(monkeypatch
     monkeypatch.setenv("SCANNER_SESSION_SECRET", SESSION_SECRET)
     monkeypatch.setenv("SCANNER_OWNER_PASSWORD", OWNER_PASSWORD)
     with main._SCANNER_LOGIN_LOCK:
-        main._SCANNER_LOGIN_FAILURES.clear()
+        main._SCANNER_LOGIN_ATTEMPTS.clear()
 
     with TestClient(main.app, base_url="https://testserver") as client:
         headers = {"Origin": "https://testserver", "X-Requested-With": "XMLHttpRequest"}
@@ -287,7 +289,7 @@ def test_concurrent_owner_login_attempts_are_reserved_atomically(monkeypatch):
     from concurrent.futures import ThreadPoolExecutor
 
     with main._SCANNER_LOGIN_LOCK:
-        main._SCANNER_LOGIN_FAILURES.clear()
+        main._SCANNER_LOGIN_ATTEMPTS.clear()
 
     def reserve(_):
         return main._scanner_login_rate_limited("concurrent-client")
@@ -298,5 +300,5 @@ def test_concurrent_owner_login_attempts_are_reserved_atomically(monkeypatch):
     assert results.count(0) == 5
     assert all(value > 0 for value in results if value != 0)
     with main._SCANNER_LOGIN_LOCK:
-        assert len(main._SCANNER_LOGIN_FAILURES["concurrent-client"]) == 5
-        main._SCANNER_LOGIN_FAILURES.clear()
+        assert len(main._SCANNER_LOGIN_ATTEMPTS["concurrent-client"]) == 5
+        main._SCANNER_LOGIN_ATTEMPTS.clear()
