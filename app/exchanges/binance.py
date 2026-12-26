@@ -55,12 +55,42 @@ class BinanceSpotAdapter:
         self._request_lock = threading.Lock()
         self._cooldown_until = 0.0
         self._cooldown_status = 429
+        self._cooldown_store = None
         self._last_request_at = None
         self._server_time_cache_lock = threading.Lock()
         self._server_time_cache_ms = None
         self._server_time_cache_at = 0.0
         self._universe_snapshot_lock = threading.Lock()
         self._universe_snapshot_cache = None
+
+    def configure_cooldown_store(self, store) -> None:
+        """Attach a SQLite-like store exposing get/set_provider_cooldown."""
+        self._cooldown_store = store
+
+    def _refresh_persisted_cooldown(self) -> None:
+        if self._cooldown_store is None:
+            return
+        try:
+            state = self._cooldown_store.get_provider_cooldown(self.exchange)
+        except Exception as exc:
+            raise ExchangeDataError(
+                "Binance Spot cooldown state is unavailable; upstream access is paused.",
+                status_code=503,
+            ) from exc
+        if not state:
+            return
+        try:
+            until_ms = int(state["cooldown_until_ms"])
+            status = int(state.get("status_code") or 429)
+        except (KeyError, TypeError, ValueError):
+            raise ExchangeDataError(
+                "Binance Spot cooldown state is malformed; upstream access is paused.",
+                status_code=503,
+            )
+        remaining = max(0.0, until_ms / 1000.0 - time.time())
+        if remaining > 0:
+            self._cooldown_until = max(self._cooldown_until, time.monotonic() + remaining)
+            self._cooldown_status = status
 
     @staticmethod
     def _retry_delay(value: str | None, status_code: int) -> float:
@@ -105,6 +135,7 @@ class BinanceSpotAdapter:
         # Serialize Binance REST calls per process and enforce one adapter-wide
         # cooldown, so a 429/418 on one endpoint pauses every endpoint.
         with self._request_lock:
+            self._refresh_persisted_cooldown()
             now = time.monotonic()
             remaining = self._cooldown_until - now
             if remaining > 0:
@@ -127,9 +158,24 @@ class BinanceSpotAdapter:
                     delay = self._retry_delay(exc.retry_after, exc.status_code)
                     self._cooldown_until = time.monotonic() + delay
                     self._cooldown_status = exc.status_code
+                    retry_after = str(max(1, int(delay + 0.999)))
+                    if self._cooldown_store is not None:
+                        try:
+                            self._cooldown_store.set_provider_cooldown(
+                                self.exchange,
+                                int((time.time() + delay) * 1000),
+                                exc.status_code,
+                                str(exc),
+                            )
+                        except Exception as persist_exc:
+                            raise ExchangeDataError(
+                                "Binance Spot cooldown could not be persisted; upstream access is failing closed.",
+                                status_code=503,
+                                retry_after=retry_after,
+                            ) from persist_exc
                     raise ExchangeDataError(
                         str(exc), status_code=exc.status_code,
-                        retry_after=str(max(1, int(delay + 0.999))),
+                        retry_after=retry_after,
                     ) from exc
                 raise
 
