@@ -1,18 +1,3 @@
-## Base-stack scanner correction
-
-The base stack includes the server-side Futures cooldown check: POST refuses active cooldown (429 + Retry-After, no job) and fails closed if state is malformed/unavailable (503). Exact base head 469f255 tests 666 backend + 6 skipped, 57 focused Futures, 47 frontend; PostgreSQL migration passed. This same code was ported to the memory branch, whose exact code head 327a260 passed 688 backend + 6 skipped, 53 coin-comparison, 47 frontend, and PostgreSQL migration.
-
-# Private AI memory continuation — rebased branch
-
-- Fresh branch: `feat/private-ai-memory-workspace-rebased-20261226`, created from current scanner stack. This avoids stale PR #116's 133-ahead/260-behind base.
-- Ported encrypted GitHub store, API/router, no-store middleware, owner UI/JS/CSS, private-only request budgets and storage/API/frontend tests.
-- Security fixes beyond PR #116: preserve main's 5 failed auth attempts/60s (not 8); require explicit `AI_MEMORY_GITHUB_REPOSITORY`; reject `subediujwal/crypto-live-data-network` as the memory target; CORS now allows PATCH/DELETE and `X-CLDN-Memory-Request` for the configured dashboard origin, with preflight test.
-- Exact-head CI is pending; do not mark tests passed until it finishes. No secrets, private repo, memory write, Render env change, merge or deployment.
-- Owner prerequisite remains: create/approve a separate private GitHub repository; then configure fine-grained token + Fernet key in hosting dashboard only after review and explicit deployment approval. Do not paste secrets into chat.
-- Current auth throttle is process-local, 5 failed attempts/60s. Private mode protects the entire app. Provider data-use gates remain disabled.
-
----
-
 ## Render Free durability (official docs checked)
 
 - https://render.com/docs/free confirms Free web-service filesystems are ephemeral and local SQLite is lost on restart/redeploy/spin-down; Free web services cannot attach persistent disks.
@@ -78,11 +63,18 @@ Branch head a76b1e5f5b41ea6a09b44b1f65c8959a719f73c2 passed Tests runs 519653250
 
 ---
 
+# Futures server-side cooldown enforcement — latest
 
-## Private memory CI result
+- Found/fixed a backend gap in PR #236: POST /api/v1/scanner/futures/scan now reads persisted `binance_futures` cooldown before creating a job. Active cooldown -> HTTP 429 + Retry-After, no queued job; malformed/unavailable state -> HTTP 503 fail-closed.
+- Added tests for active 418 cooldown, malformed cooldown state, storage failure and updated CSRF route double.
+- Exact head `469f25523aea5bef18c3d515b534829cd5250607`: Tests run 51968336906 passed (666 backend, 6 skipped, 5 warnings; 53 coin-comparison; 47 frontend; JS syntax); Futures integration 51968336883 passed (57 focused + full backend); PostgreSQL migration 51968336904 passed. No live exchange request or deploy.
 
-- Branch `feat/private-ai-memory-workspace-rebased-20261226`, exact verified head `d0ca4a0b809924ced7c1a3938a3fc6dde05ec7f0`.
-- Tests run `51967608610`: 53 coin-comparison tests passed; 685 backend tests passed, 6 skipped, 5 warnings; frontend 47 passed; JavaScript syntax passed.
-- PostgreSQL migration run `51967608608`: passed migrations, SQLite/PostgreSQL outage/concurrency tests, schema constraints and idempotent rerun.
-- First CI attempt failed because cryptography was missing from project dependencies; fixed in `pyproject.toml` and verified on exact new head.
-- CI uses a fake GitHub transport; real private-repository persistence remains unverified. Owner must create/approve a separate private repository and configure secrets in Render only after explicit deployment approval.
+---
+
+# Private AI memory continuation — PR #237
+
+- Rebased encrypted private-memory workspace is in draft PR #237, branch `feat/private-ai-memory-workspace-rebased-20261226`, stacked on current scanner PRs #235/#236.
+- Code: encrypted GitHub snapshot, owner-only API/UI, no-store, quotas, explicit separate private repo guard, CORS PATCH/DELETE + mutation header. Preserves current 5 failed auth attempts/60s.
+- Exact code head `327a26066475fa193f0ad2448854811798498b32`: 688 backend passed, 6 skipped, 5 warnings; 53 coin-comparison; 47 frontend; JS syntax; PostgreSQL migration passed.
+- No secrets or real private repo configured. Do not enable `APP_ACCESS_MODE=private` without explicit owner deployment approval because it locks the whole app.
+
