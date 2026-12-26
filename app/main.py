@@ -2324,6 +2324,21 @@ def _quarantine_corrupt_scan_job_database(database_path: str) -> str | None:
     return str(quarantined)
 
 
+def _is_sqlite_corruption_error(error: sqlite3.DatabaseError) -> bool:
+    """Recognize SQLite corruption/not-a-database errors, not generic I/O failures."""
+    code = getattr(error, "sqlite_errorcode", None)
+    if isinstance(code, int):
+        base_code = code & 0xFF
+        if base_code in {sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB}:
+            return True
+    message = str(error).casefold()
+    return any(marker in message for marker in (
+        "file is not a database",
+        "database disk image is malformed",
+        "malformed database schema",
+    ))
+
+
 def _ensure_scan_job_worker():
     global _scan_job_store, _scan_job_worker, _scan_job_store_error
     with _scan_job_lock:
@@ -2335,7 +2350,9 @@ def _ensure_scan_job_worker():
                 database_path = os.getenv("SCAN_JOB_DB_PATH", "data/scan_jobs.sqlite3")
                 try:
                     _scan_job_store = create_scan_job_store()
-                except sqlite3.DatabaseError:
+                except sqlite3.DatabaseError as exc:
+                    if not _is_sqlite_corruption_error(exc):
+                        raise
                     try:
                         quarantined_path = _quarantine_corrupt_scan_job_database(database_path)
                         if quarantined_path is None:
