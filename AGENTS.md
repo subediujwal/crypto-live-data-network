@@ -16,3 +16,16 @@
 - Do not add exchange credentials, secrets, account access, automated trading, or order execution.
 - Distinguish verified live trades from aggregated, cached, stale, fallback, estimated, or unavailable data. Preserve source attribution and licensing constraints.
 - Before each task, inspect the current repository state and completion records; avoid duplicating completed work. After each task, test/audit and update durable documentation and handoff records. Never claim unverified completion.
+
+
+## AI collaboration roster
+
+Follow [docs/AI_COLLABORATION_AGREEMENT.md](docs/AI_COLLABORATION_AGREEMENT.md).
+
+- ChatGPT coordinates implementation, integration, test planning, and evidence-based reporting.
+- DeepSeek is the designated quantitative/statistical and code-review partner.
+- Gemini provides source-backed research and technical review.
+- Grok provides independent adversarial review.
+- Claude is not an active project collaborator. Do not assign it work or add Claude-specific dependencies.
+
+Do not claim another agent has inspected, approved, or changed code without verifiable review or commit evidence. Human/agent review is not the same as an API integration or GitHub App installation.
