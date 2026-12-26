@@ -757,7 +757,7 @@ async function pollFuturesScanJob(scanId,startedAt){
  if(!futuresScanInProgress)return;
  const status=$("futures-scan-job-status"),button=$("futures-scan-start");
  if(Date.now()-startedAt>20*60*1000){
-  futuresScanInProgress=false;if(button){button.disabled=false;button.textContent="Start USD-M scan ↗";}
+  futuresScanInProgress=false;if(button){button.disabled=false;button.textContent="Start USD-M scan ↗";}if($("futures-scan-pairs"))$("futures-scan-pairs").disabled=false;
   status.textContent="Polling stopped after 20 minutes. The job may still be running; scan ID: "+scanId;
   return;
  }
@@ -767,18 +767,18 @@ async function pollFuturesScanJob(scanId,startedAt){
   if(job.state==="completed"){
    const result=await get("/api/v1/scanner/scans/"+encodeURIComponent(scanId)+"/result");
    renderFuturesScanReport(result);
-   futuresScanInProgress=false;if(button){button.disabled=false;button.textContent="Start USD-M scan ↗";}
+   futuresScanInProgress=false;if(button){button.disabled=false;button.textContent="Start USD-M scan ↗";}if($("futures-scan-pairs"))$("futures-scan-pairs").disabled=false;
    return;
   }
   if(job.state==="failed"||job.state==="cancelled"){
-   futuresScanInProgress=false;if(button){button.disabled=false;button.textContent="Start USD-M scan ↗";}
+   futuresScanInProgress=false;if(button){button.disabled=false;button.textContent="Start USD-M scan ↗";}if($("futures-scan-pairs"))$("futures-scan-pairs").disabled=false;
    status.textContent="Futures scan "+job.state+": "+(job.error?.message||job.error_message||"No result was produced.")+" · scan ID "+scanId;
    return;
   }
   status.textContent=String(job.state||"queued").toUpperCase()+" · "+String(progress.stage||"starting")+" · "+Number(progress.completed||0)+"/"+Number(progress.total||0)+" · scan "+scanId;
   futuresScanPollTimer=setTimeout(()=>pollFuturesScanJob(scanId,startedAt),2500);
  }catch(error){
-  futuresScanInProgress=false;if(button){button.disabled=false;button.textContent="Start USD-M scan ↗";}
+  futuresScanInProgress=false;if(button){button.disabled=false;button.textContent="Start USD-M scan ↗";}if($("futures-scan-pairs"))$("futures-scan-pairs").disabled=false;
   status.textContent="Unable to read Futures scan job: "+String(error.message||error)+" · scan ID "+scanId;
  }
 }
@@ -793,6 +793,7 @@ async function startFuturesScan(){
  });
  const requestKey=window.crypto?.randomUUID?window.crypto.randomUUID():"usdm-"+Date.now()+"-"+Math.random().toString(36).slice(2);
  button.disabled=true;button.textContent="Queueing scan…";
+ const pairSelect=$("futures-scan-pairs");if(pairSelect)pairSelect.disabled=true;
  status.textContent="Submitting an on-demand owner-only scan. No market-data request is made until the job worker claims it.";
  const summary=$("futures-scan-summary");if(summary)summary.hidden=true;
  const resultsNode=$("futures-scan-results");if(resultsNode)resultsNode.innerHTML='<div class="empty">Waiting for completed scan evidence…</div>';
@@ -805,7 +806,7 @@ async function startFuturesScan(){
   status.textContent="Queued · scan "+job.scan_id;
   await pollFuturesScanJob(job.scan_id,Date.now());
  }catch(error){
-  button.disabled=false;button.textContent="Start USD-M scan ↗";
+  button.disabled=false;button.textContent="Start USD-M scan ↗";if(pairSelect)pairSelect.disabled=false;
   status.textContent="Futures scan not started: "+String(error.message||error)+". This endpoint requires private owner mode and both explicit data-use gates.";
  }
 }
