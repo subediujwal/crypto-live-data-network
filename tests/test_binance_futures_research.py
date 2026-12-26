@@ -347,3 +347,46 @@ def test_futures_error_section_keeps_exact_query_in_source_url():
     assert section["status"] == "unavailable"
     assert section["source_url"].endswith("/fapi/v1/premiumIndex?symbol=BTCUSDT")
     assert section["error"]["upstream_status"] == 503
+
+def test_scanner_enrichment_is_bounded_and_returns_independent_freshness_sections():
+    now, payloads = fixture_payloads()
+    calls = []
+
+    def http_get(url, timeout):
+        calls.append(url)
+        path = urlparse(url).path
+        if path == "/fapi/v1/premiumIndex":
+            payload = {"time": now, "markPrice": "101", "indexPrice": "100", "lastFundingRate": "0.0001"}
+        elif path == "/fapi/v1/openInterest":
+            payload = {"time": now, "openInterest": "12345"}
+        elif path == "/futures/data/takerlongshortRatio":
+            payload = [{"timestamp": now, "buyVol": "60", "sellVol": "40"}]
+        else:
+            raise AssertionError(path)
+        return json.dumps(payload).encode()
+
+    adapter = BinanceFuturesResearchAdapter(http_get=http_get)
+    result = adapter.get_scanner_enrichment(["BTCUSDT", "ETHUSDT"], interval="1h", max_symbols=2)
+    assert result["symbol_count"] == 2
+    assert result["request_count_max"] == 6
+    assert len(calls) == 6
+    btc = result["results"]["BTCUSDT"]
+    assert btc["status"] == "complete"
+    assert btc["features"]["latest_funding_rate"] == pytest.approx(0.0001)
+    assert btc["features"]["mark_index_basis_pct"] == pytest.approx(1.0)
+    assert btc["features"]["taker_flow_imbalance"] == pytest.approx(0.2)
+    assert btc["coverage"] == {"available": 3, "stale": 0, "unavailable": 0, "total": 3}
+    assert result["trading_enabled"] is False
+
+
+def test_scanner_enrichment_rejects_unbounded_or_invalid_requests():
+    adapter = BinanceFuturesResearchAdapter(http_get=lambda *_: b"{}")
+    with pytest.raises(ValueError):
+        adapter.get_scanner_enrichment(["BTCUSDT"] * 11, max_symbols=10)
+    with pytest.raises(ValueError):
+        adapter.get_scanner_enrichment(["BTCUSDT"], max_symbols=11)
+    with pytest.raises(ValueError):
+        adapter.get_scanner_enrichment(["BTCUSDT"], interval="1d")
+    with pytest.raises(ValueError):
+        adapter.get_scanner_enrichment(["BTC/USDT"])
+
