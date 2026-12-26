@@ -672,3 +672,11 @@ Implementation branch is draft work only; the live site is unchanged.
 - [x] Exact-head CI 94023d8c5ee5af7fd475594507468427b3957ecb: 361 backend tests passed (5 warnings), 28 frontend tests passed, app.js syntax passed.
 - [ ] Run a real provider-backed 10,000-asset scan after owner grants written provider-use permission; no live scan has been performed.
 - [ ] Configure authorized persistent storage if scan-job history must survive Render Free restarts.
+
+
+## Final exact-head CI checkpoint — 2026-12-26
+
+- Latest documented scanner feature head: 74e4fe252f7d6265074b6f79d98927f711c5a99d.
+- Actions runs 51896087946 and 51896083086 both passed: 361 backend tests passed, 5 non-blocking deprecation warnings; 28 frontend tests passed, 0 failed; app.js syntax check passed.
+- The latest tested head includes the coverage contract, unique-asset deduplication, scan completion timestamps, fresh candle-refetch completeness, SQLite job-ID propagation, no-store middleware and the documentation updates.
+- No real provider-backed 10,000-asset scan was run; provider flags remain disabled. SQLite durability still requires an authorized persistent volume. Private AI memory remains blocked until a separate private repo exists.
