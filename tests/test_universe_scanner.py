@@ -16,6 +16,7 @@ def asset(asset_id, name, symbol, market_cap=50_000_000, age_seconds=30):
         "symbol": symbol,
         "market_cap_usd": market_cap,
         "source_timestamp": (NOW - timedelta(seconds=age_seconds)).isoformat(),
+        "identity_received_at": (NOW - timedelta(seconds=age_seconds)).isoformat(),
     }
 
 
@@ -159,6 +160,7 @@ def test_invalid_and_low_liquidity_or_market_cap_rows_are_rejected():
             ticker("ETHUSDT", 999_999),
             ticker("SOLUSDT", "NaN"),
         ],
+        min_market_cap_usd=5_000_000,
     )
 
     assert result["counts"]["below_market_cap_threshold"] == 1
@@ -207,3 +209,18 @@ def test_rejects_naive_now_and_invalid_limits():
         run(max_candidates=0)
     with pytest.raises(ValueError, match="positive finite"):
         run(min_quote_volume=float("inf"))
+
+
+def test_missing_market_cap_is_allowed_when_no_market_cap_threshold_is_requested():
+    row = asset("1", "New Asset", "NEW")
+    row["market_cap_usd"] = None
+    result = run(
+        assets=[row],
+        markets=[market("NEWUSDT", "NEW")],
+        tickers=[ticker("NEWUSDT", 5_000_000)],
+    )
+
+    assert result["status"] == "screened"
+    assert result["counts"]["missing_or_invalid_market_cap"] == 1
+    assert result["candidates"][0]["market_cap_usd"] is None
+    assert result["candidates"][0]["market_cap_source"] is None
