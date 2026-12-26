@@ -28,3 +28,11 @@ def test_dark_theme_covers_controls_and_content_surfaces():
 
 def test_dark_stylesheet_has_a_new_cache_busting_version():
     assert "/static/styles.css?v=usdm-futures-job-dashboard-20261226" in HTML
+
+
+
+def test_homepage_has_one_main_navigation_and_footer():
+    assert HTML.count('<main>') == 1
+    assert HTML.count('</main>') == 1
+    assert HTML.count('class="mobile-bottom-nav"') == 1
+    assert HTML.count("<footer>") == 1
