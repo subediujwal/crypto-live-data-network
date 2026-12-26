@@ -34,12 +34,11 @@
 - Preserve 6h in the multi-timeframe research contract and align tests to `1h/4h/6h`.
 
 ### Verification
-Latest successful test workflow before the subsequent provider-guard expansion:
-- Backend: 374 passed.
-- Frontend market-data regressions: 29 passed.
+Latest successful test workflow after the provider-guard and adapter-cache expansion:
+- Backend: **398 passed**, 1 warning.
+- Frontend market-data regressions: **29 passed**.
 - JavaScript syntax: passed.
-
-The provider-guard expansion has a separate current CI run in progress; its final counts must be recorded after completion.
+- Workflow: run `51976587965`, job `160703244587`, commit `89376f0b94a592b485dbf02e50701895a726d409`.
 
 ### Remaining work
 - No fresh production scan has been verified after these changes.
@@ -59,6 +58,7 @@ A provider could be technically reachable while the application had no documente
 - Added `app/provider_data_use.py` with per-provider default-deny flags, independent of connectivity flags.
 - Guarded outbound HTTP transports for Binance Spot, Binance USD-M Futures, Coinbase, Bybit, Kraken, CoinPaprika, CoinLore, and CoinGecko Demo.
 - Guarded CoinLore MCP requests and its in-memory research cache.
+- Added clearance checks before adapter-level cache reads in CoinPaprika, CoinLore, CoinGecko Demo, and Binance USD-M Futures, so background workers cannot bypass the policy with a cache hit.
 - Added API middleware that blocks provider-backed routes before handlers can return cached provider data.
 - Multi-provider routes and shared caches require clearance for every provider that may contribute; one cleared provider cannot authorize another provider's cached data.
 - Exposed the enforcement state and per-provider flags in `GET /api/v1/data-quality`.
@@ -68,7 +68,7 @@ A provider could be technically reachable while the application had no documente
 ### Verification
 - Default-deny, zero-outbound-call, cache-blocking, combined-provider, Futures-vs-Spot, and adapter-transport tests were added.
 - The test fixture enables provider flags only for mocked tests; production defaults remain false.
-- Latest full CI result for the provider-guard expansion is pending; do not mark the expansion verified until that run completes.
+- Latest full CI result for the provider-guard expansion is successful: 398 backend tests and 29 frontend market-data tests passed, with JavaScript syntax checks passing.
 
 ## 3. Release decision
 
