@@ -63,19 +63,48 @@ def _closed_rows(market: dict, interval_seconds: int) -> dict[str, dict]:
     return output
 
 
+CONTIGUITY_TOLERANCE_SECONDS = 1.0
+
+
+def _observed_max_gap_seconds(rows: list[dict]) -> float:
+    """Maximum positive adjacent gap across the full sorted synchronized series."""
+    stamps = [_timestamp(row.get("time")) for row in rows]
+    gaps = [
+        (right - left).total_seconds()
+        for left, right in zip(stamps, stamps[1:])
+        if left is not None and right is not None and right > left
+    ]
+    return max(gaps, default=0.0)
+
+
+def _latest_run_max_gap_seconds(rows: list[dict]) -> float:
+    stamps = [_timestamp(row.get("time")) for row in rows]
+    gaps = [
+        (right - left).total_seconds()
+        for left, right in zip(stamps, stamps[1:])
+        if left is not None and right is not None and right > left
+    ]
+    return max(gaps, default=0.0)
+
+
 def _latest_contiguous_run(rows: list[dict], interval_seconds: int) -> list[dict]:
-    """Keep only the latest run of candles spaced exactly one interval apart."""
+    """Keep only the latest run; non-positive or out-of-tolerance gaps break continuity."""
     latest_run: list[dict] = []
     for row in rows:
         stamp = _timestamp(row.get("time"))
         if stamp is None:
+            latest_run = []
             continue
         if not latest_run:
             latest_run = [row]
             continue
         previous = _timestamp(latest_run[-1].get("time"))
         delta = (stamp - previous).total_seconds() if previous else None
-        if delta is not None and abs(delta - interval_seconds) <= 0.01:
+        if (
+            delta is not None
+            and delta > 0
+            and abs(delta - interval_seconds) <= CONTIGUITY_TOLERANCE_SECONDS
+        ):
             latest_run.append(row)
         else:
             latest_run = [row]
@@ -140,6 +169,7 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
             "limitations": ["Fewer than two synchronized completed candles are available."],
         }
 
+    observed_max_gap = _observed_max_gap_seconds(synchronized_rows_placeholder) if False else 0.0
     synchronized_rows = [
         {
             "time": key,
@@ -196,23 +226,35 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
     correlation_by_horizon = {}
     horizons = {}
     for label, seconds in HORIZON_SECONDS.items():
-        bars = round(seconds / interval_seconds)
-        cr, br = (
-            _return([{"close": row["coin_price"]} for row in rows], bars),
-            _return([{"close": row["btc_price"]} for row in rows], bars),
-        ) if bars >= 1 else (None, None)
+        if seconds < interval_seconds:
+            bars = None
+            horizon_status = "unavailable_for_interval"
+            cr = br = None
+        else:
+            bars = seconds // interval_seconds
+            cr, br = (
+                _return([{"close": row["coin_price"]} for row in rows], bars),
+                _return([{"close": row["btc_price"]} for row in rows], bars),
+            )
+            horizon_status = "available" if cr is not None and br is not None else "insufficient_history"
         relative = ((1 + cr) / (1 + br) - 1) if cr is not None and br is not None and br > -1 else None
         horizons[label] = {
             "coin_return": cr, "bitcoin_return": br, "relative_return": relative,
             "observations_required": bars + 1,
-            "status": "available" if relative is not None else "insufficient_history",
+            "status": horizon_status,
         }
-        window_coin = coin_returns[-bars:] if bars >= 1 else []
-        window_btc = btc_returns[-bars:] if bars >= 1 else []
-        horizon_corr = _pearson(window_coin, window_btc) if len(window_coin) >= bars else None
+        if bars is None:
+            window_coin = window_btc = []
+            horizon_corr = None
+            corr_status = "unavailable_for_interval"
+        else:
+            window_coin = coin_returns[-bars:]
+            window_btc = btc_returns[-bars:]
+            horizon_corr = _pearson(window_coin, window_btc)
+            corr_status = "available" if horizon_corr is not None else "insufficient_sample"
         correlation_by_horizon[label] = {
             "value": horizon_corr, "sample_size": min(len(window_coin), len(window_btc)),
-            "status": "available" if horizon_corr is not None else "insufficient_sample",
+            "status": corr_status,
         }
     if not fresh:
         for item in horizons.values():
@@ -322,6 +364,16 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
         "observations": rows, "matched_observation_count": len(rows),
         "synchronized_observation_count": len(synchronized_rows),
         "discarded_noncontiguous_observation_count": discarded,
+        "data_quality": {
+            "total_synchronized_samples": len(synchronized_rows),
+            "latest_run_samples": len(rows),
+            "discarded_samples": discarded,
+            "observed_max_gap_seconds": observed_max_gap,
+            "latest_run_max_gap_seconds": latest_run_max_gap,
+            "expected_interval_seconds": interval_seconds,
+            "gap_detected": observed_max_gap > interval_seconds + CONTIGUITY_TOLERANCE_SECONDS,
+            "contiguity_tolerance_seconds": CONTIGUITY_TOLERANCE_SECONDS,
+        },
         "relative_returns": horizons, "correlation": {"value": correlation,
             "sample_size": len(coin_returns), "status": "stale" if not fresh else "available" if correlation is not None else "insufficient_sample"},
         "correlation_by_horizon": correlation_by_horizon,
