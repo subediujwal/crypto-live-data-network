@@ -234,13 +234,13 @@ class BinanceSpotAdapter:
         return str(number)
 
     def get_spot_universe_snapshot(self) -> dict:
-        require_provider_data_use("binance_spot", ExchangeDataError)
         """Fetch one spot-market catalogue and one 24h ticker snapshot.
 
         This is a bounded two-request collector. It is intentionally separate
         from candle/trade verification and its result is never live_verified.
         Callers must enforce the owner/provider-access gate before invoking it.
         """
+        require_provider_data_use("binance_spot", ExchangeDataError)
         with self._universe_snapshot_lock:
             now = time.monotonic()
             cached = self._universe_snapshot_cache
