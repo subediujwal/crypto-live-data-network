@@ -110,6 +110,28 @@ The current terms describe specified non-commercial research and personal own-fu
 9. **Persistent website dashboard:** live progress, provider health, all stage counts, failed requests, freshness, ranking, filters, individual analysis and signal history. This branch has not built the scanner dashboard.
 10. **Provider and operational acceptance:** written provider-use clearance, live read-only coverage measurement, permitted-rate review, load/concurrency testing, security review and independently executed automated tests.
 
+## Runtime and durable-storage feasibility
+
+A read-only inventory of the connected Render workspace found the Crypto Live Data Network API web service, but **no configured Postgres instance, Key Value instance or Render Workflow**. The repository README describes the API as a Render Free web service and says there is no database or paid add-on configured.
+
+The current free runtime cannot safely store authoritative scan history on its local filesystem:
+- Render documents Free web-service filesystems as ephemeral; local SQLite changes are lost when the service restarts, redeploys or spins down.
+- Persistent disks are not available to Free web services.
+- Render Free Postgres is limited to 1 GB and expires after 30 days, so it is not a durable long-term history store.
+- Render's free-service documentation only lists Free web services, Postgres, Key Value and static sites; other service types do not support Free instances. An always-on Render background worker is therefore outside the existing no-cost setup.
+
+Official platform references:
+- Render Free limitations: https://render.com/docs/free
+- Render persistent disks: https://render.com/docs/disks
+- Render pricing: https://render.com/pricing
+
+A potential no-cost persistent database option is Neon Free, which currently documents 1 GB Postgres storage per project, 100 compute-unit-hours per project per month, 5 GB egress per project per month, and mandatory scale-to-zero after five minutes of inactivity. This can support a small persisted job/observation store, subject to quotas and cold starts, but it is not an always-on worker:
+- Neon plan limits: https://neon.com/docs/introduction/plans
+
+**Owner provisioning required:** create/authorize a free Neon project and configure its connection string as a Render secret named `DATABASE_URL`. No credential was provided to this task, no database was created, and no service environment was changed. A local SQLite fallback is intentionally not used because it would falsely imply durability.
+
+A resumable job design can use Postgres as the queue and checkpoint store while an in-process worker on the existing Free web service is awake, but execution would be best-effort and would pause when Render spins down the service. To meet strict always-on/background processing guarantees without a paid worker, a usable free compute runner or owner-approved alternative is still required.
+
 ## Test and release status
 
 - Parent PR #132 is still a draft; this hardening branch is based on its then-current head `c2ae6ad09729c26ba25ed03778bece16181e9d52`.
