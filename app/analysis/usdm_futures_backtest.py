@@ -19,7 +19,7 @@ from app.analysis.futures_signal_eligibility import (
 
 INTERVAL_MS = {"15m": 900_000, "1h": 3_600_000, "4h": 14_400_000}
 EXECUTION_INTERVAL = "15m"
-EXECUTION_MODEL_VERSION = "usdm-mtf-candidate-v1-execution-v1"
+EXECUTION_MODEL_VERSION = "usdm-mtf-candidate-v2-execution-v1"
 MIN_HISTORY_BARS = 35
 MAX_HISTORICAL_BARS = 5_000
 
