@@ -653,3 +653,13 @@ body[data-view] .signal-scenario.unavailable{border-color:#4b5563}
  .scanner-controls label,.scanner-controls input,.scanner-controls button{width:100%;min-width:0}
  .scanner-results-wrap{margin-inline:-14px}
 }
+
+/* Private asynchronous USD-M Futures scan job dashboard. */
+#futures-scan-jobs .futures-research-controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+#futures-scan-jobs .futures-research-controls label{display:grid;gap:6px;color:#64748b;font:650 10px system-ui}
+#futures-scan-jobs .futures-research-controls select{min-width:135px;background:#fff;color:#111827;border:1px solid #d1d5db;padding:10px;border-radius:6px;font:11px system-ui}
+#futures-scan-jobs .research-summary-bar[hidden]{display:none}
+#futures-scan-jobs .futures-job-table table{min-width:900px}
+#futures-scan-jobs .futures-job-table td{white-space:normal;max-width:260px;overflow-wrap:anywhere}
+#futures-scan-jobs .futures-job-inspect{padding:7px 9px;font-size:10px}
+@media(max-width:600px){#futures-scan-jobs .futures-research-controls{align-items:stretch;flex-direction:column}#futures-scan-jobs .futures-research-controls label select{width:100%}}
