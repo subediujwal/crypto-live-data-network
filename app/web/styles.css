@@ -760,3 +760,6 @@ body[data-view="futures-market-scanner"] .futures-scan-unavailable-list>div span
 .futures-backtest-metrics b{display:block;margin-top:3px;color:var(--text);font:700 12px ui-monospace,monospace}
 .futures-backtest-warning{margin:8px 0 0;color:var(--muted);font-size:9px;line-height:1.5}
 @media(max-width:480px){.futures-backtest-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.futures-backtest-heading{align-items:flex-start;flex-direction:column}}
+
+/* Hide the one-tap scanner action while a job or provider cooldown is active. */
+#scanner-run[hidden]{display:none!important}
