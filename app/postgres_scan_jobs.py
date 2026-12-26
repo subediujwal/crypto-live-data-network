@@ -107,6 +107,7 @@ class PostgresScanJobStore(ScanJobStore):
             connection = psycopg.connect(
                 self.database_url,
                 connect_timeout=5,
+                autocommit=True,
                 row_factory=_hybrid_row_factory,
             )
             return _PostgresConnection(connection, self._connections.release)
