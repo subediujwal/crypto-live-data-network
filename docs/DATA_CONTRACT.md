@@ -17,6 +17,12 @@ The API returns venue-specific records. Planned sources or features are not repr
 - If the quote endpoint is unavailable or rate-limited, the directory metadata remains available with null price fields and an explicit `price_error`; missing prices are never changed to zero. Search/quote data is aggregated and always `live_verified=false`.
 - The directory and search are keyless. Requests share CoinLore's global serialized request gate, approximately one request per second, and honor the provider's Retry-After cooldown.
 
+## Exact CoinLore directory identity resolution
+- `GET /api/v1/coins/resolve?symbol=SOL&name=Solana` resolves a CoinPaprika/provider row to one numeric CoinLore ID by exact case-insensitive name and symbol matching across the complete CoinLore `/assets/` catalogue snapshot cached by the service for 24 hours.
+- The resolver requires one and only one match. Missing or duplicate exact matches return HTTP 409 with `asset_resolution_failed`; provider failures return 429/503 with explicit unavailable details. No partial 20-result text search or ticker-only fallback is used.
+- Top 100 and homepage market-leader clicks are captured by the drawer before legacy click handlers. The browser validates returned name, symbol, numeric ID and `identity_match` before opening the research drawer. For BTC/ETH/BNB/XRP/SOL signals, the returned ID is also cross-checked against the explicit CoinLore ID ↔ CoinPaprika slug ↔ Binance Spot pair allowlist.
+- The resolver is process/cache-backed, read-only and rate-limited by the shared request-budget middleware (30 requests per 60 seconds per instance). It does not create or mutate provider assets.
+
 ## Provenance
 | Field | Meaning |
 |---|---|
