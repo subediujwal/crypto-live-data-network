@@ -179,7 +179,7 @@ class BinanceSpotAdapter:
         with self._universe_snapshot_lock:
             now = time.monotonic()
             cached = self._universe_snapshot_cache
-            if cached is not None and now - cached[0] < 30:
+            if cached is not None and now - cached[0] < 300:
                 return {
                     **cached[1],
                     "cache_status": "cached",
