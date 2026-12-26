@@ -174,7 +174,7 @@ test("Binance Futures research is a user-triggered read-only workspace with no a
 
 
 test("slow research requests use bounded per-request timeouts without adding polling", () => {
-  assert.match(source, /async function get\(path,\{timeoutMs=15000\}=\{\}\)/);
+  assert.match(source, /async function get\(path,\{timeoutMs=15000,retryAuth=true\}=\{\}\)/);
   assert.match(source, /new AbortController\(\)/);
   assert.match(source, /clearTimeout\(timer\)/);
   assert.match(source, /timeoutMs:60000/);
@@ -226,7 +226,7 @@ test("Three-timeframe BUY/SELL scenarios are source-gated, conditional and read-
 });
 
 test("Generic API errors surface Retry-After from shared request budgets", () => {
-  assert.match(source, /const retryAfter=Number\(r\.headers\.get\("Retry-After"\)\|\|detail\?\.retry_after_seconds\|\|detail\?\.retry_after\|\|body\.retry_after_seconds\|\|0\)/);
+  assert.match(source, /const retryAfter=Number\(response\.headers\.get\("Retry-After"\)\|\|detail\?\.retry_after_seconds\|\|detail\?\.retry_after\|\|body\.retry_after_seconds\|\|0\)/);
   assert.match(source, /Retry in "\+retryAfter\+" seconds\./);
   assert.match(source, /error\.retryAfter=retryAfter/);
 });
