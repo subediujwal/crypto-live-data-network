@@ -478,7 +478,7 @@ def get_coin_bitcoin_comparison(
 
     try:
         payload, cache_status, cache_age = _COIN_COMPARISON_CACHE.get_or_create(
-            (coin_id, interval), load_comparison
+            (requested_identifier, interval), load_comparison
         )
     except HTTPException:
         raise
