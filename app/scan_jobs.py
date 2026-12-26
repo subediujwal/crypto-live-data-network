@@ -270,9 +270,18 @@ class ActiveScanExists(RuntimeError):
 class ScanJobWorker:
     """One background worker thread; no cross-process coordination is provided."""
 
-    def __init__(self, store: ScanJobStore, runner: Callable[[dict], dict]):
+    def __init__(
+        self,
+        store: ScanJobStore,
+        runner: Callable[[dict, dict, Callable], dict],
+        *,
+        recovery_interval_seconds: float = 5.0,
+        stale_after_seconds: int = STALE_AFTER_SECONDS,
+    ):
         self.store = store
         self.runner = runner
+        self.recovery_interval_seconds = max(0.01, float(recovery_interval_seconds))
+        self.stale_after_seconds = max(0, int(stale_after_seconds))
         self._stop = threading.Event()
         self._wake = threading.Event()
         self._thread: threading.Thread | None = None
@@ -280,7 +289,7 @@ class ScanJobWorker:
     def start(self):
         if self._thread and self._thread.is_alive():
             return
-        self.store.recover_stale()
+        self.store.recover_stale(stale_after=self.stale_after_seconds)
         self._stop.clear()
         self._thread = threading.Thread(target=self._loop, name="durable-scan-worker", daemon=True)
         self._thread.start()
@@ -295,7 +304,11 @@ class ScanJobWorker:
             self._thread.join(timeout=max(0.0, timeout))
 
     def _loop(self):
+        last_recovery = time.monotonic()
         while not self._stop.is_set():
+            if time.monotonic() - last_recovery >= self.recovery_interval_seconds:
+                self.store.recover_stale(stale_after=self.stale_after_seconds)
+                last_recovery = time.monotonic()
             job = self.store.claim_next()
             if job is None:
                 self._wake.wait(1.0)
