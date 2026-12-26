@@ -39,3 +39,10 @@
 - Pairs without a matching usable ticker remain visible with explicit unavailable liquidity metadata; they are not silently deleted from discovery.
 - The analysis pipeline now consumes the direct Binance pair list rather than only the CoinLore-enriched shortlist.
 - Deep candle analysis is bounded at 500 pairs per job with two workers. A larger discovered universe is explicitly reported as partial, with discovered, attempted, complete-candle and not-scanned counts. This is not yet proof of full coverage; actual pair count and candle coverage require a permitted live scan.
+
+## Full-universe batch orchestration
+
+- Deep analysis now processes the discovered Binance pair universe in sequential chunks of at most 500 pairs, with two concurrent workers per chunk and per-candidate checkpoint updates.
+- The configured job cap is 10,000 pairs. If the exchange reports more than the cap, the response remains partial and reports unscanned pairs.
+- The provider circuit breaker halts all further Binance calls after HTTP 403/418/429/451, including later timeframe requests and final trade verification. Remaining pairs receive explicit unavailable/partial data outcomes rather than repeated retries.
+- Pair coverage now uses a Binance-native funnel: raw market rows, structurally valid rows, active Spot quote markets, eligible unique pairs, pairs included in the scan, complete four-timeframe candles, successful analysis, final verification, and eligible research setups.
