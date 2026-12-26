@@ -14,7 +14,7 @@ Both market legs are fetched from Binance Spot using the same interval and serve
 
 ## Time alignment and calculations
 
-Only completed candles are considered. Coin and BTC observations are joined by exact UTC candle `open_time`; unmatched timestamps are dropped. Duplicate timestamps, non-positive prices and invalid volumes are excluded or rejected. Correlation uses synchronized log returns and is withheld below 20 paired return observations. The response provides separate correlation samples for 1h, 24h, 7d and 30d horizons where the selected candle interval contains at least 20 paired returns; shorter or unsupported samples are explicitly marked insufficient.
+Only completed candles are considered. Coin and BTC observations are joined by exact UTC candle `open_time`; unmatched timestamps are dropped. Duplicate timestamps, non-positive prices and invalid volumes are excluded or rejected. Correlation uses synchronized log returns and is withheld below 20 paired return observations. The response provides separate correlation samples for 1h, 24h, 7d and 30d horizons where the selected candle interval covers the full horizon and contains at least 20 paired returns; shorter or unsupported samples are explicitly marked insufficient.
 
 For a horizon that fits the selected candle interval:
 
@@ -22,7 +22,7 @@ For a horizon that fits the selected candle interval:
 
 A positive value means the coin outperformed BTC over that same interval, a negative value means it underperformed, and zero means similar return. A USD/USDT price gain alone is not outperformance.
 
-The relative-strength score is a deterministic 0–100 weighted evidence index, not a probability of profit or a backtested win rate. It combines relative return, trend direction, the fraction of synchronized periods in which the coin beat BTC, same-venue quote-volume ratio, a neutral correlation contribution and a volatility-difference penalty. The score is withheld unless the latest candle is fresh, at least 20 synchronized returns exist and the selected interval has a valid comparison horizon. Classifications are STRONGER THAN BTC (55+), WEAKER THAN BTC (45 or lower), and NEUTRAL between those boundaries.
+The relative-strength score is a deterministic 0–100 weighted evidence index, not a probability of profit or a backtested win rate. It combines relative return, trend direction, the fraction of synchronized periods in which the coin beat BTC, each asset's latest quote-volume candle versus its own 20-candle average, a neutral correlation contribution and a volatility-difference penalty. The score is withheld unless the latest candle is fresh, at least 20 synchronized returns exist and the selected interval has a valid comparison horizon. Classifications are STRONGER THAN BTC (55+), WEAKER THAN BTC (45 or lower), and NEUTRAL between those boundaries.
 
 Correlation interpretation: high positive values indicate movement with BTC; low values indicate more independent movement; negative values indicate opposite movement. A small sample is labelled insufficient, never zero correlation.
 
