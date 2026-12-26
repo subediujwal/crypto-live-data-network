@@ -6,7 +6,7 @@ availability/freshness metadata; the combined payload is never live-verified.
 """
 from __future__ import annotations
 
-from app.provider_data_use import guarded_transport
+from app.provider_data_use import guarded_transport, require_provider_clearance
 
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
@@ -454,6 +454,7 @@ class BinanceFuturesResearchAdapter:
             return lock
 
     def get_research(self, symbol: str, interval: str = "1h", limit: int = 100) -> dict:
+        require_provider_clearance("binance_futures", BinanceFuturesResearchError)
         normalized = self._validate_symbol(symbol)
         if interval not in self.intervals_ms:
             raise ValueError("interval must be one of 15m, 1h, 4h, 6h, or 1d")
