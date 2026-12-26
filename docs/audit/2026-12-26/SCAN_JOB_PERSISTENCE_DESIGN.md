@@ -105,3 +105,25 @@ Run against a real ephemeral PostgreSQL service in CI (not SQLite emulation). In
 ## 9. Current decision
 
 No provider has been selected. No database, account, credential, paid plan, Render setting or production resource has been created or changed. Until PostgreSQL support is implemented and verified, the existing SQLite store must be treated as local/single-instance storage, not production-durable storage.
+
+## 10. Source-level SQL compatibility audit
+
+A source review of the current 679-line app/scan_jobs.py confirms that a generic placeholder-rewriting adapter alone is not sufficient. The implementation contains these concrete SQLite assumptions that must be removed or isolated before PostgreSQL can be enabled:
+
+| Current construct | PostgreSQL-safe implementation requirement |
+| --- | --- |
+| sqlite3.connect(..., isolation_level=None) and sqlite3.Row | Explicit connection lifecycle, bounded connections, dictionary row factory, and tested transaction cleanup. |
+| PRAGMA busy_timeout, PRAGMA foreign_keys, PRAGMA journal_mode=WAL | SQLite-only initialization; PostgreSQL must use database-native connection and durability settings. |
+| BEGIN IMMEDIATE in admission, claim, checkpoint, finish and recovery | Replace with explicit PostgreSQL transactions plus admission locking and row-level claim locking; do not translate blindly to BEGIN. |
+| ? positional placeholders | Use the selected PostgreSQL driver's parameter style; keep all values parameterized. |
+| sqlite3.Row name indexing and db.in_transaction | Preserve equivalent row access and reliable rollback-state handling through a documented adapter contract or repository boundary. |
+| heartbeat_at_unix IS ? in stale recovery | Use null-safe PostgreSQL comparison (IS NOT DISTINCT FROM) with a race-safe state predicate. |
+| LIMIT -1 OFFSET ? in terminal retention | Use PostgreSQL-compatible bounded ordering/offset syntax. |
+| scan_job_schema(version) single-row update | Replace with ordered migration records and a checksum ledger; serialize migration execution. |
+| ON CONFLICT ... excluded candle upsert | Retain atomic upsert semantics and verify row counts/foreign-key cascade against PostgreSQL itself. |
+
+The existing tests also reach into the private SQLite connection to mutate rows for recovery and inspect sqlite_master. Those are valuable SQLite migration tests but cannot be treated as backend-neutral contract tests. New PostgreSQL tests must use supported test helpers or direct PostgreSQL inspection, and the shared behavioral tests must avoid depending on SQLite internals.
+
+### Implementation boundary chosen
+
+Do not convert the existing class in-place by globally rewriting SQL. First separate the store's behavioral contract from engine-specific connection, transaction, schema and query operations. Keep the SQLite implementation behavior stable; implement PostgreSQL with its own transaction-safe operations. Only then switch construction through an explicit configuration factory. This prevents a partial PostgreSQL mode from accidentally starting with SQLite semantics or creating a local database after a connection failure.
