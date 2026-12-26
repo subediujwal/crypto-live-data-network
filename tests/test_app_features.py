@@ -824,9 +824,9 @@ def test_research_summary_cache_reuses_candles_but_refreshes_recent_trade(monkey
             "exchange": "binance", "symbol": symbol.upper(),
             "price": str(170 + len(trade_calls)), "live_verified": True,
             "data_status": "verified_recent_trade",
-            "source_timestamp": "2026-12-25T12:00:00+00:00",
-            "received_at": "2026-12-25T12:00:01+00:00",
-            "freshness": {"age_ms": 1000},
+            "source_timestamp": (_TEST_SERVER_TIME - timedelta(milliseconds=100)).isoformat(),
+            "received_at": _TEST_SERVER_TIME.isoformat(),
+            "freshness": {"age_ms": 100},
         }
 
     monkeypatch.setattr(main_module.binance_adapter, "get_klines", fake_klines)
