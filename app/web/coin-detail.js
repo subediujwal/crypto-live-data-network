@@ -28,6 +28,10 @@ function rowDetails(row){
 async function resolveCoinLoreId({id,symbol,name}){
  if(/^\d{1,20}$/.test(id))return id;
  if(!symbol||!name)throw new Error("This provider row has no exact name and symbol; no CoinLore ID was guessed.");
+ const mapped=Object.entries(verifiedSignalAssets).find(([,asset])=>asset.coinpaprikaId===String(id));
+ if(mapped&&(symbol!==mapped[1].symbol||name.toLowerCase()!==mapped[1].name.toLowerCase())){
+  throw new Error("The provider slug does not match the mapped asset's exact name and symbol.");
+ }
  const query=new URLSearchParams({symbol,name});
  const result=await get("/api/v1/coins/resolve?"+query.toString());
  if(
@@ -35,6 +39,7 @@ async function resolveCoinLoreId({id,symbol,name}){
   ||!/^[0-9]{1,20}$/.test(String(result.id||""))
   ||String(result.symbol||"").trim().toUpperCase()!==symbol
   ||String(result.name||"").trim().toLowerCase()!==name.toLowerCase()
+  ||(mapped&&String(result.id)!==mapped[0])
  ){
   throw new Error("The complete CoinLore catalogue did not confirm one exact name-and-symbol identity; no profile was guessed.");
  }
