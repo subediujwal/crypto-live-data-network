@@ -172,3 +172,27 @@ def test_scanner_job_api_rejects_active_binance_cooldown_before_queueing(monkeyp
     assert detail["live_scan_performed"] is False
     assert store.latest() is None
     assert worker.notifications == 0
+
+
+
+def test_scanner_cooldown_endpoint_reports_remaining_time(monkeypatch, tmp_path):
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    store = ScanJobStore(str(tmp_path / "cooldown-status.sqlite3"))
+    store.set_provider_cooldown(
+        "binance",
+        int(time.time() * 1000) + 90_000,
+        418,
+        "temporary exchange IP restriction",
+    )
+    monkeypatch.setattr(main, "_ensure_scan_job_worker", lambda: (store, FakeWorker()))
+
+    with TestClient(main.app) as client:
+        response = client.get("/api/v1/scanner/cooldown")
+
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    body = response.json()
+    assert body["active"] is True
+    assert body["provider"] == "binance_spot"
+    assert body["upstream_status"] == 418
+    assert 1 <= body["retry_after_seconds"] <= 90
