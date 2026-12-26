@@ -1,3 +1,13 @@
+# Private AI memory blockers — current handoff
+
+- Draft PR #116 is useful but stale (133 commits ahead / 260 behind current main); do not merge/rebase blindly.
+- Current project repository is intentionally public; the memory store rejects it. Create/approve a separate private repository before configuring credentials or testing live persistence.
+- PR #116 weakens current auth throttle from 5 failures/60s to 8/60s. Preserve main's 5/60s.
+- The memory API/UI is not a verified ChatGPT-facing MCP server or GPT Action. The CoinLore MCP adapter is an outbound client with a 900s cache.
+- APP_ACCESS_MODE=private locks the whole site/API and requires explicit owner approval. No credentials, settings or memory writes were performed.
+
+---
+
 # Render release checkpoint — 2026-12-26
 
 - Backend Render service: Free, branch main, auto-deploy off, live commit bebb6355be0e75ca32a111a3af92e9c910934be9 (PR #234 Spot one-tap scanner). PRs #235/#236 are not deployed.
