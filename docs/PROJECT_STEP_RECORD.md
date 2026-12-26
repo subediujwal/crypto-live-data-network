@@ -1530,3 +1530,11 @@ Known gaps:
 
 - Added `GET /api/v1/scanner/scans/{scan_id}/result` for authenticated retrieval of the bounded completed report; queued/running jobs return HTTP 409 and responses are marked no-store.
 - Exact code/test head `6439286230fe843820b2d6e91523b8513e79ef59` passed GitHub Actions run #4408: **354 backend tests passed, 5 warnings**; frontend JavaScript syntax and market-data regression checks passed. Subsequent branch commits were documentation-only. The PR remains draft, unmerged and undeployed.
+
+
+## 2026-12-26 — Homepage CI regressions corrected (PR #140 branch)
+
+- Tightened the cache-busting regression: both stylesheet and JavaScript URLs must include a non-empty version value of at least eight hash-like characters; empty or malformed `?v=` values fail.
+- The next exact-head Actions run showed backend tests passing but two frontend failures. One test asserted obsolete literal sort expressions despite the null-safe `changeOf` helper; the other exposed that the homepage's market-leaders container was never populated.
+- Updated the frontend regression to assert the current null-safe sort expressions and restored rendering of the five highest-ranked provider-backed market leaders using the same escaped asset markup.
+- This PR now includes a small homepage behavior fix as well as test maintenance. It remains draft until the new exact-head Actions run passes. No deployment or merge performed.
