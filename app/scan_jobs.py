@@ -45,6 +45,115 @@ def _decode(value: str | None, default):
         return default
 
 
+_FUTURES_INTERVAL_MS = {"15m": 900_000, "1h": 3_600_000, "4h": 14_400_000}
+
+
+def _expire_futures_result(result: dict, *, now_ms: int | None = None) -> dict:
+    """Return a read-time copy with expired Futures candles/signals made unavailable."""
+    if not isinstance(result, dict) or result.get("scanner_type") != "binance_usdm_futures":
+        return result
+    now_ms = int(time.time() * 1000) if now_ms is None else now_ms
+    if isinstance(now_ms, bool) or not isinstance(now_ms, int) or now_ms <= 0:
+        raise ValueError("now_ms must be a positive integer")
+
+    expired_symbols = []
+    scan = result.get("scan")
+    if isinstance(scan, dict) and isinstance(scan.get("results"), list):
+        for market in scan["results"]:
+            if not isinstance(market, dict):
+                continue
+            candles = market.get("candles")
+            if not isinstance(candles, dict):
+                continue
+            for interval, section in candles.items():
+                step = _FUTURES_INTERVAL_MS.get(interval)
+                if step is None or not isinstance(section, dict):
+                    continue
+                rows = section.get("data")
+                latest = rows[-1] if isinstance(rows, list) and rows else None
+                close_ms = latest.get("close_time_ms") if isinstance(latest, dict) else None
+                if isinstance(close_ms, int) and not isinstance(close_ms, bool) and now_ms > close_ms + 2 * step:
+                    section["status"] = "stale"
+                    freshness = section.get("freshness")
+                    if isinstance(freshness, dict):
+                        freshness["status"] = "stale"
+                        freshness["age_ms"] = now_ms - close_ms
+                    section["error"] = {
+                        "message": "Stored candle data expired after its two-interval freshness window.",
+                        "reason": "stored_candle_expired",
+                    }
+
+    signals = result.get("signals")
+    if not isinstance(signals, dict) or not isinstance(signals.get("results"), list):
+        return result
+
+    rows = signals["results"]
+    for item in rows:
+        if not isinstance(item, dict) or item.get("signal_status") not in ("candidate", "wait"):
+            continue
+        expiry = item.get("valid_until_ms")
+        expired = (
+            not isinstance(expiry, int)
+            or isinstance(expiry, bool)
+            or now_ms > expiry
+        )
+        if not expired:
+            continue
+
+        reason = "research_result_expiry_missing" if not isinstance(expiry, int) or isinstance(expiry, bool) else "research_result_expired"
+        item["signal"] = "WAIT"
+        item["signal_status"] = "unavailable"
+        item["signal_eligible"] = False
+        reasons = item.get("reasons") if isinstance(item.get("reasons"), list) else []
+        if reason not in reasons:
+            reasons.append(reason)
+        item["reasons"] = reasons
+        expired_symbols.append(item.get("symbol"))
+
+        timeframes = item.get("timeframes")
+        if isinstance(timeframes, dict):
+            for interval, timeframe in timeframes.items():
+                step = _FUTURES_INTERVAL_MS.get(interval)
+                if step is None or not isinstance(timeframe, dict):
+                    continue
+                close_ms = timeframe.get("close_time_ms")
+                if isinstance(close_ms, int) and not isinstance(close_ms, bool) and now_ms > close_ms + 2 * step:
+                    quality = timeframe.get("quality_report")
+                    if isinstance(quality, dict):
+                        quality["status"] = "invalid"
+                        quality_reasons = quality.get("reasons") if isinstance(quality.get("reasons"), list) else []
+                        if "latest_candle_stale_or_future" not in quality_reasons:
+                            quality_reasons.append("latest_candle_stale_or_future")
+                        quality["reasons"] = quality_reasons
+                    freshness = timeframe.get("freshness")
+                    if isinstance(freshness, dict):
+                        freshness["status"] = "stale"
+                        freshness["age_ms"] = now_ms - close_ms
+
+    coverage = signals.get("coverage")
+    if isinstance(coverage, dict):
+        coverage["signals_buy"] = sum(item.get("signal") == "BUY" for item in rows if isinstance(item, dict))
+        coverage["signals_sell"] = sum(item.get("signal") == "SELL" for item in rows if isinstance(item, dict))
+        coverage["signals_wait"] = sum(
+            item.get("signal") == "WAIT" and item.get("signal_status") == "wait"
+            for item in rows if isinstance(item, dict)
+        )
+        coverage["unavailable"] = sum(item.get("signal_status") == "unavailable" for item in rows if isinstance(item, dict))
+        coverage["usable_symbols"] = sum(item.get("signal_status") in ("candidate", "wait") for item in rows if isinstance(item, dict))
+
+    unavailable = sum(item.get("signal_status") == "unavailable" for item in rows if isinstance(item, dict))
+    signals["status"] = "unavailable" if rows and unavailable == len(rows) else "partial" if unavailable else "complete"
+    result["signal_status"] = signals["status"]
+    if result.get("status") not in ("failed", "cancelled"):
+        result["status"] = signals["status"]
+    result["freshness"] = {
+        "status": "expired" if expired_symbols else "fresh",
+        "checked_at_ms": now_ms,
+        "expired_symbols": expired_symbols,
+    }
+    return result
+
+
 class ScanJobStore:
     """Thread-safe SQLite job store; safe for one application process/instance."""
 
@@ -224,17 +333,17 @@ class ScanJobStore:
             db.execute("COMMIT")
         return {"requeued": recovered, "failed": failed}
 
-    def get(self, scan_id: str) -> dict | None:
+    def get(self, scan_id: str, *, now_ms: int | None = None) -> dict | None:
         with self._lock, self._connect() as db:
             row = db.execute("SELECT * FROM scan_jobs WHERE scan_id=?", (scan_id,)).fetchone()
-            return self._public(row) if row else None
+            return self._public(row, now_ms=now_ms) if row else None
 
-    def latest(self) -> dict | None:
+    def latest(self, *, now_ms: int | None = None) -> dict | None:
         with self._lock, self._connect() as db:
             row = db.execute("SELECT * FROM scan_jobs ORDER BY created_at DESC LIMIT 1").fetchone()
-            return self._public(row) if row else None
+            return self._public(row, now_ms=now_ms) if row else None
 
-    def get_result(self, scan_id: str) -> dict | None:
+    def get_result(self, scan_id: str, *, now_ms: int | None = None) -> dict | None:
         with self._lock, self._connect() as db:
             row = db.execute(
                 "SELECT state, checkpoint_json FROM scan_jobs WHERE scan_id=?",
@@ -244,13 +353,21 @@ class ScanJobStore:
                 return None
             checkpoint = _decode(row["checkpoint_json"], {})
             result = checkpoint.get("result") if isinstance(checkpoint, dict) else None
-            return result if isinstance(result, dict) else None
+            if not isinstance(result, dict):
+                return None
+            payload = _decode(row["payload_json"], {})
+            if isinstance(payload, dict) and payload.get("scanner_type") == "binance_usdm_futures":
+                result = _expire_futures_result(result, now_ms=now_ms)
+            return result
 
-    def _public(self, row, include_payload: bool = False) -> dict:
+    def _public(self, row, include_payload: bool = False, *, now_ms: int | None = None) -> dict:
         if row is None:
             return None
         checkpoint = _decode(row["checkpoint_json"], {})
+        payload = _decode(row["payload_json"], {})
         result = checkpoint.get("result") if isinstance(checkpoint, dict) else None
+        if isinstance(payload, dict) and payload.get("scanner_type") == "binance_usdm_futures" and isinstance(result, dict):
+            result = _expire_futures_result(result, now_ms=now_ms)
         result_summary = None
         if isinstance(result, dict):
             signals = result.get("signals") if isinstance(result.get("signals"), dict) else None
@@ -277,7 +394,6 @@ class ScanJobStore:
                     "decision": result.get("decision"),
                     "candidate_count": (result.get("source_scan") or {}).get("candidate_count"),
                 }
-        payload = _decode(row["payload_json"], {})
         output = {
             "scan_id": row["scan_id"],
             "scanner_type": payload.get("scanner_type", "spot") if isinstance(payload, dict) else "spot",
