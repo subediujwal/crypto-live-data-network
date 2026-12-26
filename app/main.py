@@ -2486,8 +2486,9 @@ def backtest_futures_scan_result(
         for row in rows
         if isinstance(row, dict) and isinstance(row.get("symbol"), str)
     }
-    benchmark = report.get("signals", {}).get("benchmark", {})
-    benchmark_symbol = str(benchmark.get("symbol", "")).strip().upper() if isinstance(benchmark, dict) else ""
+    signals = report.get("signals") if isinstance(report.get("signals"), dict) else {}
+    benchmark = signals.get("benchmark") if isinstance(signals.get("benchmark"), dict) else {}
+    benchmark_symbol = str(benchmark.get("symbol", "")).strip().upper()
     if not re.fullmatch(r"[A-Z0-9]{5,20}", benchmark_symbol):
         raise HTTPException(status_code=409, detail="The scan report has no valid benchmark identity.")
     asset_row = by_symbol.get(normalized_symbol)
