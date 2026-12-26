@@ -33,13 +33,12 @@ The new authentication layer was initially treated as an additional mandatory fa
 ## Evidence and verification
 
 - GitHub Actions run `51982572916` for commit `bd73fa778fcc6e4cb6bc4b5bd00db0199c86fb9b`: JavaScript syntax, coin-comparison regressions, backend tests, and frontend market-data regressions all completed successfully.
-- A later commit adds explicit login-cookie/logout lifecycle and provider-clearance separation tests. That newer commit still requires its own complete CI result before this report can be considered fully verified.
-- The PostgreSQL migration workflow must also complete successfully on the latest PR head.
+- The later commit adds explicit login-cookie/logout lifecycle and provider-clearance separation tests. GitHub Actions completed the full backend, frontend market-data, and JavaScript syntax suites successfully on commit 6f33855f7ebfbbba99003d59258d189b7cad1be1. The PostgreSQL migration, outage, concurrency, schema, and idempotent-rerun workflow also completed successfully in run 51982634738.
 - No Render secrets, environment variables, provider flags, production settings, or deployments were changed.
 
 ## Follow-up
 
-- Verify the latest CI run includes the newest authentication lifecycle tests.
+- Continue expanding route-by-route authorization and frontend expiry/re-login coverage.
 - Complete route-by-route endpoint authorization and frontend expiry/re-login tests.
 - Review cookie behavior and public dashboard mode in a staging-like environment before any production configuration change.
 - Obtain explicit approval before setting owner secrets in Render or deploying.
