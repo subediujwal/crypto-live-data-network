@@ -57,6 +57,11 @@ def _pearson(left: list[float], right: list[float]) -> float | None:
     return sum(x*y for x, y in zip(lc, rc)) / denom if denom else None
 
 
+def bounded_score(value: float) -> float:
+    """Clamp a numeric evidence score to the documented 0–100 range."""
+    return round(max(0.0, min(100.0, float(value))), 1)
+
+
 def _return(series: list[dict], bars: int) -> float | None:
     if bars < 1 or len(series) <= bars:
         return None
@@ -124,9 +129,9 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
         volume_component = max(0, min(100, 50 + ((rows[-1]["coin_volume"] / max(rows[-1]["btc_volume"],1e-12))-1)*10))
         correlation_component = 50
         volatility_component = 50 if coin_vol is None or btc_vol is None else max(0, min(50, 50 - abs(coin_vol-btc_vol)*1000))
-        score = round(max(0, min(100, .30*relative_component + .15*trend_component +
-                                  .15*consistency + .10*volume_component +
-                                  .10*correlation_component + .20*volatility_component)), 1)
+        score = bounded_score(.30*relative_component + .15*trend_component +
+                              .15*consistency + .10*volume_component +
+                              .10*correlation_component + .20*volatility_component)
         evidence = [
             f"Relative performance component: {relative_component:.1f}/100.",
             f"Trend direction: coin {coin_trend}; BTC {btc_trend}.",
