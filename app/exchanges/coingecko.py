@@ -13,6 +13,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from app.provider_data_use import require_provider_data_use
+
 
 class CoinGeckoDataError(RuntimeError):
     def __init__(self, message: str, *, status_code: int | None = None):
@@ -52,6 +54,7 @@ class CoinGeckoAdapter:
             raise CoinGeckoDataError("Unable to reach CoinGecko public API.") from exc
 
     def _json(self, path: str, params: dict | None = None):
+        require_provider_data_use("coingecko", CoinGeckoDataError)
         if not self._api_key:
             raise CoinGeckoDataError(
                 "A free CoinGecko Demo API key is required. Set COINGECKO_DEMO_API_KEY in the Render service environment."
@@ -67,6 +70,7 @@ class CoinGeckoAdapter:
             raise CoinGeckoDataError("CoinGecko returned malformed JSON.") from exc
 
     def _get_catalogue(self) -> list[dict]:
+        require_provider_data_use("coingecko", CoinGeckoDataError)
         with self._lock:
             if self._catalogue is not None and time.monotonic() - self._catalogue_cached_at < 86400:
                 return self._catalogue
@@ -91,6 +95,7 @@ class CoinGeckoAdapter:
             return catalogue
 
     def get_top_market_cap(self, *, limit: int = 10) -> dict:
+        require_provider_data_use("coingecko", CoinGeckoDataError)
         """Return the ten largest crypto assets by CoinGecko market-cap rank.
 
         Values are aggregated provider observations, not exchange-specific trades.
@@ -157,6 +162,7 @@ class CoinGeckoAdapter:
             return result
 
     def get_directory(self, *, search: str = "", page: int = 1, limit: int = 50) -> dict:
+        require_provider_data_use("coingecko", CoinGeckoDataError)
         if not isinstance(page, int) or page < 1:
             raise ValueError("page must be at least 1")
         if not isinstance(limit, int) or not 1 <= limit <= 100:
