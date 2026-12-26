@@ -24,7 +24,8 @@ This tracker records code changes made after the independent audit. CI status re
 | S3 — CSRF on Futures scan POST | [#193](https://github.com/subediujwal/crypto-live-data-network/pull/193) | CI passed | Requires custom X-Requested-With header and allowlisted Origin; CORS allows the required preflight header. |
 | S4 — failed logins not rate-limited | [#194](https://github.com/subediujwal/crypto-live-data-network/pull/194) | Fresh exact-head CI passed (run 51942443100) | Five failed Basic-auth attempts per IP per 60 seconds, then 429/Retry-After; successful auth clears the bucket. |
 | S5 — CORS documentation mismatch | [#193](https://github.com/subediujwal/crypto-live-data-network/pull/193) | CI passed | Documents allowlisted POST origins, X-Requested-With preflight and credentials disabled. |
-| M3 — provider cooldown lost on process restart | [#195](https://github.com/subediujwal/crypto-live-data-network/pull/195) | Fresh exact-head CI pending | Cooldown deadlines are persisted in SQLite and reloaded before requests; Render Free ephemeral storage still limits durability across spin-down/redeploy. |
+| M3 — provider cooldown lost on process restart | [#195](https://github.com/subediujwal/crypto-live-data-network/pull/195) | Fresh exact-head CI passed (PR #222; runs 51943207922 and 51943317905) | Cooldown deadlines persist in the selected SQLite/PostgreSQL scan-job backend and are reloaded before requests; production durability still requires an approved persistent DB. |
+| M2 — worker thread can die on SQLite errors | [#196](https://github.com/subediujwal/crypto-live-data-network/pull/196) | Fresh CI pending | Recovery/claim/heartbeat store errors are logged and retried with bounded backoff; persistent DB corruption is separate. |
 
 ## Archive and branch housekeeping
 

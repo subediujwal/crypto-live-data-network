@@ -106,3 +106,8 @@ Private-mode Basic authentication allows five failed attempts per client IP in a
 The Binance USD-M Futures adapter persists HTTP 403/418/429/451 and 5xx cooldown deadlines in the scan-job SQLite database. A new adapter instance reloads the active deadline before any outbound request; if the cooldown store cannot be read or written, provider access fails closed. Cooldown timestamps are absolute UTC epoch milliseconds, not process-local monotonic timestamps.
 
 **Render Free limitation:** this state is only as durable as the local SQLite file. On a free service with ephemeral storage, a spin-down/redeploy or filesystem reset can still remove the database and its cooldown record. This change does not claim cross-redeploy durability and does not add paid storage.
+
+
+## Worker recovery behavior
+
+The local worker now catches transient SQLite/store failures during stale-job recovery, job claiming and heartbeat updates. Recovery/claim errors use bounded exponential backoff and are logged; the worker thread remains alive and retries. Persistent database corruption still requires operator recovery and is tracked separately.
