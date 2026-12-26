@@ -188,7 +188,7 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
     if not trade_valid:
         reasons.append("A fresh event-time-verified Binance trade for the same pair is required, with a recent receipt and consistent event/receipt timestamps; ticker or candle receipt time is not a substitute.")
 
-    signal, direction = "HOLD", None
+    signal, direction = "WATCHLIST", None
     evidence, scenarios = {}, {"bullish": None, "bearish": None}
     if all_valid and trade_valid:
         analyses = {row["timeframe"]: row["analysis"] for row in normalized_rows}
