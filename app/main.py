@@ -63,7 +63,7 @@ def _provider_data_error_metadata(exc) -> dict:
             "provider_request_made": False,
         }
     return {
-        **_provider_data_error_metadata(exc),
+        "upstream_status": getattr(exc, "status_code", None),
         "data_use_gate": "passed",
         "provider_request_made": None,
     }
