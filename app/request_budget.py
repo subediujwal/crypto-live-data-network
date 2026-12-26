@@ -52,6 +52,10 @@ DEFAULT_GLOBAL_REQUEST_BUDGETS = (
         "durable-scanner-job", "/api/v1/scanner/scan", 2, 300,
         methods=("POST",), exact=True, private_only=True,
     ),
+    GlobalRequestBudgetRule(
+        "durable-scanner-job", "/api/v1/scanner/futures/scan", 2, 300,
+        methods=("POST",), exact=True, private_only=True,
+    ),
     GlobalRequestBudgetRule("market-signal", "/api/v1/analysis/signal/", 6, 60),
     GlobalRequestBudgetRule("coin-comparison", "/api/v1/coin-comparison/", 12, 60),
     GlobalRequestBudgetRule("analysis-candles", "/api/v1/analysis/binance/", 30, 60),
