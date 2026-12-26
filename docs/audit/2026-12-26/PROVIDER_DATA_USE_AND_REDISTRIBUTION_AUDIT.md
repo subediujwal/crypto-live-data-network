@@ -83,6 +83,6 @@ The feature branch now makes data-use clearance a separate first-class API field
 - Root data_use_status=not_cleared and data_use_message state that cloud hosting/relaying and ChatGPT/third-party processing have not been verified.
 - Per-provider values: Binance Spot/Futures, Coinbase and Bybit not_cleared; CoinPaprika personal_use_only_no_redistribution; CoinLore clarification_required; Kraken not_reviewed.
 - Homepage platform status card displays both the data-use message and provider connectivity note.
-- This is disclosure, not an enforcement bypass. Provider-specific request flags remain separately gated; no provider flags were enabled.
+- This is disclosure, not an enforcement bypass. Provider-specific request flags remain separately gated; no provider flags were changed; deployed values were not read or verified.
 
 Verification on exact branch head a1bf4df97344da02e97d6b25d226d8039c7438e7: Actions Tests 51969452732 passed (669 backend tests, 6 skipped; 53 coin-comparison; frontend regression and JS syntax steps); Futures integration 51969452676 passed (57 focused tests plus full backend); PostgreSQL migration 51969452686 passed (51 checks). No live provider requests or deployment.
