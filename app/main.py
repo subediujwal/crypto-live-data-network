@@ -105,10 +105,6 @@ async def provider_data_use_response_gate(request: Request, call_next):
         required = ("binance",)
     elif path.startswith("/api/v1/scanner/scans/") and "/backtest/" in path:
         required = ("binance_futures",)
-    elif path.startswith("/api/v1/scanner/scans/") and path.endswith("/result"):
-        required = ("binance", "binance_futures")
-    elif path == "/api/v1/scanner/latest":
-        required = ("binance", "binance_futures")
     elif path.startswith((
         "/api/v1/analysis/multi-timeframe/",
         "/api/v1/analysis/signal/",
@@ -284,14 +280,9 @@ def _scanner_login_rate_limited(client_id: str) -> int:
             attempts.popleft()
         if len(attempts) >= 5:
             return max(1, int(60 - (now - attempts[0]) + 0.999))
+        # Reserve under the lock so simultaneous guesses cannot all pass.
+        attempts.append(now)
     return 0
-
-
-def _record_scanner_login_failure(client_id: str) -> None:
-    with _SCANNER_LOGIN_LOCK:
-        if client_id not in _SCANNER_LOGIN_FAILURES and len(_SCANNER_LOGIN_FAILURES) >= 4096:
-            _SCANNER_LOGIN_FAILURES.pop(next(iter(_SCANNER_LOGIN_FAILURES)), None)
-        _SCANNER_LOGIN_FAILURES.setdefault(client_id, deque()).append(time.monotonic())
 
 
 @app.post("/api/v1/scanner/auth/login", tags=["scanner authentication"])
@@ -321,7 +312,6 @@ async def scanner_owner_login(request: Request, response: Response):
     if len(payload["password"]) > 1024:
         raise HTTPException(status_code=400, detail="The owner password is too long.")
     if not verify_scanner_owner_password(payload["password"]):
-        _record_scanner_login_failure(client_id)
         raise HTTPException(status_code=401, detail="Incorrect owner password.")
     with _SCANNER_LOGIN_LOCK:
         _SCANNER_LOGIN_FAILURES.pop(client_id, None)
@@ -3027,14 +3017,29 @@ def create_usdm_futures_scanner_job(
         headers={"Cache-Control": "no-store", "Pragma": "no-cache"},
     )
 
+def _require_scanner_job_result_clearance(job: dict) -> None:
+    """Apply the clearance for the actual scanner venue, not every venue."""
+    provider = "binance_futures" if job.get("scanner_type") == "binance_usdm_futures" else "binance"
+    if not is_provider_cleared(provider):
+        raise HTTPException(status_code=451, detail={
+            "status": "blocked_by_policy",
+            "data_status": "blocked_by_policy",
+            "providers": [provider],
+            "upstream_request_made": False,
+            "message": f"{provider} data-use clearance is not enabled.",
+        })
+
+
 @app.get("/api/v1/scanner/latest", tags=["market universe"])
 def get_latest_scanner_job(response: Response):
     response.headers["Cache-Control"] = "no-store"
     response.headers["Pragma"] = "no-cache"
     store, _ = _ensure_scan_job_worker()
     job = store.latest()
-    if job and job.get("scanner_type") == "binance_usdm_futures" and not _futures_job_results_enabled():
-        raise HTTPException(status_code=404, detail="Not found.")
+    if job:
+        _require_scanner_job_result_clearance(job)
+        if job.get("scanner_type") == "binance_usdm_futures" and not _futures_job_results_enabled():
+            raise HTTPException(status_code=404, detail="Not found.")
     return job or {"state": "not_started", "scan_id": None}
 
 
@@ -3109,6 +3114,7 @@ def get_scanner_job_result(scan_id: str):
     job = store.get(scan_id)
     if job is None:
         raise HTTPException(status_code=404, detail="Scan job not found.")
+    _require_scanner_job_result_clearance(job)
     if job.get("scanner_type") == "binance_usdm_futures" and not _futures_job_results_enabled():
         raise HTTPException(status_code=404, detail="Not found.")
     result = store.get_result(scan_id)
