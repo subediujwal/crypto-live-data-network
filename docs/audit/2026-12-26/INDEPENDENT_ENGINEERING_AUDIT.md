@@ -339,7 +339,7 @@ A direct source inspection of `app/main.py` at PR #188's head (`fix/consolidate-
 
 The successful GitHub Actions push run on PR #188 head `3838e937009227418c8c2d9c6c0539205cd463f4` was inspected at the job-log level. It reports:
 - `tests/test_coin_comparison.py`: 53 passed, 5 warnings.
-- Full backend `pytest -q`: 592 passed, 5 warnings.
+- Full backend `pytest -q`: 593 passed, 5 warnings.
 - Frontend market-data regressions: 45 tests passed.
 - The workflow also completed frontend JavaScript syntax validation.
 
