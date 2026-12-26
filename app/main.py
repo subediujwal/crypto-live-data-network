@@ -1847,3 +1847,24 @@ def get_scanner_job(scan_id: str):
     if job is None:
         raise HTTPException(status_code=404, detail="Scan job not found.")
     return job
+
+
+
+@app.get("/api/v1/scanner/scans/{scan_id}/result", tags=["market universe"])
+def get_scanner_job_result(scan_id: str):
+    """Return the completed research report to the authenticated private owner."""
+    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
+        raise HTTPException(status_code=404, detail="Not found.")
+    if not re.fullmatch(r"[0-9a-fA-F-]{36}", scan_id):
+        raise HTTPException(status_code=422, detail="Invalid scan ID.")
+    store, _ = _ensure_scan_job_worker()
+    job = store.get(scan_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Scan job not found.")
+    result = store.get_result(scan_id)
+    if result is None:
+        raise HTTPException(status_code=409, detail={
+            "state": job["state"],
+            "message": "The scan report is available only after the job completes.",
+        })
+    return JSONResponse(content=result, headers={"Cache-Control": "no-store"})
