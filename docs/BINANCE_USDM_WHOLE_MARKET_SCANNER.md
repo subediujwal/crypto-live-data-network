@@ -33,7 +33,7 @@ The scanner fetches only Binance USD-M Futures klines for 15m, 1h and 4h.
 
 - A fresh `/fapi/v1/time` response is mandatory.
 - A candle is accepted only when its close time is strictly earlier than the exchange server timestamp.
-- The request asks for one more row than the requested completed-history count so an in-progress latest candle can be discarded without silently reducing the desired history.
+- The request asks for two more rows than the requested completed-history count. This preserves the full history if the shared server-time snapshot is taken just before a candle boundary but the sequential kline request returns just after it: both the newly closed candle (which is not closed relative to the earlier snapshot) and the new in-progress candle can be excluded.
 - A timeframe is `available` only when the requested number of completed candles is present; otherwise it is `partial`.
 - No local clock, Spot price, mark-price timestamp or alternate provider is used to guess candle finality.
 - If exchange server time, exchangeInfo or the 24-hour ticker snapshot is unavailable, the scan stops before candle collection.
@@ -49,7 +49,7 @@ The scanner has a scan-wide Binance request-weight budget (default 342):
 | `/fapi/v1/ticker/24hr` (all symbols) | 40 |
 | Each `/fapi/v1/klines` request | Depends on requested `limit`: [1,100) = 1; [100,500) = 2; [500,1000] = 5; >1000 = 10 |
 
-The official Binance USD-M documentation specifies weight 40 for all-symbol 24-hour tickers and limit-based weights for klines. The scanner requests `candle_limit + 1` (101 by default), so each default kline request costs 2. The default budget 342 exactly covers discovery (42) plus 50 symbols × 3 intervals × 2. A 100-symbol scan at the same history depth would require 642 weight. Ticker freshness is evaluated once against Binance server time when the ranked universe is created (and once again against fresh server time if a job resumes). It is not aged out during sequential candle collection: the ticker snapshot determines the ranked shortlist, while each candle response is independently checked for closed-bar finality and quality. Budget is reserved and checkpointed before dispatch, so failed requests still consume local budget. The scanner never exceeds the configured budget.
+The official Binance USD-M documentation specifies weight 40 for all-symbol 24-hour tickers and limit-based weights for klines. The scanner requests `candle_limit + 2` (102 by default), so each default kline request costs 2. The default budget 342 exactly covers discovery (42) plus 50 symbols × 3 intervals × 2. A 100-symbol scan at the same history depth would require 642 weight. Ticker freshness is evaluated once against Binance server time when the ranked universe is created (and once again against fresh server time if a job resumes). It is not aged out during sequential candle collection: the ticker snapshot determines the ranked shortlist, while each candle response is independently checked for closed-bar finality and quality. Budget is reserved and checkpointed before dispatch, so failed requests still consume local budget. The scanner never exceeds the configured budget.
 
 Concurrency is fixed at one worker. This deliberately serializes calls through the existing adapter's shared cooldown and avoids a burst while Render Free capacity and upstream behavior remain unmeasured.
 
