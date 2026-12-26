@@ -1747,3 +1747,12 @@ The stale recovery PR was found to be based eight commits behind current main, s
 - Added regressions for active 418 cooldown, malformed cooldown state, storage read failure, and updated route test doubles. Existing browser loop remains advisory; server is now authoritative.
 - Exact branch head `469f25523aea5bef18c3d515b534829cd5250607`: Tests run `51968336906` passed (666 backend passed, 6 skipped, 5 warnings; 53 coin-comparison regressions passed; 47 frontend passed; JS syntax passed). Futures integration run `51968336883` passed (57 focused tests plus complete 666-test backend suite). PostgreSQL migrations run `51968336904` passed; duplicate push Tests run `51968332655` passed.
 - Initial test attempt exposed an incomplete CSRF test double missing `get_provider_cooldown`; fixed the fixture and reran successfully. No production deployment or live Binance request.
+
+
+## 2026-12-26 — storage durability UI/API correction
+
+- Updated scanner UI warnings: Render Free has no permanent durable database; local SQLite scan history/cooldowns/checkpoints can disappear on restart, spin-down or redeploy. Removed misleading suggestion that a durable free PostgreSQL option is available.
+- Extended /api/v1/ready with storage_backend, persistence, durability and non-secret durability_warning. SQLite is host-dependent local filesystem; external DB durability remains unverified until backup/retention review.
+- Added readiness metadata tests for SQLite and external DB, plus UI warning regression tests.
+- Exact code-head CI succeeded: Tests run 51969028990; Futures integration 51969028933; PostgreSQL migrations 51969028904. Duplicate push Tests 51969027081 and migration run 51969027100 also succeeded.
+- Closed duplicate stale PR #225 in favor of canonical recovery PR #235. No merge or production deploy.
