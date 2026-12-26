@@ -106,6 +106,7 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
         coin_returns.append(log(current_row["coin_price"] / previous["coin_price"]))
         btc_returns.append(log(current_row["btc_price"] / previous["btc_price"]))
     correlation = _pearson(coin_returns, btc_returns)
+    correlation_by_horizon = {}
     horizons = {}
     for label, seconds in HORIZON_SECONDS.items():
         bars = round(seconds / interval_seconds)
@@ -116,6 +117,13 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
                            "relative_return": relative,
                            "observations_required": bars + 1,
                            "status": "available" if relative is not None else "insufficient_history"}
+        window_coin = coin_returns[-bars:] if bars >= 1 else []
+        window_btc = btc_returns[-bars:] if bars >= 1 else []
+        horizon_corr = _pearson(window_coin, window_btc)
+        correlation_by_horizon[label] = {
+            "value": horizon_corr, "sample_size": min(len(window_coin), len(window_btc)),
+            "status": "available" if horizon_corr is not None else "insufficient_sample",
+        }
     coin_trend = "bullish" if rows[-1]["coin_price"] > sum(r["coin_price"] for r in rows[-min(20,len(rows)):]) / min(20,len(rows)) else "bearish"
     btc_trend = "bullish" if rows[-1]["btc_price"] > sum(r["btc_price"] for r in rows[-min(20,len(rows)):]) / min(20,len(rows)) else "bearish"
     selected_horizon = score_horizon or ("24h" if interval == "1d" else "1h" if interval in ("5m", "15m", "1h") else "7d")
@@ -190,6 +198,7 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
         "observations": rows, "matched_observation_count": len(rows),
         "relative_returns": horizons, "correlation": {"value": correlation,
             "sample_size": len(coin_returns), "status": "available" if correlation is not None else "insufficient_sample"},
+        "correlation_by_horizon": correlation_by_horizon,
         "relative_strength": {"score": score, "label": "Evidence weight, not probability of profit.",
             "classification": classification, "evidence": evidence},
         "market_trend": trend, "market_behaviour": market_behaviour, "coin_trend": coin_trend, "bitcoin_trend": btc_trend,
