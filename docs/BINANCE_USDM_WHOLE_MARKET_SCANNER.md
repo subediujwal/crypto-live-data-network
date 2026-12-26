@@ -88,3 +88,6 @@ Do not expose this through an unauthenticated public route or background schedul
 - Live provider verification and production deployment.
 
 The next engineering slice is a pure candle-quality/feature layer with explicit sample and gap checks, followed by tests for trend, momentum, volatility and relative strength. BUY/SELL must remain unavailable until those checks and a separate signal specification are in place.
+
+
+Request-weight source: Binance USDⓈ-M Futures REST API documentation, `GET /fapi/v1/klines` request-weight table and `GET /fapi/v1/ticker/24hr` all-symbol weight: https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/rest-api/market-data
