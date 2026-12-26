@@ -323,12 +323,18 @@ async def scanner_owner_login(request: Request, response: Response):
         token = create_scanner_session(ttl_seconds=_SCANNER_SESSION_TTL_SECONDS)
     except (ScannerAuthConfigurationError, ValueError) as exc:
         raise HTTPException(status_code=503, detail="Scanner owner authentication is not configured.") from exc
+    # Keep production cookies Secure even behind a TLS-terminating proxy.
+    # Only explicit local development may use an HTTP cookie for localhost.
+    secure_cookie = (
+        os.getenv("APP_ENV", "production").strip().lower() != "development"
+        or request.url.scheme.lower() == "https"
+    )
     response.set_cookie(
         key="cldn_scanner_session",
         value=token,
         max_age=_SCANNER_SESSION_TTL_SECONDS,
         path="/api/v1/",
-        secure=True,
+        secure=secure_cookie,
         httponly=True,
         samesite="strict",
     )
