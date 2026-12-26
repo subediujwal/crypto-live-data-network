@@ -660,3 +660,15 @@ Implementation branch is draft work only; the live site is unchanged.
 - [ ] End-user browser verification of the rendered dark theme and fingerprinted CSS/JS responses is still pending. The available web retrieval client cannot access this Render host; ask owner to open the site and hard-refresh once, then inspect Render request logs for the new asset URLs if further proof is needed.
 - [ ] GitHub Actions runner allocation remains unavailable; automated pytest/CI checks were not executed. Eight independent source-level static checks passed earlier, but must not be represented as automated tests.
 - Note: production release was intentionally made at the owner's explicit request despite the disclosed CI and browser-visual verification gaps.
+
+
+## 2026-12-26 — Scanner coverage and privacy hardening
+
+- [x] Emit first-pass measured stages 1–5 and null for unmeasured stages 6–9.
+- [x] Emit full nine-stage coverage for analyze/job reports with monotonicity enforcement and explicit aggregate decision denominator.
+- [x] Deduplicate multiple venue pairs by asset identity, retaining highest-liquidity pair for downstream analysis.
+- [x] Verify final same-venue candle refetch completeness separately from refetch attempt.
+- [x] Apply no-store/no-cache to all private scanner job API paths and test successful and handled error responses.
+- [x] Exact-head CI 94023d8c5ee5af7fd475594507468427b3957ecb: 361 backend tests passed (5 warnings), 28 frontend tests passed, app.js syntax passed.
+- [ ] Run a real provider-backed 10,000-asset scan after owner grants written provider-use permission; no live scan has been performed.
+- [ ] Configure authorized persistent storage if scan-job history must survive Render Free restarts.
