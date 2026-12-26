@@ -43,6 +43,8 @@ def test_corrupt_scan_database_prevents_binance_research_upstream_call(tmp_path,
     database.write_bytes(b"corrupt")
     monkeypatch.setenv("SCAN_JOB_DB_PATH", str(database))
     monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    original_getenv = main.os.getenv
+    monkeypatch.setattr(main.os, "getenv", lambda name, default=None: "private" if name == "APP_ACCESS_MODE" else original_getenv(name, default))
     monkeypatch.setattr(main, "_scan_job_store", None)
     monkeypatch.setattr(main, "_scan_job_worker", None)
     monkeypatch.setattr(main, "_scan_job_store_error", None)
