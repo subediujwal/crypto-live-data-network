@@ -197,6 +197,7 @@ def test_backtest_http_route_enforces_query_parameter_bounds(monkeypatch):
     _enable_private_futures(monkeypatch)
     monkeypatch.setenv("APP_ACCESS_USERNAME", "owner")
     monkeypatch.setenv("APP_ACCESS_PASSWORD", "test-password-at-least-16")
+    monkeypatch.setattr(main, "_ensure_scan_job_worker", lambda: (object(), None))
     credentials = base64.b64encode(b"owner:test-password-at-least-16").decode("ascii")
     with TestClient(main.app) as client:
         response = client.post(
