@@ -638,9 +638,9 @@ def test_research_summary_uses_bybit_candles_without_mixing_binance_trade(monkey
     assert body["market_observation"] is None
     assert body["candle_window"]["exchange"] == "bybit"
     assert body["candle_window"]["fallback"]["used"] is True
-    assert body["candle_window"]["source_timestamp"] == "2026-01-01T00:59:59+00:00"
+    assert body["candle_window"]["source_timestamp"] == _TEST_SERVER_TIME.isoformat()
     assert body["data_quality"]["recent_trade_live_verified"] is False
-    assert body["data_quality"]["status"] == "bybit_candles_unverified"
+    assert body["data_quality"]["status"] == "stale_or_unverified"
 
 def test_bybit_candle_api_route_keeps_venue_and_historical_status(monkeypatch):
     from app import main
