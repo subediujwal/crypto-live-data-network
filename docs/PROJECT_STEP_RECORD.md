@@ -1651,3 +1651,18 @@ Known gaps:
 - No provider requests, environment changes, merge or deployment.
 
 - Extended the same navigation audit to all resource-menu views. It found the existing Spot `market-scanner` was also omitted from the single-view CSS allow-list; added its selector and a regression assertion. The API Docs menu item is a documentation action rather than an in-page section and is intentionally not included in this visibility list.
+
+
+## 2026-12-26 — SQLite scan-job corruption recovery continuation
+
+The stale recovery PR was found to be based eight commits behind current main, so a new branch was created from the latest main containing the one-tap continuous scanner. The new branch narrows quarantine to confirmed SQLite corruption/not-a-database errors, preserves database/WAL/SHM evidence, keeps storage-backed routes fail-closed, separates read-only storage from worker availability, and guards direct provider paths against missing persistent cooldown storage. Generic disk I/O errors are explicitly preserved without quarantine. Exact-head test run 51962442525 is pending at the time of this record; do not claim verification until the latest test and migration workflows complete. No production merge/deploy or provider enablement occurred.
+
+
+## 2026-12-26 — SQLite recovery final verification and PR #235
+
+- Reconciled feature branch: `fix/sqlite-corruption-recovery-20261226`, based on latest main `bebb6355be0e75ca32a111a3af92e9c910934be9`; final verified head before these documentation-only updates: `9a9bf32fa4a87382bf726b2c4e62f8fb9126e743`.
+- Exact-head GitHub Actions Tests run `51962536654`: PASS. Backend suite: 657 passed, 6 skipped, 5 warnings. Coin-comparison regressions: 53 passed, 5 warnings. JavaScript syntax checks and frontend market-data regression step passed.
+- PostgreSQL scan-job migrations workflow run `51962438739`: PASS on code commit `663451952a2a28b10206512b78775afc71bf9a34`; subsequent commits through `9a9bf32...` were documentation-only.
+- Draft PR #235 opened and confirmed mergeable against main: https://github.com/subediujwal/crypto-live-data-network/pull/235. It has not been merged.
+- Stale duplicate PRs #197 and #226 were closed with comments pointing to PR #235. No production merge/deploy, provider enablement, live exchange request, paid resource, credential or order execution occurred.
+- Next step is owner review of draft PR #235. Do not merge or deploy until explicit owner approval. Afterward, continue with provider-use rights, private AI memory private-repository prerequisite, live permitted data verification and remaining dashboard/device checks.

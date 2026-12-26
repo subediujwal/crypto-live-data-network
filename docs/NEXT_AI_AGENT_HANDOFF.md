@@ -1,3 +1,24 @@
+# Current continuation handoff — 2026-12-26 (verified SQLite recovery)
+
+- Draft PR #235: https://github.com/subediujwal/crypto-live-data-network/pull/235. Branch `fix/sqlite-corruption-recovery-20261226`, base `main`, exact verified code/documentation head `9a9bf32fa4a87382bf726b2c4e62f8fb9126e743` before this handoff-only update. PR is open, draft and mergeable.
+- Exact-head Actions Tests run `51962536654` passed: 657 backend tests passed, 6 skipped, 5 warnings; 53 coin-comparison regressions passed, 5 warnings; JavaScript syntax and frontend market-data regression steps passed. PostgreSQL migration run `51962438739` passed on the code-change commit; later changes were documentation-only.
+- Old PR #226 (stale base eight commits behind main) and older duplicate PR #197 were closed as superseded by #235. No merge or production deployment occurred.
+- Storage repair narrows quarantine to confirmed SQLite corruption/NOTADB errors; preserves database/WAL/SHM evidence; does not quarantine generic I/O errors; keeps storage-backed routes fail-closed; separates read-only store availability from worker availability; and guards provider paths before upstream requests.
+- Next: owner review of PR #235. Do not merge or deploy without explicit approval. Then proceed to remaining release blockers: provider-use/redistribution clearance, a separate owner-created private repository for encrypted AI memory, real permitted live-data verification, Render Free durability limitations, and browser/iPhone UI validation. No live scan is verified.
+
+---
+
+# Current continuation checkpoint — 2026-12-26 (SQLite recovery)
+
+- Continue from branch `fix/sqlite-corruption-recovery-20261226`, based directly on current `main` commit `bebb6355be0e75ca32a111a3af92e9c910934be9`. Current feature head at this checkpoint: `241c0c0146ffbb97f4aa8f5be5ece51597cffc42`.
+- The old PR #226 branch was based on `57a9756...` and is eight commits behind current main. Do not merge it. The new branch re-applies the SQLite recovery work on top of current main while preserving PR #234's one-tap scanner and cooldown changes.
+- Current implementation: narrow SQLite corruption detection; quarantine DB/WAL/SHM; preserve web-process boot while keeping storage-backed operations 503; separate healthy read-store access from worker-required job creation; guard direct Binance Spot backtest, Futures research and scanner cooldown before any provider call; capability-check adapter cooldown-store hooks.
+- Exact-head test run `51962442525` is pending/queued at the time of this checkpoint. Earlier run `51962298504` failed with one test because the test incorrectly expected original WAL/SHM filenames to remain absent after SQLite created the replacement database. The test was corrected; generic SQLite I/O errors now have an explicit no-quarantine regression. Recheck the exact latest head and every required workflow before reporting success.
+- Required next steps: wait for exact-head backend/frontend test workflow and PostgreSQL migration workflow; inspect logs if any failure; update this handoff, AI_PROJECT_MEMORY, checklist and audit record with exact run IDs/results; create a draft PR from this branch after passing checks; close superseded PRs only after the replacement PR is established. Never merge/deploy production without explicit owner approval.
+- No live scan, provider enablement, deployment, paid resource, secret, or trading action was performed. Binance and other market-data licensing/use clearance remains a release gate. Private memory still needs a separate owner-created private GitHub repository; do not weaken the runtime private-repository guard.
+
+---
+
 # Current continuation handoff — 2026-12-26
 
 - PR #143 scanner/job branch is reconciled with current main. Latest tested head: 74e4fe252f7d6265074b6f79d98927f711c5a99d. Both Actions runs 51896087946 and 51896083086 passed (361 backend, 28 frontend, app.js syntax; 5 deprecation warnings).

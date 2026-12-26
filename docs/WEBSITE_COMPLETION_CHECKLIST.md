@@ -1,3 +1,33 @@
+## 2026-12-26 — SQLite recovery final verification
+
+- [x] Reconciled the repair branch directly on latest main and preserved PR #234 one-tap scanner changes.
+- [x] Restrict quarantine to confirmed SQLite corruption / NOTADB errors; preserve valid databases on generic I/O errors.
+- [x] Quarantine database and WAL/SHM evidence; fail storage-backed operations closed pending owner review.
+- [x] Separate healthy read-only storage access from worker-required job creation.
+- [x] Guard direct Spot backtest, USD-M Futures research and scanner cooldown status before provider requests.
+- [x] Exact-head Actions Tests run 51962536654 passed: 657 backend passed, 6 skipped, 5 warnings; 53 coin-comparison tests passed; JavaScript syntax and frontend market-data regressions passed.
+- [x] PostgreSQL migration workflow run 51962438739 passed on code commit 6634519 (later commits were documentation-only).
+- [x] Opened draft PR #235; stale PRs #197 and #226 closed as superseded.
+- [ ] Owner review/explicit approval before merge; no production deployment authorized by this work session.
+
+---
+
+## 2026-12-26 — SQLite corruption recovery continuation
+
+- [x] Rebase/reconcile by creating a focused branch from latest main (`bebb6355be0e75ca32a111a3af92e9c910934be9`); do not use the stale PR #226 branch based on `57a9756...`.
+- [x] Add narrow SQLite corruption classification (SQLITE_CORRUPT / SQLITE_NOTADB and explicit corruption messages); generic SQLite I/O errors are not quarantined.
+- [x] Preserve corrupt database plus WAL/SHM sidecars in timestamped quarantine names and keep scanner/storage-backed research fail-closed pending owner review.
+- [x] Separate read-only storage availability from worker availability; job creation still requires a worker.
+- [x] Add storage guards to direct Spot backtest, USD-M Futures research and scanner cooldown status before upstream calls.
+- [x] Add regression coverage for SQLite corruption, PostgreSQL no-fallback behavior, WAL/SHM preservation, storage fail-closed routes and generic I/O error preservation.
+- [ ] Exact-head test workflow on `241c0c0146ffbb97f4aa8f5be5ece51597cffc42` (run `51962442525`) — pending at documentation time; verify backend tests, frontend tests and JS syntax.
+- [ ] Verify PostgreSQL migration workflow on the final branch head.
+- [ ] Open/refresh draft PR from the reconciled branch after exact-head checks pass; do not merge or deploy without owner approval.
+- [ ] Live provider scan remains blocked by provider-use clearance; no live scan is claimed.
+- [ ] Private AI memory remains blocked until a separate owner-created private repository exists.
+
+---
+
 # Website Completion Master Checklist
 
 **Last updated:** 2026-12-26 (feature merged; deployment gate pending)  

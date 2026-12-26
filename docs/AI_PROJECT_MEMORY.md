@@ -1,6 +1,6 @@
 # AI Project Memory — Crypto Live Data Network
 
-Last updated: 2026-12-25
+Last updated: 2026-12-26
 
 ## Mission and restrictions
 Build a reliable, secure cryptocurrency market-data and research workspace for ChatGPT decision support. Research only: no automated trading or order placement. Never spend money, create paid resources, expose secrets, weaken security, or merge/deploy production without explicit owner approval. Never claim stale, fallback, cached, simulated or incomplete data is verified live.
@@ -148,3 +148,25 @@ Private memory visibility reminder: GitHub reports the project repository as pub
 - Actions runs 51896087946 and 51896083086 both passed: 361 backend tests passed, 5 non-blocking deprecation warnings; 28 frontend tests passed, 0 failed; app.js syntax check passed.
 - The latest tested head includes the coverage contract, unique-asset deduplication, scan completion timestamps, fresh candle-refetch completeness, SQLite job-ID propagation, no-store middleware and the documentation updates.
 - No real provider-backed 10,000-asset scan was run; provider flags remain disabled. SQLite durability still requires an authorized persistent volume. Private AI memory remains blocked until a separate private repo exists.
+
+
+## 2026-12-26 — SQLite scan-job corruption recovery continuation
+
+- Latest production-code baseline in GitHub main is `bebb6355be0e75ca32a111a3af92e9c910934be9`, which includes PR #234's one-tap continuous scanner, provider cooldown status, stop control, and repeat-after-cooldown-plus-60-seconds behavior. Exact-main CI runs 51959037150 (Tests) and 51959037183 (PostgreSQL migrations) passed.
+- The old PR #226 branch was based on `57a9756...`, eight commits behind current main. It was not safe to merge without reconciliation. A new feature branch `fix/sqlite-corruption-recovery-20261226` was created directly from current main; it is ahead by focused commits only and does not modify production.
+- The recovery implementation now quarantines only confirmed SQLite corruption/not-a-database errors (SQLite error codes SQLITE_CORRUPT/SQLITE_NOTADB, plus narrow message fallbacks). Generic SQLite I/O errors are re-raised without moving the database. The database and any WAL/SHM evidence files are moved to timestamped quarantine names; a fresh schema is created only to keep the web process bootable, while storage-backed scanner/research operations remain HTTP 503 pending owner review.
+- Storage availability is separated from worker availability: read-only job/status/backtest access requires a healthy store; job creation additionally requires a running worker. Direct Binance Spot backtest, Binance USD-M Futures research, and scanner cooldown status fail closed before upstream calls when storage/cooldown persistence is unavailable.
+- Adapter cooldown-store hooks are capability-checked so compatible test doubles do not crash store initialization; production adapters still receive the persistent store.
+- Initial PR #226 CI exposed 8 failures; follow-up fixes reduced these to 3, then 1. The final issue showed SQLite can recreate WAL/SHM files for the newly created database at the original filenames, so tests now assert quarantine evidence exists without assuming the original filenames remain absent. A further regression protects valid database files from generic disk-I/O errors.
+- Current feature head: `241c0c0146ffbb97f4aa8f5be5ece51597cffc42`. Exact-head Actions run `51962442525` (Tests) is queued/pending; migration and earlier code-head checks are also in progress/queued. Do not mark this work passed until the latest exact-head test and migration results are complete.
+- No production merge/deploy, provider enablement, live exchange request, paid resource, credential, or order execution was performed. Provider data-use clearance remains unresolved; no live scanner run is verified. Private AI memory remains blocked until the owner creates a separate private GitHub repository; do not weaken its visibility guard.
+
+
+## 2026-12-26 — SQLite recovery final verification and PR #235
+
+- Reconciled feature branch: `fix/sqlite-corruption-recovery-20261226`, based on latest main `bebb6355be0e75ca32a111a3af92e9c910934be9`; final verified head before these documentation-only updates: `9a9bf32fa4a87382bf726b2c4e62f8fb9126e743`.
+- Exact-head GitHub Actions Tests run `51962536654`: PASS. Backend suite: 657 passed, 6 skipped, 5 warnings. Coin-comparison regressions: 53 passed, 5 warnings. JavaScript syntax checks and frontend market-data regression step passed.
+- PostgreSQL scan-job migrations workflow run `51962438739`: PASS on code commit `663451952a2a28b10206512b78775afc71bf9a34`; subsequent commits through `9a9bf32...` were documentation-only.
+- Draft PR #235 opened and confirmed mergeable against main: https://github.com/subediujwal/crypto-live-data-network/pull/235. It has not been merged.
+- Stale duplicate PRs #197 and #226 were closed with comments pointing to PR #235. No production merge/deploy, provider enablement, live exchange request, paid resource, credential or order execution occurred.
+- Next step is owner review of draft PR #235. Do not merge or deploy until explicit owner approval. Afterward, continue with provider-use rights, private AI memory private-repository prerequisite, live permitted data verification and remaining dashboard/device checks.
