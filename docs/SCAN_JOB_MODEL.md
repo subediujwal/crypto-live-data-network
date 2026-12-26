@@ -66,4 +66,8 @@ No production deployment, provider enablement, or automated trading is authorize
 ## Private response caching
 
 All /api/v1/scanner/* responses are wrapped by a path-scoped middleware that overwrites Cache-Control and Pragma with no-store/no-cache. This includes successful status/result responses and handled authentication, hidden-route, validation, CORS and request-budget responses. Unhandled server-level 500 behavior is not claimed because the framework's outer server-error middleware can generate the response outside this path wrapper. The route-level tests verify no-store for successful job responses and auth/public-mode errors.
-\n\n## Scan coverage contract\n\nCompleted job results now include the measured nine-stage funnel in `coverage_contract`. The job ID is propagated through checkpoints into the report. This is separate from durability: the local SQLite file remains ephemeral on Render Free unless an authorized persistent volume is configured.\n
+
+
+## Scan coverage contract
+
+Completed job results now include the measured nine-stage funnel in `coverage_contract`. The job ID is propagated through checkpoints into the report. This is separate from durability: the local SQLite file remains ephemeral on Render Free unless an authorized persistent volume is configured.
