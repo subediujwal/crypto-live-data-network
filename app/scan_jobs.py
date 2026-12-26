@@ -346,7 +346,7 @@ class ScanJobStore:
     def get_result(self, scan_id: str, *, now_ms: int | None = None) -> dict | None:
         with self._lock, self._connect() as db:
             row = db.execute(
-                "SELECT state, checkpoint_json FROM scan_jobs WHERE scan_id=?",
+                "SELECT state, payload_json, checkpoint_json FROM scan_jobs WHERE scan_id=?",
                 (scan_id,),
             ).fetchone()
             if row is None or row["state"] != "completed":
