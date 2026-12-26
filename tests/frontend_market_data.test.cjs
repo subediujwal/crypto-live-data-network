@@ -110,22 +110,57 @@ test("top-100 section loads paginated aggregated market-cap rankings and labels 
 });
 
 
-test("hourly research dashboard loads persisted hourly reports and labels freshness", () => {
-  assert.ok(source.includes('const HOURLY_RESEARCH_URL="/api/v1/research/hourly/latest";'));
-  assert.ok(source.includes('const HOURLY_HISTORY_URL="/api/v1/research/hourly/history";'));
-  assert.match(source, /loadHourlyResearch\(\)/);
-  assert.match(source, /if\(id==="hourly-research"\)loadHourlyResearch\(\);/);
-  assert.match(source, /if\(\$\("research-refresh"\)\)\$\("research-refresh"\)\.addEventListener\("click",\(\)=>loadHourlyResearch\(true\)\)/);
+test("hourly research dashboard reads the persisted public latest and history artifacts", () => {
+  assert.ok(source.includes('const HOURLY_RESEARCH_URL="https://raw.githubusercontent.com/subediujwal/crypto-live-data-network/main/docs/research/latest.json";'));
+  assert.ok(source.includes('const HOURLY_HISTORY_URL="https://raw.githubusercontent.com/subediujwal/crypto-live-data-network/main/docs/research/history.json";'));
+  assert.match(source, /loadHourlyResearch\\(\\)/);
+  assert.match(source, /if\\(id==="hourly-research"\\)loadHourlyResearch\\(\\);/);
+  assert.match(source, /research-refresh.*loadHourlyResearch\\(true\\)/);
   assert.match(source, /recent_trade_live_verified===true/);
   assert.match(source, /Candle data is historical/);
   assert.match(html, /id="hourly-research"/);
   assert.match(html, /id="research-generated-at"/);
   assert.match(html, /id="research-next-at"/);
+  assert.match(html, /Manual only · no automatic schedule/);
   assert.match(html, /id="research-results"/);
-  assert.match(html, /BTC · ETH · BNB · XRP · SOL/);
+  assert.match(html, /MANUAL WORKFLOW/);
   assert.ok(cssForTest.includes(".research-grid"));
 });
 
+test("a saved HTTP 503 report renders as last attempt failed with timestamp and reason", () => {
+  const renderStart = source.indexOf("function renderHourlyResearch(report){");
+  const renderEnd = source.indexOf("\\nasync function loadHourlyResearch", renderStart);
+  assert.notEqual(renderStart, -1);
+  assert.notEqual(renderEnd, -1);
+  const renderSource = source.slice(renderStart, renderEnd);
+  const ids = ["research-generated-at", "research-next-at", "research-status", "research-message", "research-results", "research-provenance"];
+  const elements = new Map(ids.map(id => [id, { textContent: "", innerHTML: "" }]));
+  const context = {
+    $: id => elements.get(id),
+    Date,
+    safe: value => String(value ?? "").replace(/[<>&"]/g, ""),
+    fmt: value => value == null ? "—" : String(value),
+    researchDate: value => value ? new Date(value).toISOString() : "Timestamp unavailable",
+  };
+  const render = vm.runInNewContext("(" + renderSource + ")", context);
+  render({
+    report_type: "hourly_market_research",
+    status: "unavailable",
+    started_at: "2026-12-24T17:52:10.611990+00:00",
+    generated_at: "2026-12-24T17:52:54.268605+00:00",
+    coverage: ["BTCUSDT", "ETHUSDT", "BNBUSDT", "XRPUSDT", "SOLUSDT"],
+    reports: [],
+    errors: [{ symbol: "BTCUSDT", error: "HTTPError: HTTP Error 503: Service Unavailable" }],
+    limitations: [],
+  });
+  assert.match(elements.get("research-status").textContent, /LAST ATTEMPT FAILED/);
+  assert.match(elements.get("research-status").textContent, /HTTP 503/);
+  assert.match(elements.get("research-message").textContent, /Last attempt failed/);
+  assert.match(elements.get("research-message").textContent, /Service Unavailable/);
+  assert.match(elements.get("research-generated-at").textContent, /last attempt/);
+  assert.equal(elements.get("research-next-at").textContent, "Manual only · no automatic schedule");
+  assert.match(elements.get("research-provenance").textContent, /Attempt started/);
+});
 test("production startup guards the optional refresh button and chart defaults to Coinbase", () => {
   assert.match(source, /if\(\$\("research-refresh"\)\)\$\("research-refresh"\)\.addEventListener\("click",\(\)=>loadHourlyResearch\(true\)\)/);
   assert.doesNotMatch(source, /loadHealth\(\);loadHourlyResearch\(\);loadPrices\(\);loadTopCoins\(\);loadTop1000\(\);loadGlobalCoins\(\);loadExchangeSnapshots\(\);/);
