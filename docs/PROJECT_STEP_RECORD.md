@@ -1593,6 +1593,6 @@ Known gaps:
 - [ ] Complete historical walk-forward backtesting.
 - [ ] Resolve Render Free SQLite restart durability; no paid infrastructure is authorized.
 - [ ] Merge and deploy only after required checks, access-model decision and provider-use clearance.
-- Current PR: https://github.com/subediujwal/crypto-live-data-network/pull/155
+- Merged PR: https://github.com/subediujwal/crypto-live-data-network/pull/155 (merge commit `bdacb0103db71be2f15f9b0dcfaf1eeb2bd9afd2`)
 - Previous draft PR #143 is superseded by PR #155 and must not be merged.
 - No live whole-market scan or production deployment has been verified.
