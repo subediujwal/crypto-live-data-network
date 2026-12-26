@@ -191,7 +191,7 @@ def test_research_summary_rejects_stale_completed_candles_from_both_venues(monke
 def test_research_summary_rejects_future_dated_binance_candles(monkeypatch):
     monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", True)
     _reset_research_cache()
-    server_time = datetime(2026, 12, 25, 12, 0, tzinfo=timezone.utc)
+    server_time = datetime.now(timezone.utc)
     server_ms = int(server_time.timestamp() * 1000)
     future_primary = _market("binance", "BNBUSDT", server_time, 50)
     for candle in future_primary["candles"]:
