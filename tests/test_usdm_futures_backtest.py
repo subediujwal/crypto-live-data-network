@@ -364,7 +364,7 @@ def _simulate_funding_trade(side, events, candles=None):
         risk_per_trade=0.01,
         max_leverage=1.0,
         stop_atr_multiple=10.0,
-        target_r_multiple=10.0,
+        target_r_multiple=2.0,
         max_hold_bars=2,
         funding_events=events,
     )
