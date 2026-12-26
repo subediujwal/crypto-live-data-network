@@ -848,7 +848,7 @@ test("scanner page distinguishes missing results from owner and provider access 
   assert.notEqual(start, -1, "scanner error presentation helper must exist");
   assert.notEqual(end, -1, "scanner error presentation helper must be complete");
   const helper = source.slice(start, end);
-  const present = vm.runInNewContext("(" + helper + "\nscannerLoadErrorPresentation)", {
+  const present = vm.runInNewContext(helper + "\nscannerLoadErrorPresentation;", {
     Number,
   });
   const missing = present({ status: 404, message: "Not found." });
