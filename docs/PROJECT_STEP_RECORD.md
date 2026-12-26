@@ -12,7 +12,7 @@ Build a source-aware cryptocurrency market-data, analytics, research, and decisi
 
 - GitHub repository: https://github.com/subediujwal/crypto-live-data-network
 - Default branch observed: `main`
-- Repository visibility observed by connected GitHub integration: private
+- Current repository visibility verified from GitHub metadata: public (private=false); older notes claiming private visibility are historical and superseded.
 - Production API/dashboard URL recorded in README: https://crypto-live-data-network-api.onrender.com
 - Render service is documented as Free plan; re-check current limits and service state before relying on them.
 
@@ -1610,3 +1610,11 @@ Known gaps:
 - The next exact-head Actions run showed backend tests passing but two frontend failures. One test asserted obsolete literal sort expressions despite the null-safe `changeOf` helper; the other exposed that the homepage's market-leaders container was never populated.
 - Updated the frontend regression to assert the current null-safe sort expressions and restored rendering of the five highest-ranked provider-backed market leaders using the same escaped asset markup.
 - This PR now includes a small homepage behavior fix as well as test maintenance. It remains draft until the new exact-head Actions run passes. No deployment or merge performed.
+
+
+## 2026-12-26 — Private memory storage blocker
+
+- GitHub repository metadata reports subediujwal/crypto-live-data-network as public (private=false). The private-ai-memory-store branch exists but inherits public visibility; private-memory/store.enc is absent.
+- The encrypted memory store checks repository metadata and fails closed when private is not exactly true. This guard is retained; no private data has been written to the public branch.
+- The previous documentation claiming the repository was private was inaccurate/stale and has been corrected in README, private-memory setup, architecture, access-control, memory, handoff and checklist documents.
+- A separate owner-created private GitHub repository is required for persistent encrypted memory. No repository was created, no visibility setting changed, and no token/key/password or memory data was configured.
