@@ -915,6 +915,7 @@ def test_universe_scan_endpoint_screens_ten_thousand_cached_assets(monkeypatch):
     from datetime import datetime, timezone
 
     auth = _configure_private_api(monkeypatch)
+    monkeypatch.setattr(main_module, "BINANCE_DATA_ACCESS_ENABLED", True)
     monkeypatch.setattr(main_module, "UNIVERSE_SCAN_BINANCE_ENABLED", True)
     now = datetime.now(timezone.utc).isoformat()
     assets = [
