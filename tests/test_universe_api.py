@@ -294,6 +294,7 @@ def test_durable_analysis_reuses_saved_scan_and_completed_candidate_results(monk
         "current_stage": "deep_analysis",
         "scan_snapshot": {
             "status": "screened",
+            "binance_pair_universe": {"eligible_pairs_discovered": 1, "pairs": []},
             "candidates": [candidate],
             "asset_universe": {"selected_asset_count": 1},
             "venue_snapshot": {"data_status": "aggregated_screen_only"},
