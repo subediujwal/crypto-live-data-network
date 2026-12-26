@@ -276,6 +276,12 @@ class ScanJobStore:
         connection.execute("PRAGMA foreign_keys=ON")
         return connection
 
+    def check_ready(self) -> bool:
+        """Check that the configured job store can execute a trivial read."""
+        with self._connect() as db:
+            row = db.execute("SELECT 1").fetchone()
+            return row is not None and row[0] == 1
+
     def _initialize(self):
         with self._lock, self._connect() as db:
             db.execute("PRAGMA journal_mode=WAL")
