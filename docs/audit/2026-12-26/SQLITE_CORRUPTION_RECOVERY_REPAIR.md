@@ -19,8 +19,15 @@ Focused repair on `fix/sqlite-corruption-recovery-20261226`, based on the latest
 - Follow-up old branch: 3 failed, 652 passed, 6 skipped. Remaining failures were optional adapter hook stubs and SQLite mutating sidecar bytes during corruption detection.
 - Next old branch head: 1 failed, 655 passed, 6 skipped. The test incorrectly assumed SQLite would not recreate WAL/SHM filenames for the replacement database.
 - The new branch starts from current main and includes the fixes plus a regression that generic disk I/O errors do not quarantine files.
-- Final branch head when this report was written: `241c0c0146ffbb97f4aa8f5be5ece51597cffc42`. Exact-head Actions test run `51962442525` was queued/pending; the migration workflow must also be checked on the final head. Do not claim the latest suite passed until these complete.
+- Final verified code/documentation head before the final documentation-only sync: `9a9bf32fa4a87382bf726b2c4e62f8fb9126e743`. Exact-head Actions Tests run `51962536654` passed: 657 backend tests passed, 6 skipped, 5 warnings; 53 coin-comparison regressions passed, 5 warnings; JavaScript syntax and frontend regression steps passed. PostgreSQL migration workflow run `51962438739` passed on code commit `663451952a2a28b10206512b78775afc71bf9a34`; later commits were documentation-only. Draft PR #235 is open and mergeable; stale PRs #197 and #226 were closed as superseded. No merge or deployment occurred.
 
 ## Release status
 
 No merge, production deployment, environment change, provider enablement, live exchange request, paid resource, credential, or order execution was performed. Provider data-use clearance remains unresolved, and no live scanner run is verified. Private AI memory remains blocked until a separate private repository is created by the owner.
+
+
+## PR and disposition
+
+- Draft PR #235: https://github.com/subediujwal/crypto-live-data-network/pull/235
+- Superseded stale PR #226 and older duplicate PR #197 were closed after PR #235 was opened.
+- Status: code and automated verification complete for this scoped storage-recovery task; awaiting owner review/merge approval. Project-wide release remains blocked by provider-use clearance, private-memory repository prerequisite, live data verification, storage durability and browser/device checks.
