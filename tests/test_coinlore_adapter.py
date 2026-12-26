@@ -792,3 +792,47 @@ def test_global_coin_search_rejects_numeric_id_payload_with_mismatched_id():
 
     assert result["total"] == 0
     assert result["coins"] == []
+
+
+def test_get_asset_catalogue_returns_full_identity_list_without_quote_requests():
+    calls = []
+
+    def http_get(url, timeout):
+        calls.append(url)
+        assert url.endswith("/assets/")
+        return json.dumps({
+            "data": [
+                {"id": "90", "name": "Bitcoin", "symbol": "BTC", "nameid": "bitcoin", "rank": 1},
+                {"id": "91", "name": "Ether", "symbol": "ETH", "nameid": "ethereum", "rank": 2},
+                {"id": "91", "name": "Duplicate Ether", "symbol": "ETH", "nameid": "ethereum", "rank": 3},
+                {"id": None, "name": "Invalid", "symbol": "BAD"},
+            ]
+        }).encode()
+
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None)
+    result = adapter.get_asset_catalogue()
+
+    assert len(calls) == 1
+    assert result["catalogue_raw_count"] == 4
+    assert result["catalogue_count"] == 2
+    assert result["duplicate_ids"] == 1
+    assert result["invalid_rows"] == 1
+    assert [item["symbol"] for item in result["assets"]] == ["BTC", "ETH"]
+    assert result["live_verified"] is False
+
+    cached = adapter.get_asset_catalogue()
+    assert len(calls) == 1
+    assert cached["cache_status"] == "cached"
+    assert cached["catalogue_count"] == 2
+    assert cached["catalogue_raw_count"] == 4
+    assert cached["invalid_rows"] == 1
+    assert cached["duplicate_ids"] == 1
+
+
+def test_get_asset_catalogue_rejects_empty_identity_lists():
+    adapter = CoinLoreAdapter(
+        http_get=lambda _url, _timeout: json.dumps({"data": []}).encode(),
+        sleeper=lambda _delay: None,
+    )
+    with pytest.raises(CoinLoreDataError, match="no valid asset identities"):
+        adapter.get_asset_catalogue()

@@ -50,6 +50,8 @@ class BinanceSpotAdapter:
         self._server_time_cache_lock = threading.Lock()
         self._server_time_cache_ms = None
         self._server_time_cache_at = 0.0
+        self._universe_snapshot_lock = threading.Lock()
+        self._universe_snapshot_cache = None
 
     @staticmethod
     def _retry_delay(value: str | None, status_code: int) -> float:
@@ -161,6 +163,54 @@ class BinanceSpotAdapter:
         if not number.is_finite() or (positive and number <= 0) or (not positive and number < 0):
             raise ExchangeDataError(f"Binance response contains an invalid {field}.")
         return str(number)
+
+    def get_spot_universe_snapshot(self) -> dict:
+        """Fetch one spot-market catalogue and one 24h ticker snapshot.
+
+        This is a bounded two-request collector. It is intentionally separate
+        from candle/trade verification and its result is never live_verified.
+        Callers must enforce the owner/provider-access gate before invoking it.
+        """
+        with self._universe_snapshot_lock:
+            now = time.monotonic()
+            cached = self._universe_snapshot_cache
+            if cached is not None and now - cached[0] < 30:
+                return {
+                    **cached[1],
+                    "cache_status": "cached",
+                    "cache_age_seconds": round(now - cached[0], 3),
+                }
+
+            exchange_info_url = f"{self.base_url}/api/v3/exchangeInfo"
+            ticker_url = f"{self.base_url}/api/v3/ticker/24hr"
+            exchange_info = self._get_json(exchange_info_url)
+            ticker_rows = self._get_json(ticker_url)
+            markets = exchange_info.get("symbols") if isinstance(exchange_info, dict) else None
+            if not isinstance(markets, list) or not markets:
+                raise ExchangeDataError("Binance returned an invalid or empty Spot market catalogue.")
+            if not isinstance(ticker_rows, list) or not ticker_rows:
+                raise ExchangeDataError("Binance returned an invalid or empty 24-hour Spot ticker snapshot.")
+            received_at = datetime.now(timezone.utc).isoformat()
+            snapshot = {
+                "exchange": self.exchange,
+                "source": self.source,
+                "market_source_url": exchange_info_url,
+                "ticker_source_url": ticker_url,
+                "received_at": received_at,
+                "markets": markets,
+                "tickers": ticker_rows,
+                "request_count": 2,
+                "data_status": "exchange_ticker_snapshot_unverified",
+                "live_verified": False,
+                "timestamp_semantics": (
+                    "Service receipt time for the bulk ticker response; the response "
+                    "does not provide a latest-trade event timestamp for every pair."
+                ),
+                "cache_status": "fresh",
+                "cache_age_seconds": 0,
+            }
+            self._universe_snapshot_cache = (time.monotonic(), snapshot)
+            return snapshot
 
     def get_recent_trade(self, symbol: str, max_age_seconds: int = 30) -> dict:
         """Fetch the latest public trade and verify freshness against its event time."""

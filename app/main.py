@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from app.analysis.indicators import analyze_candles
 from app.analysis.analyst import TIMEFRAMES, build_analyst_report
 from app.analysis.market_signal import build_market_signal_report
+from app.analysis.universe_scanner import screen_spot_universe
 from app.cache import TTLCache
 from app.security import AccessControlMiddleware
 from app.request_budget import GlobalRequestBudgetMiddleware
@@ -40,6 +41,8 @@ bybit_adapter = BybitAdapter()
 kraken_adapter = KrakenAdapter()
 coinpaprika_adapter = CoinPaprikaAdapter()
 coinlore_adapter = CoinLoreAdapter()
+BINANCE_DATA_ACCESS_ENABLED = os.getenv("BINANCE_DATA_ACCESS_ENABLED", "false").strip().lower() == "true"
+UNIVERSE_SCAN_BINANCE_ENABLED = os.getenv("UNIVERSE_SCAN_BINANCE_ENABLED", "false").strip().lower() == "true"
 _ANALYST_FETCH_EXECUTOR = ThreadPoolExecutor(max_workers=24)
 ANALYST_CANDLE_LIMIT = 250
 ANALYST_MAX_TRADE_AGE_SECONDS = 30
@@ -1205,3 +1208,124 @@ def get_request_budget_metrics(request: Request):
         content=middleware.snapshot(),
         headers={"Cache-Control": "no-store"},
     )
+
+
+@app.post("/api/v1/research/universe/scan", tags=["market universe"])
+def scan_market_universe(
+    quote_asset: str = Query(default="USDT", min_length=2, max_length=10),
+    min_quote_volume: float = Query(default=1_000_000, gt=0, le=1_000_000_000_000),
+    min_market_cap_usd: float | None = Query(default=None, gt=0, le=1_000_000_000_000_000),
+    max_candidates: int = Query(default=100, ge=1, le=500),
+) -> dict:
+    """Screen the full cached CoinLore identity catalogue against gated Binance Spot data.
+
+    This endpoint is owner-only and provider-disabled by default. It fetches the
+    lightweight global identity catalogue once per 24h cache window and never
+    triggers the expensive 100-page Top 10,000 refresh.
+    """
+    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
+        raise HTTPException(status_code=404, detail="Not found.")
+    if not BINANCE_DATA_ACCESS_ENABLED or not UNIVERSE_SCAN_BINANCE_ENABLED:
+        raise HTTPException(status_code=503, detail={
+            "status": "provider_access_disabled",
+            "provider": "binance_spot",
+            "message": (
+                "Universe screening against Binance is disabled until the owner "
+                "has resolved provider permission and explicitly enables "
+                "BINANCE_DATA_ACCESS_ENABLED and UNIVERSE_SCAN_BINANCE_ENABLED."
+            ),
+            "live_scan_performed": False,
+        })
+
+    try:
+        catalogue = coinlore_adapter.get_asset_catalogue()
+    except CoinLoreDataError as exc:
+        status = 429 if exc.status_code == 429 else 503
+        headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
+        raise HTTPException(status_code=status, detail={
+            "status": "asset_catalogue_unavailable",
+            "provider": "coinlore",
+            "error": str(exc),
+            "upstream_status": exc.status_code,
+            "retry_after": exc.retry_after,
+            "live_scan_performed": False,
+        }, headers=headers) from exc
+
+    raw_assets = catalogue.get("assets")
+    if (
+        not isinstance(raw_assets, list)
+        or not raw_assets
+        or catalogue.get("catalogue_count") != len(raw_assets)
+    ):
+        raise HTTPException(status_code=503, detail={
+            "status": "asset_catalogue_incomplete",
+            "message": "CoinLore did not return a validated non-empty global asset identity catalogue.",
+            "discovered_asset_count": len(raw_assets) if isinstance(raw_assets, list) else 0,
+            "live_scan_performed": False,
+        })
+    catalogue_received_at = catalogue.get("received_at")
+    assets = [
+        {**asset, "identity_received_at": catalogue_received_at}
+        for asset in raw_assets
+        if isinstance(asset, dict)
+    ]
+
+    try:
+        venue_snapshot = binance_adapter.get_spot_universe_snapshot()
+        report = screen_spot_universe(
+            assets,
+            venue_snapshot.get("markets", []),
+            venue_snapshot.get("tickers", []),
+            venue="binance",
+            quote_asset=quote_asset,
+            min_quote_volume=min_quote_volume,
+            min_market_cap_usd=min_market_cap_usd,
+            max_candidates=max_candidates,
+            snapshot_received_at=venue_snapshot.get("received_at"),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ExchangeDataError as exc:
+        status = exc.status_code if exc.status_code in (403, 418, 429, 451) else 503
+        headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
+        raise HTTPException(status_code=status, detail={
+            "status": "venue_snapshot_unavailable",
+            "provider": "binance_spot",
+            "error": str(exc),
+            "upstream_status": exc.status_code,
+            "retry_after": exc.retry_after,
+            "live_scan_performed": False,
+        }, headers=headers) from exc
+
+    report["asset_universe"] = {
+        "source": catalogue.get("source"),
+        "source_url": catalogue.get("source_url"),
+        "discovered_asset_count": catalogue.get("catalogue_count"),
+        "raw_asset_row_count": catalogue.get("catalogue_raw_count"),
+        "invalid_identity_rows": catalogue.get("invalid_rows"),
+        "duplicate_provider_ids": catalogue.get("duplicate_ids"),
+        "received_at": catalogue_received_at,
+        "cache_status": catalogue.get("cache_status"),
+        "cache_age_seconds": catalogue.get("cache_age_seconds"),
+        "data_status": catalogue.get("data_status"),
+    }
+    report["venue_snapshot"] = {
+        "source": venue_snapshot.get("source"),
+        "market_source_url": venue_snapshot.get("market_source_url"),
+        "ticker_source_url": venue_snapshot.get("ticker_source_url"),
+        "received_at": venue_snapshot.get("received_at"),
+        "cache_status": venue_snapshot.get("cache_status"),
+        "cache_age_seconds": venue_snapshot.get("cache_age_seconds"),
+        "request_count": venue_snapshot.get("request_count"),
+        "data_status": venue_snapshot.get("data_status"),
+    }
+    report["api_contract"] = {
+        "endpoint": "/api/v1/research/universe/scan",
+        "access": "private_mode_only",
+        "provider_access_default": "disabled",
+        "asset_universe": "full_coinlore_global_identity_catalogue",
+        "venue": "binance_spot",
+        "execution_enabled": False,
+        "deep_technical_analysis": "not_run",
+    }
+    return report

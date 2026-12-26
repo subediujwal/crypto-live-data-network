@@ -270,3 +270,57 @@ def test_http451_access_restriction_pauses_all_binance_endpoints():
         adapter.get_klines("BTCUSDT", "1h", 100)
     assert second.value.status_code == 451
     assert len(calls) == 1
+
+
+def test_get_spot_universe_snapshot_fetches_two_bounded_sources_and_caches():
+    calls = []
+
+    def http_get(url, timeout):
+        calls.append(url)
+        if url.endswith("/api/v3/exchangeInfo"):
+            return json.dumps({"symbols": [{
+                "symbol": "BTCUSDT", "baseAsset": "BTC", "quoteAsset": "USDT",
+                "status": "TRADING", "isSpotTradingAllowed": True,
+            }]}).encode()
+        if url.endswith("/api/v3/ticker/24hr"):
+            return json.dumps([{
+                "symbol": "BTCUSDT", "lastPrice": "90000",
+                "quoteVolume": "250000000", "priceChangePercent": "1.2",
+            }]).encode()
+        raise AssertionError(f"Unexpected Binance endpoint: {url}")
+
+    adapter = BinanceSpotAdapter(http_get=http_get)
+    first = adapter.get_spot_universe_snapshot()
+
+    assert len(calls) == 2
+    assert first["exchange"] == "binance"
+    assert first["request_count"] == 2
+    assert first["data_status"] == "exchange_ticker_snapshot_unverified"
+    assert first["live_verified"] is False
+    assert first["markets"][0]["symbol"] == "BTCUSDT"
+    assert first["tickers"][0]["quoteVolume"] == "250000000"
+
+    second = adapter.get_spot_universe_snapshot()
+    assert len(calls) == 2
+    assert second["cache_status"] == "cached"
+
+
+@pytest.mark.parametrize(
+    ("exchange_info", "tickers", "message"),
+    [
+        ({"symbols": []}, [], "market catalogue"),
+        ({"symbols": [{"symbol": "BTCUSDT"}]}, {}, "ticker snapshot"),
+    ],
+)
+def test_get_spot_universe_snapshot_rejects_invalid_bulk_payloads(exchange_info, tickers, message):
+    calls = []
+
+    def http_get(url, timeout):
+        calls.append(url)
+        if url.endswith("/api/v3/exchangeInfo"):
+            return json.dumps(exchange_info).encode()
+        return json.dumps(tickers).encode()
+
+    adapter = BinanceSpotAdapter(http_get=http_get)
+    with pytest.raises(ExchangeDataError, match=message):
+        adapter.get_spot_universe_snapshot()

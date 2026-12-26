@@ -858,3 +858,134 @@ def test_request_budget_metrics_endpoint_requires_private_auth(monkeypatch):
     assert "coin-research" in body["budgets"]
     assert "analysis-candles" in body["budgets"]
     assert body["budgets"]["coin-research"]["allowed_total"] >= 0
+
+
+def _configure_private_api(monkeypatch):
+    password = "scanner-test-password-2026"
+    monkeypatch.setenv("APP_ACCESS_MODE", "private")
+    monkeypatch.setenv("APP_ACCESS_USERNAME", "owner")
+    monkeypatch.setenv("APP_ACCESS_PASSWORD", password)
+    return ("owner", password)
+
+
+def test_universe_scan_endpoint_is_owner_only(monkeypatch):
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setattr(main_module, "UNIVERSE_SCAN_BINANCE_ENABLED", True)
+    response = client.post("/api/v1/research/universe/scan")
+    assert response.status_code == 404
+
+
+def test_universe_scan_endpoint_is_provider_disabled_by_default(monkeypatch):
+    auth = _configure_private_api(monkeypatch)
+    monkeypatch.setattr(main_module, "UNIVERSE_SCAN_BINANCE_ENABLED", False)
+
+    def should_not_fetch():
+        raise AssertionError("Disabled provider must not be contacted.")
+
+    monkeypatch.setattr(main_module.binance_adapter, "get_spot_universe_snapshot", should_not_fetch)
+    response = client.post("/api/v1/research/universe/scan", auth=auth)
+
+    assert response.status_code == 503
+    assert response.json()["detail"]["status"] == "provider_access_disabled"
+    assert response.json()["detail"]["live_scan_performed"] is False
+
+
+def test_universe_scan_endpoint_requires_global_asset_catalogue(monkeypatch):
+    auth = _configure_private_api(monkeypatch)
+    monkeypatch.setattr(main_module, "BINANCE_DATA_ACCESS_ENABLED", True)
+    monkeypatch.setattr(main_module, "UNIVERSE_SCAN_BINANCE_ENABLED", True)
+
+    def unavailable_catalogue():
+        raise main_module.CoinLoreDataError("catalogue unavailable", status_code=503)
+
+    monkeypatch.setattr(main_module.coinlore_adapter, "get_asset_catalogue", unavailable_catalogue)
+
+    def should_not_fetch():
+        raise AssertionError("Venue APIs must not be called without the global asset catalogue.")
+
+    monkeypatch.setattr(main_module.binance_adapter, "get_spot_universe_snapshot", should_not_fetch)
+    response = client.post("/api/v1/research/universe/scan", auth=auth)
+
+    assert response.status_code == 503
+    assert response.json()["detail"]["status"] == "asset_catalogue_unavailable"
+    assert response.json()["detail"]["live_scan_performed"] is False
+
+
+def test_universe_scan_endpoint_screens_fifteen_thousand_catalogue_assets(monkeypatch):
+    from datetime import datetime, timezone
+
+    auth = _configure_private_api(monkeypatch)
+    monkeypatch.setattr(main_module, "BINANCE_DATA_ACCESS_ENABLED", True)
+    monkeypatch.setattr(main_module, "UNIVERSE_SCAN_BINANCE_ENABLED", True)
+    now = datetime.now(timezone.utc).isoformat()
+    assets = [
+        {
+            "id": str(index),
+            "name": f"Asset {index}",
+            "symbol": f"ASSET{index}",
+        }
+        for index in range(15_000)
+    ]
+    assets[0] = {
+        "id": "bitcoin-id",
+        "name": "Bitcoin",
+        "symbol": "BTC",
+    }
+    monkeypatch.setattr(
+        main_module.coinlore_adapter,
+        "get_asset_catalogue",
+        lambda: {
+            "assets": assets,
+            "catalogue_count": 15_000,
+            "catalogue_raw_count": 15_000,
+            "invalid_rows": 0,
+            "duplicate_ids": 0,
+            "received_at": now,
+            "cache_age_seconds": 0,
+            "cache_status": "fresh",
+            "source": "CoinLore fixture",
+            "source_url": "https://api.coinlore.com/api/v2/assets/",
+            "data_status": "asset_identity_catalogue",
+        },
+    )
+    monkeypatch.setattr(
+        main_module.binance_adapter,
+        "get_spot_universe_snapshot",
+        lambda: {
+            "exchange": "binance",
+            "source": "Binance fixture",
+            "market_source_url": "https://data-api.binance.vision/api/v3/exchangeInfo",
+            "ticker_source_url": "https://data-api.binance.vision/api/v3/ticker/24hr",
+            "received_at": now,
+            "markets": [{
+                "symbol": "BTCUSDT",
+                "baseAsset": "BTC",
+                "quoteAsset": "USDT",
+                "status": "TRADING",
+                "isSpotTradingAllowed": True,
+            }],
+            "tickers": [{
+                "symbol": "BTCUSDT",
+                "lastPrice": "90000",
+                "quoteVolume": "250000000",
+                "priceChangePercent": "1.2",
+            }],
+            "request_count": 2,
+            "data_status": "exchange_ticker_snapshot_unverified",
+            "live_verified": False,
+            "cache_status": "fresh",
+            "cache_age_seconds": 0,
+        },
+    )
+
+    response = client.post("/api/v1/research/universe/scan", auth=auth)
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["asset_universe"]["discovered_asset_count"] == 15_000
+    assert body["counts"]["assets_requested"] == 15_000
+    assert body["counts"]["eligible_pairs"] == 1
+    assert body["candidates"][0]["symbol"] == "BTCUSDT"
+    assert body["candidates"][0]["live_verified"] is False
+    assert body["candidates"][0]["market_cap_usd"] is None
+    assert body["api_contract"]["execution_enabled"] is False
