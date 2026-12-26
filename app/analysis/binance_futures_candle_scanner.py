@@ -37,8 +37,8 @@ class BinanceFuturesCandleScanner:
             raise ValueError("request_weight_budget must be an integer of at least 43.")
         if isinstance(max_pairs, bool) or not isinstance(max_pairs, int) or not 1 <= max_pairs <= self.MAX_PAIRS:
             raise ValueError(f"max_pairs must be between 1 and {self.MAX_PAIRS}.")
-        if isinstance(candle_limit, bool) or not isinstance(candle_limit, int) or not 30 <= candle_limit <= 500:
-            raise ValueError("candle_limit must be between 30 and 500.")
+        if isinstance(candle_limit, bool) or not isinstance(candle_limit, int) or not 30 <= candle_limit <= 499:
+            raise ValueError("candle_limit must be between 30 and 499 so one extra row can be requested for an in-progress candle.")
         if isinstance(max_ticker_age_ms, bool) or not isinstance(max_ticker_age_ms, int) or max_ticker_age_ms < 0:
             raise ValueError("max_ticker_age_ms must be a non-negative integer.")
         self.adapter = adapter
@@ -75,7 +75,7 @@ class BinanceFuturesCandleScanner:
         try:
             payload, url = self._get_json(
                 "/fapi/v1/klines",
-                {"symbol": symbol, "interval": interval, "limit": self.candle_limit},
+                {"symbol": symbol, "interval": interval, "limit": self.candle_limit + 1},
                 self.KLINE_WEIGHT,
             )
             received_at = datetime.now(timezone.utc).isoformat()
