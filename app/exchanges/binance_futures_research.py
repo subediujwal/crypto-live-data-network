@@ -58,10 +58,40 @@ class BinanceFuturesResearchAdapter:
         self._request_lock = threading.Lock()
         self._cooldown_until = 0.0
         self._cooldown_status = 429
+        self._cooldown_store = None
         self._cache_lock = threading.Lock()
         self._cache: dict[tuple[str, str, int], tuple[float, dict]] = {}
         self._key_locks_guard = threading.Lock()
         self._key_locks: dict[tuple[str, str, int], threading.Lock] = {}
+
+    def configure_cooldown_store(self, store) -> None:
+        """Attach a SQLite-like store exposing get/set_provider_cooldown."""
+        self._cooldown_store = store
+
+    def _refresh_persisted_cooldown(self) -> None:
+        if self._cooldown_store is None:
+            return
+        try:
+            state = self._cooldown_store.get_provider_cooldown(self.exchange)
+        except Exception as exc:
+            raise BinanceFuturesResearchError(
+                "Binance Futures provider cooldown state is unavailable; upstream access is paused.",
+                status_code=503,
+            ) from exc
+        if not state:
+            return
+        try:
+            until_ms = int(state["cooldown_until_ms"])
+            status = int(state.get("status_code") or 429)
+        except (KeyError, TypeError, ValueError):
+            raise BinanceFuturesResearchError(
+                "Binance Futures provider cooldown state is malformed; upstream access is paused.",
+                status_code=503,
+            )
+        remaining = max(0.0, until_ms / 1000.0 - time.time())
+        if remaining > 0:
+            self._cooldown_until = max(self._cooldown_until, time.monotonic() + remaining)
+            self._cooldown_status = status
 
     @staticmethod
     def _default_http_get(url: str, timeout: float) -> bytes:
@@ -87,6 +117,7 @@ class BinanceFuturesResearchAdapter:
         query = urlencode(params or {})
         url = f"{self.base_url}{path}" + (f"?{query}" if query else "")
         with self._request_lock:
+            self._refresh_persisted_cooldown()
             remaining = self._cooldown_until - time.monotonic()
             if remaining > 0:
                 raise BinanceFuturesResearchError(
@@ -115,9 +146,24 @@ class BinanceFuturesResearchAdapter:
                             delay = float(default_delay)
                     self._cooldown_until = time.monotonic() + delay
                     self._cooldown_status = exc.status_code
+                    retry_after = str(max(1, int(delay + 0.999)))
+                    if self._cooldown_store is not None:
+                        try:
+                            self._cooldown_store.set_provider_cooldown(
+                                self.exchange,
+                                int((time.time() + delay) * 1000),
+                                exc.status_code,
+                                str(exc),
+                            )
+                        except Exception as persist_exc:
+                            raise BinanceFuturesResearchError(
+                                "Binance Futures provider cooldown could not be persisted; upstream access is failing closed.",
+                                status_code=503,
+                                retry_after=retry_after,
+                            ) from persist_exc
                     raise BinanceFuturesResearchError(
                         str(exc), status_code=exc.status_code,
-                        retry_after=str(max(1, int(delay + 0.999))),
+                        retry_after=retry_after,
                     ) from exc
                 raise
         try:
