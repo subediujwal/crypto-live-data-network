@@ -632,3 +632,24 @@ body[data-view] .signal-scenario.unavailable{border-color:#4b5563}
  body[data-view] .app-topbar{background:#0b1019f7}
  body[data-view] main{background:transparent}
 }
+
+
+/* Whole-market scanner workspace */
+.scanner-section{min-width:0}
+.scanner-controls{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin:18px 0}
+.scanner-controls label{display:grid;gap:7px;color:var(--muted);font-size:12px;font-weight:700;letter-spacing:.04em}
+.scanner-controls input{min-width:220px;max-width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--text);font:inherit}
+.scanner-job-message{margin:12px 0 18px;padding:13px 15px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--muted);line-height:1.55;overflow-wrap:anywhere}
+.scanner-coverage{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.scanner-coverage>div{min-width:0;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.scanner-coverage span{display:block;color:var(--muted);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.scanner-coverage strong{display:block;margin-top:8px;font-size:clamp(18px,3vw,25px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.scanner-results-wrap{max-height:620px;overflow:auto}
+.scanner-results-wrap table{min-width:980px}
+.scanner-results-wrap td{white-space:nowrap}
+@media(max-width:680px){
+ .scanner-coverage{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .scanner-controls{align-items:stretch}
+ .scanner-controls label,.scanner-controls input,.scanner-controls button{width:100%;min-width:0}
+ .scanner-results-wrap{margin-inline:-14px}
+}
