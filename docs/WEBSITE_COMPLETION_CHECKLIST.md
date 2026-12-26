@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-26 (coin comparison integration checkpoint)  
 **Repository:** `subediujwal/crypto-live-data-network`  
-**Active development branch:** `feat/coin-detail-drawer-20261226` (PR #145, draft; production base remains `main`; integrated code commit b2bf5b568991a510ff5e247e5331173e11b2ca8d)  
+**Active development branch:** `feat/coin-detail-drawer-20261226` (PR #145, draft; production base remains `main`; integrated code/test head 1213f250d656fd5bcc25503e71bcfbedf6916d0a)  
 **Purpose:** The single durable source of truth for unfinished website work. Read this file before every website task, verify the current repository state, complete items in order, run audits/tests, then update this file and `docs/NEXT_AI_AGENT_HANDOFF.md` before moving to the next item.
 
 ## Completion standard
@@ -18,6 +18,8 @@ The website is ready for its research/signal objective only when:
 A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, personal financial advice, or order instruction. Never invent a signal from missing, stale, mixed-venue or incomplete data.
 
 ## Latest integration checkpoint — 2026-12-26
+- Latest exact-head PR Actions on `1213f250d656fd5bcc25503e71bcfbedf6916d0a`: run `51904632090` succeeded — 53 comparison tests passed; full backend suite 353 passed, 1 warning; frontend 42 passed, 0 failed; both JavaScript syntax checks passed.
+- CoinPaprika slug resolution is now a dedicated `GET /api/v1/coins/resolve` backed by the complete cached CoinLore `/assets/` identity catalogue, requiring one unique exact name+symbol match. Top 100 and homepage click rows are intercepted by the drawer before legacy navigation. Tests cover full-catalogue resolution, duplicate/no-match rejection, endpoint statuses, request budgets and drawer routing.
 
 - PR #149's signal identity/eligibility safeguards were incorporated into the PR #145 feature branch. PR #146's comparison endpoint, gap-aware calculations and explicit ID/slug-to-Binance-pair map were integrated directly into that same branch; PR #152's horizon and continuity corrections are also present. Do not merge stale stacked #146/#152 branches independently.
 - The previously missing drawer path was added: timeframe controls invoke a race-safe comparison loader, the UI checks identity_mapping_verified plus exact coin ID/pair/BTC pair before rendering, and the panel displays returns, RSI, trends, correlation status, source timestamps, gap limitations and synchronized charts.
