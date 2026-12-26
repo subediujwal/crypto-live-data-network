@@ -41,13 +41,14 @@ def ticker(symbol, volume=2_000_000, price=1.0, change=2.0):
 
 def run(assets=None, markets=None, tickers=None, **kwargs):
     snapshot_received_at = kwargs.pop("snapshot_received_at", SNAPSHOT)
+    now = kwargs.pop("now", NOW)
     return screen_spot_universe(
         assets if assets is not None else [asset("1", "Bitcoin", "BTC")],
         markets if markets is not None else [market("BTCUSDT", "BTC")],
         tickers if tickers is not None else [ticker("BTCUSDT")],
         venue="binance",
         snapshot_received_at=snapshot_received_at,
-        now=NOW,
+        now=now,
         **kwargs,
     )
 
@@ -120,9 +121,12 @@ def test_inactive_and_non_spot_markets_are_excluded():
     assert result["candidates"] == []
 
 
-def test_missing_or_stale_asset_source_timestamp_is_not_accepted():
+def test_missing_or_stale_asset_identity_timestamp_is_not_accepted():
     stale = asset("1", "Bitcoin", "BTC", age_seconds=901)
+    stale["identity_received_at"] = (NOW - timedelta(seconds=86_401)).isoformat()
     missing = asset("2", "Ether", "ETH")
+    missing["identity_received_at"] = None
+    missing["received_at"] = None
     missing["source_timestamp"] = None
     result = run(
         assets=[stale, missing],
