@@ -211,8 +211,26 @@ class BinanceFuturesCandleScanner:
                 error="Provider circuit breaker is open." if provider_halted else "Scan-wide request-weight budget was exhausted.",
             )
 
-        # Server time is refreshed on every worker invocation. It is the only
-        # permitted finality reference for new candle requests.
+        # If all requested intervals are already checkpointed, no further
+        # provider call is needed; the downstream quality gate will assess age.
+        saved_pairs = universe.get("pairs", []) if isinstance(universe, dict) else []
+        all_intervals_checkpointed = bool(saved_pairs) and all(
+            isinstance(results_by_symbol.get(market.get("symbol")), dict)
+            and all(
+                interval in results_by_symbol[market.get("symbol")].get("candles", {})
+                for interval in self.INTERVALS
+            )
+            for market in saved_pairs
+        )
+        if all_intervals_checkpointed:
+            return self._finalize(
+                generated_at, sections, universe, results_by_symbol,
+                halt_details=halt_details, budget_exhausted=budget_exhausted,
+                state=state, persist=persist,
+            )
+
+        # Server time is refreshed on every worker invocation that still needs
+        # requests. It is the only permitted finality reference for new candles.
         try:
             current_stage = "server_time"
             server_payload, server_url = self._get_json(
