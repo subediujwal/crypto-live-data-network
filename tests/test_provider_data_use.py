@@ -188,3 +188,58 @@ def test_every_provider_adapter_guards_its_injected_transport(
         adapter._http_get("https://example.invalid/data", 1.0)
     assert error.value.status_code == 451
     assert calls == []
+
+
+@pytest.mark.parametrize(
+    ("provider", "prime_cache", "invoke", "error_type"),
+    [
+        (
+            "binance_futures",
+            lambda adapter, now: adapter._cache.__setitem__(
+                ("BTCUSDT", "1h", 100), (now, {"status": "cached"})
+            ),
+            lambda adapter: adapter.get_research("BTCUSDT", interval="1h", limit=100),
+            __import__("app.exchanges.binance_futures_research", fromlist=["BinanceFuturesResearchError"]).BinanceFuturesResearchError,
+        ),
+        (
+            "coinpaprika",
+            lambda adapter, now: setattr(adapter, "_cache", (now, {"coins": []})),
+            lambda adapter: adapter.get_top_market_cap(limit=100),
+            __import__("app.exchanges.coinpaprika", fromlist=["CoinPaprikaDataError"]).CoinPaprikaDataError,
+        ),
+        (
+            "coinlore",
+            lambda adapter, now: setattr(adapter, "_cache", (now, {"coins": []})),
+            lambda adapter: adapter.get_top_market_cap(),
+            __import__("app.exchanges.coinlore", fromlist=["CoinLoreDataError"]).CoinLoreDataError,
+        ),
+        (
+            "coingecko",
+            lambda adapter, now: setattr(adapter, "_top_market_cache", (now, {"coins": []})),
+            lambda adapter: adapter.get_top_market_cap(),
+            __import__("app.exchanges.coingecko", fromlist=["CoinGeckoDataError"]).CoinGeckoDataError,
+        ),
+    ],
+)
+def test_uncleared_provider_cannot_return_adapter_cached_data(
+    monkeypatch, provider, prime_cache, invoke, error_type
+):
+    import time
+    from app.provider_data_use import PROVIDER_CLEARANCE_ENV
+    from app.exchanges.binance_futures_research import BinanceFuturesResearchAdapter
+    from app.exchanges.coinpaprika import CoinPaprikaAdapter
+    from app.exchanges.coinlore import CoinLoreAdapter
+    from app.exchanges.coingecko import CoinGeckoAdapter
+
+    factories = {
+        "binance_futures": lambda: BinanceFuturesResearchAdapter(http_get=lambda *args: b"{}"),
+        "coinpaprika": lambda: CoinPaprikaAdapter(http_get=lambda *args: b"{}"),
+        "coinlore": lambda: CoinLoreAdapter(http_get=lambda *args: b"{}"),
+        "coingecko": lambda: CoinGeckoAdapter(http_get=lambda *args: b"{}"),
+    }
+    monkeypatch.setenv(PROVIDER_CLEARANCE_ENV[provider], "false")
+    adapter = factories[provider]()
+    prime_cache(adapter, time.monotonic())
+    with pytest.raises(error_type) as error:
+        invoke(adapter)
+    assert error.value.status_code == 451
