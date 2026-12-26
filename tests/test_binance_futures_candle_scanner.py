@@ -1,3 +1,4 @@
+from copy import deepcopy
 from datetime import datetime, timezone
 import time
 
@@ -168,3 +169,76 @@ def test_missing_ticker_market_is_kept_in_coverage_but_not_candle_requested():
         section["status"] == "not_requested_ticker_unavailable"
         for section in eth["candles"].values()
     )
+
+
+
+def test_checkpoint_resume_skips_completed_intervals_and_preserves_scan_weight():
+    class SimulatedCrash(RuntimeError):
+        pass
+
+    markets = [market()]
+    tickers = [ticker()]
+    first_adapter = FakeFuturesAdapter(markets, tickers, kline_rows=kline())
+    scanner = BinanceFuturesCandleScanner(
+        first_adapter, request_weight_budget=46, max_pairs=1, candle_limit=30
+    )
+    saved = {}
+
+    def interrupt_after_first_interval(checkpoint, progress):
+        saved["checkpoint"] = deepcopy(checkpoint)
+        state = checkpoint["futures_scan"]
+        row = state.get("results_by_symbol", {}).get("BTCUSDT")
+        if row and "15m" in row.get("candles", {}):
+            raise SimulatedCrash("simulate worker restart after checkpoint")
+
+    try:
+        scanner.scan(checkpoint_callback=interrupt_after_first_interval)
+    except SimulatedCrash:
+        pass
+    else:
+        raise AssertionError("expected simulated worker interruption")
+
+    resume_adapter = FakeFuturesAdapter(markets, tickers, kline_rows=kline())
+    resumed = BinanceFuturesCandleScanner(
+        resume_adapter, request_weight_budget=46, max_pairs=1, candle_limit=30
+    ).scan(checkpoint=saved["checkpoint"])
+
+    assert resumed["request_budget"]["weight_used"] == 46
+    assert resumed["sections"]["candles"]["completed_symbol_interval_pairs"] == 3
+    resumed_intervals = [
+        params["interval"] for path, params in resume_adapter.calls
+        if path == "/fapi/v1/klines"
+    ]
+    assert resumed_intervals == ["1h", "4h"]
+    assert resumed["status"] == "complete"
+
+
+def test_provider_block_is_persisted_and_not_retried_after_restart():
+    from app.exchanges.binance_futures_research import BinanceFuturesResearchError
+
+    class BlockOnHourlyAdapter(FakeFuturesAdapter):
+        def _get_json(self, path, params=None):
+            if path == "/fapi/v1/klines" and params and params.get("interval") == "1h":
+                self.calls.append((path, params))
+                raise BinanceFuturesResearchError("temporarily banned", status_code=418)
+            return super()._get_json(path, params)
+
+    first = BlockOnHourlyAdapter([market()], [ticker()], kline_rows=kline())
+    saved = {}
+    report = BinanceFuturesCandleScanner(
+        first, request_weight_budget=45, max_pairs=1, candle_limit=30
+    ).scan(checkpoint_callback=lambda checkpoint, progress: saved.update(checkpoint=deepcopy(checkpoint)))
+
+    assert report["sections"]["candles"]["provider_circuit_breaker"]["halted"] is True
+    assert report["sections"]["candles"]["provider_halted_symbol_interval_pairs"] == 1
+    assert [params["interval"] for path, params in first.calls if path == "/fapi/v1/klines"] == ["15m", "1h"]
+
+    class NeverCallAdapter(FakeFuturesAdapter):
+        def _get_json(self, path, params=None):
+            raise AssertionError("provider-blocked job must not retry after restart")
+
+    resumed = BinanceFuturesCandleScanner(
+        NeverCallAdapter([market()], [ticker()], kline_rows=kline()),
+        request_weight_budget=45, max_pairs=1, candle_limit=30,
+    ).scan(checkpoint=saved["checkpoint"])
+    assert resumed == report
