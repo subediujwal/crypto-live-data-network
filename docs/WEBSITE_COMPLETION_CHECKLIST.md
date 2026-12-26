@@ -1,8 +1,8 @@
 # Website Completion Master Checklist
 
-**Last updated:** 2026-12-26 (coin comparison integration checkpoint)  
+**Last updated:** 2026-12-26 (feature merged; deployment gate pending)  
 **Repository:** `subediujwal/crypto-live-data-network`  
-**Active development branch:** `feat/coin-detail-drawer-20261226` (PR #145, draft; production base remains `main`; integrated code/test head 1213f250d656fd5bcc25503e71bcfbedf6916d0a)  
+**Production branch:** `main` (PR #145 merged as `dfc59b7d6495fd33adddea60c0a9f8a296e51221`; current main may advance for docs-only release notes)  
 **Purpose:** The single durable source of truth for unfinished website work. Read this file before every website task, verify the current repository state, complete items in order, run audits/tests, then update this file and `docs/NEXT_AI_AGENT_HANDOFF.md` before moving to the next item.
 
 ## Completion standard
@@ -18,17 +18,12 @@ The website is ready for its research/signal objective only when:
 A BUY/SELL label is a research scenario, not a promise, guaranteed prediction, personal financial advice, or order instruction. Never invent a signal from missing, stale, mixed-venue or incomplete data.
 
 ## Latest integration checkpoint — 2026-12-26
-- Latest exact-head PR Actions on `1213f250d656fd5bcc25503e71bcfbedf6916d0a`: run `51904632090` succeeded — 53 comparison tests passed; full backend suite 353 passed, 1 warning; frontend 42 passed, 0 failed; both JavaScript syntax checks passed.
-- CoinPaprika slug resolution is now a dedicated `GET /api/v1/coins/resolve` backed by the complete cached CoinLore `/assets/` identity catalogue, requiring one unique exact name+symbol match. Top 100 and homepage click rows are intercepted by the drawer before legacy navigation. Tests cover full-catalogue resolution, duplicate/no-match rejection, endpoint statuses, request budgets and drawer routing.
 
-- PR #149's signal identity/eligibility safeguards were incorporated into the PR #145 feature branch. PR #146's comparison endpoint, gap-aware calculations and explicit ID/slug-to-Binance-pair map were integrated directly into that same branch; PR #152's horizon and continuity corrections are also present. Do not merge stale stacked #146/#152 branches independently.
-- The previously missing drawer path was added: timeframe controls invoke a race-safe comparison loader, the UI checks identity_mapping_verified plus exact coin ID/pair/BTC pair before rendering, and the panel displays returns, RSI, trends, correlation status, source timestamps, gap limitations and synchronized charts.
-- Signal identity no longer depends on CoinLore's capped 20-result ticker search. The explicit allowlist plus exact CoinLore profile ID/name/symbol and provider slug are used; unknown/mismatched identities fail closed.
-- Exact PR-head Actions on code commit b2bf5b568991a510ff5e247e5331173e11b2ca8d: run 51903958485 (pull_request) succeeded. Results: comparison regressions 53 passed; full backend suite 346 passed, 1 warning; frontend 39 passed, 0 failed; JavaScript syntax checks passed. Later README/methodology/data-contract updates require an exact-head rerun before merge.
-- Existing Render service srv-dcme15bl550s738dak50 remains on main, autoDeploy=no, Free plan, and current live deploy is still the prior deployment. No deployment was triggered.
-- Current service has no environment variables set. APP_ACCESS_MODE therefore defaults to public. The application has an opt-in Basic Auth owner-only mode (APP_ACCESS_MODE=private, username/password); a private deployment would require provisioning a strong password and telling the owner how to access it.
-- P0 release gate: the service currently serves CoinPaprika/CoinLore aggregated data and Binance-derived signals publicly. Current provider terms do not establish permission for this public data-distribution path. CoinPaprika Free is personal-use only and distribution requires Enterprise; CoinLore Terms of Service prohibit copying/redistribution without express written consent; Binance public-data terms restrict providing research outputs to third parties under the personal-trading permission. Obtain provider permission or deploy an owner-only private research instance after owner confirms that access model. No paid plans are authorized.
-- Still required: final exact-head CI after documentation edits; independent diff review; mobile/browser verification; owner decision on public vs private access and any required provider permissions; then merge to main, manually deploy the exact merge commit and verify Render live, API smoke tests and logs.
+- PR #145 was squash-merged into `main` at `dfc59b7d6495fd33adddea60c0a9f8a296e51221`. PR #149 signal safety, PR #146 comparison feature and PR #152 gap/horizon fixes are integrated. PR #146/#152 are closed as superseded; three previous inline review comments were replied to and resolved.
+- Exact merged-commit Actions run `51904980504` succeeded: 53 comparison regressions; backend 353 passed / 1 warning; frontend 42 passed / 0 failed; JS syntax checks passed.
+- The complete-catalogue provider-ID resolver (`GET /api/v1/coins/resolve`) now maps provider slugs to unique exact CoinLore name+symbol identities from the full cached `/assets/` catalogue. Top 100/homepage rows open the detail drawer; the capped 20-result text search is not used for identity.
+- Render remains on `main`, autoDeploy off, Free plan, public by default, no environment variables, and the currently live deploy is still the prior commit `f9eb57f43e5d62c8aa366a3bb8bc91fb812983d1`. No deployment triggered.
+- Remaining release blockers: browser/iPhone visual and live endpoint verification; owner selection of private owner-only mode versus public display backed by written redistribution rights. Provider usage terms conflict/limit redistribution (especially CoinPaprika Free and Binance personal-trading permission); no paid services authorized.
 
 ## Current verified baseline
 
