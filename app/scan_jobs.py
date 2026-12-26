@@ -6,6 +6,7 @@ batch; interrupted jobs are safely retried from the beginning, at most twice.
 """
 from __future__ import annotations
 
+from copy import deepcopy
 from datetime import datetime, timezone
 import json
 import os
@@ -16,9 +17,11 @@ import time
 import uuid
 from typing import Callable
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 MAX_PAYLOAD_BYTES = 32_768
 MAX_CHECKPOINT_BYTES = 16_777_216
+MAX_CANDLE_SECTION_BYTES = 1_000_000
+MAX_RETAINED_SCAN_JOBS = 25
 HEARTBEAT_SECONDS = 10
 STALE_AFTER_SECONDS = 60
 MAX_RESUMES = 2
@@ -43,6 +46,102 @@ def _decode(value: str | None, default):
         return json.loads(value)
     except (TypeError, ValueError):
         return default
+
+
+def _upsert_futures_candle_sections(db, scan_id: str, markets) -> int:
+    """Store raw candle sections as independently replaceable symbol/interval rows."""
+    if isinstance(markets, dict):
+        iterable = markets.items()
+    elif isinstance(markets, list):
+        iterable = (
+            (market.get("symbol"), market)
+            for market in markets if isinstance(market, dict)
+        )
+    else:
+        return 0
+
+    written = 0
+    for symbol, market in iterable:
+        if not isinstance(symbol, str) or not isinstance(market, dict):
+            continue
+        candles = market.get("candles")
+        if not isinstance(candles, dict):
+            continue
+        metadata = {key: value for key, value in market.items() if key != "candles"}
+        metadata_json = _json_bytes(metadata, 16_384)
+        for interval, section in candles.items():
+            if not isinstance(interval, str) or not isinstance(section, dict):
+                continue
+            section_json = _json_bytes(section, MAX_CANDLE_SECTION_BYTES)
+            changed = db.execute(
+                """
+                INSERT INTO scan_job_candle_sections(
+                    scan_id, symbol, interval, market_json, section_json, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(scan_id, symbol, interval) DO UPDATE SET
+                    market_json=excluded.market_json,
+                    section_json=excluded.section_json,
+                    updated_at=excluded.updated_at
+                WHERE market_json != excluded.market_json OR section_json != excluded.section_json
+                """,
+                (scan_id, symbol, interval, metadata_json, section_json, utc_now()),
+            ).rowcount
+            written += changed
+    return written
+
+
+def _restore_futures_checkpoint(db, scan_id: str, checkpoint: dict) -> dict:
+    """Rehydrate the scanner's expected in-memory map from normalized SQLite rows."""
+    futures_scan = checkpoint.get("futures_scan") if isinstance(checkpoint, dict) else None
+    if not isinstance(futures_scan, dict) or isinstance(futures_scan.get("results_by_symbol"), dict):
+        return checkpoint
+    rows = db.execute(
+        "SELECT symbol, interval, market_json, section_json FROM scan_job_candle_sections WHERE scan_id=?",
+        (scan_id,),
+    ).fetchall()
+    restored = {}
+    for row in rows:
+        symbol = row["symbol"]
+        market = restored.setdefault(symbol, {**_decode(row["market_json"], {}), "candles": {}})
+        market["candles"][row["interval"]] = _decode(row["section_json"], {})
+    futures_scan["results_by_symbol"] = restored
+    return checkpoint
+
+
+def _prune_terminal_jobs(db) -> None:
+    db.execute("""
+        DELETE FROM scan_jobs
+        WHERE scan_id IN (
+            SELECT scan_id FROM scan_jobs
+            WHERE state IN ('completed','failed','cancelled')
+            ORDER BY COALESCE(completed_at, updated_at) DESC, scan_id DESC
+            LIMIT -1 OFFSET ?
+        )
+    """, (MAX_RETAINED_SCAN_JOBS,))
+
+
+def _restore_futures_result_candles(db, scan_id: str, result: dict) -> dict:
+    """Rehydrate raw candle sections removed from a completed report's JSON envelope."""
+    scan = result.get("scan") if isinstance(result, dict) else None
+    if not isinstance(scan, dict) or not isinstance(scan.get("results"), list):
+        return result
+    markets = {}
+    for market in scan["results"]:
+        if isinstance(market, dict) and isinstance(market.get("symbol"), str):
+            markets[market["symbol"]] = market
+            market.setdefault("candles", {})
+    rows = db.execute(
+        "SELECT symbol, interval, market_json, section_json FROM scan_job_candle_sections WHERE scan_id=?",
+        (scan_id,),
+    ).fetchall()
+    for row in rows:
+        market = markets.get(row["symbol"])
+        if market is None:
+            market = {**_decode(row["market_json"], {}), "candles": {}}
+            scan["results"].append(market)
+            markets[row["symbol"]] = market
+        market.setdefault("candles", {})[row["interval"]] = _decode(row["section_json"], {})
+    return result
 
 
 _FUTURES_INTERVAL_MS = {"15m": 900_000, "1h": 3_600_000, "4h": 14_400_000}
@@ -195,10 +294,23 @@ class ScanJobStore:
             """)
             db.execute("CREATE INDEX IF NOT EXISTS idx_scan_jobs_state_created ON scan_jobs(state, created_at)")
             db.execute("CREATE INDEX IF NOT EXISTS idx_scan_jobs_created ON scan_jobs(created_at)")
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS scan_job_candle_sections (
+                    scan_id TEXT NOT NULL REFERENCES scan_jobs(scan_id) ON DELETE CASCADE,
+                    symbol TEXT NOT NULL,
+                    interval TEXT NOT NULL,
+                    market_json TEXT NOT NULL,
+                    section_json TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY(scan_id, symbol, interval)
+                )
+            """)
             db.execute("CREATE TABLE IF NOT EXISTS scan_job_schema (version INTEGER NOT NULL)")
             row = db.execute("SELECT version FROM scan_job_schema LIMIT 1").fetchone()
             if row is None:
                 db.execute("INSERT INTO scan_job_schema(version) VALUES (?)", (SCHEMA_VERSION,))
+            elif row["version"] == 1:
+                db.execute("UPDATE scan_job_schema SET version=?", (SCHEMA_VERSION,))
             elif row["version"] != SCHEMA_VERSION:
                 raise RuntimeError("Unsupported scan-job database schema version.")
 
@@ -252,8 +364,12 @@ class ScanJobStore:
                 db.execute("ROLLBACK")
                 return None
             claimed = db.execute("SELECT * FROM scan_jobs WHERE scan_id=?", (row["scan_id"],)).fetchone()
+            output = self._public(claimed, include_payload=True)
+            payload = output.get("payload") if isinstance(output, dict) else None
+            if isinstance(payload, dict) and payload.get("scanner_type") == "binance_usdm_futures":
+                output["checkpoint"] = _restore_futures_checkpoint(db, row["scan_id"], output["checkpoint"])
             db.execute("COMMIT")
-            return self._public(claimed, include_payload=True)
+            return output
 
     def heartbeat(self, scan_id: str, stage: str = "analysis"):
         """Refresh worker liveness without overwriting scanner-reported progress."""
@@ -267,35 +383,94 @@ class ScanJobStore:
     def checkpoint(self, scan_id: str, checkpoint: dict, progress: dict | None = None):
         if not isinstance(checkpoint, dict) or checkpoint.get("schema_version") != 1:
             raise ValueError("Checkpoint must use schema_version 1.")
-        checkpoint = {**checkpoint, "updated_at": utc_now()}
-        encoded = _json_bytes(checkpoint, MAX_CHECKPOINT_BYTES)
+        checkpoint = deepcopy(checkpoint)
+        checkpoint["updated_at"] = utc_now()
         progress_json = _json_bytes(progress or {}, 4096)
         with self._lock, self._connect() as db:
-            return db.execute("""
-                UPDATE scan_jobs SET checkpoint_json=?, progress_json=?, heartbeat_at_unix=?, updated_at=?
-                WHERE scan_id=? AND state='running'
-            """, (encoded, progress_json, time.time(), utc_now(), scan_id)).rowcount == 1
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                futures_scan = checkpoint.get("futures_scan")
+                if isinstance(futures_scan, dict):
+                    results_by_symbol_delta = futures_scan.pop("results_by_symbol_delta", None)
+                    if isinstance(results_by_symbol_delta, dict):
+                        _upsert_futures_candle_sections(db, scan_id, results_by_symbol_delta)
+                    # Backward compatibility for full-map checkpoints produced
+                    # before the delta format was introduced.
+                    results_by_symbol = futures_scan.pop("results_by_symbol", None)
+                    if isinstance(results_by_symbol, dict):
+                        _upsert_futures_candle_sections(db, scan_id, results_by_symbol)
+                encoded = _json_bytes(checkpoint, MAX_CHECKPOINT_BYTES)
+                changed = db.execute("""
+                    UPDATE scan_jobs SET checkpoint_json=?, progress_json=?, heartbeat_at_unix=?, updated_at=?
+                    WHERE scan_id=? AND state='running'
+                """, (encoded, progress_json, time.time(), utc_now(), scan_id)).rowcount
+                if changed != 1:
+                    db.execute("ROLLBACK")
+                    return False
+                db.execute("COMMIT")
+                return True
+            except Exception:
+                if db.in_transaction:
+                    db.execute("ROLLBACK")
+                raise
 
     def finish(self, scan_id: str, report: dict):
-        checkpoint = {"schema_version": 1, "current_stage": "completed", "result": report}
+        stored_report = deepcopy(report)
+        normalized_candles = (
+            isinstance(stored_report, dict)
+            and stored_report.get("scanner_type") == "binance_usdm_futures"
+            and isinstance(stored_report.get("scan"), dict)
+            and isinstance(stored_report["scan"].get("results"), list)
+        )
+        if normalized_candles:
+            for market in stored_report["scan"]["results"]:
+                if isinstance(market, dict):
+                    market.pop("candles", None)
+        checkpoint = {
+            "schema_version": 1,
+            "current_stage": "completed",
+            "result": stored_report,
+            "futures_candles_normalized": bool(normalized_candles),
+        }
         encoded = _json_bytes(checkpoint, MAX_CHECKPOINT_BYTES)
         now = utc_now()
         with self._lock, self._connect() as db:
-            return db.execute("""
-                UPDATE scan_jobs SET state='completed', checkpoint_json=?, progress_json=?,
-                    completed_at=?, updated_at=?, heartbeat_at_unix=NULL
-                WHERE scan_id=? AND state='running'
-            """, (encoded, _json_bytes({"stage":"completed","completed":1,"total":1},4096), now, now, scan_id)).rowcount == 1
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                if normalized_candles:
+                    db.execute("DELETE FROM scan_job_candle_sections WHERE scan_id=?", (scan_id,))
+                    _upsert_futures_candle_sections(db, scan_id, report["scan"]["results"])
+                changed = db.execute("""
+                    UPDATE scan_jobs SET state='completed', checkpoint_json=?, progress_json=?,
+                        completed_at=?, updated_at=?, heartbeat_at_unix=NULL
+                    WHERE scan_id=? AND state='running'
+                """, (encoded, _json_bytes({"stage":"completed","completed":1,"total":1},4096), now, now, scan_id)).rowcount
+                if changed:
+                    _prune_terminal_jobs(db)
+                else:
+                    db.execute("ROLLBACK")
+                    return False
+                db.execute("COMMIT")
+                return True
+            except Exception:
+                if db.in_transaction:
+                    db.execute("ROLLBACK")
+                raise
 
     def fail(self, scan_id: str, code: str, message: str):
         now = utc_now()
         safe_message = str(message)[:500]
         with self._lock, self._connect() as db:
-            return db.execute("""
+            db.execute("BEGIN IMMEDIATE")
+            changed = db.execute("""
                 UPDATE scan_jobs SET state='failed', error_code=?, error_message=?,
                     completed_at=?, updated_at=?, heartbeat_at_unix=NULL
                 WHERE scan_id=? AND state='running'
-            """, (str(code)[:80], safe_message, now, now, scan_id)).rowcount == 1
+            """, (str(code)[:80], safe_message, now, now, scan_id)).rowcount
+            if changed:
+                _prune_terminal_jobs(db)
+            db.execute("COMMIT")
+            return changed == 1
 
     def recover_stale(self, stale_after: int = STALE_AFTER_SECONDS) -> dict:
         now_epoch = time.time()
@@ -330,6 +505,8 @@ class ScanJobStore:
                         WHERE scan_id=? AND state='running'
                     """, (utc_now(), utc_now(), row["scan_id"]))
                     failed += 1
+            if failed:
+                _prune_terminal_jobs(db)
             db.execute("COMMIT")
         return {"requeued": recovered, "failed": failed}
 
@@ -355,6 +532,8 @@ class ScanJobStore:
             result = checkpoint.get("result") if isinstance(checkpoint, dict) else None
             if not isinstance(result, dict):
                 return None
+            if checkpoint.get("futures_candles_normalized") is True:
+                result = _restore_futures_result_candles(db, scan_id, result)
             payload = _decode(row["payload_json"], {})
             if isinstance(payload, dict) and payload.get("scanner_type") == "binance_usdm_futures":
                 result = _expire_futures_result(result, now_ms=now_ms)

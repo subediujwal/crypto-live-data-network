@@ -56,6 +56,24 @@ def kline(interval_ms=60_000, count=30):
         ])
     return rows
 
+def _save_checkpoint_with_deltas(saved, checkpoint):
+    copied = deepcopy(checkpoint)
+    state = copied["futures_scan"]
+    if state.get("current_stage") == "completed" and isinstance(state.get("final_report"), dict):
+        state["results_by_symbol"] = {}
+    else:
+        delta = state.pop("results_by_symbol_delta", {})
+        cumulative = saved.setdefault("results_by_symbol", {})
+        if isinstance(delta, dict):
+            for symbol, market_delta in delta.items():
+                existing = cumulative.setdefault(symbol, {"candles": {}})
+                if isinstance(market_delta, dict):
+                    existing.update({key: value for key, value in market_delta.items() if key != "candles"})
+                    existing.setdefault("candles", {}).update(market_delta.get("candles", {}))
+        state["results_by_symbol"] = deepcopy(cumulative)
+    saved["checkpoint"] = copied
+
+
 
 def test_scanner_uses_only_futures_discovery_and_three_candle_endpoints():
     adapter = FakeFuturesAdapter([market()], [ticker()], kline_rows=kline())
@@ -185,8 +203,8 @@ def test_checkpoint_resume_skips_completed_intervals_and_preserves_scan_weight()
     saved = {}
 
     def interrupt_after_first_interval(checkpoint, progress):
-        saved["checkpoint"] = deepcopy(checkpoint)
-        state = checkpoint["futures_scan"]
+        _save_checkpoint_with_deltas(saved, checkpoint)
+        state = saved["checkpoint"]["futures_scan"]
         row = state.get("results_by_symbol", {}).get("BTCUSDT")
         if row and "15m" in row.get("candles", {}):
             raise SimulatedCrash("simulate worker restart after checkpoint")
@@ -230,7 +248,7 @@ def test_provider_block_is_persisted_and_not_retried_after_restart():
     saved = {}
 
     def crash_after_persisting_provider_block(checkpoint, progress):
-        saved["checkpoint"] = deepcopy(checkpoint)
+        _save_checkpoint_with_deltas(saved, checkpoint)
         if checkpoint["futures_scan"]["provider_halted"]:
             raise SimulatedCrash("simulate restart immediately after 418")
 
@@ -269,7 +287,7 @@ def test_budget_exhaustion_checkpoint_does_not_spend_more_weight_after_restart()
     saved = {}
 
     def crash_after_budget_stop(checkpoint, progress):
-        saved["checkpoint"] = deepcopy(checkpoint)
+        _save_checkpoint_with_deltas(saved, checkpoint)
         if checkpoint["futures_scan"]["budget_exhausted"]:
             raise SimulatedCrash("simulate restart after request budget exhaustion")
 
@@ -305,8 +323,8 @@ def test_resume_rejects_old_ticker_snapshot_before_requesting_more_candles():
     first = FakeFuturesAdapter([market()], [ticker()], kline_rows=kline())
 
     def interrupt_after_first_interval(checkpoint, progress):
-        saved["checkpoint"] = deepcopy(checkpoint)
-        row = checkpoint["futures_scan"]["results_by_symbol"].get("BTCUSDT")
+        _save_checkpoint_with_deltas(saved, checkpoint)
+        row = saved["checkpoint"]["futures_scan"].get("results_by_symbol", {}).get("BTCUSDT")
         if row and "15m" in row.get("candles", {}):
             raise SimulatedCrash("stop after first interval")
 
@@ -415,8 +433,8 @@ def test_resume_finalizes_all_completed_intervals_without_extra_server_time_requ
     first = FakeFuturesAdapter([market()], [ticker()], kline_rows=kline())
 
     def crash_after_all_intervals(checkpoint, progress):
-        saved["checkpoint"] = deepcopy(checkpoint)
-        row = checkpoint["futures_scan"]["results_by_symbol"].get("BTCUSDT")
+        _save_checkpoint_with_deltas(saved, checkpoint)
+        row = saved["checkpoint"]["futures_scan"].get("results_by_symbol", {}).get("BTCUSDT")
         if row and set(row.get("candles", {})) == {"15m", "1h", "4h"}:
             raise SimulatedCrash("restart after last interval checkpoint")
 
