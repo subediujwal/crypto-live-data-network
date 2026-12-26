@@ -15,7 +15,6 @@ from urllib.parse import urlparse
 
 from app.scan_jobs import (
     ActiveScanExists,
-    MAX_RETAINED_SCAN_JOBS,
     ScanJobStore,
     _json_bytes,
     _restore_futures_checkpoint,
