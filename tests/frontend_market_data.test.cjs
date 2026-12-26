@@ -670,7 +670,7 @@ test("Futures scan summary keeps BUY, SELL, WAIT, unavailable, candle coverage a
 
 test("continuous scanner waits for the full provider cooldown plus the 60-second safety buffer", () => {
   const loopStart = source.indexOf("let scannerCooldownTimer=null;");
-  const loopEnd = source.indexOf("\\nfunction setScannerStartVisible", loopStart);
+  const loopEnd = source.indexOf("\nfunction setScannerStartVisible", loopStart);
   assert.notEqual(loopStart, -1, "scanner cooldown and automatic-loop controller must exist");
   assert.notEqual(loopEnd, -1, "automatic-loop controller must be complete");
   const controllerSource = source.slice(loopStart, loopEnd);
@@ -737,7 +737,7 @@ test("continuous scanner waits for the full provider cooldown plus the 60-second
 
 test("stopping continuous scanner clears its pending automatic restart", () => {
   const loopStart = source.indexOf("let scannerCooldownTimer=null;");
-  const loopEnd = source.indexOf("\\nfunction setScannerStartVisible", loopStart);
+  const loopEnd = source.indexOf("\nfunction setScannerStartVisible", loopStart);
   const controllerSource = source.slice(loopStart, loopEnd);
   const timers = new Map();
   let timerId = 0;
