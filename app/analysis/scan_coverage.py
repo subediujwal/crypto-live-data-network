@@ -157,7 +157,7 @@ def build_scan_coverage(
         "7_successfully_analyzed": (
             "universe technical analysis pipeline",
             "unique assets with complete timeframe data and a recorded ranked or hold_no_alignment technical result",
-            {"analysis_scope": "direct Binance pair-universe analysis in sequential 500-pair batches; maximum 10000 pairs per job"},
+            {"analysis_scope": "direct Binance pair-universe analysis in sequential 500-pair batches; maximum 1000 pairs per job"},
         ),
         "8_passed_final_verification": (
             "Binance Spot fresh OHLCV refetch and recent public trade",
