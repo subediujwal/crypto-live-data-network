@@ -1,7 +1,7 @@
 """Signed, short-lived scanner-owner session primitives.
 
-These helpers are deliberately transport-agnostic. They do not change route
-authorization until wired into FastAPI and covered by endpoint-level tests.
+These helpers are deliberately transport-agnostic. They are wired into the
+FastAPI owner-session middleware and login endpoints, with endpoint-level tests.
 """
 from __future__ import annotations
 
