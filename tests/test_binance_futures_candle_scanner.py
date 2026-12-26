@@ -379,7 +379,7 @@ def test_completed_checkpoint_keeps_one_final_report_copy_only():
 
 
 
-def test_ticker_freshness_is_rechecked_during_sequential_scan(monkeypatch):
+def test_ticker_freshness_is_rechecked_during_sequential_scan():
     ticks = iter([0.0, 0.0, 100.0])
     markets = [market("BTCUSDT", "BTC"), market("ETHUSDT", "ETH")]
     tickers = [ticker("BTCUSDT"), ticker("ETHUSDT")]
