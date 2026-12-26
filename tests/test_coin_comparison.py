@@ -198,6 +198,8 @@ def test_api_response_schema_and_unique_identity(monkeypatch):
     assert body["relative_strength"]["label"] == "Evidence weight, not probability of profit."
     assert isinstance(body["observations"], list)
     assert "source_timestamps" in body and "freshness" in body and "methodology" in body
+    assert body["rsi"]["period"] == 14
+    assert body["rsi"]["coin"] is not None and body["rsi"]["bitcoin"] is not None
 
 
 def test_duplicate_ticker_identity_is_rejected_by_api(monkeypatch):
