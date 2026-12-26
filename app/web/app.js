@@ -40,7 +40,7 @@ async function post(path,{timeoutMs=15000,headers={}}={}){
  }finally{clearTimeout(timer);}
 }
 
-async function loadHealth(){try{const [health,quality]=await Promise.all([get("/api/v1/health"),get("/api/v1/data-quality")]);$("api-health").textContent=health.status.toUpperCase();$("venue-count").textContent=quality.sources_configured;$("network-status").textContent="API online";$("status-copy").textContent=quality.message||"Source status loaded. Review each feed's limitations.";}catch(e){$("network-status").textContent="API unavailable";$("api-health").textContent="Unavailable";$("status-copy").textContent=e.message;}}
+async function loadHealth(){try{const [health,quality]=await Promise.all([get("/api/v1/health"),get("/api/v1/data-quality")]);$("api-health").textContent=health.status.toUpperCase();$("venue-count").textContent=quality.sources_configured;$("network-status").textContent="API online";$("status-copy").textContent=[quality.data_use_message,quality.message||"Source status loaded. Review each feed's limitations."].filter(Boolean).join(" ");}catch(e){$("network-status").textContent="API unavailable";$("api-health").textContent="Unavailable";$("status-copy").textContent=e.message;}}
 
 const HOURLY_RESEARCH_URL="/api/v1/research/hourly/latest";
 const HOURLY_HISTORY_URL="/api/v1/research/hourly/history";
