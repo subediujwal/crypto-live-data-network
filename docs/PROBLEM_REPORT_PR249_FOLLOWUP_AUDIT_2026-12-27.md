@@ -94,3 +94,15 @@ Do not treat PR #249 CI success as production rollout. The production service st
 The Render deployment comparison above was committed at `f07612f10cac95f12ecf529ca16fc0a4183eb9ad`. The exact-head Tests workflow `52018492190` completed successfully, including JavaScript syntax, coin-comparison regressions, the full backend test step, and frontend market-data regressions. No application code or migration files changed in that documentation-only commit. The previously passing PostgreSQL migration workflow `52017357380` remains the latest migration verification for the unchanged migration set.
 
 The PR remains open and draft. No merge or deployment was initiated.
+
+## Pull-request review disposition — 2026-12-27
+
+A fresh review-state inspection of PR #249 found no inline review threads (resolved or unresolved) and no pending review threads. The two recorded review submissions are comments rather than approval or change requests. One raised a possible over-broad provider-clearance gate for shared research-summary routes; the same reviewer then explicitly withdrew that concern after confirming that the shared cache is intentionally guarded for every venue that could contribute. Retain the conservative Binance-and-Bybit clearance requirement for that shared cache unless the cache is separated by venue and tests prove that cross-venue entries cannot be served.
+
+PR #249 remains open and draft. GitHub reports the current head as mergeable with a clean merge state. These repository metadata checks do not constitute an independent security approval or owner authorization to merge.
+
+## Current verification boundary
+
+The exact PR head `5a696ae31851c72ca286e11f609998e27202c77d` has successful Tests and PostgreSQL scan-job migration workflows. The Render service remains configured to deploy `main`, with auto-deploy disabled; the latest listed live deployment is still `e7a615ebee5a96481fd45292fd3000b4cf2aff2d`. No authenticated production scanner result has been collected for this PR head. In particular, CI success must not be presented as proof that Binance HTTP 418 recovery, provider clearance, candle completeness, or source freshness is fixed in production.
+
+No code, secret, provider flag, Render setting, deployment, merge, or PR draft state was changed during this review-state check.
