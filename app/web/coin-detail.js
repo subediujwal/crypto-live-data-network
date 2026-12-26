@@ -16,7 +16,7 @@ function init(){
  const style=document.createElement("style");style.textContent=css;document.head.appendChild(style);
  const root=document.createElement("div");root.innerHTML='<div id="coin-detail-overlay"></div><aside id="coin-detail-drawer" role="dialog" aria-modal="true" aria-labelledby="cd-title" aria-hidden="true" inert><header class="cd-head"><div><h2 id="cd-title">Coin details</h2><small id="cd-subtitle">Aggregated provider research</small></div><button id="cd-close" class="cd-close" type="button">Close</button></header><a href="#" id="cd-back">← Back</a><div id="cd-body" aria-live="polite"></div></aside>';document.body.appendChild(root);
  $("coin-detail-overlay").addEventListener("click",close);$("cd-close").addEventListener("click",close);$("cd-back").addEventListener("click",e=>{e.preventDefault();close();});
- document.addEventListener("click",onClick,true);document.addEventListener("keydown",onKey,true);window.addEventListener("popstate",onHistory);window.addEventListener("hashchange",onHistory);
+ document.addEventListener("click",onClick,true);document.addEventListener("click",onComparisonTimeframe);document.addEventListener("keydown",onKey,true);window.addEventListener("popstate",onHistory);window.addEventListener("hashchange",onHistory);
  if(location.hash.startsWith("#coin/")){const id=location.hash.slice(6);if(/^\d{1,20}$/.test(id))open(id,"","",false);}
 }
 function rowDetails(row){
@@ -118,6 +118,32 @@ async function load(id,n){
   if(n===state.request){render();loadComparison(id,n);}
  }catch(e){if(n==state.request)$("cd-body").innerHTML='<div class="cd-note cd-error">Coin profile unavailable: '+esc(e.message)+'</div>';}
 }
+async function loadComparison(id,n){
+ const request=++state.comparisonRequest;
+ state.comparison=null;state.comparisonError=null;
+ try{
+  const url="/api/v1/coin-comparison/"+encodeURIComponent(id)+"/bitcoin?interval="+encodeURIComponent(state.comparisonInterval);
+  const result=await get(url);
+  if(n!==state.request||request!==state.comparisonRequest)return;
+  state.comparison=result;render();
+ }catch(error){
+  if(n!==state.request||request!==state.comparisonRequest)return;
+  state.comparisonError=error;render();
+ }
+}
+function onComparisonTimeframe(event){
+ const button=event.target.closest?.("[data-cd-timeframe]");
+ if(!button||!["5m","15m","1h","4h","1d","7d","30d"].includes(button.dataset.cdTimeframe))return;
+ state.comparisonInterval=button.dataset.cdTimeframe;
+ if(state.id!==null)loadComparison(state.id,state.request);
+}
+function comparisonLine(values,label){
+ const nums=values.map(Number).filter(Number.isFinite);
+ if(nums.length<2)return '<p class="cd-meta">'+esc(label)+': insufficient chart points.</p>';
+ const min=Math.min(...nums),max=Math.max(...nums),span=max-min||1;
+ const points=nums.map((v,i)=>((i/(nums.length-1))*680).toFixed(1)+','+(170-((v-min)/span)*150).toFixed(1)).join(" ");
+ return '<div class="cd-card"><b>'+esc(label)+'</b><svg class="cd-chart" viewBox="0 0 680 180" role="img" aria-label="'+esc(label)+'"><polyline fill="none" stroke="currentColor" stroke-width="2" points="'+points+'"/></svg><p class="cd-meta">'+nums.length+' synchronized observations · first '+esc(fmt(nums[0]))+' · latest '+esc(fmt(nums[nums.length-1]))+'</p></div>';
+}
 function metric(label,value,formatter=fmt){const missing=value===null||value===undefined||value==="";return '<div class="cd-metric"><b'+(missing?' title="Not available from the current source"':'')+'>'+(missing?"—":esc(formatter(value)))+'</b><span>'+esc(label)+'</span></div>';}
 function renderChart(section){
  const rows=Array.isArray(section?.data)?section.data:[];
@@ -138,14 +164,14 @@ function renderSignal(){
  if(state.signal.unavailable)return '<div class="cd-note cd-warning"><b>Signal unavailable</b><p>'+esc(state.signal.error||"The signal request failed.")+'</p><p>No HOLD, BUY or SELL conclusion is inferred from a failed request.</p></div>';
  const s=state.signal;
  if(!["BUY","SELL","HOLD"].includes(String(s.signal||"").toUpperCase()))return '<div class="cd-note cd-warning"><b>Signal unavailable</b><p>The signal response did not contain a recognized research state.</p></div>';
- const sig=String(s.signal).toUpperCase(),scenario=s.scenarios&&typeof s.scenarios==="object"&&s.scenarios[s.signal_direction],conditional=Boolean((sig==="BUY"||sig==="SELL")&&s.research_status==="conditional_scenario"&&scenario&&s.current_market?.live_verified===true&&s.execution_enabled===false),label=conditional?"CONDITIONAL "+sig+" SCENARIO":(sig==="HOLD"?"HOLD / WATCHLIST":"WATCHLIST");
+ const sig=String(s.signal).toUpperCase(),scenario=s.scenarios&&typeof s.scenarios==="object"&&s.scenarios[s.signal_direction],conditional=Boolean(s.signal_eligible===true&&(sig==="BUY"||sig==="SELL")&&s.research_status==="conditional_scenario"&&scenario&&s.current_market?.live_verified===true&&s.execution_enabled===false),insufficient=s.signal_eligible===false&&s.research_status==="insufficient_data",label=conditional?"CONDITIONAL "+sig+" SCENARIO":insufficient?"INSUFFICIENT_DATA":"WATCHLIST";
  const reasons=[...(Array.isArray(s.reasons)?s.reasons:[]),...(Array.isArray(s.limitations)?s.limitations:[]),...(Array.isArray(s.data_quality?.reasons)?s.data_quality.reasons:[])];
  const current=s.current_market||{};
  const tfs=Array.isArray(s.timeframes)?s.timeframes:[];
  const tfRows=tfs.map(tf=>{const a=tf.analysis||{},unavailable=tf.data_status==="unavailable";return '<tr><th>'+esc(tf.timeframe||"—")+'</th><td>'+esc(unavailable?"UNAVAILABLE":tf.data_status||"unknown")+'</td><td>'+esc(fmt(a.ema_20??a.ema20))+'</td><td>'+esc(fmt(a.ema_50??a.ema50))+'</td><td>'+esc(fmt(a.ema_200??a.ema200))+'</td><td>'+esc(fmt(a.rsi_14??a.rsi14))+'</td><td>'+esc(fmt(a.macd_histogram))+'</td><td>'+esc(fmt(a.atr_14??a.atr14))+'</td></tr>'+(unavailable&&tf.error?'<tr><td colspan="8">'+esc(tf.error)+'</td></tr>':"");}).join("");
  const evidence=s.evidence&&typeof s.evidence==="object"?Object.entries(s.evidence).map(([direction,item])=>'<div class="cd-card"><b>'+esc(direction)+' evidence · '+esc(item.score??"—")+'</b><p class="cd-meta">Trend votes '+esc(item.trend_votes??"—")+' · momentum votes '+esc(item.momentum_votes??"—")+' · structure confirmations '+esc(item.structure_confirmations??"—")+' · conflicts '+esc(item.structure_conflicts??"—")+'</p></div>').join(""):"";
  const scenarios=s.scenarios&&typeof s.scenarios==="object"?Object.entries(s.scenarios).filter(([,v])=>v&&typeof v==="object").map(([direction,v])=>'<div class="cd-card"><b>'+esc(direction)+' conditional scenario</b><p class="cd-meta">Entry reference '+esc(fmt(v.entry_reference_range?.low))+' – '+esc(fmt(v.entry_reference_range?.high))+' · trigger '+esc(fmt(v.entry_reference_range?.trigger))+' · invalidation '+esc(fmt(v.invalidation_level))+'</p><p class="cd-meta">Targets '+esc((v.targets||[]).map(fmt).join(" / ")||"—")+' · R/R '+esc(v.risk_reward?.target_1??"—")+' / '+esc(v.risk_reward?.target_2??"—")+'</p><p>'+esc(v.activation_condition||"Conditional; no order is placed.")+'</p><p class="cd-meta">'+esc(v.methodology||"")+'</p></div>').join(""):"";
- return '<div class="cd-card"><b>'+esc(label)+'</b><p class="cd-meta">'+esc(state.symbol+"USDT")+' · research_status: '+esc(s.research_status||"not supplied")+' · live trade verified: '+esc(current.live_verified===true?"yes":"no")+' · execution enabled: no</p><p>'+(conditional?"A conditional research scenario only. It is inactive until its stated completed-candle trigger is met; this is not an active entry instruction and no order is placed.":"No verified conditional setup is available. Treat this pair as HOLD / WATCHLIST; missing or stale evidence is never promoted to a trade.")+'</p><p class="cd-meta">Reference price '+esc(fmt(current.price))+' '+esc(current.quote_currency||"")+' · event '+esc(time(current.source_timestamp))+' · received '+esc(time(current.received_at))+' · trade age '+esc(current.freshness_age_ms===undefined?"—":fmt(current.freshness_age_ms)+"ms")+' · receipt age '+esc(current.receipt_age_ms===undefined?"—":fmt(current.receipt_age_ms)+"ms")+'</p></div>'+
+ return '<div class="cd-card"><b>'+esc(label)+'</b><p class="cd-meta">'+esc(state.symbol+"USDT")+' · research_status: '+esc(s.research_status||"not supplied")+' · live trade verified: '+esc(current.live_verified===true?"yes":"no")+' · execution enabled: no</p><p>'+(conditional?"A conditional research scenario only. It is inactive until its stated completed-candle trigger is met; this is not an active entry instruction and no order is placed.":insufficient?"Evidence evaluation could not complete because one or more required data gates failed. No directional conclusion is available.":"Evidence was evaluated, but no qualifying conditional setup passed every gate. WATCHLIST only; no order is placed.")+'</p><p class="cd-meta">Reference price '+esc(fmt(current.price))+' '+esc(current.quote_currency||"")+' · event '+esc(time(current.source_timestamp))+' · received '+esc(time(current.received_at))+' · trade age '+esc(current.freshness_age_ms===undefined?"—":fmt(current.freshness_age_ms)+"ms")+' · receipt age '+esc(current.receipt_age_ms===undefined?"—":fmt(current.receipt_age_ms)+"ms")+'</p></div>'+
  (tfRows?'<div class="cd-card"><b>Signal timeframe evidence</b><div style="overflow-x:auto"><table class="cd-table"><thead><tr><th>TF</th><th>Status</th><th>EMA20</th><th>EMA50</th><th>EMA200</th><th>RSI14</th><th>MACD hist</th><th>ATR14</th></tr></thead><tbody>'+tfRows+'</tbody></table></div></div>':"")+
  (evidence?'<div class="cd-section"><h4>Evidence scores · not probabilities</h4>'+evidence+'</div>':"")+
  (scenarios?'<div class="cd-section"><h4>Conditional levels · inactive until trigger</h4>'+scenarios+'</div>':"")+
