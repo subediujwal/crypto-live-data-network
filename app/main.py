@@ -168,6 +168,8 @@ def _scanner_login_rate_limited(client_id: str) -> int:
                 attempts.popleft()
             if not attempts:
                 _SCANNER_LOGIN_FAILURES.pop(key, None)
+        if client_id not in _SCANNER_LOGIN_FAILURES and len(_SCANNER_LOGIN_FAILURES) >= 4096:
+            _SCANNER_LOGIN_FAILURES.pop(next(iter(_SCANNER_LOGIN_FAILURES)), None)
         attempts = _SCANNER_LOGIN_FAILURES.setdefault(client_id, deque())
         while attempts and now - attempts[0] >= 60:
             attempts.popleft()
@@ -178,6 +180,8 @@ def _scanner_login_rate_limited(client_id: str) -> int:
 
 def _record_scanner_login_failure(client_id: str) -> None:
     with _SCANNER_LOGIN_LOCK:
+        if client_id not in _SCANNER_LOGIN_FAILURES and len(_SCANNER_LOGIN_FAILURES) >= 4096:
+            _SCANNER_LOGIN_FAILURES.pop(next(iter(_SCANNER_LOGIN_FAILURES)), None)
         _SCANNER_LOGIN_FAILURES.setdefault(client_id, deque()).append(time.monotonic())
 
 
@@ -194,12 +198,19 @@ async def scanner_owner_login(request: Request, response: Response):
     content_length = request.headers.get("Content-Length")
     if content_length and (not content_length.isdigit() or int(content_length) > 2048):
         raise HTTPException(status_code=413, detail="Authentication request is too large.")
+    raw_body = bytearray()
+    async for chunk in request.stream():
+        raw_body.extend(chunk)
+        if len(raw_body) > 2048:
+            raise HTTPException(status_code=413, detail="Authentication request is too large.")
     try:
-        payload = await request.json()
-    except Exception as exc:
+        payload = json.loads(raw_body)
+    except (ValueError, UnicodeDecodeError) as exc:
         raise HTTPException(status_code=400, detail="A JSON password field is required.") from exc
     if not isinstance(payload, dict) or set(payload) != {"password"} or not isinstance(payload.get("password"), str):
         raise HTTPException(status_code=400, detail="A JSON password field is required.")
+    if len(payload["password"]) > 1024:
+        raise HTTPException(status_code=400, detail="The owner password is too long.")
     if not verify_scanner_owner_password(payload["password"]):
         _record_scanner_login_failure(client_id)
         raise HTTPException(status_code=401, detail="Incorrect owner password.")
