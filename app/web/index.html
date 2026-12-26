@@ -78,6 +78,7 @@
   <button id="scanner-run" class="primary" type="button">Start whole-market scan ↗</button>
  </div>
  <div id="scanner-job-message" class="scanner-job-message" role="status">Provider access is permission-gated. If private mode or provider access is disabled, the API will report that explicitly.</div>
+ <p class="notice storage-warning">Storage limitation: scan history and checkpoints use local SQLite. On Render Free the filesystem is ephemeral and may be lost on restart, spin-down or redeploy; a job can resume only while its database file survives. No persistent disk is configured.</p>
  <div id="scanner-coverage" class="scanner-coverage">
   <div><span>Eligible pairs</span><strong id="scanner-eligible">—</strong></div>
   <div><span>Pairs attempted</span><strong id="scanner-attempted">—</strong></div>
@@ -120,6 +121,7 @@
   <button id="futures-scan-start" class="primary" type="button">Start USD-M scan ↗</button>
  </div>
  <div id="futures-scan-job-status" class="research-message" role="status">Not requested. This scan is owner-only and requires private access plus explicit written data-use clearance. No scan runs automatically.</div>
+ <p class="notice storage-warning">Storage limitation: scan history and checkpoints use local SQLite. On Render Free the filesystem is ephemeral and may be lost on restart, spin-down or redeploy; a job can resume only while its database file survives. No persistent disk is configured.</p>
  <div id="futures-scan-summary" class="futures-scan-summary" hidden></div>
  <div id="futures-scan-results" class="futures-scan-results" aria-live="polite"><div class="empty">BUY / SELL candidates will appear only when the completed 15m, 1h and 4h evidence passes the quality gates.</div></div>
  <p class="notice">Binance USD-M Futures only; no Spot fallback or alternate-provider substitution. The provisional ruleset is not a probability forecast or validated profitable strategy. This view emits no entry, stop, target, leverage, sizing or orders. The API remains disabled unless both Futures environment gates are enabled in private owner mode after written data-use clearance.</p>
