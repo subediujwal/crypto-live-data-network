@@ -166,10 +166,19 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
             "status": "insufficient_data", "interval": interval,
             "observations": [], "matched_observation_count": 0,
             "synchronized_observation_count": len(common),
+            "data_quality": {
+                "total_synchronized_samples": len(common),
+                "latest_run_samples": len(common),
+                "discarded_samples": 0,
+                "observed_max_gap_seconds": 0.0,
+                "latest_run_max_gap_seconds": 0.0,
+                "expected_interval_seconds": interval_seconds,
+                "gap_detected": False,
+                "contiguity_tolerance_seconds": CONTIGUITY_TOLERANCE_SECONDS,
+            },
             "limitations": ["Fewer than two synchronized completed candles are available."],
         }
 
-    observed_max_gap = _observed_max_gap_seconds(synchronized_rows_placeholder) if False else 0.0
     synchronized_rows = [
         {
             "time": key,
@@ -240,7 +249,7 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
         relative = ((1 + cr) / (1 + br) - 1) if cr is not None and br is not None and br > -1 else None
         horizons[label] = {
             "coin_return": cr, "bitcoin_return": br, "relative_return": relative,
-            "observations_required": bars + 1,
+            "observations_required": bars + 1 if bars is not None else None,
             "status": horizon_status,
         }
         if bars is None:
@@ -371,7 +380,7 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
             "observed_max_gap_seconds": observed_max_gap,
             "latest_run_max_gap_seconds": latest_run_max_gap,
             "expected_interval_seconds": interval_seconds,
-            "gap_detected": observed_max_gap > interval_seconds + CONTIGUITY_TOLERANCE_SECONDS,
+            "gap_detected": len(rows) < len(synchronized_rows),
             "contiguity_tolerance_seconds": CONTIGUITY_TOLERANCE_SECONDS,
         },
         "relative_returns": horizons, "correlation": {"value": correlation,
