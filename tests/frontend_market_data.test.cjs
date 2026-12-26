@@ -451,7 +451,7 @@ test("coin drawer resolves exact name plus ticker and rejects a ticker-only fals
   });
   assert.equal(await resolver({ id: "paprika-abc", symbol: "ABC", name: "Another Blockchain" }), "202");
   await assert.rejects(resolver({ id: "paprika-abc", symbol: "ABC", name: "Unrelated Asset" }), /exact CoinLore name-and-symbol match/);
-  await assert.rejects(resolver({ id: "paprika-abc", symbol: "ABC", name: "" }), /unique exact CoinLore symbol match/);
+  await assert.rejects(resolver({ id: "paprika-abc", symbol: "ABC", name: "" }), /Multiple CoinLore assets match this identity/);
 });
 
 test("coin drawer allows a unique exact symbol only when provider name is absent", async () => {
