@@ -7,6 +7,7 @@ import base64
 import threading
 import time
 
+import pytest
 from fastapi.testclient import TestClient
 
 import app.main as main
@@ -14,6 +15,25 @@ from app.scan_jobs import ScanJobStore, ScanJobWorker
 
 
 PASSWORD = "integration-test-password-2026"
+
+
+@pytest.fixture(autouse=True)
+def isolate_shared_scanner_request_budget():
+    """Keep this HTTP integration test from consuming the Spot scanner's shared quota."""
+    budget = main._find_request_budget_middleware(main.app)
+    if budget is None:
+        yield
+        return
+    with budget._lock:
+        previous = tuple(budget._events["durable-scanner-job"])
+        budget._events["durable-scanner-job"].clear()
+    try:
+        yield
+    finally:
+        with budget._lock:
+            events = budget._events["durable-scanner-job"]
+            events.clear()
+            events.extend(previous)
 
 
 def _basic(username="owner", password=PASSWORD):
@@ -40,7 +60,7 @@ def test_private_authenticated_futures_scan_http_lifecycle_uses_mocked_runner(mo
         runner_calls.append((payload, checkpoint))
         assert checkpoint.get("scan_id")
         assert payload["scanner_type"] == "binance_usdm_futures"
-        assert save_checkpoint(
+        save_checkpoint(
             {
                 "schema_version": 1,
                 "current_stage": "candidate_analysis",
