@@ -442,7 +442,7 @@ def test_resume_finalizes_all_completed_intervals_without_extra_server_time_requ
 
 
 def test_two_extra_kline_rows_preserve_full_history_when_boundary_closes_mid_request():
-    interval_ms = BinanceFuturesResearchAdapter.intervals_ms
+    interval_ms = {interval: 4 * 60 * 60 * 1000 for interval in BinanceFuturesCandleScanner.INTERVALS}
     boundary_ms = (int(time.time() * 1000) // interval_ms["4h"]) * interval_ms["4h"]
     server_time_ms = boundary_ms - 1_000
 
@@ -474,6 +474,7 @@ def test_two_extra_kline_rows_preserve_full_history_when_boundary_closes_mid_req
             raise AssertionError(f"Unexpected endpoint: {path}")
 
     adapter = BoundaryAdapter([market()], [ticker()], kline_rows=[])
+    adapter.intervals_ms = interval_ms
     adapter.max_age_ms = {**adapter.max_age_ms, "server_time": 4 * 60 * 60 * 1000}
     report = BinanceFuturesCandleScanner(
         adapter, request_weight_budget=45, max_pairs=1, candle_limit=30
