@@ -778,9 +778,9 @@ test("scanner owner sessions reauthenticate protected reads and writes after exp
 
 function scannerOwnerRequestHarness(fetchImpl, promptValue) {
   const authStart = source.indexOf("let scannerOwnerLoginPromise=null;");
-  const authEnd = source.indexOf("\\nasync function scannerRequest", authStart);
+  const authEnd = source.indexOf("\nasync function scannerRequest", authStart);
   const getStart = source.indexOf("async function get(path,{timeoutMs=15000,retryAuth=true}={})");
-  const requestEnd = source.indexOf("\\nasync function loadHealth()", getStart);
+  const requestEnd = source.indexOf("\nasync function loadHealth()", getStart);
   assert.notEqual(authStart, -1, "scanner owner auth state must exist");
   assert.notEqual(authEnd, -1, "scanner owner auth helper must be complete");
   assert.notEqual(getStart, -1, "shared GET helper must exist");
@@ -797,8 +797,8 @@ function scannerOwnerRequestHarness(fetchImpl, promptValue) {
     Error,
     Promise,
   };
-  const helpers = source.slice(authStart, authEnd) + "\\n" + source.slice(getStart, requestEnd);
-  return vm.runInNewContext(helpers + "\\n({ get, post })", context);
+  const helpers = source.slice(authStart, authEnd) + "\n" + source.slice(getStart, requestEnd);
+  return vm.runInNewContext(helpers + "\n({ get, post })", context);
 }
 
 test("expired owner sessions reauthenticate and retry protected GET and POST exactly once", async () => {
