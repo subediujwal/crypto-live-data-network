@@ -15,7 +15,7 @@ The repository already contains:
 - Per-asset research profiles.
 - Separate venue-specific market-data adapters and multi-timeframe technical-analysis logic.
 
-The missing feature is a safe, auditable bridge from the broad asset catalogue to confirmed, tradable spot pairs and then to a ranked candidate list. A pure screening module, a bounded Binance bulk-snapshot adapter, a private API route that is disabled by default, and regression tests have been added on this branch. The route is wired but has not been enabled or used for a live scan.
+The missing feature is a safe, auditable bridge from the broad asset catalogue to confirmed, tradable spot pairs and then to a ranked candidate list. A pure screening module, a cached full CoinLore global asset identity catalogue reader, a bounded Binance bulk-snapshot adapter, a private API route that is disabled by default, and regression tests have been added on this branch. The route is wired but has not been enabled or used for a live scan.
 
 ## Changes on this branch
 
@@ -53,9 +53,9 @@ Adds deterministic fixture coverage for:
 
 ## Critical integration and release blockers
 
-1. **No live scan yet.** The private route and Binance adapter are wired, but the route is disabled by default and no provider call or live scan has been made.
+1. **No live scan yet.** The private route and both catalogue/snapshot adapters are wired, but the Binance route is disabled by default and no provider call or live scan has been made.
 2. **Provider permission gate.** The new route requires both `BINANCE_DATA_ACCESS_ENABLED=true` and `UNIVERSE_SCAN_BINANCE_ENABLED=true` (both default false) plus private app mode. PR #121 and the provider audit record that Binance Spot/Futures, Bybit and Coinbase access should remain disabled pending written terms clarification for the hosted ChatGPT-assisted use. This branch does not enable the flag or make provider calls.
-3. **Catalogue scope.** The existing Top 10,000 snapshot is not the same as all assets in the global catalogue. The exact number of discovered, uniquely identified assets must be measured from the actual catalogue response; no 10,000+ coverage claim is made here.
+3. **Catalogue scope.** The route now reads the full CoinLore `/assets/` identity catalogue rather than limiting discovery to the Top 10,000 ticker snapshot. The exact number of discovered and valid identities must be measured from the actual response; the provider documentation describes more than 15,000 assets, but this has not been verified live in this session.
 4. **Venue coverage.** A first integration should discover active spot markets from one permitted venue, preserve venue identity, and never infer a tradable pair from a ticker symbol alone. Multi-venue support should follow only after each source is cleared and tested.
 5. **Deep verification.** The shortlist must be passed to a bounded second stage that retrieves completed 1h, 4h and 6h candles from one venue, validates continuity/freshness, and uses a fresh same-venue trade before any conditional scenario is considered.
 6. **Runtime verification.** GitHub Actions runner allocation has recently failed before job steps. The new tests are authored but are not claimed as executed or passed.
@@ -71,7 +71,7 @@ Adds deterministic fixture coverage for:
 ## Verification record
 
 - Source files and existing Top 10,000/global-catalogue routes were inspected on GitHub `main`.
-- Pure screening implementation, Binance snapshot collector, private provider-gated API route, README contract and regression tests were committed to the feature branch.
+- Pure screening implementation, full CoinLore identity-catalogue reader, Binance snapshot collector, private provider-gated API route, README contract and regression tests were committed to the feature branch.
 - **Automated test execution: NOT VERIFIED.** The exact-head GitHub Actions run failed before exposing any job steps (`steps=[]`); no pytest or syntax-check step ran. No test pass is claimed.
 - **Live provider scan: NOT RUN.** The provider flag remains default-off and no exchange endpoint was called.
 - **API endpoint integration: IMPLEMENTED IN THE DRAFT BRANCH; NOT LIVE-VERIFIED.**
