@@ -162,6 +162,13 @@ The private `POST /api/v1/research/universe/analyze` response contains a top-lev
 
 Consumers must not display a `BUY`/`SELL` direction as an eligible setup unless the API contract is deliberately changed, tested, and the eligibility gate is true. In the current version, treat every aggregate decision as non-publishable research context.
 
+### Scanner reliability and release contracts
+
+- [Durable scan job model](docs/SCAN_JOB_MODEL.md) — design proposal; SQLite restart recovery and idempotency require an explicit owner decision and are not implemented.
+- [Nine-stage scan coverage contract](docs/SCAN_COVERAGE_CONTRACT.md) — measured funnel definitions, provenance requirements, and monotonicity rules. The current API does not yet emit the complete nine-stage object.
+- [Production scanner verification checklist](docs/PRODUCTION_SCANNER_VERIFICATION.md) — a release checklist, not evidence that production verification has been performed.
+
+
 ## Provider licensing gate
 
 Public display rights for the current CoinPaprika and CoinLore aggregated data are not marked cleared. CoinPaprika Free is personal-use only and customer-facing redistribution requires Enterprise; CoinLore's API documentation says free with attribution, but its Terms of Use prohibit redistribution without express written consent. No paid plan is authorized. See `docs/DATA_CONTRACT.md` and the completion checklist before any public release.
