@@ -1518,3 +1518,10 @@ Known gaps:
 - Commit `bac9234c179502bc96db79432c274820ccf6f318` passed CI: 365 backend tests and frontend checks.
 - Latest follow-up commit `71ed9c73c9023f7a360d865d606f58d2ed25cf5a` adds UI failure coverage and chart navigation; exact-head CI is pending.
 - No merge or production deployment was performed.
+
+## 2026-12-26 — independent code-review hardening
+- Removed an unused duplicate scan path.
+- Tightened metadata identity validation for baseAsset + USDT symbols.
+- Duplicate ticker symbols are now excluded even when the first duplicate row is malformed.
+- Provider retry-after values are included in scan restriction diagnostics.
+- New regression tests cover these fail-closed cases; exact-head CI is pending.

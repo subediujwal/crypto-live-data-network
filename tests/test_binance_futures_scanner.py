@@ -192,3 +192,21 @@ def test_binance_restriction_stops_market_scan_without_provider_rotation():
     assert report["provider_restriction"]["active"] is True
     assert report["provider_restriction"]["http_status"] == 418
     assert adapter.calls == ["/fapi/v1/time"]
+
+
+def test_duplicate_ticker_with_malformed_first_row_excludes_symbol():
+    markets = {"symbols":[{"symbol":"BTCUSDT","baseAsset":"BTC","quoteAsset":"USDT","contractType":"PERPETUAL","status":"TRADING"}]}
+    tickers = [
+        {"symbol":"BTCUSDT","quoteVolume":"NaN","lastPrice":"1"},
+        {"symbol":"BTCUSDT","quoteVolume":"10","lastPrice":"1"},
+    ]
+    rows, _, duplicates = BinanceFuturesSignalScanner._discover(markets, tickers)
+    assert rows == []
+    assert duplicates == 1
+
+
+def test_malformed_base_asset_is_not_an_eligible_perpetual():
+    markets = {"symbols":[{"symbol":"BTCUSDT","baseAsset":None,"quoteAsset":"USDT","contractType":"PERPETUAL","status":"TRADING"}]}
+    tickers = [{"symbol":"BTCUSDT","quoteVolume":"10","lastPrice":"1"}]
+    rows, _, _ = BinanceFuturesSignalScanner._discover(markets, tickers)
+    assert rows == []

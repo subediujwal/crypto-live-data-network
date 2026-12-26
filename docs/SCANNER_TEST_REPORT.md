@@ -15,7 +15,7 @@ Date: 26 December 2026.
 - API response contract and hard-limit validation.
 
 ## CI evidence
-- Commit `b024367db51e1fadbfcc92c4cd3cfa74424fd413`: GitHub Actions run `51908185103` passed; backend suite reported 362 passed and frontend market-data regressions passed.
-- The next implementation checkpoint adds full scan-flow, cache-key and provider-restriction tests. Those new tests require a fresh exact-head CI run before this report can call the full test set verified.
+- Commit `bac9234c179502bc96db79432c274820ccf6f318`: GitHub Actions run `51908374789` passed; backend suite reported 365 passed and frontend market-data regressions passed.
+- Commit `71ed9c73c9023f7a360d865d606f58d2ed25cf5a`: GitHub Actions run `51908503558` passed; frontend syntax and regression checks passed. The next checkpoint adds stricter malformed-duplicate metadata tests and is awaiting exact-head CI.
 
 Mocked tests do not establish Binance availability or production freshness. A real provider-backed scan remains a separate release gate.

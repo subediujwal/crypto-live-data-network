@@ -73,36 +73,44 @@ class BinanceFuturesSignalScanner:
         if not isinstance(tickers, list):
             raise ValueError("Binance 24h ticker response is malformed.")
         market_rows = {}
-        duplicates = set()
+        seen_markets, duplicates = set(), set()
         for row in markets["symbols"]:
             if not isinstance(row, dict):
                 continue
-            symbol = row.get("symbol")
-            if not isinstance(symbol, str) or not symbol.strip():
+            raw_symbol = row.get("symbol")
+            if not isinstance(raw_symbol, str) or not raw_symbol.strip():
                 continue
-            symbol = symbol.strip().upper()
-            if row.get("contractType") != "PERPETUAL" or row.get("quoteAsset") != "USDT" or row.get("status") != "TRADING":
-                continue
-            if symbol in market_rows or symbol in duplicates:
+            symbol = raw_symbol.strip().upper()
+            if symbol in seen_markets:
                 market_rows.pop(symbol, None)
                 duplicates.add(symbol)
                 continue
+            seen_markets.add(symbol)
+            base = row.get("baseAsset")
+            if not isinstance(base, str) or not base.strip() or not base.strip().isalnum():
+                continue
+            base = base.strip().upper()
+            if symbol != base + "USDT":
+                continue
+            if row.get("contractType") != "PERPETUAL" or row.get("quoteAsset") != "USDT" or row.get("status") != "TRADING":
+                continue
             market_rows[symbol] = row
-        ticker_rows = {}
-        duplicate_tickers = set()
+
+        ticker_rows, seen_tickers, duplicate_tickers = {}, set(), set()
         for row in tickers:
             if not isinstance(row, dict):
                 continue
-            symbol = row.get("symbol")
-            volume = _number(row.get("quoteVolume"))
-            if not isinstance(symbol, str) or volume is None or volume < 0:
+            raw_symbol = row.get("symbol")
+            if not isinstance(raw_symbol, str) or not raw_symbol.strip():
                 continue
-            symbol = symbol.strip().upper()
-            if symbol in duplicate_tickers:
-                continue
-            if symbol in ticker_rows:
+            symbol = raw_symbol.strip().upper()
+            if symbol in seen_tickers:
                 ticker_rows.pop(symbol, None)
                 duplicate_tickers.add(symbol)
+                continue
+            seen_tickers.add(symbol)
+            volume = _number(row.get("quoteVolume"))
+            if volume is None or volume < 0:
                 continue
             if server_time_ms is not None:
                 close_time = row.get("closeTime")
@@ -112,6 +120,7 @@ class BinanceFuturesSignalScanner:
                 if age < -5_000 or age > 120_000:
                     continue
             ticker_rows[symbol] = {**row, "_quote_volume": volume}
+
         eligible = []
         for symbol, market in market_rows.items():
             ticker = ticker_rows.get(symbol)
@@ -122,7 +131,7 @@ class BinanceFuturesSignalScanner:
                 continue
             eligible.append({
                 "symbol": symbol,
-                "base_asset": market.get("baseAsset"),
+                "base_asset": market["baseAsset"],
                 "quote_asset": "USDT",
                 "quote_volume_24h": ticker["_quote_volume"],
                 "last_price": price,
@@ -265,42 +274,6 @@ class BinanceFuturesSignalScanner:
             "reason": "Required 15m/1h/4h directional agreement or the minimum relative-volume condition is not satisfied.",
         }
 
-    def _scan_one(self, candidate, server_time_ms):
-        symbol = candidate["symbol"]
-        timeframes = {}
-        for timeframe in TIMEFRAMES:
-            try:
-                payload, url = self._get("/fapi/v1/klines", {
-                    "symbol": symbol, "interval": timeframe, "limit": CANDLE_LIMIT,
-                })
-                received = self.clock()
-                candles, age_ms = self._validate_candles(
-                    payload, symbol=symbol, timeframe=timeframe,
-                    server_time_ms=server_time_ms, received_at=received,
-                )
-                analysis = self._timeframe_analysis(candles)
-                timeframes[timeframe] = {
-                    "status": "complete", "source": self.adapter.source,
-                    "source_url": url, "received_at": received.isoformat(),
-                    "source_timestamp": analysis["source_timestamp"],
-                    "data_age_ms": age_ms, "analysis": analysis,
-                }
-            except Exception as exc:
-                status = getattr(exc, "status_code", None)
-                timeframes[timeframe] = {
-                    "status": "unavailable", "error": str(exc),
-                    "upstream_status": status,
-                }
-                if status in RESTRICTED_STATUSES:
-                    raise
-        signal = self._signal(timeframes)
-        return {
-            **candidate, "exchange": "Binance", "market_type": "USD-M Futures USDT perpetual",
-            "timeframes": timeframes, "signal": signal["direction"],
-            "evidence_score": signal["score"], "score_components": signal["components"],
-            "signal_reason": signal["reason"],
-        }
-
     def scan(self, limit=DEFAULT_LIMIT, *, force=False):
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAX_LIMIT:
             raise ValueError(f"limit must be between 1 and {MAX_LIMIT}")
@@ -332,7 +305,10 @@ class BinanceFuturesSignalScanner:
                     "requested_symbol_count": limit, "eligible_symbol_count": 0,
                     "scanned_symbol_count": 0, "failed_symbol_count": 0,
                     "coverage_pct": 0.0, "results": [],
-                    "provider_restriction": {"active": status in RESTRICTED_STATUSES, "http_status": status},
+                    "provider_restriction": {
+                        "active": status in RESTRICTED_STATUSES, "http_status": status,
+                        "retry_after": getattr(exc, "retry_after", None),
+                    },
                     "error": str(exc), "cache_status": "not_cached",
                 }
                 return result
@@ -367,6 +343,7 @@ class BinanceFuturesSignalScanner:
                                 tf_rows[frame] = {
                                     "status": "unavailable", "error": str(exc),
                                     "upstream_status": status,
+                                    "retry_after": getattr(exc, "retry_after", None),
                                     "failure_type": "provider" if isinstance(exc, BinanceFuturesResearchError) else "validation",
                                 }
                                 if status in RESTRICTED_STATUSES:
