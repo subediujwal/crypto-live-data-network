@@ -21,6 +21,7 @@ INTERVAL_MS = {"15m": 900_000, "1h": 3_600_000, "4h": 14_400_000}
 EXECUTION_INTERVAL = "15m"
 EXECUTION_MODEL_VERSION = "usdm-mtf-candidate-v1-execution-v1"
 MIN_HISTORY_BARS = 35
+MAX_HISTORICAL_BARS = 5_000
 
 
 def _finite(value: Any) -> float | None:
@@ -46,6 +47,14 @@ def validate_historical_candles(
         raise ValueError("min_bars must be an integer >= 2")
     if not isinstance(rows, list):
         return [], {"status": "invalid_data", "reasons": ["candles_not_list"], "bars": 0}
+
+    if len(rows) > MAX_HISTORICAL_BARS:
+        return [], {
+            "status": "history_limit_exceeded",
+            "bars_received": len(rows),
+            "maximum_bars": MAX_HISTORICAL_BARS,
+            "reasons": ["history_limit_exceeded_to_bound_point_in_time_compute_cost"],
+        }
 
     step = INTERVAL_MS[interval]
     normalized: list[dict] = []
@@ -425,6 +434,7 @@ def run_usdm_futures_backtest(
     data_quality = {"symbol": {}, "benchmark": {}, "timestamp_alignment": {}}
     invalid = False
     insufficient = False
+    oversized = False
     for interval in REQUIRED_TIMEFRAMES:
         symbol_rows, symbol_quality = validate_historical_candles(
             candles_by_interval.get(interval) if isinstance(candles_by_interval, dict) else None,
@@ -442,6 +452,8 @@ def run_usdm_futures_backtest(
             invalid = True
         if symbol_quality["status"] == "insufficient_history" or benchmark_quality["status"] == "insufficient_history":
             insufficient = True
+        if symbol_quality["status"] == "history_limit_exceeded" or benchmark_quality["status"] == "history_limit_exceeded":
+            oversized = True
         symbol_times = [row["open_time_ms"] for row in symbol_rows]
         benchmark_times = [row["open_time_ms"] for row in benchmark_rows]
         aligned = symbol_times == benchmark_times
@@ -457,6 +469,15 @@ def run_usdm_futures_backtest(
     if invalid:
         return {
             "status": "invalid_data",
+            "symbol": normalized_symbol,
+            "benchmark_symbol": normalized_benchmark,
+            "data_quality": data_quality,
+            "live_verified": False,
+            "strategy_validation_status": "not_validated",
+        }
+    if oversized:
+        return {
+            "status": "history_limit_exceeded",
             "symbol": normalized_symbol,
             "benchmark_symbol": normalized_benchmark,
             "data_quality": data_quality,
