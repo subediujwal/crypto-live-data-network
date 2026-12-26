@@ -314,7 +314,7 @@ test("coin drawer refuses incomplete or ambiguous CoinLore symbol search results
       { id: "999999", symbol: "SOL", name: "Other SOL Token" },
     ] }),
   });
-  assert.equal(await ambiguous("48543", { id: "48543", symbol: "SOL", name: "Solana" }), null);
+  assert.equal(await ambiguous("48543", { id: "48543", symbol: "SOL", name: "Solana" }), "SOLUSDT", "canonical ID/name/symbol stays valid when another asset shares the ticker");
   const fullPage = vm.runInNewContext("(" + drawer.slice(start, end) + ")", {
     URLSearchParams,
     get: async () => ({ coins: Array.from({length:20}, (_,i)=>({id:String(i),symbol:"SOL",name:"Solana"})) }),
@@ -334,7 +334,7 @@ test("coin drawer leaves links and modified clicks to native browser navigation"
   const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
   assert.match(drawer, /if\(e\.button!==0\|\|e\.metaKey\|\|e\.ctrlKey\|\|e\.shiftKey\|\|e\.altKey\)return/);
   assert.ok(drawer.includes("e.target.closest(\"a[href],button,input,select,textarea,[contenteditable='true']\")return"));
-  assert.match(drawer, /e\.target\.closest\?\.\("a\\[href\\],button,input,select,textarea,\\[contenteditable='true'\\]"\)\)return/);
+  assert.ok(drawer.includes("e.target.closest?.(\"a[href],button,input,select,textarea,[contenteditable='true']\")return"));
 });
 
 test("coin profile selections from directory and global search open a separate tab", () => {
