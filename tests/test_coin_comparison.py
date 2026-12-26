@@ -58,6 +58,18 @@ def test_positive_correlation_is_reported():
     assert result["correlation"]["value"] == pytest.approx(1)
 
 
+def test_correlation_is_reported_per_horizon_with_sample_limits():
+    values = [100+i+(i%3) for i in range(40)]
+    result = build_coin_comparison(
+        market("ETHUSDT", values, interval="1h"),
+        market("BTCUSDT", [v*2 for v in values], interval="1h"),
+        interval="1h", now=NOW,
+    )
+    assert result["correlation_by_horizon"]["1h"]["status"] == "insufficient_sample"
+    assert result["correlation_by_horizon"]["24h"]["status"] == "available"
+    assert result["correlation_by_horizon"]["7d"]["status"] == "insufficient_sample"
+
+
 def test_negative_correlation_is_reported():
     x, y = [100.0], [200.0]
     for i in range(1, 30):
