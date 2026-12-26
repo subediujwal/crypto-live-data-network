@@ -62,7 +62,7 @@ def run(data=None, **kwargs):
     )
 
 
-def test_three_timeframe_candidate_is_ranked_but_never_promoted_to_buy_or_sell():
+def test_four_timeframe_candidate_requires_btc_relative_strength_and_never_emits_trade_signal():
     result = run()
 
     assert result["status"] == "ranked"
@@ -76,7 +76,8 @@ def test_three_timeframe_candidate_is_ranked_but_never_promoted_to_buy_or_sell()
         assert metrics["sample_size"] == 200
         assert metrics["ema_200"] > 0
         assert metrics["completed_candles_only"] is True
-    assert result["scores"]["bullish"]["components"]["multi_timeframe_agreement"] == 100
+    assert result["scores"]["bullish"]["components"]["relative_strength_vs_btc"] == 50
+    assert result["relative_strength_vs_btc"]["status"] == "complete"
 
 
 def test_missing_daily_timeframe_returns_hold_with_exact_reason():
@@ -195,3 +196,10 @@ def test_flat_or_conflicting_evidence_does_not_force_direction():
     assert result["signal"] == "HOLD"
     assert result["signal_eligible"] is False
     assert result["directional_research_bias"] in {"bullish", "neutral"}
+
+
+def test_missing_btc_benchmark_fails_closed():
+    result = run(benchmark_timeframes=[])
+    assert result["status"] == "hold_data_quality"
+    assert result["signal"] == "HOLD"
+    assert any("BTC relative-strength comparison is incomplete" in reason for reason in result["hold_reasons"])
