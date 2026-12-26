@@ -840,3 +840,24 @@ test("scanner owner auth cancellation never sends a login request", async () => 
   assert.match(calls[0].url, /\/api\/v1\/scanner\/auth\/session$/);
   assert.equal(h.logout.hidden, true);
 });
+
+
+test("scanner page distinguishes missing results from owner and provider access failures", () => {
+  const start = source.indexOf("function scannerLoadErrorPresentation(error){");
+  const end = source.indexOf("\nasync function loadLatestScannerJob", start);
+  assert.notEqual(start, -1, "scanner error presentation helper must exist");
+  assert.notEqual(end, -1, "scanner error presentation helper must be complete");
+  const helper = source.slice(start, end);
+  const present = vm.runInNewContext("(" + helper + "\nscannerLoadErrorPresentation)", {
+    Number,
+  });
+  const missing = present({ status: 404, message: "Not found." });
+  assert.equal(missing.status, "SCANNER RESULT NOT AVAILABLE");
+  assert.match(missing.message, /does not by itself mean private mode is required/);
+  const owner = present({ status: 401, message: "Owner session required." });
+  assert.equal(owner.status, "OWNER SIGN-IN REQUIRED");
+  const provider = present({ status: 451, message: "Provider data-use clearance is not enabled." });
+  assert.equal(provider.status, "PROVIDER PERMISSION BLOCKED");
+  const disabled = present({ status: 503, message: "Scanner provider access is disabled." });
+  assert.equal(disabled.status, "SCANNER NOT CONFIGURED");
+});
