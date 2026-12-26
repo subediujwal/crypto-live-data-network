@@ -12,3 +12,19 @@ def enable_mocked_binance_provider_for_unit_tests(monkeypatch):
     from app import main
 
     monkeypatch.setattr(main, "BINANCE_DATA_ACCESS_ENABLED", True)
+
+@pytest.fixture(autouse=True)
+def reset_process_local_request_budgets():
+    """Keep global sliding-window budgets isolated between API tests."""
+    from app import main
+
+    middleware = main._find_request_budget_middleware(main.app)
+    if middleware is None:
+        return
+    with middleware._lock:
+        for events in middleware._events.values():
+            events.clear()
+        for name in middleware._allowed_total:
+            middleware._allowed_total[name] = 0
+            middleware._rejected_total[name] = 0
+
