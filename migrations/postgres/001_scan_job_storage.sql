@@ -30,6 +30,11 @@ CREATE INDEX IF NOT EXISTS idx_scan_jobs_state_created
 CREATE INDEX IF NOT EXISTS idx_scan_jobs_created
     ON scan_jobs (created_at);
 
+-- Defense in depth: even a future admission-path bug cannot commit two active jobs.
+CREATE UNIQUE INDEX IF NOT EXISTS idx_scan_jobs_single_active
+    ON scan_jobs ((true))
+    WHERE state IN ('queued', 'running');
+
 CREATE TABLE IF NOT EXISTS scan_job_candle_sections (
     scan_id TEXT NOT NULL REFERENCES scan_jobs(scan_id) ON DELETE CASCADE,
     symbol TEXT NOT NULL,
