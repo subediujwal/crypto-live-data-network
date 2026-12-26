@@ -1,6 +1,6 @@
 # SQLite-backed scanner jobs
 
-Status: **integrated on current main in PR #155. Direct Binance Spot pair discovery, 15m/1h/4h/1d candle analysis, BTC-relative strength, bounded 500-pair batches, per-candidate checkpoints, provider circuit breaker and scanner dashboard are implemented. Exact-head CI for the latest main-integrated commit is pending; the pre-integration scanner branch passed 373 backend and 28 frontend tests.**
+Status: **integrated on current main in PR #155. Direct Binance Spot pair discovery, 15m/1h/4h/1d candle analysis, BTC-relative strength, bounded 500-pair batches, per-candidate checkpoints, provider circuit breaker and scanner dashboard are implemented. Exact-head CI on PR #155 commit ba581e430852cdea5959d88f604a287753f48631 passed: 441 backend tests, 28 frontend tests, coin-comparison regressions and JavaScript syntax check.**
 
 The synchronous endpoints remain unchanged:
 - `POST /api/v1/research/universe/scan`
