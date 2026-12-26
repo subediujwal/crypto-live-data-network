@@ -53,3 +53,25 @@ The current architecture may look like hosting or redistribution even if access 
 ## Verification
 
 No provider requests were made. No environment values or provider flags were changed. No production deployment occurred.
+
+
+## Additional provider terms — Coinbase, CoinPaprika and CoinLore (checked 2026-12-26)
+
+### Coinbase Exchange Market Data
+- Official developer docs say Exchange market-data APIs are public, but API access is subject to Coinbase Market Data Terms: https://docs.cdp.coinbase.com/exchange/introduction/welcome
+- Official terms currently served at https://www.coinbase.com/en-nl/legal/market_data (the page displayed a last-updated date of 6 February 2023 during this check). Sections 2-3 limit use to the user's personal/research purposes and prohibit redistribution, display or dissemination of Market Data or derived works to third parties outside the user's organization without prior express written consent. Section 5 allows Coinbase to withdraw/suspend access; Section 8 disclaims accuracy/timeliness/availability guarantees.
+- Consequence: Coinbase being a public endpoint does not itself authorize forwarding its candles/trades/derived reports through a public API or to third-party services. Keep Coinbase data inside a genuinely single-user private workflow unless Coinbase confirms the ChatGPT-processing path is allowed.
+
+### CoinPaprika
+- Current official licensing page: https://coinpaprika.com/api/licensing . It distinguishes Keyless Free as personal use, paid tiers as internal commercial use, and Enterprise as the only plan allowing redistribution/sharing with a dedicated contract. Current official API page also says Free is personal use and data shown to customers or streamed requires Enterprise: https://coinpaprika.com/api .
+- Consequence: do not use CoinPaprika Free as a hosted customer/third-party feed. The existing project currently describes CoinPaprika as its Top 100 aggregator; that use must remain personal/internal and not be exposed as a public redistribution feature unless the applicable terms expressly permit it.
+
+### CoinLore
+- Current API product page: https://www.coinlore.com/cryptocurrency-data-api says free API may be used for personal and commercial projects, including websites, trading tools and research, with visible attribution and steady polling around one request per second.
+- General Terms of Use: https://www.coinlore.com/terms-of-use (last updated 21 December 2025) separately state that copying/redistributing content is prohibited without express written consent and prohibit automated bots, data mining or scraping.
+- Consequence: the API product page and broad website terms appear to leave an unresolved scope conflict about programmatic caching/relaying API data and automated cloud polling. Ask CoinLore for written clarification for this exact API + private ChatGPT research workflow; do not assume the marketing FAQ overrides general terms.
+
+### Cross-provider conclusion
+- No provider reviewed so far grants a clearly unambiguous blanket right for a cloud-hosted API to relay raw market data and derived research to ChatGPT or other third parties under a free personal tier.
+- A defensible architecture should be single-owner/private, avoid public endpoints for raw provider data, avoid third-party distribution, preserve required attribution, obey request budgets and retention/cache rules, and keep provider-specific flags disabled until the exact processing path is confirmed. This is a conservative engineering control, not a legal conclusion.
+- No provider requests or environment changes were made in this terms review.
