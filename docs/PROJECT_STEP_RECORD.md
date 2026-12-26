@@ -1677,3 +1677,12 @@ The stale recovery PR was found to be based eight commits behind current main, s
 - Fixed same-origin CSRF validation: the scanner POST helper already sends `X-Requested-With: XMLHttpRequest`, but the server previously rejected same-origin Origin values unless they were also in the external CORS allowlist. The helper now accepts an exact request-origin match while still rejecting unlisted cross-origin and cross-site requests.
 - Exact code head before docs-only updates: `037854594a1a55290b93401d276e9cf4896034b9`. Actions Tests run `51963905141`: PASS — 663 backend passed, 6 skipped, 5 warnings; 53 coin-comparison passed, 5 warnings; 46 frontend tests passed; JavaScript syntax passed. PostgreSQL migration run `51963895259`: PASS on code commit `4917f8717a26f2869d185ca904dbbc3ab4af2faf`; no database schema changes were introduced by later UI/test/documentation commits.
 - New branch is not merged or deployed. It depends on PR #235 being reviewed/merged first. Provider flags remain disabled by default and no live Binance request was made. The repository is intentionally public per owner instruction; the inspected `.env.example` contains only a placeholder and `.gitignore` excludes `.env` and local SQLite state. GitHub secret-scanning alert status could not be queried through the connected GitHub tool, so a full platform secret-scan status is unverified.
+
+
+## Final code verification update — 2026-12-26
+
+- Latest code head before this documentation-only sync: `80054471c01b1ba57505741be4113e77e557d396`.
+- Exact-head Actions Tests run `51964246803`: PASS — 663 backend tests passed, 6 skipped, 5 warnings; 53 coin-comparison tests passed, 5 warnings; 46 frontend tests passed; JavaScript syntax passed.
+- PostgreSQL migration workflow `51963895259`: PASS on code commit `4917f8717a26f2869d185ca904dbbc3ab4af2faf`. No database schema changes were introduced by later UI/test/documentation commits.
+- The Stop-before-queue race is fixed: if the owner stops while the cooldown check is in flight, the browser returns without submitting another job.
+- The continuous loop is browser-session-only: keep the tab open; reload/close ends the loop. It is not a background scheduler. Render Free local SQLite remains ephemeral, so a restart/spin-down can lose persisted cooldown and scan history; durable storage is still a release blocker.
