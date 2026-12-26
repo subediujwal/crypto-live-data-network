@@ -291,6 +291,27 @@ def get_binance_futures_research(
         }, headers=headers) from exc
 
 
+
+
+@app.get("/api/v1/signals/binance-futures/scan", tags=["AI Futures signals"])
+def scan_binance_futures_signals(
+    limit: int = Query(default=50, ge=1, le=100),
+) -> dict:
+    """Run a bounded, read-only Binance USD-M Futures multi-timeframe scan."""
+    try:
+        return binance_futures_signal_scanner.scan(limit=limit)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except BinanceFuturesResearchError as exc:
+        status = 451 if exc.status_code == 451 else 403 if exc.status_code == 403 else 503 if exc.status_code in (418, 429) else 502
+        headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
+        raise HTTPException(status_code=status, detail={
+            "source": "binance_futures", "error": str(exc),
+            "upstream_status": exc.status_code, "retry_after": exc.retry_after,
+            "data_status": "unavailable",
+        }, headers=headers) from exc
+
+
 @app.get("/api/v1/data-quality", tags=["data"])
 def data_quality() -> dict:
     return {

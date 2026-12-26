@@ -11,7 +11,6 @@ from datetime import datetime, timezone
 import math
 import threading
 import time
-from urllib.parse import urlencode
 
 from app.analysis.indicators import analyze_candles
 
@@ -59,23 +58,11 @@ class BinanceFuturesSignalScanner:
         self._lock = threading.Lock()
         self._cache = None
         self._cached_at = 0.0
-        self._cooldown_status = None
-        self._cooldown_until = 0.0
 
     def _get(self, path, params=None):
-        if self._cooldown_until > time.monotonic():
-            remaining = max(1, math.ceil(self._cooldown_until - time.monotonic()))
-            raise RuntimeError(f"Binance Futures scan paused after HTTP {self._cooldown_status}; retry in {remaining}s.")
-        try:
-            payload, url = self.adapter._get_json(path, params)
-            return payload, url
-        except Exception as exc:
-            status = getattr(exc, "status_code", None)
-            if status in RESTRICTED_STATUSES:
-                retry = _number(getattr(exc, "retry_after", None)) or (300 if status in (403, 451) else 60)
-                self._cooldown_until = time.monotonic() + min(86400, max(1, retry))
-                self._cooldown_status = status
-            raise
+        # The shared adapter owns the process-local cooldown and preserves the
+        # upstream HTTP status/Retry-After for every request after a restriction.
+        return self.adapter._get_json(path, params)
 
     @staticmethod
     def _discover(markets, tickers, *, server_time_ms=None):
@@ -199,9 +186,12 @@ class BinanceFuturesSignalScanner:
         macd_bull = metrics["macd_histogram"] > 0
         macd_bear = metrics["macd_histogram"] < 0
         rsi = metrics["rsi_14"]
-        direction = "bullish" if bullish and macd_bull and 50 <= rsi < 75 else "bearish" if bearish and macd_bear and 25 < rsi <= 50 else "neutral"
+        trend_direction = "bullish" if bullish else "bearish" if bearish else "neutral"
+        momentum_direction = "bullish" if macd_bull and 50 <= rsi < 75 else "bearish" if macd_bear and 25 < rsi <= 50 else "neutral"
+        direction = trend_direction if trend_direction == momentum_direction else "neutral"
         return {
-            "direction": direction, "close": closes[-1], "rsi_14": rsi,
+            "direction": direction, "trend_direction": trend_direction,
+            "momentum_direction": momentum_direction, "close": closes[-1], "rsi_14": rsi,
             "macd": metrics["macd"], "macd_signal": metrics["macd_signal"],
             "macd_histogram": metrics["macd_histogram"],
             "ema_20": ema20, "ema_50": ema50,
@@ -214,25 +204,27 @@ class BinanceFuturesSignalScanner:
 
     @staticmethod
     def _signal(timeframes):
-        directions = [timeframes.get(frame, {}).get("analysis", {}).get("direction") for frame in TIMEFRAMES]
+        analyses = [timeframes.get(frame, {}).get("analysis", {}) for frame in TIMEFRAMES]
+        directions = [item.get("direction") for item in analyses]
         valid = all(direction in {"bullish", "bearish", "neutral"} for direction in directions)
         components = {}
         if not valid:
             return {"direction": "INSUFFICIENT_DATA", "score": None, "components": {}, "reason": "One or more required timeframes failed validation."}
         bullish_count, bearish_count = directions.count("bullish"), directions.count("bearish")
-        for direction in ("bullish", "bearish"):
-            trend = directions.count(direction) / 3 * 40
-            momentum = sum(
-                1 for frame in TIMEFRAMES
-                if timeframes[frame]["analysis"]["direction"] == direction
-            ) / 3 * 30
-            volume = sum(
-                min(1.0, (timeframes[frame]["analysis"].get("relative_volume") or 0) / 1.5)
-                for frame in TIMEFRAMES
-            ) / 3 * 20
-            components[direction] = round(trend + momentum + volume, 2)
         chosen = "bullish" if bullish_count == 3 else "bearish" if bearish_count == 3 else None
-        chosen_score = components.get(chosen, 0) if chosen else 0
+        if chosen:
+            trend_alignment = sum(item.get("trend_direction") == chosen for item in analyses) / 3 * 40
+            momentum_alignment = sum(item.get("momentum_direction") == chosen for item in analyses) / 3 * 30
+            volume_support = sum(min(1.0, (item.get("relative_volume") or 0) / 1.5) for item in analyses) / 3 * 30
+            components = {
+                "trend_alignment": round(trend_alignment, 2),
+                "momentum_alignment": round(momentum_alignment, 2),
+                "relative_volume_support": round(volume_support, 2),
+            }
+            chosen_score = round(sum(components.values()), 2)
+        else:
+            components = {"trend_alignment": 0, "momentum_alignment": 0, "relative_volume_support": round(sum(min(1.0, (item.get("relative_volume") or 0) / 1.5) for item in analyses) / 3 * 30, 2)}
+            chosen_score = 0
         volume_ok = all(
             (timeframes[frame]["analysis"].get("relative_volume") or 0) >= 0.8
             for frame in TIMEFRAMES
@@ -362,7 +354,7 @@ class BinanceFuturesSignalScanner:
             failed = max(0, len(selected) - scanned)
             finished = self.clock()
             requested = len(selected)
-            status = "completed" if scanned == requested and not restricted and not failures else "partial" if scanned > 0 else "unavailable"
+            status = "completed" if requested > 0 and scanned == requested and not restricted and not failures else "partial" if scanned > 0 else "unavailable"
             result = {
                 "schema_version": "1.0", "scan_id": scan_id, "status": status,
                 "started_at": started.isoformat(), "completed_at": finished.isoformat(),
