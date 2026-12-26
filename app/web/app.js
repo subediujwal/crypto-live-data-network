@@ -249,7 +249,7 @@ async function loadGlobalCoins(){
    const changeText=Number.isFinite(change)?(change>0?"+":"")+change.toFixed(2)+"%":"—";
    const status=coin.price_usd!==null&&coin.price_usd!==undefined?"AGGREGATED · NOT LIVE-VERIFIED":"PRICE UNAVAILABLE";
    const timestamp=(coin.source_timestamp?"Provider: "+new Date(coin.source_timestamp).toLocaleString():"Provider timestamp unavailable")+(coin.received_at?" · Received: "+new Date(coin.received_at).toLocaleString():"");
-   return '<tr class="global-coin-row" data-coin-id="'+safe(coin.id)+'" data-symbol="'+safe(coin.symbol||"")+'" data-name="'+safe(coin.name||"")+'" data-coin-rank="'+safe(coin.market_cap_rank??coin.provider_rank??"")+'" tabindex="0" aria-label="Open '+safe(coin.name)+' research profile in a new tab"><td class="asset">'+coinLogo(coin)+'<span class="coin-name">'+safe(coin.name)+'</span></td><td class="pair">'+safe(coin.symbol)+'</td><td>'+fmt(coin.price_usd)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+changeText+'</td><td class="pair">'+safe(coin.id)+'</td><td><span class="tag">'+status+'</span><small class="coin-time">'+safe(timestamp)+'</small></td></tr>';
+   return '<tr class="global-coin-row" data-coin-id="'+safe(coin.id)+'" data-symbol="'+safe(coin.symbol||"")+'" data-name="'+safe(coin.name||"")+'" data-coin-rank="'+safe(coin.market_cap_rank??coin.provider_rank??"")+'" tabindex="0" aria-haspopup="dialog" aria-label="Open '+safe(coin.name)+' details in the coin comparison drawer"><td class="asset">'+coinLogo(coin)+'<span class="coin-name">'+safe(coin.name)+'</span></td><td class="pair">'+safe(coin.symbol)+'</td><td>'+fmt(coin.price_usd)+'</td><td class="'+(change>0?"positive":change<0?"negative":"")+'">'+changeText+'</td><td class="pair">'+safe(coin.id)+'</td><td><span class="tag">'+status+'</span><small class="coin-time">'+safe(timestamp)+'</small></td></tr>';
   }).join("");
  }catch(e){
   $("coin-count").textContent="Catalogue unavailable";
@@ -540,21 +540,33 @@ function openAssetResearchInNewTab(assetId,rank=0){
 }
 const globalCoinRows=$("global-coin-rows");
 const homeLeaderList=$("home-market-leaders");
+async function resolveCoinLoreDirectoryIdentity(symbol,name){
+ const first=await get("/api/v1/coins?page=1&limit=100");
+ const pages=Number(first?.pages)||1;
+ if(!Array.isArray(first?.coins)||pages<1||pages>200)throw new Error("The complete CoinLore directory could not be read safely.");
+ const catalogueStamp=first.catalogue_received_at||null;
+ const rows=[...first.coins];
+ for(let page=2;page<=pages;page++){
+  const data=await get("/api/v1/coins?page="+page+"&limit=100");
+  if(!Array.isArray(data?.coins)||((data.catalogue_received_at||null)!==catalogueStamp))throw new Error("The CoinLore directory changed during pagination; identity resolution was withheld.");
+  rows.push(...data.coins);
+ }
+ const matches=rows.filter(c=>String(c.symbol||"").trim().toUpperCase()===symbol&&String(c.name||"").trim().toLowerCase()===name.toLowerCase()&&/^\d{1,20}$/.test(String(c.id||"")));
+ if(matches.length!==1)throw new Error(matches.length>1?"Multiple CoinLore assets match this name and symbol.":"No exact CoinLore name-and-symbol match was found.");
+ return matches[0];
+}
 async function openHomeAssetResearch(row){
  const providerId=String(row.dataset.homeAsset||"");
  const rank=Number(row.dataset.homeRank)||0;
  if(/^\d{1,20}$/.test(providerId)){openAssetResearchInNewTab(providerId,rank);return;}
  const ticker=String(row.querySelector(".home-asset-name small")?.textContent||"").split("·")[0].trim().toUpperCase();
- if(!/^[A-Z0-9]{2,15}$/.test(ticker)){return;}
+ const name=String(row.querySelector(".home-asset-name b")?.textContent||"").trim();
+ if(!/^[A-Z0-9]{2,15}$/.test(ticker)||!name)return;
  const tab=window.open("about:blank","_blank");
  if(!tab){$("home-market-status").textContent="Allow pop-ups to open coin research";return;}
  try{
   tab.opener=null;
-  const params=new URLSearchParams({search:ticker,page:"1",limit:"20"});
-  const result=await get("/api/v1/coins?"+params.toString());
-  const matches=Array.isArray(result.coins)?result.coins.filter(c=>String(c.symbol||"").toUpperCase()===ticker&&/^\d{1,20}$/.test(String(c.id||""))):[];
-  const exact=matches.sort((a,b)=>Number(a.market_cap_rank||a.provider_rank||999999)-Number(b.market_cap_rank||b.provider_rank||999999))[0];
-  if(!exact)throw new Error("No matching CoinLore research profile was found for "+ticker+".");
+  const exact=await resolveCoinLoreDirectoryIdentity(ticker,name);
   tab.location.replace("/asset/"+encodeURIComponent(exact.id)+(rank?"?rank="+rank:""));
  }catch(error){
   tab.close();
