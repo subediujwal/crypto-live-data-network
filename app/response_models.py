@@ -88,10 +88,10 @@ class CoinComparisonResponse(BaseModel):
     matched_observation_count: int
     synchronized_observation_count: int
     data_quality: dict[str, Any]
-    relative_returns: dict[str, Any]
-    correlation: dict[str, Any]
-    correlation_by_horizon: dict[str, Any]
-    relative_strength: dict[str, Any]
+    relative_returns: dict[str, Any] = {}
+    correlation: dict[str, Any] = {}
+    correlation_by_horizon: dict[str, Any] = {}
+    relative_strength: dict[str, Any] = {}
     coin: dict[str, Any]
     bitcoin: dict[str, Any]
     identity_mapping_verified: bool
