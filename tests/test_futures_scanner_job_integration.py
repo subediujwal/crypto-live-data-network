@@ -148,22 +148,20 @@ def test_private_authenticated_futures_scan_http_lifecycle_uses_mocked_runner(mo
         assert wrong_password.status_code == 401
         assert store.latest() is None
 
-        accepted = main.create_usdm_futures_scanner_job(
-            SimpleNamespace(headers={
+        accepted = client.post(
+            "/api/v1/scanner/futures/scan",
+            params=params,
+            headers={
+                **_basic(),
                 "X-Requested-With": "XMLHttpRequest",
                 "Origin": "https://new-research-market-dashboard.onrender.com",
                 "Sec-Fetch-Site": "same-site",
                 "Idempotency-Key": "private-integration-001",
-            }),
-            Response(),
-            max_pairs=params["max_pairs"],
-            candle_limit=params["candle_limit"],
-            request_weight_budget=params["request_weight_budget"],
-            benchmark_symbol=params["benchmark_symbol"],
+            },
         )
         assert accepted.status_code == 202
         assert accepted.headers["cache-control"] == "no-store"
-        queued = json.loads(accepted.body)
+        queued = accepted.json()
         scan_id = queued["scan_id"]
         assert queued["scanner_type"] == "binance_usdm_futures"
         assert queued["created"] is True
