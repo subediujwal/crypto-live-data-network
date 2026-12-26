@@ -238,3 +238,18 @@ def test_signal_eligibility_contract_is_boolean_and_matches_directional_signal()
     assert ineligible["signal_eligible"] is False
     assert ineligible["signal"] == "HOLD"
     assert ineligible["reason"]
+
+
+
+def test_failed_provider_request_returns_unavailable_not_hold():
+    source = _report("bullish")
+    failed = source["timeframes"][0]
+    failed["data_status"] = "unavailable"
+    failed["upstream_status"] = 503
+    failed["error"] = "Binance provider unavailable"
+    report = build_market_signal_report("BTCUSDT", source)
+    assert report["status"] == "unavailable"
+    assert report["signal"] == "UNAVAILABLE"
+    assert report["signal"] not in ("HOLD", "WATCHLIST")
+    assert report["signal_eligible"] is False
+    assert "provider requests failed" in report["reason"]
