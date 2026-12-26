@@ -216,12 +216,22 @@ def build_market_signal_report(symbol: str, market_report: dict, generated_at: s
         else:
             reasons.append("The three timeframes do not meet the trend, momentum and market-structure alignment rules.")
 
+    signal_eligible = bool(
+        signal in {"BUY", "SELL"} and direction in {"bullish", "bearish"}
+        and all_valid and trade_valid and scenarios.get(direction) is not None
+    )
+    research_status = (
+        "insufficient_data" if not all_valid or not trade_valid
+        else "conditional_scenario" if signal_eligible
+        else "no_opportunity"
+    )
     return {
         "schema_version": "1.0", "report_type": "three_timeframe_conditional_market_signal",
         "symbol": normalized, "exchange": "binance", "product_type": "spot",
         "generated_at": generated.isoformat(),
-        "research_status": "conditional_scenario" if direction else "no_opportunity",
+        "research_status": research_status,
         "signal": signal, "signal_direction": direction,
+        "signal_eligible": signal_eligible,
         "current_market": {
             "price": price if trade_valid else None, "quote_currency": _quote(normalized),
             "exchange": "binance", "source": trade.get("source") if trade_valid else None,
