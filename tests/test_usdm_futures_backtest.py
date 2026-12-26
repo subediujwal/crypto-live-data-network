@@ -202,7 +202,7 @@ def test_point_in_time_signal_is_unchanged_by_future_candle_mutations():
 
 def test_short_target_trade_has_positive_short_side_pnl(monkeypatch):
     symbol, btc = _market_data()
-    symbol["15m"][201]["high"] = 101.0
+    symbol["15m"][201]["high"] = 103.0
     symbol["15m"][201]["low"] = 90.0
 
     def signal_at(index, *args, **kwargs):
