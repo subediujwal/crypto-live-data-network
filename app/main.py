@@ -1561,6 +1561,7 @@ def analyze_market_universe(
             "conditional": True,
             "execution_enabled": False,
             "is_trading_signal": False,
+            "signal_eligible": False,
         }
     elif len(directional_sides) > 1:
         decision = {
@@ -1571,6 +1572,7 @@ def analyze_market_universe(
             "conditional": False,
             "execution_enabled": False,
             "is_trading_signal": False,
+            "signal_eligible": False,
         }
     else:
         decision = {
@@ -1581,6 +1583,7 @@ def analyze_market_universe(
             "conditional": False,
             "execution_enabled": False,
             "is_trading_signal": False,
+            "signal_eligible": False,
         }
 
     return {
