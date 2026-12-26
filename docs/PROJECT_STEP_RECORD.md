@@ -1550,3 +1550,8 @@ Known gaps:
 ## 2026-12-26 — complete evidence display
 - Futures signal cards now expose ticker event age, breakout/market structure, support/resistance, timeframe EMA/momentum, component score breakdown, and conflicting indicators.
 - Frontend regression tests assert these fields and the chart link are present.
+
+## 2026-12-26 — Binance terms and hosted scanner gate
+- Reviewed Binance API Market Data Terms v1.0, last updated 4 December 2026. Clauses 4.3, 4.5 and 7.2 raise a written-permission gate for hosting derivative feeds and require attribution/CC BY-NC-SA obligations.
+- The Futures scan endpoint is disabled by default using `BINANCE_FUTURES_SCANNER_ENABLED=false` and requires owner Basic authentication with a strong `APP_ACCESS_PASSWORD` if enabled.
+- No Render environment variables or secrets were changed. Do not enable hosted output without written Binance clearance.
