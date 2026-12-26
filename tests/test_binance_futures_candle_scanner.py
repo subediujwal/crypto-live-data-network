@@ -43,14 +43,17 @@ def ticker(symbol="BTCUSDT", volume="1000000"):
     }
 
 
-def kline(interval_ms=60_000):
+def kline(interval_ms=60_000, count=30):
     now = int(time.time() * 1000)
-    open_time = now - interval_ms * 3
-    close_time = open_time + interval_ms - 1
-    return [[
-        open_time, "100", "105", "99", "103", "10", close_time,
-        "1030", 50, "6", "618", "0",
-    ]]
+    rows = []
+    for index in range(count):
+        open_time = now - (count - index) * interval_ms
+        close_time = open_time + interval_ms - 1
+        rows.append([
+            open_time, "100", "105", "99", "103", "10", close_time,
+            "1030", 50, "6", "618", "0",
+        ])
+    return rows
 
 
 def test_scanner_uses_only_futures_discovery_and_three_candle_endpoints():
@@ -128,3 +131,18 @@ def test_scan_rejects_unrealistic_budget_and_pair_bounds():
             pass
         else:
             raise AssertionError(f"Expected ValueError for {kwargs}")
+
+
+
+def test_short_candle_history_is_reported_partial_not_complete():
+    adapter = FakeFuturesAdapter([market()], [ticker()], kline_rows=kline(count=5))
+    result = BinanceFuturesCandleScanner(
+        adapter, request_weight_budget=45, max_pairs=1, candle_limit=30
+    ).scan()
+    assert result["status"] == "partial"
+    assert result["sections"]["candles"]["completed_symbol_interval_pairs"] == 0
+    assert result["sections"]["candles"]["partial_symbol_interval_pairs"] == 3
+    for section in result["results"][0]["candles"].values():
+        assert section["status"] == "partial"
+        assert section["returned_candles"] == 5
+        assert section["error"]["requested_candles"] == 30
