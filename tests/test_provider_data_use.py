@@ -276,3 +276,22 @@ def test_owner_scanner_route_is_blocked_before_provider_work_without_data_use_cl
     assert response.status_code == 451
     assert response.body
     assert called is False
+
+
+def test_uncleared_binance_cannot_return_cached_server_time_or_universe_snapshot(monkeypatch):
+    import time
+    monkeypatch.setenv("BINANCE_SPOT_DATA_USE_CLEARED", "false")
+    calls = []
+    adapter = BinanceSpotAdapter(http_get=lambda url, timeout: calls.append(url))
+    adapter._server_time_cache_ms = 123456789
+    adapter._server_time_cache_at = time.monotonic()
+    adapter._universe_snapshot_cache = (time.monotonic(), {"symbol_count": 1})
+
+    with pytest.raises(ExchangeDataError) as server_time_error:
+        adapter.get_server_time_ms()
+    with pytest.raises(ExchangeDataError) as snapshot_error:
+        adapter.get_spot_universe_snapshot()
+
+    assert server_time_error.value.status_code == 451
+    assert snapshot_error.value.status_code == 451
+    assert calls == []
