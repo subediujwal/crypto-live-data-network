@@ -1704,3 +1704,12 @@ Known gaps:
 - No live provider request, scanner run, or production freshness claim is made. Owner login alone does not enable provider access.
 - Overall engineering progress estimate: 72%. Release readiness remains lower because PR #249 is draft/unmerged, owner secrets are not configured in Render, provider clearances are unresolved, and live production scanner verification has not been approved/performed.
 - Next: complete final security review of PR #249, confirm the intended Render workspace before read-only log inspection, then obtain owner approval for any secret configuration/provider permission changes and run a read-only live scanner smoke test. Do not deploy without explicit approval.
+
+
+### 2026-12-26 — Public-repository exposure spot-check
+
+- GitHub metadata reports this repository is currently public. No repository-visibility change was made.
+- A limited default-branch pattern check found no matches for common private-key/API-token markers (BEGIN PRIVATE KEY, ghp_, github_pat_, AKIA, sk_live_, xoxb-) or direct DATABASE_URL=/APP_ACCESS_PASSWORD= assignments.
+- `.env`, `.env.production`, and `.env.local` are not tracked on main; `.gitignore` excludes `.env*` except `.env.example`.
+- This is not a complete secret-scanning or git-history audit and does not prove that no credentials were ever committed. Do not publish real credentials; rotate any value that may have been exposed.
+- The existing public dashboard setting is separate from repository visibility. Confirm whether the intended state is a public dashboard with a private GitHub repository before changing either.
