@@ -70,3 +70,117 @@ def test_universe_analyze_endpoint_wires_bounded_pipeline_and_preserves_hold(mon
     assert result["decision"]["signal"] == "HOLD"
     assert result["decision"]["signal_count"] == 0
     assert result["decision"]["signal_eligible"] is False
+
+
+
+def test_universe_analyze_endpoint_requires_fresh_trade_for_conditional_decision(monkeypatch):
+    candidate = {
+        "symbol": "BTCUSDT",
+        "asset_id": "90",
+        "name": "Bitcoin",
+        "base_asset": "BTC",
+        "quote_asset": "USDT",
+        "venue": "binance",
+        "quote_volume_24h": 50_000_000,
+        "liquidity_rank": 1,
+    }
+    monkeypatch.setattr(
+        main,
+        "scan_market_universe",
+        lambda **kwargs: {"status": "screened", "candidates": [candidate]},
+    )
+
+    class FakeBinance:
+        trade_calls = 0
+
+        def get_server_time_ms(self):
+            return 1_798_000_000_000
+
+        def get_klines(self, symbol, interval, limit, *, server_time_ms):
+            return {
+                "exchange": "binance",
+                "symbol": symbol,
+                "timeframe": interval,
+                "source": "Binance Spot",
+                "source_url": "https://api.binance.com/api/v3/klines",
+                "received_at": "2026-12-26T00:00:00+00:00",
+                "completion_time_reference": "exchange_server_time",
+                "completion_time_timestamp": "2026-12-26T00:00:00+00:00",
+                "candles": [
+                    {"is_closed": True, "close_time": "2026-12-25T23:59:59+00:00"}
+                    for _ in range(200)
+                ] + [{"is_closed": False, "close_time": "2026-12-26T01:00:00+00:00"}],
+            }
+
+        def get_recent_trade(self, symbol, max_age_seconds=30):
+            self.trade_calls += 1
+            return {
+                "exchange": "binance",
+                "symbol": symbol,
+                "price": "90000",
+                "source_timestamp": "2026-12-26T00:00:00+00:00",
+                "received_at": "2026-12-26T00:00:00+00:00",
+                "data_status": "verified_recent_trade",
+                "live_verified": True,
+                "source": "Binance Spot",
+                "source_url": "https://api.binance.com/api/v3/trades",
+            }
+
+    adapter = FakeBinance()
+    monkeypatch.setattr(main, "binance_adapter", adapter)
+    monkeypatch.setattr(
+        main,
+        "analyze_candles",
+        lambda candles: {"completed_candles_only": True, "sample_size": len(candles)},
+    )
+    signal_reports = []
+
+    def fake_signal(symbol, market_report, generated_at=None):
+        signal_reports.append(market_report)
+        assert market_report["exchange"] == "binance"
+        assert market_report["fallback_used"] is False
+        assert market_report["market_observation"]["live_verified"] is True
+        assert len(market_report["timeframes"]) == 3
+        return {
+            "symbol": symbol,
+            "signal": "BUY",
+            "evidence": {"bullish": {"score": 92}},
+            "is_trading_signal": False,
+            "execution_enabled": False,
+        }
+
+    monkeypatch.setattr(main, "build_market_signal_report", fake_signal)
+
+    def fake_pipeline(candidates, fetch_timeframes, **kwargs):
+        rows = fetch_timeframes("BTCUSDT")
+        assert all(len(row["candles"]) == 200 for row in rows)
+        return {
+            "status": "completed",
+            "finished_at": "2026-12-26T00:00:00+00:00",
+            "accounting": {"signal_count": 0},
+            "results": [{
+                **candidate,
+                "technical_analysis": {
+                    "status": "ranked",
+                    "directional_research_bias": "bullish",
+                    "ranking_score": 90,
+                },
+            }],
+        }
+
+    monkeypatch.setattr(main, "analyze_liquidity_shortlist", fake_pipeline)
+    result = main.analyze_market_universe(
+        quote_asset="USDT",
+        min_quote_volume=1_000_000,
+        min_market_cap_usd=None,
+        max_deep_candidates=5,
+        universe_limit=10_000,
+    )
+
+    assert adapter.trade_calls == 1
+    assert len(signal_reports) == 1
+    assert result["decision"]["signal"] == "BUY"
+    assert result["decision"]["symbol"] == "BTCUSDT"
+    assert result["decision"]["conditional"] is True
+    assert result["decision"]["execution_enabled"] is False
+    assert result["final_verification"]["signal_count"] == 1
