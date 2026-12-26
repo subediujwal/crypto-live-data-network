@@ -394,7 +394,7 @@ def test_seven_day_hourly_horizon_requires_full_window(n, expected):
         assert item["value"] is None
 
 
-def test_seven_day_daily_is_insufficient_sample_not_history():
+def test_7d_1d_insufficient_sample_not_history():
     values = [100 + i + (i % 5) for i in range(41)]
     result = build_coin_comparison(
         market("ETHUSDT", values, interval="1d"),
@@ -530,3 +530,14 @@ def test_coin_research_rejects_unknown_slug_without_guessing(monkeypatch):
     assert response.status_code == 404
     assert response.json()["detail"]["reason"] == "unsupported_pair"
     assert calls == []
+
+
+def test_sub_twenty_pair_horizon_prioritizes_insufficient_sample_over_history():
+    result = build_coin_comparison(
+        market("ETHUSDT", [100, 101, 103], interval="1d"),
+        market("BTCUSDT", [200, 202, 206], interval="1d"),
+        interval="1d", now=NOW,
+    )
+    item = result["correlation_by_horizon"]["7d"]
+    assert item["sample_pairs"] == 2
+    assert item["status"] == "insufficient_sample"
