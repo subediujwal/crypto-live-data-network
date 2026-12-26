@@ -6,7 +6,6 @@ It does not fetch data, create orders, or claim public redistribution permission
 """
 from __future__ import annotations
 
-from copy import deepcopy
 from typing import Any
 
 from app.analysis.futures_candle_quality import validate_futures_candle_section
