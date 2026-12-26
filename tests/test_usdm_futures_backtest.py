@@ -102,6 +102,8 @@ def test_long_backtest_enters_next_bar_and_applies_fees_and_slippage(monkeypatch
     assert trade["net_pnl"] < trade["gross_pnl_after_slippage"]
     assert report["execution_assumptions"]["funding_costs_modelled"] is False
     assert report["performance_claim_allowed"] is False
+    assert report["strategy_validation_status"] == "insufficient_out_of_sample_trades"
+    assert report["out_of_sample"]["trade_count"] == 0
     assert report["trading_enabled"] is False
     assert report["orders_created"] is False
 
