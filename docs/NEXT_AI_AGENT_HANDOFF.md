@@ -1,3 +1,14 @@
+# Current continuation handoff — 2026-12-26 (Futures continuous scanner)
+
+- Feature branch: `feat/usdm-futures-continuous-scan-20261226`, stacked on PR #235 branch `fix/sqlite-corruption-recovery-20261226`. It must not be merged before PR #235 is approved and merged.
+- Adds a private-only, two-gate-protected `GET /api/v1/scanner/futures/cooldown` endpoint reading persisted provider key `binance_futures` without contacting Binance. Futures dashboard now supports one-click continuous scan with explicit Stop; it checks cooldown before queueing, then waits persisted cooldown + 60 seconds after completion before next scan. It stops on disabled gates, storage/cooldown errors, job failure or polling timeout; it never auto-starts on page load.
+- Fixes same-origin CSRF validation: exact same-origin `Origin` is now accepted, while unlisted cross-origin and cross-site requests remain rejected. The existing browser POST helper already includes `X-Requested-With: XMLHttpRequest`.
+- Exact code head `037854594a1a55290b93401d276e9cf4896034b9`: Actions Tests run `51963905141` passed — 663 backend, 6 skipped, 5 warnings; 53 coin comparison; 46 frontend; JS syntax passed. PostgreSQL migration run `51963895259` passed on code commit `4917f8717a26f2869d185ca904dbbc3ab4af2faf`; no schema changes in later commits.
+- Open/prepare a draft PR stacked on PR #235 after docs updates and verify exact final head. No merge/deploy without owner approval. Provider data-use gates remain disabled; no live scan or upstream request is verified.
+- Consolidated stale Futures PRs: #160/#170/#171/#172/#175/#199 closed as superseded by current main's existing private job scanner, dashboard, backtest and request-budget implementation. Keep PR #116 (private AI memory) blocked pending an owner-created private repository; do not put private memory in this intentionally public repo.
+
+---
+
 # Current continuation handoff — 2026-12-26 (verified SQLite recovery)
 
 - Draft PR #235: https://github.com/subediujwal/crypto-live-data-network/pull/235. Branch `fix/sqlite-corruption-recovery-20261226`, base `main`, exact verified code/documentation head `9a9bf32fa4a87382bf726b2c4e62f8fb9126e743` before this handoff-only update. PR is open, draft and mergeable.
