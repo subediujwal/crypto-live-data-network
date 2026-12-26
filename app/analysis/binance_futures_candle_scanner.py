@@ -87,6 +87,13 @@ class BinanceFuturesCandleScanner:
             section["requested_candles"] = self.candle_limit
             section["returned_candles"] = section.get("closed_candle_count", 0)
             section["interval"] = interval
+            if section.get("status") == "available" and section["returned_candles"] < self.candle_limit:
+                section["status"] = "partial"
+                section["error"] = {
+                    "message": "Fewer completed candles than requested; historical coverage is incomplete.",
+                    "requested_candles": self.candle_limit,
+                    "returned_candles": section["returned_candles"],
+                }
             return section
         except FuturesScanBudgetExceeded as exc:
             return {
@@ -216,6 +223,10 @@ class BinanceFuturesCandleScanner:
             section.get("status") == "available"
             for row in results for section in row["candles"].values()
         )
+        partial = sum(
+            section.get("status") == "partial"
+            for row in results for section in row["candles"].values()
+        )
         unavailable = sum(
             section.get("status") == "unavailable"
             for row in results for section in row["candles"].values()
@@ -226,13 +237,14 @@ class BinanceFuturesCandleScanner:
         )
         scan_status = (
             "complete" if completed == requested and not universe["coverage"]["is_partial"]
-            else "partial" if completed else "unavailable"
+            else "partial" if completed or partial else "unavailable"
         )
         sections["candles"] = {
             "status": scan_status,
             "intervals": list(self.INTERVALS),
             "requested_symbol_interval_pairs": requested,
             "completed_symbol_interval_pairs": completed,
+            "partial_symbol_interval_pairs": partial,
             "unavailable_symbol_interval_pairs": unavailable,
             "budget_skipped_symbol_interval_pairs": budget_skipped,
             "finality_reference": "binance_server_time",
