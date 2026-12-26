@@ -197,3 +197,22 @@ def test_point_in_time_signal_is_unchanged_by_future_candle_mutations():
     assert mutated["status"] == baseline["status"]
     assert mutated.get("evidence") == baseline.get("evidence")
     assert mutated["atr_14"] == baseline["atr_14"]
+
+
+
+def test_short_target_trade_has_positive_short_side_pnl(monkeypatch):
+    symbol, btc = _market_data()
+    symbol["15m"][201]["high"] = 101.0
+    symbol["15m"][201]["low"] = 90.0
+
+    def signal_at(index, *args, **kwargs):
+        if index == 200:
+            return {"status": "candidate", "signal": "SELL", "atr_14": 2.0, "reasons": ["test_short_target"]}
+        return {"status": "wait", "signal": "WAIT", "atr_14": None, "reasons": []}
+
+    monkeypatch.setattr(backtest, "_point_in_time_signal", signal_at)
+    report = backtest.run_usdm_futures_backtest("ETHUSDT", symbol, btc)
+    trade = report["trades"][0]
+    assert trade["side"] == "short"
+    assert trade["exit_reason"] == "target"
+    assert trade["net_pnl"] > 0
