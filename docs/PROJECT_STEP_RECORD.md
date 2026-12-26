@@ -1713,3 +1713,11 @@ Known gaps:
 - `.env`, `.env.production`, and `.env.local` are not tracked on main; `.gitignore` excludes `.env*` except `.env.example`.
 - This is not a complete secret-scanning or git-history audit and does not prove that no credentials were ever committed. Do not publish real credentials; rotate any value that may have been exposed.
 - The existing public dashboard setting is separate from repository visibility. Confirm whether the intended state is a public dashboard with a private GitHub repository before changing either.
+
+
+### 2026-12-26 — Binance cooldown and scanner auto-loop audit
+
+- The current-main Binance adapter parses Retry-After as seconds or an HTTP date and persists provider cooldown state through the scan-job store, so a Render restart does not simply erase the cooldown.
+- When Retry-After is absent, conservative defaults are 120 seconds for HTTP 418, 60 seconds for 429, and 300 seconds for 403/451. Requests are suppressed while a provider cooldown is active.
+- The scanner's opt-in automatic loop waits until the provider cooldown ends plus an additional 60-second safety buffer, has a Stop control, and pauses rather than retrying when cooldown state cannot be verified.
+- This is source/test-verified in the current integration branch; no live Binance request or production cooldown timing was tested. These are retry-safety controls, not a guarantee that Binance will unblock the Render IP.
