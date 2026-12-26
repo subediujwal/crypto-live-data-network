@@ -254,3 +254,6 @@ def test_openapi_exposes_typed_public_response_contracts():
     for path in ("/api/v1/health", "/api/v1/data-quality", "/api/v1/coin-research/{coin_id}", "/api/v1/coin-comparison/{coin_id}/bitcoin"):
         response_schema = paths[path]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
         assert "$ref" in response_schema
+    comparison_model = schema["components"]["schemas"]["CoinComparisonResponse"]
+    assert {"relative_returns", "correlation_by_horizon", "relative_strength", "identity_mapping_verified"} <= set(comparison_model["properties"])
+    assert comparison_model.get("additionalProperties") is False
