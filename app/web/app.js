@@ -708,7 +708,9 @@ function futuresScanTimeframeSummary(row){
   const timeframe=timeframes[interval]||{};
   const quality=timeframe.quality_report?.status||"unavailable";
   const freshness=timeframe.freshness?.status||"unavailable";
-  return interval.toUpperCase()+" "+quality+"/"+freshness;
+  const ageMs=timeframe.freshness?.age_ms;
+  const ageLabel=typeof ageMs==="number"&&Number.isFinite(ageMs)?" "+Math.max(0,Math.round(ageMs/60000))+"m":" age n/a";
+  return interval.toUpperCase()+" "+quality+"/"+freshness+ageLabel;
  }).join(" · ");
 }
 
