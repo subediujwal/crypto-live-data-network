@@ -6,7 +6,7 @@ They emit no orders, entry prices, stops, targets, leverage, or position sizing.
 from __future__ import annotations
 import math
 
-RULESET_VERSION="usdm-mtf-candidate-v1"
+RULESET_VERSION="usdm-mtf-candidate-v2"
 REQUIRED_TIMEFRAMES=("15m","1h","4h")
 THRESHOLDS={
  "relative_volume_min":1.2,
@@ -37,8 +37,15 @@ def _snapshot(timeframes):
         }
     return result
 
-def evaluate_futures_research_signal(timeframes: dict) -> dict:
-    """Return BUY/SELL only when all three timeframes pass explicit rules."""
+def evaluate_futures_research_signal(timeframes: dict, *, symbol: str | None = None, benchmark_symbol: str = "BTCUSDT") -> dict:
+    """Return BUY/SELL only when all three timeframes pass explicit rules.
+
+    When the evaluated symbol is the benchmark itself, relative strength versus
+    that same symbol is mathematically zero and is not a directional filter.
+    """
+    normalized_symbol = str(symbol or "").strip().upper()
+    normalized_benchmark = str(benchmark_symbol or "BTCUSDT").strip().upper()
+    is_benchmark_self_comparison = bool(normalized_symbol and normalized_symbol == normalized_benchmark)
     base={"ruleset_version":RULESET_VERSION,"signal":"WAIT","signal_eligible":False,
           "status":"unavailable","reasons":[],"thresholds":THRESHOLDS,
           "trading_enabled":False,"orders_created":False}
@@ -81,22 +88,34 @@ def evaluate_futures_research_signal(timeframes: dict) -> dict:
     long_ok=long_ok and bullish_trend("15m")
     long_ok=long_ok and THRESHOLDS["long"]["rsi_15m"][0] <= evidence["15m"]["rsi14"] <= THRESHOLDS["long"]["rsi_15m"][1]
     long_ok=long_ok and evidence["15m"]["relative_volume"] >= THRESHOLDS["relative_volume_min"]
-    long_ok=long_ok and all(evidence[tf]["btc_relative_return_pct_points"]>0 for tf in ("1h","4h"))
+    long_ok=long_ok and (is_benchmark_self_comparison or all(evidence[tf]["btc_relative_return_pct_points"]>0 for tf in ("1h","4h")))
 
     short_ok=all(bearish_trend(tf) for tf in ("1h","4h"))
     short_ok=short_ok and all(THRESHOLDS["short"]["rsi_htf"][0] <= evidence[tf]["rsi14"] <= THRESHOLDS["short"]["rsi_htf"][1] for tf in ("1h","4h"))
     short_ok=short_ok and bearish_trend("15m")
     short_ok=short_ok and THRESHOLDS["short"]["rsi_15m"][0] <= evidence["15m"]["rsi14"] <= THRESHOLDS["short"]["rsi_15m"][1]
     short_ok=short_ok and evidence["15m"]["relative_volume"] >= THRESHOLDS["relative_volume_min"]
-    short_ok=short_ok and all(evidence[tf]["btc_relative_return_pct_points"]<0 for tf in ("1h","4h"))
+    short_ok=short_ok and (is_benchmark_self_comparison or all(evidence[tf]["btc_relative_return_pct_points"]<0 for tf in ("1h","4h")))
 
     base["evidence"]=evidence
+    base["benchmark_comparison"] = {
+        "symbol": normalized_symbol or None,
+        "benchmark_symbol": normalized_benchmark,
+        "is_self_comparison": is_benchmark_self_comparison,
+        "relative_strength_filter_applied": not is_benchmark_self_comparison,
+    }
+    if is_benchmark_self_comparison:
+        relative_strength_reason = "benchmark_self_comparison_skipped"
+    else:
+        relative_strength_reason = None
     if long_ok and not short_ok:
-        base.update({"signal":"BUY","signal_eligible":True,"status":"candidate",
-                     "reasons":["15m_1h_4h_bullish_alignment","momentum_confirmed","relative_volume_confirmed","btc_relative_strength_positive"]})
+        reasons=["15m_1h_4h_bullish_alignment","momentum_confirmed","relative_volume_confirmed"]
+        reasons.append(relative_strength_reason or "btc_relative_strength_positive")
+        base.update({"signal":"BUY","signal_eligible":True,"status":"candidate","reasons":reasons})
     elif short_ok and not long_ok:
-        base.update({"signal":"SELL","signal_eligible":True,"status":"candidate",
-                     "reasons":["15m_1h_4h_bearish_alignment","momentum_confirmed","relative_volume_confirmed","btc_relative_strength_negative"]})
+        reasons=["15m_1h_4h_bearish_alignment","momentum_confirmed","relative_volume_confirmed"]
+        reasons.append(relative_strength_reason or "btc_relative_strength_negative")
+        base.update({"signal":"SELL","signal_eligible":True,"status":"candidate","reasons":reasons})
     else:
         base["status"]="wait"
         base["reasons"]=["no_complete_directional_setup"]
