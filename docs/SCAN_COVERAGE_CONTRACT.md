@@ -25,7 +25,9 @@ The scanner must report counts as measured funnel stages, not marketing claims. 
     "8_passed_final_verification": {"count": null, "fresh_refetch": true, "verification_exchange": "binance_spot", "measured_at": null},
     "9_eligible_research_setups": {"count": null, "eligibility_gate": "signal_eligible_true", "measured_at": null}
   },
-  "signals": {"BUY": null, "SELL": null, "HOLD": null, "NO_TRADE": null, "INSUFFICIENT_DATA": null},\n  "decision_denominator": 0,\n  "decision_scope": "final decision stage not run",
+  "signals": {"BUY": null, "SELL": null, "HOLD": null, "NO_TRADE": null, "INSUFFICIENT_DATA": null},
+  "decision_denominator": 0,
+  "decision_scope": "final decision stage not run",
   "request_budget": {"used": null, "limit": null, "weight_used": null, "weight_limit_per_min": null},
   "duration_ms": null
 }
@@ -33,7 +35,17 @@ The scanner must report counts as measured funnel stages, not marketing claims. 
 
 Nulls above are intentionally unknown/unmeasured values, not zero. The live scanner has not been run; CI fixtures verify accounting logic only.
 
-## Implemented measurement semantics\n\n- Stage 1 is raw CoinLore catalogue rows; stage 2 is the validated unique identity count after invalid rows and duplicate IDs are reconciled.\n- Stage 3 counts unique non-ambiguous asset symbols with a matching Binance Spot TRADING market for the selected quote asset. Stage 4 counts unique fresh identities with a valid market and matching ticker.\n- Stage 5 counts unique assets passing positive last-price, quote-volume and optional market-cap thresholds. If multiple venue pairs map to one asset, the highest-liquidity pair is retained for downstream analysis; pair and unique-asset counts are separately retained.\n- Stage 6 requires all three timeframes to have at least 200 validated completed candles. Stage 7 requires a recorded technical result with validated data. Stage 8 requires a successful independent same-venue candle refetch, fresh trade, and valid conditional scenario. Stage 9 requires `signal_eligible is True`; the current scanner deliberately emits false, so eligible research setups remain zero.\n- `signals` summarizes one aggregate decision across up to three final-verification candidates. `decision_denominator` and `decision_scope` make clear it is not a per-asset signal tally.\n- Request-weight and budget fields remain null until measured from provider response headers or a documented estimator.\n- First-pass scan responses set stages 6–9 to null; full analyze/job responses emit measured counts. Job results include the job ID when available, but local SQLite state is only durable on a configured persistent volume.\n\n## Enforcement rules
+## Implemented measurement semantics
+
+- Stage 1 is raw CoinLore catalogue rows; stage 2 is the validated unique identity count after invalid rows and duplicate IDs are reconciled.
+- Stage 3 counts unique non-ambiguous asset symbols with a matching Binance Spot TRADING market for the selected quote asset. Stage 4 counts unique fresh identities with a valid market and matching ticker.
+- Stage 5 counts unique assets passing positive last-price, quote-volume and optional market-cap thresholds. If multiple venue pairs map to one asset, the highest-liquidity pair is retained for downstream analysis; pair and unique-asset counts are separately retained.
+- Stage 6 requires all three timeframes to have at least 200 validated completed candles. Stage 7 requires a recorded technical result with validated data. Stage 8 requires a successful independent same-venue candle refetch, fresh trade, and valid conditional scenario. Stage 9 requires `signal_eligible is True`; the current scanner deliberately emits false, so eligible research setups remain zero.
+- `signals` summarizes one aggregate decision across up to three final-verification candidates. `decision_denominator` and `decision_scope` make clear it is not a per-asset signal tally.
+- Request-weight and budget fields remain null until measured from provider response headers or a documented estimator.
+- First-pass scan responses set stages 6–9 to null; full analyze/job responses emit measured counts. Job results include the job ID when available, but local SQLite state is only durable on a configured persistent volume.
+
+## Enforcement rules
 
 1. Each stage count must be a non-negative integer; booleans are invalid.
 2. Counts must be monotonically non-increasing from stage 1 through stage 9.
