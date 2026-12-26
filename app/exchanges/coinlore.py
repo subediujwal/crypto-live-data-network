@@ -111,8 +111,8 @@ class CoinLoreAdapter:
             }
 
     def start_background_refresh(self, *, force: bool = False) -> dict:
-        require_provider_data_use("coinlore", CoinLoreDataError)
         """Start one daemon refresh without holding the HTTP request open for ~100 seconds."""
+        require_provider_data_use("coinlore", CoinLoreDataError)
         current = self.refresh_status()
         if current["status"] == "ready":
             return current
@@ -208,8 +208,8 @@ class CoinLoreAdapter:
             raise CoinLoreDataError("Unable to reach the CoinLore API.") from exc
 
     def _request_json(self, url: str):
-        require_provider_data_use("coinlore", CoinLoreDataError)
         """Serialize all CoinLore calls and observe its approximately 1 req/sec fair-use guidance."""
+        require_provider_data_use("coinlore", CoinLoreDataError)
         with self._request_lock:
             now = time.monotonic()
             elapsed = now - self._last_request_started
@@ -244,8 +244,8 @@ class CoinLoreAdapter:
         return payload
 
     def get_asset_catalogue(self) -> dict:
-        require_provider_data_use("coinlore", CoinLoreDataError)
         """Return the complete lightweight asset identity catalogue without fetching quotes."""
+        require_provider_data_use("coinlore", CoinLoreDataError)
         with self._directory_lock:
             now = time.monotonic()
             cached = self._directory_assets_cache
@@ -336,8 +336,8 @@ class CoinLoreAdapter:
             }
 
     def get_directory(self, *, search: str = "", page: int = 1, limit: int = 50) -> dict:
-        require_provider_data_use("coinlore", CoinLoreDataError)
         """Return a keyless global asset directory, using CoinLore search or its lightweight asset list."""
+        require_provider_data_use("coinlore", CoinLoreDataError)
         if not isinstance(page, int) or isinstance(page, bool) or page < 1:
             raise ValueError("page must be at least 1")
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 100:
@@ -621,13 +621,13 @@ class CoinLoreAdapter:
             }
 
     def resolve_directory_identity(self, *, symbol: str, name: str) -> dict:
-        require_provider_data_use("coinlore", CoinLoreDataError)
         """Resolve a provider row against the complete cached CoinLore ID/name/symbol catalogue.
 
         This intentionally avoids the 20-result text-search endpoint. The full
         asset list is cached for 24 hours by get_directory(); quote enrichment
         for one row is sufficient to initialize that identity snapshot.
         """
+        require_provider_data_use("coinlore", CoinLoreDataError)
         if not isinstance(symbol, str) or not symbol.strip() or len(symbol) > 32:
             raise ValueError("symbol must be a non-empty string of at most 32 characters")
         if not isinstance(name, str) or not name.strip() or len(name) > 160:
@@ -674,8 +674,8 @@ class CoinLoreAdapter:
         }
 
     def get_coin_research(self, coin_id: str) -> dict:
-        require_provider_data_use("coinlore", CoinLoreDataError)
         """Return available profile, market, social, historical and analysis fields for one CoinLore asset."""
+        require_provider_data_use("coinlore", CoinLoreDataError)
         if not isinstance(coin_id, str) or not coin_id.isdigit() or len(coin_id) > 20:
             raise CoinLoreDataError("CoinLore asset ID must be a numeric provider ID.")
 
@@ -822,8 +822,8 @@ class CoinLoreAdapter:
         return value
 
     def get_cached_top_market_cap(self) -> dict | None:
-        require_provider_data_use("coinlore", CoinLoreDataError)
         """Return a complete, unexpired snapshot without waiting for or starting provider work."""
+        require_provider_data_use("coinlore", CoinLoreDataError)
         cached = self._cache
         if cached is None:
             return None
