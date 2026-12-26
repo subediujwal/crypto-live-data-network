@@ -1413,7 +1413,7 @@ async function startWholeMarketScan(options={}){
  scannerRequestBusy=true;
  if(button){button.disabled=true;button.textContent="Starting scan…";button.hidden=true;}
  scannerSetStatus("REQUESTING SCAN");
- scannerMessage("Submitting a private scan request. No provider call is made until the API accepts the job.");
+ scannerMessage("Submitting an owner-authenticated scan request. No provider call is made until the API accepts the job.");
  try{
   const query=new URLSearchParams({
    quote_asset:"USDT",
@@ -1448,10 +1448,11 @@ async function startWholeMarketScan(options={}){
     scannerMessage("The scan start limit was reached. The Start button will return after the cooldown. No scan coverage is claimed.");
    }
   }else{
-   scannerSetStatus(error.status===404?"PRIVATE MODE REQUIRED":error.status===503?"PROVIDER ACCESS DISABLED":"REQUEST FAILED");
+   const presentation=scannerLoadErrorPresentation(error);
+   scannerSetStatus(presentation.status);
    scannerMessage(error.message+" No scan coverage is claimed.");
    if(scannerAutoLoopEnabled){
-    if([401,403,404,503].includes(error.status))stopScannerAutoLoop("Automatic scanning paused because access or provider availability is not ready. Fix the issue before starting again.");
+    if([401,403,404,451,503].includes(error.status))stopScannerAutoLoop("Automatic scanning paused because access or provider availability is not ready. Fix the issue before starting again.");
     else scheduleNextScannerCycle(0,null);
    }
   }
