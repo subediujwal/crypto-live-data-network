@@ -339,3 +339,52 @@ def test_six_successful_owner_logins_do_not_trigger_failed_login_throttle(monkey
 
     with main._SCANNER_LOGIN_LOCK:
         assert not main._SCANNER_LOGIN_ATTEMPTS
+
+
+def test_owner_session_cookie_is_not_secure_only_in_explicit_local_development(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "development")
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setenv("SCANNER_SESSION_SECRET", SESSION_SECRET)
+    monkeypatch.setenv("SCANNER_OWNER_PASSWORD", OWNER_PASSWORD)
+    with TestClient(main.app, base_url="http://testserver") as client:
+        response = client.post(
+            "/api/v1/scanner/auth/login",
+            json={"password": OWNER_PASSWORD},
+            headers={
+                "Origin": "http://testserver",
+                "X-Requested-With": "XMLHttpRequest",
+            },
+        )
+    assert response.status_code == 200
+    cookie_header = response.headers.get("set-cookie", "").lower()
+    assert "httponly" in cookie_header
+    assert "samesite=strict" in cookie_header
+    assert "secure" not in cookie_header
+
+
+def test_login_throttle_ignores_untrusted_forwarded_for_headers(monkeypatch):
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setenv("SCANNER_SESSION_SECRET", SESSION_SECRET)
+    monkeypatch.setenv("SCANNER_OWNER_PASSWORD", OWNER_PASSWORD)
+    with main._SCANNER_LOGIN_LOCK:
+        main._SCANNER_LOGIN_ATTEMPTS.clear()
+
+    with TestClient(main.app, base_url="https://testserver") as client:
+        base_headers = {
+            "Origin": "https://testserver",
+            "X-Requested-With": "XMLHttpRequest",
+        }
+        for index in range(5):
+            response = client.post(
+                "/api/v1/scanner/auth/login",
+                json={"password": "incorrect-owner-password"},
+                headers={**base_headers, "X-Forwarded-For": f"198.51.100.{index + 1}"},
+            )
+            assert response.status_code == 401
+        limited = client.post(
+            "/api/v1/scanner/auth/login",
+            json={"password": "incorrect-owner-password"},
+            headers={**base_headers, "X-Forwarded-For": "203.0.113.99"},
+        )
+        assert limited.status_code == 429
