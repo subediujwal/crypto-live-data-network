@@ -175,3 +175,21 @@ def test_analyst_report_budget_is_private_only_and_bounded():
     assert rule.limit == 3
     assert rule.window_seconds == 60
     assert rule.private_only is True
+
+
+@pytest.mark.parametrize("path", [
+    "/api/v1/candles/BTCUSDT",
+    "/api/v1/candles/coinbase/BTC-USD",
+    "/api/v1/candles/bybit/BTCUSDT",
+    "/api/v1/prices/BTCUSDT",
+    "/api/v1/stats/24h/binance/BTCUSDT",
+    "/api/v1/last-trade/binance/BTCUSDT",
+    "/api/v1/last-trade/coinbase/BTC-USD",
+    "/api/v1/market/bybit/BTCUSDT",
+    "/api/v1/market/kraken/XBTUSD",
+])
+def test_direct_provider_routes_share_the_market_data_budget(path):
+    middleware = GlobalRequestBudgetMiddleware(_app())
+    rule = middleware._rule_for(path, "GET")
+    assert rule is not None
+    assert (rule.name, rule.limit, rule.window_seconds) == ("market-data", 120, 60)
