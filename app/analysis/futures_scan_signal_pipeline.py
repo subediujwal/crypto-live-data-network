@@ -209,6 +209,6 @@ def build_usdm_futures_signal_report(
             "A directional result requires independently valid asset and BTC benchmark candle-quality reports for 15m, 1h and 4h.",
             "The ruleset is provisional and has not been validated for profitability.",
             "The upstream scanner's live_verified flag remains false; mocked data or successful unit tests do not prove live provider access.",
-            "This module is not exposed through an API route and does not grant public display, redistribution or AI-processing rights.",
+            "This pipeline is exposed only through the explicitly gated private USD-M Futures scan job route; that route does not grant public display, redistribution or AI-processing rights.",
         ],
     }
