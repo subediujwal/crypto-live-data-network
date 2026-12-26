@@ -8,10 +8,11 @@ Date: 26 December 2026.
 - BUY and SELL alignment, conflicting timeframe WAIT, weak aggregate volume WAIT, breakout conflict veto, provider UNAVAILABLE and INSUFFICIENT_DATA fallbacks.
 - Full mocked scan flow, cache key scoping and no per-symbol funding/OI enrichment.
 - HTTP 403/418/429/451 restrictions stop further provider requests without rotation.
-- API default-disabled behavior, owner Basic authentication, scan schema and hard limit.
-- Frontend manual-trigger behavior, coverage/failure metrics, score components, ticker freshness, indicator conflicts and candlestick navigation.
+- API disabled-by-default behavior, dedicated Futures provider flag, owner Basic authentication, scan schema and hard limit.
+- Frontend manual-trigger behavior, coverage/failure metrics, score components, ticker freshness and source timestamps, indicator conflicts and candlestick navigation.
 
-## CI evidence
-Previous pre-rebase commit `77480f4e10d4c919b9c5b3c13cd28a65ee8253b9` passed GitHub Actions run `51909909882` with 377 backend tests and frontend regression checks. This branch has now been reconciled with the newer main branch at `4bd07062b2f47351587eac12f6add259e9067eb0`; exact-head CI on the rebased implementation is required before release readiness can be claimed.
+## Exact-head CI evidence
+- Commit `05cd1733d6e9a584f76a92411711b3fb2b01ddef`, GitHub Actions run `51910905968`: **474 backend tests passed**, **53 coin-comparison regression tests passed**, frontend JavaScript syntax checks passed, and frontend market-data regressions passed.
+- The immediately preceding run failed one owner-auth test because it still set the old global Spot data flag; the test now uses the dedicated Futures flag and verifies the flags are independent.
 
 Mocked tests do not establish Binance availability or production freshness. Written data-hosting permission and a real provider-backed scan remain separate release gates.

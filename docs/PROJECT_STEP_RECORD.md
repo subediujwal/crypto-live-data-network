@@ -1618,3 +1618,8 @@ Known gaps:
 ## 2026-12-26 — CI correction for dedicated provider gate
 - The first exact-head run caught one test still setting the old global Spot flag instead of the dedicated Futures flag. Updated the test to exercise the separate provider gate and added a regression asserting that scanner enablement alone cannot activate Binance Futures requests.
 - Previous run: 472 passed, 1 failed; rerun required.
+
+## 2026-12-26 — exact-head CI verification
+- Rebased feature branch against current main `9e29acc9d7917cc9fffbfa9d254f1997532821a8`; current branch is ahead by feature commits and not behind main.
+- Exact-head commit `05cd1733d6e9a584f76a92411711b3fb2b01ddef`, GitHub Actions run `51910905968`: 474 backend tests, 53 coin-comparison regressions, frontend syntax and frontend market-data regression steps all passed.
+- Provider access remains disabled by default; no real Binance scan or production deployment is claimed.
