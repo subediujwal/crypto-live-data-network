@@ -25,8 +25,7 @@ class BinanceFuturesCandleScanner:
     SERVER_TIME_WEIGHT = 1
     EXCHANGE_INFO_WEIGHT = 1
     ALL_TICKERS_WEIGHT = 40
-    KLINE_WEIGHT = 1
-    DEFAULT_REQUEST_WEIGHT_BUDGET = 120
+    DEFAULT_REQUEST_WEIGHT_BUDGET = 342
     DEFAULT_MAX_PAIRS = 50
     MAX_PAIRS = 100
     INTERVALS = ("15m", "1h", "4h")
@@ -34,8 +33,11 @@ class BinanceFuturesCandleScanner:
     def __init__(self, adapter, *, request_weight_budget: int = DEFAULT_REQUEST_WEIGHT_BUDGET,
                  max_pairs: int = DEFAULT_MAX_PAIRS, candle_limit: int = 100,
                  max_ticker_age_ms: int = 90_000):
-        if isinstance(request_weight_budget, bool) or not isinstance(request_weight_budget, int) or request_weight_budget < 43:
-            raise ValueError("request_weight_budget must be an integer of at least 43.")
+        if isinstance(request_weight_budget, bool) or not isinstance(request_weight_budget, int):
+            raise ValueError("request_weight_budget must be an integer.")
+        minimum_budget = self.SERVER_TIME_WEIGHT + self.EXCHANGE_INFO_WEIGHT + self.ALL_TICKERS_WEIGHT + self._kline_weight(candle_limit + 1)
+        if request_weight_budget < minimum_budget:
+            raise ValueError(f"request_weight_budget must be at least {minimum_budget} for discovery plus one kline request.")
         if isinstance(max_pairs, bool) or not isinstance(max_pairs, int) or not 1 <= max_pairs <= self.MAX_PAIRS:
             raise ValueError(f"max_pairs must be between 1 and {self.MAX_PAIRS}.")
         if isinstance(candle_limit, bool) or not isinstance(candle_limit, int) or not 30 <= candle_limit <= 499:
@@ -46,9 +48,23 @@ class BinanceFuturesCandleScanner:
         self.request_weight_budget = request_weight_budget
         self.max_pairs = max_pairs
         self.candle_limit = candle_limit
+        self.kline_weight = self._kline_weight(candle_limit + 1)
         self.max_ticker_age_ms = max_ticker_age_ms
         self._weight_used = 0
         self._budget_lock = threading.Lock()
+
+    @staticmethod
+    def _kline_weight(limit: int) -> int:
+        """Binance USD-M /fapi/v1/klines weight bands by requested LIMIT."""
+        if limit < 1:
+            raise ValueError("Kline limit must be positive.")
+        if limit < 100:
+            return 1
+        if limit < 500:
+            return 2
+        if limit <= 1000:
+            return 5
+        return 10
 
     def _get_json(self, path: str, params: dict | None, weight: int, *, on_reserved=None):
         with self._budget_lock:
@@ -89,7 +105,7 @@ class BinanceFuturesCandleScanner:
             payload, url = self._get_json(
                 "/fapi/v1/klines",
                 {"symbol": symbol, "interval": interval, "limit": self.candle_limit + 1},
-                self.KLINE_WEIGHT,
+                self.kline_weight,
                 on_reserved=on_reserved,
             )
             received_at = datetime.now(timezone.utc).isoformat()
