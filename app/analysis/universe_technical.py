@@ -13,6 +13,7 @@ import math
 from typing import Any, Iterable
 
 from app.analysis.indicators import analyze_candles, ema
+from app.analysis.relative_strength import calculate_relative_strength
 
 TIMEFRAME_MS = {"15m": 900_000, "1h": 3_600_000, "4h": 14_400_000, "1d": 86_400_000}
 TIMEFRAMES = ("15m", "1h", "4h", "1d")
@@ -260,6 +261,7 @@ def analyze_universe_candidate(
     *,
     asset: dict | None = None,
     quote_volume_24h: Any,
+    benchmark_timeframes: Iterable[dict] | None = None,
     generated_at: str | None = None,
     min_quote_volume: float = 1_000_000.0,
     max_receipt_age_ms: int = MAX_RECEIPT_AGE_MS,
@@ -291,6 +293,8 @@ def analyze_universe_candidate(
         liquidity_reason = None
 
     rows = list(timeframe_rows or [])
+    benchmark_rows = list(benchmark_timeframes or [])
+    relative_strength = calculate_relative_strength(rows, benchmark_rows, timeframes=TIMEFRAMES)
     by_interval: dict[str, dict] = {}
     duplicates: set[str] = set()
     for row in rows:
@@ -355,6 +359,8 @@ def analyze_universe_candidate(
             "analysis": metrics,
         }
 
+    if relative_strength.get("status") != "complete":
+        hold_reasons.append("BTC relative-strength comparison is incomplete or not timestamp-aligned.")
     if liquidity_reason:
         hold_reasons.append(liquidity_reason)
     if liquidity is not None and liquidity > 0 and liquidity < minimum_liquidity:
@@ -393,6 +399,13 @@ def analyze_universe_candidate(
     mtf_bull = bullish_agreement / len(TIMEFRAMES) * 100
     mtf_bear = bearish_agreement / len(TIMEFRAMES) * 100
     volume_score = sum(value["volume_score"] for value in analyses.values()) / len(TIMEFRAMES)
+    relative_values = [relative_strength["timeframes"][tf]["relative_performance_pct"] for tf in TIMEFRAMES]
+    relative_mean = sum(relative_values) / len(relative_values)
+    relative_bull = _clamp(50.0 + relative_mean * 5.0)
+    relative_bear = 100.0 - relative_bull
+    structure_directions = [value["market_structure"] for value in analyses.values()]
+    structure_bull = sum(value == "higher_highs_higher_lows" for value in structure_directions) / len(TIMEFRAMES) * 100.0
+    structure_bear = sum(value == "lower_highs_lower_lows" for value in structure_directions) / len(TIMEFRAMES) * 100.0
     volatility_score = sum(value["volatility_score"] for value in analyses.values()) / len(TIMEFRAMES)
     liquidity_score = (
         0.0 if liquidity is None or liquidity < minimum_liquidity
@@ -406,21 +419,21 @@ def analyze_universe_candidate(
 
     weights = {
         "trend": 0.20,
-        "momentum": 0.20,
-        "volume": 0.10,
-        "liquidity": 0.10,
+        "momentum": 0.15,
+        "relative_strength_vs_btc": 0.20,
+        "volume": 0.15,
+        "market_structure": 0.15,
         "volatility": 0.10,
-        "multi_timeframe_agreement": 0.20,
-        "data_quality": 0.10,
+        "data_quality": 0.05,
     }
     def score(direction: str) -> dict:
         values = {
             "trend": trend_bull if direction == "bullish" else trend_bear,
             "momentum": momentum_bull if direction == "bullish" else momentum_bear,
+            "relative_strength_vs_btc": relative_bull if direction == "bullish" else relative_bear,
             "volume": volume_score,
-            "liquidity": liquidity_score,
+            "market_structure": structure_bull if direction == "bullish" else structure_bear,
             "volatility": volatility_score,
-            "multi_timeframe_agreement": mtf_bull if direction == "bullish" else mtf_bear,
             "data_quality": data_quality_score,
         }
         points = {key: round(value * weights[key], 2) for key, value in values.items()}
@@ -470,6 +483,7 @@ def analyze_universe_candidate(
         "ranking_score": ranking_score,
         "score_type": "transparent_weighted_research_score_not_probability",
         "scores": {"bullish": bullish, "bearish": bearish, "score_delta": round(score_delta, 2)},
+        "relative_strength_vs_btc": relative_strength,
         "data_quality_score": data_quality_score,
         "timeframes": timeframe_results,
         "liquidity": {
