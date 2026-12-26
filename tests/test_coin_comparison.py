@@ -188,7 +188,11 @@ def test_api_response_schema_and_unique_identity(monkeypatch):
     def candles(pair, interval, limit, *, server_time_ms):
         return market(pair, [100+i if pair == "ETHUSDT" else 200+i for i in range(30)], interval=interval)
     monkeypatch.setattr(main.coinlore_adapter, "get_coin_research", research)
-    monkeypatch.setattr(main.coinlore_adapter, "get_directory", lambda **kwargs: (_ for _ in ()).throw(AssertionError("text search must not be used for identity verification")))
+    monkeypatch.setattr(main.coinlore_adapter, "get_directory", lambda **kwargs: (
+        {"coins": [{"id": "90", "symbol": "BTC", "name": "Bitcoin"}]}
+        if kwargs.get("search") == "90"
+        else (_ for _ in ()).throw(AssertionError("ticker text search must not be used for identity verification"))
+    ))
     monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda **kwargs: int(NOW.timestamp() * 1000))
     monkeypatch.setattr(main.binance_adapter, "get_klines", candles)
     response = TestClient(main.app).get("/api/v1/coin-comparison/1027/bitcoin?interval=1h")
