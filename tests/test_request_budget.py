@@ -175,3 +175,14 @@ def test_analyst_report_budget_is_private_only_and_bounded():
     assert rule.limit == 3
     assert rule.window_seconds == 60
     assert rule.private_only is True
+
+
+def test_coin_comparison_endpoint_has_a_shared_process_budget():
+    from app.request_budget import DEFAULT_GLOBAL_REQUEST_BUDGETS
+
+    rule = next(rule for rule in DEFAULT_GLOBAL_REQUEST_BUDGETS if rule.name == "coin-comparison")
+    assert rule.path == "/api/v1/coin-comparison/"
+    assert rule.limit == 12
+    assert rule.window_seconds == 60
+    assert rule.matches("/api/v1/coin-comparison/1027/bitcoin", "GET")
+    assert not rule.matches("/api/v1/coin-comparison/1027/bitcoin", "POST")
