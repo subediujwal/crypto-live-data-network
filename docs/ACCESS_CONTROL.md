@@ -41,7 +41,7 @@ The inspected Render service currently has:
 - no verified `APP_ACCESS_MODE=private` configuration;
 - automatic deployment disabled.
 
-Therefore the current hosted service remains publicly reachable. The GitHub repository being private does not make the Render service private.
+Therefore the current hosted service remains publicly reachable. The GitHub project repository is currently public; in any case, repository visibility does not make the Render service private.
 
 ## Encrypted private AI memory
 
