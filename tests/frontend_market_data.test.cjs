@@ -647,6 +647,7 @@ test("USD-M Futures scanner repeats after persisted provider cooldown plus 60 se
   assert.match(html, /Start continuous USD-M scan/);
   assert.match(html, /id="futures-scan-stop"/);
   assert.match(source, /FUTURES_SCAN_AUTO_LOOP_BUFFER_SECONDS=60/);
+  assert.match(source, /"X-Requested-With":"XMLHttpRequest"/);
   assert.match(source, /\/api\/v1\/scanner\/futures\/cooldown/);
   assert.match(source, /function scheduleNextFuturesScanCycle/);
   assert.match(source, /function stopFuturesScanAutoLoop/);
