@@ -68,3 +68,9 @@ def test_input_is_not_mutated():
 def test_non_object_input_fails_closed():
     r=evaluate_futures_research_signal(None)
     assert r["signal"]=="WAIT" and r["status"]=="unavailable"
+
+def test_malformed_nested_indicator_fails_closed():
+    data=setup(); data["15m"]["indicators"]["macd"]=None
+    r=evaluate_futures_research_signal(data)
+    assert r["status"]=="unavailable"
+    assert "15m_required_indicator_missing" in r["reasons"]
