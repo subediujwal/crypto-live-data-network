@@ -1,4 +1,5 @@
 import json
+import time
 
 import pytest
 
@@ -382,3 +383,67 @@ def test_binance_request_pacing_can_be_disabled_for_deterministic_adapters():
     adapter.get_price("BTCUSDT")
     adapter.get_price("BTCUSDT")
     assert len(calls) == 2
+
+
+def test_spot_rate_limit_cooldown_is_persisted_and_reloaded():
+    class CooldownStore:
+        def __init__(self):
+            self.state = None
+
+        def get_provider_cooldown(self, provider):
+            assert provider == "binance"
+            return self.state
+
+        def set_provider_cooldown(self, provider, cooldown_until_ms, status_code, reason):
+            assert provider == "binance"
+            self.state = {
+                "provider": provider,
+                "cooldown_until_ms": cooldown_until_ms,
+                "status_code": status_code,
+                "reason": reason,
+            }
+
+    store = CooldownStore()
+    calls = []
+
+    def blocked_http_get(url, timeout):
+        calls.append(url)
+        raise ExchangeDataError(
+            "Binance temporary IP restriction",
+            status_code=418,
+            retry_after="120",
+        )
+
+    first = BinanceSpotAdapter(http_get=blocked_http_get)
+    first.configure_cooldown_store(store)
+    with pytest.raises(ExchangeDataError) as initial:
+        first.get_price("BTCUSDT")
+    assert initial.value.status_code == 418
+    assert store.state is not None
+    assert store.state["cooldown_until_ms"] > int(time.time() * 1000)
+
+    second = BinanceSpotAdapter(
+        http_get=lambda url, timeout: pytest.fail("must not contact Binance during persisted cooldown")
+    )
+    second.configure_cooldown_store(store)
+    with pytest.raises(ExchangeDataError) as paused:
+        second.get_price("BTCUSDT")
+    assert paused.value.status_code == 418
+    assert int(paused.value.retry_after) > 0
+    assert len(calls) == 1
+
+
+def test_spot_rate_limit_store_failure_fails_closed():
+    class BrokenStore:
+        def get_provider_cooldown(self, provider):
+            raise RuntimeError("database unavailable")
+
+    calls = []
+    adapter = BinanceSpotAdapter(
+        http_get=lambda url, timeout: calls.append(url) or b'{"symbol":"BTCUSDT","price":"1"}'
+    )
+    adapter.configure_cooldown_store(BrokenStore())
+    with pytest.raises(ExchangeDataError, match="cooldown state is unavailable") as error:
+        adapter.get_price("BTCUSDT")
+    assert error.value.status_code == 503
+    assert calls == []
