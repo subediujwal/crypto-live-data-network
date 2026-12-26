@@ -1,7 +1,7 @@
 """Explicit public API response contracts for stable OpenAPI schemas."""
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class HealthMarketData(BaseModel):
@@ -56,8 +56,7 @@ class MarketSignalResponse(BaseModel):
     execution_enabled: bool
     limitations: list[str]
 
-    class Config:
-        extra = "forbid"
+    model_config = ConfigDict(extra="forbid")
 
 
 class CoinResearchResponse(BaseModel):
@@ -98,5 +97,4 @@ class CoinComparisonResponse(BaseModel):
     requested_identifier: str
     limitations: list[str]
 
-    class Config:
-        extra = "allow"
+    model_config = ConfigDict(extra="allow")
