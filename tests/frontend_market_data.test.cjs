@@ -441,11 +441,11 @@ test("homepage treats missing 24h changes as unavailable and excludes them from 
 
 test("coin drawer resolves exact name plus ticker and rejects a ticker-only false identity", async () => {
   const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
-  const start = drawer.indexOf("async function resolveCoinLoreId(");
+  const start = drawer.indexOf("async function findCoinLoreDirectoryIdentity(");
   const end = drawer.indexOf("async function openFromRow", start);
   assert.notEqual(start, -1);
   assert.notEqual(end, -1);
-  const resolver = vm.runInNewContext("(" + drawer.slice(start, end) + ")", {
+  const resolver = vm.runInNewContext(drawer.slice(start, end) + "\nresolveCoinLoreId", {
     URLSearchParams,
     get: async () => ({ coins: [
       { id: "101", symbol: "ABC", name: "Alpha Blockchain" },
@@ -459,9 +459,9 @@ test("coin drawer resolves exact name plus ticker and rejects a ticker-only fals
 
 test("coin drawer allows a unique exact symbol only when provider name is absent", async () => {
   const drawer = fs.readFileSync(path.join(webDir, "coin-detail.js"), "utf8");
-  const start = drawer.indexOf("async function resolveCoinLoreId(");
+  const start = drawer.indexOf("async function findCoinLoreDirectoryIdentity(");
   const end = drawer.indexOf("async function openFromRow", start);
-  const resolver = vm.runInNewContext("(" + drawer.slice(start, end) + ")", {
+  const resolver = vm.runInNewContext(drawer.slice(start, end) + "\nresolveCoinLoreId", {
     URLSearchParams,
     get: async () => ({ coins: [{ id: "303", symbol: "XYZ", name: "Example Token" }] }),
   });
