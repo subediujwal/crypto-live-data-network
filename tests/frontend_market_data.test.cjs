@@ -969,7 +969,7 @@ test("owner login uses an in-page dialog with show/hide and submits the password
   assert.equal(h.dialog.open,true);
   assert.equal(h.dialog.attributes["aria-labelledby"],"scanner-owner-login-title");
   assert.equal(h.input.type,"password");
-  assert.equal(h.input.attributes["autocomplete"],undefined);
+  assert.match(source,/autocomplete="current-password"/);
   h.listeners.get("scanner-owner-password-toggle:click")();
   assert.equal(h.input.type,"text");
   assert.equal(h.toggle.textContent,"Hide");
