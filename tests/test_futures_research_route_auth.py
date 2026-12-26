@@ -56,7 +56,7 @@ def test_binance_futures_research_runs_only_when_private_and_cleared(monkeypatch
     )
     response = Response()
 
-    result = main.get_binance_futures_research("BTCUSDT", response)
+    result = main.get_binance_futures_research("BTCUSDT", response, interval="1h", limit=100)
 
     assert result["symbol"] == "BTCUSDT"
     assert calls == [("BTCUSDT", "1h", 100)]
