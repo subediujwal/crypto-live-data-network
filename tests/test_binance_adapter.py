@@ -339,3 +339,46 @@ def test_get_server_time_ms_force_refresh_bypasses_short_cache():
     assert adapter.get_server_time_ms() == 1_700_000_000_000
     assert adapter.get_server_time_ms(force_refresh=True) == 1_700_000_000_123
     assert len(calls) == 2
+
+
+def test_binance_rest_requests_are_spaced_to_avoid_bursts(monkeypatch):
+    clock = {"now": 100.0}
+    request_times = []
+
+    def monotonic():
+        return clock["now"]
+
+    def sleep(seconds):
+        clock["now"] += seconds
+
+    def http_get(url, timeout):
+        request_times.append(clock["now"])
+        return json.dumps({"symbol": "BTCUSDT", "price": "90000"}).encode()
+
+    monkeypatch.setattr("app.exchanges.binance.time.monotonic", monotonic)
+    monkeypatch.setattr("app.exchanges.binance.time.sleep", sleep)
+    adapter = BinanceSpotAdapter(
+        http_get=http_get,
+        min_request_interval_seconds=0.15,
+    )
+
+    adapter.get_price("BTCUSDT")
+    adapter.get_price("BTCUSDT")
+    adapter.get_price("BTCUSDT")
+
+    assert request_times == pytest.approx([100.0, 100.15, 100.30])
+
+
+def test_binance_request_pacing_can_be_disabled_for_deterministic_adapters():
+    calls = []
+    def http_get(url, timeout):
+        calls.append(url)
+        return json.dumps({"symbol": "BTCUSDT", "price": "90000"}).encode()
+
+    adapter = BinanceSpotAdapter(
+        http_get=http_get,
+        min_request_interval_seconds=0,
+    )
+    adapter.get_price("BTCUSDT")
+    adapter.get_price("BTCUSDT")
+    assert len(calls) == 2
