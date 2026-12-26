@@ -399,7 +399,7 @@ def test_binance_pair_discovery_reports_partial_when_pair_limit_truncates():
         [ticker("BTCUSDT", 5_000_000), ticker("ETHUSDT", 3_000_000)],
         max_pairs=1,
     )
-    assert result["status"] == "partial"
+    assert result["discovery_status"] == "partial"
     assert result["eligible_pairs_discovered"] == 2
     assert result["pairs_returned"] == 1
     assert result["truncated_pairs"] == 1
