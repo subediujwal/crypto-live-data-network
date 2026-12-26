@@ -1379,26 +1379,40 @@ def _select_ranked_directional_candidates(results, limit: int = 3) -> list[dict]
     return eligible[:limit]
 
 
-@app.post("/api/v1/research/universe/analyze", tags=["market universe"])
-def analyze_market_universe(
-    quote_asset: str = Query(default="USDT", min_length=2, max_length=10),
-    min_quote_volume: float = Query(default=1_000_000, gt=0, le=1_000_000_000_000),
-    min_market_cap_usd: float | None = Query(default=None, gt=0, le=1_000_000_000_000_000),
-    max_deep_candidates: int = Query(default=5, ge=1, le=10),
-    universe_limit: int = Query(default=10_000, ge=1, le=10_000),
+def _analyze_market_universe_impl(
+    quote_asset: str,
+    min_quote_volume: float,
+    min_market_cap_usd: float | None,
+    max_deep_candidates: int,
+    universe_limit: int,
+    *,
+    job_checkpoint: dict | None = None,
+    checkpoint_callback=None,
 ) -> dict:
     """Run global identity discovery, venue liquidity screening and bounded 1h/4h/1d analysis.
 
     The existing private-mode and provider-permission gates are inherited from
     scan_market_universe. This endpoint never creates BUY/SELL signals.
     """
-    scan = scan_market_universe(
-        quote_asset=quote_asset,
-        min_quote_volume=min_quote_volume,
-        min_market_cap_usd=min_market_cap_usd,
-        max_candidates=100,
-        universe_limit=universe_limit,
-    )
+    saved_checkpoint = job_checkpoint if isinstance(job_checkpoint, dict) else {}
+    saved_scan = saved_checkpoint.get("scan_snapshot")
+    if isinstance(saved_scan, dict) and isinstance(saved_scan.get("candidates"), list):
+        scan = saved_scan
+    else:
+        scan = scan_market_universe(
+            quote_asset=quote_asset,
+            min_quote_volume=min_quote_volume,
+            min_market_cap_usd=min_market_cap_usd,
+            max_candidates=100,
+            universe_limit=universe_limit,
+        )
+        if checkpoint_callback is not None:
+            checkpoint_callback({
+                "schema_version": 1,
+                "current_stage": "deep_analysis",
+                "scan_snapshot": scan,
+                "completed_results": [],
+            }, {"stage": "deep_analysis", "completed": 0, "total": max_deep_candidates})
     candidates = scan.get("candidates") if isinstance(scan, dict) else []
     if not isinstance(candidates, list):
         candidates = []
@@ -1467,15 +1481,43 @@ def analyze_market_universe(
         return fetch_timeframes(symbol, store_bundle=False)
 
     try:
+        saved_results = saved_checkpoint.get("completed_results")
+        if not isinstance(saved_results, list):
+            saved_results = []
+
+        def persist_candidate_progress(partial_results, partial_errors):
+            if checkpoint_callback is None:
+                return
+            checkpoint_callback({
+                "schema_version": 1,
+                "current_stage": "deep_analysis",
+                "scan_snapshot": scan,
+                "completed_results": partial_results,
+            }, {
+                "stage": "deep_analysis",
+                "completed": len(partial_results) + len(partial_errors),
+                "total": max_deep_candidates,
+            })
+
         deep = analyze_liquidity_shortlist(
             candidates,
             fetch_timeframes,
             max_candidates=max_deep_candidates,
             max_workers=2,
             min_quote_volume=min_quote_volume,
+            completed_results=saved_results,
+            progress_callback=persist_candidate_progress if checkpoint_callback is not None else None,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    if checkpoint_callback is not None:
+        checkpoint_callback({
+            "schema_version": 1,
+            "current_stage": "final_verification",
+            "scan_snapshot": scan,
+            "completed_results": deep.get("results", []),
+        }, {"stage": "final_verification", "completed": 0, "total": 3})
 
     # Final verification is deliberately restricted to the three highest
     # technical-ranked candidates and requires a fresh same-venue trade event.
@@ -1672,6 +1714,26 @@ def analyze_market_universe(
 
 
 
+
+
+
+@app.post("/api/v1/research/universe/analyze", tags=["market universe"])
+def analyze_market_universe(
+    quote_asset: str = Query(default="USDT", min_length=2, max_length=10),
+    min_quote_volume: float = Query(default=1_000_000, gt=0, le=1_000_000_000_000),
+    min_market_cap_usd: float | None = Query(default=None, gt=0, le=1_000_000_000_000_000),
+    max_deep_candidates: int = Query(default=5, ge=1, le=10),
+    universe_limit: int = Query(default=10_000, ge=1, le=10_000),
+) -> dict:
+    """Run the synchronous research endpoint; durable jobs use the same core pipeline."""
+    return _analyze_market_universe_impl(
+        quote_asset=quote_asset,
+        min_quote_volume=min_quote_volume,
+        min_market_cap_usd=min_market_cap_usd,
+        max_deep_candidates=max_deep_candidates,
+        universe_limit=universe_limit,
+    )
+
 # Durable scanner jobs are private and disabled whenever provider access is
 # disabled. SQLite is intentionally single-process/single-instance only.
 _scan_job_store = None
@@ -1687,12 +1749,14 @@ def _ensure_scan_job_worker():
         if _scan_job_worker is None:
             _scan_job_worker = ScanJobWorker(
                 _scan_job_store,
-                lambda payload: analyze_market_universe(
+                lambda payload, checkpoint, save_checkpoint: _analyze_market_universe_impl(
                     quote_asset=payload["quote_asset"],
                     min_quote_volume=payload["min_quote_volume"],
                     min_market_cap_usd=payload.get("min_market_cap_usd"),
                     max_deep_candidates=payload["max_deep_candidates"],
                     universe_limit=payload["universe_limit"],
+                    job_checkpoint=checkpoint,
+                    checkpoint_callback=save_checkpoint,
                 ),
             )
         _scan_job_worker.start()
