@@ -61,3 +61,30 @@ This is an access-control separation, not a request to make the GitHub repositor
 - Existing site-wide HTTP Basic middleware protects all routes in private mode, causing the repeated sign-in experience on mobile browsers.
 - Provider data-use flags intentionally default to false. Scanner login must not change that policy.
 - Render Free uses ephemeral local storage; scanner job durability across restarts remains a separate release concern.
+
+
+## Implementation checkpoint — 2026-12-26
+
+A first isolated implementation slice has been added on this branch:
+
+- `app/scanner_auth.py` implements URL-safe HMAC-SHA256 session token creation/verification, strict expiry (default 30 minutes, maximum 8 hours), constant-time signature/password comparisons, and fail-closed secret validation.
+- `tests/test_scanner_auth.py` adds unit tests for valid sessions, expiry, tampering, wrong/weak secrets, malformed tokens, future issue times, TTL bounds, and owner password comparison.
+
+This is **not yet active authentication**. The helpers are not wired into FastAPI routes or browser cookies. The scanner endpoints still use their existing APP_ACCESS_MODE=private checks, so the live public dashboard will continue to show PRIVATE MODE REQUIRED until route and frontend integration is complete. No Render secrets were added, no provider flags were enabled, and no deployment was made.
+
+### Exact route inventory requiring authorization refactor
+
+Current `app/main.py` contains direct private-mode checks in:
+- forced hourly research refresh;
+- Binance Futures research endpoint;
+- five-timeframe analyst endpoint;
+- request-budget metrics;
+- market-cap/universe refresh and Binance Spot universe discovery;
+- checkpoint persistence path;
+- Spot and USD-M Futures scanner cooldown, scan creation, latest job, job status, result, and backtest routes.
+
+Each route must be classified individually: owner-only mutation/diagnostics versus public read-only research. Do not blindly replace every private-mode check with a scanner cookie. The public read-only dashboard must remain public while provider data-use gates continue to guard outbound exchange calls.
+
+### Verification status
+
+The new tests have been committed but are not yet executed by CI. The latest push commit did not produce a workflow run in the GitHub Actions API check. Do not describe these tests as passing until a runner executes them. Endpoint integration, browser cookie behavior, CSRF/origin checks, login rate limiting, logout, and full route-coverage tests remain outstanding.
