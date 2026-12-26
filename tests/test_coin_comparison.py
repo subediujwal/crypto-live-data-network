@@ -374,3 +374,86 @@ def test_sub_interval_horizons_are_unavailable_not_fabricated(interval):
     assert result["relative_returns"]["1h"]["relative_return"] is None
     assert result["correlation_by_horizon"]["1h"]["status"] == "unavailable_for_interval"
     assert result["correlation_by_horizon"]["1h"]["value"] is None
+
+
+@pytest.mark.parametrize("n,expected", [(201, "available"), (41, "insufficient_history")])
+def test_seven_day_hourly_horizon_requires_full_window(n, expected):
+    values = [100 + i + (i % 7) for i in range(n)]
+    result = build_coin_comparison(
+        market("ETHUSDT", values), market("BTCUSDT", [v * 2 for v in values]),
+        interval="1h", now=NOW,
+    )
+    item = result["correlation_by_horizon"]["7d"]
+    assert item["status"] == expected
+    if n == 201:
+        assert item["sample_pairs"] == 168
+        assert item["value"] is not None
+    else:
+        assert item["sample_pairs"] == 40
+        assert item["value"] is None
+
+
+def test_seven_day_daily_is_insufficient_sample_not_history():
+    values = [100 + i + (i % 5) for i in range(41)]
+    result = build_coin_comparison(
+        market("ETHUSDT", values, interval="1d"),
+        market("BTCUSDT", [v * 2 for v in values], interval="1d"),
+        interval="1d", now=NOW,
+    )
+    assert result["relative_returns"]["7d"]["status"] == "insufficient_sample"
+    assert result["correlation_by_horizon"]["7d"]["status"] == "insufficient_sample"
+    assert result["correlation_by_horizon"]["7d"]["sample_pairs"] == 7
+    assert result["relative_returns"]["7d"]["status"] != "insufficient_history"
+
+
+def test_thirty_day_daily_horizon_boundary_is_available():
+    values = [100 + i + (i % 4) for i in range(32)]
+    result = build_coin_comparison(
+        market("ETHUSDT", values, interval="1d"),
+        market("BTCUSDT", [v * 2 for v in values], interval="1d"),
+        interval="1d", now=NOW,
+    )
+    assert result["relative_returns"]["30d"]["status"] == "available"
+    assert result["correlation_by_horizon"]["30d"]["status"] == "available"
+    assert result["correlation_by_horizon"]["30d"]["sample_pairs"] == 30
+
+
+@pytest.mark.parametrize("interval", ["4h", "1d"])
+def test_one_hour_horizon_is_unavailable_for_coarser_intervals(interval):
+    values = [100 + i + (i % 3) for i in range(40)]
+    result = build_coin_comparison(
+        market("ETHUSDT", values, interval=interval),
+        market("BTCUSDT", [v * 2 for v in values], interval=interval),
+        interval=interval, now=NOW,
+    )
+    for metric in ("relative_returns", "correlation_by_horizon"):
+        assert result[metric]["1h"]["status"] == "unavailable_for_interval"
+        assert result[metric]["1h"].get("value") is None if metric == "correlation_by_horizon" else result[metric]["1h"]["relative_return"] is None
+
+
+def test_historical_gap_is_measured_but_only_latest_run_drives_horizons():
+    values = [100 + i + (i % 11) for i in range(1201)]
+    coin = market("ETHUSDT", values)
+    btc = market("BTCUSDT", [v * 2 + (i % 5) for i, v in enumerate(values)])
+    coin["candles"].pop(720)
+    btc["candles"].pop(720)
+    result = build_coin_comparison(coin, btc, interval="1h", now=NOW)
+    quality = result["data_quality"]
+    assert quality["observed_max_gap_seconds"] >= 7200
+    assert quality["continuous_segments"] == 2
+    assert quality["latest_run_samples"] == 480
+    assert result["correlation_by_horizon"]["30d"]["status"] == "insufficient_history"
+    assert result["correlation_by_horizon"]["7d"]["status"] == "available"
+    assert result["correlation_by_horizon"]["24h"]["sample_pairs"] == 24
+    assert result["correlation_by_horizon"]["24h"]["value"] is not None
+
+
+def test_invalid_timestamp_on_one_leg_is_excluded_and_gap_remains_visible():
+    values = [100 + i + (i % 7) for i in range(40)]
+    coin = market("ETHUSDT", values)
+    btc = market("BTCUSDT", [v * 2 for v in values])
+    btc["candles"][20]["open_time"] = "not-a-date"
+    result = build_coin_comparison(coin, btc, interval="1h", now=NOW)
+    assert result["data_quality"]["synchronized_samples"] == 39
+    assert result["data_quality"]["observed_max_gap_seconds"] >= 7200
+    assert all(row["time"] != "not-a-date" for row in result["observations"])
