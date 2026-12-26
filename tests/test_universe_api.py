@@ -18,9 +18,10 @@ def test_universe_analyze_endpoint_wires_bounded_pipeline_and_preserves_hold(mon
     }
     scan = {
         "status": "screened",
-        "asset_universe": {"selected_asset_count": 10_000},
-        "venue_snapshot": {"data_status": "aggregated_screen_only"},
-        "counts": {"returned_candidates": 1},
+        "scan_started_at": "2026-12-26T00:00:00+00:00",
+        "asset_universe": {"source": "CoinLore", "raw_asset_row_count": 100, "discovered_asset_count": 90, "selected_asset_count": 10_000, "received_at": "2026-12-26T00:00:01+00:00"},
+        "venue_snapshot": {"received_at": "2026-12-26T00:00:02+00:00", "data_status": "aggregated_screen_only"},
+        "counts": {"asset_symbols_with_spot_pair": 80, "valid_trading_assets": 70, "eligible_assets": 60, "returned_candidates": 1},
         "candidates": [candidate],
         "quote_asset": "USDT",
         "thresholds": {"min_quote_volume": 1_000_000},
@@ -77,6 +78,9 @@ def test_universe_analyze_endpoint_wires_bounded_pipeline_and_preserves_hold(mon
     assert result["decision"]["signal"] == "HOLD"
     assert result["decision"]["signal_count"] == 0
     assert result["decision"]["signal_eligible"] is False
+    assert [result["coverage_contract"]["coverage"][f"{i}_{name}"]["count"] for i, name in enumerate(("discovered_global","verified_identity","mapped_to_exchange_market","valid_trading_pair","liquidity_passed"), start=1)] == [100,90,80,70,60]
+    assert result["coverage_contract"]["coverage"]["6_complete_candles"]["count"] == 0
+    assert result["coverage_contract"]["coverage"]["9_eligible_research_setups"]["count"] == 0
 
 
 
@@ -95,7 +99,7 @@ def test_universe_analyze_endpoint_requires_fresh_trade_for_conditional_decision
     monkeypatch.setattr(
         main,
         "scan_market_universe",
-        lambda **kwargs: {"status": "screened", "candidates": [candidate]},
+        lambda **kwargs: {"status": "screened", "scan_started_at": "2026-12-26T00:00:00+00:00", "candidates": [candidate]},
     )
 
     class FakeBinance:
@@ -174,6 +178,12 @@ def test_universe_analyze_endpoint_requires_fresh_trade_for_conditional_decision
             "evidence": {"bullish": {"score": 92}, "bearish": {"score": 90}},
             "is_trading_signal": False,
             "execution_enabled": False,
+            "research_status": "conditional_scenario",
+            "signal_direction": "bullish" if engine_signal == "BUY" else "bearish",
+            "current_market": {"live_verified": True},
+            "scenarios": {"bullish": {"entry_trigger": 1}} if engine_signal == "BUY" else {"bearish": {"entry_trigger": 1}},
+            "data_quality": {"reasons": []},
+            "signal_eligible": False,
         }
 
     monkeypatch.setattr(main, "build_market_signal_report", fake_signal)
@@ -191,6 +201,10 @@ def test_universe_analyze_endpoint_requires_fresh_trade_for_conditional_decision
                     "status": "ranked",
                     "directional_research_bias": "bullish",
                     "ranking_score": 90,
+                    "timeframes": {
+                        interval: {"status": "validated", "candle_count": 200}
+                        for interval in ("1h", "4h", "1d")
+                    },
                 },
             }],
         }
@@ -211,6 +225,7 @@ def test_universe_analyze_endpoint_requires_fresh_trade_for_conditional_decision
     assert all(force_refresh is True for _, force_refresh in adapter.server_time_calls)
     assert len({value for value, _ in adapter.server_time_calls}) == 6
     assert result["deep_analysis"]["results"][0]["final_verification"]["fresh_candle_refetch"] is True
+    assert result["deep_analysis"]["results"][0]["final_verification"]["fresh_candle_refetch_complete"] is True
     assert all(
         (datetime.now(timezone.utc) - datetime.fromisoformat(row["received_at"])).total_seconds() < 30
         for row in signal_reports[0]["timeframes"]
@@ -223,6 +238,8 @@ def test_universe_analyze_endpoint_requires_fresh_trade_for_conditional_decision
         assert result["decision"]["symbol"] == "BTCUSDT"
         assert result["decision"]["conditional"] is True
         assert result["final_verification"]["signal_count"] == 1
+        assert result["coverage_contract"]["coverage"]["8_passed_final_verification"]["count"] == 1
+        assert result["coverage_contract"]["coverage"]["9_eligible_research_setups"]["count"] == 0
     else:
         assert result["decision"]["symbol"] is None
         assert result["decision"]["signal_count"] == 0
