@@ -277,8 +277,8 @@ def test_research_summary_fails_closed_when_binance_access_is_disabled(monkeypat
 @pytest.mark.parametrize(
     "server_time",
     [
-        datetime(2026, 12, 25, 12, 59, 59, 999000, tzinfo=timezone.utc),
-        datetime(2026, 12, 25, 12, 59, 59, 998000, tzinfo=timezone.utc),
+        datetime(2026, 12, 25, 11, 59, 59, 999000, tzinfo=timezone.utc),
+        datetime(2026, 12, 25, 11, 59, 59, 998000, tzinfo=timezone.utc),
     ],
     ids=["close-equals-server-time", "close-after-server-time"],
 )
