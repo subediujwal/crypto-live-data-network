@@ -72,7 +72,7 @@ Adds deterministic fixture coverage for:
 
 - Source files and existing Top 10,000/global-catalogue routes were inspected on GitHub `main`.
 - Pure screening implementation, full CoinLore identity-catalogue reader, Binance snapshot collector, private provider-gated API route, README contract and regression tests were committed to the feature branch.
-- **Automated test execution: NOT VERIFIED.** Exact-head push run `51872355311` and PR run `51872361740` both failed before exposing any job steps (`steps=[]`); no pytest or syntax-check step ran. No test pass is claimed. The 15,000-row API fixture is synthetic test data, not a measured live catalogue count.
+- **Automated test execution: NOT VERIFIED.** Exact-head push run `51872355311`, PR run `51872361740`, and latest PR run `51872576649` failed before exposing any job steps (`steps=[]`); no pytest or syntax-check step ran. No test pass is claimed. The 15,000-row API fixture is synthetic test data, not a measured live catalogue count.
 - **Live provider scan: NOT RUN.** The provider flag remains default-off and no exchange endpoint was called.
 - **API endpoint integration: IMPLEMENTED IN THE DRAFT BRANCH; NOT LIVE-VERIFIED.**
 - **Production deployment: NOT PERFORMED.**
