@@ -245,7 +245,7 @@ def test_private_futures_http_route_fails_closed_when_data_use_gate_is_off(monke
 
     response = client.post(
         "/api/v1/scanner/futures/scan",
-        headers={**_basic(), "Idempotency-Key": "private-integration-disabled"},
+        headers={**_basic(), "X-Requested-With": "XMLHttpRequest", "Idempotency-Key": "private-integration-disabled"},
     )
     assert response.status_code == 503
     assert response.headers["cache-control"] == "no-store"
