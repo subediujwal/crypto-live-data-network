@@ -306,3 +306,11 @@ Feature branch head a76b1e5f5b41ea6a09b44b1f65c8959a719f73c2 passed all four Git
 - Exact code-head CI before documentation-only follow-up: Tests run 51969028990 passed; Futures backtest API integration 51969028933 passed; PostgreSQL migrations 51969028904 passed. Duplicate push Tests 51969027081 and migration 51969027100 also passed.
 - Closed duplicate stale PR #225 in favor of canonical PR #235; no code was merged.
 - Production remains unchanged; no provider flags enabled, no live exchange request, no paid resource, and no production deploy.
+
+
+## Expanded provider licensing review — 2026-12-26
+
+- Coinbase Exchange Market Data terms limit use to personal/research purposes and prohibit redistributing/displaying Market Data or derived works to third parties outside the user's organization without prior written consent. Public API availability is not a redistribution license. Official docs/terms: https://docs.cdp.coinbase.com/exchange/introduction/welcome and https://www.coinbase.com/en-nl/legal/market_data.
+- CoinPaprika's current licensing page says Free Keyless is personal use, paid tiers are internal commercial, and Enterprise alone includes redistribution. Do not use Free as a customer/third-party feed: https://coinpaprika.com/api/licensing.
+- CoinLore API product page says free personal/commercial use with attribution and roughly one request/second, while its general Terms of Use prohibit redistribution without written consent and automated bots/data mining. Scope conflict requires written clarification: https://www.coinlore.com/cryptocurrency-data-api and https://www.coinlore.com/terms-of-use.
+- No reviewed provider offers an unambiguous blanket free right to cloud-host and relay raw market data/derived research to ChatGPT or third parties. Keep provider gates disabled until scope is confirmed; no live requests/settings changed.
