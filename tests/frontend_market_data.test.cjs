@@ -622,12 +622,12 @@ test("CoinLore identity resolver refuses incomplete or mismatched catalogue resu
 });
 
 
-test("USD-M Futures dashboard has one manually initiated top-50/top-100 scanner using the async job API", () => {
+test("USD-M Futures dashboard has a user-started top-50/top-100 scanner using the async job API", () => {
   assert.equal((html.match(/id="futures-market-scanner"/g) || []).length, 1);
   assert.match(html, /id="futures-scan-start"/);
   assert.match(html, /id="futures-scan-pairs"/);
   assert.doesNotMatch(html, /futures-scan-jobs\.js|id="futures-scan-jobs"|id="futures-job-start"/);
-  assert.match(source, /async function startFuturesScan\(\)/);
+  assert.match(source, /async function startFuturesScan\(\{automatic=false\}=\{\}\)/);
   assert.match(source, /async function pollFuturesScanJob\(scanId,startedAt\)/);
   assert.match(source, /\/api\/v1\/scanner\/futures\/scan\?/);
   assert.match(source, /\/api\/v1\/scanner\/scans\//);
@@ -640,7 +640,19 @@ test("USD-M Futures dashboard has one manually initiated top-50/top-100 scanner 
   assert.match(source, /futures-scan-unavailable-list/);
   assert.match(source, /unavailable/);
   assert.match(source, /No candidate is fabricated/);
-  assert.doesNotMatch(source, /setInterval\s*\(/, "polling must be bounded and tied to a manually started scan");
+  assert.doesNotMatch(source, /setInterval\s*\(/, "polling must be bounded and tied to a user-started scan");
+});
+
+test("USD-M Futures scanner repeats after persisted provider cooldown plus 60 seconds and can be stopped", () => {
+  assert.match(html, /Start continuous USD-M scan/);
+  assert.match(html, /id="futures-scan-stop"/);
+  assert.match(source, /FUTURES_SCAN_AUTO_LOOP_BUFFER_SECONDS=60/);
+  assert.match(source, /\/api\/v1\/scanner\/futures\/cooldown/);
+  assert.match(source, /function scheduleNextFuturesScanCycle/);
+  assert.match(source, /function stopFuturesScanAutoLoop/);
+  assert.match(source, /startFuturesScan\(\{automatic:true\}\)/);
+  assert.match(source, /async function getFuturesScanCooldown/);
+  assert.doesNotMatch(source, /localStorage[^\n]*futuresScan/i);
 });
 
 test("Futures scanner candidates and WAIT rows open the selected contract chart in a new tab", () => {
