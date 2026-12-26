@@ -224,3 +224,27 @@ def test_missing_market_cap_is_allowed_when_no_market_cap_threshold_is_requested
     assert result["counts"]["missing_or_invalid_market_cap"] == 1
     assert result["candidates"][0]["market_cap_usd"] is None
     assert result["candidates"][0]["market_cap_source"] is None
+
+
+def test_reports_invalid_ambiguous_matched_and_unmatched_asset_counts():
+    result = run(
+        assets=[
+            asset("1", "Bitcoin", "BTC"),
+            {"id": "", "name": "Invalid", "symbol": "BAD"},
+            asset("2", "Ambiguous One", "AMB"),
+            asset("3", "Ambiguous Two", "AMB"),
+            asset("4", "Unlisted Asset", "UNL"),
+        ],
+        markets=[
+            market("BTCUSDT", "BTC"),
+            market("AMBUSDT", "AMB"),
+        ],
+        tickers=[ticker("BTCUSDT"), ticker("AMBUSDT")],
+    )
+
+    assert result["counts"]["invalid_asset_rows"] == 1
+    assert result["counts"]["ambiguous_asset_symbols"] == 1
+    assert result["counts"]["ambiguous_asset_rows"] == 2
+    assert result["counts"]["asset_symbols_with_spot_pair"] == 1
+    assert result["counts"]["asset_symbols_without_spot_pair"] == 1
+    assert result["candidates"][0]["symbol"] == "BTCUSDT"
