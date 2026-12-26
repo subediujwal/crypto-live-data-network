@@ -765,3 +765,17 @@ body[data-view="futures-market-scanner"] .futures-scan-unavailable-list>div span
 #scanner-run[hidden]{display:none!important}
 
 #scanner-run[hidden],#scanner-stop[hidden]{display:none!important}
+
+/* Accessible in-page owner login; avoids iOS browser prompt incompatibilities. */
+.scanner-owner-login-dialog{width:min(92vw,440px);max-width:440px;padding:0;border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--text);box-shadow:0 24px 80px #0009}
+.scanner-owner-login-dialog::backdrop{background:#000a;backdrop-filter:blur(3px)}
+.scanner-owner-login-card{display:grid;gap:14px;padding:24px}
+.scanner-owner-login-card h2{margin:0;font-size:24px}
+.scanner-owner-login-card>p{margin:0}
+.scanner-owner-login-card label{font-size:13px;font-weight:700;color:var(--muted)}
+.scanner-owner-password-wrap{display:flex;gap:8px}
+.scanner-owner-password-wrap input{flex:1;min-width:0;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit}
+.scanner-owner-password-wrap button{min-width:66px}
+.scanner-owner-login-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:6px}
+.scanner-owner-login-error{color:#ff7777}
+@media(max-width:480px){.scanner-owner-login-card{padding:19px}.scanner-owner-login-actions button{flex:1}}
