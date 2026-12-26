@@ -39,7 +39,7 @@ It then:
 It deliberately does not calculate technical indicators or issue BUY/SELL/HOLD decisions.
 
 ### `app/exchanges/binance.py` and `app/main.py`
-Adds a cached 30-second, two-request Binance Spot snapshot (`exchangeInfo` plus `ticker/24hr`) and `POST /api/v1/research/universe/scan`. The API requires `APP_ACCESS_MODE=private`, valid owner Basic authentication through the existing middleware, an explicit `UNIVERSE_SCAN_BINANCE_ENABLED=true` setting, and an already-complete fresh cached CoinLore Top 10,000 snapshot. It never starts the 100-page CoinLore refresh itself. Binance 403/418/429/451 errors are preserved and no alternate venue is attempted. The result remains first-pass screening only.
+Adds a cached 30-second, two-request Binance Spot snapshot (`exchangeInfo` plus `ticker/24hr`) and `POST /api/v1/research/universe/scan`. The API requires `APP_ACCESS_MODE=private`, valid owner Basic authentication through the existing middleware, and both `BINANCE_DATA_ACCESS_ENABLED=true` and `UNIVERSE_SCAN_BINANCE_ENABLED=true`, and an already-complete fresh cached CoinLore Top 10,000 snapshot. It never starts the 100-page CoinLore refresh itself. Binance 403/418/429/451 errors are preserved and no alternate venue is attempted. The result remains first-pass screening only.
 
 ### `tests/test_universe_scanner.py`, `tests/test_binance_adapter.py`, and `tests/test_app_features.py`
 Adds deterministic fixture coverage for:
@@ -54,7 +54,7 @@ Adds deterministic fixture coverage for:
 ## Critical integration and release blockers
 
 1. **No live scan yet.** The private route and Binance adapter are wired, but the route is disabled by default and no provider call or live scan has been made.
-2. **Provider permission gate.** The new route requires a separate `UNIVERSE_SCAN_BINANCE_ENABLED=true` flag (default false) and private app mode. PR #121 and the provider audit record that Binance Spot/Futures, Bybit and Coinbase access should remain disabled pending written terms clarification for the hosted ChatGPT-assisted use. This branch does not enable the flag or make provider calls.
+2. **Provider permission gate.** The new route requires both `BINANCE_DATA_ACCESS_ENABLED=true` and `UNIVERSE_SCAN_BINANCE_ENABLED=true` (both default false) plus private app mode. PR #121 and the provider audit record that Binance Spot/Futures, Bybit and Coinbase access should remain disabled pending written terms clarification for the hosted ChatGPT-assisted use. This branch does not enable the flag or make provider calls.
 3. **Catalogue scope.** The existing Top 10,000 snapshot is not the same as all assets in the global catalogue. The exact number of discovered, uniquely identified assets must be measured from the actual catalogue response; no 10,000+ coverage claim is made here.
 4. **Venue coverage.** A first integration should discover active spot markets from one permitted venue, preserve venue identity, and never infer a tradable pair from a ticker symbol alone. Multi-venue support should follow only after each source is cleared and tested.
 5. **Deep verification.** The shortlist must be passed to a bounded second stage that retrieves completed 1h, 4h and 6h candles from one venue, validates continuity/freshness, and uses a fresh same-venue trade before any conditional scenario is considered.
