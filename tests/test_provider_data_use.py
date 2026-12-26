@@ -322,3 +322,44 @@ def test_scanner_result_clearance_is_specific_to_the_actual_scan_venue(monkeypat
     assert error.value.status_code == 451
     assert error.value.detail["providers"] == ["binance_futures"]
     assert error.value.detail["upstream_request_made"] is False
+
+
+def test_spot_scan_results_are_readable_with_spot_clearance_only(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+    from app.scanner_auth import create_scanner_session
+
+    secret = "test-spot-result-session-secret-with-over-32-characters"
+    job = {
+        "scan_id": "12345678-1234-4234-8234-123456789abc",
+        "state": "completed",
+        "scanner_type": "spot",
+    }
+
+    class Store:
+        def latest(self):
+            return job
+
+        def get(self, scan_id):
+            return job if scan_id == job["scan_id"] else None
+
+        def get_result(self, scan_id):
+            return {"scanner_type": "spot", "coverage": {"complete": True}}
+
+    monkeypatch.setenv("APP_ACCESS_MODE", "public")
+    monkeypatch.setenv("SCANNER_SESSION_SECRET", secret)
+    monkeypatch.setenv("SCANNER_OWNER_PASSWORD", "test-owner-password-long-enough")
+    monkeypatch.setenv("BINANCE_SPOT_DATA_USE_CLEARED", "true")
+    monkeypatch.setenv("BINANCE_USDM_FUTURES_DATA_USE_CLEARED", "false")
+    monkeypatch.setattr(main, "_ensure_scan_job_worker", lambda: (Store(), None))
+    token = create_scanner_session(secret=secret)
+
+    with TestClient(main.app, base_url="https://testserver") as client:
+        headers = {"Cookie": f"cldn_scanner_session={token}"}
+        latest = client.get("/api/v1/scanner/latest", headers=headers)
+        result = client.get(f"/api/v1/scanner/scans/{job['scan_id']}/result", headers=headers)
+
+    assert latest.status_code == 200
+    assert latest.json()["scanner_type"] == "spot"
+    assert result.status_code == 200
+    assert result.json()["scanner_type"] == "spot"
