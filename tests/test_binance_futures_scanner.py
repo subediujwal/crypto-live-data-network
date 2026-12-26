@@ -277,6 +277,58 @@ def test_all_binance_restriction_statuses_stop_without_provider_rotation(status)
     assert adapter.calls == ["/fapi/v1/time"]
 
 
+def test_btc_relative_strength_uses_only_exactly_aligned_completed_candle_windows():
+    def timeframe(return_pct, *, end="2026-12-26T12:00:00+00:00"):
+        return {
+            "status": "complete",
+            "analysis": {
+                "window_start_timestamp": "2026-12-18T00:00:00+00:00",
+                "window_end_timestamp": end,
+                "candle_count": 200,
+                "period_return_pct": return_pct,
+            },
+        }
+
+    btc = {"symbol": "BTCUSDT", "timeframes": {frame: timeframe(4.0) for frame in ("15m", "1h", "4h")}}
+    eth = {"symbol": "ETHUSDT", "timeframes": {frame: timeframe(6.0) for frame in ("15m", "1h", "4h")}}
+    BinanceFuturesSignalScanner._add_btc_relative_strength([btc, eth])
+    assert btc["relative_strength_vs_btc"]["status"] == "available"
+    assert btc["relative_strength_vs_btc"]["average_excess_return_pct"] == 0.0
+    assert eth["relative_strength_vs_btc"]["status"] == "available"
+    assert eth["relative_strength_vs_btc"]["average_excess_return_pct"] == 2.0
+    assert all(
+        eth["timeframes"][frame]["analysis"]["relative_strength_vs_btc_pct"] == 2.0
+        for frame in ("15m", "1h", "4h")
+    )
+
+    eth["timeframes"]["4h"] = timeframe(6.0, end="2026-12-25T20:00:00+00:00")
+    BinanceFuturesSignalScanner._add_btc_relative_strength([btc, eth])
+    assert eth["relative_strength_vs_btc"]["status"] == "partial"
+    assert eth["timeframes"]["4h"]["analysis"]["relative_strength_vs_btc_pct"] is None
+    assert eth["timeframes"]["4h"]["analysis"]["relative_strength_status"] == "unavailable"
+
+
+def test_btc_relative_strength_is_unavailable_when_benchmark_is_missing():
+    alt = {
+        "symbol": "SOLUSDT",
+        "timeframes": {
+            frame: {
+                "status": "complete",
+                "analysis": {
+                    "window_start_timestamp": "2026-12-18T00:00:00+00:00",
+                    "window_end_timestamp": "2026-12-26T12:00:00+00:00",
+                    "candle_count": 200,
+                    "period_return_pct": 8.0,
+                },
+            }
+            for frame in ("15m", "1h", "4h")
+        },
+    }
+    BinanceFuturesSignalScanner._add_btc_relative_strength([alt])
+    assert alt["relative_strength_vs_btc"]["status"] == "unavailable"
+    assert alt["relative_strength_vs_btc"]["average_excess_return_pct"] is None
+
+
 def test_sell_requires_full_bearish_alignment_and_volume_confirmation():
     rows = {
         frame: {"status":"complete","analysis":{
