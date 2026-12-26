@@ -30,3 +30,7 @@ Scores are heuristic evidence rankings, not win probabilities. No entries, stops
 
 ## Data licence gate
 Binance API Market Data Terms v1.0 (4 December 2026) apply to public data and derived indicators. Clause 4.3 restricts hosting derivative feeds; clause 4.5 requires attribution and CC BY-NC-SA 4.0 for redistributed derivative work; clause 7.2 forbids rate-limit circumvention. Do not enable hosted scanner output without written clearance. Official terms: https://bin.bnbstatic.com/static/cms/cg08ou2ak0tn7mcplvfg/file/357e770240217327e18cb0709bffb5012253c00efaa7b52eb96add4d2fdb99c9.pdf
+
+
+### REST API vs historical archive scope
+Binance's official Vision FAQ distinguishes historical `data.binance.vision` archives from live public REST/WebSocket market data and states that public API data is governed by the separate API Market Data Terms. Do not assume the Vision archive FAQ's personal-trading or processor provisions automatically apply to REST API use. The current scanner is owner-authenticated and disabled by default, but whether this Render-hosted private endpoint qualifies as permitted personal processing under the API terms is not resolved here. Obtain written clarification before enabling it. FAQ: https://github.com/binance/binance-public-data/blob/master/FAQ.md

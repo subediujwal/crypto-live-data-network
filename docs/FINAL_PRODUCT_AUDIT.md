@@ -32,3 +32,9 @@ The current main branch also contains a Binance Spot universe discovery, liquidi
 
 ## Release decision
 Not production-ready until exact-head CI passes, Binance written data-hosting permission is resolved, a real provider-backed scan succeeds, and deployment is explicitly authorized and verified.
+
+
+### REST API vs historical archive scope
+Binance's official Vision FAQ distinguishes historical `data.binance.vision` archives from live public REST/WebSocket market data and states that public API data is governed by the separate API Market Data Terms. Do not assume the Vision archive FAQ's personal-trading or processor provisions automatically apply to REST API use. The current scanner is owner-authenticated and disabled by default, but whether this Render-hosted private endpoint qualifies as permitted personal processing under the API terms is not resolved here. Obtain written clarification before enabling it. FAQ: https://github.com/binance/binance-public-data/blob/master/FAQ.md
+
+- Futures card chart navigation points to Binance's official USD-M Futures market page; the existing internal `/coin/{symbol}` detail view is Spot-oriented. A native internal Futures candlestick view remains future work.

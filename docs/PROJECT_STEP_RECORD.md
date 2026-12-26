@@ -1632,3 +1632,9 @@ Known gaps:
 ## 2026-12-26 — prevent Futures-to-Spot chart navigation
 - Independent review found the existing internal `/coin/{symbol}` detail page is Spot-oriented. Replaced that link with the official Binance USD-M Futures market page so a Futures signal never opens a Spot chart.
 - An internal Futures-specific candlestick detail view remains a documented follow-up.
+
+## 2026-12-26 — final chart routing, terms distinction and CI
+- Replaced Futures card links to the Spot-oriented internal coin detail page with the official Binance USD-M Futures market page.
+- Clarified in docs that live public REST/WebSocket data is governed by Binance API Market Data Terms, not the separate historical Vision archive terms; do not assume archive-specific processor permissions apply to REST.
+- Exact-head commit `6e9af559bf1ce30dff34861f230a68ba442d4af4`: push run `51911696650` and PR run `51911690972` passed; 474 backend tests, 53 coin-comparison regressions, frontend syntax and frontend market-data regression steps passed.
+- Hosted scanner remains disabled pending written clarification; no real provider scan or deployment.
