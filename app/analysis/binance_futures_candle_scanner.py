@@ -186,11 +186,12 @@ class BinanceFuturesCandleScanner:
 
         # A previous provider block is terminal for this job. Do not probe the
         # exchange again after restart because the adapter's cooldown is process-local.
-        if provider_halted:
+        if provider_halted or budget_exhausted:
             return self._finalize(
                 generated_at, sections, universe, results_by_symbol,
                 halt_details=halt_details, budget_exhausted=budget_exhausted,
                 state=state, persist=persist,
+                error="Provider circuit breaker is open." if provider_halted else "Scan-wide request-weight budget was exhausted.",
             )
 
         # Server time is refreshed on every worker invocation. It is the only
