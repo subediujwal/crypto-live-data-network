@@ -1535,6 +1535,8 @@ def analyze_market_universe(
         final_report = build_market_signal_report(
             symbol, market_report, generated_at=datetime.now(timezone.utc).isoformat()
         )
+        if trade_error is not None:
+            final_report["market_observation_error"] = trade_error
         expected_direction = "BUY" if bias == "bullish" else "SELL"
         if final_report.get("signal") in ("BUY", "SELL") and final_report.get("signal") != expected_direction:
             final_report = dict(final_report)
