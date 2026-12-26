@@ -1605,6 +1605,76 @@ def _select_ranked_directional_candidates(results, limit: int = 3) -> list[dict]
     return eligible[:limit]
 
 
+def scan_binance_pair_universe(*, quote_asset: str = "USDT", universe_limit: int = 10_000) -> dict:
+    """Discover active Binance Spot quote pairs without third-party coin catalogues."""
+    if os.getenv("APP_ACCESS_MODE", "public").strip().lower() != "private":
+        raise HTTPException(status_code=404, detail="Not found.")
+    if not BINANCE_DATA_ACCESS_ENABLED or not UNIVERSE_SCAN_BINANCE_ENABLED:
+        raise HTTPException(status_code=503, detail={
+            "status": "provider_access_disabled",
+            "provider": "binance_spot",
+            "message": "Binance universe scanning remains disabled until provider-use permission is resolved and the owner enables both Binance scanner flags.",
+            "live_scan_performed": False,
+        })
+    if isinstance(universe_limit, bool) or not isinstance(universe_limit, int) or not 1 <= universe_limit <= 10_000:
+        raise HTTPException(status_code=422, detail="universe_limit must be between 1 and 10000.")
+    started_at = datetime.now(timezone.utc).isoformat()
+    try:
+        venue_snapshot = binance_adapter.get_spot_universe_snapshot()
+        pair_universe = discover_binance_spot_usdt_pairs(
+            venue_snapshot.get("markets", []),
+            venue_snapshot.get("tickers", []),
+            quote_asset=quote_asset,
+            max_pairs=universe_limit,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ExchangeDataError as exc:
+        status = exc.status_code if exc.status_code in (403, 418, 429, 451) else 503
+        headers = {"Retry-After": exc.retry_after} if exc.retry_after else None
+        raise HTTPException(status_code=status, detail={
+            "status": "binance_pair_universe_unavailable",
+            "provider": "binance_spot",
+            "error": str(exc),
+            "upstream_status": exc.status_code,
+            "retry_after": exc.retry_after,
+            "live_scan_performed": False,
+        }, headers=headers) from exc
+    received_at = venue_snapshot.get("received_at")
+    candidates = [
+        {
+            **pair,
+            "asset_id": pair.get("base_asset"),
+            "name": pair.get("base_asset"),
+            "venue": "binance",
+            "liquidity_rank": index,
+            "ticker_snapshot_received_at": received_at,
+        }
+        for index, pair in enumerate(pair_universe.get("pairs", []), start=1)
+        if isinstance(pair, dict)
+    ]
+    return {
+        "schema_version": "1.0",
+        "status": "discovered",
+        "scan_started_at": started_at,
+        "scan_completed_at": datetime.now(timezone.utc).isoformat(),
+        "quote_asset": quote_asset.strip().upper(),
+        "source": "Binance Spot exchangeInfo + 24h ticker",
+        "venue_snapshot": {
+            "provider": "binance_spot",
+            "received_at": received_at,
+            "market_rows_received": pair_universe.get("market_rows_received"),
+        },
+        "binance_pair_universe": pair_universe,
+        "candidates": candidates,
+        "counts": {
+            "eligible_pairs": pair_universe.get("eligible_pairs_discovered"),
+            "returned_candidates": len(candidates),
+            "pairs_with_ticker": pair_universe.get("pairs_with_ticker"),
+            "pairs_without_ticker": pair_universe.get("pairs_without_ticker"),
+        },
+    }
+
 def _analyze_market_universe_impl(
     quote_asset: str,
     min_quote_volume: float,
