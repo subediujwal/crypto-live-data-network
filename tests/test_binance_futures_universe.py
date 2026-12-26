@@ -117,8 +117,8 @@ def test_duplicate_market_and_duplicate_ticker_fail_closed():
 
 def test_duplicate_ticker_rows_are_not_arbitrarily_selected():
     result = discover(
-        [market("BTCUSDT", "BTC")],
-        [ticker("BTCUSDT", 100), ticker("BTCUSDT", 200)],
+        [market("ETHUSDT", "ETH")],
+        [ticker("ETHUSDT", 100), ticker("ETHUSDT", 200)],
     )
     assert result["pairs"][0]["ticker_status"] == "duplicate"
     assert result["pairs"][0]["quote_volume_24h"] is None
