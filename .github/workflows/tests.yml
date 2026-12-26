@@ -23,6 +23,8 @@ jobs:
         run: |
           node --check app/web/app.js
           node --check app/web/coin-detail.js
+      - name: Run coin comparison regressions (verbose)
+        run: pytest -q tests/test_coin_comparison.py -v
       - name: Run backend tests
         run: pytest -q
       - name: Run frontend market-data regressions
