@@ -704,7 +704,7 @@ test("continuous scanner waits for the full provider cooldown plus the 60-second
     };
     vm.runInNewContext(controllerSource, context);
     vm.runInNewContext(
-      "setScannerAutoLoopEnabled(true); scheduleNextScannerCycle(" + cooldownSeconds + ", 418);",
+      "scannerCooldownDurable=true; setScannerAutoLoopEnabled(true); scheduleNextScannerCycle(" + cooldownSeconds + ", 418);",
       context
     );
     const deadline = now + (cooldownSeconds + 60) * 1000;
@@ -758,7 +758,7 @@ test("stopping continuous scanner clears its pending automatic restart", () => {
     startWholeMarketScan: () => { starts++; },
   };
   vm.runInNewContext(controllerSource, context);
-  vm.runInNewContext("setScannerAutoLoopEnabled(true); scheduleNextScannerCycle(300, 418);", context);
+  vm.runInNewContext("scannerCooldownDurable=true; setScannerAutoLoopEnabled(true); scheduleNextScannerCycle(300, 418);", context);
   assert.ok(timers.size > 0);
   vm.runInNewContext('stopScannerAutoLoop("Stopped by test");', context);
   assert.equal(timers.size, 0);
