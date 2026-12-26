@@ -978,6 +978,11 @@ async function pollScannerJob(scanId){
  }catch(error){
   scannerSetStatus("STATUS UNAVAILABLE");
   scannerMessage("Could not read scanner progress: "+error.message);
+  if(error.status===401||error.status===403||error.status===404){
+   scannerActiveJobId=null;
+   if(scannerPollTimer){clearTimeout(scannerPollTimer);scannerPollTimer=null;}
+   return;
+  }
   scannerPollTimer=setTimeout(()=>pollScannerJob(scanId),7000);
  }
 }
