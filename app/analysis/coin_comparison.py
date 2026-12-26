@@ -70,10 +70,13 @@ def _return(series: list[dict], bars: int) -> float | None:
 
 
 def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
+                          score_horizon: str | None = None,
                           now: datetime | None = None) -> dict:
     """Build comparison only from identical candle-open timestamps and venue."""
     if interval not in INTERVAL_SECONDS:
         raise ValueError("Unsupported candle interval.")
+    if score_horizon is not None and score_horizon not in HORIZON_SECONDS:
+        raise ValueError("Unsupported relative-strength score horizon.")
     if coin_market.get("exchange") != btc_market.get("exchange"):
         raise ValueError("Coin and BTC observations must come from the same exchange.")
     if coin_market.get("timeframe") != interval or btc_market.get("timeframe") != interval:
@@ -115,9 +118,8 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
                            "status": "available" if relative is not None else "insufficient_history"}
     coin_trend = "bullish" if rows[-1]["coin_price"] > sum(r["coin_price"] for r in rows[-min(20,len(rows)):]) / min(20,len(rows)) else "bearish"
     btc_trend = "bullish" if rows[-1]["btc_price"] > sum(r["btc_price"] for r in rows[-min(20,len(rows)):]) / min(20,len(rows)) else "bearish"
-    selected_relative = horizons["24h"]["relative_return"] if interval == "1d" else (
-        horizons["1h"]["relative_return"] if interval in ("5m", "15m", "1h") else
-        horizons["7d"]["relative_return"] if interval == "4h" else horizons["30d"]["relative_return"])
+    selected_horizon = score_horizon or ("24h" if interval == "1d" else "1h" if interval in ("5m", "15m", "1h") else "7d")
+    selected_relative = horizons[selected_horizon]["relative_return"]
     coin_vol = pstdev(coin_returns) if len(coin_returns) > 1 else None
     btc_vol = pstdev(btc_returns) if len(btc_returns) > 1 else None
     score = None
@@ -179,7 +181,7 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
         market_behaviour = "Moving broadly with BTC"
     return {
         "status": "available" if fresh else "stale",
-        "interval": interval, "exchange": coin_market.get("exchange"),
+        "interval": interval, "score_horizon": selected_horizon, "exchange": coin_market.get("exchange"),
         "source": coin_market.get("source"), "source_url": coin_market.get("source_url"),
         "source_timestamps": {"coin": coin_rows[common[-1]].get("close_time"),
                               "bitcoin": btc_rows[common[-1]].get("close_time")},
