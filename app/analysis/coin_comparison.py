@@ -175,7 +175,9 @@ def build_coin_comparison(coin_market: dict, btc_market: dict, *, interval: str,
         correlation_interpretation = "Low correlation; coin has shown more independent movement."
     else:
         correlation_interpretation = "Moderate positive correlation with BTC."
-    if correlation is not None and correlation < 0.3:
+    if correlation is not None and correlation <= -0.3:
+        market_behaviour = "Moving inversely to BTC"
+    elif correlation is not None and abs(correlation) < 0.3:
         market_behaviour = "Moving independently from BTC"
     elif coin_trend == "bullish" and btc_trend == "bullish" and selected_relative is not None and selected_relative > 0:
         market_behaviour = "Outperforming BTC in an uptrend"
