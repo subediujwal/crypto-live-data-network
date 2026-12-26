@@ -792,3 +792,68 @@ def test_global_coin_search_rejects_numeric_id_payload_with_mismatched_id():
 
     assert result["total"] == 0
     assert result["coins"] == []
+
+def test_resolve_directory_identity_uses_full_asset_catalogue_not_capped_search():
+    calls = []
+
+    def http_get(url, timeout):
+        calls.append(url)
+        if url.endswith("/assets/"):
+            return json.dumps({
+                "data": [
+                    {"id": "48543", "name": "Solana", "symbol": "SOL", "nameid": "solana"},
+                    {"id": "999", "name": "Other Coin", "symbol": "OTHER", "nameid": "other-coin"},
+                ]
+            }).encode()
+        if "/ticker/" in url:
+            return json.dumps({
+                "data": [{"id": "48543", "price_usd": "100", "market_cap_usd": "1000"}],
+                "meta": {"synced_at": "2026-12-26T00:00:00Z"},
+            }).encode()
+        raise AssertionError(f"unexpected CoinLore URL: {url}")
+
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None)
+    result = adapter.resolve_directory_identity(symbol=" sol ", name=" Solana ")
+
+    assert result["id"] == "48543"
+    assert result["symbol"] == "SOL"
+    assert result["name"] == "Solana"
+    assert result["match_count"] == 1
+    assert result["identity_match"] == "exact_name_symbol_in_complete_catalogue"
+    assert result["catalogue_count"] == 2
+    assert any(url.endswith("/assets/") for url in calls)
+    assert all("/search/" not in url for url in calls)
+
+
+def test_resolve_directory_identity_rejects_duplicate_exact_matches():
+    def http_get(url, timeout):
+        if url.endswith("/assets/"):
+            return json.dumps({
+                "data": [
+                    {"id": "1", "name": "Duplicate Asset", "symbol": "DUP"},
+                    {"id": "2", "name": "Duplicate Asset", "symbol": "DUP"},
+                ]
+            }).encode()
+        if "/ticker/" in url:
+            return json.dumps({"data": [], "meta": {"synced_at": "2026-12-26T00:00:00Z"}}).encode()
+        raise AssertionError(f"unexpected CoinLore URL: {url}")
+
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None)
+    with pytest.raises(ValueError, match="Multiple CoinLore assets match"):
+        adapter.resolve_directory_identity(symbol="DUP", name="Duplicate Asset")
+
+
+def test_resolve_directory_identity_rejects_name_only_or_symbol_only_matches():
+    def http_get(url, timeout):
+        if url.endswith("/assets/"):
+            return json.dumps({
+                "data": [{"id": "1", "name": "Correct Name", "symbol": "RIGHT"}]
+            }).encode()
+        if "/ticker/" in url:
+            return json.dumps({"data": [], "meta": {"synced_at": "2026-12-26T00:00:00Z"}}).encode()
+        raise AssertionError(f"unexpected CoinLore URL: {url}")
+
+    adapter = CoinLoreAdapter(http_get=http_get, sleeper=lambda _delay: None)
+    with pytest.raises(ValueError, match="No CoinLore asset matches"):
+        adapter.resolve_directory_identity(symbol="WRONG", name="Correct Name")
+
