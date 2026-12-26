@@ -907,9 +907,9 @@ let scannerRequestBusy=false;
 
 async function scannerRequest(path,options={}){
  const response=await fetch(API+path,{
+  ...options,
   cache:"no-store",
-  headers:{Accept:"application/json",...(options.headers||{})},
-  ...options
+  headers:{Accept:"application/json",...(options.headers||{})}
  });
  let body={};
  try{body=await response.json();}catch{}
