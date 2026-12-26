@@ -410,7 +410,7 @@ def get_coin_bitcoin_comparison(
                 })
             exact = coinlore_adapter.get_directory(search=symbol, page=1, limit=20).get("coins", [])
             matches = [item for item in exact if str(item.get("symbol", "")).upper() == symbol]
-            if len(matches) != 1 or str(matches[0].get("id")) != coin_id or str(matches[0].get("name", "")).casefold() != name.casefold():
+            if len(matches) != 1 or len(exact) >= 20 or str(matches[0].get("id")) != coin_id or str(matches[0].get("name", "")).casefold() != name.casefold():
                 raise HTTPException(status_code=409, detail={
                     "error": "The provider ticker is duplicated or does not resolve uniquely to this asset.",
                     "data_status": "ambiguous_identity", "coin_id": coin_id,
@@ -418,8 +418,8 @@ def get_coin_bitcoin_comparison(
                 })
             btc_rows = coinlore_adapter.get_directory(search="bitcoin", page=1, limit=20).get("coins", [])
             btc_matches = [item for item in btc_rows if str(item.get("symbol", "")).upper() == "BTC" and str(item.get("name", "")).casefold() == "bitcoin"]
-            if len(btc_matches) != 1:
-                raise HTTPException(status_code=503, detail="Bitcoin provider identity could not be uniquely verified.")
+            if len(btc_matches) != 1 or len(btc_rows) >= 20:
+                raise HTTPException(status_code=503, detail="Bitcoin provider identity could not be uniquely verified from the complete search result.")
             btc_id = str(btc_matches[0]["id"])
             btc_profile = profile if btc_id == coin_id else coinlore_adapter.get_coin_research(btc_id)
             btc_quote_section = btc_profile.get("sections", {}).get("quote", {})
