@@ -88,3 +88,9 @@ Read-only inspection of the configured Render web service `crypto-live-data-netw
 ### Release consequence
 
 Do not treat PR #249 CI success as production rollout. The production service still runs `main`, and no deployment or environment change was made. Before a controlled rollout, the owner must confirm the owner-session secrets (including any linked environment group), verify provider permission and enablement independently, and approve the rollout explicitly. After an approved rollout, run authenticated read-only acceptance checks and verify source freshness/candle coverage before declaring scanner readiness.
+
+## Exact-head verification after Render audit documentation
+
+The Render deployment comparison above was committed at `f07612f10cac95f12ecf529ca16fc0a4183eb9ad`. The exact-head Tests workflow `52018492190` completed successfully, including JavaScript syntax, coin-comparison regressions, the full backend test step, and frontend market-data regressions. No application code or migration files changed in that documentation-only commit. The previously passing PostgreSQL migration workflow `52017357380` remains the latest migration verification for the unchanged migration set.
+
+The PR remains open and draft. No merge or deployment was initiated.
