@@ -646,3 +646,24 @@ test("Futures scan dashboard never invents progress or signals while a job is pe
   assert.match(source, /No BUY\/SELL result has been assumed/);
   assert.match(source, /Scanner\/provider gate is closed/);
 });
+
+test("USD-M Futures research chart uses only available validated Futures candles and supports contract deep links", () => {
+  assert.match(html, /id="futures-candlestick-chart"/);
+  assert.match(html, /id="futures-detail-open"/);
+  assert.match(source, /function renderFuturesCandles\(report\)/);
+  assert.match(source, /report\?\.sections\?\.candles/);
+  assert.match(source, /section\.status!=="available"/);
+  assert.match(source, /new URLSearchParams\(location\.search\)/);
+  assert.match(source, /futuresDetailSymbol/);
+  assert.match(source, /futures-chart-freshness/);
+  assert.ok(cssForTest.includes(".futures-chart-workspace"));
+  assert.ok(cssForTest.includes("#futures-candlestick-chart"));
+});
+
+test("Futures scan result opens the selected contract chart in a separate tab", () => {
+  const jobsSource = fs.readFileSync(path.join(webDir, "futures-scan-jobs.js"), "utf8");
+  assert.match(jobsSource, /target="_blank"/);
+  assert.match(jobsSource, /\/\?futures=\+/);
+  assert.match(jobsSource, /Open chart/);
+  assert.doesNotMatch(jobsSource, /button\.dataset\.symbol/);
+});
