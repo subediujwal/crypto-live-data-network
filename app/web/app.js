@@ -954,7 +954,8 @@ function renderScannerReport(report){
   const bias=String(tech.directional_research_bias||"unavailable").toUpperCase();
   const score=row.ranking_score!==null&&row.ranking_score!==undefined&&Number.isFinite(Number(row.ranking_score))?Number(row.ranking_score).toFixed(1):"—";
   const trend=key=>safe(tf[key]?.analysis?.trend||tf[key]?.analysis?.market_structure||tf[key]?.status||"—");
-  return '<tr><td><b>'+safe(row.symbol||"—")+'</b></td><td>'+safe(bias)+'</td><td>'+score+'</td><td>'+safe(rsLabel)+'</td><td>'+trend("15m")+'</td><td>'+trend("1h")+'</td><td>'+trend("4h")+'</td><td>'+trend("1d")+'</td><td>'+safe(tech.status||"unavailable")+'</td></tr>';
+  const symbol=String(row.symbol||"");
+  return '<tr><td><b>'+safe(symbol||"—")+'</b></td><td>'+safe(bias)+'</td><td>'+score+'</td><td>'+safe(rsLabel)+'</td><td>'+trend("15m")+'</td><td>'+trend("1h")+'</td><td>'+trend("4h")+'</td><td>'+trend("1d")+'</td><td>'+safe(tech.status||"unavailable")+'</td></tr>';
  }).join("");
  $("scanner-results").innerHTML=html||'<tr><td colspan="10" class="empty">No ranked results. Check the data-quality and provider coverage report below.</td></tr>';
  const circuit=coverage.provider_circuit_breaker||{};
