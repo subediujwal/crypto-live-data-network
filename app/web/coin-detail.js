@@ -158,7 +158,7 @@ function renderComparison(){
   ["30d return",horizon("30d","coin_return"),horizon("30d","bitcoin_return"),true],
   ["Trading volume (quote)",last.coin_volume,last.btc_volume],
   ["Market trend",d.coin_trend,d.bitcoin_trend],
-  ["RSI","Unavailable","Unavailable"],
+  ["RSI",d.rsi?.coin,d.rsi?.bitcoin],
   ["Volatility (% per candle)",d.volatility?.coin_pct_per_candle,d.volatility?.bitcoin_pct_per_candle]
  ];
  const table='<div style="overflow-x:auto"><table class="cd-table"><thead><tr><th>Metric</th><th>'+esc(coin.name||state.name||"Selected coin")+'</th><th>Bitcoin</th></tr></thead><tbody>'+metrics.map(r=>'<tr><th>'+esc(r[0])+'</th><td>'+esc(r[3]?fmtPct(r[1]):(typeof r[1]==="number"?fmt(r[1]):r[1]??"Unavailable"))+'</td><td>'+esc(r[3]?fmtPct(r[2]):(typeof r[2]==="number"?fmt(r[2]):r[2]??"Unavailable"))+'</td></tr>').join("")+'</tbody></table></div>';
