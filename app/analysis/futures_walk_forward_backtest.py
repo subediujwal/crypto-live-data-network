@@ -94,7 +94,11 @@ def _point_in_time_signal(candle: dict) -> dict:
         if close_time > decision_time:
             return {"signal": "WAIT", "status": "unavailable", "reasons": [f"{timeframe}_lookahead_detected"]}
         age = decision_time - close_time
-        if age < 0 or age > HTF_MAX_AGE_MS[timeframe]:
+        if (close_time + 1) % HTF_MAX_AGE_MS[timeframe] != 0:
+            return {"signal": "WAIT", "status": "unavailable", "reasons": [f"{timeframe}_snapshot_interval_misaligned"]}
+        if timeframe == "15m" and age != 0:
+            return {"signal": "WAIT", "status": "unavailable", "reasons": ["15m_snapshot_not_current"]}
+        if age < 0 or age >= HTF_MAX_AGE_MS[timeframe]:
             return {"signal": "WAIT", "status": "unavailable", "reasons": [f"{timeframe}_snapshot_stale"]}
     return evaluate_futures_research_signal(timeframes)
 
