@@ -15,6 +15,8 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 
+from app.provider_data_use import guarded_transport
+
 class CoinPaprikaDataError(RuntimeError):
     def __init__(self, message: str, *, status_code: int | None = None):
         super().__init__(message)
@@ -27,7 +29,7 @@ class CoinPaprikaAdapter:
     cache_seconds = 300
 
     def __init__(self, http_get=None, timeout_seconds: float = 12.0):
-        self._http_get = http_get or self._default_http_get
+        self._http_get = guarded_transport("coinpaprika", http_get or self._default_http_get, CoinPaprikaDataError)
         self.timeout_seconds = timeout_seconds
         self._lock = threading.Lock()
         self._cache: tuple[float, dict] | None = None
