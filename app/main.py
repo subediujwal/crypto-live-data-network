@@ -1364,6 +1364,20 @@ def scan_market_universe(
     return report
 
 
+def _select_ranked_directional_candidates(results, limit: int = 3) -> list[dict]:
+    """Reserve final-verification slots for validated directional research candidates."""
+    if not isinstance(results, list):
+        return []
+    eligible = [
+        candidate for candidate in results
+        if isinstance(candidate, dict)
+        and (candidate.get("technical_analysis") or {}).get("status") == "ranked"
+        and (candidate.get("technical_analysis") or {}).get("directional_research_bias")
+        in ("bullish", "bearish")
+    ]
+    return eligible[:limit]
+
+
 @app.post("/api/v1/research/universe/analyze", tags=["market universe"])
 def analyze_market_universe(
     quote_asset: str = Query(default="USDT", min_length=2, max_length=10),
@@ -1464,13 +1478,7 @@ def analyze_market_universe(
 
     # Final verification is deliberately restricted to the three highest
     # technical-ranked candidates and requires a fresh same-venue trade event.
-    ranked_directional = [
-        candidate for candidate in deep.get("results", [])
-        if (candidate.get("technical_analysis") or {}).get("status") == "ranked"
-        and (candidate.get("technical_analysis") or {}).get("directional_research_bias")
-        in ("bullish", "bearish")
-    ]
-    final_candidates = ranked_directional[:3]
+    final_candidates = _select_ranked_directional_candidates(deep.get("results", []), limit=3)
     final_checked_count = 0
     for candidate in final_candidates:
         symbol = str(candidate.get("symbol") or "").strip().upper()
