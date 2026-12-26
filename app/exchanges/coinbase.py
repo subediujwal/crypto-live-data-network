@@ -1,7 +1,7 @@
 """Coinbase public market-data adapter with explicit candle timestamp semantics."""
 from __future__ import annotations
 
-from app.provider_data_use import guarded_transport
+from app.provider_data_use import guarded_transport, require_provider_clearance
 
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
@@ -70,6 +70,7 @@ class CoinbaseAdapter:
         return str(number)
 
     def get_recent_trade(self, product_id: str, max_age_seconds: int = 30) -> dict:
+        require_provider_clearance("coinbase", ExchangeDataError)
         """Fetch recent public market trades and verify the newest exchange event."""
         product = self._product_id(product_id)
         if not isinstance(max_age_seconds, int) or isinstance(max_age_seconds, bool) or not 1 <= max_age_seconds <= 300:
@@ -118,6 +119,7 @@ class CoinbaseAdapter:
         }
 
     def get_candles(self, product_id: str, granularity: str, start: int, end: int) -> dict:
+        require_provider_clearance("coinbase", ExchangeDataError)
         product = self._product_id(product_id)
         if granularity not in self.granularities:
             raise ValueError("Unsupported Coinbase granularity.")
