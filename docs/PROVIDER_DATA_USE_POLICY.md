@@ -1,0 +1,118 @@
+# Provider data-use policy
+
+## Default-deny rule
+
+Public API reachability, a working API key, a connectivity flag, and an existing
+cache do **not** establish permission to fetch, process, store, host, or relay provider
+data. This project exposes a public cloud-hosted website/API intended to supply ChatGPT
+with market research; the terms review must cover that third-party/AI relay path. Every provider has a separate data-use clearance flag. All flags default
+to `false` and must remain false until the owner records the provider's actual
+terms/permission for this specific public cloud-hosted website/API and ChatGPT-processing
+use case.
+
+| Provider | Clearance environment variable |
+|---|---|
+| Binance Spot | `BINANCE_SPOT_DATA_USE_CLEARED` |
+| Binance USD-M Futures | `BINANCE_USDM_FUTURES_DATA_USE_CLEARED` |
+| Coinbase | `COINBASE_DATA_USE_CLEARED` |
+| Bybit | `BYBIT_DATA_USE_CLEARED` |
+| Kraken | `KRAKEN_DATA_USE_CLEARED` |
+| CoinPaprika | `COINPAPRIKA_DATA_USE_CLEARED` |
+| CoinLore | `COINLORE_DATA_USE_CLEARED` |
+| CoinGecko Demo | `COINGECKO_DATA_USE_CLEARED` |
+
+## Enforcement
+
+- The guarded HTTP transport checks clearance immediately before every outbound
+  provider request. This also covers adapter calls made by background workers.
+- Cache-bearing adapters check clearance before returning cached data, including
+  CoinPaprika, CoinLore, CoinLore MCP, CoinGecko Demo and Binance USD-M Futures.
+- API middleware blocks provider-specific routes before route handlers can
+  return cached provider payloads.
+- Multi-provider routes and shared caches require clearance for every provider
+  that may contribute to the response. One cleared provider must not authorize a
+  cache entry that may contain another provider's data.
+- Policy blocks return HTTP 451 with `data_status=blocked_by_policy` and
+  `upstream_request_made=false`.
+- `GET /api/v1/data-quality` reports the enforcement status and each flag
+  separately from connectivity status.
+- Binance USD-M Futures retains its existing clearance requirement and now
+  also checks the guarded transport.
+
+## Operational restrictions
+
+Do not enable any provider flag or change Render production settings as part of
+this code change. A flag may be enabled only after a documented provider-terms
+review and explicit owner approval. Never treat the fact that an endpoint is
+public as permission to redistribute or provide data to an AI service.
+
+## Tests
+
+The shared test fixture enables provider flags only for legacy fake-transport
+tests. Policy tests explicitly set flags to false and verify zero outbound
+transport calls and blocked cache/API responses.
+
+
+## Source capability and rights review — 2026-12-26
+
+This review is an engineering release gate, not legal advice. Public endpoints and
+API documentation do not by themselves grant permission to host, relay, cache,
+or expose data to ChatGPT. Until contradictory or incomplete terms are clarified
+in writing, the provider flag remains false.
+
+| Provider | Documented capability relevant to this project | Rights / deployment finding | Decision |
+|---|---|---|---|
+| Binance Spot / USD-M Futures | Exchange-specific market data and candles; the 418 incident is specific to Binance Spot. | Binance API Market Data Terms v1.0 (4 Dec 2026) grant a non-commercial licence, but section 4.3 restricts hosting Datasets or derivative real-time/historical feeds. Section 4.5 separately addresses redistributed derivative works. Whether this public cloud API and ChatGPT relay fit the permitted scope is unresolved. | Keep both flags false until written clarification for this exact hosting and AI-processing path. |
+| Bybit | Exchange-specific Spot candles and recent trades are implemented in the branch. | Bybit's current excluded-jurisdictions page lists Singapore. The Render service has previously been reported as deployed in Singapore; a Bybit request from that runtime is therefore not approved. | Keep access and clearance flags false until the runtime is independently confirmed eligible. A Bybit feed is a separate venue, never Binance data or a Binance proxy. |
+| Coinbase | Public candles and recent trades exist in the adapter. | Coinbase Market Data Terms restrict third-party distribution and AI-related use absent written approval, as recorded in the project issue audit. | Keep access and clearance flags false. |
+| CoinPaprika Free | Aggregated market overview and daily OHLCV; Free plan is personal-use only. | CoinPaprika's pricing/licensing page says Enterprise is required to redistribute or share data through a product/API. Not a substitute for exchange-specific intraday futures candles. | Keep clearance false for this hosted ChatGPT-facing API. |
+| CoinGecko Demo | Aggregated market data with a free demo quota. | Demo is for testing/exploration; its published licensing guidance distinguishes paid public display from separately licensed redistribution and AI uses. No suitable free redistribution right is established. | Not enabled or used as a fallback. |
+| CoinLore | Aggregated prices, market rankings, daily OHLCV, and hourly/30-minute price observations (not intraday OHLCV candles). API page states free website/trading-tool/research use with attribution and documents AI/MCP integrations. | Its general Terms of Use section 6 separately prohibits copying/redistributing content without express written consent. The API-specific page and general terms are not sufficiently aligned to conclude that this project's public API may relay the data to ChatGPT. | Keep clearance false pending written clarification. If clarified, use only for labelled aggregate context, never as exchange-native futures candles/trades. |
+| Kraken | Existing adapter is not currently a verified source for the complete candle + recent-trade contract required by the signal engine. | Rights and the full technical capability set have not been established in this review. | Keep clearance false. |
+
+### CoinLore data-shape constraint
+
+CoinLore documents daily OHLCV candles, plus hourly or 30-minute USD price observations
+for the most recent 24 hours. Those intraday observations are individual prices, not
+OHLCV candles. The scanner must not manufacture open/high/low/close/volume candles from
+those points, combine them with another venue, or label aggregate USD observations as
+Binance USD-M Futures data. They can only be considered separately labelled context
+after the rights question is resolved.
+
+### Binance 418 and cooldown disposition
+
+- HTTP 418 is a Binance-specific IP restriction. Stop Binance requests and respect the
+  applied cooldown; do not rotate IPs, proxy Binance through another provider, or retry
+  Binance while the cooldown is active.
+- The multi-timeframe route can request independently attributed Bybit Spot candles for
+  remaining timeframes after a Binance 418 only when the Bybit access flag is enabled.
+  The research-summary route is fail-closed after 418. Bybit is not approved from the
+  reported Singapore Render runtime; the separate-provider fallback must remain disabled
+  until both jurisdiction and provider data-use clearance are independently established.
+- The Spot adapter cooldown currently lives in process memory. A Render restart or
+  spin-down can lose it. The current Free-only deployment has no confirmed durable shared
+  cooldown store. Do not claim cross-restart persistence or add a paid dependency.
+- Until an approved durable store exists, report cooldown persistence as a known limitation
+  and keep provider calls conservative. Do not weaken the ban handling to improve apparent
+  availability.
+
+### Official references reviewed
+
+- Binance API Market Data Terms (Version 1.0, last updated 4 December 2026):
+  https://bin.bnbstatic.com/static/cms/cg08ou2ak0tn7mcplvfg/file/357e770240217327e18cb0709bffb5012253c00efaa7b52eb96add4d2fdb99c9.pdf
+- Bybit Service Restricted Countries (last updated 16 October 2026):
+  https://www.bybit.com/en/help-center/article/Service-Restricted-Countries
+- CoinPaprika API pricing and licensing:
+  https://coinpaprika.com/api
+  https://coinpaprika.com/api/licensing
+- CoinGecko API Terms and licensing guidance:
+  https://www.coingecko.com/en/api_terms
+  https://support.coingecko.com/articles/1043089972-what-are-the-differences-between-commercial-and-custom-licenses
+- CoinLore API documentation and general Terms of Use:
+  https://www.coinlore.com/cryptocurrency-data-api
+  https://www.coinlore.com/terms-of-use
+
+**Release decision:** no provider is presently approved by this review for a public,
+ChatGPT-facing exchange-specific intraday trading feed. The scanner must return
+unavailable / WAIT when it cannot obtain legally cleared, same-venue, fresh and complete
+data. No source substitution is allowed merely to make a scan appear successful.
