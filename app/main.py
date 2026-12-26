@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from app.analysis.indicators import analyze_candles
 from app.analysis.analyst import TIMEFRAMES, build_analyst_report
 from app.analysis.market_signal import build_market_signal_report
+from app.analysis.coin_comparison import build_coin_comparison
 from app.cache import TTLCache
 from app.security import AccessControlMiddleware
 from app.request_budget import GlobalRequestBudgetMiddleware
@@ -40,6 +41,8 @@ bybit_adapter = BybitAdapter()
 kraken_adapter = KrakenAdapter()
 coinpaprika_adapter = CoinPaprikaAdapter()
 coinlore_adapter = CoinLoreAdapter()
+_COIN_COMPARISON_CACHE = TTLCache(ttl_seconds=15, max_entries=128)
+_COMPARISON_BASES = {"BTC": "Bitcoin", "ETH": "Ethereum", "BNB": "BNB", "XRP": "XRP", "SOL": "Solana"}
 _ANALYST_FETCH_EXECUTOR = ThreadPoolExecutor(max_workers=24)
 ANALYST_CANDLE_LIMIT = 250
 ANALYST_MAX_TRADE_AGE_SECONDS = 30
@@ -374,6 +377,96 @@ def get_coin_research(coin_id: str) -> dict:
             "upstream_status": exc.status_code, "retry_after": exc.retry_after,
             "data_status": "unavailable",
         }) from exc
+
+
+@app.get("/api/v1/coin-comparison/{coin_id}/bitcoin", tags=["coin comparison"])
+def get_coin_bitcoin_comparison(
+    coin_id: str,
+    interval: str = Query(default="1h", pattern="^(5m|15m|1h|4h|1d|7d|30d)$"),
+) -> dict:
+    """Compare a supported, uniquely identified asset with BTC using matched Binance Spot candles."""
+    if not re.fullmatch(r"\d{1,20}", coin_id):
+        raise HTTPException(status_code=422, detail="Asset ID must be a numeric CoinLore provider ID.")
+    candle_interval = "1d" if interval in ("7d", "30d") else interval
+    candle_limit = 40 if candle_interval == "1d" else 500
+
+    def load_comparison():
+        try:
+            profile = coinlore_adapter.get_coin_research(coin_id)
+            quote_section = profile.get("sections", {}).get("quote", {})
+            quote = quote_section.get("data") if isinstance(quote_section, dict) else {}
+            if isinstance(quote, list):
+                quote = quote[0] if quote and isinstance(quote[0], dict) else {}
+            if not isinstance(quote, dict):
+                quote = {}
+            symbol = str(quote.get("symbol") or "").upper()
+            name = str(quote.get("name") or "")
+            expected_name = _COMPARISON_BASES.get(symbol)
+            if not expected_name or name.casefold() != expected_name.casefold():
+                raise HTTPException(status_code=409, detail={
+                    "error": "No verified Binance Spot pair mapping exists for this asset identity.",
+                    "data_status": "unsupported_pair", "coin_id": coin_id,
+                    "symbol": symbol, "name": name,
+                })
+            exact = coinlore_adapter.get_directory(search=symbol, page=1, limit=20).get("coins", [])
+            matches = [item for item in exact if str(item.get("symbol", "")).upper() == symbol]
+            if len(matches) != 1 or str(matches[0].get("id")) != coin_id or str(matches[0].get("name", "")).casefold() != name.casefold():
+                raise HTTPException(status_code=409, detail={
+                    "error": "The provider ticker is duplicated or does not resolve uniquely to this asset.",
+                    "data_status": "ambiguous_identity", "coin_id": coin_id,
+                    "symbol": symbol, "match_count": len(matches),
+                })
+            btc_rows = coinlore_adapter.get_directory(search="bitcoin", page=1, limit=20).get("coins", [])
+            btc_matches = [item for item in btc_rows if str(item.get("symbol", "")).upper() == "BTC" and str(item.get("name", "")).casefold() == "bitcoin"]
+            if len(btc_matches) != 1:
+                raise HTTPException(status_code=503, detail="Bitcoin provider identity could not be uniquely verified.")
+            btc_id = str(btc_matches[0]["id"])
+            btc_profile = profile if btc_id == coin_id else coinlore_adapter.get_coin_research(btc_id)
+            btc_quote_section = btc_profile.get("sections", {}).get("quote", {})
+            btc_quote = btc_quote_section.get("data") if isinstance(btc_quote_section, dict) else {}
+            if isinstance(btc_quote, list):
+                btc_quote = btc_quote[0] if btc_quote and isinstance(btc_quote[0], dict) else {}
+            if not isinstance(btc_quote, dict) or str(btc_quote.get("symbol", "")).upper() != "BTC" or str(btc_quote.get("name", "")).casefold() != "bitcoin":
+                raise HTTPException(status_code=503, detail="Bitcoin profile identity verification failed.")
+            server_time_ms = binance_adapter.get_server_time_ms()
+            coin_pair = symbol + "USDT"
+            coin_market = binance_adapter.get_klines(coin_pair, candle_interval, candle_limit, server_time_ms=server_time_ms)
+            btc_market = coin_market if symbol == "BTC" else binance_adapter.get_klines("BTCUSDT", candle_interval, candle_limit, server_time_ms=server_time_ms)
+            result = build_coin_comparison(coin_market, btc_market, interval=candle_interval)
+            result.update({
+                "coin": {"id": coin_id, "name": name, "symbol": symbol, "pair": coin_pair},
+                "bitcoin": {"id": btc_id, "name": "Bitcoin", "symbol": "BTC", "pair": "BTCUSDT"},
+                "requested_timeframe": interval, "candle_interval": candle_interval,
+                "timeframe_note": ("7d/30d are lookback horizons over completed daily candles." if interval in ("7d", "30d") else None),
+                "cache_status": "fresh",
+                "limitations": result.get("limitations", []) + [
+                    "Pair coverage is intentionally limited to uniquely verified BTC, ETH, BNB, XRP and SOL identities on Binance Spot USDT.",
+                    "CoinPaprika/CoinLore aggregate quote metrics are not mixed into venue-native comparison candles.",
+                ],
+            })
+            return result
+        except HTTPException:
+            raise
+        except (CoinLoreDataError, ExchangeDataError) as exc:
+            status = 429 if getattr(exc, "status_code", None) == 429 else 503
+            raise HTTPException(status_code=status, detail={
+                "error": str(exc), "data_status": "unavailable",
+                "source": "coinlore_or_binance",
+                "upstream_status": getattr(exc, "status_code", None),
+                "retry_after": getattr(exc, "retry_after", None),
+            }) from exc
+
+    try:
+        payload, cache_status, cache_age = _COIN_COMPARISON_CACHE.get_or_create(
+            (coin_id, interval), load_comparison
+        )
+    except HTTPException:
+        raise
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    payload["cache_status"] = cache_status
+    payload["cache_age_seconds"] = cache_age
+    return payload
 
 
 @app.get("/api/v1/coins/top-market-cap-10000", tags=["global asset directory"])
