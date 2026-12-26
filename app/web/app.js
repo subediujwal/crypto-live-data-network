@@ -1333,6 +1333,9 @@ async function loadLatestScannerJob(){
      scannerSetStatus(String(job.state||"unknown").toUpperCase());
      scannerMessage(job.error||"Latest scanner job is not active.");
     }
+    scannerActiveJobId=null;
+    const cooldown=await refreshScannerCooldown();
+    if(scannerAutoLoopEnabled){if(cooldown)scheduleNextScannerCycle(cooldown.active?cooldown.retry_after_seconds:0,cooldown.upstream_status);else stopScannerAutoLoop("Automatic scanning paused because provider cooldown could not be verified.");}
    }
   }else{
    scannerSetStatus("NO SCAN YET");
@@ -1390,6 +1393,10 @@ async function startWholeMarketScan(options={}){
   }else{
    scannerSetStatus(error.status===404?"PRIVATE MODE REQUIRED":error.status===503?"PROVIDER ACCESS DISABLED":"REQUEST FAILED");
    scannerMessage(error.message+" No scan coverage is claimed.");
+   if(scannerAutoLoopEnabled){
+    if([401,403,404,503].includes(error.status))stopScannerAutoLoop("Automatic scanning paused because access or provider availability is not ready. Fix the issue before starting again.");
+    else scheduleNextScannerCycle(0,null);
+   }
   }
  }finally{
   scannerRequestBusy=false;
@@ -1399,7 +1406,7 @@ async function startWholeMarketScan(options={}){
  }
 }
 if($("scanner-run"))$("scanner-run").addEventListener("click",startWholeMarketScan);
-if($("scanner-stop"))$("scanner-stop").addEventListener("click",()=>stopScannerAutoLoop("Automatic scanning stopped. The current scan, if any, will finish, but no further scan will start."));
+if($("scanner-stop"))$("scanner-stop").addEventListener("click",()=>{stopScannerAutoLoop("Automatic scanning stopped. The current scan, if any, will finish, but no further scan will start.");refreshScannerCooldown();});
 if(scannerAutoLoopEnabled){setScannerAutoLoopEnabled(true);}
 
 
