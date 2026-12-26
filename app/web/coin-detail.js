@@ -98,7 +98,7 @@ async function resolveVerifiedSignalPair(id, quote){
  if(rows.length===0||rows.length>=20)return null;
  const sameSymbol=rows.filter(item=>String(item?.symbol||"").trim().toUpperCase()===symbol);
  const exact=sameSymbol.filter(item=>String(item?.id||"")===assetId&&String(item?.name||"").trim().toLowerCase()===expectedName.toLowerCase());
- if(sameSymbol.length!==1||exact.length!==1)return null;
+ if(exact.length!==1)return null;
  return symbol+"USDT";
 }
 async function load(id,n){
