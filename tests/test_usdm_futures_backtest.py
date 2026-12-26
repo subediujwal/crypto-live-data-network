@@ -239,3 +239,72 @@ def test_backtest_bounds_history_length_to_control_compute_cost():
     report = backtest.run_usdm_futures_backtest("ETHUSDT", symbol, btc)
     assert report["status"] == "history_limit_exceeded"
     assert report["data_quality"]["symbol"]["15m"]["maximum_bars"] == backtest.MAX_HISTORICAL_BARS
+
+
+def test_oos_positions_continue_across_reporting_period_boundaries(monkeypatch):
+    symbol, btc = _market_data()
+    signal_index = 424  # Inside the first OOS reporting period.
+    symbol["15m"][427]["high"] = 120.0
+    symbol["15m"][427]["low"] = 103.5
+
+    def signal_at(index, *args, **kwargs):
+        if index == signal_index:
+            return {"status": "candidate", "signal": "BUY", "atr_14": 2.0, "reasons": ["period_boundary_test"]}
+        return {"status": "wait", "signal": "WAIT", "atr_14": None, "reasons": []}
+
+    monkeypatch.setattr(backtest, "_point_in_time_signal", signal_at)
+    report = backtest.run_usdm_futures_backtest("ETHUSDT", symbol, btc, folds=3)
+    trade = next(item for item in report["trades"] if item["signal_index"] == signal_index)
+
+    assert trade["segment"] == "out_of_sample"
+    assert trade["exit_index"] == 427
+    assert trade["exit_reason"] == "target"
+    assert report["out_of_sample_periods"][0]["trade_count"] == 1
+    assert report["out_of_sample_period_policy"].startswith("one_continuous_OOS_simulation")
+
+
+def test_position_size_includes_planned_stop_slippage_and_both_fees(monkeypatch):
+    symbol, btc = _market_data()
+    signal_index = 400
+
+    def signal_at(index, *args, **kwargs):
+        if index == signal_index:
+            return {"status": "candidate", "signal": "BUY", "atr_14": 2.0, "reasons": ["all_in_risk_test"]}
+        return {"status": "wait", "signal": "WAIT", "atr_14": None, "reasons": []}
+
+    monkeypatch.setattr(backtest, "_point_in_time_signal", signal_at)
+    report = backtest.run_usdm_futures_backtest("ETHUSDT", symbol, btc)
+    trade = next(item for item in report["trades"] if item["signal_index"] == signal_index)
+
+    assert trade["all_in_risk_at_planned_stop"] <= trade["risk_budget"] + 1e-7
+    assert trade["all_in_risk_at_planned_stop"] == pytest.approx(trade["risk_budget"], abs=1e-7)
+    assert trade["all_in_risk_at_planned_stop"] > trade["price_risk_at_stop"]
+    assert trade["risk_at_stop"] == trade["all_in_risk_at_planned_stop"]
+
+
+@pytest.mark.parametrize("direction", ["BUY", "SELL"])
+def test_stop_gaps_fill_at_the_worse_open_price(direction, monkeypatch):
+    symbol, btc = _market_data()
+    signal_index = 400
+    gap_bar = symbol["15m"][402]
+    if direction == "BUY":
+        gap_bar.update({"open": 90.0, "high": 91.0, "low": 89.0, "close": 90.0})
+    else:
+        gap_bar.update({"open": 120.0, "high": 121.0, "low": 119.0, "close": 120.0})
+
+    def signal_at(index, *args, **kwargs):
+        if index == signal_index:
+            return {"status": "candidate", "signal": direction, "atr_14": 2.0, "reasons": ["stop_gap_test"]}
+        return {"status": "wait", "signal": "WAIT", "atr_14": None, "reasons": []}
+
+    monkeypatch.setattr(backtest, "_point_in_time_signal", signal_at)
+    report = backtest.run_usdm_futures_backtest("ETHUSDT", symbol, btc)
+    trade = next(item for item in report["trades"] if item["signal_index"] == signal_index)
+
+    assert trade["exit_reason"] == "stop_loss"
+    if direction == "BUY":
+        assert trade["exit_price"] < trade["stop_price"]
+        assert trade["exit_price"] < gap_bar["open"]
+    else:
+        assert trade["exit_price"] > trade["stop_price"]
+        assert trade["exit_price"] > gap_bar["open"]
