@@ -21,6 +21,8 @@ This matrix is based on the current `app/main.py` at that base. It is a route au
 | `GET /api/v1/analysis/analyst/{symbol}` | Private-mode gate | Owner session | Confirm whether endpoint causes provider requests; preserve existing source/rate limits. |
 | `GET /api/v1/ops/request-budgets` | Private-mode gate | Owner session | Keep operational counters private. |
 | `POST /api/v1/research/universe/scan` | Private-mode gate and Binance access flags | Owner session + provider clearance | Preserve provider gates and bounded request budget. |
+| `POST /api/v1/research/universe/analyze` | Synchronous bounded universe pipeline | Owner session + provider clearance | Protect the expensive synchronous entry point; keep provider flags in the core pipeline. |
+| `POST /api/v1/coins/top-market-cap-10000/refresh` | Starts/retries a 100-page provider refresh | Owner session | Cached/status reads stay public; explicit refresh is owner-only and retains provider cooldown. |
 | `scan_binance_pair_universe(...)` | Internal helper contains a private-mode check | Internal helper | Remove transport/auth policy from helper only after all call paths are proven owner-authorized; do not expose helper directly. |
 | `_analyze_market_universe_impl(..., job_checkpoint=...)` | Private-mode gate when checkpointing | Internal worker/checkpoint path | Ensure only trusted scan worker can checkpoint; do not accept browser-controlled authorization state. |
 | `GET /api/v1/scanner/cooldown` | Private-mode gate | Owner session | No-store; fail closed if cooldown store cannot be read. |
@@ -51,7 +53,7 @@ This matrix is based on the current `app/main.py` at that base. It is a route au
 
 ## Current implementation checkpoint
 
-This branch now connects the signed token primitives to AccessControlMiddleware and adds the three authentication endpoints. Owner-only classification covers all scanner API paths except the authentication endpoints, plus request-budget diagnostics, analyst reports, Binance Futures research, universe scans, and forced hourly report regeneration. Direct route-level APP_ACCESS_MODE private checks were removed only after the central middleware gate was added. Internal worker helpers retain provider-use checks and are not exposed as HTTP routes.
+This branch now connects the signed token primitives to AccessControlMiddleware and adds the three authentication endpoints. Owner-only classification covers all scanner API paths except the authentication endpoints, plus request-budget diagnostics, analyst reports, Binance Futures research, both universe-scan entry points, explicit Top 10,000 refresh, and forced hourly report regeneration. Direct route-level APP_ACCESS_MODE private checks were removed only after the central middleware gate was added. Internal worker helpers retain provider-use checks and are not exposed as HTTP routes.
 
 The browser prompts once when the scanner section is opened, relies on the HttpOnly cookie for subsequent reads and polling, adds the required same-origin header for mutations, and offers sign-out. The password is not persisted in browser storage. The session expires after 30 minutes.
 
