@@ -108,6 +108,18 @@ def _restore_futures_checkpoint(db, scan_id: str, checkpoint: dict) -> dict:
     return checkpoint
 
 
+def _prune_terminal_jobs(db) -> None:
+    db.execute("""
+        DELETE FROM scan_jobs
+        WHERE scan_id IN (
+            SELECT scan_id FROM scan_jobs
+            WHERE state IN ('completed','failed','cancelled')
+            ORDER BY COALESCE(completed_at, updated_at) DESC, scan_id DESC
+            LIMIT -1 OFFSET ?
+        )
+    """, (MAX_RETAINED_SCAN_JOBS,))
+
+
 def _restore_futures_result_candles(db, scan_id: str, result: dict) -> dict:
     """Rehydrate raw candle sections removed from a completed report's JSON envelope."""
     scan = result.get("scan") if isinstance(result, dict) else None
@@ -392,8 +404,11 @@ class ScanJobStore:
                     UPDATE scan_jobs SET checkpoint_json=?, progress_json=?, heartbeat_at_unix=?, updated_at=?
                     WHERE scan_id=? AND state='running'
                 """, (encoded, progress_json, time.time(), utc_now(), scan_id)).rowcount
+                if changed != 1:
+                    db.execute("ROLLBACK")
+                    return False
                 db.execute("COMMIT")
-                return changed == 1
+                return True
             except Exception:
                 if db.in_transaction:
                     db.execute("ROLLBACK")
@@ -423,6 +438,7 @@ class ScanJobStore:
             db.execute("BEGIN IMMEDIATE")
             try:
                 if normalized_candles:
+                    db.execute("DELETE FROM scan_job_candle_sections WHERE scan_id=?", (scan_id,))
                     _upsert_futures_candle_sections(db, scan_id, report["scan"]["results"])
                 changed = db.execute("""
                     UPDATE scan_jobs SET state='completed', checkpoint_json=?, progress_json=?,
@@ -430,17 +446,12 @@ class ScanJobStore:
                     WHERE scan_id=? AND state='running'
                 """, (encoded, _json_bytes({"stage":"completed","completed":1,"total":1},4096), now, now, scan_id)).rowcount
                 if changed:
-                    db.execute("""
-                        DELETE FROM scan_jobs
-                        WHERE scan_id IN (
-                            SELECT scan_id FROM scan_jobs
-                            WHERE state IN ('completed','failed','cancelled')
-                            ORDER BY COALESCE(completed_at, updated_at) DESC, scan_id DESC
-                            LIMIT -1 OFFSET ?
-                        )
-                    """, (MAX_RETAINED_SCAN_JOBS,))
+                    _prune_terminal_jobs(db)
+                else:
+                    db.execute("ROLLBACK")
+                    return False
                 db.execute("COMMIT")
-                return changed == 1
+                return True
             except Exception:
                 if db.in_transaction:
                     db.execute("ROLLBACK")
@@ -450,11 +461,16 @@ class ScanJobStore:
         now = utc_now()
         safe_message = str(message)[:500]
         with self._lock, self._connect() as db:
-            return db.execute("""
+            db.execute("BEGIN IMMEDIATE")
+            changed = db.execute("""
                 UPDATE scan_jobs SET state='failed', error_code=?, error_message=?,
                     completed_at=?, updated_at=?, heartbeat_at_unix=NULL
                 WHERE scan_id=? AND state='running'
-            """, (str(code)[:80], safe_message, now, now, scan_id)).rowcount == 1
+            """, (str(code)[:80], safe_message, now, now, scan_id)).rowcount
+            if changed:
+                _prune_terminal_jobs(db)
+            db.execute("COMMIT")
+            return changed == 1
 
     def recover_stale(self, stale_after: int = STALE_AFTER_SECONDS) -> dict:
         now_epoch = time.time()
@@ -489,6 +505,8 @@ class ScanJobStore:
                         WHERE scan_id=? AND state='running'
                     """, (utc_now(), utc_now(), row["scan_id"]))
                     failed += 1
+            if failed:
+                _prune_terminal_jobs(db)
             db.execute("COMMIT")
         return {"requeued": recovered, "failed": failed}
 
