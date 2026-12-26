@@ -685,3 +685,34 @@ body[data-view] .signal-scenario.unavailable{border-color:#4b5563}
 .futures-scan-wait-list>div span{color:var(--muted);text-align:right}
 @media(max-width:760px){.futures-scan-summary{grid-template-columns:repeat(3,minmax(0,1fr))}.futures-scan-candidate-grid{grid-template-columns:1fr}}
 @media(max-width:480px){.futures-scan-controls{align-items:stretch}.futures-scan-controls label,.futures-scan-budget{width:100%}.futures-scan-controls select{width:100%}.futures-scan-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.futures-scan-results-heading{align-items:flex-start;flex-direction:column}.futures-scan-wait-list>div{flex-direction:column}.futures-scan-wait-list>div span{text-align:left}}
+
+
+body[data-view="futures-market-scanner"] .futures-scan-controls label{color:#a1aec1}
+body[data-view="futures-market-scanner"] .futures-scan-controls select,
+body[data-view="futures-market-scanner"] .futures-scan-budget,
+body[data-view="futures-market-scanner"] .futures-scan-summary>div,
+body[data-view="futures-market-scanner"] .futures-scan-candidate,
+body[data-view="futures-market-scanner"] .futures-scan-wait-list>div{
+ background:#121a27;border-color:#29364a;color:#e8eef8;
+}
+body[data-view="futures-market-scanner"] .futures-scan-controls select{color:#e8eef8}
+body[data-view="futures-market-scanner"] .futures-scan-budget span,
+body[data-view="futures-market-scanner"] .futures-scan-budget small,
+body[data-view="futures-market-scanner"] .futures-scan-summary span,
+body[data-view="futures-market-scanner"] .futures-scan-results-heading small,
+body[data-view="futures-market-scanner"] .futures-scan-candidate-meta,
+body[data-view="futures-market-scanner"] .futures-scan-timeframes,
+body[data-view="futures-market-scanner"] .futures-scan-wait-list>div span{
+ color:#9aa7ba;
+}
+body[data-view="futures-market-scanner"] .futures-scan-budget b,
+body[data-view="futures-market-scanner"] .futures-scan-summary b,
+body[data-view="futures-market-scanner"] .futures-scan-results-heading b,
+body[data-view="futures-market-scanner"] .futures-scan-candidate-head>b,
+body[data-view="futures-market-scanner"] .futures-scan-candidate p,
+body[data-view="futures-market-scanner"] .futures-scan-wait-list>div b{color:#edf2fa}
+body[data-view="futures-market-scanner"] #futures-scan-job-status{
+ background:#182334;border-color:#394a63;color:#d5deeb;
+}
+body[data-view="futures-market-scanner"] .futures-scan-signal.buy{color:#6ee7b7}
+body[data-view="futures-market-scanner"] .futures-scan-signal.sell{color:#fb8585}
