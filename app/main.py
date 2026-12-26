@@ -24,6 +24,7 @@ from app.analysis.universe_pipeline import analyze_liquidity_shortlist
 from app.analysis.scan_coverage import build_scan_coverage
 from app.analysis.scanner_backtest import run_walk_forward_backtest
 from app.cache import TTLCache
+from app.provider_data_use import is_provider_cleared, provider_clearance_report
 from app.security import AccessControlMiddleware
 from app.request_budget import GlobalRequestBudgetMiddleware
 from app.exchanges.binance import BinanceSpotAdapter, ExchangeDataError
@@ -36,6 +37,53 @@ from app.exchanges.coinlore import CoinLoreAdapter, CoinLoreDataError
 from app.scan_jobs import ActiveScanExists, ScanJobWorker, create_scan_job_store
 from app.analysis.futures_scan_job import run_usdm_futures_scan_job
 from app.analysis.usdm_futures_backtest import run_usdm_futures_backtest
+
+@app.middleware("http")
+async def provider_data_use_response_gate(request: Request, call_next):
+    """Block provider-backed routes, including cache hits, without data-use clearance."""
+    path = request.url.path
+    alternatives = None
+    if path == "/api/v1/coins/top-market-cap":
+        alternatives = ("coinpaprika", "coinlore")
+    elif path.startswith((
+        "/api/v1/coin-research/",
+        "/api/v1/coins/top-market-cap-10000",
+        "/api/v1/coins/top-market-cap-1000",
+        "/api/v1/coins/resolve",
+    )) or path == "/api/v1/coins":
+        alternatives = ("coinlore",)
+    elif path.startswith("/api/v1/market/bybit/") or path.startswith("/api/v1/candles/bybit/"):
+        alternatives = ("bybit",)
+    elif path.startswith("/api/v1/market/kraken/"):
+        alternatives = ("kraken",)
+    elif path.startswith("/api/v1/last-trade/coinbase/") or path.startswith("/api/v1/candles/coinbase/"):
+        alternatives = ("coinbase",)
+    elif path.startswith(("/api/v1/prices/", "/api/v1/stats/24h/binance/",
+                          "/api/v1/last-trade/binance/", "/api/v1/candles/")):
+        alternatives = ("binance",)
+    elif path.startswith("/api/v1/research/summary/") or path == "/api/v1/research/hourly/latest":
+        alternatives = ("binance", "bybit")
+
+    if alternatives and not any(is_provider_cleared(name) for name in alternatives):
+        states = provider_clearance_report()
+        return JSONResponse(
+            status_code=451,
+            content={
+                "error": "provider_data_use_not_cleared",
+                "message": "No provider with documented data-use clearance is enabled for this endpoint.",
+                "providers": list(alternatives),
+                "clearance": {name: states[name] for name in alternatives},
+                "data_status": "blocked_by_policy",
+                "upstream_request_made": False,
+            },
+            headers={"Cache-Control": "no-store", "Pragma": "no-cache"},
+        )
+    response = await call_next(request)
+    if alternatives:
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Pragma"] = "no-cache"
+    return response
+
 
 app = FastAPI(
     title="Crypto Live Data Network API",
@@ -394,6 +442,8 @@ def get_binance_futures_research(
 def data_quality() -> dict:
     return {
         "status": "configured_not_checked", "live_verified": False, "sources_configured": 7,
+        "data_use_gate_enforced": True,
+        "provider_data_use": provider_clearance_report(),
         "sources": [
             {"exchange": "binance", "status": "configured_not_checked", "live_verified": False,
              "available_data": ["ticker_price", "recent_trade", "rolling_24h_statistics", "ohlcv_klines"],
