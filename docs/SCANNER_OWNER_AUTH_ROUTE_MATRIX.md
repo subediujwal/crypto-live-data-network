@@ -48,7 +48,7 @@ This matrix reflects the integrated implementation in `app/security.py` and `app
 - [x] Keep provider-use flags, exchange cooldowns, request budgets, idempotency, and no-trading rules independent of owner login; existing provider-gate and scanner regressions remain in the test suite.
 - [ ] Expand route-by-route tests to cover every listed endpoint with anonymous, valid, expired/tampered, configuration, and provider-clearance cases. Current middleware tests cover the main route families, login/logout cookie lifecycle, CSRF, and one provider-clearance separation case.
 - [x] Add browser sign-in prompt, same-origin cookie requests, session reuse for polling, sign-out control, and a configuration-status check that avoids prompting when owner auth is not configured. Browser expiry/re-login behavior still needs an end-to-end test.
-- [x] Backend, frontend market-data, JavaScript syntax, and coin-comparison workflows passed on commit `934cebdfd3911fa723d8f6f2d420296d4f2efbaf` (run `51983121362`). The separate PostgreSQL migration workflow was still in progress at this documentation checkpoint.
+- [x] Backend, frontend market-data, JavaScript syntax, coin-comparison, PostgreSQL migration, outage/concurrency, schema, and idempotent-rerun workflows passed on latest verified commit `9d7cbc3879ab2393b2f574e99808cc097f20b10d` (Tests run `51983543546`; migration run `51983543498`).
 - [ ] Add Render secrets only with explicit owner approval; do not change Render configuration or deploy during this implementation branch.
 
 ## Current implementation checkpoint
