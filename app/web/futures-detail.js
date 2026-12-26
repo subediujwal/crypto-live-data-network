@@ -18,6 +18,9 @@ function draw(data){
  ctx.font="10px system-ui";ctx.lineWidth=1;
  for(let i=0;i<=4;i++){const v=high-span*i/4,yy=y(v);ctx.strokeStyle="#26364b";ctx.beginPath();ctx.moveTo(pad.l,yy);ctx.lineTo(w-pad.r,yy);ctx.stroke();ctx.fillStyle="#9aa9bd";ctx.fillText(fmt(v),w-pad.r+7,yy+3);}
  rows.forEach((c,i)=>{const x=pad.l+i*step+step/2,o=y(c.open),cl=y(c.close),up=Number(c.close)>=Number(c.open);ctx.strokeStyle=up?"#22c58b":"#f16d79";ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();ctx.moveTo(x,y(c.high));ctx.lineTo(x,y(c.low));ctx.stroke();ctx.fillRect(x-body/2,Math.min(o,cl),body,Math.max(1,Math.abs(cl-o)));});
+ const ema=period=>{const k=2/(period+1),values=[Number(rows[0].close)];for(let i=1;i<rows.length;i++)values.push(Number(rows[i].close)*k+values[i-1]*(1-k));return values;};
+ const drawLine=(values,color)=>{ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.beginPath();values.forEach((value,i)=>{const x=pad.l+i*step+step/2;if(i===0)ctx.moveTo(x,y(value));else ctx.lineTo(x,y(value));});ctx.stroke();};
+ drawLine(ema(20),"#60a5fa");drawLine(ema(50),"#fbbf24");
  const first=new Date(rows[0].open_time),last=new Date(rows[rows.length-1].open_time);ctx.fillStyle="#9aa9bd";ctx.fillText(first.toLocaleString(),pad.l,h-6);ctx.textAlign="right";ctx.fillText(last.toLocaleString(),w-pad.r,h-6);ctx.textAlign="left";
 }
 function renderTable(rows){
@@ -38,8 +41,15 @@ async function load(){
   $("futures-volume").textContent=compact(body.quote_volume_24h);
   $("futures-age").textContent=age(body.data_age_ms);
   $("futures-count").textContent=String(body.candle_count);
-  $("futures-provenance").textContent="Source: "+body.source+" · candle close: "+body.source_timestamp+" · received: "+body.received_at+" · age: "+age(body.data_age_ms)+" · "+body.market_type+".";
-  status("Validated "+body.candle_count+" completed "+interval+" candles for "+symbol+". The displayed close is not a live latest-trade price.");
+  const analysis=body.analysis||{};
+  $("futures-rsi").textContent=fmt(analysis.rsi_14);
+  $("futures-ema20").textContent=fmt(analysis.ema_20);
+  $("futures-ema50").textContent=fmt(analysis.ema_50);
+  $("futures-macd").textContent=fmt(analysis.macd_histogram);
+  const support=(analysis.support_levels||[]).map(fmt).join(", ")||"—";
+  const resistance=(analysis.resistance_levels||[]).map(fmt).join(", ")||"—";
+  $("futures-provenance").textContent="Source: "+body.source+" · candle close: "+body.source_timestamp+" · received: "+body.received_at+" · age: "+age(body.data_age_ms)+" · "+body.market_type+" · breakout: "+(analysis.breakout||"—")+" · structure: "+(analysis.market_structure||"—")+" · support: "+support+" · resistance: "+resistance+".";
+  status("Validated "+body.candle_count+" completed "+interval+" candles for "+symbol+". EMA overlays and RSI/MACD metrics use this same candle window; the displayed close is not a live latest-trade price.");
  }catch(error){if(id!==requestId)return;status("Futures data unavailable: "+error.message+" No Spot or third-party fallback was used.",true);$("futures-candle-rows").innerHTML='<tr><td colspan="6">No verified candles available.</td></tr>';}
 }
 document.querySelectorAll("[data-interval]").forEach(button=>button.addEventListener("click",()=>{if(interval===button.dataset.interval)return;interval=button.dataset.interval;load();}));
