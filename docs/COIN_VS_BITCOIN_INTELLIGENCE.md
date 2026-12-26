@@ -14,7 +14,7 @@ Both market legs are fetched from Binance Spot using the same interval and serve
 
 ## Time alignment and calculations
 
-Only completed candles are considered. Coin and BTC observations are joined by exact UTC candle `open_time`; unmatched timestamps are dropped. Duplicate timestamps, non-positive prices and invalid volumes are excluded or rejected. Correlation uses synchronized log returns and is withheld below 20 paired return observations.
+Only completed candles are considered. Coin and BTC observations are joined by exact UTC candle `open_time`; unmatched timestamps are dropped. Duplicate timestamps, non-positive prices and invalid volumes are excluded or rejected. Correlation uses synchronized log returns and is withheld below 20 paired return observations. The response provides separate correlation samples for 1h, 24h, 7d and 30d horizons where the selected candle interval contains at least 20 paired returns; shorter or unsupported samples are explicitly marked insufficient.
 
 For a horizon that fits the selected candle interval:
 
