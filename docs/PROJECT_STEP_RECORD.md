@@ -1628,3 +1628,26 @@ Known gaps:
 - Exact head `e82738e52e7eefe4e4c0b4cc1a934724dba17e87` passed both push run [51919315070](https://github.com/subediujwal/crypto-live-data-network/actions/runs/51919315070) and PR run [51919319220](https://github.com/subediujwal/crypto-live-data-network/actions/runs/51919319220): **556 backend tests passed (5 warnings)**, **53 coin-comparison tests passed (5 warnings)**, **46 frontend tests passed (0 failed)**, and JavaScript syntax checks passed.
 - This verifies server-side HTTP auth boundaries and static asset delivery in the test client, not a real iOS Safari interactive credential prompt or a deployed Render configuration. No live provider request was made; no production setting or deployment was changed.
 - Remaining release blockers are unchanged: private browser/iPhone validation after an explicitly permitted private deployment, confirm effective owner-controlled flags without exposing secrets, written Binance hosted-data clearance, and permitted live-provider freshness/coverage verification.
+
+
+### 2026-12-26 — Consolidated USD-M Futures dashboard integration (PR #173)
+- Started branch `feat/consolidated-usdm-futures-dashboard-20261226` from the tested PR #169 head `59dd8d0662f2ae001d6a0e4adc63ae6863dec01f`, retaining its owner-authenticated chart deep links.
+- Replaced the older standalone job panel and its separate JavaScript module with the richer single top-50/top-100 scanner panel from PR #170. This avoids two Futures scan controls and duplicate polling implementations.
+- Integrated the manual POST + bounded status/result polling into the existing dashboard bundle; explicitly set browser fetch credentials to same-origin for authenticated GET and POST calls.
+- Preserved the Futures-only candlestick renderer and chart deep links. Added new-tab chart links to BUY/SELL candidate and WAIT cards.
+- Removed the obsolete standalone `futures-scan-jobs.js` asset and its syntax-check step. Updated frontend/HTTP integration tests to cover the single scanner panel, owner authentication, same-origin fetch, chart links and one main/nav/footer structure.
+- Preserved chart and scanner styles and applied a new static asset cache-buster.
+- Render read-only inspection on 2026-12-26 found the service on Free plan, one instance, linked to `main`, auto-deploy off, and no persistent disk in the service configuration response. Latest live commit: `f9eb57f43e5d62c8aa366a3bb8bc91fb812983d1`. The default SQLite job path `data/scan_jobs.sqlite3` is on the ephemeral filesystem; restart/redeploy persistence is not guaranteed. No paid resource, disk, setting, secret, env var or deploy changed.
+- No Binance Futures provider request, merge or production deploy was performed. Written Binance data-use/hosting clearance remains outstanding.
+- Exact-head verification on `58f45bed7417d68be15d9bc312a18da41a1d5e6d`: push CI [#51924571047](https://github.com/subediujwal/crypto-live-data-network/actions/runs/51924571047) and PR CI [#51924572820](https://github.com/subediujwal/crypto-live-data-network/actions/runs/51924572820) both **SUCCESS**. Backend suite: **557 passed, 5 warnings**; coin-comparison regressions: **53 passed, 5 warnings**; frontend market-data regressions: **45 passed, 0 failed**; JavaScript syntax checks passed for `app.js` and `coin-detail.js`.
+- The latest frontend update adds representative WAIT and unavailable-symbol evidence lists alongside candidates, with chart links for each outcome. The latest CI covers this change.
+- Next: run exact-head CI, resolve integration failures, then complete review of the stacked scanner and offline backtest branches. Keep provider gates disabled pending data-use clearance.
+
+
+### 2026-12-26 — Visibility regression found during independent UI audit
+- Manual CSS/navigation audit of PR #173 found that the global single-view rule hid every `main > .section` by default, but the allow-list did not include either `futures-market-scanner` or `futures-research`. The scanner and existing Futures research page could therefore remain invisible after their resource-menu navigation actions, despite the sections and handlers being present.
+- Fixed the view allow-list to explicitly reveal both Futures sections when their matching `body[data-view]` is selected.
+- Added frontend regression assertions for both selectors. This issue was not covered by the prior 45 passing frontend tests; rerun exact-head CI is required.
+- No provider requests, environment changes, merge or deployment.
+
+- Extended the same navigation audit to all resource-menu views. It found the existing Spot `market-scanner` was also omitted from the single-view CSS allow-list; added its selector and a regression assertion. The API Docs menu item is a documentation action rather than an in-page section and is intentionally not included in this visibility list.
