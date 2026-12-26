@@ -64,3 +64,11 @@ CI tests exercise routing, gates, payload bounds, job dispatch and offline scann
 - Scanner callbacks send only the changed symbol/interval section; weight reservations update only small metadata. Identical candle sections are not re-serialized or rewritten on every checkpoint callback.
 - At most 25 terminal scan-job records are retained; active jobs are never pruned.
 - Schema v1 databases are migrated to v2 by adding the normalized candle-section table. Existing completed v1 reports remain readable in their original format.
+
+
+## Browser request security and CORS contract
+
+- The Futures scan POST requires `X-Requested-With: XMLHttpRequest`; a simple cross-site HTML form cannot supply this non-simple header.
+- If an `Origin` header is present, it must match the explicit dashboard/localhost CORS allowlist. Requests carrying `Sec-Fetch-Site: cross-site` are rejected.
+- CORS allows POST only for the configured origins, includes `X-Requested-With` in preflight headers, and keeps `allow_credentials=False`. Authorization is an explicitly allowed request header, not cookie credential mode.
+- The dashboard's POST helper supplies the required owner-action header. External callers must do the same and must originate from an allowed browser origin when sending `Origin`.
