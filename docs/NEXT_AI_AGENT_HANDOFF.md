@@ -1,4 +1,12 @@
 
+## Expanded provider licensing blocker — 2026-12-26
+
+- Coinbase Market Data terms: personal/research only; no redistribution/display of raw or derived data to third parties outside the user's organization without prior written consent. Public endpoints do not grant redistribution rights. https://www.coinbase.com/en-nl/legal/market_data
+- CoinPaprika: current Keyless Free tier is personal use; Enterprise alone includes redistribution. https://coinpaprika.com/api/licensing
+- CoinLore: API page says free personal/commercial with attribution, but general Terms prohibit redistribution without written consent and automated bots/data mining. Resolve the conflicting scope in writing before relying on server-side relaying. https://www.coinlore.com/cryptocurrency-data-api and https://www.coinlore.com/terms-of-use
+- Keep provider gates disabled pending written clarification for this cloud API + ChatGPT processing path. No provider calls or env changes made.
+
+
 ## Latest storage durability correction — 2026-12-26
 
 - The scanner UI no longer recommends "durable PostgreSQL" as if Render Free offered permanent free persistence. It states Render Free has no permanent durable DB and local SQLite history/cooldowns/checkpoints may disappear on restart/spin-down/redeploy.
