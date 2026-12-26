@@ -890,29 +890,28 @@ def test_universe_scan_endpoint_is_provider_disabled_by_default(monkeypatch):
     assert response.json()["detail"]["live_scan_performed"] is False
 
 
-def test_universe_scan_endpoint_requires_existing_complete_asset_snapshot(monkeypatch):
+def test_universe_scan_endpoint_rejects_incomplete_global_asset_catalogue(monkeypatch):
     auth = _configure_private_api(monkeypatch)
     monkeypatch.setattr(main_module, "BINANCE_DATA_ACCESS_ENABLED", True)
     monkeypatch.setattr(main_module, "UNIVERSE_SCAN_BINANCE_ENABLED", True)
-    monkeypatch.setattr(main_module.coinlore_adapter, "get_cached_top_market_cap", lambda: None)
     monkeypatch.setattr(
         main_module.coinlore_adapter,
-        "refresh_status",
-        lambda: {"status": "idle", "pages_completed": 0, "pages_total": 100},
+        "get_asset_catalogue",
+        lambda: {"assets": [], "catalogue_count": 0, "received_at": None},
     )
 
     def should_not_fetch():
-        raise AssertionError("Venue APIs must not be called without the cached asset universe.")
+        raise AssertionError("Venue APIs must not be called without a valid asset catalogue.")
 
     monkeypatch.setattr(main_module.binance_adapter, "get_spot_universe_snapshot", should_not_fetch)
     response = client.post("/api/v1/research/universe/scan", auth=auth)
 
-    assert response.status_code == 202
-    assert response.json()["detail"]["status"] == "asset_universe_not_ready"
+    assert response.status_code == 503
+    assert response.json()["detail"]["status"] == "asset_catalogue_incomplete"
     assert response.json()["detail"]["live_scan_performed"] is False
 
 
-def test_universe_scan_endpoint_screens_ten_thousand_cached_assets(monkeypatch):
+def test_universe_scan_endpoint_caps_full_catalogue_at_ten_thousand(monkeypatch):
     from datetime import datetime, timezone
 
     auth = _configure_private_api(monkeypatch)
@@ -924,10 +923,9 @@ def test_universe_scan_endpoint_screens_ten_thousand_cached_assets(monkeypatch):
             "id": str(index),
             "name": f"Asset {index}",
             "symbol": f"ASSET{index}",
-            "market_cap_usd": 20_000_000,
-            "source_timestamp": now,
+            "provider_rank": index + 1,
         }
-        for index in range(10_000)
+        for index in range(10_002)
     ]
     assets[0] = {
         "id": "bitcoin-id",
@@ -938,15 +936,19 @@ def test_universe_scan_endpoint_screens_ten_thousand_cached_assets(monkeypatch):
     }
     monkeypatch.setattr(
         main_module.coinlore_adapter,
-        "get_cached_top_market_cap",
+        "get_asset_catalogue",
         lambda: {
-            "coins": assets,
-            "limit": 10_000,
+            "assets": assets,
+            "catalogue_count": len(assets),
+            "catalogue_raw_count": len(assets),
+            "invalid_rows": 0,
+            "duplicate_ids": 0,
+            "count_metadata_complete": True,
             "received_at": now,
             "cache_age_seconds": 1,
             "source": "CoinLore fixture",
-            "source_url": "https://api.coinlore.com/api/v2/tickers/",
-            "data_status": "aggregated_not_exchange_specific",
+            "source_url": "https://api.coinlore.com/api/assets/",
+            "data_status": "asset_identity_catalogue",
         },
     )
     monkeypatch.setattr(
@@ -983,7 +985,11 @@ def test_universe_scan_endpoint_screens_ten_thousand_cached_assets(monkeypatch):
 
     assert response.status_code == 200
     body = response.json()
-    assert body["asset_universe"]["discovered_asset_count"] == 10_000
+    assert body["asset_universe"]["discovered_asset_count"] == 10_002
+    assert body["asset_universe"]["selected_asset_count"] == 10_000
+    assert body["asset_universe"]["screened_asset_count"] == 10_000
+    assert body["asset_universe"]["truncated_asset_count"] == 2
+    assert body["asset_universe"]["unranked_selected_count"] == 0
     assert body["counts"]["assets_requested"] == 10_000
     assert body["counts"]["eligible_pairs"] == 1
     assert body["candidates"][0]["symbol"] == "BTCUSDT"
