@@ -93,6 +93,22 @@ def test_stale_higher_timeframe_snapshot_is_rejected():
     assert result["reasons"] == ["4h_snapshot_stale"]
 
 
+
+def test_stale_15m_snapshot_is_rejected_even_within_one_interval():
+    candle = _candles(100)[30]
+    candle["timeframes"]["15m"]["close_time_ms"] -= 1
+    result = backtest._point_in_time_signal(candle)
+    assert result["status"] == "unavailable"
+    assert result["reasons"] == ["15m_snapshot_not_current"]
+
+
+def test_higher_timeframe_close_timestamp_must_be_interval_aligned():
+    candle = _candles(100)[30]
+    candle["timeframes"]["1h"]["close_time_ms"] -= 1
+    result = backtest._point_in_time_signal(candle)
+    assert result["status"] == "unavailable"
+    assert result["reasons"] == ["1h_snapshot_interval_misaligned"]
+
 def test_same_bar_stop_and_target_assumes_stop_first(monkeypatch):
     rows = _candles()
     # A bar that crosses both levels is resolved against the position.
