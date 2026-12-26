@@ -56,6 +56,15 @@ def analyze_liquidity_shortlist(
         # The first-stage ranking is explicitly venue quote liquidity only.
         row["ranking_score"] = _positive_finite(row.get("quote_volume_24h"))
         prepared.append(row)
+    # Deduplication in the batch runner keeps the first identity; sort first so
+    # duplicate venue symbols retain the highest-liquidity observation.
+    prepared.sort(
+        key=lambda row: (
+            not isinstance(row, dict) or _positive_finite(row.get("ranking_score")) is None,
+            -(_positive_finite(row.get("ranking_score")) or 0.0) if isinstance(row, dict) else 0.0,
+            str(row.get("symbol") or "").strip().upper() if isinstance(row, dict) else "",
+        )
+    )
 
     def analyze_one(candidate: dict) -> dict:
         symbol = str(candidate.get("symbol") or "").strip().upper()
