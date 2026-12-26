@@ -272,3 +272,36 @@ def test_research_summary_fails_closed_when_binance_access_is_disabled(monkeypat
     assert caught.value.status_code == 503
     assert caught.value.detail["provider_access_enabled"] is False
     assert caught.value.detail["policy_gate"] == "provider_terms_review"
+
+
+@pytest.mark.parametrize(
+    "server_time",
+    [
+        datetime(2026, 12, 25, 12, 59, 59, 999000, tzinfo=timezone.utc),
+        datetime(2026, 12, 25, 12, 59, 59, 998000, tzinfo=timezone.utc),
+    ],
+    ids=["close-equals-server-time", "close-after-server-time"],
+)
+def test_research_summary_excludes_still_forming_last_binance_candle(monkeypatch, server_time):
+    _reset_research_cache()
+    monkeypatch.setattr(main, "BYBIT_DATA_ACCESS_ENABLED", False)
+    server_ms = int(server_time.timestamp() * 1000)
+    market = _market("binance", "BTCUSDT", server_time, 50)
+    # Binance candle close timestamps are inclusive. At equality, the candle
+    # is not final until exchange server time has advanced beyond close_time.
+    market["candles"][-1]["is_closed"] = (
+        datetime.fromisoformat(market["candles"][-1]["close_time"]) < server_time
+    )
+    monkeypatch.setattr(main.binance_adapter, "get_server_time_ms", lambda: server_ms)
+    monkeypatch.setattr(main.binance_adapter, "get_klines", lambda *args, **kwargs: market)
+    monkeypatch.setattr(
+        main.binance_adapter,
+        "get_recent_trade",
+        lambda *args, **kwargs: (_ for _ in ()).throw(ExchangeDataError("Trade unavailable.")),
+    )
+
+    report = main.get_research_summary("BTCUSDT", interval="1h", limit=50)
+
+    assert report["candle_window"]["completed_candles_only"] is True
+    assert report["candle_window"]["analysis_candle_count"] == 49
+    assert report["candle_window"]["candles"][-1]["is_closed"] is True
