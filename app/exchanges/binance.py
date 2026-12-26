@@ -183,7 +183,7 @@ class BinanceSpotAdapter:
                         self._cooldown_status = exc.status_code
                     raise ExchangeDataError(
                         str(exc), status_code=exc.status_code,
-                        retry_after=exc.retry_after,
+                        retry_after=exc.retry_after or str(max(1, int(delay + 0.999))),
                         response_detail=exc.response_detail,
                     ) from exc
                 raise
