@@ -69,6 +69,41 @@ app.add_middleware(
     allow_credentials=False,
     max_age=600,
 )
+
+class ScannerNoStoreMiddleware:
+    """Prevent private scanner job state and errors from being cached."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        path = scope.get("path", "")
+        if scope.get("type") != "http" or not (
+            path == "/api/v1/scanner" or path.startswith("/api/v1/scanner/")
+        ):
+            await self.app(scope, receive, send)
+            return
+
+        async def send_no_store(message):
+            if message.get("type") == "http.response.start":
+                headers = [
+                    (name, value)
+                    for name, value in message.get("headers", [])
+                    if name.lower() not in (b"cache-control", b"pragma")
+                ]
+                headers.extend([
+                    (b"cache-control", b"no-store"),
+                    (b"pragma", b"no-cache"),
+                ])
+                message = {**message, "headers": headers}
+            await send(message)
+
+        await self.app(scope, receive, send_no_store)
+
+
+# Register after CORS so the scanner privacy headers also cover CORS, auth,
+# request-budget, validation and handled storage errors.
+app.add_middleware(ScannerNoStoreMiddleware)
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
 def _find_request_budget_middleware(app_instance):
