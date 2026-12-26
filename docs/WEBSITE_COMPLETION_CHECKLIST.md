@@ -1,8 +1,8 @@
 # Website Completion Master Checklist
 
-**Last updated:** 2026-12-25  
+**Last updated:** 2026-12-26  
 **Repository:** `subediujwal/crypto-live-data-network`  
-**Active development branch:** `main`  
+**Active development branch:** `feat/coin-detail-drawer-20261226` (PR #145, draft; production base remains `main`)  
 **Purpose:** The single durable source of truth for unfinished website work. Read this file before every website task, verify the current repository state, complete items in order, run audits/tests, then update this file and `docs/NEXT_AI_AGENT_HANDOFF.md` before moving to the next item.
 
 ## Completion standard
@@ -660,3 +660,19 @@ Implementation branch is draft work only; the live site is unchanged.
 - [ ] End-user browser verification of the rendered dark theme and fingerprinted CSS/JS responses is still pending. The available web retrieval client cannot access this Render host; ask owner to open the site and hard-refresh once, then inspect Render request logs for the new asset URLs if further proof is needed.
 - [ ] GitHub Actions runner allocation remains unavailable; automated pytest/CI checks were not executed. Eight independent source-level static checks passed earlier, but must not be represented as automated tests.
 - Note: production release was intentionally made at the owner's explicit request despite the disclosed CI and browser-visual verification gaps.
+
+
+## 2026-12-26 — Coin detail drawer progress (PR #145)
+
+- [x] Add source-aware coin detail drawer to Top 100 and homepage market leaders; preserve Global Coin Search's existing separate-tab profile flow.
+- [x] Reuse existing CoinLore research and Binance conditional-signal APIs; no duplicate endpoints or order execution.
+- [x] Resolve CoinPaprika provider IDs to numeric CoinLore IDs; reject ambiguous matches.
+- [x] Harden identity mapping: when a provider row supplies a name, require exact name AND ticker; when name is absent, accept only one exact ticker match.
+- [x] Add exact-name, mismatched-name, ambiguous-ticker and unique-ticker-without-name resolver regression tests.
+- [x] Add CI syntax check for `app/web/coin-detail.js`.
+- [x] Prior exact-head CI on `1b1d3897dfde402280049c1b036c0f548e636a62`: 286 backend tests passed (1 warning), 28 frontend tests passed, both JS syntax checks passed.
+- [ ] Latest exact-head CI after identity hardening and documentation updates must pass before PR #145 is ready.
+- [ ] Browser smoke test drawer open/close, focus trap, Escape, back/forward, mobile layout, empty/partial/error states and candlestick rendering.
+- [ ] Verify live API payloads and advancing timestamps using a permitted reachable environment; no live check was achieved in this session.
+- [ ] Resolve provider licensing and public redistribution permission before treating public market display as release-ready.
+- [ ] Keep PR #145 draft and production unchanged pending review and owner release approval.
