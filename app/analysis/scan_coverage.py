@@ -112,7 +112,7 @@ def build_scan_coverage(
     scan_started = scan.get("scan_started_at")
     results = deep.get("results") if isinstance(deep, dict) and isinstance(deep.get("results"), list) else []
     deep_finished = deep.get("finished_at") if isinstance(deep, dict) else None
-    completed = completed_at or deep_finished
+    completed = completed_at or deep_finished or venue_time
     started = scan_started or (deep.get("started_at") if isinstance(deep, dict) else None)
 
     coverage = {
