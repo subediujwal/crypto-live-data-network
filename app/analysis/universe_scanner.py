@@ -53,12 +53,12 @@ def screen_spot_universe(
     venue: str,
     quote_asset: str = "USDT",
     min_quote_volume: float = 1_000_000.0,
-    min_market_cap_usd: float = 5_000_000.0,
+    min_market_cap_usd: float | None = None,
     max_candidates: int = 100,
     snapshot_received_at: str | None,
     now: datetime | None = None,
     max_snapshot_age_seconds: int = 90,
-    max_asset_age_seconds: int = 900,
+    max_asset_age_seconds: int = 86_400,
     excluded_symbols: Iterable[str] = STABLECOIN_SYMBOLS,
 ) -> dict:
     """Return an auditable, venue-specific liquidity shortlist.
@@ -80,9 +80,9 @@ def screen_spot_universe(
     if isinstance(max_asset_age_seconds, bool) or not isinstance(max_asset_age_seconds, int) or max_asset_age_seconds < 1:
         raise ValueError("max_asset_age_seconds must be a positive integer")
     minimum_volume = _positive(min_quote_volume)
-    minimum_cap = _positive(min_market_cap_usd)
-    if minimum_volume is None or minimum_cap is None:
-        raise ValueError("minimum volume and market cap thresholds must be positive finite numbers")
+    minimum_cap = None if min_market_cap_usd is None else _positive(min_market_cap_usd)
+    if minimum_volume is None or (min_market_cap_usd is not None and minimum_cap is None):
+        raise ValueError("minimum volume and any market cap threshold must be positive finite numbers")
 
     if now is not None and (not isinstance(now, datetime) or now.utcoffset() is None):
         raise ValueError("now must be a timezone-aware datetime")
@@ -199,8 +199,12 @@ def screen_spot_universe(
                 continue
 
             asset = asset_matches[0]
-            source_time = _utc(asset.get("source_timestamp"))
-            asset_age = None if source_time is None else (now_utc - source_time).total_seconds()
+            identity_time = _utc(
+                asset.get("identity_received_at")
+                or asset.get("received_at")
+                or asset.get("source_timestamp")
+            )
+            asset_age = None if identity_time is None else (now_utc - identity_time).total_seconds()
             if asset_age is None or asset_age < -5 or asset_age > max_asset_age_seconds:
                 counts["stale_or_untimestamped_assets"] += 1
                 continue
@@ -208,8 +212,7 @@ def screen_spot_universe(
             market_cap = _positive(asset.get("market_cap_usd"))
             if market_cap is None:
                 counts["missing_or_invalid_market_cap"] += 1
-                continue
-            if market_cap < minimum_cap:
+            if minimum_cap is not None and (market_cap is None or market_cap < minimum_cap):
                 counts["below_market_cap_threshold"] += 1
                 continue
 
@@ -237,8 +240,11 @@ def screen_spot_universe(
                 "quote_volume_24h": quote_volume,
                 "price_change_24h_pct": change,
                 "market_cap_usd": market_cap,
-                "market_cap_source": "CoinLore aggregated market data",
-                "asset_source_timestamp": asset.get("source_timestamp"),
+                "market_cap_source": "CoinLore Top 10,000 aggregated snapshot" if market_cap is not None else None,
+                "market_cap_source_timestamp": asset.get("market_cap_source_timestamp") or asset.get("source_timestamp"),
+                "asset_identity_received_at": (
+                    asset.get("identity_received_at") or asset.get("received_at") or asset.get("source_timestamp")
+                ),
                 "ticker_snapshot_received_at": snapshot_received_at,
                 "data_status": "aggregated_screen_only",
                 "live_verified": False,
@@ -247,7 +253,7 @@ def screen_spot_universe(
 
     candidates.sort(key=lambda row: (
         -row["quote_volume_24h"],
-        -row["market_cap_usd"],
+        -(row["market_cap_usd"] or 0),
         row["symbol"],
     ))
     for index, candidate in enumerate(candidates, start=1):
@@ -274,7 +280,7 @@ def screen_spot_universe(
         "status": status,
         "venue": venue_name,
         "quote_asset": quote,
-        "source": "CoinLore aggregated asset catalogue + venue-native spot market metadata and 24h ticker snapshot",
+        "source": "CoinLore global asset identity catalogue + venue-native spot market metadata and 24h ticker snapshot",
         "generated_at": now_utc.isoformat(),
         "ticker_snapshot_received_at": snapshot_received_at,
         "ticker_snapshot_age_seconds": None if snapshot_age is None else round(snapshot_age, 3),
@@ -290,7 +296,8 @@ def screen_spot_universe(
         "candidates": selected,
         "limitations": [
             "This is a first-pass liquidity and identity screen, not technical analysis or a BUY/SELL signal.",
-            "CoinLore market capitalization is aggregated reference data; venue ticker volume is specific to the selected spot venue.",
+            "CoinLore market capitalization is optional aggregated reference data; venue ticker volume is specific to the selected spot venue.",
+            "Assets outside the optional Top 10,000 enrichment can still qualify by venue liquidity; their market capitalization remains null.",
             "Ticker snapshots are collection-time observations and do not prove event-time freshness or executable liquidity.",
             "Only uniquely identified base-asset symbols with a confirmed TRADING spot pair are matched; ambiguous symbols are excluded.",
             "Every returned candidate requires separate completed-candle, same-venue, freshness and technical-structure verification.",
