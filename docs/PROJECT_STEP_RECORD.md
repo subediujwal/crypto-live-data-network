@@ -1783,3 +1783,11 @@ Known gaps:
 - Updated `docs/PROVIDER_DATA_USE_POLICY.md` in commit `26eb058a1a6a3d1b1ef5fceb33f4ddc1581e5f3d`; fetched the file again and verified the section is present.
 - No Kraken adapter or provider flag changed; no live Render request, test run, merge, or deployment. No provider is confirmed as a working, cleared source from production.
 - Next: seek Kraken's written clarification; if permission covers the use, implement a default-deny, source-isolated Kraken adapter with Spot/Derivatives provenance, completed-candle and same-venue trade freshness validation, bounded budgets, and deterministic tests before any approved live probe.
+
+
+### 2026-12-27 — Free aggregator licensing review
+- Reviewed official CoinPaprika licensing page and API Terms. Free Keyless is scoped to personal use; customer-facing redistribution is assigned to Enterprise; Free API integration/development rights do not establish permission to redistribute the data through this hosted product. Attribution is required.
+- Reviewed current CoinGecko licensing guidance. Free Demo/keyless access does not include public display commercial rights; public display requires a paid plan and redistribution requires custom rights. Paid options are outside the owner's no-paid-services constraint.
+- Updated `docs/PROVIDER_DATA_USE_POLICY.md` in commit `13b229fd2b045afe383cfc4af6a01f447ac18b24`; re-fetched and verified the new section.
+- Added findings to Issue #122. No adapter, provider flag, live request, test run, merge or production deployment.
+- Conclusion: no reviewed provider is currently confirmed both free and licensed for the project's public hosted/ChatGPT-facing data delivery. Continue with written permission requests or locate a provider whose free license expressly covers the exact use; keep source gates default-deny.
