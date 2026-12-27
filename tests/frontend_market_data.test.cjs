@@ -993,6 +993,26 @@ test("owner login dialog cancellation resolves without a password", async()=>{
   assert.equal(h.dialog.open,false);
 });
 
+test("owner login dialog closes cleanly when the native dialog cancel event fires", async()=>{
+  const h=scannerOwnerDialogHarness();
+  const pending=h.request();
+  h.listeners.get("scanner-owner-login-dialog:cancel")();
+  assert.equal(await pending,null);
+  assert.equal(h.dialog.open,false);
+});
+
+test("owner login dialog rejects an empty submission without closing", async()=>{
+  const h=scannerOwnerDialogHarness();
+  const pending=h.request();
+  let prevented=false;
+  h.listeners.get("form:submit")({preventDefault(){prevented=true;}});
+  assert.equal(prevented,true);
+  assert.equal(h.input.focused,true);
+  assert.equal(h.dialog.open,true);
+  h.listeners.get("scanner-owner-login-cancel:click")();
+  assert.equal(await pending,null);
+});
+
 test("scanner page distinguishes missing results from owner and provider access failures", () => {
   const start = source.indexOf("function scannerLoadErrorPresentation(error){");
   const end = source.indexOf("\nasync function loadLatestScannerJob", start);
