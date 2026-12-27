@@ -931,6 +931,88 @@ test("scanner owner auth cancellation never sends a login request", async () => 
 });
 
 
+
+function scannerOwnerDialogHarness(){
+  const listeners=new Map();
+  const element=()=>({
+    value:"",type:"",textContent:"",innerHTML:"",hidden:false,attributes:{},
+    addEventListener(name,fn){listeners.set(this.id+":"+name,fn);},
+    removeEventListener(name){listeners.delete(this.id+":"+name);},
+    setAttribute(name,value){this.attributes[name]=value;},
+    focus(){this.focused=true;},
+  });
+  const form=element();form.id="form";
+  const input=element();input.id="scanner-owner-password";
+  const toggle=element();toggle.id="scanner-owner-password-toggle";
+  const cancel=element();cancel.id="scanner-owner-login-cancel";
+  const dialog=element();dialog.id="scanner-owner-login-dialog";
+  dialog.open=false;
+  dialog.querySelector=selector=>({"form":form,"#scanner-owner-password":input,"#scanner-owner-password-toggle":toggle,"#scanner-owner-login-cancel":cancel})[selector];
+  dialog.showModal=()=>{dialog.open=true;};
+  dialog.close=()=>{dialog.open=false;};
+  const document={
+    getElementById:id=>id===dialog.id?dialog:null,
+    createElement:tag=>{assert.equal(tag,"dialog");return dialog;},
+    body:{appendChild(){}},
+  };
+  const context={document,window:{prompt:()=>{throw new Error("browser prompt must not be used when a document exists");}},Promise,setTimeout:fn=>fn()};
+  const start=source.indexOf("function requestScannerOwnerPassword(){");
+  const end=source.indexOf("\nasync function ensureScannerOwnerLogin()",start);
+  assert.notEqual(start,-1);assert.notEqual(end,-1);
+  const request=vm.runInNewContext(source.slice(start,end)+"\nrequestScannerOwnerPassword;",context);
+  return {request,dialog,input,toggle,cancel,form,listeners};
+}
+
+test("owner login uses an in-page dialog with show/hide and submits the password", async()=>{
+  const h=scannerOwnerDialogHarness();
+  const pending=h.request();
+  assert.equal(h.dialog.open,true);
+  assert.match(source,/id="scanner-owner-login-title"/);
+  assert.match(source,/dialog\.setAttribute\("aria-labelledby","scanner-owner-login-title"\)/);
+  assert.equal(h.input.type,"password");
+  assert.match(source,/autocomplete="current-password"/);
+  h.listeners.get("scanner-owner-password-toggle:click")();
+  assert.equal(h.input.type,"text");
+  assert.equal(h.toggle.textContent,"Hide");
+  h.listeners.get("scanner-owner-password-toggle:click")();
+  assert.equal(h.input.type,"password");
+  h.input.value="owner-test-secret";
+  let prevented=false;
+  h.listeners.get("form:submit")({preventDefault(){prevented=true;}});
+  assert.equal(prevented,true);
+  assert.equal(await pending,"owner-test-secret");
+  assert.equal(h.dialog.open,false);
+  assert.equal(h.input.value,"");
+});
+
+test("owner login dialog cancellation resolves without a password", async()=>{
+  const h=scannerOwnerDialogHarness();
+  const pending=h.request();
+  h.listeners.get("scanner-owner-login-cancel:click")();
+  assert.equal(await pending,null);
+  assert.equal(h.dialog.open,false);
+});
+
+test("owner login dialog closes cleanly when the native dialog cancel event fires", async()=>{
+  const h=scannerOwnerDialogHarness();
+  const pending=h.request();
+  h.listeners.get("scanner-owner-login-dialog:cancel")();
+  assert.equal(await pending,null);
+  assert.equal(h.dialog.open,false);
+});
+
+test("owner login dialog rejects an empty submission without closing", async()=>{
+  const h=scannerOwnerDialogHarness();
+  const pending=h.request();
+  let prevented=false;
+  h.listeners.get("form:submit")({preventDefault(){prevented=true;}});
+  assert.equal(prevented,true);
+  assert.equal(h.input.focused,true);
+  assert.equal(h.dialog.open,true);
+  h.listeners.get("scanner-owner-login-cancel:click")();
+  assert.equal(await pending,null);
+});
+
 test("scanner page distinguishes missing results from owner and provider access failures", () => {
   const start = source.indexOf("function scannerLoadErrorPresentation(error){");
   const end = source.indexOf("\nasync function loadLatestScannerJob", start);
