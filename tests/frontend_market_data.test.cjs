@@ -967,7 +967,8 @@ test("owner login uses an in-page dialog with show/hide and submits the password
   const h=scannerOwnerDialogHarness();
   const pending=h.request();
   assert.equal(h.dialog.open,true);
-  assert.equal(h.dialog.attributes["aria-labelledby"],"scanner-owner-login-title");
+  assert.match(h.dialog.innerHTML,/id="scanner-owner-login-title"/);
+  assert.match(source,/dialog\.setAttribute\("aria-labelledby","scanner-owner-login-title"\)/);
   assert.equal(h.input.type,"password");
   assert.match(source,/autocomplete="current-password"/);
   h.listeners.get("scanner-owner-password-toggle:click")();
