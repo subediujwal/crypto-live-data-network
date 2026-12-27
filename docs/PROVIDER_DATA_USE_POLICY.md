@@ -158,3 +158,20 @@ Official Kraken API documentation was reviewed after the initial alternative-pro
 **Interpretation for this project:** public unauthenticated endpoints are technically available, but that does not itself grant permission for this hosted, ChatGPT-facing application to collect, transform, display, or make market data available through the service. The exact proposed non-commercial use, hosting arrangement, audience/access model, derived analytics, and any data supplied to ChatGPT should be described to Kraken and clarified in writing before enabling the source. The docs do not establish that this particular use is automatically prohibited or automatically permitted; do not overstate either conclusion.
 
 **Engineering decision:** Kraken remains the leading technical candidate because it exposes both Spot and Derivatives data. Do not make live requests from Render, add/enable an adapter, or change provider flags until the owner has written confirmation or an applicable license. No request was made to Kraken and no production setting changed in this review.
+
+
+## Free aggregator licensing review — 2026-12-27
+
+Two additional candidates were checked because the owner requires a free-only solution:
+
+### CoinPaprika
+- Official licensing page distinguishes personal Keyless use, internal company use on Starter–Ultimate plans, and customer-facing redistribution under Enterprise only: https://coinpaprika.com/api/licensing.
+- Its API Terms §3.6 grants a royalty-free Free-plan license to develop, test, support and integrate an application, but §3.7 restricts copying/derivative works/further distribution beyond the permitted scope; §3.9 requires prominent “Powered by CoinPaprika” attribution: https://coinpaprika.com/terms-api.
+- Decision: not approved as a public/customer-facing feed on the free plan. A private, owner-only internal integration may be within a different scope, but obtain written confirmation before treating it as cleared for the hosted ChatGPT-facing deployment.
+
+### CoinGecko
+- Its current licensing guidance says the free Demo/keyless API does not include commercial rights for a product; public display with attribution is included in paid self-serve plans. Redistribution/syndication requires a custom license, and AI integrations do not change underlying license rights: https://support.coingecko.com/articles/1043089972-what-are-the-differences-between-commercial-and-custom-licenses.
+- Decision: not compatible with the project's free-only requirement for public product display or reusable data distribution. Do not add or enable it as a workaround.
+
+### Result
+No newly reviewed aggregator supplies a clearly compatible, free, public hosted redistribution license for this project's intended use. Do not confuse permission to call an API for personal exploration or development with permission to publish its data through a hosted application or expose it to downstream AI consumers. Continue to prefer written provider clarification or a genuinely permissive source whose license explicitly covers the exact delivery model. No code, provider flag, live request, or deployment was changed.
