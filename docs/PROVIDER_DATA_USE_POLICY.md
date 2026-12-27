@@ -143,3 +143,18 @@ Official references reviewed:
 No live API probe was performed from Render in this review. The web retrieval client could not directly retrieve the three raw exchange API URLs, which is not evidence that the APIs themselves are down. Render application logs showed scanner POST requests rejected with HTTP 451 after owner authentication; the application's default-deny policy prevents those requests from reaching upstream providers. Therefore none of Bybit, OKX, or Kraken is currently confirmed as a working source from this production runtime.
 
 Do not add a provider merely to route around a Binance 403/418/429/451 response. Do not change provider clearance flags, connectivity switches, Render configuration, or production deployment to force a probe. If no provider is both technically reachable and explicitly cleared for this exact use, the scanner must return WAIT / UNAVAILABLE.
+
+
+## Kraken terms follow-up — 2026-12-27
+
+Official Kraken API documentation was reviewed after the initial alternative-provider inventory:
+
+- Kraken's API introduction describes direct Spot and Futures market-data APIs and states that prior permission is required for certain uses, including non-personal commercial use of data from publicly accessible endpoints. It directs permission requests to `marketdata@kraken.com`: https://docs-legacy.kraken.com/api/docs/guides/global-intro/.
+- Kraken's Global Terms §8 limits use of Kraken services and content to the user's own benefit and says prior permission is required for other purposes: https://www.kraken.com/legal/global-terms.
+- Kraken's current Exchange API overview confirms distinct Spot and Derivatives engines and their public REST/WebSocket endpoints: https://docs.kraken.com/exchange/guides/overview.
+- Kraken's protocol comparison recommends WebSocket for systematic low-latency market data and REST for snapshots / occasional updates: https://docs.kraken.com/exchange/guides/general/api-comparison.
+- Kraken's WebSocket FAQ says public market-data feeds do not require authentication and documents heartbeats and subscription behavior: https://support.kraken.com/articles/360022326871-kraken-websocket-api-frequently-asked-questions.
+
+**Interpretation for this project:** public unauthenticated endpoints are technically available, but that does not itself grant permission for this hosted, ChatGPT-facing application to collect, transform, display, or make market data available through the service. The exact proposed non-commercial use, hosting arrangement, audience/access model, derived analytics, and any data supplied to ChatGPT should be described to Kraken and clarified in writing before enabling the source. The docs do not establish that this particular use is automatically prohibited or automatically permitted; do not overstate either conclusion.
+
+**Engineering decision:** Kraken remains the leading technical candidate because it exposes both Spot and Derivatives data. Do not make live requests from Render, add/enable an adapter, or change provider flags until the owner has written confirmation or an applicable license. No request was made to Kraken and no production setting changed in this review.
