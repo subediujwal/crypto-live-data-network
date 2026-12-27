@@ -122,3 +122,24 @@ after the rights question is resolved.
 ChatGPT-facing exchange-specific intraday trading feed. The scanner must return
 unavailable / WAIT when it cannot obtain legally cleared, same-venue, fresh and complete
 data. No source substitution is allowed merely to make a scan appear successful.
+
+
+## Alternative exchange review — 2026-12-27
+
+This is a source-selection and engineering review, not legal advice. It applies to the current hosted, ChatGPT-facing service and does not authorize provider access.
+
+| Provider | Technical capability | Hosted-use / deployment finding | Decision |
+|---|---|---|---|
+| Bybit | Existing `app/exchanges/bybit.py` supports V5 Spot and linear/inverse ticker and candle categories; recent-trade freshness is currently implemented for Spot only. | The existing project review records Singapore as a restricted jurisdiction for Bybit and the Render service region as Singapore. A successful public endpoint response elsewhere would not prove that this Render runtime is eligible. | Keep both Bybit access and data-use clearance disabled pending independently verified runtime eligibility and written-use review. |
+| OKX | Official API docs describe public Spot and derivatives tickers, trades, OHLCV candles, funding, open interest and instrument metadata. No OKX adapter or clearance flag currently exists in this repository. | OKX API Agreement §§1.8 and 9.4 defines publicly accessible endpoint responses as Market Data and restricts use to personal non-commercial trading/account management; publishing, displaying, redistributing or making data available to third parties requires prior written consent. Public unauthenticated endpoints are subject to the same restrictions. | Do not implement or enable an OKX hosted-feed adapter without written consent covering this project's hosted ChatGPT-facing use. |
+| Kraken | Official documentation confirms public unauthenticated Spot and Derivatives market-data APIs, including Futures market-data endpoints. The repository currently has only a limited Spot ticker adapter, not a complete same-venue OHLCV + fresh-trade signal path. | Hosted redistribution/AI-processing rights have not been established. Kraken's public API documentation and endpoint reachability do not grant redistribution rights. The project's runtime/jurisdiction eligibility also requires review. | Retain as a research candidate only; no provider flag or production use until rights and technical completeness are verified. |
+
+Official references reviewed:
+- OKX API Agreement (Singapore): https://www.okx.com/en-sg/help/okx-api-agreement — §§1.8, 3.2(a), 9.2–9.4.
+- Kraken Exchange API overview: https://docs.kraken.com/exchange/guides/overview — Spot and Derivatives public market-data surfaces.
+- Kraken Derivatives REST reference: https://docs.kraken.com/exchange/api-reference/futures-rest — public market-data endpoints and Futures API surface.
+- Bybit Service Restricted Countries: https://www.bybit.com/en/help-center/article/Service-Restricted-Countries — verify current list and runtime eligibility before any request.
+
+No live API probe was performed from Render in this review. The web retrieval client could not directly retrieve the three raw exchange API URLs, which is not evidence that the APIs themselves are down. Render application logs showed scanner POST requests rejected with HTTP 451 after owner authentication; the application's default-deny policy prevents those requests from reaching upstream providers. Therefore none of Bybit, OKX, or Kraken is currently confirmed as a working source from this production runtime.
+
+Do not add a provider merely to route around a Binance 403/418/429/451 response. Do not change provider clearance flags, connectivity switches, Render configuration, or production deployment to force a probe. If no provider is both technically reachable and explicitly cleared for this exact use, the scanner must return WAIT / UNAVAILABLE.
