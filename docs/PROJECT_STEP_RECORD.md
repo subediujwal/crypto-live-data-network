@@ -1774,3 +1774,12 @@ Known gaps:
 - Direct outbound HTTP probing from this execution environment was unavailable (DNS resolution failed); production smoke evidence is therefore Render's successful health-check and root-request logs, not a full authenticated browser/API acceptance.
 - No production settings, secret values, provider flags, plan, or auto-deploy settings were modified. No automated trading is enabled.
 - Release status: **code merged and deployed; public app health verified; owner-auth secret verification, browser/mobile acceptance, provider permission, and live-provider scanner acceptance remain outstanding.** Do not mark the overall project 100% until these checks pass.
+
+
+### 2026-12-27 — Kraken API terms follow-up
+- Reviewed Kraken's official API introduction, Global Terms §8, Exchange API overview, protocol comparison, and WebSocket FAQ.
+- Confirmed Kraken documents public unauthenticated Spot and Derivatives market-data endpoints. The API introduction says prior permission is required for certain uses, including non-personal commercial use of publicly accessible market data, and directs requests to marketdata@kraken.com. Global Terms §8 limits use of Kraken content to the user's own benefit and requires prior permission for other purposes.
+- Interpretation: these documents do not establish that this exact non-commercial hosted ChatGPT-facing use is automatically prohibited or automatically permitted. Obtain written clarification describing the service, audience/access model, derived analytics, and data supplied to ChatGPT before enabling Kraken.
+- Updated `docs/PROVIDER_DATA_USE_POLICY.md` in commit `26eb058a1a6a3d1b1ef5fceb33f4ddc1581e5f3d`; fetched the file again and verified the section is present.
+- No Kraken adapter or provider flag changed; no live Render request, test run, merge, or deployment. No provider is confirmed as a working, cleared source from production.
+- Next: seek Kraken's written clarification; if permission covers the use, implement a default-deny, source-isolated Kraken adapter with Spot/Derivatives provenance, completed-candle and same-venue trade freshness validation, bounded budgets, and deterministic tests before any approved live probe.
