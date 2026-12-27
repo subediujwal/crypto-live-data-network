@@ -935,7 +935,7 @@ test("scanner owner auth cancellation never sends a login request", async () => 
 function scannerOwnerDialogHarness(){
   const listeners=new Map();
   const element=()=>({
-    value:"",type:"",textContent:"",hidden:false,attributes:{},
+    value:"",type:"",textContent:"",innerHTML:"",hidden:false,attributes:{},
     addEventListener(name,fn){listeners.set(this.id+":"+name,fn);},
     removeEventListener(name){listeners.delete(this.id+":"+name);},
     setAttribute(name,value){this.attributes[name]=value;},
